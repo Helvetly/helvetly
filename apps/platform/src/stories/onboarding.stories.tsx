@@ -10,7 +10,11 @@ import { legalFormsHandler, sampleSettings } from '@/test/invoice-api'
 
 import { storySession } from './screen-fixtures'
 
-const session: Session = { ...storySession, onboarded: false }
+const session: Session = {
+  ...storySession,
+  onboarded: false,
+  onboarding_terms_version: 'terms:2026-11-18,privacy:2026-11-18',
+}
 const settings = sampleSettings()
 const usage = (available: boolean, granted = false): HeidiUsage => ({
   period: '2026-11',
@@ -435,7 +439,7 @@ export const WorkspaceNameRefused: Story = {
   },
 }
 
-export const AllSteps: Story = {
+export const TermsRequired: Story = {
   play: async ({ canvasElement }) => {
     await begin(canvasElement)
     const company = within(await step(canvasElement, 'company'))
@@ -446,9 +450,23 @@ export const AllSteps: Story = {
     await next(canvasElement, 'logo', /^Continue/)
     await next(canvasElement, 'preferences', /Continue/)
     const done = within(await step(canvasElement, 'done'))
-    await waitFor(() =>
-      expect(done.getByRole('heading', { name: 'You’re all set, Anna Muster' })).toBeVisible(),
+    await expect(done.getByRole('heading', { name: 'One last step' })).toBeVisible()
+    await expect(done.getByText('Accept both to finish setup.')).toBeVisible()
+    await expect(done.queryByText('Your company is ready to issue invoices')).toBeNull()
+    await Promise.all(
+      [/Add your first client/, /Create an invoice/, /Go to the dashboard/].map((name) =>
+        expect(done.getByRole('button', { name })).toBeDisabled(),
+      ),
     )
+  },
+}
+
+export const AllSteps: Story = {
+  play: async (context) => {
+    await TermsRequired.play?.(context)
+    const done = within(await step(context.canvasElement, 'done'))
+    await userEvent.click(done.getByRole('checkbox', { name: /I accept the Terms of Service/ }))
+    await expect(done.getByRole('heading', { name: 'You’re all set, Anna Muster' })).toBeVisible()
     await expect(done.getByText('Your company is ready to issue invoices')).toBeVisible()
     await Promise.all(
       [/Add your first client/, /Create an invoice/].map((name) =>
@@ -458,6 +476,7 @@ export const AllSteps: Story = {
     // No AI on this server: neither the import nor Heidi is offered.
     await expect(done.queryByRole('button', { name: /Import your clients/ })).toBeNull()
     await expect(done.queryByRole('button', { name: /Ask Heidi/ })).toBeNull()
+    await expect(done.getByRole('button', { name: /Go to the dashboard/ })).toBeEnabled()
   },
 }
 
@@ -484,6 +503,8 @@ export const MissingIban: Story = {
     const warning = within(await done.findByRole('status'))
     await expect(warning.getByText('Still needed to issue invoices')).toBeVisible()
     await expect(warning.getByText('IBAN')).toBeVisible()
+    await expect(warning.getByRole('button', { name: 'Finish in Settings' })).toBeDisabled()
+    await userEvent.click(done.getByRole('checkbox', { name: /I accept the Terms of Service/ }))
     await expect(warning.getByRole('button', { name: 'Finish in Settings' })).toBeVisible()
     // At rest the tiles look the same: the first one is not picked out.
     const tiles = [/Add your first client/, /Create an invoice/].map((name) =>
@@ -735,7 +756,7 @@ export const NoImportStep: Story = {
     await expect(within(canvasElement).getByText('Step 4 of 5')).toBeVisible()
     await next(canvasElement, 'preferences', /Continue/)
     const done = within(await step(canvasElement, 'done'))
-    await done.findByRole('heading', { name: /all set/ })
+    await done.findByRole('heading', { name: 'One last step' })
     await expect(canvasElement.querySelector('progress')).toHaveAttribute('max', '5')
     await expect(canvasElement.querySelector('[data-testid="onboarding-step-import"]')).toBeNull()
   },

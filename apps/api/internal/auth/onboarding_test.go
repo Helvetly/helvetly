@@ -3,12 +3,12 @@ package auth
 import (
 	"context"
 	"testing"
+	"time"
 
 	"helvetly.com/api/internal/store"
 )
 
-// The welcome sets up a new workspace: its owner sees it until it is finished or skipped (the same
-// call); people who join a workspace never do.
+// The owner sees the welcome until it is finished. People who join a workspace never do.
 func TestOnboarding(t *testing.T) {
 	e := newEnv(t)
 	owner := e.emailSignIn("owner@example.com")
@@ -49,17 +49,18 @@ func TestOnboarding(t *testing.T) {
 	for _, tc := range []struct {
 		name   string
 		client *browser
+		body   any
 		want   int
 	}{
-		{"signed out", e.newBrowser(), 401},
-		{"without the CSRF token", &browser{c: owner.c}, 403},
-		{"a member", member, 403},
-		{"the owner", owner, 204},
-		{"again", owner, 204},
-		{"an admin", admin, 204},
+		{"signed out", e.newBrowser(), nil, 401},
+		{"without the CSRF token", &browser{c: owner.c}, nil, 403},
+		{"a member", member, nil, 403},
+		{"the owner", owner, onboardingAcceptance(e, owner), 204},
+		{"again", owner, nil, 204},
+		{"an admin", admin, onboardingAcceptance(e, owner), 204},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			e.do(tc.client, "POST", "/api/v1/session/onboarded", nil, tc.want, nil)
+			e.do(tc.client, "POST", "/api/v1/session/onboarded", tc.body, tc.want, nil)
 		})
 	}
 	if e.session(owner).Onboarded != true {
@@ -74,6 +75,16 @@ func TestOnboarding(t *testing.T) {
 	if e.session(owner).Onboarded {
 		t.Fatal("a second workspace gets its own welcome")
 	}
+	// An existing workspace remains complete without recording a new acceptance.
+	exec(`UPDATE workspaces SET onboarded_at = now() WHERE id = 'wsp_second'`)
+	e.do(owner, "POST", "/api/v1/session/onboarded", nil, 204, nil)
+	var legacy bool
+	if err := e.db.QueryRow(context.Background(), `SELECT accepted_terms_by IS NULL AND accepted_terms_version IS NULL FROM workspaces WHERE id = 'wsp_second'`).Scan(&legacy); err != nil {
+		t.Fatal(err)
+	}
+	if !legacy || !e.session(owner).Onboarded {
+		t.Fatal("existing workspace lost its completion or gained an acceptance")
+	}
 }
 
 // The welcome cannot be finished around its company step: the server checks the stored details before it marks the
@@ -81,9 +92,10 @@ func TestOnboarding(t *testing.T) {
 func TestOnboardingNeedsTheCompanyDetails(t *testing.T) {
 	e := newEnv(t)
 	owner := e.emailSignIn("owner@example.com")
+	acceptance := onboardingAcceptance(e, owner)
 	finish := func(want int) {
 		t.Helper()
-		e.do(owner, "POST", "/api/v1/session/onboarded", nil, want, nil)
+		e.do(owner, "POST", "/api/v1/session/onboarded", acceptance, want, nil)
 		if want != 204 && e.session(owner).Onboarded {
 			t.Fatal("onboarded without its company details")
 		}
@@ -100,4 +112,58 @@ func TestOnboardingNeedsTheCompanyDetails(t *testing.T) {
 	}
 	e.svc.CompleteOnboarding = func(context.Context, string, func(q store.Q) error) error { t.Error("checked again"); return nil }
 	finish(204)
+}
+
+func TestOnboardingRequiresCurrentTermsAcceptance(t *testing.T) {
+	e := newEnv(t)
+	owner := e.emailSignIn("owner@example.com")
+	session := e.session(owner)
+	acceptance := onboardingAcceptance(e, owner)
+	checks := 0
+	e.svc.CompleteOnboarding = func(ctx context.Context, _ string, mark func(q store.Q) error) error {
+		checks++
+		return e.svc.db.Tx(ctx, mark)
+	}
+	for _, tc := range []struct {
+		name string
+		body any
+		code string
+	}{
+		{"no body", nil, "onboarding_terms_required"},
+		{"missing acceptance", map[string]string{}, "onboarding_terms_required"},
+		{"outdated acceptance", map[string]string{"accepted_terms_version": "old"}, "onboarding_terms_changed"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			var result struct{ Error struct{ Code string } }
+			e.do(owner, "POST", "/api/v1/session/onboarded", tc.body, 422, &result)
+			if result.Error.Code != tc.code || checks != 0 || e.session(owner).Onboarded {
+				t.Fatalf("got error %q after %d company checks", result.Error.Code, checks)
+			}
+		})
+	}
+	e.do(owner, "POST", "/api/v1/session/onboarded", acceptance, 204, nil)
+	var actor, version string
+	var acceptedAt time.Time
+	if err := e.db.QueryRow(context.Background(), `SELECT accepted_terms_by, accepted_terms_version, onboarded_at FROM workspaces WHERE id = $1`, session.Workspace.ID).Scan(&actor, &version, &acceptedAt); err != nil {
+		t.Fatal(err)
+	}
+	wantAcceptedAt := e.svc.now().Truncate(time.Microsecond) // PostgreSQL timestamp precision.
+	if !acceptedAt.Equal(wantAcceptedAt) {
+		t.Fatalf("acceptance time %v, want %v", acceptedAt, wantAcceptedAt)
+	}
+	if checks != 1 || actor != session.User.ID || version != acceptance["accepted_terms_version"] || !e.session(owner).Onboarded {
+		t.Fatalf("unexpected acceptance: %q, %q at %v after %d company checks", actor, version, acceptedAt, checks)
+	}
+}
+
+func onboardingAcceptance(e *env, owner *browser) map[string]string {
+	e.t.Helper()
+	var session struct {
+		Version string `json:"onboarding_terms_version"`
+	}
+	e.do(owner, "GET", "/api/v1/session", nil, 200, &session)
+	if session.Version == "" {
+		e.t.Fatal("the session must advertise the current legal version")
+	}
+	return map[string]string{"accepted_terms_version": session.Version}
 }
