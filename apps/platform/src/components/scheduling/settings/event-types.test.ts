@@ -1,4 +1,4 @@
-import { eventTypeDraft, eventTypeSummary } from './event-types'
+import { eventTypeDraft, eventTypeProblems, eventTypeSummary } from './event-types'
 
 const input = {
   name: 'Intro call',
@@ -61,4 +61,15 @@ test('editing an event type sends only writable fields from the API response', (
     updated_at: '2026-11-02T10:00:00Z',
   }
   expect(eventTypeDraft(response)).toEqual(fields)
+})
+
+test.each([
+  ['name', 100],
+  ['description', 2000],
+] as const)('%s uses the API character limit after trimming', (field, max) => {
+  const boundary = '🌍'.repeat(max)
+  expect(eventTypeProblems({ ...input, [field]: ` ${boundary} ` })).toEqual({})
+  expect(eventTypeProblems({ ...input, [field]: `${boundary}a` })).toEqual({
+    [field]: `Use at most ${max} characters.`,
+  })
 })

@@ -75,6 +75,7 @@ export function eventTypeDraft(type: EventType | null): EventTypeInput {
   }
 }
 
+const EVENT_TYPE_TEXT_LIMITS = { name: 100, description: 2000 } as const
 const BUFFER_PRESETS = [0, 5, 10, 15, 30, 45, 60]
 const MIN_NOTICE_PRESETS = [0, 60, 120, 240, 720, 1440, 2880, 4320, 10080]
 
@@ -84,6 +85,12 @@ const inRange = (value: number, min: number, max: number) =>
 /** What the form can tell before asking the server. */
 export function eventTypeProblems(input: EventTypeInput): FieldErrors {
   const problems: FieldErrors = {}
+  // The API trims whitespace and counts Unicode code points.
+  for (const field of ['name', 'description'] as const) {
+    const max = EVENT_TYPE_TEXT_LIMITS[field]
+    if (Array.from(input[field]?.trim() ?? '').length > max)
+      problems[field] = translate('useAtMostCharacters', { max })
+  }
   if (!input.name.trim()) problems.name = translate('schedulingSettingsEnterAName')
   if (!inRange(input.duration_minutes, 5, 720))
     problems.duration_minutes = translate('schedulingSettingsDurationRange')
@@ -412,7 +419,6 @@ function EventTypeDrawer({ type, onClose }: { type: EventType | null; onClose: (
               >
                 <Input
                   {...describedBy('event-type-name', errors.name)}
-                  maxLength={120}
                   value={draft.name}
                   placeholder={translate('schedulingSettingsEventTypeNamePlaceholder')}
                   onChange={(event) => set({ name: event.target.value })}
@@ -422,11 +428,11 @@ function EventTypeDrawer({ type, onClose }: { type: EventType | null; onClose: (
                 id="event-type-description"
                 label={translate('schedulingSettingsDescription')}
                 tip={translate('schedulingEventTypeDescriptionTip')}
+                error={errors.description}
               >
                 <Textarea
-                  id="event-type-description"
+                  {...describedBy('event-type-description', errors.description)}
                   rows={2}
-                  maxLength={1000}
                   value={draft.description ?? ''}
                   onChange={(event) => set({ description: event.target.value || null })}
                 />
