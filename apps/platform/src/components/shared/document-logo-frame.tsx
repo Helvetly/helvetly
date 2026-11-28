@@ -265,7 +265,7 @@ export function DocumentLogoPreview({
   const printed = DOCUMENT_LOGO_BOX_MM
   const line = 'block h-[3px] rounded-full bg-black/10'
   return (
-    <figure className="grid gap-2">
+    <figure className="mx-auto grid w-full max-w-72 gap-2 md:max-w-none">
       <div
         aria-hidden
         className="relative aspect-[210/80] overflow-hidden rounded-md bg-white shadow-xs ring-1 ring-border"

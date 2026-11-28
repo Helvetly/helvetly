@@ -313,7 +313,7 @@ export function LogoCropDialog({
       <DialogContent
         className={cn(
           'max-h-[calc(100dvh-2rem)] overflow-y-auto',
-          isDocument ? 'sm:max-w-3xl' : 'sm:max-w-lg',
+          isDocument ? 'sm:max-w-[min(48rem,calc(100%-2rem))]' : 'sm:max-w-lg',
         )}
       >
         <DialogHeader>

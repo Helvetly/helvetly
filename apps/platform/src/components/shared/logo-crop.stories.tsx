@@ -2,6 +2,7 @@ import type { Meta, StoryObj } from '@storybook/nextjs-vite'
 import { useState } from 'react'
 import { expect, fn, userEvent, waitFor, within } from 'storybook/test'
 
+import { LogoCard } from '@/components/onboarding/logo-card'
 import { normalizeLogo } from '@/lib/logo-crop'
 
 import { LogoCropDialog, prepareLogo } from './logo-crop'
@@ -349,6 +350,28 @@ export const ReferenceWordmark: Story = {
       [255, 255, 255, 255],
       [255, 255, 255, 255],
     ])
+  },
+}
+
+/** The "Document logo" field once the reference wordmark is saved: it fills the box-shaped thumbnail edge to edge. */
+export const SavedWordmarkThumbnail: Story = {
+  render: () => (
+    <div className="max-w-xl p-6">
+      <LogoCard url={new URL('./fixtures/wordmark-697x143.svg', import.meta.url).href} />
+    </div>
+  ),
+  play: async ({ canvasElement }) => {
+    const image = await within(canvasElement).findByRole('img', { name: 'Your logo' })
+    await waitFor(() => expect((image as HTMLImageElement).complete).toBe(true))
+    const thumbnail = image.parentElement?.getBoundingClientRect()
+    const drawn = image.getBoundingClientRect()
+    if (!thumbnail) throw new Error('no thumbnail')
+    // object-contain of a picture of the box's own shape: no room on any side.
+    const shown =
+      (image as HTMLImageElement).naturalWidth / (image as HTMLImageElement).naturalHeight
+    await expect(shown).toBeCloseTo(thumbnail.width / thumbnail.height, 1)
+    await expect(Math.abs(drawn.width - thumbnail.width)).toBeLessThan(1)
+    await expect(Math.abs(drawn.height - thumbnail.height)).toBeLessThan(1)
   },
 }
 
