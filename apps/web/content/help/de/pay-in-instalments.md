@@ -18,5 +18,5 @@ Automatische Zahlungserinnerungen erfordern **Pro** oder **Business** und verwen
 
 ## Gut zu wissen
 
-- Sie legen die Standardwerte in **Einstellungen → Rechnungen → Instalments** fest.
+- Sie legen die Standardwerte in **Einstellungen → Dokumente → Instalments** fest.
 - Rechnungen mit Teilzahlungen sind nicht Bestandteil des Mahnwesens.

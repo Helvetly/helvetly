@@ -317,10 +317,15 @@ type DunningResponse = Omit<DunningSettings, 'steps'> & {
   steps?: DunningStep[]
   levels?: DunningLevel[]
 }
-export type InvoiceSettingsResponse = Omit<InvoiceSettings, 'dunning' | 'payment_confirmation'> & {
+export type InvoiceSettingsResponse = Omit<
+  InvoiceSettings,
+  'dunning' | 'payment_confirmation' | 'show_footer_phone' | 'show_footer_email'
+> & {
   dunning: DunningResponse
   /** Absent from an API before payment confirmations: on. */
   payment_confirmation?: boolean
+  show_footer_phone?: boolean
+  show_footer_email?: boolean
 }
 
 /** Levels read as the server reads them: the first after the due date, the rest after the previous notice. */
@@ -340,6 +345,8 @@ export function settingsFrom(raw: InvoiceSettingsResponse): InvoiceSettings {
   return {
     ...raw,
     payment_confirmation: raw.payment_confirmation ?? true,
+    show_footer_phone: raw.show_footer_phone ?? true,
+    show_footer_email: raw.show_footer_email ?? true,
     dunning: { ...dunning, steps: steps ?? stepsFromLevels(levels) },
   }
 }
@@ -538,6 +545,8 @@ export type InvoiceSettings = {
   number_format: NumberFormat
   intro: string | null
   footer: string | null
+  show_footer_phone: boolean
+  show_footer_email: boolean
   /** Offered on invoices; new ones start with the enabled methods. */
   qr_bill_enabled: boolean
   revolut_enabled: boolean
@@ -1065,21 +1074,23 @@ const SETTINGS_SECTIONS: Record<string, [section: string, label: string]> = {
   'seller.registration_number': ['company', translate('companyDetails')],
   'seller.electronic_address': ['einvoice', translate('eInvoiceSettings')],
 }
-/** The sections on Settings → Invoices; the others (company, VAT, bank, logo) are on Settings → Company. */
-const INVOICE_PAGE_SECTIONS = new Set([
+/** Document settings sections, alongside the separate Company page. */
+const DOCUMENT_PAGE_SECTIONS = new Set([
+  'bank',
   'einvoice',
   'payment',
   'numbering',
   'defaults',
   'instalments',
   'dunning',
+  'intro',
   'footer',
 ])
 
 /** The settings page opened on a field's section, the field in focus. */
 export function settingsFix(field: string): { label: string; href: string } {
   const [section, label] = SETTINGS_SECTIONS[field] ?? ['company', translate('companyDetails')]
-  const page = INVOICE_PAGE_SECTIONS.has(section) ? '/settings/invoices' : '/settings/company'
+  const page = DOCUMENT_PAGE_SECTIONS.has(section) ? '/settings/documents' : '/settings/company'
   return {
     label,
     href: `${page}${field ? `?focus=${encodeURIComponent(field)}` : ''}#${section}`,

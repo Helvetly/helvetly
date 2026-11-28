@@ -102,7 +102,7 @@ test('a GIF, an SVG and a WebP are saved as the same PNG logos the API already a
   expect(await save(workspace, still, '/api/v1/workspace/logo')).toEqual(square)
 
   // The document logo lives on the company settings page.
-  await openPage(page, '/settings/company', 'Company')
+  await openPage(page, '/settings/documents', 'Documents')
   const document = page.getByRole('region', { name: 'Logo' }).locator('input[type=file]')
   // The document logo is always the PDF box's shape (80 × 16.4 mm), from the frame the dialog opens with: filled by
   // the picture, or for a small one zoomed in only as far as 150 dpi allows (the square GIF: 96.85 of its 300 px, saved

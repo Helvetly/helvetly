@@ -1,11 +1,10 @@
-import { PageTitle } from '@/components/page-title'
-import { InvoiceSettingsPage } from '@/components/settings/invoice-settings'
+'use client'
+
+import { useEffect } from 'react'
 
 export default function Page() {
-  return (
-    <>
-      <PageTitle message="invoiceSettings" />
-      <InvoiceSettingsPage />
-    </>
-  )
+  useEffect(() => {
+    window.location.replace(`/settings/documents${window.location.search}${window.location.hash}`)
+  }, [])
+  return null
 }

@@ -9,7 +9,7 @@ updated: 2026-11-11
 
 Aggiungi una QR-fattura svizzera perché i clienti possano pagare con una rapida scansione.
 
-1. Vai a **Impostazioni → Fatture** (titolari e amministratori).
+1. Vai a **Impostazioni → Documenti** (titolari e amministratori).
 2. In **Conto bancario**, inserisci il tuo **IBAN**. Per una QR-fattura serve un IBAN CH o LI.
 3. In **Modalità di pagamento**, attiva **QR-fattura svizzera**.
 4. Le nuove fatture in CHF ed EUR includono quindi una sezione di pagamento su una pagina separata. Nell’editor della fattura, la nota **Pagamento** indica "QR bill attached".

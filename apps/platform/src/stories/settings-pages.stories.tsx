@@ -5,11 +5,12 @@ import { expect, userEvent, waitFor, within } from 'storybook/test'
 
 import { AccountSettings } from '@/components/account/account-settings'
 import { DocumentSettingsPage } from '@/components/settings/document-settings'
-import { CompanySettingsPage, InvoiceSettingsPage } from '@/components/settings/invoice-settings'
+import { CompanySettingsPage } from '@/components/settings/invoice-settings'
 import { WorkspaceSettings } from '@/components/settings/workspace-settings'
 import { accountHandlers as accountMock, heidiMemoryRead, resetAccountMock } from '@/mocks/account'
 import { notificationHandlers } from '@/mocks/notifications'
 import { sampleSettings } from '@/test/invoice-api'
+import { signaturePhoto } from '@/test/signature-photo'
 
 import { screenHandlers, storySession } from './screen-fixtures'
 
@@ -259,7 +260,7 @@ export const Account: Story = {
 }
 
 /** Settings → Documents: your own signature for contracts made from quotes. */
-export const Documents: Story = {
+export const DocumentSignature: Story = {
   parameters: {
     nextjs: { navigation: { pathname: '/settings/documents' } },
     msw: { handlers: [...accountMock, ...screenHandlers] },
@@ -274,7 +275,27 @@ export const Documents: Story = {
     await tabMarked(canvasElement, 'Documents')
     await headerRuled(canvasElement)
     await expect(section.getByText(/Only you see it here/)).toBeVisible()
-    await expect(await section.findByRole('button', { name: 'Upload image' })).toBeEnabled()
+    await expect(section.queryByRole('button', { name: 'Upload image' })).toBeNull()
+    await userEvent.click(await section.findByRole('button', { name: 'Add signature' }))
+    const dialog = within(
+      await within(document.body).findByRole('dialog', { name: /^Adopt (your )?signature$/i }),
+    )
+    const draw = dialog.getByRole('button', { name: 'Draw' })
+    const upload = dialog.getByRole('button', { name: 'Upload' })
+    const type = dialog.getByRole('button', { name: 'Type' })
+    await userEvent.click(draw)
+    await expect(draw).toHaveAttribute('aria-pressed', 'true')
+    await userEvent.click(type)
+    await expect(type).toHaveAttribute('aria-pressed', 'true')
+    await userEvent.click(upload)
+    await expect(upload).toHaveAttribute('aria-pressed', 'true')
+    await userEvent.upload(dialog.getByTestId('signature-upload-input'), await signaturePhoto())
+    await expect(await dialog.findByRole('img', { name: 'Your signature' })).toBeVisible()
+    await userEvent.click(dialog.getByRole('button', { name: 'Save signature' }))
+    await expect(await section.findByRole('button', { name: 'Change signature' })).toBeEnabled()
+    await userEvent.click(section.getByRole('button', { name: /^Remove$/ }))
+    await expect(await section.findByRole('button', { name: 'Add signature' })).toBeEnabled()
+
     const place = section.getByRole('textbox', { name: /^Place/ })
     await waitFor(() => expect(place).toHaveValue('Zürich'))
     await expect(place).toHaveAttribute('autocomplete', 'address-level2')
@@ -442,10 +463,10 @@ export const Company: Story = {
   },
 }
 
-/** Settings → Invoices: numbering, payments, reminders and print, with no company fields. */
-export const Invoices: Story = {
+/** Settings → Documents: shared defaults, payments, reminders and print. */
+export const Documents: Story = {
   parameters: {
-    nextjs: { navigation: { pathname: '/settings/invoices' } },
+    nextjs: { navigation: { pathname: '/settings/documents' } },
     msw: {
       handlers: [
         http.get('/api/v1/invoice-settings', () =>
@@ -460,11 +481,11 @@ export const Invoices: Story = {
       ],
     },
   },
-  render: () => <InvoiceSettingsPage />,
+  render: () => <DocumentSettingsPage />,
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement)
     await canvas.findByRole('region', { name: 'Numbering' })
-    await tabMarked(canvasElement, 'Invoices')
+    await tabMarked(canvasElement, 'Documents')
     const header = canvas.getByRole('region', { name: 'Header' })
     const footer = canvas.getByRole('region', { name: 'Footer' })
     await expect(header.nextElementSibling).toBe(footer)
@@ -475,20 +496,29 @@ export const Invoices: Story = {
     await sectionsAreBands(canvasElement)
     await headerRuled(canvasElement)
     await expect(canvas.queryByRole('region', { name: 'Company' })).toBeNull()
-    await expect(canvas.queryByRole('region', { name: 'Bank details' })).toBeNull()
+    await expect(canvas.getByRole('region', { name: 'Bank details' })).toBeVisible()
+    await expect(canvas.getByRole('region', { name: 'Logo' })).toBeVisible()
     // Number format is a select with the next numbers behind an (i), not a wall of cards.
     const numbering = within(canvas.getByRole('region', { name: 'Numbering' }))
     await expect(numbering.queryAllByRole('radio')).toHaveLength(0)
     await expect(numbering.queryByRole('status', { name: 'Next numbers' })).toBeNull()
     await expect(numbering.getByRole('button', { name: 'Next numbers' })).toBeVisible()
+    const format = numbering.getByRole('button', { name: /^Number format/ })
+    const defaults = within(canvas.getByRole('region', { name: 'Defaults' }))
+    const currency = defaults.getByRole('button', { name: /^Currency/ })
+    await expect(format.getBoundingClientRect().width).toBeLessThanOrEqual(
+      currency.getBoundingClientRect().width,
+    )
+    await expect(defaults.getByRole('switch', { name: 'Show phone in the footer' })).toBeChecked()
+    await expect(defaults.getByRole('switch', { name: 'Show email in the footer' })).toBeChecked()
   },
 }
 
 /** Instalment reminders read as emails: chips of days after the due date and a timeline; the document language is a
  * flag select beside the currency, as tall and as wide. */
-export const InvoicesReminderEmails: Story = {
+export const DocumentReminderEmails: Story = {
   parameters: {
-    nextjs: { navigation: { pathname: '/settings/invoices' } },
+    nextjs: { navigation: { pathname: '/settings/documents' } },
     msw: {
       handlers: [
         http.get('/api/v1/invoice-settings', () => HttpResponse.json({ data: sampleSettings() })),
@@ -496,7 +526,7 @@ export const InvoicesReminderEmails: Story = {
       ],
     },
   },
-  render: () => <InvoiceSettingsPage />,
+  render: () => <DocumentSettingsPage />,
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement)
     const body = within(canvasElement.ownerDocument.body)
@@ -533,7 +563,7 @@ export const InvoicesReminderEmails: Story = {
   },
 }
 
-/** The company page's notes: VAT's "while it is off" note spans the whole card and the IBAN's kind reads as a title. */
+/** The company page's notes: VAT's "while it is off" note spans the whole card. */
 export const CompanyNotes: Story = {
   parameters: {
     nextjs: { navigation: { pathname: '/settings/company' } },
@@ -557,19 +587,14 @@ export const CompanyNotes: Story = {
     await expect(row).not.toBeNull()
     await expect(note.getBoundingClientRect().left).toBe(row?.getBoundingClientRect().left)
     await expect(note.getBoundingClientRect().width).toBe(row?.getBoundingClientRect().width)
-
-    const bank = canvas.getByRole('region', { name: 'Bank details' })
-    await expect(within(bank).getByText('Swiss IBAN')).toBeVisible()
-    await expect(within(bank).queryByRole('button', { name: /Swiss IBAN/ })).toBeNull()
-    await expect(within(bank).getByRole('button', { name: 'About IBAN' })).toBeVisible()
   },
 }
 
 /** The invoice page's notes: the dunning timeline spans the whole card and the revolut.me link is tried from an icon
  * button at the end of its input. */
-export const InvoicesNotes: Story = {
+export const DocumentNotes: Story = {
   parameters: {
-    nextjs: { navigation: { pathname: '/settings/invoices' } },
+    nextjs: { navigation: { pathname: '/settings/documents' } },
     msw: {
       handlers: [
         http.get('/api/v1/invoice-settings', () =>
@@ -581,7 +606,7 @@ export const InvoicesNotes: Story = {
       ],
     },
   },
-  render: () => <InvoiceSettingsPage />,
+  render: () => <DocumentSettingsPage />,
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement)
     const dunning = await canvas.findByRole('region', { name: 'Dunning' })
@@ -593,6 +618,10 @@ export const InvoicesNotes: Story = {
       dunningRow?.getBoundingClientRect().left,
     )
 
+    const bank = canvas.getByRole('region', { name: 'Bank details' })
+    await expect(within(bank).getByText('Swiss IBAN')).toBeVisible()
+    await expect(within(bank).queryByRole('button', { name: /Swiss IBAN/ })).toBeNull()
+    await expect(within(bank).getByRole('button', { name: 'About IBAN' })).toBeVisible()
     const payment = canvas.getByRole('region', { name: 'Payment methods' })
     const test = within(payment).getByRole('link', { name: 'Test the link' })
     await expect(test).toHaveAttribute('href', 'https://revolut.me/anna-muster')

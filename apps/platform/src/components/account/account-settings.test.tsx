@@ -145,7 +145,6 @@ test('the settings tabs mark this page and open another one', async () => {
     'Company',
     'Client emails',
     'Account',
-    'Invoices',
     'Documents',
     'Approvals',
     'Employment',
@@ -163,7 +162,7 @@ test('the settings tabs mark this page and open another one', async () => {
 
 test('settingsPageAt picks the tab by path, or its closest parent', () => {
   expect(settingsPageAt('/account')?.label).toBe('Account')
-  expect(settingsPageAt('/settings/invoices/')?.label).toBe('Invoices')
+  expect(settingsPageAt('/settings/documents/')?.label).toBe('Documents')
   expect(settingsPageAt('/settings/billing/plans')?.label).toBe('Billing')
   expect(settingsPageAt('/clients')).toBeUndefined()
 })

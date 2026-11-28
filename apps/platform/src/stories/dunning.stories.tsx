@@ -7,8 +7,8 @@ import { expect, userEvent, waitFor, within } from 'storybook/test'
 
 import { DunningCard } from '@/components/invoices/dunning-card'
 import type { FieldErrors } from '@/components/section-form'
+import { DocumentSettingsPage } from '@/components/settings/document-settings'
 import { DunningSteps, type StepDraft } from '@/components/settings/dunning-steps'
-import { InvoiceSettingsPage } from '@/components/settings/invoice-settings'
 import type { Dunning } from '@/lib/dunning'
 import type { SettingsInput } from '@/lib/invoices'
 import { sampleInvoice, sampleSettings } from '@/test/invoice-api'
@@ -54,7 +54,7 @@ const settingsHandlers = (refuse = false) => [
 const settingsPage = () => (
   <SidebarProvider>
     <div className="flex min-w-0 flex-1 flex-col">
-      <InvoiceSettingsPage />
+      <DocumentSettingsPage />
     </div>
   </SidebarProvider>
 )

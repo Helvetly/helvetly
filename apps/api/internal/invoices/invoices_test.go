@@ -377,6 +377,30 @@ func TestSettings(t *testing.T) {
 	}
 }
 
+func TestFooterContactSettings(t *testing.T) {
+	e := newEnv(t)
+	b := e.workspace()
+	const path = "/api/v1/invoice-settings"
+	var got struct{ Data Settings }
+
+	if err := e.st.PutInvoiceSettings(context.Background(), b.workspace, map[string]any{"footer": "Payment terms"}, time.Now()); err != nil {
+		t.Fatal(err)
+	}
+	e.do(b, "GET", path, nil, http.StatusOK, &got)
+	if !got.Data.ShowFooterPhone || !got.Data.ShowFooterEmail {
+		t.Fatal("both contacts should print by default")
+	}
+	e.fails(b, "PUT", path, map[string]any{"show_footer_phone": nil, "show_footer_email": "false"},
+		http.StatusUnprocessableEntity, "validation_failed", "show_footer_phone", "show_footer_email")
+	e.do(b, "PUT", path, map[string]any{"show_footer_phone": false}, http.StatusOK, nil)
+	e.do(b, "PUT", path, map[string]any{"show_footer_email": false}, http.StatusOK, nil)
+	e.do(b, "GET", path, nil, http.StatusOK, &got)
+	d := e.svc.document(store.Invoice{}, got.Data, false, nil)
+	if !d.HideFooterPhone || !d.HideFooterEmail {
+		t.Fatal("saved settings should hide both contacts in new PDFs")
+	}
+}
+
 func TestDrafts(t *testing.T) {
 	e := newEnv(t)
 	b, clientID := e.ready()

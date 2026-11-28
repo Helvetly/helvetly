@@ -474,8 +474,8 @@ export function InvoicesPage() {
       id: 'settings',
       group: 'view',
       icon: <ReceiptText />,
-      label: translate('invoiceSettings2'),
-      onSelect: () => router.push('/settings/invoices'),
+      label: translate('documentSettingsLink'),
+      onSelect: () => router.push('/settings/documents'),
     },
   ]
 

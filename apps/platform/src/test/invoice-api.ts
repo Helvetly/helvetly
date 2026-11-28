@@ -40,6 +40,8 @@ export const sampleSettings = (change: Partial<InvoiceSettings> = {}): InvoiceSe
   language: 'de',
   default_terms_days: 14,
   number_format: '{YYYY}-{NNN}',
+  show_footer_phone: true,
+  show_footer_email: true,
   intro: null,
   footer: null,
   logo_file_id: null,

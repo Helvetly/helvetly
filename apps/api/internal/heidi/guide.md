@@ -124,7 +124,7 @@ Keywords: credit note, gutschrift, proforma, prepayment, deposit, anzahlung, par
 
 Keywords: QR bill, QR-Rechnung, Einzahlungsschein, payment slip, QR-IBAN, QR reference, swiss qr
 
-1. Go to **Settings → Invoices** (owners and admins).
+1. Go to **Settings → Documents** (owners and admins).
 2. Under **Bank account**, enter your **IBAN**. A CH or LI IBAN is needed for a QR bill.
 3. Under **Payment methods**, turn on **Swiss QR bill**.
 4. New CHF and EUR invoices then get a payment slip on its own page. In the invoice editor, the **Payment** note says "QR bill attached".
@@ -177,7 +177,7 @@ Keywords: instalments, installments, payment schedule, raten, ratenzahlung, pay 
 2. Set the number of instalments, the interval and the **First due date**. You can adjust the rows.
 3. Optionally keep **Payment reminders** on. The client is then emailed before and after each due date.
 4. Issue the invoice as usual. The invoice detail shows the instalment schedule.
-   You set the defaults in **Settings → Invoices → Instalments**. Invoices with instalments are not part of dunning.
+   You set the defaults in **Settings → Documents → Instalments**. Invoices with instalments are not part of dunning.
 
 ## Split an invoice into instalment invoices (instalment plan)
 
@@ -194,7 +194,7 @@ Keywords: instalment plan, split invoice, one invoice per instalment, partial in
 
 Keywords: dunning, reminder, mahnung, overdue, late payment, payment reminder, fee, interest
 
-1. Go to **Settings → Invoices → Dunning** and turn on **Send reminders automatically**.
+1. Go to **Settings → Documents → Dunning** and turn on **Send reminders automatically**.
 2. Set up to three levels. For each level, set when it is **Sent**, an optional **Fee** and **Own text**. Optionally set **Default interest**.
 3. Overdue invoices then get each level once, by email to the client's billing address, with a QR bill for the total.
 4. To act on one invoice, open it. The reminders card lets you **Send … now**, **Pause** or **Resume**. Each sent letter opens as a PDF.
@@ -205,7 +205,7 @@ Keywords: dunning, reminder, mahnung, overdue, late payment, payment reminder, f
 
 Keywords: e-invoice, xml, xrechnung, peppol, zugferd, factur-x, facturx, pdf/a-3, e-factura, ksef, einvoice, electronic invoice, leitweg
 
-1. First fill in **Settings → Invoices → E-invoices** (registration number, e-invoice address scheme and electronic address).
+1. First fill in **Settings → Documents → E-invoices** (registration number, e-invoice address scheme and electronic address).
 2. Open an issued invoice and open the **…** menu.
 3. Under **E-invoice XML**, pick **XRechnung (UBL)**, **XRechnung (CII)**, **Peppol BIS 3.0** or **ZUGFeRD / Factur-X (PDF)**: the issued PDF as PDF/A-3 with the EN 16931 XML inside, one file for people and software. You also see **e-Factura (CIUS-RO)** for a Romanian client and **KSeF FA(3)** if your company is Polish.
 4. Upload the downloaded file in the receiving portal yourself, for example SPV for e-Factura or Aplikacja Podatnika for KSeF.
@@ -331,26 +331,26 @@ Keywords: import, ai import, migrate, spreadsheet, csv, excel, bulk upload, brin
 5. You can also attach files in Heidi and pick "Import as". The import drawer then opens with those files.
    This needs AI to be allowed by an owner or admin, and it uses the monthly AI allowance. If your old system already declared VAT for imported invoices, close those months in **Books → Closing** first.
 
-## Set up company details (name, legal form, address, VAT, logo, IBAN)
+## Set up company details (name, legal form, address, VAT)
 
 Keywords: company settings, company details, seller, legal form, Rechtsform, GmbH, AG, Einzelunternehmen, sole proprietor, address, UID, registration number, logo, IBAN, QR-IBAN, bank, VAT registered, MWST
 Pages: /settings/company
 
 1. Go to **Settings → Company** (⌘, or Ctrl+, opens Settings; Company is the tab after Workspace).
-2. Fill in **Logo** and **Company**: name, **Legal form** (from the forms of your country), business registration number, address, email and phone. Invoices, quotes, payroll, e-invoices and the client portal all use these details.
+2. Fill in **Company**: name, **Legal form** (from the forms of your country), business registration number, address, email and phone. Invoices, quotes, payroll, e-invoices and the client portal all use these details.
 3. Under **VAT**, turn on **Registered for VAT**, then add your UID with MWST, the default rate and whether prices are entered net or gross.
-4. Under **Bank account**, enter your **IBAN** and bank.
+4. In **Settings → Documents → Bank details**, enter your **IBAN** and bank.
 5. When the checklist shows **Ready to issue invoices**, you're done. Only owners and admins can change these.
 
-## Set up invoice settings (numbering, payment methods, defaults, dunning)
+## Set up document settings (numbering, payment methods, defaults, dunning)
 
 Keywords: invoice settings, numbering, number format, footer, defaults, payment terms, Revolut, QR bill, e-invoice address, instalments, dunning
-Pages: /settings/invoices
+Pages: /settings/documents
 
-1. Go to **Settings → Invoices**, or **Invoice settings** in the **Invoices** page menu.
-2. Under **Payment methods**, turn on **Swiss QR bill** and/or **Revolut**. Under **Electronic invoicing**, add the e-invoice address your provider registered.
+1. Go to **Settings → Documents**, or **Document settings** in the **Invoices** page menu.
+2. Upload a **Logo** and enter **Bank details**, then under **Payment methods** turn on **Swiss QR bill** and/or **Revolut**. Under **Electronic invoicing**, add the e-invoice address your provider registered.
 3. Under **Numbering**, pick one of the formats usual in your company's country (for example 2026-001 in Switzerland or INV-0001 in the US), or choose **Custom format** and build your own from text and placeholders: {YYYY} or {YY} (year), {MM} (month), {DD} (day), {TYPE} (INV, CN, DN, PF or Q) and {NNN} (the running number, zero-padded to three digits; {N} without padding). The running number is required. With a year in the format it restarts every year; without one it never restarts. After importing invoices into a new workspace, the welcome offers to keep numbering like them.
-4. Set **Defaults** (currency, document language, payment terms), **Instalments**, **Dunning** and the **Footer**.
+4. Set **Defaults** (currency, document language, payment terms and which contacts print in PDF footers), **Instalments**, **Dunning**, **Header** and **Footer**.
    Only owners and admins can change these. Numbers are given at issue, without gaps, and restart every year when the format has a year. There is one number sequence, and credit notes get their own numbers.
 
 ## Add your signature for contracts
@@ -359,7 +359,7 @@ Keywords: contract signature, my signature, sign contracts, unterschrift, place 
 Pages: /settings/documents
 
 1. Go to **Settings → Documents**.
-2. Under **Your signature for contracts**, click **Draw or type** or **Upload image**, and set the **Place of signing** (your workspace's city by default).
+2. Under **Your signature for contracts**, click **Add signature** or **Change signature**, then draw, type or upload it, and set the **Place of signing** (your workspace's city by default).
 3. Contracts you create from quotes then print it on your side with the place and the date; the client signs alone. It is yours only: nobody else in the workspace sees or uses it.
 
 ## Require approval before invoices are issued (approvals, approver groups)

@@ -18,5 +18,5 @@ I solleciti di pagamento automatici richiedono **Pro** o **Business** e utilizza
 
 ## Da sapere
 
-- Puoi impostare i valori predefiniti in **Impostazioni → Fatture → Rate**.
+- Puoi impostare i valori predefiniti in **Impostazioni → Documenti → Rate**.
 - Le fatture a rate sono escluse dalla procedura di sollecito Dunning.

@@ -94,7 +94,7 @@ func workspaceFacts(sess store.Session, operation string, raw json.RawMessage) (
 	// Billing includes HR usage, and signatures include events and signer IPs; only the settings/status a question needs leave these handlers.
 	switch operation {
 	case "get_invoice_settings":
-		allowed = strings.Fields("data seller name street street_number apt zip city country vat_number email phone registration_number legal_form vat_registered default_vat_mode default_vat_rate currency language default_terms_days number_format qr_bill_enabled revolut_enabled instalments dunning payment_confirmation is_complete enabled")
+		allowed = strings.Fields("data seller name street street_number apt zip city country vat_number email phone registration_number legal_form vat_registered default_vat_mode default_vat_rate currency language default_terms_days number_format show_footer_phone show_footer_email qr_bill_enabled revolut_enabled instalments dunning payment_confirmation is_complete enabled")
 	case "get_vat_settings":
 		allowed = strings.Fields("data method period basis net_rates label rate")
 	case "get_document_usage":

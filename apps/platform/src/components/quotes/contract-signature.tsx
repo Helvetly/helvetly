@@ -3,11 +3,10 @@ import { Button } from '@helvetly/ui/components/button'
 import { FormField } from '@helvetly/ui/components/form-field'
 import { InlineError } from '@helvetly/ui/components/inline-error'
 import { Input } from '@helvetly/ui/components/input'
-import { PHOTO_TYPES, photoProblem } from '@helvetly/ui/lib/photo'
 import { cn } from '@helvetly/ui/lib/utils'
-import { ImageUp, LoaderCircle, PenLine, Trash2 } from 'lucide-react'
+import { LoaderCircle, PenLine, Trash2 } from 'lucide-react'
 import Image from 'next/image'
-import { lazy, Suspense, useRef, useState } from 'react'
+import { lazy, Suspense, useState } from 'react'
 
 import { errorMessage } from '@/lib/api'
 import {
@@ -42,7 +41,6 @@ export function ContractSignatureEditor({
   const upload = useUploadSignature()
   const remove = useRemoveSignature()
   const savePlace = useSignaturePlace()
-  const input = useRef<HTMLInputElement>(null)
   const [drawing, setDrawing] = useState(false)
   const [error, setError] = useState('')
   // A new upload is a new image: the URL changes so no earlier one is shown.
@@ -60,12 +58,6 @@ export function ContractSignatureEditor({
       onError: (failure) => setError(errorMessage(failure)),
     })
   }
-  const pick = (file: File | undefined) => {
-    if (!file) return
-    const problem = photoProblem(file)
-    setError(problem ?? '')
-    if (!problem) store(file)
-  }
   const commitPlace = () => {
     if (!data || edited === null) return
     const next = edited.trim()
@@ -81,19 +73,6 @@ export function ContractSignatureEditor({
 
   return (
     <div className="grid gap-3">
-      <input
-        ref={input}
-        type="file"
-        accept={PHOTO_TYPES.join(',')}
-        className="sr-only"
-        tabIndex={-1}
-        aria-hidden
-        data-testid={`${id}-input`}
-        onChange={(event) => {
-          pick(event.target.files?.[0])
-          event.target.value = ''
-        }}
-      />
       <div className="flex flex-wrap items-center gap-3">
         <div
           // ink on paper: white behind an image in either theme
@@ -132,18 +111,7 @@ export function ContractSignatureEditor({
             onClick={() => setDrawing(true)}
           >
             <PenLine className="size-3.5" />
-            {translate('drawOrTypeSignature')}
-          </Button>
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            className="gap-1.5"
-            disabled={busy}
-            onClick={() => input.current?.click()}
-          >
-            <ImageUp className="size-3.5" />
-            {translate('uploadImage')}
+            {translate(data?.has_image ? 'changeSignature' : 'addSignature')}
           </Button>
           {data?.has_image && (
             <Button

@@ -60,7 +60,7 @@ test('an invoice settings section saves on its own and asks before leaving unsav
   page,
   api,
 }) => {
-  await page.goto('/settings/invoices')
+  await page.goto('/settings/documents')
   const footer = page.getByRole('region', { name: 'Footer' })
   const wording = uniqueName('Thank you')
   await footer.getByLabel('Footer text').fill(wording)

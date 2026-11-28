@@ -5,7 +5,7 @@ test('a custom number format is refused without a running number, saved from the
   api,
 }) => {
   await api.settings()
-  await page.goto('/settings/invoices')
+  await page.goto('/settings/documents')
   const numbering = page.getByRole('region', { name: 'Numbering' })
   await numbering.getByRole('button', { name: /Number format/ }).click()
   await page.getByRole('option', { name: /Custom format/ }).click()
@@ -40,4 +40,35 @@ test('a custom number format is refused without a running number, saved from the
   ])
   const listed = await api.request.get(`/api/v1/invoices/${text(second.id)}`)
   expect(object(object(await listed.json()).data).number).toBe(`E2E/INV/${month}/${year}/02`)
+})
+
+test('legacy invoice settings links open Documents with their focus and anchor', async ({
+  page,
+}) => {
+  await page.goto('/settings/invoices?focus=qr_bill_enabled#payment')
+  await expect(page).toHaveURL(/\/settings\/documents\/?\?focus=qr_bill_enabled#payment$/)
+  await expect(page.getByRole('switch', { name: 'Swiss QR bill' })).toBeFocused()
+})
+
+test('PDF footer contacts default on and can be switched off independently', async ({
+  page,
+  api,
+}) => {
+  await page.goto('/settings/documents#defaults')
+  const defaults = page.getByRole('region', { name: 'Defaults', exact: true })
+  const phone = defaults.getByRole('switch', { name: 'Show phone in the footer' })
+  const email = defaults.getByRole('switch', { name: 'Show email in the footer' })
+  await expect(phone).toBeChecked()
+  await expect(email).toBeChecked()
+  await phone.click()
+  await defaults.getByRole('button', { name: 'Save', exact: true }).click()
+  await expect(defaults.getByText('Saved', { exact: true })).toBeVisible()
+  await page.reload()
+  await expect(phone).not.toBeChecked()
+  await expect(email).toBeChecked()
+  await email.click()
+  await defaults.getByRole('button', { name: 'Save', exact: true }).click()
+  await expect(defaults.getByText('Saved', { exact: true })).toBeVisible()
+  const settings = await api.read('/invoice-settings')
+  expect(settings).toMatchObject({ show_footer_phone: false, show_footer_email: false })
 })

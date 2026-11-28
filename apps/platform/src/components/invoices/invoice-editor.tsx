@@ -1667,7 +1667,7 @@ function PaymentNote({
         </ul>
       ) : (
         <Link
-          href="/settings/company?focus=iban#bank"
+          href="/settings/documents?focus=iban#bank"
           className="inline-flex items-center gap-1 text-link underline underline-offset-2 hover:no-underline"
         >
           {translate('addYourIBANToGetPaid')}

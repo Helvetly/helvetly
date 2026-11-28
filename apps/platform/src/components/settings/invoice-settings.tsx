@@ -28,6 +28,7 @@ import {
   CreditCard,
   ExternalLink,
   FileCode,
+  FileSignature,
   Globe,
   Hash,
   Image as ImageIcon,
@@ -148,6 +149,8 @@ type Values = {
   number_format: NumberFormat
   intro: string
   footer: string
+  show_footer_phone: boolean
+  show_footer_email: boolean
   qr_bill_enabled: boolean
   revolut_enabled: boolean
   revolut_username: string
@@ -237,6 +240,8 @@ export function valuesFrom(settings: InvoiceSettings): Values {
     number_format: settings.number_format,
     intro: settings.intro ?? '',
     footer: settings.footer ?? '',
+    show_footer_phone: settings.show_footer_phone,
+    show_footer_email: settings.show_footer_email,
     qr_bill_enabled: settings.qr_bill_enabled,
     revolut_enabled: settings.revolut_enabled,
     revolut_username: settings.revolut_username ?? '',
@@ -311,6 +316,8 @@ export function toSettingsInput(values: Values): FormInput {
     number_format: values.number_format,
     intro: orNull(values.intro),
     footer: orNull(values.footer),
+    show_footer_phone: values.show_footer_phone,
+    show_footer_email: values.show_footer_email,
     qr_bill_enabled: values.qr_bill_enabled,
     revolut_enabled: values.revolut_enabled,
     // A pasted link is saved as its username; anything else goes as typed, for the API to refuse.
@@ -429,7 +436,8 @@ type SectionId =
   | 'dunning'
   | 'intro'
   | 'footer'
-export type SettingsPageId = 'company' | 'invoices'
+  | 'contract-signature'
+type SettingsPageId = 'company' | 'documents'
 /** Each section: its page, nav icon, the fields issuing needs (`required`) and the fields it saves. */
 const SECTIONS: {
   id: SectionId
@@ -441,7 +449,7 @@ const SECTIONS: {
 }[] = [
   {
     id: 'logo',
-    page: 'company',
+    page: 'documents',
     title: translate('logo'),
     icon: ImageIcon,
     required: [],
@@ -477,6 +485,14 @@ const SECTIONS: {
     ],
   },
   {
+    id: 'einvoice',
+    page: 'documents',
+    title: translate('eInvoices'),
+    icon: FileCode,
+    required: ['seller.electronic_address'],
+    fields: ['electronic_scheme', 'electronic_id'],
+  },
+  {
     id: 'vat',
     page: 'company',
     title: translate('vat'),
@@ -485,16 +501,8 @@ const SECTIONS: {
     fields: ['vat_registered', 'vat_number', 'default_vat_mode', 'default_vat_rate'],
   },
   {
-    id: 'einvoice',
-    page: 'invoices',
-    title: translate('eInvoices'),
-    icon: FileCode,
-    required: ['seller.electronic_address'],
-    fields: ['electronic_scheme', 'electronic_id'],
-  },
-  {
     id: 'bank',
-    page: 'company',
+    page: 'documents',
     title: translate('bankDetails'),
     icon: Landmark,
     required: ['iban'],
@@ -503,7 +511,7 @@ const SECTIONS: {
   // Not needed to issue: incomplete only while Revolut is on without a username.
   {
     id: 'payment',
-    page: 'invoices',
+    page: 'documents',
     title: translate('paymentMethods'),
     icon: CreditCard,
     required: ['revolut_username'],
@@ -511,7 +519,7 @@ const SECTIONS: {
   },
   {
     id: 'numbering',
-    page: 'invoices',
+    page: 'documents',
     title: translate('numbering'),
     icon: Hash,
     required: [],
@@ -519,15 +527,21 @@ const SECTIONS: {
   },
   {
     id: 'defaults',
-    page: 'invoices',
+    page: 'documents',
     title: translate('defaults'),
     icon: SlidersHorizontal,
     required: [],
-    fields: ['currency', 'language', 'default_terms_days'],
+    fields: [
+      'currency',
+      'language',
+      'default_terms_days',
+      'show_footer_phone',
+      'show_footer_email',
+    ],
   },
   {
     id: 'instalments',
-    page: 'invoices',
+    page: 'documents',
     title: translate('instalments2'),
     icon: CalendarRange,
     required: [],
@@ -542,7 +556,7 @@ const SECTIONS: {
   },
   {
     id: 'dunning',
-    page: 'invoices',
+    page: 'documents',
     title: translate('dunning'),
     icon: BellRing,
     required: [],
@@ -555,7 +569,7 @@ const SECTIONS: {
   },
   {
     id: 'intro',
-    page: 'invoices',
+    page: 'documents',
     title: translate('header'),
     icon: PanelTop,
     required: [],
@@ -563,11 +577,19 @@ const SECTIONS: {
   },
   {
     id: 'footer',
-    page: 'invoices',
+    page: 'documents',
     title: translate('footer'),
     icon: PanelBottom,
     required: [],
     fields: ['footer'],
+  },
+  {
+    id: 'contract-signature',
+    page: 'documents',
+    title: translate('yourSignatureForContracts'),
+    icon: FileSignature,
+    required: [],
+    fields: [],
   },
 ]
 const SAVED_SECTIONS = SECTIONS.filter((section) => section.fields.length > 0)
@@ -578,14 +600,14 @@ export function CompanySettingsPage() {
   return <SettingsPageFor page="company" />
 }
 
-/** Settings → Invoices: how invoices are numbered, paid, reminded and printed. */
-export function InvoiceSettingsPage() {
-  return <SettingsPageFor page="invoices" />
+export function DocumentDefaultsPage({ signature }: { signature: ReactNode }) {
+  return <SettingsPageFor page="documents" signature={signature} />
 }
 
-function SettingsPageFor({ page }: { page: SettingsPageId }) {
+function SettingsPageFor({ page, signature }: { page: SettingsPageId; signature?: ReactNode }) {
   const settings = useInvoiceSettings()
-  if (settings.data) return <SettingsForm settings={settings.data} page={page} />
+  if (settings.data)
+    return <SettingsForm settings={settings.data} page={page} signature={signature} />
   return (
     <>
       <SettingsHeader />
@@ -762,8 +784,18 @@ const NEXT_NUMBER_KINDS: { kind: NumberedKind; label: () => string }[] = [
 
 const bigInput = cn(inputClass, 'placeholder:text-placeholder')
 
-function SettingsForm({ settings, page }: { settings: InvoiceSettings; page: SettingsPageId }) {
-  const sections = SECTIONS.filter((section) => section.page === page)
+function SettingsForm({
+  settings,
+  page,
+  signature,
+}: {
+  settings: InvoiceSettings
+  page: SettingsPageId
+  signature?: ReactNode
+}) {
+  const sections = SECTIONS.filter(
+    (section) => section.page === page && (section.id !== 'contract-signature' || signature),
+  )
   const shows = (id: SectionId) => sections.some((section) => section.id === id)
   const router = useRouter()
   const canEdit = useCan('write:invoice-settings')
@@ -818,7 +850,9 @@ function SettingsForm({ settings, page }: { settings: InvoiceSettings; page: Set
   }
   const goTo = (id: SectionId) => {
     setActive(id)
-    document.getElementById(`section-${id}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+    document
+      .querySelector(`[data-section="${id}"]`)
+      ?.scrollIntoView({ behavior: 'smooth', block: 'start' })
   }
   // A fix link from a refused issue lands on its section (#vat) and the field to fix (?focus=seller.zip).
   const focusFromLink = useEffectEvent(() => {
@@ -846,17 +880,21 @@ function SettingsForm({ settings, page }: { settings: InvoiceSettings; page: Set
           canEdit ? undefined : (
             <span className="flex items-center gap-1.5 text-body-sm text-muted-foreground">
               <Lock className="size-3.5" />
-              {translate('viewOnlyAskAnOwnerOrAdminForEditAccess')}
+              {translate(
+                page === 'documents'
+                  ? 'workspaceDocumentSettingsViewOnly'
+                  : 'viewOnlyAskAnOwnerOrAdminForEditAccess',
+              )}
             </span>
           )
         }
       />
       <SettingsPage
-        title={page === 'company' ? translate('company') : translate('invoiceSettings')}
+        title={page === 'company' ? translate('company') : translate('documents')}
         description={
           page === 'company'
             ? translate('companySettingsDescription')
-            : translate('invoiceSettingsDescription')
+            : translate('documentSettingsDescription')
         }
         nav={sections.map((section) => (
           <button
@@ -1374,6 +1412,7 @@ function SettingsForm({ settings, page }: { settings: InvoiceSettings; page: Set
                 <FormField
                   id={inputId('number_format')}
                   label={translate('numberFormat')}
+                  width="md"
                   error={shown.number_format}
                 >
                   <div className="flex items-start gap-2">
@@ -1478,6 +1517,18 @@ function SettingsForm({ settings, page }: { settings: InvoiceSettings; page: Set
                     )}
                   </div>
                 </FormField>
+                <SwitchRow
+                  id={inputId('show_footer_phone')}
+                  label={translate('showPhoneInTheFooter')}
+                  checked={values.show_footer_phone}
+                  onCheckedChange={(checked) => set('show_footer_phone', checked)}
+                />
+                <SwitchRow
+                  id={inputId('show_footer_email')}
+                  label={translate('showEmailInTheFooter')}
+                  checked={values.show_footer_email}
+                  onCheckedChange={(checked) => set('show_footer_email', checked)}
+                />
               </Section>
             )}
 
@@ -1707,6 +1758,7 @@ function SettingsForm({ settings, page }: { settings: InvoiceSettings; page: Set
                 ),
             )}
           </fieldset>
+          {signature}
         </div>
       </SettingsPage>
     </>

@@ -33,7 +33,6 @@ const pages = [
   '/settings/documents',
   '/settings/emails',
   '/settings/employment',
-  '/settings/invoices',
   '/settings/scheduling',
   '/settings/workspace',
 ]

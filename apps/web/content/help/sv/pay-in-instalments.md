@@ -18,5 +18,5 @@ Automatiska betalningspåminnelser kräver **Pro** eller **Business** och använ
 
 ## Bra att veta
 
-- Du kan ange standardvärden under **Settings → Invoices → Instalments**.
+- Du kan ange standardvärden under **Settings → Documents → Instalments**.
 - Fakturor med delbetalningar ingår inte i kravhanteringen.

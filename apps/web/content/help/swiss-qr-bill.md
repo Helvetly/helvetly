@@ -8,7 +8,7 @@ updated: 2026-11-11
 
 Add a Swiss QR bill so your clients can pay with a quick scan.
 
-1. Go to **Settings → Invoices** (owners and admins).
+1. Go to **Settings → Documents** (owners and admins).
 2. Under **Bank account**, enter your **IBAN**. You need a CH or LI IBAN for a QR bill.
 3. Under **Payment methods**, turn on **Swiss QR bill**.
 4. New CHF and EUR invoices then get a payment slip on its own page. In the invoice editor, the **Payment** note says "QR bill attached".

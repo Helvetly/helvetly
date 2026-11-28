@@ -9,7 +9,7 @@ updated: 2026-11-11
 
 Renseignez une fois les coordonnées de votre entreprise ; chaque facture les réutilisera.
 
-1. Ouvrez **Paramètres → Factures**, ou choisissez **Paramètres de facture** dans le menu de la page **Factures**.
+1. Ouvrez **Paramètres → Documents**, ou choisissez **Paramètres des documents** dans le menu de la page **Factures**.
 2. Renseignez **Logo**, **Société** (nom et adresse) et **TVA**. Sous VAT, activez **Immatriculé à la TVA**, puis ajoutez votre IDE avec MWST, le taux par défaut et le mode de saisie des prix, nets ou bruts.
 3. Sous **Compte bancaire**, saisissez votre **IBAN** et votre banque. Sous **Modes de paiement**, activez **QR-facture suisse** et/ou **Revolut**.
 4. Sous **Numérotation**, choisissez l’un des formats usuels dans le pays de votre entreprise (par exemple 2026-001 en Suisse ou INV-0001 aux États-Unis), ou choisissez **Format personnalisé** et composez le vôtre avec du texte et des espaces réservés : {YYYY} ou {YY} (année), {MM} (mois), {DD} (jour), {TYPE} (INV, CN, DN, PF ou Q) et {NNN} (le numéro courant, complété à trois chiffres ; {N} sans complément). Le numéro courant est obligatoire. Avec une année dans le format, il recommence chaque année ; sans année, il ne recommence jamais. Après un import de factures dans un nouvel espace de travail, l’accueil propose de continuer leur numérotation.

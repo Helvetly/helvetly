@@ -9,7 +9,7 @@ updated: 2026-11-11
 
 Lägg till en schweizisk QR-betalningsdel så att kunden kan betala med en snabb skanning.
 
-1. Gå till **Settings → Invoices** (ägare och administratörer).
+1. Gå till **Settings → Documents** (ägare och administratörer).
 2. Ange **IBAN** under **Bank account**. QR-fakturan kräver ett IBAN från CH eller LI.
 3. Aktivera **Swiss QR bill** under **Payment methods**.
 4. Nya fakturor i CHF och EUR får betalningsdelen på en egen sida. I fakturaredigeraren visar **Payment** meddelandet ”QR bill attached”.

@@ -10,7 +10,7 @@ Let Helvetly chase overdue invoices for you, politely and on time.
 
 Automatic reminders need **Pro** or **Business**; each reminder sent uses one automated action.
 
-1. Go to **Settings → Invoices → Dunning** and turn on **Send reminders automatically**.
+1. Go to **Settings → Documents → Dunning** and turn on **Send reminders automatically**.
 2. Set up to three levels. For each level, set when it is **Sent**, an optional **Fee** and **Own text**. You can also set **Default interest**.
 3. Overdue invoices then get each level once, by email to the client's billing address, with a QR bill for the total.
 4. To act on one invoice, open it. The reminders card lets you **Send … now**, **Pause** or **Resume**. Each sent letter opens as a PDF.

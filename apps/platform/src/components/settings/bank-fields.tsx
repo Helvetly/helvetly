@@ -13,7 +13,7 @@ const detailFields = ['bank_name', 'bic'] as const
 
 /**
  * IBAN over the whole row, bank name and BIC side by side: the company's bank details in onboarding and
- * Settings → Company. Fragments of FormFields, so a settings section's grid places them (`width`) and
+ * Settings → Documents. Fragments of FormFields, so a settings section's grid places them (`width`) and
  * a plain two-column grid does too (the IBAN spans it).
  */
 export function BankFields({

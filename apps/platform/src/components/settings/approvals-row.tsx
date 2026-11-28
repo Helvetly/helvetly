@@ -31,7 +31,7 @@ export function approvalsSummary(policies: ApprovalPolicy[], currency: string): 
 
 const link = 'text-sm underline underline-offset-4'
 
-/** Settings → Invoices: where approvals stand, with the way to the Approvals tab. Owners and admins only. */
+/** Settings → Documents: where approvals stand, with the way to the Approvals tab. Owners and admins only. */
 export function ApprovalsRow({ currency }: { currency: string }) {
   const manager = isManager(useSession().data?.role)
   const lock = useFeatureLock('document_approvals')

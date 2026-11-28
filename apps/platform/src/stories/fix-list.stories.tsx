@@ -113,7 +113,7 @@ export const OneIssue: Story = {
     await expect(dialog.getByText('One thing to fix before issuing')).toBeVisible()
     await expect(list.getByRole('link', { name: /Bank details/ })).toHaveAttribute(
       'href',
-      '/settings/company/?focus=iban#bank',
+      '/settings/documents/?focus=iban#bank',
     )
   },
 }
@@ -127,7 +127,7 @@ export const ThreeIssues: Story = {
     await expect(list.getAllByRole('link').map((link) => link.getAttribute('href'))).toEqual([
       '/settings/company/?focus=seller.zip#company',
       '/settings/company/?focus=seller.vat_number#vat',
-      '/settings/company/?focus=iban#bank',
+      '/settings/documents/?focus=iban#bank',
     ])
     await expect(list.getByText('Your company details are missing: ZIP, City.')).toBeVisible()
     await expect(dialog.getByRole('link', { name: 'Open in editor' })).toBeVisible()
