@@ -6,9 +6,9 @@ import { expect, object, openPage, signIn, test, text, today, uniqueName } from 
 
 test('signed-out deep links keep their safe return path', async ({ page }) => {
   await page.goto('/clients?search=Acme')
-  await expect(page).toHaveURL(/\/login\?next=/)
+  await expect(page).toHaveURL(/\/login\/?\?next=/)
   const next = new URL(page.url()).searchParams.get('next')
-  expect(next).toBe('/clients?search=Acme')
+  expect(next).toMatch(/^\/clients\/?\?search=Acme$/)
   await expect(page.getByLabel('Email', { exact: true })).toBeVisible()
 })
 

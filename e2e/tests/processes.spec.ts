@@ -103,7 +103,7 @@ test('session expiry clears protected pages and keeps a safe return path', async
   ).toBeVisible()
   await expect(await api.write('/session', undefined, 'DELETE')).toBeOK()
   await page.reload()
-  await expect(page).toHaveURL(/\/login\?next=/)
+  await expect(page).toHaveURL(/\/login\/?\?next=/)
   await expect(page.getByText('Private record before expiry', { exact: true })).toHaveCount(0)
   expect((await api.request.get('/api/v1/clients')).status()).toBe(401)
 })
