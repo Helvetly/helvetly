@@ -466,7 +466,8 @@ export const fileUrl = (id: string, fileId: string) =>
 
 export const clientKeys = {
   all: ['clients'] as const,
-  list: (params: ListParams) => ['clients', 'list', params] as const,
+  list: (params: ListParams) =>
+    ['clients', 'list', { ...params, search: effectiveSearch(params.search) }] as const,
   detail: (id: string) => ['clients', id] as const,
   files: (id: string) => ['clients', id, 'files'] as const,
   tags: ['clients', 'tags'] as const,
