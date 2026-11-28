@@ -259,14 +259,6 @@ export const StepDialog: Story = {
   },
 }
 
-export const StepDialogDark: Story = { ...StepDialog, parameters: { dark: true } }
-
-export const StepDialogPhone: Story = {
-  ...StepDialog,
-  parameters: phone,
-  globals: { viewport: { value: 'phone' } },
-}
-
 /** A step the server refused is marked in the list. */
 export const StepsError: Story = {
   render: () => (
