@@ -971,7 +971,7 @@
   "scheduledSessionsAMonth": "Rendez-vous planifiés par mois",
   "aiImportTokensAMonth": "Jetons IA par mois pour l’import et le classement",
   "expensesAndReceipts": "Dépenses et justificatifs",
-  "schedulingBookingLinksAndCalendarSync": "Agenda, liens de réservation et synchronisation du calendrier",
+  "schedulingAndBookingLinks": "Agenda et liens de réservation",
   "aiImportOfReceiptsInvoicesAndDocuments": "Import IA de justificatifs, factures et documents",
   "noSentWithHelvetlyOnEmailAndPDFs": "Pas de « Envoyé avec Helvetly » dans les e-mails et PDF",
   "cmpPerMonth": "{price} / mois",

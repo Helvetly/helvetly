@@ -4,7 +4,7 @@ description: Activez le portail client pour permettre à un client de consulter 
 category: Clients
 categoryLabel: Clients
 order: 3
-updated: 2026-11-24
+updated: 2026-11-28
 ---
 
 Le portail client offre à votre client un espace privé où retrouver ses factures et documents.
@@ -18,7 +18,7 @@ Le portail client fait partie de **Business**. Les clients du portail ne sont pa
 
 ## Bon à savoir
 
-- Les personnes de contact ne sont pas des identifiants de connexion au portail. Celui-ci utilise l’adresse e-mail du client.
+- Pour donner un accès personnel à un participant, activez les portails de l’espace de travail et du client. Dans **Personnes**, renseignez son adresse e-mail, puis choisissez **Activer l’accès au portail** dans ses actions. Il voit ses propres séances et les documents partagés avec lui. Si les documents sont adressés aux participants, il voit aussi ses factures et ses demandes de signature.
 - La désactivation du portail ou le changement de l’e-mail du client le déconnecte immédiatement du portail.
 
 Copiez l’adresse du portail de cet espace pour le client. Le portail commun peut lui envoyer les liens vers ses fournisseurs par e-mail. Depuis sa fiche, ouvrez l’aperçu du portail en lecture seule pour vérifier ce qu’il voit.

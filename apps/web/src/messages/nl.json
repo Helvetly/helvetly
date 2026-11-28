@@ -971,7 +971,7 @@
   "scheduledSessionsAMonth": "Geplande afspraken per maand",
   "aiImportTokensAMonth": "AI-tokens per maand voor import en archivering",
   "expensesAndReceipts": "Uitgaven en bonnen",
-  "schedulingBookingLinksAndCalendarSync": "Planning, boekingslinks en agendasynchronisatie",
+  "schedulingAndBookingLinks": "Planning en boekingslinks",
   "aiImportOfReceiptsInvoicesAndDocuments": "AI-import van bonnen, facturen en documenten",
   "noSentWithHelvetlyOnEmailAndPDFs": "Geen „Verzonden met Helvetly” in e-mails en pdf’s",
   "cmpPerMonth": "{price} / maand",

@@ -10,10 +10,9 @@ import { ArrowDown, Ban, Globe, RefreshCw, Sparkles, UsersRound } from 'lucide-r
 import Link from 'next/link'
 
 import { Cta } from '@/components/cta'
-import { useOfferStatus } from '@/components/offer-provider'
+import { useOfferStatus, usePricingCurrency } from '@/components/offer-provider'
 import { useBillingInterval } from '@/lib/billing-interval'
 import { cn } from '@/lib/cn'
-import { useCurrency } from '@/lib/currency'
 import { translatorFor } from '@/lib/i18n'
 import { planCatalogue, projectPlans } from '@/lib/offer'
 import { type PlanId, plansIn, RECOMMENDED, TRIAL, YEARLY_DISCOUNT_PERCENT } from '@/lib/plans'
@@ -100,7 +99,7 @@ export function PricingCards() {
   const cards = planCards(catalogue, language).filter((card) => card.plan !== 'free')
   const free = publishedPrices('free')
   const [interval, setInterval] = useBillingInterval()
-  const currency = useCurrency()
+  const currency = usePricingCurrency()
   const offer = useOfferStatus()
   const unavailable = offer.status === 'unavailable'
   // What yearly gives as free months of Pro, from the published prices.

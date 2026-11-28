@@ -3,7 +3,7 @@ title: Een klant toegang tot het klantenportaal geven
 description: Schakel het klantenportaal in zodat een klant facturen, opdrachten, gedeelde documenten en eigen gegevens kan bekijken.
 category: Clients
 order: 3
-updated: 2026-11-24
+updated: 2026-11-28
 ---
 
 Het klantenportaal geeft je klant een eigen afgeschermde plek voor facturen en documenten.
@@ -17,7 +17,7 @@ Het klantenportaal hoort bij **Business**. Klanten in het portaal zijn geen beta
 
 ## Goed om te weten
 
-- Contactpersonen zijn geen portaalaccounts. Het portaal gebruikt het eigen e-mailadres van de klant.
+- Schakel het portaal van de werkruimte en dat van de klant in om een deelnemer een eigen login te geven. Vul onder **People** het e-mailadres van de deelnemer in en kies **Turn on portal access** in het actiemenu. De deelnemer ziet de eigen afspraken en de met die persoon gedeelde documenten. Als documenten aan deelnemers zijn gericht, ziet de deelnemer ook de eigen facturen en ondertekenverzoeken.
 - De schakelaar uitzetten of het e-mailadres van de klant wijzigen meldt de klant direct af bij het portaal.
 
 Kopieer het portaaladres van de werkruimte voor de klant. Via het gedeelde portaal kan de klant de links naar diens leveranciers per e-mail ontvangen. Open vanuit de klantkaart het alleen-lezenvoorbeeld van het portaal om te zien wat de klant ziet.

@@ -971,7 +971,7 @@
   "scheduledSessionsAMonth": "Appuntamenti pianificati al mese",
   "aiImportTokensAMonth": "Token IA al mese per importazione e archiviazione",
   "expensesAndReceipts": "Spese e ricevute",
-  "schedulingBookingLinksAndCalendarSync": "Agenda, link di prenotazione e sincronizzazione del calendario",
+  "schedulingAndBookingLinks": "Agenda e link di prenotazione",
   "aiImportOfReceiptsInvoicesAndDocuments": "Importazione IA di ricevute, fatture e documenti",
   "noSentWithHelvetlyOnEmailAndPDFs": "Nessun «Inviato con Helvetly» in e-mail e PDF",
   "cmpPerMonth": "{price} / mese",

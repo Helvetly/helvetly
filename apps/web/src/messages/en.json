@@ -971,7 +971,7 @@
   "scheduledSessionsAMonth": "Scheduled sessions a month",
   "aiImportTokensAMonth": "AI tokens a month for import and filing",
   "expensesAndReceipts": "Expenses and receipts",
-  "schedulingBookingLinksAndCalendarSync": "Scheduling, booking links and calendar sync",
+  "schedulingAndBookingLinks": "Scheduling and booking links",
   "aiImportOfReceiptsInvoicesAndDocuments": "AI import of receipts, invoices and documents",
   "noSentWithHelvetlyOnEmailAndPDFs": "No “Sent with Helvetly” on email and PDFs",
   "cmpPerMonth": "{price} / month",

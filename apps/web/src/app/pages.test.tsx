@@ -254,11 +254,12 @@ describe('pricing page', () => {
     expect(fetch).toHaveBeenCalledWith('/cdn-cgi/trace', expect.anything())
   })
 
-  it('asks the API for the offer once for the cards and the table', async () => {
+  it('requests the offer and visitor region once for the cards and the table', async () => {
     const fetch = serve()
     await renderPage(await PricingPage(english))
     await waitFor(() => expect(fetch).toHaveBeenCalledWith(OFFER_URL, expect.anything()))
     expect(fetch.mock.calls.filter(([url]) => url === OFFER_URL)).toHaveLength(1)
+    expect(fetch.mock.calls.filter(([url]) => url === '/cdn-cgi/trace')).toHaveLength(1)
     expect(screen.queryByText('Pricing is temporarily unavailable.')).toBeNull()
     expect(
       within(card(1))

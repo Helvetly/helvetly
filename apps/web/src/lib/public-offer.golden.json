@@ -48,7 +48,7 @@
     },
     {
       "key": "scheduling",
-      "label": "Scheduling, booking links and calendar sync",
+      "label": "Scheduling and booking links",
       "limit_keys": ["scheduled_events_per_month"],
       "plans": {
         "basic": true,

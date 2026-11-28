@@ -4,15 +4,16 @@ description: Conserva i contatti con cui lavori presso ogni cliente, con email, 
 category: Clients
 categoryLabel: Clienti
 order: 2
-updated: 2026-11-11
+updated: 2026-11-28
 ---
 
 Memorizza le persone di contatto di ogni cliente per sapere sempre a chi rivolgerti.
 
-1. Apri il cliente da **Clienti** e vai alla scheda **Contatti**.
+1. Con il permesso di modificare i clienti, apri la scheda del cliente da **Clienti** e scegli **Persone**.
 2. Fai clic su **Aggiungi contatto**, inserisci un nome ed eventualmente email e telefono, poi fai clic su **Aggiungi contatto**.
 3. Per modificare, rimuovere o scegliere **Rendi primario**, usa il menu **Azioni** (…) accanto al contatto.
 
 ## Da sapere
 
 - Se rimuovi il contatto principale, il più vecchio tra gli altri contatti diventa quello principale.
+- Per un’azienda, scegli **Aggiungi partecipante** per registrare chi usufruisce dei suoi servizi. Una persona può essere sia contatto di fatturazione sia partecipante.

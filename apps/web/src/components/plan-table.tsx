@@ -5,10 +5,9 @@ import { PlanHeadPrice } from '@helvetly/ui/components/plan-card'
 import { PlanComparison } from '@helvetly/ui/components/plan-comparison'
 import { planComparison, planFootnote } from '@helvetly/ui/lib/plan-features'
 
-import { useOfferStatus } from '@/components/offer-provider'
+import { useOfferStatus, usePricingCurrency } from '@/components/offer-provider'
 import { PlanCta, publishedPrices } from '@/components/pricing-cards'
 import { useBillingInterval } from '@/lib/billing-interval'
-import { useCurrency } from '@/lib/currency'
 import { planCatalogue } from '@/lib/offer'
 import { type PlanId, plansIn, RECOMMENDED } from '@/lib/plans'
 
@@ -16,7 +15,7 @@ import { type PlanId, plansIn, RECOMMENDED } from '@/lib/plans'
 function HeadPrice({ plan }: { plan: PlanId }) {
   const translate = useTranslate()
   const [interval] = useBillingInterval()
-  const currency = useCurrency()
+  const currency = usePricingCurrency()
   if (useOfferStatus().status === 'unavailable' && plan !== 'free')
     return (
       <p className="mt-1 text-body-sm text-muted-foreground">{translate('planPriceUnavailable')}</p>

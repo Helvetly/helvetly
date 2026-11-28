@@ -971,7 +971,7 @@
   "scheduledSessionsAMonth": "Geplante Termine pro Monat",
   "aiImportTokensAMonth": "KI-Tokens pro Monat für Import und Ablage",
   "expensesAndReceipts": "Ausgaben und Belege",
-  "schedulingBookingLinksAndCalendarSync": "Terminplanung, Buchungslinks und Kalender-Sync",
+  "schedulingAndBookingLinks": "Terminplanung und Buchungslinks",
   "aiImportOfReceiptsInvoicesAndDocuments": "KI-Import von Belegen, Rechnungen und Dokumenten",
   "noSentWithHelvetlyOnEmailAndPDFs": "Kein «Gesendet mit Helvetly» in E-Mails und PDFs",
   "cmpPerMonth": "{price} / Monat",

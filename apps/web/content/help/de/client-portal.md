@@ -4,7 +4,7 @@ description: Aktivieren Sie das Kundenportal, damit sich ein Kunde anmelden kann
 category: Clients
 categoryLabel: Kunden
 order: 3
-updated: 2026-11-24
+updated: 2026-11-28
 ---
 
 Das Kundenportal bietet Ihrem Kunden einen privaten Ort, an dem er seine Rechnungen und Dokumente finden kann.
@@ -18,7 +18,7 @@ Das Kundenportal ist Teil von **Business**. Kunden im Portal erhalten keine beza
 
 ## Gut zu wissen
 
-- Kontakte sind keine Portal-Logins. Das Portal verwendet die eigene E-Mail-Adresse des Kunden.
+- Für einen eigenen Zugang müssen das Portal des Arbeitsbereichs und das Kundenportal eingeschaltet sein. Hinterlegen Sie unter **Menschen** die E-Mail-Adresse der teilnehmenden Person und wählen Sie in deren Aktionen **Portalzugang einschalten**. Sie sieht ihre eigenen Termine und die für sie freigegebenen Dokumente. Sind Dokumente an Teilnehmende adressiert, sieht sie auch ihre eigenen Rechnungen und Unterschriftsanfragen.
 - Wenn Sie den Schalter ausschalten oder die E-Mail-Adresse des Kunden ändern, wird der Kunde sofort vom Portal abgemeldet.
 
 Kopieren Sie die Portaladresse dieses Arbeitsbereichs für Ihren Kunden. Das gemeinsame Portal kann ihm die Links zu seinen Lieferanten per E-Mail schicken. Über die schreibgeschützte Portalvorschau im Kundendatensatz sehen Sie, was ihm angezeigt wird.

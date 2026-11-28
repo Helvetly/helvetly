@@ -971,7 +971,7 @@
   "scheduledSessionsAMonth": "Naplánované schůzky za měsíc",
   "aiImportTokensAMonth": "AI tokeny za měsíc pro import a zakládání",
   "expensesAndReceipts": "Výdaje a účtenky",
-  "schedulingBookingLinksAndCalendarSync": "Plánování, rezervační odkazy a synchronizace kalendáře",
+  "schedulingAndBookingLinks": "Plánování a rezervační odkazy",
   "aiImportOfReceiptsInvoicesAndDocuments": "AI import účtenek, faktur a dokumentů",
   "noSentWithHelvetlyOnEmailAndPDFs": "Bez „Odesláno přes Helvetly“ v e-mailech a PDF",
   "cmpPerMonth": "{price} / měsíc",

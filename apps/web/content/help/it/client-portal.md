@@ -4,7 +4,7 @@ description: Attiva il portale clienti perché un cliente possa accedere a fattu
 category: Clients
 categoryLabel: Clienti
 order: 3
-updated: 2026-11-24
+updated: 2026-11-28
 ---
 
 Il portale clienti offre al cliente uno spazio privato dove trovare fatture e documenti.
@@ -18,7 +18,7 @@ Il portale clienti fa parte di **Business**. I clienti nel portale non sono post
 
 ## Da sapere
 
-- I contatti non sono credenziali di accesso al portale. Il portale usa l’indirizzo email del cliente stesso.
+- Per dare a un partecipante un accesso personale, attiva i portali dello spazio di lavoro e del cliente. In **Persone**, inserisci la sua email e scegli **Attiva l’accesso al portale** dal menu delle azioni. Vedrà le proprie sessioni e i documenti condivisi con lui. Se i documenti sono intestati ai partecipanti, vedrà anche le proprie fatture e richieste di firma.
 - Disattivare l’interruttore o modificare l’email del cliente lo disconnette immediatamente dal portale.
 
 Copia l’indirizzo del portale dello spazio di lavoro per il cliente. Dal portale comune il cliente può ricevere via e-mail i link ai propri fornitori. Per verificare cosa vede, apri l’anteprima in sola lettura dalla sua scheda.

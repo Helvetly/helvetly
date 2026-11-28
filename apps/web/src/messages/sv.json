@@ -971,7 +971,7 @@
   "scheduledSessionsAMonth": "Bokade möten per månad",
   "aiImportTokensAMonth": "AI-tokens per månad för import och arkivering",
   "expensesAndReceipts": "Utgifter och kvitton",
-  "schedulingBookingLinksAndCalendarSync": "Schemaläggning, bokningslänkar och kalendersynk",
+  "schedulingAndBookingLinks": "Schemaläggning och bokningslänkar",
   "aiImportOfReceiptsInvoicesAndDocuments": "AI-import av kvitton, fakturor och dokument",
   "noSentWithHelvetlyOnEmailAndPDFs": "Inget ”Skickat med Helvetly” i e-post och PDF",
   "cmpPerMonth": "{price} / månad",
