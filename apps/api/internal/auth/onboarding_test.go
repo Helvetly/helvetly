@@ -147,7 +147,11 @@ func TestOnboardingRequiresCurrentTermsAcceptance(t *testing.T) {
 	if err := e.db.QueryRow(context.Background(), `SELECT accepted_terms_by, accepted_terms_version, onboarded_at FROM workspaces WHERE id = $1`, session.Workspace.ID).Scan(&actor, &version, &acceptedAt); err != nil {
 		t.Fatal(err)
 	}
-	if checks != 1 || actor != session.User.ID || version != acceptance["accepted_terms_version"] || !acceptedAt.Equal(e.svc.now()) || !e.session(owner).Onboarded {
+	wantAcceptedAt := e.svc.now().Truncate(time.Microsecond) // PostgreSQL timestamp precision.
+	if !acceptedAt.Equal(wantAcceptedAt) {
+		t.Fatalf("acceptance time %v, want %v", acceptedAt, wantAcceptedAt)
+	}
+	if checks != 1 || actor != session.User.ID || version != acceptance["accepted_terms_version"] || !e.session(owner).Onboarded {
 		t.Fatalf("unexpected acceptance: %q, %q at %v after %d company checks", actor, version, acceptedAt, checks)
 	}
 }
