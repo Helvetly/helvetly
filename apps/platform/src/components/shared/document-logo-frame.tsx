@@ -206,7 +206,7 @@ export function DocumentLogoFrame({
           {...pointer}
           style={place}
           className={cn(
-            'absolute border border-white shadow-[0_0_0_1px_rgb(0_0_0/0.35)]',
+            'absolute border border-white ring-1 ring-black/35',
             locked ? 'cursor-default' : 'cursor-move',
           )}
         >
@@ -241,7 +241,7 @@ export function DocumentLogoFrame({
               >
                 <span
                   className={cn(
-                    'block rounded-full bg-white shadow-[0_0_0_1px_rgb(0_0_0/0.4)]',
+                    'block rounded-full bg-white ring-1 ring-black/40',
                     handle.x && handle.y ? 'size-2.5' : handle.x ? 'h-4 w-1.5' : 'h-1.5 w-4',
                   )}
                 />
