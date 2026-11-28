@@ -130,7 +130,11 @@ export class FinancialAPI {
   }
 }
 
-export async function signIn(request: APIRequestContext, email: string) {
+export async function signIn(
+  request: APIRequestContext,
+  email: string,
+  { finishOnboarding = true } = {},
+) {
   let sent = await request.post('/api/v1/auth/email/start', { data: { email } })
   if (sent.status() === 429) {
     const error = object(object(await sent.json()).error)
@@ -157,7 +161,11 @@ export async function signIn(request: APIRequestContext, email: string) {
   const csrf = text(object(await verified.json()).csrf_token)
   const api = new FinancialAPI(request, csrf, emailResendAt)
   const session = object(await (await request.get('/api/v1/session')).json())
-  if (session.onboarded === false && (session.role === 'owner' || session.role === 'admin')) {
+  if (
+    finishOnboarding &&
+    session.onboarded === false &&
+    (session.role === 'owner' || session.role === 'admin')
+  ) {
     await api.settings() // the server refuses to finish the welcome without the company details
     await api.finishOnboarding()
   }
