@@ -250,8 +250,8 @@ are the reference.
   Automation pool, AI approval, audited (`quote.contract_written`), session-only; without a model only templates and
   examples as they are. `…/contract-preview` prints the reviewed sections as a draft; `POST …/contracts` numbers,
   prints and files them, keeps them (`quote_contracts.sections`) and saves, emails or sends them for signature. A
-  member's own signature (`member_signatures`, a private workspace object never a document, drawn or uploaded in
-  Settings → Account, with a place defaulting to the workspace's city; `/api/v1/account/contract-signature`) is printed
+  member's own signature (`member_signatures`, a private workspace object never a document, typed, drawn or uploaded in
+  Settings → Documents, with a place defaulting to the workspace's city; `/api/v1/account/contract-signature`) is printed
   on the contractor's side with place and today's date when `delivery.signed` (audited `contract.signature_applied`);
   the client then signs alone, a date and a signature field in its column, else the contractor signs first. A
   template is picked in the first step and filled from the quote's fields, by name first, the rest by the model
