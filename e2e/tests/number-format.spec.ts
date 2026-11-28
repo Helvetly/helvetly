@@ -44,7 +44,9 @@ test('a custom number format is refused without a running number, saved from the
 
 test('legacy invoice settings links open Documents with their focus and anchor', async ({
   page,
+  api,
 }) => {
+  await api.settings()
   await page.goto('/settings/invoices?focus=qr_bill_enabled#payment')
   await expect(page).toHaveURL(/\/settings\/documents\/?\?focus=qr_bill_enabled#payment$/)
   await expect(page.getByRole('switch', { name: 'Swiss QR bill' })).toBeFocused()
