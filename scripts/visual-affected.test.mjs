@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 
-import { affectedStories } from './visual-affected.mjs'
+import { affectedStories, visualShards } from './visual-affected.mjs'
 
 // platform: preview imports globals.css and the drawers decorator; the drawers render client-detail, which a
 // row component opens through the drawers' hook. portal: one story of its own.
@@ -80,6 +80,7 @@ test('what wraps every story, the audit itself and unknown frontend files select
     ['packages/i18n/src/locales.json'],
     ['e2e/visual/storybook.ts'],
     ['scripts/visual-affected.mjs'],
+    ['.github/workflows/ci.yml'],
     ['pnpm-lock.yaml'],
     ['package.json'],
     ['apps/platform/next.config.ts'],
@@ -87,4 +88,10 @@ test('what wraps every story, the audit itself and unknown frontend files select
     ['apps/platform/src/components/other.tsx', 'apps/portal/vite.config.ts'],
   ])
     assert.equal(affectedStories(paths, graphs), null, paths.join(', '))
+})
+
+test('small audits use two screenshot runners and a full audit uses every runner', () => {
+  assert.deepEqual(visualShards({ platform: [], portal: [] }), ['1/2', '2/2'])
+  assert.equal(visualShards({ platform: Array(180).fill('a'), portal: [] }).length, 3)
+  assert.equal(visualShards(null).length, 10)
 })

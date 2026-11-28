@@ -477,9 +477,7 @@ export const FolderFirstOpen: Story = {
 /** A double-click opens the folder once: the second click lands on what the opened folder shows. */
 export const FolderDoubleClickOpensOnce: Story = {
   play: async ({ canvasElement }) => {
-    const body = within(canvasElement.ownerDocument.body)
-    await body.findAllByText('Contracts', {}, { timeout: 8000 })
-    const name = folderItem(canvasElement, 'fld_contracts')
+    const name = await waitFor(() => folderItem(canvasElement, 'fld_contracts'))
     const push = spyOn(window.history, 'pushState')
     try {
       await userEvent.dblClick(name)

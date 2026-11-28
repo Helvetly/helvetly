@@ -41,7 +41,9 @@ jobs:
     outputs:
       backend: ${{ steps.select.outputs.backend }}
       frontend: ${{ steps.select.outputs.frontend }}
+      visual: ${{ steps.select.outputs.visual }}
       e2e: ${{ steps.select.outputs.e2e }}
+      e2e-shards: ${{ steps.select.outputs.e2eShards }}
       build: ${{ steps.select.outputs.build }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -241,7 +243,7 @@ jobs:
 
   vitest:
     name: Unit and Storybook tests (${{ matrix.shard }})${{ needs.changes.result == 'skipped' && ' (metadata only)' || '' }}
-    needs: [changes, quick]
+    needs: changes
     if: ${{ !github.event.pull_request.draft && needs.changes.outputs.frontend == 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
@@ -278,7 +280,7 @@ jobs:
 
   coverage:
     name: Coverage report${{ needs.changes.result == 'skipped' && ' (metadata only)' || '' }}
-    needs: [changes, quick, vitest]
+    needs: [changes, vitest]
     if: ${{ !github.event.pull_request.draft && needs.changes.outputs.frontend == 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -308,9 +310,11 @@ jobs:
 
   storybook:
     name: Build Storybooks${{ needs.changes.result == 'skipped' && ' (metadata only)' || '' }}
-    needs: [changes, quick]
-    if: ${{ !github.event.pull_request.draft && needs.changes.outputs.frontend == 'true' }}
+    needs: changes
+    if: ${{ !github.event.pull_request.draft && needs.changes.outputs.visual == 'true' }}
     runs-on: ubuntu-latest
+    outputs:
+      shards: ${{ steps.audit.outputs.shards }}
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -318,14 +322,24 @@ jobs:
           fetch-depth: 0
           filter: blob:none # history for the diff below
           persist-credentials: false
+      - id: inputs
+        # A baseline refresh changes only PNGs. Every other tracked build input is part of the key.
+        run: echo "tree=$(git ls-files -s -- . ':(exclude)e2e/visual/__screenshots__/**' | git hash-object --stdin)" >> "$GITHUB_OUTPUT"
+      - id: bundle
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          key: storybook-linux-${{ steps.inputs.outputs.tree }}
+          path: |
+            apps/platform/storybook-static
+            apps/portal/storybook-static
       - *pnpm
       - *node
-      - *install
-      - run: pnpm build:storybook
-      # A PR's focus audit opens only the stories its changes reach. ready_for_review (like main, merge groups
-      # and manual runs) audits every story, so whatever the module graph missed still turns up there.
-      - if: github.event_name == 'pull_request' && github.event.action != 'ready_for_review'
-        run: node scripts/visual-affected.mjs '${{ github.event.pull_request.base.sha }}' e2e/visual/affected.json
+      - if: steps.bundle.outputs.cache-hit != 'true'
+        run: pnpm install --frozen-lockfile && pnpm build:storybook
+      - id: audit
+        env:
+          BASE: ${{ github.event_name == 'pull_request' && github.event.action != 'ready_for_review' && github.event.pull_request.base.sha || '' }}
+        run: node scripts/visual-affected.mjs "$BASE" e2e/visual/affected.json
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: storybook-${{ github.sha }}
@@ -338,8 +352,8 @@ jobs:
 
   visual:
     name: Visual regression (${{ matrix.shard }})${{ needs.changes.result == 'skipped' && ' (metadata only)' || '' }}
-    needs: [changes, quick, storybook]
-    if: ${{ !github.event.pull_request.draft && needs.changes.outputs.frontend == 'true' }}
+    needs: [changes, storybook]
+    if: ${{ !github.event.pull_request.draft && needs.changes.outputs.visual == 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     permissions:
@@ -348,7 +362,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: ['1/10', '2/10', '3/10', '4/10', '5/10', '6/10', '7/10', '8/10', '9/10', '10/10'] # screenshots and the focus audit of every story
+        shard: ${{ fromJSON(needs.storybook.outputs.shards) }}
     steps:
       - *checkout
       - *pnpm
@@ -371,14 +385,14 @@ jobs:
 
   e2e:
     name: E2E (${{ matrix.shard }})${{ needs.changes.result == 'skipped' && ' (metadata only)' || '' }}
-    needs: [changes, quick]
+    needs: changes
     if: ${{ !github.event.pull_request.draft && needs.changes.outputs.e2e == 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     strategy:
       fail-fast: false
       matrix:
-        shard: ['1/3', '2/3', '3/3']
+        shard: ${{ fromJSON(needs.changes.outputs.e2e-shards) }}
     env: # Postgres and S3 come from compose.e2e.yml, started by pnpm test:e2e
       HELVETLY_E2E_SHARD: ${{ matrix.shard }}
     steps:

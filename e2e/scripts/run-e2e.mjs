@@ -2,6 +2,8 @@ import { spawn, spawnSync } from 'node:child_process'
 import { mkdir, readdir, rm } from 'node:fs/promises'
 import { resolve } from 'node:path'
 
+import { specShards } from './shards.mjs'
+
 // Each spec gets a fresh API, schema and bucket. Auth's per-IP limits remain enabled.
 // The disposable Postgres and S3 of compose.e2e.yml come up first (a no-op when they already run).
 const up = spawnSync('docker', ['compose', '-f', '../compose.e2e.yml', 'up', '-d', '--wait'], {
@@ -12,14 +14,10 @@ if (up.status !== 0)
 const reports = resolve('test-results/e2e-blobs')
 await rm(reports, { recursive: true, force: true })
 await mkdir(reports, { recursive: true })
-// HELVETLY_E2E_SHARD=i/n runs every n-th spec from the i-th, so CI can spread the specs over parallel jobs.
 const [shard, shards] = (process.env.HELVETLY_E2E_SHARD ?? '1/1').split('/').map(Number)
-if (!(shards >= 1 && shard >= 1 && shard <= shards))
+if (!(Number.isInteger(shards) && Number.isInteger(shard) && shard >= 1 && shard <= shards))
   throw new Error('HELVETLY_E2E_SHARD must look like 1/2')
-const specs = (await readdir('tests'))
-  .filter((name) => name.endsWith('.spec.ts'))
-  .toSorted()
-  .filter((_, index) => index % shards === shard - 1)
+const specs = specShards(await readdir('tests'), shards)[shard - 1]
 let child
 let interrupted = false
 for (const signal of ['SIGINT', 'SIGTERM']) {

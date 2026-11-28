@@ -147,6 +147,8 @@ export const EventTypeDuration: Story = {
     await userEvent.click(picker(sheet, 'Duration'))
     await expect(await screen.findByRole('option', { name: /^1\.5 h until 15:30/ })).toBeVisible()
     await userEvent.keyboard('{Escape}')
+    // Radix restores focus after the popover exits. Opening the next picker during that handoff closes it.
+    await waitFor(() => expect(picker(sheet, 'Duration')).toHaveFocus())
     await pick(sheet, 'Event type', 'Intro call')
     await expect(await sheet.findByText(/3 Dec · 14:00 – 14:30 \(Zurich\)/)).toBeVisible()
     await expect(picker(sheet, 'Duration')).toHaveAccessibleName(/30 min/)

@@ -1,12 +1,31 @@
 import { execFileSync } from 'node:child_process'
-import { appendFileSync, readFileSync } from 'node:fs'
+import { appendFileSync, readdirSync, readFileSync } from 'node:fs'
 import { pathToFileURL } from 'node:url'
 
-const full = { backend: true, frontend: true, e2e: true, build: true }
+import { specShards } from '../e2e/scripts/shards.mjs'
+
+const allE2E = ['1/3', '2/3', '3/3']
+const full = {
+  backend: true,
+  frontend: true,
+  visual: true,
+  e2e: true,
+  build: true,
+  e2eShards: allE2E,
+}
 
 export function selectChecks(paths) {
   if (!paths.length) return { ...full }
-  const checks = { backend: false, frontend: false, e2e: false, build: false }
+  const checks = {
+    backend: false,
+    frontend: false,
+    visual: false,
+    e2e: false,
+    build: false,
+    e2eShards: allE2E,
+  }
+  const changedSpecs = []
+  let allSpecs = false
   for (const path of paths) {
     // Only prose in known locations is documentation; embedded Markdown is application code, and so
     // are the legal texts the web site renders at build time (apps/web/content/legal, under apps/web below).
@@ -15,17 +34,43 @@ export function selectChecks(paths) {
     // Workflows that neither build nor test the code: run cancellation and the release (which builds the image).
     if (/^\.github\/workflows\/(cancel-closed-pr|release)\.yml$/.test(path)) continue
     if (/\.(sql|xsd)$/.test(path)) return { ...full }
-    if (/^apps\/api\/(internal|cmd)\//.test(path)) {
+    if (/^apps\/api\/.*_test\.go$/.test(path)) {
+      checks.backend = true
+    } else if (
+      /^(apps\/(platform|portal|web)|packages\/(ui|i18n))\/src\/.*\.test\.tsx?$/.test(path)
+    ) {
+      checks.frontend = true
+    } else if (
+      /^(apps\/(platform|portal)|packages\/ui)\/src\/(stories\/|.*\.stories\.tsx?$)/.test(path)
+    ) {
+      checks.frontend = checks.visual = true
+    } else if (path.startsWith('e2e/visual/')) {
+      checks.visual = true
+    } else if (/^apps\/api\/(internal|cmd)\//.test(path)) {
+      allSpecs = true
       checks.backend = checks.e2e = checks.build = true
     } else if (/^(apps\/(platform|portal)\/(src|public)|packages\/ui\/src)\//.test(path)) {
-      checks.frontend = checks.e2e = checks.build = true
+      allSpecs = true
+      checks.frontend = checks.visual = checks.e2e = checks.build = true
     } else if (/^apps\/web\/(src|public|content)\//.test(path)) {
       checks.frontend = checks.build = true
     } else if (path.startsWith('e2e/tests/')) {
       checks.e2e = true
+      if (/^e2e\/tests\/[^/]+\.spec\.ts$/.test(path))
+        changedSpecs.push(path.slice('e2e/tests/'.length))
+      else allSpecs = true
     } else {
       // Config, tooling, dependencies and unfamiliar paths fail open to the full test suite.
       return { ...full }
+    }
+  }
+  if (changedSpecs.length && !allSpecs) {
+    const files = readdirSync(new URL('../e2e/tests/', import.meta.url))
+    if (changedSpecs.every((file) => files.includes(file))) {
+      const shards = specShards(files, allE2E.length)
+      checks.e2eShards = allE2E.filter((_, i) =>
+        shards[i].some((file) => changedSpecs.includes(file)),
+      )
     }
   }
   return checks
@@ -97,7 +142,7 @@ export function verifyResults(needs, draft) {
     if (needs[job]?.result !== 'success') throw new Error(`${job} did not succeed`)
   }
   const checks = needs.changes.outputs
-  for (const key of Object.keys(full)) {
+  for (const key of ['backend', 'frontend', 'visual', 'e2e', 'build']) {
     if (!['true', 'false'].includes(checks?.[key])) throw new Error(`Missing selection: ${key}`)
   }
   const jobs = {
@@ -106,8 +151,8 @@ export function verifyResults(needs, draft) {
     einvoice: checks.backend,
     vitest: checks.frontend,
     coverage: checks.frontend,
-    storybook: checks.frontend,
-    visual: checks.frontend,
+    storybook: checks.visual,
+    visual: checks.visual,
     e2e: checks.e2e,
   }
   // A job in `needs` that this map does not know would pass unchecked.
@@ -144,7 +189,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
       console.error('Event could not be read; selecting all checks.')
     }
     const output = Object.entries(checks)
-      .map(([key, value]) => `${key}=${value}\n`)
+      .map(([key, value]) => `${key}=${Array.isArray(value) ? JSON.stringify(value) : value}\n`)
       .join('')
     appendFileSync(process.env.GITHUB_OUTPUT, output)
     console.log(output)

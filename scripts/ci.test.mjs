@@ -7,12 +7,14 @@ import { join } from 'node:path'
 import { test } from 'node:test'
 import { fileURLToPath } from 'node:url'
 
+import { specShards } from '../e2e/scripts/shards.mjs'
 import { baseRunPassed, detectChecks, selectChecks, verifyResults } from './ci.mjs'
 
-const full = { backend: true, frontend: true, e2e: true, build: true }
-const docs = { backend: false, frontend: false, e2e: false, build: false }
+const e2eShards = ['1/3', '2/3', '3/3']
+const full = { backend: true, frontend: true, visual: true, e2e: true, build: true, e2eShards }
+const docs = { backend: false, frontend: false, visual: false, e2e: false, build: false, e2eShards }
 const frontend = { ...full, backend: false }
-const backend = { ...full, frontend: false }
+const backend = { ...full, frontend: false, visual: false }
 
 test('change selection follows application dependencies and defaults to full CI', () => {
   for (const [paths, expected] of [
@@ -20,11 +22,17 @@ test('change selection follows application dependencies and defaults to full CI'
     [['apps/platform/src/app/page.tsx'], frontend],
     [['apps/portal/src/app/page.tsx'], frontend],
     [['packages/ui/src/components/button.tsx'], frontend],
-    [['apps/web/src/app/page.tsx'], { ...frontend, e2e: false }],
-    [['apps/web/content/legal/terms.md', 'apps/web/src/lib/legal.ts'], { ...frontend, e2e: false }],
+    [['apps/web/src/app/page.tsx'], { ...frontend, e2e: false, visual: false }],
+    [
+      ['apps/web/content/legal/terms.md', 'apps/web/src/lib/legal.ts'],
+      { ...frontend, e2e: false, visual: false },
+    ],
     [['apps/web/next.config.ts'], full],
-    [['apps/web/content/legal/privacy-policy.md'], { ...frontend, e2e: false }],
-    [['apps/web/content/legal/privacy-policy.md', 'CONTRIBUTING.md'], { ...frontend, e2e: false }],
+    [['apps/web/content/legal/privacy-policy.md'], { ...frontend, e2e: false, visual: false }],
+    [
+      ['apps/web/content/legal/privacy-policy.md', 'CONTRIBUTING.md'],
+      { ...frontend, e2e: false, visual: false },
+    ],
     [['apps/api/internal/auth/auth.go'], backend],
     [['apps/api/internal/einvoice/ubl.go'], backend],
     [['apps/api/internal/vatreturn/xml.go'], backend],
@@ -44,7 +52,14 @@ test('change selection follows application dependencies and defaults to full CI'
     [['.github/workflows/standards.yml'], full],
     [['scripts/standards.sh'], full],
     [['.env.example'], full],
-    [['e2e/tests/journeys.spec.ts'], { ...docs, e2e: true }],
+    [['e2e/tests/helpers.ts'], { ...docs, e2e: true }],
+    [['e2e/visual/__screenshots__/button.png'], { ...docs, visual: true }],
+    [['apps/platform/src/components/button.test.tsx'], { ...docs, frontend: true }],
+    [
+      ['apps/platform/src/components/button.stories.tsx'],
+      { ...docs, frontend: true, visual: true },
+    ],
+    [['apps/api/internal/auth/auth_test.go'], { ...docs, backend: true }],
     [['unknown/path'], full],
     [['docs/schema.json'], full],
     [['apps/api/internal/auth/auth.go', 'apps/platform/src/lib/api.ts'], full],
@@ -134,7 +149,7 @@ test('PR diff includes older commits, deletions and both sides of a rename; erro
     )
     assert.equal(
       readFileSync(output, 'utf8'),
-      'backend=true\nfrontend=true\ne2e=true\nbuild=true\n',
+      'backend=true\nfrontend=true\nvisual=true\ne2e=true\nbuild=true\ne2eShards=["1/3","2/3","3/3"]\n',
     )
   } finally {
     rmSync(cwd, { recursive: true, force: true })
@@ -190,8 +205,8 @@ function results(checks) {
         einvoice: checks.backend,
         vitest: checks.frontend,
         coverage: checks.frontend,
-        storybook: checks.frontend,
-        visual: checks.frontend,
+        storybook: checks.visual,
+        visual: checks.visual,
         e2e: checks.e2e,
       }).map(([job, selected]) => [job, { result: selected ? 'success' : 'skipped' }]),
     ),
@@ -259,7 +274,7 @@ test('metadata edits cannot cancel PR verification or publish any of its check n
   assert.ok(jobs.some((job) => job.startsWith('required:\n')))
 })
 
-test('workflow keeps event transitions, shards, permissions and expensive jobs behind the quick gate', () => {
+test('workflow keeps event transitions, shards, permissions and parallel browser jobs', () => {
   const workflow = readFileSync(new URL('../.github/workflows/ci.yml', import.meta.url), 'utf8')
   for (const event of [
     'synchronize',
@@ -282,16 +297,20 @@ test('workflow keeps event transitions, shards, permissions and expensive jobs b
   assert.doesNotMatch(workflow, /pull_request_target|continue-on-error|paths-ignore:/)
   for (const job of ['static', 'go', 'einvoice', 'vitest', 'storybook', 'e2e']) {
     const section = workflow.split(`\n  ${job}:\n`)[1]?.split(/\n  [a-z]+:\n/)[0]
-    assert.match(section ?? '', /needs: \[changes, quick\]/, job)
+    assert.match(
+      section ?? '',
+      ['static', 'go', 'einvoice'].includes(job) ? /needs: \[changes, quick\]/ : /needs: changes\n/,
+      job,
+    )
     assert.match(section ?? '', /!github.event.pull_request.draft/, job)
   }
-  assert.match(workflow, /coverage:\n[\s\S]*?needs: \[changes, quick, vitest\]/)
+  assert.match(workflow, /coverage:\n[\s\S]*?needs: \[changes, vitest\]/)
   // The visual shards test the Storybooks the storybook job built once, and are skipped on drafts with it.
-  assert.match(workflow, /\n  visual:\n[^]*?needs: \[changes, quick, storybook\]/)
+  assert.match(workflow, /\n  visual:\n[^]*?needs: \[changes, storybook\]/)
   assert.equal(workflow.match(/shard: \['1\/2', '2\/2'\]/g)?.length, 1)
-  assert.equal(workflow.match(/shard: \['1\/3', '2\/3', '3\/3'\]/g)?.length, 1)
+  assert.ok(workflow.includes('shard: ${{ fromJSON(needs.changes.outputs.e2e-shards) }}'))
   assert.equal(workflow.match(/shard: \['1\/5', '2\/5', '3\/5', '4\/5', '5\/5'\]/g)?.length, 1)
-  assert.equal(workflow.match(/shard: \['1\/10', [^\]]*'10\/10'\]/g)?.length, 1)
+  assert.ok(workflow.includes('shard: ${{ fromJSON(needs.storybook.outputs.shards) }}'))
   const api = JSON.parse(readFileSync(new URL('../apps/api/package.json', import.meta.url), 'utf8'))
   assert.ok(
     workflow.includes(`run: ${api.scripts['test:xsd']}`),
@@ -404,4 +423,23 @@ test('the Storybook MSW workers never unregister themselves, never hold an event
       app,
     )
   }
+})
+
+test('each E2E spec selects exactly its runner and a fixture or runtime edit selects all', () => {
+  const files = readdirSync(new URL('../e2e/tests/', import.meta.url))
+  const shards = specShards(files, 3)
+  assert.deepEqual(
+    shards.flat().toSorted(),
+    files.filter((file) => file.endsWith('.spec.ts')).toSorted(),
+  )
+  for (const [i, shard] of shards.entries()) {
+    for (const file of shard)
+      assert.deepEqual(selectChecks([`e2e/tests/${file}`]).e2eShards, [e2eShards[i]])
+  }
+  for (const path of [
+    'e2e/tests/fixtures.ts',
+    'e2e/tests/deleted.spec.ts',
+    'apps/portal/src/page.tsx',
+  ])
+    assert.deepEqual(selectChecks(['e2e/tests/journeys.spec.ts', path]).e2eShards, e2eShards)
 })
