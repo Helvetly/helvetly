@@ -2,12 +2,10 @@ import type { Meta, StoryObj } from '@storybook/nextjs-vite'
 import { http, HttpResponse } from 'msw'
 import { expect, userEvent, waitFor, within } from 'storybook/test'
 
-import { AIApprovalProvider } from '@/components/ai/ai-approval'
 import { WelcomePage } from '@/components/onboarding/onboarding'
 import type { Session } from '@/lib/api'
 import type { HeidiUsage } from '@/lib/heidi'
-import type { ImportBatch } from '@/lib/imports'
-import { aiConsent, aiNotice } from '@/mocks/ai-notice'
+import { aiConsent } from '@/mocks/ai-notice'
 import { legalFormsHandler, sampleSettings } from '@/test/invoice-api'
 
 import { storySession } from './screen-fixtures'
@@ -115,7 +113,7 @@ export const NameRequired: Story = {
     await userEvent.click(welcome.getByRole('button', { name: /Get started/ }))
     await expect(input).toHaveAttribute('aria-invalid', 'true')
     await waitFor(() => expect(input).toHaveFocus())
-    await expect(welcome.getByText('Enter a name of up to 60 characters.')).toBeVisible()
+    await expect(welcome.getByText('Enter the name you’d like us to use.')).toBeVisible()
     await expect(canvasElement.querySelector('[data-testid="onboarding-step-company"]')).toBeNull()
   },
 }
@@ -232,12 +230,54 @@ export const CompanyRequired: Story = {
     await expect(name).toHaveAttribute('aria-invalid', 'true')
     await waitFor(() => expect(name).toHaveFocus())
     await expect(company.getByLabelText(/Apt \/ suite/)).not.toHaveAttribute('aria-invalid')
+    // Each field says what to enter, and every empty one shows an example of its own.
+    await expect(
+      company.getByText('Enter your company’s name as it should appear on invoices.'),
+    ).toBeVisible()
+    await expect(company.getByText('Enter the street of your business address.')).toBeVisible()
+    await expect(name).toHaveAttribute('placeholder', 'Muster Design GmbH')
+    await expect(company.getByLabelText(/^ZIP/)).toHaveAttribute('placeholder', '8001')
     await expect(canvasElement.querySelector('[data-testid="onboarding-step-logo"]')).toBeNull()
   },
 }
 
 export const CompanyRequiredDark: Story = {
   ...CompanyRequired,
+  parameters: { ...CompanyRequired.parameters, dark: true },
+}
+
+/** A filled field is checked when it is left: a short ZIP and a UID missing digits say what they should look like. */
+export const CompanyFormatErrors: Story = {
+  ...CompanyRequired,
+  play: async ({ canvasElement }) => {
+    await begin(canvasElement)
+    const company = within(await step(canvasElement, 'company'))
+    const zip = company.getByLabelText(/^ZIP/)
+    await waitFor(() => expect(zip).toBeEnabled())
+    // Tabbing through an empty field is quiet.
+    await userEvent.click(company.getByLabelText(/^Street/))
+    await userEvent.tab()
+    await expect(company.getByLabelText(/^Street/)).not.toHaveAttribute('aria-invalid')
+    await userEvent.type(zip, '80')
+    await userEvent.tab()
+    await expect(zip).toHaveAttribute('aria-invalid', 'true')
+    await expect(company.getByText('Enter a Swiss ZIP code like 8001.')).toBeVisible()
+    const vat = company.getByRole('switch', { name: /Registered for VAT/ })
+    if (vat.getAttribute('aria-checked') !== 'true') await userEvent.click(vat)
+    const uid = await company.findByLabelText(/^UID number/)
+    await userEvent.clear(uid)
+    await userEvent.type(uid, '123')
+    await userEvent.tab()
+    await expect(uid).toHaveAttribute('aria-invalid', 'true')
+    await expect(company.getByText('A UID has 9 digits, like 123.456.789.')).toBeVisible()
+    // Typing again clears the field's error.
+    await userEvent.type(zip, '01')
+    await expect(zip).not.toHaveAttribute('aria-invalid')
+  },
+}
+
+export const CompanyFormatErrorsDark: Story = {
+  ...CompanyFormatErrors,
   parameters: { ...CompanyRequired.parameters, dark: true },
 }
 
@@ -259,7 +299,9 @@ export const WorkspaceNameRequired: Story = {
     )
     await userEvent.click(welcome.getByRole('button', { name: /Get started/ }))
     await waitFor(() => expect(workspace).toHaveAttribute('aria-invalid', 'true'))
-    await expect(welcome.getAllByText('Required').length).toBeGreaterThan(0)
+    await expect(
+      welcome.getAllByText('Enter your workspace name. You can change it later.').length,
+    ).toBeGreaterThan(0)
   },
 }
 
@@ -522,7 +564,7 @@ export const PaymentTermsCustom: Story = {
     await next(canvasElement, 'company', /Continue/)
     await next(canvasElement, 'logo', /^Continue/)
     const prefs = within(await step(canvasElement, 'preferences'))
-    await expect(prefs.getByRole('radio', { name: '30 days' })).toBeChecked()
+    await expect(prefs.getByRole('radio', { name: '14 days' })).toBeChecked()
     await expect(prefs.getByRole('button', { name: 'Payment terms' })).toBeVisible()
     await userEvent.click(prefs.getByRole('radio', { name: 'Custom' }))
     const days = prefs.getByLabelText('Number of days')
@@ -530,7 +572,9 @@ export const PaymentTermsCustom: Story = {
     await userEvent.type(days, '366')
     termsSaved.length = 0
     await userEvent.click(prefs.getByRole('button', { name: /Continue/ }))
-    await expect(await prefs.findByText('Enter 0 to 365 days.')).toBeVisible()
+    await expect(
+      await prefs.findByText('Enter a whole number of days from 0 to 365.'),
+    ).toBeVisible()
     await waitFor(() => expect(days).toHaveFocus())
     await expect(termsSaved).toHaveLength(0)
     await userEvent.clear(days)
@@ -575,8 +619,8 @@ export const SaveErrorDark: Story = {
   parameters: { ...SaveError.parameters, dark: true },
 }
 
-/** With an AI model on the server, "Bring your data" sits before the last step and reuses the import drawer. */
-const aiHandlers = (granted: boolean, extra: ReturnType<typeof http.get>[] = []) => [
+/** Importing is no step of the welcome, AI or not: five steps; the dashboard offers it (Pages/Dashboard ImportCard). */
+const aiHandlers = [
   http.get('/api/v1/auth/config', () =>
     HttpResponse.json({
       google: true,
@@ -586,133 +630,20 @@ const aiHandlers = (granted: boolean, extra: ReturnType<typeof http.get>[] = [])
       ai_available: true,
     }),
   ),
-  http.get('/api/v1/heidi/usage', () => HttpResponse.json(usage(true, granted))),
-  http.get('/api/v1/heidi/consent', () =>
-    HttpResponse.json({ data: aiConsent(granted), notice: aiNotice }),
-  ),
-  http.put('/api/v1/heidi/consent', () => HttpResponse.json({ data: aiConsent(true) })),
-  http.get('/api/v1/imports', () => HttpResponse.json({ data: [] })),
-  ...extra,
+  http.get('/api/v1/heidi/usage', () => HttpResponse.json(usage(true, true))),
   ...meta.parameters.msw.handlers,
 ]
-const withAI = (handlers: ReturnType<typeof aiHandlers>) => ({
-  parameters: { msw: { handlers } },
-  render: () => (
-    <AIApprovalProvider>
-      <WelcomePage session={session} />
-    </AIApprovalProvider>
-  ),
-})
 
-const toImportStep = async (canvasElement: HTMLElement) => {
-  await begin(canvasElement)
-  await next(canvasElement, 'company', /Continue/)
-  await next(canvasElement, 'logo', /^Continue/)
-  await next(canvasElement, 'preferences', /Continue/)
-  const importing = within(await step(canvasElement, 'import'))
-  const heading = await importing.findByRole('heading', { name: 'Bring your data' })
-  await waitFor(() => expect(heading).toHaveFocus())
-  return importing
-}
-
-const body = () => within(document.body)
-const chooseFile = async () => {
-  const input = await body().findByLabelText('Choose files to import')
-  await userEvent.upload(input, new File(['name;email\nMuster AG;info@muster.ch'], 'clients.csv'))
-  await expect(body().getByText('clients.csv')).toBeVisible()
-}
-
-/** The step is optional: a primary action to import and a Skip; the count includes it. */
-export const ImportStepEmpty: Story = {
-  ...withAI(aiHandlers(true)),
-  play: async ({ canvasElement }) => {
-    const importing = await toImportStep(canvasElement)
-    await expect(canvasElement.querySelector('progress')).toHaveAttribute('max', '6')
-    await expect(importing.getByRole('button', { name: 'Skip' })).toBeVisible()
-    await expect(importing.getByRole('button', { name: 'Import documents' })).toBeEnabled()
-  },
-}
-
-export const ImportStepEmptyDark: Story = {
-  ...ImportStepEmpty,
-  parameters: { ...ImportStepEmpty.parameters, dark: true },
-}
-
-/** The approval is asked when the files are read; Not now keeps them in the drawer. */
-export const ImportStepConsent: Story = {
-  ...withAI(aiHandlers(false)),
-  play: async ({ canvasElement }) => {
-    const importing = await toImportStep(canvasElement)
-    await userEvent.click(importing.getByRole('button', { name: 'Import documents' }))
-    await chooseFile()
-    await userEvent.click(body().getByRole('button', { name: 'Process with AI' }))
-    const ask = await body().findByRole('dialog', { name: aiNotice.title })
-    await userEvent.click(within(ask).getByRole('button', { name: 'Not now' }))
-    await waitFor(() => expect(body().queryByRole('dialog', { name: aiNotice.title })).toBeNull())
-    await expect(body().getByText('clients.csv')).toBeVisible()
-  },
-}
-
-const reviewBatch: ImportBatch = {
-  id: 'imp_onboarding',
-  kind: 'auto',
-  status: 'review',
-  created_at: '2026-11-16T09:30:00Z',
-  files: [
-    {
-      id: 'imf_1',
-      name: 'clients.csv',
-      size: 4800,
-      content_type: 'text/plain',
-      status: 'done',
-      error: null,
-      chunks_done: 1,
-      chunks_total: 1,
-      reused: false,
-      document_type: 'client_list',
-    },
-  ],
-  records: [
-    {
-      id: 'imr_1',
-      file_id: 'imf_1',
-      kind: 'clients',
-      status: 'pending',
-      data: { name: 'Muster AG', email: 'info@muster.ch', city: 'Bern', country: 'CH' },
-      issues: {},
-      duplicate: null,
-      entity_id: null,
-      error: null,
-    },
-  ],
-}
-
-/** Approved: the files are read and the review shows the recognised documents, ready to import. */
-export const ImportStepReview: Story = {
-  ...withAI(
-    aiHandlers(true, [
-      http.post('/api/v1/imports', () => HttpResponse.json({ data: reviewBatch }, { status: 201 })),
-      http.get('/api/v1/imports/:id', () => HttpResponse.json({ data: reviewBatch })),
-    ]),
-  ),
-  play: async ({ canvasElement }) => {
-    const importing = await toImportStep(canvasElement)
-    await userEvent.click(importing.getByRole('button', { name: 'Import documents' }))
-    await chooseFile()
-    await userEvent.click(body().getByRole('button', { name: 'Process with AI' }))
-    const review = await body().findByRole('region', { name: 'clients.csv' })
-    await expect(within(review).getByText('Muster AG')).toBeVisible()
-  },
-}
-
-/** No AI model on the server: no import step, five steps, and the defaults lead to the end. */
-export const ImportStepAbsent: Story = {
+export const NoImportStep: Story = {
+  parameters: { msw: { handlers: aiHandlers } },
   play: async ({ canvasElement }) => {
     await begin(canvasElement)
     await next(canvasElement, 'company', /Continue/)
     await next(canvasElement, 'logo', /^Continue/)
+    await expect(within(canvasElement).getByText('Step 4 of 5')).toBeVisible()
     await next(canvasElement, 'preferences', /Continue/)
-    await within(await step(canvasElement, 'done')).findByRole('heading', { name: /all set/ })
+    const done = within(await step(canvasElement, 'done'))
+    await done.findByRole('heading', { name: /all set/ })
     await expect(canvasElement.querySelector('progress')).toHaveAttribute('max', '5')
     await expect(canvasElement.querySelector('[data-testid="onboarding-step-import"]')).toBeNull()
   },
@@ -728,6 +659,12 @@ export const NumberFormat: Story = {
     const year = new Date().getFullYear()
     await expect(await prefs.findByText(`Your next invoice: ${year}-001`)).toBeVisible()
     await userEvent.click(prefs.getByRole('button', { name: /Number format/ }))
+    // The country's usual numbering is marked in the list, and only that one.
+    const usual = await within(document.body).findByRole('option', {
+      name: /Common in Switzerland/,
+    })
+    await expect(usual).toHaveTextContent(`${year}-001`)
+    await expect(within(document.body).getAllByText('Common in Switzerland')).toHaveLength(1)
     await userEvent.click(
       await within(document.body).findByRole('option', { name: new RegExp(`RE-${year}-001`) }),
     )

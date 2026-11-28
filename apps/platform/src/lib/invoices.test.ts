@@ -24,6 +24,8 @@ import {
   nextNumberOf,
   numberFormatError,
   numberFormatsFor,
+  defaultNumberFormat,
+  hasCountryNumberFormats,
   formatAmount,
   formatMoney,
   formatWholeAmount,
@@ -454,4 +456,25 @@ describe('repeatsAmount', () => {
     expect(repeatsAmount({ ...line, discount_percent: '10' }, 'none')).toBe(false)
     expect(repeatsAmount(line, 'exclusive')).toBe(false)
   })
+})
+
+test.each([
+  ['CH', '{YYYY}-{NNN}'],
+  ['LI', '{YYYY}-{NNN}'],
+  ['DE', 'RE-{YYYY}-{NNN}'],
+  ['AT', 'RE-{YYYY}-{NNN}'],
+  ['FR', 'F{YYYY}-{NNNN}'],
+  ['IT', '{N}/{YYYY}'],
+  ['ES', 'F{YYYY}-{NNNN}'],
+  ['PL', 'FV/{N}/{YYYY}'],
+  ['GB', 'INV-{NNNN}'],
+  ['US', 'INV-{NNNN}'],
+  ['NL', '{YYYY}-{NNN}'],
+  ['', '{YYYY}-{NNN}'],
+  [undefined, '{YYYY}-{NNN}'],
+])('a new company in %s numbers its invoices %s by default', (country, format) => {
+  expect(defaultNumberFormat(country)).toBe(format)
+  // The default is always one of the country's presets, and only listed countries call it their usual one.
+  expect(numberFormatsFor(country)).toContain(format)
+  expect(hasCountryNumberFormats(country)).toBe(['', 'NL', undefined].every((c) => c !== country))
 })

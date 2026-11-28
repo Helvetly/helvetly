@@ -1,6 +1,13 @@
 import { sampleSettings } from '@/test/invoice-api'
 
-import { stepsFor, toSettingsInput, validate, valuesFrom } from './onboarding-model'
+import {
+  personNameError,
+  STEPS,
+  toSettingsInput,
+  validate,
+  valuesFrom,
+  workspaceNameError,
+} from './onboarding-model'
 
 test.each([
   ['registering moves the VAT mode off none', 'none', true, 'exclusive'],
@@ -93,7 +100,61 @@ test('a company not set up yet starts in the interface language; a set-up one ke
   expect(valuesFrom({ ...fresh, is_complete: true }, 'en').language).toBe('de')
 })
 
-test('the import step sits before the last one, and only when it can be used', () => {
-  expect(stepsFor(false)).toEqual(['welcome', 'company', 'logo', 'preferences', 'done'])
-  expect(stepsFor(true)).toEqual(['welcome', 'company', 'logo', 'preferences', 'import', 'done'])
+test('the welcome has five steps, without an import step', () => {
+  expect(STEPS).toEqual(['welcome', 'company', 'logo', 'preferences', 'done'])
+})
+
+test.each([
+  ['an empty Swiss ZIP', { zip: ' ' }, 'zip', 'Enter the ZIP.'],
+  ['a short Swiss ZIP', { zip: '80' }, 'zip', 'Enter a Swiss ZIP code like 8001.'],
+  [
+    'a UID missing digits',
+    { vat_registered: true, vat_number: 'CHE-123' },
+    'vat_number',
+    'A UID has 9 digits, like 123.456.789.',
+  ],
+  [
+    'an empty UID',
+    { vat_registered: true, vat_number: '' },
+    'vat_number',
+    'Enter your UID number, or turn VAT registration off.',
+  ],
+  [
+    'an empty foreign VAT number',
+    { country: 'DE', vat_registered: true, vat_number: '' },
+    'vat_number',
+    'Enter your VAT number, or turn VAT registration off.',
+  ],
+] as const)('%s says what to enter', (_, patch, field, message) => {
+  const values = { ...valuesFrom(sampleSettings()), ...patch }
+  expect(validate(values)[field]).toBe(message)
+})
+
+test('only Swiss and Liechtenstein ZIP codes are held to four digits', () => {
+  const values = valuesFrom(sampleSettings())
+  expect(validate({ ...values, zip: '8001' })).not.toHaveProperty('zip')
+  expect(validate({ ...values, country: 'LI', zip: '94900' })).toHaveProperty('zip')
+  expect(validate({ ...values, country: 'DE', zip: '10115' })).not.toHaveProperty('zip')
+})
+
+test('an empty name and a too long one get different messages', () => {
+  expect(personNameError('Anna')).toBeUndefined()
+  expect(personNameError('  ')).toBe('Enter the name you’d like us to use.')
+  expect(personNameError('x'.repeat(61))).toBe('Use 60 characters or fewer for your name.')
+  expect(workspaceNameError('')).toBe('Enter your workspace name. You can change it later.')
+  expect(workspaceNameError('x'.repeat(51))).toBe(
+    'Use 50 characters or fewer for the workspace name.',
+  )
+})
+
+test('a company not set up yet starts with its country’s usual numbering; a chosen format stays', () => {
+  const fresh = sampleSettings({ is_complete: false, number_format: '{YYYY}-{NNN}' })
+  fresh.seller.country = 'DE'
+  expect(valuesFrom(fresh).number_format).toBe('RE-{YYYY}-{NNN}')
+  const chosen = sampleSettings({ is_complete: false, number_format: '{YY}{NNNN}' })
+  chosen.seller.country = 'DE'
+  expect(valuesFrom(chosen).number_format).toBe('{YY}{NNNN}')
+  const done = sampleSettings({ is_complete: true, number_format: '{YYYY}-{NNN}' })
+  done.seller.country = 'DE'
+  expect(valuesFrom(done).number_format).toBe('{YYYY}-{NNN}')
 })

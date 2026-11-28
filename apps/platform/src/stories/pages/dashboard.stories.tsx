@@ -10,9 +10,15 @@ import { emptyExpenseSummary, storySession, unavailable } from '../screen-fixtur
 import { attentionHandlers } from './api'
 import { closeHeidi, dark, desktop, Frame, pageParameters, phone, shows } from './frame'
 
+/** The getting-started import card, dismissed for every story but its own, so the rest show the regular cards. */
+const IMPORT_DISMISSED = `helvetly.dashboard.import-dismissed:${JSON.stringify([storySession.workspace.id, storySession.user.id])}`
+
 const meta = {
   title: 'Pages/Dashboard',
-  beforeEach: closeHeidi,
+  beforeEach: () => {
+    localStorage.setItem(IMPORT_DISMISSED, '1')
+    closeHeidi()
+  },
   parameters: pageParameters('/', {}, attentionHandlers()),
   render: () => (
     <Frame>
@@ -503,8 +509,8 @@ export const DragToReorder: Story = {
       ]),
     )
     await expect(document.querySelector('[data-placeholder]')).toBeNull()
-    await expect(JSON.parse(localStorage.getItem(LAYOUT_KEY) ?? 'null')?.order.slice(0, 4)).toEqual(
-      ['cash-flow', 'year-over-year', 'spending', 'attention'],
+    await expect(JSON.parse(localStorage.getItem(LAYOUT_KEY) ?? 'null')?.order.slice(0, 5)).toEqual(
+      ['import', 'cash-flow', 'year-over-year', 'spending', 'attention'],
     )
     await expect(
       body().getByText('Needs attention dropped at position 4 of 5.'),
@@ -622,5 +628,46 @@ export const ChartHeightsStay: Story = {
     const cards = boxes()
     await expect(cards.attention?.height).toBe(cards['cash-flow']?.height)
     await expect(cards.spending?.height).toBe(cards['year-over-year']?.height)
+  },
+}
+
+/** Getting started: the AI import offered as a card above the others, which the person can dismiss for good. */
+const noImports = http.get('/api/v1/imports', () => HttpResponse.json({ data: [] }))
+
+export const ImportCard: Story = {
+  beforeEach: () => localStorage.removeItem(IMPORT_DISMISSED),
+  parameters: pageParameters('/', {}, [...attentionHandlers(), noImports]),
+  play: async (context) => {
+    await shows(/Cash flow/i)?.(context)
+    const card = await cardNamed('Import your existing invoices and documents')
+    await expect(order()[0]).toBe('Import your existing invoices and documents')
+    await userEvent.click(card.getByRole('button', { name: 'Import documents' }))
+    const drawer = await body().findByRole('dialog')
+    await expect(drawer).toBeVisible()
+    await userEvent.keyboard('{Escape}')
+    await waitFor(() => expect(body().queryByRole('dialog')).toBeNull())
+    await userEvent.click(card.getByRole('button', { name: 'Dismiss' }))
+    await waitFor(() =>
+      expect(order()).not.toContain('Import your existing invoices and documents'),
+    )
+    await expect(localStorage.getItem(IMPORT_DISMISSED)).toBe('1')
+  },
+}
+export const ImportCardDark = dark(ImportCard)
+export const ImportCardPhone = phone(ImportCard)
+
+/** A plan without the AI import names the plan that has it on the card; the drawer explains the rest. */
+export const ImportCardLocked: Story = {
+  beforeEach: () => localStorage.removeItem(IMPORT_DISMISSED),
+  parameters: pageParameters('/', {}, [
+    ...attentionHandlers(),
+    http.get('/api/v1/billing', () =>
+      HttpResponse.json({ data: billingFixture({ plan: 'free' }) }),
+    ),
+  ]),
+  play: async () => {
+    const card = await cardNamed('Import your existing invoices and documents')
+    await expect(await card.findByText('Pro')).toBeVisible()
+    await expect(card.getByRole('button', { name: 'Import documents' })).toBeEnabled()
   },
 }

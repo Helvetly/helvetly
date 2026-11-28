@@ -921,7 +921,10 @@ const COUNTRY_NUMBER_FORMATS: Record<string, NumberFormat[]> = {
   US: ['INV-{NNNN}', '{NNNNN}', 'INV-{YYYY}-{NNNN}', '{YYYY}{MM}-{NNN}'],
 }
 
-/** The preset number formats for a seller in country; elsewhere a neutral set. */
+/**
+ * The preset number formats for a seller in country; elsewhere a neutral set. The first of each list is the
+ * country's usual numbering and a new company's default (`defaultNumberFormat`); every preset counts on without gaps.
+ */
 export const numberFormatsFor = (country: string | undefined): NumberFormat[] =>
   COUNTRY_NUMBER_FORMATS[country ?? ''] ?? [
     '{YYYY}-{NNN}',
@@ -929,6 +932,17 @@ export const numberFormatsFor = (country: string | undefined): NumberFormat[] =>
     'INV-{YYYY}-{NNN}',
     TYPED_FORMAT,
   ]
+
+/** What a new company in country numbers its invoices with until someone picks a format. */
+export const defaultNumberFormat = (country: string | undefined): NumberFormat =>
+  numberFormatsFor(country)[0] ?? '{YYYY}-{NNN}'
+
+/** Whether country has its own presets, so its default can be called the country's usual one. */
+export const hasCountryNumberFormats = (country: string | undefined) =>
+  Object.hasOwn(COUNTRY_NUMBER_FORMATS, country ?? '')
+
+/** The payment terms of a new company, as the API's default settings (apps/api/internal/invoices/settings.go). */
+export const DEFAULT_TERMS_DAYS = 14
 
 /** What {TYPE} prints, as the API does; without {TYPE} a credit note, proforma or self-billed invoice gets its prefix. */
 const TYPE_LETTERS = {

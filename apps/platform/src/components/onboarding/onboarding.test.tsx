@@ -35,7 +35,6 @@ let named: unknown[] = []
 let asked: unknown[] = [] // any call to the (retired) name-suggestion endpoint
 let workspaceName = 'Muster GmbH'
 let usage: HeidiUsage = { ...noAI() }
-let uploads = 0
 let billing: Billing = billingFixture({ enabled: false, locked: false })
 function noAI(): HeidiUsage {
   return {
@@ -87,12 +86,6 @@ const server = setupServer(
   http.get('/api/v1/heidi/consent', () =>
     HttpResponse.json({ data: aiConsent(false), notice: aiNotice }),
   ),
-  // the import drawer lists earlier automatic imports: none in a new workspace
-  http.get('/api/v1/imports', () => HttpResponse.json({ data: [] })),
-  http.post('/api/v1/imports', () => {
-    uploads++
-    return HttpResponse.json({ error: { code: 'x', message: 'x' } }, { status: 500 })
-  }),
   http.post('/api/v1/session/onboarded', () => {
     finished++
     onboarded = true
@@ -124,7 +117,6 @@ beforeEach(() => {
   server.resetHandlers()
   onboarded = false
   usage = noAI()
-  uploads = 0
   finished = 0
   saved = []
   renamed = []
@@ -359,7 +351,7 @@ describe('the welcome', () => {
     fireEvent.change(input, { target: { value: 'x'.repeat(61) } })
     await user.click(get())
     expect(input).toHaveAttribute('aria-invalid', 'true')
-    expect(screen.getByText('Enter a name of up to 60 characters.')).toBeInTheDocument()
+    expect(screen.getByText('Use 60 characters or fewer for your name.')).toBeInTheDocument()
     expect(named).toEqual([])
   })
 
@@ -370,7 +362,7 @@ describe('the welcome', () => {
     await user.click(screen.getByRole('button', { name: /Get started/ }))
     expect(input).toHaveAttribute('aria-invalid', 'true')
     await waitFor(() => expect(input).toHaveFocus())
-    expect(screen.getByText('Enter a name of up to 60 characters.')).toBeInTheDocument()
+    expect(screen.getByText('Enter the name you’d like us to use.')).toBeInTheDocument()
     server.use(
       http.patch('/api/v1/account', () =>
         HttpResponse.json(
@@ -415,7 +407,14 @@ describe('the welcome', () => {
     const name = await screen.findByLabelText(/Company name/)
     expect(name).toHaveAttribute('aria-invalid', 'true')
     await waitFor(() => expect(name).toHaveFocus())
-    expect(screen.getAllByText('Required').length).toBeGreaterThanOrEqual(5)
+    for (const message of [
+      'Enter your company’s name as it should appear on invoices.',
+      'Enter the street of your business address.',
+      'Enter the number.',
+      'Enter the ZIP.',
+      'Enter the city of your business address.',
+    ])
+      expect(screen.getByText(message)).toBeInTheDocument()
     expect(screen.getByRole('heading', { name: 'Your company' })).toBeInTheDocument()
     expect(saved).toHaveLength(0)
     expect(finished).toBe(0)
@@ -435,7 +434,7 @@ describe('the welcome', () => {
     await fillCompany(user)
     await user.click(screen.getByLabelText(/Registered for VAT/))
     await user.click(screen.getByRole('button', { name: /Continue/ }))
-    expect(await screen.findByLabelText('UID number')).toHaveAttribute('aria-invalid', 'true')
+    expect(await screen.findByLabelText(/^UID number/)).toHaveAttribute('aria-invalid', 'true')
     expect(saved).toHaveLength(0)
     await user.click(screen.getByLabelText(/Registered for VAT/))
     await user.click(screen.getByRole('button', { name: /Continue/ }))
@@ -501,9 +500,9 @@ describe('the welcome', () => {
     })
 
     test.each([
-      ['', 'Required'],
-      ['   ', 'Required'],
-      ['x'.repeat(51), 'Enter a name of up to 50 characters.'],
+      ['', 'Enter your workspace name. You can change it later.'],
+      ['   ', 'Enter your workspace name. You can change it later.'],
+      ['x'.repeat(51), 'Use 50 characters or fewer for the workspace name.'],
     ])('the blank or over-long workspace name %j sends nothing', async (value, message) => {
       workspaceName = 'My workspace'
       const user = userEvent.setup()
@@ -694,8 +693,8 @@ describe('the welcome', () => {
     await fillCompany(user)
     await user.type(screen.getByLabelText(/Apt \/ suite/), '  3rd floor ')
     await user.click(screen.getByLabelText(/Registered for VAT/))
-    await user.type(screen.getByLabelText('UID number'), '109322552')
-    expect(screen.getByLabelText('UID number')).toHaveValue('109.322.552')
+    await user.type(screen.getByLabelText(/^UID number/), '109322552')
+    expect(screen.getByLabelText(/^UID number/)).toHaveValue('109.322.552')
     await user.type(screen.getByLabelText('IBAN'), 'CH93 0076 2011 6238 5295 8')
     await user.click(screen.getByRole('button', { name: /Continue/ }))
     expect(await screen.findByText(/UID number isn’t valid/)).toBeInTheDocument()
@@ -703,8 +702,8 @@ describe('the welcome', () => {
     expect(screen.getByLabelText('IBAN')).toHaveAttribute('aria-invalid', 'true')
     expect(saved).toHaveLength(0)
 
-    await user.clear(screen.getByLabelText('UID number'))
-    await user.type(screen.getByLabelText('UID number'), '109322551')
+    await user.clear(screen.getByLabelText(/^UID number/))
+    await user.type(screen.getByLabelText(/^UID number/), '109322551')
     await user.clear(screen.getByLabelText('IBAN'))
     await user.type(screen.getByLabelText('IBAN'), 'ch9300762011623852957')
     await user.click(screen.getByRole('button', { name: /Continue/ }))
@@ -757,17 +756,17 @@ describe('the welcome', () => {
     expect(finished).toBe(1)
   })
   describe('payment terms', () => {
-    test('offers 7, 14 and 30 days and Custom, with 30 chosen, and a help icon', async () => {
+    test('offers 7, 14 and 30 days and Custom, with 14 chosen, and a help icon', async () => {
       const user = userEvent.setup({ delay: null })
       await toDefaults(user)
       for (const name of ['7 days', '14 days', '30 days', 'Custom'])
         expect(screen.getByRole('radio', { name })).toBeInTheDocument()
-      expect(screen.getByRole('radio', { name: '30 days' })).toBeChecked()
+      expect(screen.getByRole('radio', { name: '14 days' })).toBeChecked()
       expect(screen.queryByLabelText('Number of days')).toBeNull()
       expect(screen.getByRole('button', { name: 'Payment terms' })).toBeInTheDocument()
-      await user.click(screen.getByRole('radio', { name: '14 days' }))
+      await user.click(screen.getByRole('radio', { name: '30 days' }))
       await user.click(screen.getByRole('button', { name: /Continue/ }))
-      await waitFor(() => expect(termsSaved()).toBe(14))
+      await waitFor(() => expect(termsSaved()).toBe(30))
     })
 
     test('a saved 10 days is shown as Custom with its value and is sent unchanged', async () => {
@@ -886,7 +885,9 @@ describe('the welcome', () => {
         if (text) await user.type(field, text)
         const before = saved.length
         await user.click(screen.getByRole('button', { name: /Continue/ }))
-        expect(await screen.findByText('Enter 0 to 365 days.')).toBeInTheDocument()
+        expect(
+          await screen.findByText('Enter a whole number of days from 0 to 365.'),
+        ).toBeInTheDocument()
         expect(field).toHaveAttribute('aria-invalid', 'true')
         await waitFor(() => expect(field).toHaveFocus())
         expect(saved).toHaveLength(before)
@@ -937,46 +938,24 @@ const available = () => {
     consent: aiConsent(false),
   }
 }
-const toImport = async (user: User) => {
-  await toDefaults(user)
-  await user.click(screen.getByRole('button', { name: /Continue/ }))
-  await screen.findByRole('heading', { name: 'Bring your data' })
-}
+describe('importing', () => {
+  test('is no step of the welcome: five steps without an AI model', async () => {
+    const user = userEvent.setup()
+    await toDefaults(user)
+    expect(screen.getByRole('progressbar', { name: 'Setup progress' })).toHaveAttribute('max', '5')
+    expect(screen.getByText('Step 4 of 5')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: /Continue/ }))
+    await screen.findByRole('heading', { name: /all set/ })
+  })
 
-describe('the import step', () => {
-  test('is absent without an AI model: five steps, the defaults lead to the end', async () => {
+  test('is no step with AI either; the last step still offers it', async () => {
+    available()
     const user = userEvent.setup()
     await toDefaults(user)
     expect(screen.getByRole('progressbar', { name: 'Setup progress' })).toHaveAttribute('max', '5')
     await user.click(screen.getByRole('button', { name: /Continue/ }))
     await screen.findByRole('heading', { name: /all set/ })
-  })
-
-  test('comes before the last step when AI is available, and Skip goes on', async () => {
-    available()
-    const user = userEvent.setup()
-    await toImport(user)
-    expect(screen.getByRole('progressbar', { name: 'Setup progress' })).toHaveAttribute('max', '6')
-    expect(screen.getByText('Step 5 of 6')).toBeInTheDocument()
-    await user.click(screen.getByRole('button', { name: 'Skip' }))
-    await screen.findByRole('heading', { name: /all set/ })
+    expect(screen.queryByRole('heading', { name: 'Bring your data' })).toBeNull()
     expect(screen.getByText('Import your clients')).toBeInTheDocument()
-  })
-
-  test('declining the AI approval keeps the chosen files and sends nothing', async () => {
-    available()
-    const user = userEvent.setup()
-    await toDefaults(user)
-    await user.click(screen.getByRole('button', { name: /Continue/ }))
-    await screen.findByRole('heading', { name: 'Bring your data' })
-    await user.click(screen.getByRole('button', { name: 'Import documents' }))
-    const drawer = await screen.findByRole('dialog')
-    const input = drawer.querySelector('input[type=file]') as HTMLInputElement
-    await user.upload(input, new File(['a,b'], 'clients.csv', { type: 'text/csv' }))
-    await user.click(within(drawer).getByRole('button', { name: 'Process with AI' }))
-    expect(await screen.findByRole('dialog', { name: aiNotice.title })).toBeVisible()
-    await user.click(screen.getByRole('button', { name: 'Not now' }))
-    expect(await within(drawer).findByText('clients.csv')).toBeInTheDocument()
-    expect(uploads).toBe(0)
   })
 })

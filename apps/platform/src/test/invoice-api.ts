@@ -38,7 +38,7 @@ export const sampleSettings = (change: Partial<InvoiceSettings> = {}): InvoiceSe
   bic: null,
   currency: 'CHF',
   language: 'de',
-  default_terms_days: 30,
+  default_terms_days: 14,
   number_format: '{YYYY}-{NNN}',
   footer: null,
   logo_file_id: null,
