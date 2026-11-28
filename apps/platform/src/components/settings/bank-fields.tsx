@@ -10,6 +10,20 @@ import { ibanInfo } from '@/lib/invoices'
 export type BankValues = { iban: string; bank_name: string; bic: string }
 type BankDetails = Pick<BankValues, 'bank_name' | 'bic'>
 const detailFields = ['bank_name', 'bic'] as const
+const swissBban = /^(\d{5})[A-Z0-9]{12}$/
+// SWIFT IBAN Registry: the first group is the national bank identifier.
+const bankCodeByCountry: Partial<Record<string, RegExp>> = {
+  BE: /^(\d{3})\d{9}$/,
+  CH: swissBban,
+  CZ: /^(\d{4})\d{16}$/,
+  DE: /^(\d{8})\d{10}$/,
+  ES: /^(\d{4})\d{16}$/,
+  FR: /^(\d{5})\d{5}[A-Z0-9]{11}\d{2}$/,
+  LI: swissBban,
+  MT: /^([A-Z]{4})\d{5}[A-Z0-9]{18}$/,
+  SI: /^(\d{5})\d{10}$/,
+  SK: /^(\d{4})\d{16}$/,
+}
 
 /**
  * IBAN over the whole row, bank name and BIC side by side: the company's bank details in onboarding and
@@ -39,10 +53,9 @@ export function BankFields({
   const [editedIban, setEditedIban] = useState(false)
   const [detected, setDetected] = useState<{ key: string; values: Partial<BankDetails> }>()
   const iban = values.iban.replace(/\s/g, '').toUpperCase()
-  const lookupKey =
-    /^(CH|LI)\d{7}[A-Z0-9]{12}$/.test(iban) && ibanInfo(iban).valid
-      ? iban.slice(0, 2) + iban.slice(4, 9)
-      : ''
+  const country = iban.slice(0, 2)
+  const bankCode = bankCodeByCountry[country]?.exec(iban.slice(4))?.[1]
+  const lookupKey = bankCode && ibanInfo(iban).valid ? country + bankCode : ''
   const showDetection =
     detected?.key === lookupKey &&
     detailFields.some((field) => values[field] && values[field] === detected.values[field])
@@ -52,7 +65,8 @@ export function BankFields({
     const patch: Partial<BankDetails> = {}
     for (const field of detailFields) {
       if (values[field] !== '' && values[field] !== detected?.values[field]) continue
-      if (values[field] !== bank[field]) patch[field] = bank[field]
+      const value = field === 'bank_name' && bank[field].length > 100 ? '' : bank[field]
+      if (values[field] !== value) patch[field] = value
     }
     if (Object.keys(patch).length) {
       onChange(patch)

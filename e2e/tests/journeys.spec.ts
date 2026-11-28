@@ -93,6 +93,67 @@ test('email sign-in validates input, rejects a wrong code, accepts once and logs
   expect((await page.request.get('/api/v1/session')).status()).toBe(401)
 })
 
+test('European IBANs fill bank details in onboarding and Documents settings', async ({
+  page,
+  email,
+}) => {
+  const bankName = page.getByRole('textbox', { name: 'Bank name', exact: true })
+  const bic = page.getByRole('textbox', { name: 'BIC / SWIFT', exact: true })
+  const iban = page.getByRole('textbox', { name: 'IBAN', exact: true })
+
+  async function checkBank(
+    input: string,
+    country: string,
+    code: string,
+    name: string,
+    swift: string,
+  ) {
+    const [response] = await Promise.all([
+      page.waitForResponse((res) => new URL(res.url()).pathname === '/api/v1/banks/lookup'),
+      iban.fill(input),
+    ])
+    expect(Object.fromEntries(new URL(response.url()).searchParams)).toEqual({ country, iid: code })
+    expect(response.ok()).toBe(true)
+    await expect(bankName).toHaveValue(name)
+    await expect(bic).toHaveValue(swift)
+  }
+  async function checkBankAutofill() {
+    await checkBank('DE89 3704 0044 0532 0130 00', 'DE', '37040044', 'Commerzbank', 'COBADEFFXXX')
+    await checkBank(
+      'FR14 2004 1010 0505 0001 3M02 606',
+      'FR',
+      '20041',
+      'La Banque Postale',
+      'PSSTFRPPXXX',
+    )
+  }
+
+  const api = await signIn(page.request, email, { finishOnboarding: false })
+  await page.goto('/welcome')
+  await page.getByRole('textbox', { name: /^What should we call you/ }).fill('Bank Directory Owner')
+  await page.getByRole('textbox', { name: /^Workspace name/ }).fill('Bank Directory Workspace')
+  await page.getByRole('button', { name: 'Get started', exact: true }).click()
+  await page.getByLabel(/^Company name/).fill('Directory AG')
+  await page.getByLabel(/^Street/).fill('Bahnhofstrasse')
+  await page.getByLabel(/^Number/).fill('1')
+  await page.getByLabel(/^ZIP/).fill('8001')
+  await page.getByLabel(/^City/).fill('Zurich')
+  await page.getByRole('switch', { name: 'Registered for VAT' }).click()
+  await checkBankAutofill()
+  await page.getByRole('button', { name: 'Continue', exact: true }).click()
+  await expect(page.getByRole('button', { name: 'Skip', exact: true })).toBeVisible()
+  const saved = await api.read('/invoice-settings')
+  expect(saved.bank_name).toBe('La Banque Postale')
+  expect(saved.bic).toBe('PSSTFRPPXXX')
+
+  await api.finishOnboarding()
+  await page.goto('/settings/documents#bank')
+  await expect(bankName).toHaveValue('La Banque Postale')
+  await bankName.clear()
+  await bic.clear()
+  await checkBankAutofill()
+})
+
 test('client form preserves validation, one rapid save and data after refresh', async ({
   page,
   api,
