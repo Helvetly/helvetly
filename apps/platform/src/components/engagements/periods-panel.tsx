@@ -90,11 +90,13 @@ export function PeriodsPanel({
           ? null
           : upfrontOpen
             ? {
+                kind: 'advance',
                 label: translate('invoiceUpfront'),
                 run: () => invoice.mutate({ period, kind: 'advance' }),
               }
             : hasUsage
               ? {
+                  kind: 'usage',
                   label: translate('invoiceUsage2'),
                   run: () =>
                     invoice.mutate({ period, kind: 'usage', detail: engagement.invoice_detail }),
@@ -156,7 +158,7 @@ export function PeriodsPanel({
                           onSelect: () => setSending(period),
                         },
                         upfront &&
-                          primary?.label !== 'Invoice upfront' && {
+                          primary?.kind !== 'advance' && {
                             id: 'upfront',
                             group: 'create',
                             icon: <FilePlus2 />,
@@ -167,7 +169,7 @@ export function PeriodsPanel({
                             onSelect: () => invoice.mutate({ period, kind: 'advance' }),
                           },
                         canInvoice &&
-                          primary?.label !== 'Invoice usage' && {
+                          primary?.kind !== 'usage' && {
                             id: 'usage',
                             group: 'create',
                             icon: <FilePlus2 />,

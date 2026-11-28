@@ -9,6 +9,7 @@ import { toast } from 'sonner'
 
 import type { Engagement, Entry, Period } from '@/lib/engagements'
 import { sendReport } from '@/lib/engagements'
+import * as i18n from '@/lib/i18n'
 import { setWorkspaceTimezone } from '@/lib/timezone'
 import { emptyState, schedulingHandlers } from '@/mocks/scheduling'
 
@@ -331,6 +332,30 @@ describe('invoicing', () => {
     await user.click(button)
     await waitFor(() => expect(invoiced).toMatchObject({ kind: 'usage', detail: 'summary' }))
   })
+
+  it.each([false, true])(
+    'offers the primary action only once in French (upfront invoiced: %s)',
+    async (alreadyInvoiced) => {
+      const fr = i18n.translateFor('fr')
+      const translation = vi.spyOn(i18n, 'translate').mockImplementation(fr)
+      try {
+        if (alreadyInvoiced)
+          periods = [
+            period({
+              advance_invoice: { id: 'inv_1', number: null, status: 'draft', kind: 'advance' },
+            }),
+          ]
+        const label = fr(alreadyInvoiced ? 'invoiceUsage2' : 'invoiceUpfront')
+        open()
+        expect(await screen.findByRole('button', { name: label })).toBeEnabled()
+        await userEvent.click(await screen.findByRole('button', { name: fr('periodActions') }))
+        expect(await screen.findByRole('menu')).toBeVisible()
+        expect(screen.queryByRole('menuitem', { name: label, exact: true })).toBeNull()
+      } finally {
+        translation.mockRestore()
+      }
+    },
+  )
 
   it('opens the new draft', async () => {
     const user = userEvent.setup()
