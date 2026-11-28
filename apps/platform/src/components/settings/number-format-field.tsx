@@ -7,7 +7,13 @@ import { useRef, useState } from 'react'
 import { Combobox, inputClass } from '@/components/clients/fields'
 import { HelpTip } from '@/components/settings/help-tip'
 import { translate } from '@/lib/i18n'
-import { exampleNumber, numberFormatsFor, today, type NumberFormat } from '@/lib/invoices'
+import {
+  exampleNumber,
+  hasCountryNumberFormats,
+  numberFormatsFor,
+  today,
+  type NumberFormat,
+} from '@/lib/invoices'
 
 const CUSTOM = 'custom'
 
@@ -57,10 +63,15 @@ export function NumberFormatField({
         id={id}
         value={custom ? CUSTOM : value}
         options={[
-          ...presets.map((format) => ({
+          ...presets.map((format, index) => ({
             value: format,
             label: exampleNumber(format, date, 1),
             hint: format,
+            adornment: index === 0 && country && hasCountryNumberFormats(country) && (
+              <span className="shrink-0 rounded-full bg-muted px-1.5 py-px text-micro text-muted-foreground">
+                {translate('numberFormatUsualIn', { country })}
+              </span>
+            ),
           })),
           { value: CUSTOM, label: translate('customNumberFormat') },
         ]}

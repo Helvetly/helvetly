@@ -5,7 +5,13 @@ import { COUNTRY_OPTIONS } from '@/components/clients/fields'
 import { LOGO_BOX_ASPECT } from '@/components/shared/document-logo-frame'
 import { streetLine } from '@/lib/clients'
 import { translate } from '@/lib/i18n'
-import { ibanInfo, toCents, type DocLanguage, type InvoiceSettings } from '@/lib/invoices'
+import {
+  DEFAULT_TERMS_DAYS,
+  ibanInfo,
+  toCents,
+  type DocLanguage,
+  type InvoiceSettings,
+} from '@/lib/invoices'
 
 import { vatNumber, type Values } from './onboarding-model'
 
@@ -102,7 +108,7 @@ export function InvoicePreview({
   const countryCode = values?.country || 'CH'
   const words = WORDS[language]
   const currency = values?.currency ?? 'CHF'
-  const days = values?.default_terms_days ?? 30
+  const days = values?.default_terms_days ?? DEFAULT_TERMS_DAYS
   const totals = sampleTotals(!!values?.vat_registered, vat)
   const locale = `${language}-${countryCode}`
   const rate = (Number(totals.rate) / 100).toLocaleString(locale, { maximumFractionDigits: 2 })

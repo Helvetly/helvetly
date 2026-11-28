@@ -538,7 +538,7 @@ func TestLateItemIssuedAfterResume(t *testing.T) {
 	if n := e.partials(b); n != 1 {
 		t.Fatalf("%d partials after resume past the due date", n)
 	}
-	want := time.Now().In(zone).AddDate(0, 0, 30).Format(time.DateOnly) // default_terms_days 30
+	want := time.Now().In(zone).AddDate(0, 0, 14).Format(time.DateOnly) // default_terms_days 14
 	if n := e.count(`SELECT count(*) FROM invoices WHERE id = $1 AND due_date = $2::date`, *e.get(b, p.ID).Items[0].InvoiceID, want); n != 1 {
 		t.Fatalf("late partial not due %s", want)
 	}

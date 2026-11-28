@@ -129,7 +129,7 @@ test('billing defaults: a new client starts with a real language, CHF and 30 day
     ),
   ).toMatchObject({ language: 'fr', currency: 'EUR', payment_terms_days: 45 })
   expect(validate(values({ name: 'A', payment_terms_days: '400' })).payment_terms_days).toBe(
-    'Enter 0 to 365 days.',
+    'Enter a whole number of days from 0 to 365.',
   )
   expect(CURRENCIES.slice(0, 2).map((currency) => currency.code)).toEqual(['CHF', 'EUR'])
 })

@@ -52,7 +52,7 @@ type Seller struct {
 
 func defaultSettings() Settings {
 	return Settings{Seller: Seller{Party: store.Party{Country: "CH"}}, VATRegistered: true, DefaultVATMode: invoicecalc.Exclusive,
-		DefaultVATRate: 810, Currency: "CHF", Language: "de", DefaultTermsDays: 30, NumberFormat: "{YYYY}-{NNN}", QRBillEnabled: true,
+		DefaultVATRate: 810, Currency: "CHF", Language: "de", DefaultTermsDays: 14, NumberFormat: "{YYYY}-{NNN}", QRBillEnabled: true,
 		Instalments: defaultInstalmentSettings(), Dunning: defaultDunningSettings(), PaymentConfirmation: true}
 }
 

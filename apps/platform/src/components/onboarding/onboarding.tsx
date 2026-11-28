@@ -4,6 +4,7 @@ import { Button } from '@helvetly/ui/components/button'
 import { Callout } from '@helvetly/ui/components/callout'
 import { describedBy, FormField } from '@helvetly/ui/components/form-field'
 import { HeidiSparkle } from '@helvetly/ui/components/heidi-mark'
+import { FieldError } from '@helvetly/ui/components/inline-error'
 import {
   InputGroup,
   InputGroupAddon,
@@ -39,7 +40,6 @@ import {
   inputClass,
 } from '@/components/clients/fields'
 import { useHeidi } from '@/components/heidi/heidi-provider'
-import { ImportDrawer } from '@/components/import/import-drawer'
 import { BankFields } from '@/components/settings/bank-fields'
 import { HelpTip } from '@/components/settings/help-tip'
 import { NumberFormatField } from '@/components/settings/number-format-field'
@@ -51,7 +51,8 @@ import { translate } from '@/lib/i18n'
 import {
   exampleNumber,
   numberFormatError,
-  numberFormatsFor,
+  defaultNumberFormat,
+  DEFAULT_TERMS_DAYS,
   ibanInfo,
   logoSrc,
   MISSING_LABELS,
@@ -60,7 +61,6 @@ import {
   useSaveInvoiceSettings,
   DOC_LANGUAGES,
   type InvoiceSettings,
-  type NumberFormat,
   unsupportedSellerCountry,
 } from '@/lib/invoices'
 import {
@@ -76,15 +76,14 @@ import { useUpdateWorkspace } from '@/lib/workspaces'
 
 import { InvoicePreview } from './invoice-preview'
 import { LogoCard } from './logo-card'
-import { NumberSuggestion } from './number-suggestion'
 import {
   fieldErrors,
   toSettingsInput,
   uidDigits,
-  stepsFor,
+  STEPS,
   validate,
-  validPersonName,
-  validWorkspaceName,
+  personNameError,
+  workspaceNameError,
   MAX_PERSON_NAME,
   MAX_WORKSPACE_NAME,
   valuesFrom,
@@ -121,13 +120,12 @@ export function WelcomePage({ session }: { session: Session }) {
   const router = useRouter()
   const searchParams = useSearchParams()
   const heidi = useHeidi()
-  // The import step needs the installation's AI model (its config, loaded here too: the welcome may open before the
-  // shell has it) and write access to documents.
+  // The last step's import card needs the installation's AI model (its config, loaded here too: the welcome may open
+  // before the shell has it) and write access to documents.
   useAuthConfig()
   const ai = useAI()
   const canImport = useCan('write:documents') && ai.available
-  const steps = stepsFor(canImport)
-  const [imported, setImported] = useState<string | null>(null)
+  const steps = STEPS
   const [step, setStep] = useState<StepId>('welcome')
   const index = steps.indexOf(step)
   const heading = useRef<HTMLHeadingElement>(null)
@@ -234,14 +232,8 @@ export function WelcomePage({ session }: { session: Session }) {
   const saveWelcomeNames = async () => {
     const name = nameInput.trim()
     const workspace = workspaceInput.trim()
-    const nameProblem = validPersonName(name)
-      ? undefined
-      : translate('enterANameOfUpToCharacters', { max: MAX_PERSON_NAME })
-    const workspaceProblem = validWorkspaceName(workspace)
-      ? undefined
-      : workspace
-        ? translate('enterANameOfUpToCharacters', { max: MAX_WORKSPACE_NAME })
-        : translate('thisIsRequired')
+    const nameProblem = personNameError(name)
+    const workspaceProblem = workspaceNameError(workspace)
     setNameError(nameProblem)
     setWorkspaceError(workspaceProblem)
     if (nameProblem || workspaceProblem) {
@@ -271,6 +263,12 @@ export function WelcomePage({ session }: { session: Session }) {
       return
     }
     next()
+  }
+  /** On leaving a filled field, its format is checked; an empty one waits for Continue, so tabbing through is quiet. */
+  const checkField = (field: string) => {
+    if (!values) return
+    const problem = Object.entries(validate(values, legalForms)).find(([key]) => key === field)?.[1]
+    if (problem) setErrors((current) => ({ ...current, [field]: problem }))
   }
   const saveAndNext = async () => {
     if (save.isPending) return
@@ -357,6 +355,7 @@ export function WelcomePage({ session }: { session: Session }) {
                   errors={errors}
                   busy={busy}
                   onChange={change}
+                  onCheck={checkField}
                   onBack={back}
                   onDone={() => void saveAndNext()}
                 />
@@ -383,22 +382,9 @@ export function WelcomePage({ session }: { session: Session }) {
                   onDone={() => void saveAndNext()}
                 />
               )}
-              {step === 'import' && (
-                <ImportStep
-                  heading={heading}
-                  imported={imported}
-                  onCreated={setImported}
-                  onNumberFormat={(number_format) =>
-                    setEdited((current) => current && { ...current, number_format })
-                  }
-                  onBack={back}
-                  onDone={next}
-                />
-              )}
               {step === 'done' && (
                 <DoneStep
                   heading={heading}
-                  imported={imported}
                   name={confirmedName}
                   settings={settings.data}
                   busy={busy}
@@ -610,6 +596,7 @@ function WelcomeStep({
             {...describedBy('onboarding-display-name', error)}
             className={inputClass}
             maxLength={MAX_PERSON_NAME}
+            placeholder={translate('onboardingNamePlaceholder')}
             autoComplete="off"
             value={input}
             readOnly={busy}
@@ -628,6 +615,7 @@ function WelcomeStep({
             {...describedBy('onboarding-workspace-name', workspaceError)}
             className={inputClass}
             maxLength={MAX_WORKSPACE_NAME}
+            placeholder={translate('onboardingWorkspacePlaceholder')}
             autoComplete="off"
             value={workspace}
             readOnly={busy}
@@ -652,6 +640,7 @@ function CompanyStep({
   errors,
   busy,
   onChange,
+  onCheck,
   onBack,
   onDone,
 }: {
@@ -661,11 +650,13 @@ function CompanyStep({
   errors: Errors
   busy: boolean
   onChange: (patch: Partial<Values>) => void
+  onCheck: (field: string) => void
   onBack?: () => void
   onDone: () => void
 }) {
   const iban = values ? ibanInfo(values.iban) : { valid: false as const }
   const formOptions = legalFormOptions(legalForms, values?.country ?? 'CH')
+  const swissZip = values?.country === 'CH' || values?.country === 'LI'
   // The form follows the name's ending ("… GmbH") until the person picks another one.
   const withName = (name: string): Partial<Values> => {
     if (!values) return { name }
@@ -678,12 +669,16 @@ function CompanyStep({
   const text = (
     field: 'name' | 'street' | 'street_number' | 'apt' | 'zip' | 'city',
     maxLength: number,
+    placeholder: string,
   ) => (
     <input
       {...describedBy(`onboarding-${field}`, errors[field])}
       className={inputClass}
       maxLength={maxLength}
+      placeholder={placeholder}
+      inputMode={field === 'zip' && swissZip ? 'numeric' : undefined}
       autoComplete={field === 'apt' ? 'address-line2' : undefined}
+      onBlur={(event) => event.target.value.trim() && onCheck(field)}
       value={values?.[field] ?? ''}
       disabled={!values}
       onChange={(event) =>
@@ -709,7 +704,7 @@ function CompanyStep({
           error={errors.name}
           required
         >
-          {text('name', 70)}
+          {text('name', 70, translate('onboardingCompanyPlaceholder'))}
         </FormField>
         <FormField
           id="onboarding-legal_form"
@@ -740,7 +735,7 @@ function CompanyStep({
             error={errors.street}
             required
           >
-            {text('street', 70)}
+            {text('street', 70, translate('onboardingStreetPlaceholder'))}
           </FormField>
           <FormField
             id="onboarding-street_number"
@@ -748,18 +743,23 @@ function CompanyStep({
             error={errors.street_number}
             required
           >
-            {text('street_number', 16)}
+            {text('street_number', 16, translate('onboardingNumberPlaceholder'))}
           </FormField>
           <FormField id="onboarding-apt" label={translate('aptSuite')} error={errors.apt}>
-            {text('apt', 50)}
+            {text('apt', 50, translate('onboardingAptPlaceholder'))}
           </FormField>
         </div>
         <div className="grid grid-cols-[6.5rem_minmax(0,1fr)] gap-3">
-          <FormField id="onboarding-zip" label="ZIP" error={errors.zip} required>
-            {text('zip', 16)}
+          <FormField
+            id="onboarding-zip"
+            label={translate('onboardingZip')}
+            error={errors.zip}
+            required
+          >
+            {text('zip', 16, translate('onboardingZipPlaceholder'))}
           </FormField>
           <FormField id="onboarding-city" label={translate('city')} error={errors.city} required>
-            {text('city', 35)}
+            {text('city', 35, translate('onboardingCityPlaceholder'))}
           </FormField>
         </div>
         <FormField
@@ -783,7 +783,14 @@ function CompanyStep({
             }
           />
         </FormField>
-        {values && <VatCard values={values} error={errors.vat_number} onChange={onChange} />}
+        {values && (
+          <VatCard
+            values={values}
+            error={errors.vat_number}
+            onChange={onChange}
+            onCheck={() => onCheck('vat_number')}
+          />
+        )}
         {/* Bank details: their own block, apart from the address and VAT, as on Settings → Company. */}
         <section
           aria-labelledby="onboarding-bank-title"
@@ -838,10 +845,13 @@ function VatCard({
   values,
   error,
   onChange,
+  onCheck,
 }: {
   values: Values
   error?: string
   onChange: (patch: Partial<Values>) => void
+  /** Checks a typed number once the field is left. */
+  onCheck: () => void
 }) {
   const on = values.vat_registered
   const swiss = values.country === 'CH' || values.country === 'LI'
@@ -868,6 +878,7 @@ function VatCard({
             id="onboarding-vat_number"
             label={swiss ? translate('uidNumber') : translate('vatNumber')}
             error={error}
+            required
           >
             {swiss ? (
               <InputGroup>
@@ -882,6 +893,7 @@ function VatCard({
                   autoComplete="off"
                   placeholder="123.456.789"
                   className="font-code"
+                  onBlur={(event) => event.target.value.trim() && onCheck()}
                   value={shown}
                   onChange={(event) => {
                     const typed = uidDigits(event.target.value)
@@ -899,6 +911,8 @@ function VatCard({
                 {...describedBy('onboarding-vat_number', error)}
                 className={cn(inputClass, 'font-code')}
                 autoComplete="off"
+                placeholder={VAT_EXAMPLES[values.country]}
+                onBlur={(event) => event.target.value.trim() && onCheck()}
                 value={values.vat_number}
                 onChange={(event) => onChange({ vat_number: event.target.value })}
               />
@@ -910,12 +924,18 @@ function VatCard({
   )
 }
 
-/** A preset number format follows the country to the new country's first preset; a custom one stays. */
+/** What a VAT number looks like where Helvetly's sellers are; elsewhere the field stays without an example. */
+const VAT_EXAMPLES: Partial<Record<string, string>> = {
+  AT: 'ATU12345678',
+  DE: 'DE123456789',
+  FR: 'FR12345678901',
+  IT: 'IT12345678901',
+}
+
+/** The number format follows the country to its usual one while it still is the old country's default; a chosen one stays. */
 function presetFor(values: Values | null, country: string): Partial<Values> {
-  const format = values?.number_format ?? '{YYYY}-{NNN}'
-  return numberFormatsFor(values?.country ?? 'CH').includes(format)
-    ? { number_format: numberFormatsFor(country)[0] }
-    : {}
+  if (!values || values.number_format !== defaultNumberFormat(values.country)) return {}
+  return { number_format: defaultNumberFormat(country) }
 }
 
 function LogoStep({
@@ -997,7 +1017,7 @@ function PreferencesStep({
   onSkip: () => void
   onDone: () => void
 }) {
-  const days = values?.default_terms_days ?? 30
+  const days = values?.default_terms_days ?? DEFAULT_TERMS_DAYS
   const numberFormat = values?.number_format ?? '{YYYY}-{NNN}'
   const [formatInvalid, setFormatInvalid] = useState(false)
   const formatError = formatInvalid ? (numberFormatError(numberFormat) ?? undefined) : undefined
@@ -1023,6 +1043,7 @@ function PreferencesStep({
         }
         if (numberFormatError(numberFormat)) {
           setFormatInvalid(true)
+          document.getElementById('onboarding-number-format')?.focus()
           return
         }
         onDone()
@@ -1099,7 +1120,7 @@ function PreferencesStep({
                   {...describedBy('onboarding-terms', termsError)}
                   ref={termsField}
                   aria-label={translate('numberOfDays')}
-                  className={cn(inputClass, 'w-20 tabular-nums')}
+                  className={cn(inputClass, 'w-20 text-foreground tabular-nums')}
                   inputMode="numeric"
                   autoComplete="off"
                   maxLength={3}
@@ -1117,11 +1138,7 @@ function PreferencesStep({
               </span>
             )}
           </div>
-          {termsError && (
-            <p id="onboarding-terms-error" className="text-xs text-destructive">
-              {termsError}
-            </p>
-          )}
+          {termsError && <FieldError id="onboarding-terms-error">{termsError}</FieldError>}
         </fieldset>
       </div>
       <Actions onBack={onBack} skip={!edited && <SkipButton onClick={onSkip} />}>
@@ -1133,76 +1150,8 @@ function PreferencesStep({
   )
 }
 
-/** Optional: the existing AI import in its drawer; the drawer asks for the AI approval when the files are read. */
-function ImportStep({
-  heading,
-  imported,
-  onCreated,
-  onNumberFormat,
-  onBack,
-  onDone,
-}: {
-  heading: HeadingRef
-  imported: string | null
-  onCreated: (summary: string) => void
-  onNumberFormat: (format: NumberFormat) => void
-  onBack?: () => void
-  onDone: () => void
-}) {
-  const [open, setOpen] = useState(false)
-  return (
-    <div>
-      <StepHeader heading={heading} title={translate('bringYourData')}>
-        {translate('bringYourDataIntro')}
-      </StepHeader>
-      {imported && (
-        <output className="mt-7 block">
-          <Callout tone="success">{translate('importedSummary', { summary: imported })}</Callout>
-        </output>
-      )}
-      {imported && (
-        <div className="mt-3">
-          <NumberSuggestion imported={imported} onApplied={onNumberFormat} />
-        </div>
-      )}
-      <Actions
-        onBack={onBack}
-        skip={
-          imported ? (
-            <SkipButton onClick={() => setOpen(true)}>
-              {translate('importMoreDocuments')}
-            </SkipButton>
-          ) : (
-            <SkipButton onClick={onDone} />
-          )
-        }
-      >
-        <Button
-          size="xl"
-          type="button"
-          className={bigButton}
-          onClick={imported ? onDone : () => setOpen(true)}
-        >
-          {imported ? (
-            <>
-              {translate('continue2')} <ArrowRight />
-            </>
-          ) : (
-            <>
-              <FileUp />
-              {translate('importDocuments')}
-            </>
-          )}
-        </Button>
-      </Actions>
-      {open && <ImportDrawer kind="auto" onCreated={onCreated} onClose={() => setOpen(false)} />}
-    </div>
-  )
-}
-
 function DoneStep({
   heading,
-  imported,
   name,
   settings,
   busy,
@@ -1212,7 +1161,6 @@ function DoneStep({
   onClose,
 }: {
   heading: HeadingRef
-  imported: string | null
   name: string | null
   settings: InvoiceSettings | undefined
   busy: boolean
@@ -1230,9 +1178,6 @@ function DoneStep({
           ? [{ key: 'company', text: translate('yourCompanyIsReadyToIssueInvoices') }]
           : []),
         ...(settings.logo_url ? [{ key: 'logo', text: translate('yourLogoIsOnEveryPDF') }] : []),
-        ...(imported
-          ? [{ key: 'import', text: translate('importedSummary', { summary: imported }) }]
-          : []),
       ]
     : []
   return (
@@ -1302,14 +1247,10 @@ function DoneStep({
         {canImport && (
           <NextStep
             icon={<FileUp />}
-            title={imported ? translate('importMoreDocuments') : translate('importYourClients')}
-            description={
-              imported
-                ? translate('importMoreDocumentsHint')
-                : translate('fromASpreadsheetPDFOrYourOldToolYou')
-            }
+            title={translate('importYourClients')}
+            description={translate('fromASpreadsheetPDFOrYourOldToolYou')}
             disabled={busy}
-            onClick={() => onOpen(imported ? '/documents?import=1' : '/clients?import=1')}
+            onClick={() => onOpen('/clients?import=1')}
           />
         )}
         {onAskHeidi && (

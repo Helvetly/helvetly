@@ -2,6 +2,7 @@ import { isValidUid } from '@/components/clients/client-form-model'
 import { translate } from '@/lib/i18n'
 import {
   bankErrors,
+  defaultNumberFormat,
   formatIban,
   type DocLanguage,
   type InvoiceSettings,
@@ -57,9 +58,16 @@ export function valuesFrom(settings: InvoiceSettings, interfaceLanguage?: DocLan
     language: settings.is_complete ? settings.language : (interfaceLanguage ?? settings.language),
     currency: settings.currency || 'CHF',
     default_terms_days: settings.default_terms_days,
-    number_format: settings.number_format,
+    // Until the company is set up, the API's neutral default gives way to the usual numbering of its country.
+    number_format:
+      !settings.is_complete && settings.number_format === API_DEFAULT_NUMBER_FORMAT
+        ? defaultNumberFormat(seller.country || 'CH')
+        : settings.number_format,
   }
 }
+
+/** The format the API gives a workspace before anyone chose one (apps/api/internal/invoices/settings.go). */
+const API_DEFAULT_NUMBER_FORMAT = '{YYYY}-{NNN}'
 
 /** The UID's suffix in the invoice's language (MWST, TVA, IVA). */
 export const vatSuffix = (language: DocLanguage) =>
@@ -113,25 +121,47 @@ export function toSettingsInput(
 }
 
 /** The company's name and address (not the apartment) are required, and the server refuses to finish without them. */
-const REQUIRED = ['name', 'street', 'street_number', 'zip', 'city', 'country'] as const
+const required = (): [
+  'name' | 'street' | 'street_number' | 'zip' | 'city' | 'country',
+  string,
+][] => [
+  ['name', translate('onboardingCompanyRequired')],
+  ['street', translate('onboardingStreetRequired')],
+  ['street_number', translate('onboardingNumberRequired')],
+  ['zip', translate('onboardingZipRequired')],
+  ['city', translate('onboardingCityRequired')],
+  ['country', translate('onboardingCountryRequired')],
+]
+
+/** Swiss and Liechtenstein postcodes are four digits; other countries' formats are left to the server. */
+const FOUR_DIGIT_ZIP = new Set(['CH', 'LI'])
 
 /**
  * What can be checked here: the required company details and the formats; the server checks them again. The legal
- * form is required where the country has a list (`forms`, unknown until loaded).
+ * form is required where the country has a list (`forms`, unknown until loaded). Each problem has its own sentence,
+ * saying what to enter.
  */
 export function validate(
   values: Values,
   forms?: LegalForms,
 ): Partial<Record<keyof Values, string>> {
   const errors: Partial<Record<keyof Values, string>> = {}
-  for (const field of REQUIRED)
-    if (!values[field].trim()) errors[field] = translate('thisIsRequired')
+  for (const [field, message] of required()) if (!values[field].trim()) errors[field] = message
   if (forms?.[values.country]?.length && !values.legal_form)
-    errors.legal_form = translate('thisIsRequired')
+    errors.legal_form = translate('onboardingLegalFormRequired')
+  const zip = values.zip.trim()
+  if (zip && FOUR_DIGIT_ZIP.has(values.country) && !/^\d{4}$/.test(zip))
+    errors.zip = translate('onboardingZipInvalid', {
+      example: translate('onboardingZipPlaceholder'),
+    })
   const vat = values.vat_number.trim()
-  if (values.vat_registered && !vat) errors.vat_number = translate('thisIsRequired')
+  const swiss = values.country === 'CH' || values.country === 'LI'
+  if (values.vat_registered && !vat)
+    errors.vat_number = translate(swiss ? 'onboardingUidRequired' : 'onboardingVatRequired')
   // The server checks every number starting with CH as a Swiss UID.
-  if (values.vat_registered && /^CH/i.test(vat) && !isValidUid(vat))
+  else if (values.vat_registered && /^CH/i.test(vat) && uidDigits(vat).length < 9)
+    errors.vat_number = translate('onboardingUidIncomplete')
+  else if (values.vat_registered && /^CH/i.test(vat) && !isValidUid(vat))
     errors.vat_number = translate('thisUIDNumberIsnTValidCheckTheDigits')
   Object.assign(errors, bankErrors(values))
   // The server takes whole days from 0 (the invoice date itself) to 365; a saved 10, 60 or other value in range stays valid.
@@ -171,14 +201,22 @@ export const validPersonName = (name: string) => withinLength(name, MAX_PERSON_N
 /** A workspace's name as the workspace takes it: 1 to MAX_WORKSPACE_NAME characters once trimmed. */
 export const validWorkspaceName = (name: string) => withinLength(name, MAX_WORKSPACE_NAME)
 
-export type StepId = 'welcome' | 'company' | 'logo' | 'preferences' | 'import' | 'done'
+/** Why a name can't be taken, or undefined when it can: empty and too long each say what to do. */
+export function personNameError(name: string) {
+  if (validPersonName(name)) return undefined
+  return name.trim()
+    ? translate('onboardingNameTooLong', { max: MAX_PERSON_NAME })
+    : translate('onboardingNameRequired')
+}
 
-/** The "Bring your data" step needs the server's AI model and the right to read documents; without either it is absent. */
-export const stepsFor = (canImport: boolean): StepId[] => [
-  'welcome',
-  'company',
-  'logo',
-  'preferences',
-  ...(canImport ? (['import'] as const) : []),
-  'done',
-]
+export function workspaceNameError(name: string) {
+  if (validWorkspaceName(name)) return undefined
+  return name.trim()
+    ? translate('onboardingWorkspaceTooLong', { max: MAX_WORKSPACE_NAME })
+    : translate('onboardingWorkspaceRequired')
+}
+
+export type StepId = 'welcome' | 'company' | 'logo' | 'preferences' | 'done'
+
+/** The welcome's steps in order. Importing documents is no step of it: the dashboard offers it (import-card.tsx). */
+export const STEPS: readonly StepId[] = ['welcome', 'company', 'logo', 'preferences', 'done']
