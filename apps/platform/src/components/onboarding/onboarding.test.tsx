@@ -265,6 +265,34 @@ describe('the redirect', () => {
     expect(screen.queryByText('The app')).not.toBeInTheDocument()
   })
 
+  test.each(['/', '/settings/billing', '/settings/workspace', '/choose-plan/'])(
+    'requires a first plan choice when opening %s after onboarding',
+    (at) => {
+      pathname = at
+      wrap(
+        <OnboardingRedirect session={{ ...session(), onboarded: true, plan_choice_required: true }}>
+          <p>The app</p>
+        </OnboardingRedirect>,
+      )
+      expect(screen.queryByText('The app')).not.toBeInTheDocument()
+      expect(replace).toHaveBeenCalledWith('/settings/billing/plans')
+    },
+  )
+
+  test.each(['/settings/billing/plans/', '/activating/'])(
+    'allows %s during the first plan choice',
+    (at) => {
+      pathname = at
+      wrap(
+        <OnboardingRedirect session={{ ...session(), onboarded: true, plan_choice_required: true }}>
+          <p>The app</p>
+        </OnboardingRedirect>,
+      )
+      expect(screen.getByText('The app')).toBeInTheDocument()
+      expect(replace).not.toHaveBeenCalled()
+    },
+  )
+
   test('on Free, the wait after Checkout stays put', async () => {
     billing = billingFixture()
     pathname = '/activating/'
@@ -822,6 +850,24 @@ describe('the welcome', () => {
     expect(finished).toBe(1)
     expect(acceptance).toEqual({ accepted_terms_version: termsVersion })
   })
+  test('finishing onboarding sends a new workspace to choose a plan', async () => {
+    server.use(
+      http.get('/api/v1/session', () =>
+        HttpResponse.json({ ...session(), plan_choice_required: true }),
+      ),
+    )
+    const user = userEvent.setup({ delay: null })
+    await toDefaults(user)
+    await user.click(screen.getByRole('button', { name: 'Skip' }))
+    const choosePlan = await screen.findByRole('button', { name: 'Choose a plan' })
+    expect(choosePlan).toBeDisabled()
+    expect(screen.queryByRole('button', { name: 'Go to the dashboard' })).not.toBeInTheDocument()
+    await user.click(screen.getByRole('checkbox', { name: /I accept the Terms of Service/ }))
+    await user.click(choosePlan)
+    await waitFor(() => expect(replace).toHaveBeenCalledWith('/settings/billing/plans'))
+    expect(finished).toBe(1)
+  })
+
   describe('payment terms', () => {
     test('offers 7, 14 and 30 days and Custom, with 14 chosen, and a help icon', async () => {
       const user = userEvent.setup({ delay: null })

@@ -337,7 +337,7 @@ export const ReplyQuotesSelectedText: Story = {
     document.getSelection()?.addRange(range)
 
     await userEvent.click(await canvas.findByRole('button', { name: 'Quote' }))
-    await expect(canvas.getByText('Replying to')).toBeVisible()
+    await waitFor(() => expect(canvas.getByText('Replying to')).toBeVisible())
     const box = canvas.getByRole('textbox', { name: 'Message Heidi' })
     await expect(box).toHaveFocus()
     await userEvent.type(box, 'Since when?{Enter}')

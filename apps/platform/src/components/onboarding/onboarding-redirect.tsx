@@ -7,7 +7,7 @@ import { useEffect, type ReactNode } from 'react'
 import { isActivating } from '@/components/billing/activating'
 import { CHOOSE_PLAN_PATH } from '@/components/shell/plan-gate'
 import type { Session } from '@/lib/api'
-import { useBilling } from '@/lib/billing'
+import { PLAN_PICKER_PATH, useBilling } from '@/lib/billing'
 import { safeNextPath } from '@/lib/safe'
 
 export const WELCOME_PATH = '/welcome'
@@ -28,8 +28,8 @@ export function welcomeHref(next: string) {
 /**
  * Sends someone who hasn't seen the welcome yet to /welcome, from whichever page they opened; the
  * page doesn't render meanwhile, so it never flashes. The welcome sends them back when it ends.
- * A plan comes first: the welcome saves the company, which a workspace without a plan may not, so
- * until it has one the welcome waits and the plan picker (PlanGate) is where they go.
+ * After the welcome, a workspace that still needs its first plan choice can open the picker and the
+ * Stripe activation screen.
  */
 export function OnboardingRedirect({
   session,
@@ -40,6 +40,7 @@ export function OnboardingRedirect({
 }) {
   const pathname = usePathname()
   const router = useRouter()
+  const path = (pathname ?? '').replace(/\/$/, '')
   const billing = useBilling()
   const fresh = session.onboarded === false
   // As in PlanGate, only the first answer is waited for.
@@ -47,15 +48,21 @@ export function OnboardingRedirect({
     fresh && billing.isPending && billing.failureCount === 0 && billing.errorUpdateCount === 0
   const locked = Boolean(billing.data?.enabled && billing.data.locked)
   const welcome = isWelcome(pathname)
+  const activating = isActivating(path)
+  const needsPlan =
+    !fresh && session.plan_choice_required && !activating && path !== PLAN_PICKER_PATH
+
   // The wait after Checkout stays put (the workspace is on Free until the plan is in), then goes home and on here.
-  const away = fresh && !waiting && !isActivating(pathname ?? '') && (locked ? welcome : !welcome)
+  const away = fresh && !waiting && !activating && (locked ? welcome : !welcome)
 
   useEffect(() => {
-    if (!away) return
-    router.replace(
-      locked ? CHOOSE_PLAN_PATH : welcomeHref(window.location.pathname + window.location.search),
-    )
-  }, [away, locked, router])
+    if (needsPlan) router.replace(PLAN_PICKER_PATH)
+    else if (away) {
+      router.replace(
+        locked ? CHOOSE_PLAN_PATH : welcomeHref(window.location.pathname + window.location.search),
+      )
+    }
+  }, [away, locked, needsPlan, router])
 
-  return away || waiting ? null : children
+  return needsPlan || away || waiting ? null : children
 }

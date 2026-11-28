@@ -321,6 +321,10 @@ are the reference.
   sessions left in a package) with `session` records and `open_session`. Heidi's workspace operations also reach
   the scheduling API, including creating or changing a session after confirmation. Settings, holidays, event-type writes, host hours, calendars, the feed, request decisions and
   invoicing sessions are session-only.
+- **First plan choice**: with Stripe billing enabled, a new workspace finishes the welcome and then chooses a plan
+  at `/settings/billing/plans` before entering the app. Free is recorded by `POST /api/v1/billing/choose-free`.
+  A paid choice is recorded when Stripe confirms an active subscription or trial. Migration 00104 exempts workspaces
+  that already exist and leaves their choice timestamps empty.
 - **Plans and offer** (`internal/billing`, `plans.go`, `offer.go`): one offer on sale, `helvetly-v2` (00067 lowered the
   Business base price to 99 monthly and 951 yearly; operators can publish a new version with `helvetly offer publish`). Plans Free, Basic, Pro, Business;
   only the paid ones are sold through Stripe (`planOrder`). Prices are tiered and include VAT, the same figures in CHF,

@@ -180,6 +180,19 @@ func TestAutoTagsOfEachRecord(t *testing.T) {
 	}
 }
 
+func TestLegacyDocumentKindStaysAfterEditingTags(t *testing.T) {
+	a := newAutoEnv(t)
+	d := a.file("")
+	a.exec(`UPDATE documents SET tags = '{contract,old-tag}' WHERE id = $1`, d.ID)
+	path := "/api/v1/documents/" + d.ID
+	a.e.fails(a.b, "PATCH", path, map[string]any{"tags": []string{"quote"}}, 422, "validation_failed")
+	a.e.do(a.b, "PATCH", path, map[string]any{"tags": []string{"new-tag"}}, 200, nil)
+	got := a.e.get(a.b, d.ID)
+	if !slices.Equal(got.Tags, []string{"new-tag", "contract"}) || !slices.Equal(got.LockedTags, []string{"contract"}) {
+		t.Fatalf("tags %v, locked %v", got.Tags, got.LockedTags)
+	}
+}
+
 func TestProtectedAutoTagsStayAfterEditing(t *testing.T) {
 	a := newAutoEnv(t)
 	d := a.file(a.e.recordFolder(a.b, a.acme, "invoices", 2026))

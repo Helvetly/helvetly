@@ -2,6 +2,7 @@
 import { Button } from '@helvetly/ui/components/button'
 import { Callout } from '@helvetly/ui/components/callout'
 import { Loader } from '@helvetly/ui/components/loader'
+import { useQueryClient } from '@tanstack/react-query'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { useEffect, useRef, useState } from 'react'
@@ -10,6 +11,7 @@ import { toastError } from '@/components/billing/upgrade-prompt'
 import { PlanScreen } from '@/components/shell/plan-gate'
 import { isPaid, useBilling, useSyncBilling } from '@/lib/billing'
 import { translate } from '@/lib/i18n'
+import { queryKeys, useSession } from '@/lib/queries'
 
 export const ACTIVATING_PATH = '/activating'
 
@@ -25,6 +27,8 @@ const POLL_MS = 2_000
  */
 export function Activating({ slowAfter = 60_000 }: { slowAfter?: number }) {
   const router = useRouter()
+  const queryClient = useQueryClient()
+  const firstChoice = useSession().data?.plan_choice_required === true
   const sync = useSyncBilling()
   const [slow, setSlow] = useState(false)
   const billing = useBilling(slow ? false : POLL_MS)
@@ -34,8 +38,12 @@ export function Activating({ slowAfter = 60_000 }: { slowAfter?: number }) {
   const synced = useRef(false)
 
   useEffect(() => {
-    if (open) router.replace('/')
-  }, [open, router])
+    if (open) {
+      void queryClient
+        .invalidateQueries({ queryKey: queryKeys.session })
+        .then(() => router.replace('/'))
+    }
+  }, [open, queryClient, router])
 
   useEffect(() => {
     if (synced.current) return
@@ -66,9 +74,11 @@ export function Activating({ slowAfter = 60_000 }: { slowAfter?: number }) {
               <Button variant="outline" onClick={checkAgain}>
                 {translate('checkAgain')}
               </Button>
-              <Button variant="ghost" asChild>
-                <Link href="/settings/billing">{translate('goToBilling')}</Link>
-              </Button>
+              {!firstChoice && (
+                <Button variant="ghost" asChild>
+                  <Link href="/settings/billing">{translate('goToBilling')}</Link>
+                </Button>
+              )}
             </div>
           </>
         ) : (

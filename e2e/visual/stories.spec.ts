@@ -3,7 +3,9 @@ import { expect, test } from '@playwright/test'
 import { open, shard, sizes, type App } from './storybook'
 
 // Whole screens: desktop and phone, light and dark. Design-system stories: the story root, light and dark.
-const screens: [App, string, section?: string][] = [
+const screens: [App, string, section?: string, fullPage?: boolean][] = [
+  ['platform', 'financial-overview-plan-card--first-plan-choice', undefined, true],
+  ['platform', 'financial-overview-plan-card--returning-plan-choice', undefined, true],
   ['platform', 'onboarding--terms-required'],
   ['platform', 'onboarding--all-steps'],
   ['platform', 'pages-dashboard--with-data'],
@@ -48,7 +50,7 @@ const components: [App, string][] = [
 ]
 const themes = ['light', 'dark'] as const
 
-for (const [app, id, section] of shard(screens)) {
+for (const [app, id, section, fullPage] of shard(screens)) {
   for (const [size, viewport] of Object.entries(sizes)) {
     for (const theme of themes) {
       test(`${id} ${size} ${theme}`, async ({ page }) => {
@@ -59,7 +61,7 @@ for (const [app, id, section] of shard(screens)) {
             region.scrollIntoView({ block: 'start', behavior: 'instant' })
           })
         }
-        await expect(page).toHaveScreenshot(`${id}--${size}-${theme}.png`)
+        await expect(page).toHaveScreenshot(`${id}--${size}-${theme}.png`, { fullPage })
       })
     }
   }
