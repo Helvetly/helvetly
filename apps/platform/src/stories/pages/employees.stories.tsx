@@ -394,7 +394,7 @@ export const ProUpsell: Story = {
     await expectCompactStacked(body().getByText(/Employee records with contracts/))
     await expect(body().getByRole('link', { name: 'Upgrade to Business' })).toHaveAttribute(
       'href',
-      '/settings/billing/plans/',
+      '/settings/billing/plans/?plan=business',
     )
     await expect(body().getByRole('link', { name: 'Compare plans' })).toBeVisible()
     await expect(body().queryByText('Lara Brunner')).toBeNull()
@@ -449,7 +449,7 @@ export const LockedByPlan: Story = {
     await expect(body().queryByText('Lara Brunner')).toBeNull()
     await expect(body().getByRole('link', { name: 'Upgrade to Business' })).toHaveAttribute(
       'href',
-      '/settings/billing/plans/',
+      '/settings/billing/plans/?plan=business',
     )
   },
 }

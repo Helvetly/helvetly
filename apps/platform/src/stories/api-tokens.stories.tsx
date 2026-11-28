@@ -93,7 +93,10 @@ export const LockedByPlan: Story = {
   parameters: { msw: { handlers: [onPlan('basic'), ...accountHandlers] } },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement)
-    await expect(await canvas.findByText(/New API tokens come with the Pro plan/)).toBeVisible()
+    await waitFor(() =>
+      expect(canvasElement).toHaveTextContent('New API tokens come with the Pro plan.'),
+    )
+    await expect(canvas.getByText('Pro', { selector: 'strong' })).toBeVisible()
     await expect(canvas.getByRole('link', { name: 'Compare plans' })).toHaveAttribute(
       'href',
       expect.stringMatching(/^\/settings\/billing\/plans\/?$/),

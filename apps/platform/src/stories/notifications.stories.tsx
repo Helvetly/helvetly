@@ -778,7 +778,13 @@ export const DigestPlanLock: Story = {
     const canvas = within(document.body)
     const digest = await canvas.findByRole('switch', { name: 'Daily e-mail digest' })
     await expect(digest).toBeDisabled()
-    await expect(await canvas.findByText(/Upgrade to Pro to use/)).toBeVisible()
+    await expect(
+      await canvas.findByText(
+        (_, node) =>
+          node?.getAttribute('data-slot') === 'feature-lock-notice' &&
+          Boolean(node.textContent?.includes('Upgrade to Pro to use')),
+      ),
+    ).toBeVisible()
     await expect(canvas.getByRole('link', { name: 'Upgrade to Pro' })).toBeVisible()
   },
 }

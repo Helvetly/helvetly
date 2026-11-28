@@ -162,7 +162,7 @@ export const OwnerAfterDowngrade: Story = {
     await expect(notice).toHaveAttribute('data-tone', 'warning')
     await expect(body.getByRole('link', { name: /Upgrade to Business/ })).toHaveAttribute(
       'href',
-      '/settings/billing/plans/',
+      '/settings/billing/plans/?plan=business',
     )
     await expect(await body.findByRole('textbox', { name: 'Employing company' })).toBeDisabled()
     await expect(
@@ -190,8 +190,8 @@ export const HiddenWithoutRecords: Story = {
       await tabs.findByRole('button', { name: /^Workspace/ }, { timeout: 8000 }),
     ).toBeVisible()
     await expect(tabs.queryByRole('button', { name: /^Employment/ })).toBeNull()
-    // Employees stays in the menu on every plan, marked as Business; only the settings tab is hidden
+    // Employees stays in the menu on every plan, without a plan tag (its page offers the plan); only the settings tab is hidden
     const employees = await body.findByRole('link', { name: /^Employees/ })
-    await expect(within(employees).getByText(/Business does/)).toBeInTheDocument()
+    await expect(employees.querySelector('[data-slot=plan-badge]')).toBeNull()
   },
 }

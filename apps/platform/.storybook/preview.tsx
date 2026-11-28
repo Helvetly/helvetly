@@ -7,10 +7,12 @@ import { expectTypedFormButtons } from '@helvetly/vitest-config/form-buttons'
 import { expectAllHandled, mswLoader } from '@helvetly/vitest-config/storybook-msw'
 import type { Preview } from '@storybook/nextjs-vite'
 import { QueryCache, QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { useState, type ReactNode } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { toast } from 'sonner'
 import { configure, getConfig } from 'storybook/test'
 
+import { UpgradeDrawer } from '../src/components/billing/upgrade'
+import { closeUpgrade } from '../src/components/billing/upgrade-store'
 import { RecordDrawers } from '../src/components/record-drawers'
 import { clippedRings } from '../src/stories/focus-ring'
 import { storyDefaults } from '../src/stories/screen-fixtures'
@@ -59,6 +61,8 @@ function StoryProviders({
         },
       }),
   )
+  // The upgrade drawer's state is app-wide: a story leaving it open must not open it in the next.
+  useEffect(() => closeUpgrade, [])
   const Surface = ownMain ? 'div' : 'main'
   return (
     <QueryClientProvider client={client}>
@@ -66,6 +70,8 @@ function StoryProviders({
         {/* `bare`: a whole app shell (the "Pages/…" stories) fills the frame like the real app. */}
         <Surface className={cn('min-h-screen bg-background text-foreground', !bare && 'p-6')}>
           <RecordDrawers>{children}</RecordDrawers>
+          {/* The app's one upgrade drawer (Providers): gated actions open it. */}
+          <UpgradeDrawer />
         </Surface>
       </TooltipProvider>
     </QueryClientProvider>

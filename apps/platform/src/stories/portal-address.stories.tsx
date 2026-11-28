@@ -250,11 +250,11 @@ export const DomainLocked: Story = {
     const upgrade = card.getByRole('link', { name: 'Upgrade to Business' })
     await expect(upgrade).toHaveAttribute(
       'href',
-      expect.stringMatching(/^\/settings\/billing\/plans\/?$/),
+      expect.stringMatching(/^\/settings\/billing\/plans\/?\?plan=business$/),
     )
     await expect(card.getByRole('link', { name: 'Compare plans' })).toHaveAttribute(
       'href',
-      expect.stringMatching(/^\/settings\/billing\/plans\/?$/),
+      expect.stringMatching(/^\/settings\/billing\/plans\/?\?plan=business$/),
     )
     await expect(canvas.queryByLabelText(/^Domain/)).toBeNull()
   },

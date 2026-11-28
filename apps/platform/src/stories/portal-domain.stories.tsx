@@ -256,7 +256,7 @@ export const PlanLocked: Story = {
     ).toBeVisible()
     await expect(canvas.getByRole('link', { name: 'Upgrade to Business' })).toHaveAttribute(
       'href',
-      expect.stringMatching(/^\/settings\/billing\/plans\/?$/),
+      expect.stringMatching(/^\/settings\/billing\/plans\/?\?plan=business$/),
     )
     await expect(canvas.getByRole('heading', { name: /Your own domain/ })).toBeVisible()
     await expect(canvas.queryByLabelText(/^Domain/)).toBeNull()

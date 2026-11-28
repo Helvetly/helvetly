@@ -3,7 +3,7 @@ import { http, HttpResponse } from 'msw'
 import { expect, userEvent, waitFor, within } from 'storybook/test'
 
 import { billingFixture } from '@/components/billing/billing-fixture'
-import { PlanChip, UpgradeCard, UpgradeDrawer } from '@/components/billing/upgrade'
+import { PlanChip, UpgradeCard } from '@/components/billing/upgrade'
 import { closeUpgrade } from '@/components/billing/upgrade-store'
 import { UPGRADES } from '@/components/billing/upgrades'
 import type { Billing, FeatureKey } from '@/lib/billing'
@@ -73,7 +73,6 @@ export const ChipOpensDrawer: Story = {
     <div className="flex items-center gap-2 p-6 text-body-sm">
       Pay in instalments
       <PlanChip feature="automations" plan={free.plans.find((plan) => plan.id === 'pro') ?? null} />
-      <UpgradeDrawer />
     </div>
   ),
   play: async ({ canvasElement }) => {

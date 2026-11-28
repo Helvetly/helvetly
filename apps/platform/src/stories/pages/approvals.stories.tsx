@@ -114,13 +114,15 @@ export const InvoiceSettingsRow: Story = {
   },
 }
 
-/** Without the Business plan the row says what it takes and still links to the tab's upsell. */
+/** Without the Business plan the row's plan chip opens the upgrade offer, and it still links to the tab's upsell. */
 export const InvoiceSettingsRowLocked: Story = {
   parameters: pageParameters('/settings/invoices', {}, [settingsData, ...approvalLockedHandlers]),
   render: invoiceSettings,
   play: async () => {
     const approvals = await row()
-    await expect(await approvals.findByText('Included in Business')).toBeVisible()
+    await expect(
+      await approvals.findByRole('button', { name: 'Available on Business – see upgrade options' }),
+    ).toBeVisible()
     await expect(approvals.getByRole('link', { name: 'Set up' })).toHaveAttribute(
       'href',
       '/settings/approvals/',
