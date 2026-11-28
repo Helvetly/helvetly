@@ -62,24 +62,28 @@ import {
  * address (`?drawer=`), so a reload or coming back to the page shows it again; another page clears it.
  */
 export function RecordDrawers({ children }: { children: ReactNode }) {
-  const [stack, setStack] = useState<StackEntry[]>(readStack)
+  const [stack, setStack] = useState<StackEntry[]>([])
   const latest = useRef(stack)
   const router = useRouter()
   const pathname = usePathname()
   const [shownOn, setShownOn] = useState(pathname)
-  const [arrived, setArrived] = useState(false)
+  const [arrived, setArrived] = useState(true)
   if (shownOn !== pathname) {
     setShownOn(pathname)
     setStack([])
     setArrived(true)
   }
-  // The router writes the new page's address after rendering it, so its stack is read once that is done.
+  // Mount restored modals in order, after the page's own drawer. Modals mounted together hide
+  // each other from assistive technology and leave no accessible dialog.
   useEffect(() => {
     if (!arrived) return
-    latest.current = readStack()
-    setStack(latest.current)
-    setArrived(false)
-  }, [arrived])
+    const restored = readStack()
+    if (stack.length < restored.length) {
+      latest.current = restored.slice(0, stack.length + 1)
+      setStack(latest.current)
+    }
+    if (stack.length + 1 >= restored.length) setArrived(false)
+  }, [arrived, stack.length])
 
   const commit = useCallback((next: StackEntry[]) => {
     latest.current = next
