@@ -257,7 +257,7 @@ func (s *S3) Get(ctx context.Context, key string) ([]byte, error) {
 	defer obj.Close()
 	b, err := io.ReadAll(obj)
 	if err != nil {
-		return nil, fmt.Errorf("storage get %s: %w", key, err)
+		return nil, fmt.Errorf("storage get %s: %w", key, classify(err))
 	}
 	return b, nil
 }

@@ -150,6 +150,33 @@ func TestS3(t *testing.T) {
 	}
 }
 
+// The metadata probe can succeed just before another request deletes the object.
+func TestS3GetDeletedAfterStat(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.Method {
+		case http.MethodHead:
+			w.Header().Set("Content-Length", "12")
+			w.Header().Set("Last-Modified", "Wed, 15 Nov 2023 12:00:00 GMT")
+			w.Header().Set("ETag", `"test"`)
+		case http.MethodGet:
+			w.Header().Set("Content-Type", "application/xml")
+			w.WriteHeader(http.StatusNotFound)
+			_, _ = io.WriteString(w, "<Error><Code>NoSuchKey</Code></Error>")
+		default:
+			t.Errorf("unexpected S3 method %s", r.Method)
+		}
+	}))
+	defer server.Close()
+	db, _ := storetest.New(t)
+	s, err := New(config.S3{Endpoint: server.URL, Region: "us-east-1", Bucket: "records"}, db)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.Get(t.Context(), "signature.png"); !errors.Is(err, store.ErrNotFound) {
+		t.Fatalf("get after concurrent deletion: %v", err)
+	}
+}
+
 // Versioned storage: reads, links and copies keep naming the version the API wrote, whatever overwrites the key later.
 func TestS3PinsTheWrittenVersion(t *testing.T) {
 	cfg := testConfig(t)
