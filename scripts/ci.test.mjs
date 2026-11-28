@@ -11,8 +11,24 @@ import { specShards } from '../e2e/scripts/shards.mjs'
 import { baseRunPassed, detectChecks, selectChecks, verifyResults } from './ci.mjs'
 
 const e2eShards = ['1/3', '2/3', '3/3']
-const full = { backend: true, frontend: true, visual: true, e2e: true, build: true, e2eShards }
-const docs = { backend: false, frontend: false, visual: false, e2e: false, build: false, e2eShards }
+const full = {
+  backend: true,
+  frontend: true,
+  visual: true,
+  e2e: true,
+  build: true,
+  e2eShards,
+  unitFiles: [],
+}
+const docs = {
+  backend: false,
+  frontend: false,
+  visual: false,
+  e2e: false,
+  build: false,
+  e2eShards,
+  unitFiles: [],
+}
 const frontend = { ...full, backend: false }
 const backend = { ...full, frontend: false, visual: false }
 
@@ -149,7 +165,7 @@ test('PR diff includes older commits, deletions and both sides of a rename; erro
     )
     assert.equal(
       readFileSync(output, 'utf8'),
-      'backend=true\nfrontend=true\nvisual=true\ne2e=true\nbuild=true\ne2eShards=["1/3","2/3","3/3"]\n',
+      'backend=true\nfrontend=true\nvisual=true\ne2e=true\nbuild=true\ne2eShards=["1/3","2/3","3/3"]\nunitFiles=[]\n',
     )
   } finally {
     rmSync(cwd, { recursive: true, force: true })
@@ -194,7 +210,10 @@ function results(checks) {
     changes: {
       result: 'success',
       outputs: Object.fromEntries(
-        Object.entries(checks).map(([key, value]) => [key, String(value)]),
+        Object.entries(checks).map(([key, value]) => [
+          key,
+          Array.isArray(value) ? JSON.stringify(value) : String(value),
+        ]),
       ),
     },
     quick: { result: 'success' },
@@ -204,7 +223,7 @@ function results(checks) {
         go: checks.backend,
         einvoice: checks.backend,
         vitest: checks.frontend,
-        coverage: checks.frontend,
+        coverage: checks.frontend && !checks.unitFiles.length,
         storybook: checks.visual,
         visual: checks.visual,
         e2e: checks.e2e,
@@ -309,7 +328,7 @@ test('workflow keeps event transitions, shards, permissions and parallel browser
   assert.match(workflow, /\n  visual:\n[^]*?needs: \[changes, storybook\]/)
   assert.equal(workflow.match(/shard: \['1\/2', '2\/2'\]/g)?.length, 1)
   assert.ok(workflow.includes('shard: ${{ fromJSON(needs.changes.outputs.e2e-shards) }}'))
-  assert.equal(workflow.match(/shard: \['1\/5', '2\/5', '3\/5', '4\/5', '5\/5'\]/g)?.length, 1)
+  assert.ok(workflow.includes(`needs.changes.outputs.unit-files != '[]' && '["1/1"]'`))
   assert.ok(workflow.includes('shard: ${{ fromJSON(needs.storybook.outputs.shards) }}'))
   const api = JSON.parse(readFileSync(new URL('../apps/api/package.json', import.meta.url), 'utf8'))
   assert.ok(
@@ -442,4 +461,17 @@ test('each E2E spec selects exactly its runner and a fixture or runtime edit sel
     'apps/portal/src/page.tsx',
   ])
     assert.deepEqual(selectChecks(['e2e/tests/journeys.spec.ts', path]).e2eShards, e2eShards)
+})
+
+test('a unit-only PR runs the changed files; deleting a test or touching runtime code keeps full coverage', () => {
+  const file = 'apps/platform/src/lib/safe.test.ts'
+  const changed = selectChecks([file, 'CONTRIBUTING.md'])
+  assert.deepEqual(changed.unitFiles, [file])
+  verifyResults(results(changed), false)
+  assert.throws(
+    () => verifyResults({ ...results(changed), vitest: { result: 'skipped' } }, false),
+    /vitest/,
+  )
+  for (const other of ['apps/platform/src/lib/deleted.test.ts', 'apps/platform/src/lib/safe.ts'])
+    assert.deepEqual(selectChecks([file, other]).unitFiles, [])
 })

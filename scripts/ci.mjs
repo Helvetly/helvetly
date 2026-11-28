@@ -1,9 +1,12 @@
 import { execFileSync } from 'node:child_process'
-import { appendFileSync, readdirSync, readFileSync } from 'node:fs'
+import { appendFileSync, existsSync, readdirSync, readFileSync } from 'node:fs'
+import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 
 import { specShards } from '../e2e/scripts/shards.mjs'
 
+const unitTest = /^(apps\/(platform|portal|web)|packages\/(ui|i18n))\/src\/.*\.test\.tsx?$/
+const prose = /^(docs\/.*\.md|(?:README|CONTRIBUTING|AGENTS|SECURITY)\.md|LICENSE|NOTICE)$/
 const allE2E = ['1/3', '2/3', '3/3']
 const full = {
   backend: true,
@@ -12,9 +15,10 @@ const full = {
   e2e: true,
   build: true,
   e2eShards: allE2E,
+  unitFiles: [],
 }
 
-export function selectChecks(paths) {
+export function selectChecks(paths, cwd = process.cwd()) {
   if (!paths.length) return { ...full }
   const checks = {
     backend: false,
@@ -23,22 +27,20 @@ export function selectChecks(paths) {
     e2e: false,
     build: false,
     e2eShards: allE2E,
+    unitFiles: [],
   }
   const changedSpecs = []
   let allSpecs = false
   for (const path of paths) {
     // Only prose in known locations is documentation; embedded Markdown is application code, and so
     // are the legal texts the web site renders at build time (apps/web/content/legal, under apps/web below).
-    if (/^(docs\/.*\.md|(?:README|CONTRIBUTING|AGENTS|SECURITY)\.md|LICENSE|NOTICE)$/.test(path))
-      continue
+    if (prose.test(path)) continue
     // Workflows that neither build nor test the code: run cancellation and the release (which builds the image).
     if (/^\.github\/workflows\/(cancel-closed-pr|release)\.yml$/.test(path)) continue
     if (/\.(sql|xsd)$/.test(path)) return { ...full }
     if (/^apps\/api\/.*_test\.go$/.test(path)) {
       checks.backend = true
-    } else if (
-      /^(apps\/(platform|portal|web)|packages\/(ui|i18n))\/src\/.*\.test\.tsx?$/.test(path)
-    ) {
+    } else if (unitTest.test(path)) {
       checks.frontend = true
     } else if (
       /^(apps\/(platform|portal)|packages\/ui)\/src\/(stories\/|.*\.stories\.tsx?$)/.test(path)
@@ -63,6 +65,12 @@ export function selectChecks(paths) {
       // Config, tooling, dependencies and unfamiliar paths fail open to the full test suite.
       return { ...full }
     }
+  }
+  if (checks.frontend && paths.every((path) => prose.test(path) || unitTest.test(path))) {
+    const tests = paths.filter((path) => unitTest.test(path))
+    // A deletion, a large rename or a bulk test rewrite still verifies the entire suite.
+    if (tests.length <= 20 && tests.every((path) => existsSync(join(cwd, path))))
+      checks.unitFiles = tests
   }
   if (changedSpecs.length && !allSpecs) {
     const files = readdirSync(new URL('../e2e/tests/', import.meta.url))
@@ -105,7 +113,7 @@ export function detectChecks(eventName, event, sha, cwd = process.cwd(), baseVer
     )
       .split('\0')
       .filter(Boolean)
-    return selectChecks(paths)
+    return selectChecks(paths, cwd)
   } catch {
     console.error('Change detection failed; selecting all checks.')
     return { ...full }
@@ -145,12 +153,13 @@ export function verifyResults(needs, draft) {
   for (const key of ['backend', 'frontend', 'visual', 'e2e', 'build']) {
     if (!['true', 'false'].includes(checks?.[key])) throw new Error(`Missing selection: ${key}`)
   }
+  if (!Array.isArray(JSON.parse(checks.unitFiles))) throw new Error('Invalid unit test selection')
   const jobs = {
     static: checks.build,
     go: checks.backend,
     einvoice: checks.backend,
     vitest: checks.frontend,
-    coverage: checks.frontend,
+    coverage: checks.unitFiles === '[]' ? checks.frontend : 'false',
     storybook: checks.visual,
     visual: checks.visual,
     e2e: checks.e2e,
@@ -193,9 +202,22 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
       .join('')
     appendFileSync(process.env.GITHUB_OUTPUT, output)
     console.log(output)
+  } else if (process.argv[2] === 'unit') {
+    const files = JSON.parse(process.env.CI_UNIT_FILES)
+    if (
+      !Array.isArray(files) ||
+      !files.length ||
+      !files.every((file) => typeof file === 'string' && unitTest.test(file))
+    )
+      throw new Error('Expected changed unit test paths')
+    execFileSync(
+      'pnpm',
+      ['exec', 'vitest', 'run', '--config', 'vitest.coverage.config.ts', ...files],
+      { stdio: 'inherit' },
+    )
   } else if (process.argv[2] === 'verify') {
     verifyResults(JSON.parse(process.env.CI_NEEDS), process.env.CI_DRAFT === 'true')
   } else {
-    throw new Error('Usage: node scripts/ci.mjs select|verify')
+    throw new Error('Usage: node scripts/ci.mjs select|unit|verify')
   }
 }
