@@ -5,7 +5,7 @@ import { cn } from '@helvetly/ui/lib/utils'
 import { BookOpen, Bot, Braces, PlugZap } from 'lucide-react'
 
 import { Snippet } from '@/components/developers/snippet'
-import { PageIntro, SettingsSection } from '@/components/settings/layout'
+import { PAGE_INTRO_BLEED, PageIntro, SettingsSection } from '@/components/settings/layout'
 import { PAGE_WIDTH, PageHeader } from '@/components/shell/page-header'
 import { useApiOrigin } from '@/lib/api-origin'
 import { docsUrl } from '@/lib/docs'
@@ -40,16 +40,15 @@ export function DevelopersPage() {
       />
       <div className="flex-1">
         <div
-          className={cn(
-            'grid w-full content-start gap-6 px-4 pt-5 pb-24 sm:px-6 md:pt-7 lg:px-8',
-            PAGE_WIDTH.normal,
-          )}
+          // The intro spans the whole panel like a settings page's; the cards keep a readable width.
+          className="grid w-full content-start gap-6 px-4 pt-5 pb-24 sm:px-6 md:pt-7 lg:px-8"
         >
           <PageIntro
             title={translate('apiMCP')}
             description={translate('connectYourOwnScriptsAndAIAssistantsToHelvetly')}
+            className={PAGE_INTRO_BLEED}
           />
-          <div className="grid min-w-0 gap-4">
+          <div className={cn('grid w-full min-w-0 gap-4', PAGE_WIDTH.normal)}>
             <ApiTokens className={DEVELOPER_CARD} />
             <SettingsSection
               className={DEVELOPER_CARD}

@@ -6,7 +6,6 @@ import { useEffect, useEffectEvent, useState, type ReactNode } from 'react'
 import { toast } from 'sonner'
 
 import { offerUpgrade, useFeatureLock } from '@/components/billing/feature-lock'
-import { PlanChip } from '@/components/billing/upgrade'
 import { handOffImport } from '@/components/import/hand-off'
 import { useImportDrawer } from '@/components/import/import-button'
 import { addFiles } from '@/components/import/import-files'
@@ -175,16 +174,11 @@ export function EmptyImportActions({
     <>
       <div className="flex flex-wrap items-center justify-center gap-2">
         {children}
-        <Button
-          variant="outline"
-          size="sm"
-          className="cursor-pointer"
-          onClick={lock ? () => offerUpgrade(lock) : onImport}
-        >
+        {/* On a plan without AI import the drawer itself shows the upgrade offer. */}
+        <Button variant="outline" size="sm" className="cursor-pointer" onClick={onImport}>
           <FileUp />
           {importLabel}
         </Button>
-        {lock && <PlanChip feature="ai_import" plan={lock.plan} />}
       </div>
       {!lock && <p className="mt-3 text-xs text-muted-foreground">{hint}</p>}
     </>

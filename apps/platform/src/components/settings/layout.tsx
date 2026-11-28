@@ -43,6 +43,9 @@ export function PageIntro({
   )
 }
 
+/** Takes a page intro out to the panel's edges, past the page's own padding, so its hairline runs edge to edge. */
+export const PAGE_INTRO_BLEED = '-mx-4 px-4 sm:-mx-6 sm:px-6 lg:-mx-8 lg:px-8'
+
 /**
  * A settings page under the settings tabs: its title, what it is for, and its sections as bands
  * divided by hairlines. `nav` lists the page's own sections in a sticky column on a wide panel
@@ -80,7 +83,7 @@ export function SettingsPage({
           title={title}
           description={description}
           actions={actions}
-          className="col-span-full -mx-4 px-4 sm:-mx-6 sm:px-6 lg:-mx-8 lg:px-8"
+          className={cn('col-span-full', PAGE_INTRO_BLEED)}
         />
         {nav && (
           <nav
