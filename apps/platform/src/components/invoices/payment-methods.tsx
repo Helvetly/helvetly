@@ -105,7 +105,7 @@ export function PaymentToggles({
           <Tooltip key={method.key}>
             <TooltipTrigger asChild>
               <Link
-                href={`/settings/invoices?focus=${method.key}_enabled`}
+                href={`/settings/documents?focus=${method.key}_enabled`}
                 className="flex h-8 items-center gap-2 rounded-lg border border-dashed border-border pr-3 pl-2 text-body-sm text-muted-foreground transition-colors duration-150 hover:border-foreground/25 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:outline-none"
               >
                 <Plus aria-hidden className="size-4 stroke-[1.5]" />

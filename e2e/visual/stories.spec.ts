@@ -3,7 +3,7 @@ import { expect, test } from '@playwright/test'
 import { open, shard, sizes, type App } from './storybook'
 
 // Whole screens: desktop and phone, light and dark. Design-system stories: the story root, light and dark.
-const screens: [App, string, section?: string, fullPage?: boolean][] = [
+const screens: [App, string, section?: string, fullPage?: boolean, screenshot?: string][] = [
   ['platform', 'financial-overview-plan-card--first-plan-choice', undefined, true],
   ['platform', 'financial-overview-plan-card--returning-plan-choice', undefined, true],
   ['platform', 'onboarding--terms-required'],
@@ -16,7 +16,9 @@ const screens: [App, string, section?: string, fullPage?: boolean][] = [
   ['platform', 'expenses-receipts--several-receipts'],
   ['platform', 'expenses-receipts--missing-receipt'],
   ['platform', 'pages-invoice-editor--draft-with-lines'],
-  ['platform', 'settings-pages--invoices', 'Header'],
+  ['platform', 'settings-pages--documents', 'Numbering'],
+  ['platform', 'settings-pages--documents', 'Header', undefined, 'settings-pages--documents--text'],
+  ['platform', 'settings-pages--document-signature', 'Your signature for contracts'],
   ['platform', 'pages-documents--folders-and-files'],
   ['platform', 'pages-documents--templates'],
   ['platform', 'pages-documents--folder-tree'],
@@ -50,10 +52,10 @@ const components: [App, string][] = [
 ]
 const themes = ['light', 'dark'] as const
 
-for (const [app, id, section, fullPage] of shard(screens)) {
+for (const [app, id, section, fullPage, screenshot = id] of shard(screens)) {
   for (const [size, viewport] of Object.entries(sizes)) {
     for (const theme of themes) {
-      test(`${id} ${size} ${theme}`, async ({ page }) => {
+      test(`${screenshot} ${size} ${theme}`, async ({ page }) => {
         await page.setViewportSize(viewport)
         await open(page, app, id, theme)
         if (section) {
@@ -61,7 +63,7 @@ for (const [app, id, section, fullPage] of shard(screens)) {
             region.scrollIntoView({ block: 'start', behavior: 'instant' })
           })
         }
-        await expect(page).toHaveScreenshot(`${id}--${size}-${theme}.png`, { fullPage })
+        await expect(page).toHaveScreenshot(`${screenshot}--${size}-${theme}.png`, { fullPage })
       })
     }
   }

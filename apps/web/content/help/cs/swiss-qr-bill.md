@@ -8,7 +8,7 @@ updated: 2026-11-11
 
 Přidejte švýcarský QR účet, aby klienti mohli zaplatit rychlým naskenováním.
 
-1. Přejděte do **Settings → Invoices** (vlastníci a správci).
+1. Přejděte do **Settings → Documents** (vlastníci a správci).
 2. V **Bank account** zadejte **IBAN**. QR účet vyžaduje IBAN CH nebo LI.
 3. V **Payment methods** zapněte **Swiss QR bill**.
 4. Nové faktury v CHF a EUR dostanou platební část na samostatné stránce. V editoru faktury poznámka **Payment** uvádí „QR bill attached“.

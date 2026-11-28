@@ -15,6 +15,22 @@ import {
   type FinancialAPI,
 } from './fixtures'
 
+test('a typed contract signature can be saved and removed from Documents settings', async ({
+  page,
+  api,
+}) => {
+  await page.goto('/settings/documents#contract-signature')
+  const signature = page.getByRole('region', { name: 'Your signature for contracts' })
+  await signature.getByRole('button', { name: 'Add signature' }).click()
+  const dialog = page.getByRole('dialog')
+  await dialog.getByRole('textbox', { name: 'Your name' }).fill('Anna Muster')
+  await dialog.getByRole('button', { name: 'Save signature' }).click()
+  await expect(signature.getByRole('button', { name: 'Change signature' })).toBeVisible()
+  expect(await api.read('/account/contract-signature')).toMatchObject({ has_image: true })
+  await signature.getByRole('button', { name: 'Remove', exact: true }).click()
+  await expect(signature.getByRole('button', { name: 'Add signature' })).toBeVisible()
+})
+
 const line = {
   description: 'Website relaunch',
   quantity: '12',

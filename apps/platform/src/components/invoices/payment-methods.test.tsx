@@ -52,11 +52,11 @@ test('offers to set up each method that is not enabled, Revolut included', () =>
   setup(sampleSettings({ qr_bill_enabled: false, revolut_enabled: false }))
   expect(screen.getByRole('link', { name: 'QR bill' })).toHaveAttribute(
     'href',
-    '/settings/invoices?focus=qr_bill_enabled',
+    '/settings/documents?focus=qr_bill_enabled',
   )
   expect(screen.getByRole('link', { name: 'Revolut' })).toHaveAttribute(
     'href',
-    '/settings/invoices?focus=revolut_enabled',
+    '/settings/documents?focus=revolut_enabled',
   )
 })
 

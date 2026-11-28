@@ -66,13 +66,13 @@ export function SettingsPage({
   children: ReactNode
 }) {
   return (
-    <div className="flex-1">
+    <div className={cn('flex-1', nav && '@container/settings')}>
       <div
         data-slot="settings-page"
         className={cn(
           // The whole panel's width (the page header's hairline runs edge to edge): fields and long text cap their own width (settings.css).
           'grid w-full items-start gap-x-10 gap-y-6 px-4 pt-5 pb-24 sm:px-6 md:pt-7 lg:px-8',
-          nav && '@4xl:grid-cols-[11.5rem_minmax(0,1fr)]',
+          nav && '@4xl/settings:grid-cols-[11.5rem_minmax(0,1fr)]',
         )}
       >
         {/* Above the page's own nav too: one title line and hairline on every settings tab. */}
@@ -85,7 +85,7 @@ export function SettingsPage({
         {nav && (
           <nav
             aria-label={translate('sections')}
-            className="hidden h-fit gap-0.5 @4xl:sticky @4xl:top-[76px] @4xl:grid"
+            className="hidden h-fit gap-0.5 @4xl/settings:sticky @4xl/settings:top-[76px] @4xl/settings:grid"
           >
             {nav}
           </nav>

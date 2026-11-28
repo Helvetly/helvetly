@@ -10,7 +10,7 @@ Some clients and authorities need invoices as structured XML. Here is how to exp
 
 E-invoice XML export is part of **Business**. Helvetly creates the files; it does not deliver them through Peppol, KSeF or the Romanian network.
 
-1. First fill in **Settings → Invoices → E-invoices** (registration number, e-invoice address scheme and electronic address).
+1. First fill in **Settings → Documents → E-invoices** (registration number, e-invoice address scheme and electronic address).
 2. Open an issued invoice and open the **…** menu.
 3. Under **E-invoice XML**, pick **XRechnung (UBL)**, **XRechnung (CII)**, **Peppol BIS 3.0** or **ZUGFeRD / Factur-X (PDF)**: the issued PDF as PDF/A-3 with the EN 16931 XML inside, one file for people and software. You also see **e-Factura (CIUS-RO)** for a Romanian client and **KSeF FA(3)** if your company is Polish.
 4. Upload the downloaded file in the receiving portal yourself, for example SPV for e-Factura or Aplikacja Podatnika for KSeF.

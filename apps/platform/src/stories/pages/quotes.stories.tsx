@@ -1367,8 +1367,8 @@ export const ContractAsksForYourSignature: Story = {
   play: async (context) => {
     const drawer = await toSend(context)
     await expect(await within(drawer).findByText('Add your signature', {}, wait)).toBeVisible()
-    await expect(within(drawer).getByRole('button', { name: 'Draw or type' })).toBeVisible()
-    await expect(within(drawer).getByRole('button', { name: 'Upload image' })).toBeVisible()
+    await expect(within(drawer).getByRole('button', { name: 'Add signature' })).toBeVisible()
+    await expect(within(drawer).queryByRole('button', { name: 'Upload image' })).toBeNull()
     await userEvent.click(within(drawer).getByRole('button', { name: 'Continue unsigned' }))
     await expect(within(drawer).getByText('Your side stays unsigned.')).toBeVisible()
     await userEvent.click(within(drawer).getByRole('button', { name: /Send for signature/ }))

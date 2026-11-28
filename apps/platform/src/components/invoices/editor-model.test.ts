@@ -89,6 +89,8 @@ const settings = {
   language: 'de',
   default_terms_days: 30,
   number_format: '{YYYY}-{NNN}',
+  show_footer_phone: true,
+  show_footer_email: true,
   intro: null,
   footer: 'Thank you.',
   qr_bill_enabled: true,

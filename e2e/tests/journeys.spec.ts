@@ -93,7 +93,7 @@ test('email sign-in validates input, rejects a wrong code, accepts once and logs
   expect((await page.request.get('/api/v1/session')).status()).toBe(401)
 })
 
-test('European IBANs fill bank details in onboarding and Company settings', async ({
+test('European IBANs fill bank details in onboarding and Documents settings', async ({
   page,
   email,
 }) => {
@@ -147,7 +147,7 @@ test('European IBANs fill bank details in onboarding and Company settings', asyn
   expect(saved.bic).toBe('PSSTFRPPXXX')
 
   await api.finishOnboarding()
-  await page.goto('/settings/company')
+  await page.goto('/settings/documents#bank')
   await expect(bankName).toHaveValue('La Banque Postale')
   await bankName.clear()
   await bic.clear()

@@ -11,7 +11,7 @@ Laissez Helvetly relancer les factures en retard avec courtoisie et au bon momen
 
 Les rappels automatiques nécessitent **Pro** ou **Business** ; chaque rappel envoyé consomme une action automatisée.
 
-1. Ouvrez **Paramètres → Factures → Relance** et activez **Envoyer des rappels automatiquement**.
+1. Ouvrez **Paramètres → Documents → Relance** et activez **Envoyer des rappels automatiquement**.
 2. Configurez jusqu’à trois niveaux. Pour chacun, définissez **Envoyé**, éventuellement **Frais** et **Texte propre**. Vous pouvez aussi définir **Intérêts moratoires**.
 3. Chaque niveau est ensuite envoyé une seule fois pour les factures en retard, par e-mail à l’adresse de facturation du client, avec une QR-facture pour le total.
 4. Pour agir sur une seule facture, ouvrez-la. La carte des rappels propose **Send … now**, **Pause** ou **CV**. Chaque courrier envoyé s’ouvre en PDF.

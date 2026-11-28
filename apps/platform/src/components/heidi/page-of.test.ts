@@ -6,7 +6,7 @@ test.each([
   ['/products', 'products'],
   ['/settings/billing', 'billing'],
   ['/settings/billing/plans', 'billing'],
-  ['/settings/invoices', 'settings'],
+  ['/settings/documents', 'settings'],
   ['/books/ledger', 'books'],
   ['/scheduling', 'scheduling'],
   ['/quotes', 'quotes'],

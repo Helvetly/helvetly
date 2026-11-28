@@ -11,7 +11,7 @@ Certains clients et administrations exigent des factures au format XML structur�
 
 L’export XML de factures électroniques fait partie de **Business**. Helvetly crée les fichiers, mais ne les transmet pas via Peppol, KSeF ou le réseau roumain.
 
-1. Renseignez d’abord **Paramètres → Factures → Factures électroniques** (numéro d’immatriculation, schéma d’adresse de facturation électronique et adresse électronique).
+1. Renseignez d’abord **Paramètres → Documents → Factures électroniques** (numéro d’immatriculation, schéma d’adresse de facturation électronique et adresse électronique).
 2. Ouvrez une facture émise et son menu **…**.
 3. Sous **Facture électronique XML**, choisissez **XRechnung (UBL)**, **XRechnung (CII)**, **Peppol BIS 3.0** ou **Factur-X / ZUGFeRD (PDF)** : le PDF émis en PDF/A-3 avec le XML EN 16931 intégré, un seul fichier pour les personnes et les logiciels. **e-Factura (CIUS-RO)** apparaît aussi pour un client roumain, et **KSeF FA(3)** si votre entreprise est polonaise.
 4. Déposez vous-même le fichier téléchargé dans le portail destinataire, par exemple SPV pour e-Factura ou Aplikacja Podatnika pour KSeF.

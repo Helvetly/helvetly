@@ -11,7 +11,7 @@ Låt Helvetly följa upp förfallna fakturor åt dig, artigt och i tid.
 
 Automatiska påminnelser kräver **Pro** eller **Business**; varje skickad påminnelse använder en automatisk åtgärd.
 
-1. Gå till **Settings → Invoices → Dunning** och aktivera **Send reminders automatically**.
+1. Gå till **Settings → Documents → Dunning** och aktivera **Send reminders automatically**.
 2. Ställ in upp till tre nivåer. Ange **Sent**, valfri **Fee** och **Own text** för varje nivå. Du kan också ange **Default interest**.
 3. Förfallna fakturor får varje nivå en gång, via mejl till kundens fakturamejladress, med en QR-faktura för hela beloppet.
 4. Öppna en faktura för att hantera just den. Påminnelsekortet låter dig välja **Send … now**, **Pause** eller **Resume**. Varje skickat brev kan öppnas som PDF.

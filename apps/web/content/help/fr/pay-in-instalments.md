@@ -18,5 +18,5 @@ Les rappels automatiques nécessitent **Pro** ou **Business** et consomment des 
 
 ## Bon à savoir
 
-- Les valeurs par défaut se définissent dans **Paramètres → Factures → Instalments**.
+- Les valeurs par défaut se définissent dans **Paramètres → Documents → Instalments**.
 - Les factures avec échéancier ne sont pas soumises à la procédure de relance des impayés.

@@ -117,7 +117,7 @@ function AutomaticEmails({ manager }: { manager: boolean }) {
       checked: invoices.instalments.reminders_enabled,
       ...invoiceRow((on) => ({ instalments: { reminders_enabled: on } })),
       link: {
-        href: '/settings/invoices#instalments',
+        href: '/settings/documents#instalments',
         label: translate('clientEmailsReminderDays'),
       },
     },
@@ -131,7 +131,7 @@ function AutomaticEmails({ manager }: { manager: boolean }) {
       ...(automations && !invoices.dunning.enabled && canInvoices
         ? { disabledReason: `${automations.hint}.`, lock: automations }
         : {}),
-      link: { href: '/settings/invoices#dunning', label: translate('clientEmailsReminderSteps') },
+      link: { href: '/settings/documents#dunning', label: translate('clientEmailsReminderSteps') },
     },
     {
       id: 'session-reminders',

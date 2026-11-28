@@ -17,5 +17,5 @@ Automatic payment reminders need **Pro** or **Business** and use automated actio
 
 ## Good to know
 
-- You set the defaults in **Settings → Invoices → Instalments**.
+- You set the defaults in **Settings → Documents → Instalments**.
 - Invoices with instalments are not part of dunning.

@@ -59,6 +59,7 @@ import {
   ibanInfo,
   logoSrc,
   MISSING_LABELS,
+  settingsFix,
   useInvoiceSettings,
   today,
   useSaveInvoiceSettings,
@@ -854,7 +855,7 @@ function CompanyStep({
 }
 
 /**
- * VAT as one option card, like Settings → Invoices: the whole card toggles it, and the UID opens
+ * VAT as one option card, like Settings → Company: the whole card toggles it, and the UID opens
  * inside it. A Swiss UID is typed as its nine digits between "CHE-" and the suffix of the invoice
  * language; any other country's VAT number is typed as it is.
  */
@@ -1268,7 +1269,9 @@ function DoneStep({
                 size="sm"
                 className="mt-2 w-fit"
                 disabled={disabled}
-                onClick={() => onOpen('/settings/company')}
+                onClick={() =>
+                  onOpen(missing[0] ? settingsFix(missing[0]).href : '/settings/company')
+                }
               >
                 {translate('finishInSettings')}
               </Button>

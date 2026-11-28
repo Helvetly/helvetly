@@ -17,5 +17,5 @@ Automatische betalingsherinneringen vereisen **Pro** of **Business** en gebruike
 
 ## Goed om te weten
 
-- Je stelt de standaardwaarden in onder **Settings → Invoices → Instalments**.
+- Je stelt de standaardwaarden in onder **Settings → Documents → Instalments**.
 - Facturen met termijnen vallen niet onder het aanmaningsproces.

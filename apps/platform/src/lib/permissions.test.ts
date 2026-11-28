@@ -190,6 +190,9 @@ test.each([
   [['read:clients'], '/books/ledger', false],
   [[], '/account', true],
   [['read:invoices'], '/settings/documents', true],
+  [['read:invoice-settings'], '/settings/documents/', true],
+  [['read:invoices'], '/settings/invoices', true],
+  [['read:invoice-settings'], '/settings/invoices', true],
   [['read:clients'], '/settings/documents', false],
 ] as const)('canReadPath(%j, %s) is %s', (scopes, path, expected) => {
   expect(canReadPath(scopes, path)).toBe(expected)

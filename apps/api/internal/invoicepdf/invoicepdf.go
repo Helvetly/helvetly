@@ -26,20 +26,22 @@ import (
 )
 
 type Document struct {
-	Invoice    store.Invoice // lines, totals, dates, kind, number and payment details
-	Seller     store.Party
-	Phone      *string
-	Website    *string // printed as its domain in the footer contact line
-	Buyer      store.Party
-	BankName   *string
-	BIC        *string
-	Bill       *swissqr.Bill // nil: no QR bill page
-	Draft      bool          // watermark the invoice pages; the QR bill page says so above the slip
-	Created    time.Time     // the PDF's creation date
-	Logo       []byte        // PNG or JPEG (checked with CheckLogo), nil for none
-	Refund     bool          // credit note on a paid invoice: its amount is paid back, not offset
-	SelfBilled bool          // credit note against a self-billed invoice: printed like one
-	SentWith   bool          // the page footer ends with "Created with Helvetly" (Free and Basic)
+	HideFooterPhone bool
+	HideFooterEmail bool
+	Invoice         store.Invoice // lines, totals, dates, kind, number and payment details
+	Seller          store.Party
+	Phone           *string
+	Website         *string // printed as its domain in the footer contact line
+	Buyer           store.Party
+	BankName        *string
+	BIC             *string
+	Bill            *swissqr.Bill // nil: no QR bill page
+	Draft           bool          // watermark the invoice pages; the QR bill page says so above the slip
+	Created         time.Time     // the PDF's creation date
+	Logo            []byte        // PNG or JPEG (checked with CheckLogo), nil for none
+	Refund          bool          // credit note on a paid invoice: its amount is paid back, not offset
+	SelfBilled      bool          // credit note against a self-billed invoice: printed like one
+	SentWith        bool          // the page footer ends with "Created with Helvetly" (Free and Basic)
 }
 
 // LogoMaxW × LogoMaxH: the logo box on the first page, in mm, the shape the platform crops every document logo to
@@ -310,7 +312,14 @@ func (r *renderer) invoicePages() {
 		meta = append(meta, [2]string{l.Reference, *inv.Reference})
 	}
 	y := r.header(strings.TrimSpace(TitleFor(inv)+" "+number(inv)), meta)
-	r.contact = contactLine(issuer.Email, phone, website)
+	email := issuer.Email
+	if r.d.HideFooterEmail {
+		email = nil
+	}
+	if r.d.HideFooterPhone {
+		phone = nil
+	}
+	r.contact = contactLine(email, phone, website)
 	r.setFooter(inv.Footer) // before any page closes: each page's footer prints it
 	y = r.parties(max(y+6, 45), issuer, recipient) + 6
 

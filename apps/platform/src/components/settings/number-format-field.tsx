@@ -27,7 +27,7 @@ const TOKENS = [
 ]
 
 /** The number format: a preset, each shown as the number it makes today, or one's own with placeholders.
- * Settings → Invoices and the welcome share it. */
+ * Settings → Documents and the welcome share it. */
 export function NumberFormatField({
   id,
   country,

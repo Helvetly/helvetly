@@ -5,7 +5,7 @@ import { expect, userEvent, waitFor, within } from 'storybook/test'
 import { billingFixture } from '@/components/billing/billing-fixture'
 import { InvoicesPage } from '@/components/invoices/invoices-page'
 import { ApprovalsSettings } from '@/components/settings/approvals-settings'
-import { InvoiceSettingsPage } from '@/components/settings/invoice-settings'
+import { DocumentSettingsPage } from '@/components/settings/document-settings'
 import {
   accountants,
   approvalHandlers,
@@ -85,15 +85,15 @@ const settingsData = http.get('/api/v1/invoice-settings', () =>
 )
 const invoiceSettings = () => (
   <Frame>
-    <InvoiceSettingsPage />
+    <DocumentSettingsPage />
   </Frame>
 )
 const row = async () =>
   within(await body().findByRole('list', { name: 'Approvals before issuing' }))
 
-/** Settings → Invoices says where approvals stand and links to the tab. */
+/** Settings → Documents says where approvals stand and links to the tab. */
 export const InvoiceSettingsRow: Story = {
-  parameters: pageParameters('/settings/invoices', {}, [
+  parameters: pageParameters('/settings/documents', {}, [
     settingsData,
     business,
     ...approvalHandlers,
@@ -116,7 +116,7 @@ export const InvoiceSettingsRow: Story = {
 
 /** Without the Business plan the row's plan chip opens the upgrade offer, and it still links to the tab's upsell. */
 export const InvoiceSettingsRowLocked: Story = {
-  parameters: pageParameters('/settings/invoices', {}, [settingsData, ...approvalLockedHandlers]),
+  parameters: pageParameters('/settings/documents', {}, [settingsData, ...approvalLockedHandlers]),
   render: invoiceSettings,
   play: async () => {
     const approvals = await row()

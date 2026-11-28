@@ -67,7 +67,7 @@ export const Switches: Story = {
     await expect(list.getAllByRole('switch')).toHaveLength(6)
     await expect(list.getByRole('link', { name: 'Reminder steps' })).toHaveAttribute(
       'href',
-      '/settings/invoices/#dunning',
+      '/settings/documents/#dunning',
     )
 
     await userEvent.click(

@@ -2,29 +2,9 @@ import type { Meta, StoryObj } from '@storybook/nextjs-vite'
 import { expect, fn, userEvent, waitFor, within } from 'storybook/test'
 
 import { AdoptDialog } from '@/components/signatures/adopt-dialog'
+import { signaturePhoto } from '@/test/signature-photo'
 
 const body = () => within(document.body)
-
-/** A photo-like signature: a dark scribble on slightly grey paper, as a PNG file. */
-async function signaturePhoto(type = 'image/png') {
-  const canvas = document.createElement('canvas')
-  canvas.width = 600
-  canvas.height = 300
-  const context = canvas.getContext('2d')
-  if (!context) throw new Error('no 2D canvas')
-  context.fillStyle = '#ececec'
-  context.fillRect(0, 0, 600, 300)
-  context.strokeStyle = '#1c2a4a'
-  context.lineWidth = 6
-  context.beginPath()
-  context.moveTo(80, 200)
-  context.bezierCurveTo(160, 40, 220, 260, 300, 140)
-  context.bezierCurveTo(360, 60, 420, 240, 520, 120)
-  context.stroke()
-  const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, type))
-  if (!blob) throw new Error('no PNG')
-  return new File([blob], 'signature.png', { type })
-}
 
 const savedSignature = `data:image/svg+xml,${encodeURIComponent(
   '<svg xmlns="http://www.w3.org/2000/svg" width="320" height="100"><path d="M10 70 C 60 10, 90 90, 140 50 S 220 20, 300 60" stroke="#1c2a4a" stroke-width="4" fill="none"/></svg>',

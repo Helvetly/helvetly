@@ -17,5 +17,5 @@ Automatické upomínky plateb vyžadují **Pro** nebo **Business** a spotřebov�
 
 ## Co je dobré vědět
 
-- Výchozí nastavení upravíte v **Settings → Invoices → Instalments**.
+- Výchozí nastavení upravíte v **Settings → Documents → Instalments**.
 - Faktury se splátkami nespadají do vymáhání upomínkami dunning.

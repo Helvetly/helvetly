@@ -60,7 +60,7 @@ export const NotSetUp: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement)
     expect(canvas.getByRole('link', { name: 'Revolut' }).getAttribute('href')).toMatch(
-      /^\/settings\/invoices\/?\?focus=revolut_enabled$/,
+      /^\/settings\/documents\/?\?focus=revolut_enabled$/,
     )
   },
 }

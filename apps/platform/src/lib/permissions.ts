@@ -296,7 +296,7 @@ const ROUTES: [string, Resource][] = [
   ['/settings/billing', 'billing'],
   ['/settings/company', 'invoice-settings'],
   ['/settings/invoices', 'invoice-settings'],
-  // Your signature for contracts made from quotes: whoever reads quotes.
+  // Documents also opens with invoice-settings access (see canReadPath).
   ['/settings/documents', 'invoices'],
   // Owners and admins only: the settings tabs also check the role (members can hold `*:*`).
   ['/settings/approvals', 'workspace'],
@@ -324,7 +324,10 @@ const ALSO_PAYROLL = new Set(['/employees', '/settings/employment'])
 export function canReadPath(scopes: readonly string[], pathname: string): boolean {
   const resource = resourceForPath(pathname)
   if (!resource || can(scopes, `read:${resource}`)) return true
-  return ALSO_PAYROLL.has(pathname.replace(/\/$/, '')) && can(scopes, 'read:payroll')
+  const path = pathname.replace(/\/$/, '')
+  if (path === '/settings/documents') return can(scopes, 'read:invoice-settings')
+  if (path === '/settings/invoices') return can(scopes, 'read:invoices')
+  return ALSO_PAYROLL.has(path) && can(scopes, 'read:payroll')
 }
 
 /** The signed-in person's scopes as `can` reads them (`effectiveScopes`); none from the API means everything. */

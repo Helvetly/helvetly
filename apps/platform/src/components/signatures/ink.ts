@@ -59,7 +59,8 @@ export function trimmedPng(canvas: HTMLCanvasElement, maxW = 2000, maxH = 1000) 
 /** A typed name in a script font, as a PNG data URL (after the font has loaded). */
 export async function typedPng(name: string, fontFamily: string) {
   const size = 140
-  await document.fonts.load(`${size}px ${fontFamily}`, name)
+  // Next's local fallback font can be absent even when the selected script has loaded.
+  await document.fonts.load(`${size}px ${fontFamily.split(',', 1)[0] ?? fontFamily}`, name)
   const canvas = document.createElement('canvas')
   const context = canvas.getContext('2d')
   if (!context) return null
