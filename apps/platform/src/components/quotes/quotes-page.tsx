@@ -69,6 +69,7 @@ import {
 } from '@/lib/quotes'
 import { useContractCounts } from '@/lib/templates'
 import { setUrlQuery } from '@/lib/url-query'
+import { useListPageBounds } from '@/lib/use-list-page-bounds'
 import { useSelectedRows } from '@/lib/use-selected-rows'
 import { useStableCallback } from '@/lib/use-stable-callback'
 
@@ -309,6 +310,7 @@ export function QuotesPage() {
       else next.set(key, value)
     setUrlQuery(pathname, next)
   }
+  useListPageBounds(page, list, (next) => navigate({ page: next > 1 ? String(next) : null }))
   const queryParams: QueryParams = { status, clientName, ...filters }
   const onQuery = (change: Partial<QueryParams>) =>
     navigate({

@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test'
 
-import { expect, test, text, today, type FinancialAPI } from './fixtures'
+import { expect, object, test, text, today, type FinancialAPI } from './fixtures'
 
 type List = 'clients' | 'products' | 'engagements'
 type Item = { id: string; name: string }
@@ -54,6 +54,19 @@ for (const list of ['clients', 'products', 'engagements'] as const) {
     await page.getByRole('menuitemradio', { name: '25', exact: true }).click()
     await expect(pager).toContainText('1–25 of 26')
 
+    if (list !== 'engagements') {
+      await page.goto(`/${list}?page=9&q=Selection&sort=-name`)
+      await expect(pager).toContainText('26–26 of 26')
+      await expect(page).toHaveURL(
+        (url) =>
+          url.searchParams.get('page') === '2' &&
+          url.searchParams.get('q') === 'Selection' &&
+          url.searchParams.get('sort') === '-name',
+      )
+      await pager.getByRole('button', { name: 'Previous page' }).click()
+      await expect(pager).toContainText('1–25 of 26')
+    }
+
     const toolbar = page.getByRole('toolbar', { name: 'Selected rows' })
     const first = await selectFirstVisible(page, items)
     await expect(toolbar).toContainText('Selected: 1')
@@ -92,14 +105,31 @@ for (const list of ['clients', 'products', 'engagements'] as const) {
     await dialog.getByRole('button', { name: /^Delete/ }).click()
     await expect(toolbar).toBeHidden()
 
-    await page.goto(`/${list}`)
-    await expect(
-      page.getByRole('table').getByRole('checkbox', { name: /^Select Selection row/ }),
-    ).toHaveCount(26 - selected.length)
+    const remaining = page
+      .getByRole('table')
+      .getByRole('checkbox', { name: /^Select Selection row/ })
+    await expect(remaining).toHaveCount(26 - selected.length)
+    await page.reload()
+    await expect(remaining).toHaveCount(26 - selected.length)
     const status = async (id: string) => (await api.request.get(`/api/v1/${list}/${id}`)).status()
     await Promise.all(selected.map((item) => expect.poll(() => status(item.id)).toBe(404)))
     const untouched = items.find((item) => item.id !== first.id && item.id !== second.id)!
     expect(await status(untouched.id)).toBe(200)
     if (!keepsSelection) expect(await status(first.id)).toBe(200)
+  })
+}
+
+for (const list of ['expenses', 'invoices', 'quotes'] as const) {
+  test(`${list} return an empty filtered list to its first page`, async ({ api, page }) => {
+    const empty = await api.request.get(`/api/v1/${list}?page=9`)
+    await expect(empty).toBeOK()
+    expect(object(await empty.json()).meta).toMatchObject({ page: 9, total_pages: 0 })
+    await page.goto(`/${list}?page=9&q=no-matching-record&sort=total`)
+    await expect(page).toHaveURL(
+      (url) =>
+        !url.searchParams.has('page') &&
+        url.searchParams.get('q') === 'no-matching-record' &&
+        url.searchParams.get('sort') === 'total',
+    )
   })
 }

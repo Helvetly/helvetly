@@ -89,6 +89,7 @@ import { oneValue, type QueryField } from '@/lib/list-query'
 import { useCan } from '@/lib/permissions'
 import { usePrefetch, useSession } from '@/lib/queries'
 import { setUrlQuery } from '@/lib/url-query'
+import { useListPageBounds } from '@/lib/use-list-page-bounds'
 import { useStableCallback } from '@/lib/use-stable-callback'
 
 import { ExpenseBadge } from './expense-bits'
@@ -185,6 +186,7 @@ export function ExpensesPage() {
   }
 
   const rows = list.data?.data ?? []
+  useListPageBounds(params.page, list, (page) => update({ page }))
   const meta = list.data?.meta
   const filtered = Boolean(params.search) || activeFilters(queryFields, params) > 0
   // A workspace without expenses gets the welcome, not a band of zeros.

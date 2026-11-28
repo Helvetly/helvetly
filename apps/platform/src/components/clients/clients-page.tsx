@@ -87,6 +87,7 @@ import { among, oneValue, SINCE_PRESETS, type QueryField } from '@/lib/list-quer
 import { useCan } from '@/lib/permissions'
 import { usePrefetch, useSession } from '@/lib/queries'
 import { setUrlQuery } from '@/lib/url-query'
+import { useListPageBounds } from '@/lib/use-list-page-bounds'
 import { useSelectedRows } from '@/lib/use-selected-rows'
 import { useStableCallback } from '@/lib/use-stable-callback'
 import { usePortalAddress } from '@/lib/workspaces'
@@ -177,6 +178,7 @@ export function ClientsPage() {
     navigate(next)
   }
 
+  useListPageBounds(params.page, list, (page) => update({ page }))
   const meta = list.data?.meta
   const filtered =
     Boolean(params.search) ||
