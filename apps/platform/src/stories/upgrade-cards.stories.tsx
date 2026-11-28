@@ -49,7 +49,7 @@ export const OnFree: Story = {
     ).toBeVisible()
     await expect(within(ledger).getByRole('link', { name: 'Compare plans' })).toHaveAttribute(
       'href',
-      '/settings/billing/plans?plan=pro',
+      '/settings/billing/plans/?plan=pro',
     )
     const employees = canvas.getByRole('region', { name: 'Staff records and payroll in one place' })
     await expect(within(employees).getByRole('link', { name: 'Upgrade to Business' })).toBeVisible()
@@ -83,7 +83,9 @@ export const ChipOpensDrawer: Story = {
     await userEvent.click(chip)
     const drawer = await page().findByRole('dialog')
     await expect(
-      within(drawer).getByRole('region', { name: 'Let reminders and instalments run themselves' }),
+      await within(drawer).findByRole('region', {
+        name: 'Let reminders and instalments run themselves',
+      }),
     ).toBeVisible()
     await userEvent.keyboard('{Escape}')
     await waitFor(() => expect(page().queryByRole('dialog')).toBeNull())
