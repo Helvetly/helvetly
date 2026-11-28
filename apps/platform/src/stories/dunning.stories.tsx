@@ -59,7 +59,7 @@ const settingsPage = () => (
   </SidebarProvider>
 )
 
-/** The settings section: a step is edited in its dialog (a fee off the 0.05 steps is refused there), Apply changes the draft and the section's Save sends it. */
+/** The settings section: a step is edited in its dialog (a fee off the 0.05 steps is refused there), Save changes changes the draft and the section's Save sends it. */
 export const Settings: Story = {
   parameters: { msw: { handlers: settingsHandlers() } },
   render: settingsPage,
@@ -79,11 +79,11 @@ export const Settings: Story = {
     const fee = dialog.getByRole('textbox', { name: 'Fee' })
     await userEvent.clear(fee)
     await userEvent.type(fee, '2.33')
-    await userEvent.click(dialog.getByRole('button', { name: 'Apply' }))
+    await userEvent.click(dialog.getByRole('button', { name: 'Save changes' }))
     await expect(dialog.getByText('From 0 to 1000.00, in steps of 0.05.')).toBeVisible()
     await userEvent.clear(fee)
     await userEvent.type(fee, '20')
-    await userEvent.click(dialog.getByRole('button', { name: 'Apply' }))
+    await userEvent.click(dialog.getByRole('button', { name: 'Save changes' }))
     await expect(section.getByText('10 days after the previous · CHF 20.00 fee')).toBeVisible()
     await expect(section.getByText('Unsaved changes')).toBeVisible()
     await userEvent.click(section.getByRole('button', { name: 'Save' }))
@@ -189,7 +189,7 @@ export const StepsFull: Story = {
   },
 }
 
-/** Editing in the dialog: the standard text preview, steps out of order refused, a new timing, Remove with confirmation. */
+/** Editing in the dialog: the letter preview and send example, steps out of order refused, a new timing, Remove with confirmation. */
 export const StepsEditing: Story = {
   render: () => <Steps initial={full} />,
   play: async ({ canvasElement }) => {
@@ -197,25 +197,36 @@ export const StepsEditing: Story = {
     const body = within(canvasElement.ownerDocument.body)
     await userEvent.click(page.getByRole('button', { name: 'Edit Payment reminder' }))
     let dialog = within(await body.findByRole('dialog', { name: 'Edit Payment reminder' }))
-    await waitFor(() => expect(dialog.getByText(/According to our records/)).toBeVisible())
-    await userEvent.click(dialog.getByRole('radio', { name: 'Before due' }))
+    await waitFor(() =>
+      expect(dialog.getByRole('figure', { name: 'Letter preview' })).toHaveTextContent(
+        /According to our records, invoice number of date/,
+      ),
+    )
+    await expect(dialog.getByText('E.g. invoice due on 10 Dec → sent on 20 Dec.')).toBeVisible()
+    await userEvent.selectOptions(
+      dialog.getByRole('combobox', { name: 'Counted from' }),
+      'before_due',
+    )
     await expect(dialog.queryByRole('textbox', { name: 'Fee' })).toBeNull()
-    await userEvent.click(dialog.getByRole('button', { name: 'Apply' }))
+    await userEvent.click(dialog.getByRole('button', { name: 'Save changes' }))
     await expect(dialog.getByText(/Count from the due date after a note before it/)).toBeVisible()
     await userEvent.click(dialog.getByRole('button', { name: 'Cancel' }))
     await waitFor(() => expect(body.queryByRole('dialog')).toBeNull())
 
     await userEvent.click(page.getByRole('button', { name: 'Edit Final reminder' }))
     dialog = within(await body.findByRole('dialog', { name: 'Edit Final reminder' }))
-    await userEvent.click(dialog.getByRole('radio', { name: 'After due' }))
+    await userEvent.selectOptions(
+      dialog.getByRole('combobox', { name: 'Counted from' }),
+      'after_due',
+    )
     const days = dialog.getByRole('textbox', { name: 'Days' })
     await userEvent.clear(days)
     await userEvent.type(days, '10')
-    await userEvent.click(dialog.getByRole('button', { name: 'Apply' }))
+    await userEvent.click(dialog.getByRole('button', { name: 'Save changes' }))
     await expect(dialog.getByText('Each reminder must come after the one before it.')).toBeVisible()
     await userEvent.clear(days)
     await userEvent.type(days, '30')
-    await userEvent.click(dialog.getByRole('button', { name: 'Apply' }))
+    await userEvent.click(dialog.getByRole('button', { name: 'Save changes' }))
     await waitFor(() => expect(body.queryByRole('dialog')).toBeNull())
     await expect(page.getByText('30 days after due · CHF 30.00 fee')).toBeVisible()
     await userEvent.click(page.getByRole('button', { name: 'Edit Final reminder' }))
@@ -228,6 +239,32 @@ export const StepsEditing: Story = {
       within(page.getByRole('list', { name: 'Reminders' })).getAllByRole('listitem'),
     ).toHaveLength(4)
   },
+}
+
+/** The edit dialog left open: timing as one sentence with its example, fee and QR bill side by side, the letter preview. */
+export const StepDialog: Story = {
+  render: () => <Steps initial={full} />,
+  play: async ({ canvasElement }) => {
+    const body = within(canvasElement.ownerDocument.body)
+    await userEvent.click(
+      within(canvasElement).getByRole('button', { name: 'Edit Second reminder' }),
+    )
+    const dialog = within(await body.findByRole('dialog', { name: 'Edit Second reminder' }))
+    await expect(dialog.getByRole('combobox', { name: 'Counted from' })).toHaveValue(
+      'after_previous',
+    )
+    await expect(dialog.getByText('E.g. invoice due on 10 Dec → sent on 3 Jan.')).toBeVisible()
+    await expect(dialog.getByRole('textbox', { name: 'Fee' })).toHaveValue('20.00')
+    await expect(dialog.getByRole('switch', { name: /QR bill/ })).toBeChecked()
+  },
+}
+
+export const StepDialogDark: Story = { ...StepDialog, parameters: { dark: true } }
+
+export const StepDialogPhone: Story = {
+  ...StepDialog,
+  parameters: phone,
+  globals: { viewport: { value: 'phone' } },
 }
 
 /** A step the server refused is marked in the list. */
