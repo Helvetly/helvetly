@@ -9,6 +9,7 @@ import { Download, Lock } from 'lucide-react'
 import Link from 'next/link'
 import type { ReactNode } from 'react'
 
+import { Bold } from '@/components/i18n/bold'
 import {
   FEATURE_LABELS,
   lockedFeature,
@@ -16,7 +17,6 @@ import {
   type Billing,
   type FeatureKey,
 } from '@/lib/billing'
-import { Bold } from '@/components/i18n/bold'
 import { translate } from '@/lib/i18n'
 
 import { plansHref } from './upgrade'

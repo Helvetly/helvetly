@@ -671,24 +671,24 @@ function Detail({
                 <PlanChip feature={portalLock.feature} plan={portalLock.plan} />
               )}
               <Switch
-              aria-label={translate('clientPortal')}
-              checked={Boolean(client.portal_enabled)}
-              disabled={!canWrite || saveClient.isPending}
-              onCheckedChange={(on) =>
-                portalLock && on
-                  ? offerUpgrade(portalLock)
-                  : saveClient.mutate(
-                  { id: client.id, input: { portal_enabled: on } },
-                  {
-                    onSuccess: () =>
-                      toast.success(
-                        on ? translate('clientPortalOn') : translate('clientPortalOff'),
-                      ),
-                    onError: toastError,
-                  },
-                )
-              }
-            />
+                aria-label={translate('clientPortal')}
+                checked={Boolean(client.portal_enabled)}
+                disabled={!canWrite || saveClient.isPending}
+                onCheckedChange={(on) =>
+                  portalLock && on
+                    ? offerUpgrade(portalLock)
+                    : saveClient.mutate(
+                        { id: client.id, input: { portal_enabled: on } },
+                        {
+                          onSuccess: () =>
+                            toast.success(
+                              on ? translate('clientPortalOn') : translate('clientPortalOff'),
+                            ),
+                          onError: toastError,
+                        },
+                      )
+                }
+              />
             </span>
           }
         >

@@ -24,8 +24,8 @@ import { useState, type ReactNode } from 'react'
 import { toast } from 'sonner'
 
 import { useFeatureLock } from '@/components/billing/feature-lock'
-import { toastError } from '@/components/billing/upgrade-prompt'
 import { UpgradeCard } from '@/components/billing/upgrade'
+import { toastError } from '@/components/billing/upgrade-prompt'
 import { ApiError } from '@/lib/api'
 import { translate } from '@/lib/i18n'
 import {

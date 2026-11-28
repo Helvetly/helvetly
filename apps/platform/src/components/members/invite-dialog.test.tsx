@@ -226,7 +226,10 @@ test('without Employees in the plan, with records, the HR rows are locked with t
     { data: invitation },
     { ...billingFixture({ plan: 'pro', locked: false, status: 'active' }), has_employees: true },
   )
-  expect(await screen.findByText('Business', { selector: '[data-slot=plan-tag]' })).toBeVisible()
+  // The plan's chip opens the upgrade offer.
+  expect(
+    await screen.findByRole('button', { name: 'Available on Business – see upgrade options' }),
+  ).toBeVisible()
   for (const radio of screen.getAllByRole('radio', { name: /^(Employees|Payroll):/ }))
     expect(radio).toBeDisabled()
 })

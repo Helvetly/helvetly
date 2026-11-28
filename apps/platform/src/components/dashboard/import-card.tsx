@@ -4,7 +4,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from '@helvetly/ui/components
 import { FileUp, X } from 'lucide-react'
 import { useState } from 'react'
 
-import { useFeatureLock } from '@/components/billing/feature-lock'
+import { offerUpgrade, useFeatureLock } from '@/components/billing/feature-lock'
 import { PlanChip } from '@/components/billing/upgrade'
 import { ImportDrawer } from '@/components/import/import-drawer'
 import { useAI } from '@/lib/ai'
@@ -63,7 +63,11 @@ export function ImportCard({ className }: { className?: string }) {
           {translate('bringYourDataIntro')}
         </p>
         <div className="flex flex-wrap items-center gap-2">
-          <Button type="button" variant="outline" onClick={() => setOpen(true)}>
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() => (lock ? offerUpgrade(lock) : setOpen(true))}
+          >
             {translate('importDocuments')}
           </Button>
           {lock && <PlanChip feature={lock.feature} plan={lock.plan} />}

@@ -26,7 +26,8 @@ import { UPGRADES } from './upgrades'
 export const PLANS_HREF = '/settings/billing/plans'
 
 /** The plan picker with the plan that has the feature recommended. */
-export const plansHref = (plan?: Plan | null) => (plan ? `${PLANS_HREF}?plan=${plan.id}` : PLANS_HREF)
+export const plansHref = (plan?: Plan | null) =>
+  plan ? `${PLANS_HREF}?plan=${plan.id}` : PLANS_HREF
 
 /** The trial's plan when the workspace may start it and it includes `feature`; else null. */
 export function trialPlanFor(billing: Billing | undefined, feature?: FeatureKey): Plan | null {

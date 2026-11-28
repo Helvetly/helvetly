@@ -2350,7 +2350,8 @@ function CreateMenu({
           </span>
           {templateLock && <PlanTag lock={templateLock} />}
         </DropdownMenuItem>
-        <DropdownMenuItem onSelect={signLock ? () => offerUpgrade(signLock) : onSign}
+        <DropdownMenuItem
+          onSelect={signLock ? () => offerUpgrade(signLock) : onSign}
           className="items-start py-2"
         >
           <FileSignature className="mt-0.5" />

@@ -851,18 +851,20 @@ function useEinvoiceAction(invoice: Invoice): Action {
     submenu: lock
       ? undefined
       : einvoiceFormatsFor(invoice.seller?.country, invoice.buyer?.country).map((format) => ({
-      id: format.value,
-      group: 'view',
-      icon: <FileCode2 />,
-      label: (
-        <span className="grid">
-          {format.label}
-          {format.hint && <span className="text-[12px] text-muted-foreground">{format.hint}</span>}
-        </span>
-      ),
-      disabled: busy,
-      onSelect: () => void download(format.value),
-    })),
+          id: format.value,
+          group: 'view',
+          icon: <FileCode2 />,
+          label: (
+            <span className="grid">
+              {format.label}
+              {format.hint && (
+                <span className="text-[12px] text-muted-foreground">{format.hint}</span>
+              )}
+            </span>
+          ),
+          disabled: busy,
+          onSelect: () => void download(format.value),
+        })),
   }
 }
 

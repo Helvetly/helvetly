@@ -15,8 +15,10 @@ import Link from 'next/link'
 import { useState, type FormEvent } from 'react'
 import { toast } from 'sonner'
 
+import { plansHref } from '@/components/billing/upgrade'
 import { toastError } from '@/components/billing/upgrade-prompt'
 import { Snippet } from '@/components/developers/snippet'
+import { Bold } from '@/components/i18n/bold'
 import { LoadError } from '@/components/load-error'
 import { apiFieldErrors, type FieldErrors } from '@/components/section-form'
 import { SettingsEmpty, SettingsRow, SettingsSection } from '@/components/settings/layout'
@@ -29,8 +31,6 @@ import {
   type NewApiToken,
   type TokenExpiry,
 } from '@/lib/account'
-import { plansHref } from '@/components/billing/upgrade'
-import { Bold } from '@/components/i18n/bold'
 import { errorMessage } from '@/lib/api'
 import { useApiOrigin } from '@/lib/api-origin'
 import { useLockedFeature } from '@/lib/billing'
