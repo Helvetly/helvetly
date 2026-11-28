@@ -41,7 +41,7 @@ jobs:
     outputs:
       backend: ${{ steps.select.outputs.backend }}
       frontend: ${{ steps.select.outputs.frontend }}
-      unit-files: ${{ steps.select.outputs.unitFiles }}
+      unitFiles: ${{ steps.select.outputs.unitFiles }}
       visual: ${{ steps.select.outputs.visual }}
       e2e: ${{ steps.select.outputs.e2e }}
       e2e-shards: ${{ steps.select.outputs.e2eShards }}
@@ -251,7 +251,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: ${{ fromJSON(needs.changes.outputs.unit-files != '[]' && '["1/1"]' || '["1/5","2/5","3/5","4/5","5/5"]') }}
+        shard: ${{ fromJSON(needs.changes.outputs.unitFiles != '[]' && '["1/1"]' || '["1/5","2/5","3/5","4/5","5/5"]') }}
     steps:
       - *checkout
       - *pnpm
@@ -271,14 +271,14 @@ jobs:
           pnpm --filter @helvetly/e2e exec node -e "require('@playwright/test').chromium.launch().then((b) => b.close())" ||
             timeout 240 pnpm --filter @helvetly/e2e exec playwright install-deps chromium
       # Each shard writes its results and coverage as a blob; the coverage job merges them into one report.
-      - if: needs.changes.outputs.unit-files != '[]'
+      - if: needs.changes.outputs.unitFiles != '[]'
         env:
-          CI_UNIT_FILES: ${{ needs.changes.outputs.unit-files }}
+          CI_UNIT_FILES: ${{ needs.changes.outputs.unitFiles }}
         run: node scripts/ci.mjs unit
-      - if: needs.changes.outputs.unit-files == '[]'
+      - if: needs.changes.outputs.unitFiles == '[]'
         run: pnpm test:coverage --shard=${{ matrix.shard }} --reporter=default --reporter=blob
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: needs.changes.outputs.unit-files == '[]'
+        if: needs.changes.outputs.unitFiles == '[]'
         with:
           name: vitest-blob-${{ strategy.job-index }}
           path: .vitest/blob/
@@ -288,7 +288,7 @@ jobs:
   coverage:
     name: Coverage report${{ needs.changes.result == 'skipped' && ' (metadata only)' || '' }}
     needs: [changes, vitest]
-    if: ${{ !github.event.pull_request.draft && needs.changes.outputs.frontend == 'true' && needs.changes.outputs.unit-files == '[]' }}
+    if: ${{ !github.event.pull_request.draft && needs.changes.outputs.frontend == 'true' && needs.changes.outputs.unitFiles == '[]' }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:

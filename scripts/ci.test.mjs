@@ -241,6 +241,21 @@ function results(checks) {
   }
 }
 
+test('the required gate consumes the output names GitHub exposes to downstream jobs', () => {
+  const workflow = readFileSync(new URL('../.github/workflows/ci.yml', import.meta.url), 'utf8')
+  const outputs = [
+    ...workflow.matchAll(/^      ([\w-]+): \$\{\{ steps\.select\.outputs\.(\w+) \}\}$/gm),
+  ]
+  for (const scope of [full, docs, selectChecks(['apps/platform/src/lib/safe.test.ts'])]) {
+    const needs = results(scope)
+    const selected = needs.changes.outputs
+    needs.changes.outputs = Object.fromEntries(
+      outputs.map(([, name, source]) => [name, selected[source]]),
+    )
+    verifyResults(needs, false)
+  }
+})
+
 test('required gate rejects drafts, missing selection and every failed, cancelled or skipped required job', () => {
   for (const checks of [full, docs, frontend, backend]) verifyResults(results(checks), false)
   assert.throws(() => verifyResults(results(docs), true), /Draft PR/)
@@ -337,7 +352,7 @@ test('workflow keeps event transitions, shards, permissions and parallel browser
   assert.match(workflow, /\n  visual:\n[^]*?needs: \[changes, storybook\]/)
   assert.equal(workflow.match(/shard: \['1\/2', '2\/2'\]/g)?.length, 1)
   assert.ok(workflow.includes('shard: ${{ fromJSON(needs.changes.outputs.e2e-shards) }}'))
-  assert.ok(workflow.includes(`needs.changes.outputs.unit-files != '[]' && '["1/1"]'`))
+  assert.ok(workflow.includes(`needs.changes.outputs.unitFiles != '[]' && '["1/1"]'`))
   assert.ok(workflow.includes('shard: ${{ fromJSON(needs.storybook.outputs.shards) }}'))
   const api = JSON.parse(readFileSync(new URL('../apps/api/package.json', import.meta.url), 'utf8'))
   assert.ok(
