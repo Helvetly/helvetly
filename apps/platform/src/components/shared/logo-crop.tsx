@@ -282,6 +282,9 @@ export function LogoCropDialog({
         return
       }
       const bitmap = await createImageBitmap(file)
+      const decoded = { width: bitmap.width, height: bitmap.height }
+      // Saved before the picture showed its turned size (EXIF): the frame was drawn on the header's, so take it whole.
+      const sameSize = decoded.width === natural.width && decoded.height === natural.height
       try {
         if (!isDocument && area && workspaceCropTooSmall(area.pixels)) {
           setLowResolution(translate('logoRasterResolutionTooLow'))
@@ -290,7 +293,7 @@ export function LogoCropDialog({
         const logo =
           !isDocument && area
             ? await cropWorkspaceLogo(bitmap, area.pixels)
-            : await renderDocumentLogo(bitmap, { width: bitmap.width, height: bitmap.height }, crop)
+            : await renderDocumentLogo(bitmap, decoded, sameSize ? crop : wholeCrop(decoded))
         if (logo) onSave(logo)
         else setProblem(translate('theLogoCanBeAtMost2MB'))
       } finally {
