@@ -378,6 +378,8 @@ func limitMessage(plan string, limit Limit, max int64) string {
 		return fmt.Sprintf("The %s plan includes %d AI tokens a month. Upgrade the workspace or add people to use more.", name, max)
 	case ScheduledEvents:
 		return fmt.Sprintf("The %s plan includes %d scheduled sessions a month. Upgrade the workspace to schedule more.", name, max)
+	case AutomationActions:
+		return fmt.Sprintf("The %s plan includes %d automatic actions a month. Upgrade the workspace or wait until the allowance resets.", name, max)
 	case WorkspaceAudits:
 		return fmt.Sprintf("The %s plan includes %d AI audits a month. Start a new audit next month.", name, max)
 	case Emails:

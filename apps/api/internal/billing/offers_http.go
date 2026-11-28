@@ -30,7 +30,7 @@ type entitlementItem struct {
 
 // metered are the limits counted today (WorkspaceUsage), monthly ones in the UTC quota month.
 var metered = []Limit{Clients, Invoices, Quotes, Expenses, Products, Engagements, Signatures, Storage, AITokens, AIAutomationTokens, InvoiceDrafts, QuotesRetained,
-	AutomationActions, Emails, WorkspaceAudits}
+	AutomationActions, Emails, ScheduledEvents, WorkspaceAudits}
 
 // entitlementItems lists the workspace's entitlements for its panel, without the internal AI cost budget: the panel
 // shows tokens. reset is when the monthly counts start again (nil in the trial, whose allowances last it whole).
@@ -102,7 +102,7 @@ type publicLimit struct {
 
 // currentOffer answers the offer on sale for the public pricing page: prices per person in every currency and the
 // chosen comparison rows and customer allowances, never the whole catalogue, a workspace's values or internal costs.
-// Published offers never change, so the ETag is the offer and its checksum.
+// Published offers never change. The ETag also versions their public projection.
 func (s *Service) currentOffer(w http.ResponseWriter, r *http.Request) {
 	v, err := s.db.CurrentOffer(r.Context())
 	if errors.Is(err, store.ErrNotFound) {
@@ -117,7 +117,7 @@ func (s *Service) currentOffer(w http.ResponseWriter, r *http.Request) {
 		s.auth.WriteError(w, r, err)
 		return
 	}
-	etag := `"` + v.ID + ":" + v.Checksum + `"`
+	etag := `"` + v.ID + ":" + v.Checksum + `:2"`
 	h := w.Header()
 	h.Set("ETag", etag)
 	h.Set("Cache-Control", "public, max-age=60") // auth.WriteJSON would forbid caching
@@ -147,6 +147,10 @@ func publicOffer(o Offer, v store.OfferVersion) map[string]any {
 	limits := map[string]publicLimit{}
 	for _, row := range o.PublicPricing.ComparisonRows {
 		pr := publicRow{Key: row.Key, Label: row.LabelEN, Note: row.NoteEN, LimitKeys: row.LimitKeys, Plans: map[string]bool{}}
+		// Published offers used this label for scheduling alone. Calendar sync has its own entitlement.
+		if row.Key == "scheduling" && row.LabelEN == "Scheduling, booking links and calendar sync" && !slices.Contains(row.FeatureKeys, string(CalendarSync)) {
+			pr.Label = "Scheduling and booking links"
+		}
 		for _, plan := range offerPlans {
 			pr.Plans[plan] = !slices.ContainsFunc(row.FeatureKeys, func(f string) bool { return !o.enabled(f, plan) })
 		}

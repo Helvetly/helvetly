@@ -167,6 +167,11 @@ func TestOverviewEntitlements(t *testing.T) {
 	e.subscribe(b.workspace, "price_pm")
 	e.exec(`UPDATE workspace_billing SET per_seat = true, seats = 2 WHERE workspace_id = $1`, b.workspace)
 	e.exec(`INSERT INTO clients (id, workspace_id, number, name, created_at, updated_at) VALUES ('cli_1', $1, 1, 'C', now(), now())`, b.workspace)
+	if err := e.st.CreateSchedEvent(context.Background(), store.SchedEvent{ID: "event_one", WorkspaceID: b.workspace,
+		ClientID: "cli_1", Title: "Lesson", Mode: "live", TimeZone: "UTC", StartsLocal: time.Now(), DurationMinutes: 60,
+		CreatedAt: time.Now(), UpdatedAt: time.Now()}); err != nil {
+		t.Fatal(err)
+	}
 	expires := time.Now().Add(24 * time.Hour).UTC().Truncate(time.Second)
 	e.override(b.workspace, Products, StateLimited, n64(260), &expires)
 	data, items := entitlements(t, e, b)
@@ -187,6 +192,9 @@ func TestOverviewEntitlements(t *testing.T) {
 	}
 	if q := items["quotes_per_month"]; q["value"] != 200.0 || q["used"] != 0.0 || q["per_seat"] != true || q["reset_at"] == nil {
 		t.Fatalf("quotes: %v", q)
+	}
+	if s := items[string(ScheduledEvents)]; s["value"] != 100.0 || s["used"] != 1.0 || s["reset_at"] == nil {
+		t.Fatalf("scheduled sessions: %v", s)
 	}
 	if a := items["automation_actions_per_month"]; a["value"] != 3000.0 || a["used"] != 0.0 || a["reset_at"] == nil {
 		t.Fatalf("automation actions %v", a)
