@@ -206,11 +206,12 @@ func (s *Service) store(ctx context.Context, sess store.Session, kind Kind, clie
 	if err = s.db.Tx(ctx, func(q store.Q) error { return s.admit(ctx, q, sess, list, kind.Private) }); err != nil {
 		return b, err
 	}
+	committed := false
 	defer func() {
 		cleanup, cancel := uploads.CleanupContext(ctx)
 		defer cancel()
 		for _, u := range list {
-			if u.written != "" && (err != nil || u.reused) {
+			if u.written != "" && (!committed || u.reused) {
 				if e := s.files.Delete(cleanup, u.written); e != nil {
 					err = errors.Join(err, fmt.Errorf("clean up import upload: %w", e))
 				}
@@ -254,6 +255,7 @@ func (s *Service) store(ctx context.Context, sess store.Session, kind Kind, clie
 	if err != nil {
 		return b, err
 	}
+	committed = true
 	if s.file != nil && !kind.Private && !kind.PlacesDocument {
 		for _, u := range list {
 			if !u.staged && strings.HasPrefix(u.documentID, "doc_") { // a Document reused
@@ -284,6 +286,9 @@ func (s *Service) admit(ctx context.Context, q store.Q, sess store.Session, list
 		case err == nil:
 			u.reused, u.staged, u.documentID, u.key = true, staged, id, key
 		case errors.Is(err, store.ErrNotFound):
+			if u.reused {
+				return auth.Error(http.StatusConflict, "source_changed", "An existing source file was removed. Upload the files again.", nil)
+			}
 			add += int64(len(u.data))
 		default:
 			return err

@@ -43,9 +43,10 @@ func (a testAuth) Decode(w http.ResponseWriter, r *http.Request, v any) bool {
 }
 
 type fakeStorage struct {
-	mu      sync.Mutex
-	objects map[string][]byte
-	puts    int
+	mu       sync.Mutex
+	objects  map[string][]byte
+	puts     int
+	afterPut func()
 }
 type reader struct{ *bytes.Reader }
 
@@ -56,9 +57,12 @@ func (s *fakeStorage) Put(_ context.Context, key string, r io.Reader, _ int64, _
 		return err
 	}
 	s.mu.Lock()
-	defer s.mu.Unlock()
 	s.puts++
 	s.objects[key] = b
+	s.mu.Unlock()
+	if s.afterPut != nil {
+		s.afterPut()
+	}
 	return nil
 }
 func (s *fakeStorage) Open(_ context.Context, key string) (io.ReadSeekCloser, error) {
@@ -320,6 +324,58 @@ func TestSimultaneousUploadsStoreOneDocument(t *testing.T) {
 	e.files.mu.Unlock()
 	if fresh != 1 || objects != 1 {
 		t.Fatalf("fresh=%d objects=%d, want one stored document", fresh, objects)
+	}
+}
+
+func TestUploadRejectsSourceRemovedBetweenAdmissionAndCommit(t *testing.T) {
+	e := newEnv(t)
+	e.consent("ws_a", "usr_a")
+	input := map[string][]byte{"clients.csv": []byte(clientsCSV)}
+	first := decode[store.ImportBatch](t, e.upload("clients", input))
+	e.files.afterPut = func() {
+		if w := e.do("DELETE", "/api/v1/imports/"+first.ID, nil); w.Code != 204 {
+			t.Fatalf("discard original batch: %d %s", w.Code, w.Body)
+		}
+	}
+	input["extra.csv"] = []byte("name,email\nBeta,beta@example.test\n")
+	w := e.upload("clients", input)
+	if w.Code != http.StatusConflict || code(w) != "source_changed" {
+		t.Fatalf("upload with removed source: %d %s", w.Code, w.Body)
+	}
+	if len(e.files.objects) != 0 {
+		t.Fatalf("failed upload left %d objects", len(e.files.objects))
+	}
+	e.files.afterPut = nil
+	if w := e.upload("clients", input); w.Code != http.StatusCreated {
+		t.Fatalf("retry: %d %s", w.Code, w.Body)
+	}
+}
+
+func TestUploadKeepsCommittedBytesWhenReloadFails(t *testing.T) {
+	e := newEnv(t)
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+	e.document("ws_a", "doc_existing", "existing.csv", []byte(clientsCSV), false)
+	e.s.file = func(context.Context, store.Session, string) { cancel() }
+	existing, fresh := []byte(clientsCSV), []byte("name,email\nBeta,beta@example.test\n")
+	read := func(name string, data []byte) upload {
+		t.Helper()
+		file, err := readUpload(name, int64(len(data)), func() (io.ReadCloser, error) {
+			return io.NopCloser(bytes.NewReader(data)), nil
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return file
+	}
+	list := []upload{read("existing.csv", existing), read("extra.csv", fresh)}
+	if _, err := e.s.store(ctx, *e.sess, clientsKind, nil, list); !errors.Is(err, context.Canceled) {
+		t.Fatalf("reload error = %v, want canceled", err)
+	}
+	var staged bool
+	err := e.raw.QueryRow(t.Context(), `SELECT EXISTS (SELECT 1 FROM staged_uploads WHERE object_key = $1)`, list[1].key).Scan(&staged)
+	if err != nil || !staged || !bytes.Equal(e.files.objects[list[1].key], fresh) {
+		t.Fatalf("committed staging object lost: row exists %t, %v", staged, err)
 	}
 }
 

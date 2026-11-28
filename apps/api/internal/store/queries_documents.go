@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"path"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -49,7 +50,7 @@ type Document struct {
 	SHA256        *string         `json:"sha256"`
 	Tags          []string        `json:"tags"`
 	AutoTags      []string        `json:"auto_tags"`   // those of Tags the app set (tags.Auto)
-	LockedTags    []string        `json:"locked_tags"` // those of AutoTags only the record or filing sets (tags.Locked)
+	LockedTags    []string        `json:"locked_tags"` // record and filing tags, including legacy kinds
 	FiledKind     string          `json:"-"`           // the kind AI filing or organizing recorded, or a client document's type
 	AIFiling      *Filing         `json:"ai_filing"`
 	Links         []DocumentLink  `json:"links"`
@@ -461,6 +462,11 @@ func scanDocument(row interface{ Scan(...any) error }, extra ...any) (Document, 
 	if d.LockedTags == nil {
 		d.LockedTags = []string{}
 	}
+	for _, tag := range d.Tags {
+		if doctags.Kind(tag) && !slices.Contains(d.LockedTags, tag) {
+			d.LockedTags = append(d.LockedTags, tag)
+		}
+	}
 	return d, err
 }
 
@@ -589,16 +595,18 @@ func (q Q) SetDocumentKind(ctx context.Context, workspaceID, id, kind string, no
 	return q.AutoTag(ctx, workspaceID, id, now)
 }
 
-// SetOwnDocumentTags replaces a person's editable tags. The locked automatic tags (locked_tags) always stay, even for
-// older clients; another automatic tag the person leaves out goes to removed_auto_tags and never comes back.
+// SetOwnDocumentTags replaces editable tags, keeping locked tags and kind tags from older filings.
 func (q Q) SetOwnDocumentTags(ctx context.Context, workspaceID, id string, tags []string, now time.Time) error {
 	_, err := q.db.Exec(ctx, `UPDATE documents SET
-			tags = $3::text[] || ARRAY(SELECT t FROM unnest(auto_tags) WITH ORDINALITY a(t, i) WHERE t = ANY(locked_tags) AND NOT t = ANY($3::text[]) ORDER BY i),
+			tags = $3::text[] || ARRAY(SELECT t FROM unnest(documents.tags) WITH ORDINALITY a(t, i)
+				WHERE (t = ANY(locked_tags) OR t = ANY($5::text[])) AND NOT t = ANY($3::text[]) ORDER BY i),
 			updated_at = $4,
-			auto_tags = ARRAY(SELECT t FROM unnest(auto_tags) WITH ORDINALITY a(t, i) WHERE t = ANY(locked_tags) OR t = ANY($3::text[]) ORDER BY i),
+			auto_tags = ARRAY(SELECT t FROM unnest(auto_tags) WITH ORDINALITY a(t, i)
+				WHERE t = ANY(locked_tags) OR t = ANY($5::text[]) OR t = ANY($3::text[]) ORDER BY i),
 			removed_auto_tags = ARRAY(SELECT unnest(removed_auto_tags) UNION
-				SELECT t FROM unnest(auto_tags) a(t) WHERE NOT t = ANY(locked_tags) AND NOT t = ANY($3::text[]))
-		WHERE workspace_id = $1 AND id = $2 AND deleted_at IS NULL AND NOT hr_private`, workspaceID, id, tags, now)
+				SELECT t FROM unnest(auto_tags) a(t)
+				WHERE NOT t = ANY(locked_tags) AND NOT t = ANY($5::text[]) AND NOT t = ANY($3::text[]))
+		WHERE workspace_id = $1 AND id = $2 AND deleted_at IS NULL AND NOT hr_private`, workspaceID, id, tags, now, doctags.Kinds)
 	return err
 }
 
