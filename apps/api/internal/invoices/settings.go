@@ -30,6 +30,7 @@ type Settings struct {
 	Language         string              `json:"language"`
 	DefaultTermsDays int                 `json:"default_terms_days"`
 	NumberFormat     string              `json:"number_format"`
+	Intro            *string             `json:"intro"`
 	Footer           *string             `json:"footer"`
 	QRBillEnabled    bool                `json:"qr_bill_enabled"` // offered on invoices; new ones start with what is enabled
 	RevolutEnabled   bool                `json:"revolut_enabled"`
@@ -146,7 +147,7 @@ func (s *Service) getSettings(w http.ResponseWriter, r *http.Request, sess store
 var bicPattern = regexp.MustCompile(`^[A-Z]{4}[A-Z]{2}[A-Z0-9]{2}([A-Z0-9]{3})?$`)
 
 var settingsKeys = []string{"seller", "vat_registered", "default_vat_mode", "default_vat_rate", "iban", "bank_name", "bic", "currency",
-	"language", "default_terms_days", "number_format", "footer", "qr_bill_enabled", "revolut_enabled", "revolut_username", "instalments", "dunning", "payment_confirmation", "logo_file_id", "logo_url", "is_complete", "missing_fields"}
+	"language", "default_terms_days", "number_format", "intro", "footer", "qr_bill_enabled", "revolut_enabled", "revolut_username", "instalments", "dunning", "payment_confirmation", "logo_file_id", "logo_url", "is_complete", "missing_fields"}
 
 var sellerKeys = []string{"name", "street", "street_number", "apt", "zip", "city", "country", "vat_number", "email", "phone", "electronic_address", "registration_number", "legal_form", "website"}
 
@@ -275,6 +276,8 @@ func (s *Service) putSettings(w http.ResponseWriter, r *http.Request, sess store
 				}
 			case "number_format":
 				set.NumberFormat = p.required(k, v, maxFormatLen, parseNumberFormat, "Enter a number format, such as {YYYY}-{NNN}.")
+			case "intro":
+				set.Intro = p.text(k, v, MaxDocumentText, nil)
 			case "footer":
 				set.Footer = p.text(k, v, MaxDocumentText, nil)
 			case "qr_bill_enabled", "revolut_enabled", "payment_confirmation":

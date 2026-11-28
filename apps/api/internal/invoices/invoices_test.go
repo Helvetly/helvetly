@@ -245,6 +245,7 @@ func (e *env) fails(b *browser, method, path string, body any, status int, code 
 
 // Invoice is the part of the response the tests read.
 type Invoice struct {
+	Intro                                                             *string
 	ID, Kind, Status, IssueDate, DueDate, Currency, Language, VATMode string
 	Number                                                            *string
 	IsOverdue                                                         bool

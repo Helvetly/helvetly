@@ -10,6 +10,19 @@ import {
   valuesFrom,
 } from './invoice-settings'
 
+test('loads, trims and clears the invoice header independently of the footer', () => {
+  const values = valuesFrom(sampleSettings({ intro: 'Thank you', footer: 'Payment terms' }))
+  expect(values).toMatchObject({ intro: 'Thank you', footer: 'Payment terms' })
+  expect(toSettingsInput({ ...values, intro: '  Updated intro  ' })).toMatchObject({
+    intro: 'Updated intro',
+    footer: 'Payment terms',
+  })
+  expect(toSettingsInput({ ...values, intro: ' ' })).toMatchObject({
+    intro: null,
+    footer: 'Payment terms',
+  })
+})
+
 test.each([
   ['https://revolut.me/muster/', 'muster'],
   ['@muster', 'muster'],

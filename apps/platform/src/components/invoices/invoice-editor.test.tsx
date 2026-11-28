@@ -160,6 +160,45 @@ test('picking a client starts a draft; typing autosaves it and totals come from 
   expect(onCreated).toHaveBeenCalledWith(expect.stringMatching(/^inv_/))
 })
 
+test('prefills, overrides and resets both document texts', async () => {
+  const intro = 'We invoice the following services:'
+  const footer = 'Payment within 30 days.'
+  server.use(
+    http.get('/api/v1/invoice-settings', () =>
+      HttpResponse.json({ data: sampleSettings({ intro, footer }) }),
+    ),
+  )
+  const user = userEvent.setup()
+  renderEditor()
+  await pick('Alpenglow')
+
+  for (const [label, text] of [
+    ['Introduction', intro],
+    ['Footer', footer],
+  ] as const) {
+    const field = await screen.findByRole('textbox', { name: label })
+    expect(field).toHaveValue(text)
+    expect(field).toHaveAccessibleDescription('Using the default')
+    await user.clear(field)
+    await user.click(screen.getByRole('button', { name: `Reset to default (${label})` }))
+    expect(field).toHaveFocus()
+    expect(field).toHaveValue(text)
+    expect(field).toHaveAccessibleDescription('Using the default')
+  }
+
+  await user.type(screen.getByLabelText('Line 1 description'), 'Workshop')
+  await user.type(screen.getByLabelText('Line 1 price'), '100')
+  await waitFor(
+    () => {
+      expect(
+        requests.find((request) => request.path === '/api/v1/invoices' && request.method === 'POST')
+          ?.body,
+      ).toMatchObject({ intro, footer })
+    },
+    { timeout: 3000 },
+  )
+})
+
 test('Enter in a description adds the next line and keeps typing there', async () => {
   renderEditor()
   await pick('Alpenglow')

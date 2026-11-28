@@ -34,6 +34,7 @@ import {
   Landmark,
   Lock,
   PanelBottom,
+  PanelTop,
   Percent,
   QrCode,
   SlidersHorizontal,
@@ -145,6 +146,7 @@ type Values = {
   language: DocLanguage
   default_terms_days: string
   number_format: NumberFormat
+  intro: string
   footer: string
   qr_bill_enabled: boolean
   revolut_enabled: boolean
@@ -233,6 +235,7 @@ export function valuesFrom(settings: InvoiceSettings): Values {
     language: settings.language,
     default_terms_days: String(settings.default_terms_days),
     number_format: settings.number_format,
+    intro: settings.intro ?? '',
     footer: settings.footer ?? '',
     qr_bill_enabled: settings.qr_bill_enabled,
     revolut_enabled: settings.revolut_enabled,
@@ -306,6 +309,7 @@ export function toSettingsInput(values: Values): FormInput {
     language: values.language,
     default_terms_days: Number(values.default_terms_days),
     number_format: values.number_format,
+    intro: orNull(values.intro),
     footer: orNull(values.footer),
     qr_bill_enabled: values.qr_bill_enabled,
     revolut_enabled: values.revolut_enabled,
@@ -423,6 +427,7 @@ type SectionId =
   | 'defaults'
   | 'instalments'
   | 'dunning'
+  | 'intro'
   | 'footer'
 export type SettingsPageId = 'company' | 'invoices'
 /** Each section: its page, nav icon, the fields issuing needs (`required`) and the fields it saves. */
@@ -547,6 +552,14 @@ const SECTIONS: {
       'dunning_interest_rate',
       'dunning_interest_from',
     ],
+  },
+  {
+    id: 'intro',
+    page: 'invoices',
+    title: translate('header'),
+    icon: PanelTop,
+    required: [],
+    fields: ['intro'],
   },
   {
     id: 'footer',
@@ -1650,31 +1663,48 @@ function SettingsForm({ settings, page }: { settings: InvoiceSettings; page: Set
               </Section>
             )}
 
-            {shows('footer') && (
-              <Section
-                id="footer"
-                state={state('footer')}
-                title={translate('footer')}
-                description={translate('printedUnderTheTotalsOfEveryNewInvoiceEach')}
-              >
-                <FormField
-                  id={inputId('footer')}
-                  label={translate('footerText')}
-                  error={shown.footer}
-                >
-                  <TextareaBox
-                    {...describe('footer')}
-                    rows={3}
-                    maxLength={DOCUMENT_TEXT_MAX}
-                    value={values.footer}
-                    onChange={(e) => set('footer', e.target.value)}
-                    placeholder={translate('eGThankYouForYourTrustPayableWithin')}
-                    max={DOCUMENT_TEXT_MAX}
-                    resizable={false}
-                    className="leading-relaxed"
-                  />
-                </FormField>
-              </Section>
+            {(
+              [
+                {
+                  field: 'intro',
+                  title: translate('header'),
+                  label: translate('introText'),
+                  description: translate('printedAboveTheLinesOfEveryNewInvoiceEach'),
+                  placeholder: translate('invoiceIntroPlaceholder'),
+                },
+                {
+                  field: 'footer',
+                  title: translate('footer'),
+                  label: translate('footerText'),
+                  description: translate('printedUnderTheTotalsOfEveryNewInvoiceEach'),
+                  placeholder: translate('eGThankYouForYourTrustPayableWithin'),
+                },
+              ] as const
+            ).map(
+              ({ field, title, label, description, placeholder }) =>
+                shows(field) && (
+                  <Section
+                    key={field}
+                    id={field}
+                    state={state(field)}
+                    title={title}
+                    description={description}
+                  >
+                    <FormField id={inputId(field)} label={label} error={shown[field]}>
+                      <TextareaBox
+                        {...describe(field)}
+                        rows={3}
+                        maxLength={DOCUMENT_TEXT_MAX}
+                        value={values[field]}
+                        onChange={(e) => set(field, e.target.value)}
+                        placeholder={placeholder}
+                        max={DOCUMENT_TEXT_MAX}
+                        resizable={false}
+                        className="leading-relaxed"
+                      />
+                    </FormField>
+                  </Section>
+                ),
             )}
           </fieldset>
         </div>
