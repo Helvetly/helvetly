@@ -64,3 +64,8 @@ test.each([
 ] as const)('%s (as is: %s) takes the steps %j', (mode, asIs, stages) => {
   expect(stagesFor(mode, asIs)).toEqual(stages)
 })
+
+test('an installation without AI files an example directly and still offers templates', () => {
+  expect(stagesFor('example', true, false)).toEqual(['way', 'send'])
+  expect(stagesFor('template', false, false)).toEqual(['way'])
+})

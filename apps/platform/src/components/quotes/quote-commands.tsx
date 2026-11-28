@@ -194,7 +194,6 @@ export function useContractEntry(start: (quote: Quote) => void) {
   const readsQuotes = useCan('read:invoices')
   const writesDocuments = useCan('write:documents')
   const allowed = readsQuotes && writesDocuments
-  // Without AI on the installation it is "Create contract", from a template only.
   const ai = useAI().available
   // stable while nothing changes, so list rows need not render again
   return useMemo(() => (allowed ? { lock, start, ai } : null), [allowed, lock, start, ai])

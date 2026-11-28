@@ -1494,22 +1494,24 @@ const noAI = http.get('/api/v1/auth/config', () =>
   }),
 )
 
-/** An installation without AI: the row offers "Create contract", which fills a template straight away. */
+/** Without a model the template picker stays available and an example is filed exactly as supplied. */
 export const ContractWithoutAI: Story = {
   parameters: quotes({}, [noAI, ...contractHandlers]),
+  beforeEach: () => {
+    writes = []
+    created = null
+  },
   play: async (context) => {
-    await shows('Keller Holzbau AG')?.(context)
-    const body = page(context.canvasElement)
-    await userEvent.click(
-      body.getByRole('button', { name: 'Actions for Q-2026-004 · Keller Holzbau AG' }),
-    )
-    await expect(await body.findByRole('menuitem', { name: 'Create contract' })).toBeVisible()
-    await userEvent.click(body.getByRole('menuitem', { name: 'Create contract' }))
-    const drawer = await body.findByRole('dialog', { name: /Create contract/ }, wait)
-    await expect(
-      await within(drawer).findByRole('button', { name: /^Template / }, wait),
-    ).toBeVisible()
-    await expect(within(drawer).queryByRole('button', { name: /Write it with AI/ })).toBeNull()
+    const drawer = within(await openWriter(context))
+    await expect(await drawer.findByRole('button', { name: /^Template / }, wait)).toBeVisible()
+    await expect(drawer.queryByRole('button', { name: /Write it with AI/ })).toBeNull()
+    await userEvent.click(drawer.getByRole('button', { name: /Based on an example document/ }))
+    await userEvent.click(await drawer.findByText('Vertrag Vorlage Deutsch V1.0.pdf', {}, wait))
+    await userEvent.click(drawer.getByRole('button', { name: 'Next' }))
+    await userEvent.click(await drawer.findByRole('button', { name: 'Save to Documents' }, wait))
+    await toasted(context.canvasElement, 'Contract 2026/C/002 created')
+    await expect(writes).toEqual([])
+    await expect(created).toMatchObject({ as_is: true, example_document_id: 'doc_example' })
   },
 }
 
