@@ -2,10 +2,12 @@ package invoicepdf
 
 import (
 	"bytes"
+	"fmt"
 	"image"
 	"image/color"
 	"image/png"
 	"math"
+	"os"
 	"regexp"
 	"strings"
 	"testing"
@@ -123,14 +125,15 @@ func TestLogo(t *testing.T) {
 		t.Fatal("CheckLogo")
 	}
 	for _, tt := range []struct{ w, h, room, wantW, wantH float64 }{
-		{1000, 400, 100, 45, 18},                        // 2.5 : 1, as every logo saved before: as it always was
-		{3000, 600, 100, 75, 15},                        // 5 : 1 wordmark: as wide as the box allows
+		{697, 143, 100, 16.4 * 697 / 143, 16.4},         // the reference wordmark: the whole box (79.94 mm), no room left
+		{2048, 420, 100, 16.4 * 2048 / 420, 16.4},       // the same as the platform saves it from its SVG
+		{1000, 400, 100, 41, 16.4},                      // 2.5 : 1, as logos saved before: limited by the height
+		{3000, 600, 100, 80, 16},                        // 5 : 1 wordmark: as wide as the box allows
 		{3000, 600, 60, 60, 12},                         // long details beside it: only as far as they leave free
-		{3000, 600, 10, 45, 9},                          // never narrower than the old box
-		{1600, 400, 100, 72, 18},                        // 4 : 1: limited by the height before the width
-		{1000, 1000, 100, 18, 18},                       // square: limited by the height
-		{300, 900, 100, 6, 18},                          // tall: limited by the height, never stretched
-		{64, 64, 100, 64 * mmPerPixel, 64 * mmPerPixel}, // small: never upscaled past 96 dpi
+		{3000, 600, 10, 45, 9},                          // never narrower than logoMinW
+		{1000, 1000, 100, 16.4, 16.4},                   // square: limited by the height
+		{300, 900, 100, 16.4 / 3, 16.4},                 // tall: limited by the height, never stretched
+		{48, 48, 100, 48 * mmPerPixel, 48 * mmPerPixel}, // small: never upscaled past 96 dpi
 	} {
 		if w, h := logoSize(tt.w, tt.h, tt.room); math.Abs(w-tt.wantW) > 1e-9 || math.Abs(h-tt.wantH) > 1e-9 {
 			t.Errorf("logoSize(%v, %v, %v) = %v × %v", tt.w, tt.h, tt.room, w, h)
@@ -168,5 +171,20 @@ func TestRevolutLink(t *testing.T) {
 func TestRenderRefusesUnknownLanguage(t *testing.T) {
 	if _, err := Render(sample("xx", 1)); err == nil {
 		t.Fatal("rendered without labels")
+	}
+}
+
+// The platform crops every document logo to this box's shape and draws its preview at this size.
+func TestLogoBoxMatchesThePlatform(t *testing.T) {
+	src, err := os.ReadFile("../../../platform/src/lib/logo-crop.ts")
+	if err != nil {
+		t.Fatal(err)
+	}
+	m := regexp.MustCompile(`DOCUMENT_LOGO_BOX_MM = \{ width: ([\d.]+), height: ([\d.]+) \}`).FindSubmatch(src)
+	if m == nil {
+		t.Fatal("DOCUMENT_LOGO_BOX_MM is gone from the platform")
+	}
+	if got, want := string(m[1])+" × "+string(m[2]), fmt.Sprintf("%v × %v", LogoMaxW, LogoMaxH); got != want {
+		t.Fatalf("platform box %s mm, PDF box %s mm", got, want)
 	}
 }

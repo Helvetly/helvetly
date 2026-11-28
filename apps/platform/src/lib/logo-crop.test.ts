@@ -1,25 +1,24 @@
 import {
+  coverCrop,
   documentCanvas,
   documentDpi,
-  documentPrintSize,
-  documentStage,
+  documentZoom,
+  documentZoomRange,
   DOCUMENT_LOGO_BOX_MM,
-  DOCUMENT_MAX_RATIO,
-  fitWidthCrop,
+  DOCUMENT_RATIO,
   imageSize,
   isWholePicture,
-  moveCrop,
   normalizeLogo,
+  panCrop,
+  placeCrop,
   renderDocumentLogo,
-  resizeCrop,
   sameCrop,
-  scaleCrop,
   sizeProblem,
   sniffFormat,
   svgSize,
-  trimBox,
   wholeCrop,
   workspaceCropTooSmall,
+  zoomCrop,
 } from './logo-crop'
 
 const png = (width: number, height: number) => {
@@ -62,141 +61,139 @@ test.each([
 )
 
 const ratio = (crop: { width: number; height: number }) => crop.width / crop.height
+/** The box's shape: 80 × 16.4 mm. */
+const R = DOCUMENT_RATIO
+
+test('the box is the shape of the reference 697 × 143 wordmark, to half a pixel at 2048 px', () => {
+  expect(DOCUMENT_LOGO_BOX_MM).toEqual({ width: 80, height: 16.4 })
+  expect(Math.abs(2048 / R - 2048 / (697 / 143))).toBeLessThan(0.5)
+})
 
 test.each([
-  ['in range, as it is', { width: 1000, height: 400 }, { x: 0, y: 0, width: 1000, height: 400 }],
   [
-    'portrait, in a square with room left and right',
-    { width: 300, height: 400 },
-    { x: -50, y: 0, width: 400, height: 400 },
+    'already the box’s shape, as it is',
+    { width: 800, height: 164 },
+    { x: 0, y: 0, width: 800, height: 164 },
   ],
   [
-    'wider than 75 : 18, with room above and below',
+    'a square, at the left with room on its right',
+    { width: 500, height: 500 },
+    { x: 0, y: 0, width: 500 * R, height: 500 },
+  ],
+  [
+    'wider than the box, with room above and below',
     { width: 2000, height: 100 },
-    { x: 0, y: -190, width: 2000, height: 480 },
+    { x: 0, y: 50 - 1000 / R, width: 2000, height: 2000 / R },
   ],
-  ['square', { width: 500, height: 500 }, { x: 0, y: 0, width: 500, height: 500 }],
-] as const)('the whole picture, %s', (_, natural, crop) => {
-  expect(sameCrop(wholeCrop(natural), crop)).toBe(true)
-  expect(documentStage(natural)).toEqual(wholeCrop(natural))
+] as const)('the whole picture, %s, always the box’s shape', (_, natural, crop) => {
+  const whole = wholeCrop(natural)
+  expect(sameCrop(whole, crop)).toBe(true)
+  expect(ratio(whole)).toBeCloseTo(R, 10)
+  expect(documentZoom(natural, whole)).toBe(1)
 })
 
 test.each([
   [
     'a wide picture keeps its height and loses its sides',
     { width: 2000, height: 100 },
-    { x: 791.67, y: 0, width: 416.67, height: 100 },
+    { x: 1000 - 50 * R, y: 0, width: 100 * R, height: 100 },
   ],
   [
     'a screenshot keeps its width, a strip from the middle',
     { width: 1600, height: 1000 },
-    { x: 0, y: 308, width: 1600, height: 384 },
+    { x: 0, y: 500 - 800 / R, width: 1600, height: 1600 / R },
   ],
-  [
-    'a square keeps its width',
-    { width: 500, height: 500 },
-    { x: 0, y: 190, width: 500, height: 120 },
-  ],
-] as const)('fit width fills the whole 75 × 18 mm: %s', (_, natural, crop) => {
-  const fitted = fitWidthCrop(natural)
-  expect(sameCrop(fitted, crop)).toBe(true)
-  expect(ratio(fitted)).toBeCloseTo(DOCUMENT_MAX_RATIO, 10)
-  expect(documentPrintSize(ratio(fitted))).toEqual({ width: 75, height: 18 })
+] as const)('the starting frame is filled by the picture: %s', (_, natural, crop) => {
+  const filled = coverCrop(natural)
+  expect(sameCrop(filled, crop)).toBe(true)
+  expect(ratio(filled)).toBeCloseTo(R, 10)
+  // Inside the picture, so the saved logo has no empty room and fills the whole box.
+  expect(placeCrop(filled, natural)).toEqual(filled)
 })
 
-describe('moving and resizing the frame', () => {
+describe('zooming and dragging', () => {
   const natural = { width: 1600, height: 1000 }
-  const start = { x: 400, y: 400, width: 400, height: 200 }
+  // 150 dpi over 16.4 mm needs 96.85 px of the frame's height.
+  const floor = (150 * 16.4) / 25.4
 
-  test('moving never leaves the stage', () => {
-    expect(moveCrop(start, 100, -50, natural)).toEqual({ ...start, x: 500, y: 350 })
-    expect(moveCrop(start, -9999, 9999, natural)).toEqual({ ...start, x: 0, y: 800 })
+  test('the zoom spans the whole picture to the 150 dpi floor, at most 10, at least the filled frame', () => {
+    expect(documentZoomRange(natural).min).toBe(1)
+    expect(documentZoomRange(natural).max).toBe(10)
+    expect(documentZoomRange({ width: 800, height: 500 }).max).toBeCloseTo(500 / floor, 6)
+    // Too small to zoom at all: still allowed to fill the frame.
+    const small = { width: 200, height: 100 }
+    expect(documentZoomRange(small).max).toBe(documentZoom(small, coverCrop(small)))
   })
 
-  test('a side handle changes the shape within 1 : 1 – 75 : 18', () => {
-    // 2 : 1 to 3 : 1, the right side follows the pointer.
-    expect(resizeCrop(start, { x: 1, y: 0 }, 200, 0, natural)).toEqual({ ...start, width: 600 })
-    // Past 75 : 18 the height grows around the middle instead.
-    const wide = resizeCrop(start, { x: 1, y: 0 }, 600, 0, natural)
-    expect(wide.width).toBe(1000)
-    expect(ratio(wide)).toBeCloseTo(DOCUMENT_MAX_RATIO, 10)
-    expect(wide.y + wide.height / 2).toBeCloseTo(500, 10)
-    // Narrower than square the height shrinks with it.
-    const narrow = resizeCrop(start, { x: -1, y: 0 }, 300, 0, natural)
-    expect(narrow).toMatchObject({ x: 700, width: 100, height: 100 })
-    // The top handle: taller, the width follows past square.
-    const tall = resizeCrop(start, { x: 0, y: -1 }, 0, -300, natural)
-    expect(ratio(tall)).toBe(1)
-    expect(tall).toMatchObject({ y: 100, height: 500, width: 500 })
+  test('zooming in keeps the middle and the shape, never past the range', () => {
+    const start = coverCrop(natural)
+    const zoomed = zoomCrop(start, 4, natural)
+    expect(ratio(zoomed)).toBeCloseTo(R, 10)
+    // The whole frame is 1000 × R px wide.
+    expect(zoomed.width).toBeCloseTo((1000 * R) / 4, 6)
+    expect(zoomed.x + zoomed.width / 2).toBeCloseTo(800, 6)
+    expect(zoomed.y + zoomed.height / 2).toBeCloseTo(500, 6)
+    expect(zoomCrop(start, 99, natural).width).toBeCloseTo((1000 * R) / 10, 6)
+    // Zoomed all the way out the whole picture shows, still around the middle; "Fit the whole picture" puts it left.
+    const out = zoomCrop(start, 0.1, natural)
+    expect(out.width).toBeCloseTo(wholeCrop(natural).width, 6)
+    expect(out.x + out.width / 2).toBeCloseTo(800, 6)
   })
 
-  test('a corner cuts back the dimension that went past the shape, at the dragged corner', () => {
-    const corner = resizeCrop(start, { x: 1, y: 1 }, 800, -150, natural)
-    expect(corner.height).toBe(50)
-    expect(ratio(corner)).toBeCloseTo(DOCUMENT_MAX_RATIO, 10)
-    expect(corner.x).toBe(400)
-    const flipped = resizeCrop(start, { x: -1, y: -1 }, 300, -200, natural)
-    expect(ratio(flipped)).toBe(1)
-    expect(flipped.x + flipped.width).toBe(800)
-    expect(flipped.y + flipped.height).toBe(600)
+  test('zooming around a point keeps that point where it is', () => {
+    const start = { x: 200, y: 400, width: 1200, height: 1200 / R }
+    const zoomed = zoomCrop(start, documentZoom(natural, start) * 2, natural, { x: 0, y: 0 })
+    expect(zoomed).toMatchObject({ x: 200, y: 400 })
+    expect(zoomed.width).toBeCloseTo(600, 6)
   })
 
-  test('it never leaves the stage nor gets smaller than 2 % of it', () => {
-    const big = resizeCrop(start, { x: 1, y: 1 }, 9999, 9999, natural)
-    expect(big.x + big.width).toBeLessThanOrEqual(1600)
-    expect(big.y + big.height).toBeLessThanOrEqual(1000)
-    const tiny = resizeCrop(start, { x: 1, y: 1 }, -9999, -9999, natural)
-    expect(tiny.width).toBeCloseTo(32, 10)
-    expect(tiny.height).toBeCloseTo(32, 10)
-    // The tall stage of a portrait picture: the frame can take the transparent room beside it.
-    const portrait = { width: 300, height: 400 }
-    expect(resizeCrop(wholeCrop(portrait), { x: -1, y: 0 }, -500, 0, portrait).x).toBe(-50)
+  test('dragging never takes the frame off the picture where it is smaller than it', () => {
+    const start = { x: 400, y: 400, width: 800, height: 164 }
+    expect(panCrop(start, 100, -50, natural)).toEqual({ ...start, x: 500, y: 350 })
+    expect(panCrop(start, -9999, 9999, natural)).toEqual({ ...start, x: 0, y: 836 })
+    expect(panCrop(start, 9999, -9999, natural)).toEqual({ ...start, x: 800, y: 0 })
   })
 
-  test('zooming keeps the shape, around the middle, inside the stage', () => {
-    const smaller = scaleCrop(start, 0.5, natural)
-    expect(smaller).toEqual({ x: 500, y: 450, width: 200, height: 100 })
-    const larger = scaleCrop(start, 99, natural)
-    expect(ratio(larger)).toBeCloseTo(2, 10)
-    expect(larger).toMatchObject({ x: 0, width: 1600, height: 800 })
+  test('where the frame is wider than the picture, the picture moves only inside it', () => {
+    const square = { width: 500, height: 500 }
+    const whole = wholeCrop(square)
+    expect(panCrop(whole, -9999, 0, square).x).toBeCloseTo(500 - whole.width, 6)
+    expect(panCrop(whole, 9999, 0, square).x).toBe(0)
+    // Half zoomed: wider than the picture, lower than it, so it only reaches as far as the picture each way.
+    const half = zoomCrop(whole, 2, square)
+    expect(panCrop(half, 0, 9999, square).y).toBeCloseTo(500 - half.height, 6)
+    expect(panCrop(half, 9999, 0, square).x).toBe(0)
   })
 })
 
-test('only the picture framed exactly, its shape within range, is sent as it was picked', () => {
-  expect(
-    isWholePicture({ width: 1000, height: 400 }, wholeCrop({ width: 1000, height: 400 })),
-  ).toBe(true)
-  expect(isWholePicture({ width: 500, height: 500 }, wholeCrop({ width: 500, height: 500 }))).toBe(
+test('only a picture of the box’s shape framed exactly is sent as it was picked', () => {
+  expect(isWholePicture({ width: 800, height: 164 }, coverCrop({ width: 800, height: 164 }))).toBe(
     true,
   )
+  // The reference wordmark as its SVG is drawn: 2048 × 420.
   expect(
-    isWholePicture({ width: 1000, height: 200 }, wholeCrop({ width: 1000, height: 200 })),
-  ).toBe(false)
-  expect(isWholePicture({ width: 300, height: 400 }, wholeCrop({ width: 300, height: 400 }))).toBe(
+    isWholePicture({ width: 2048, height: 420 }, coverCrop({ width: 2048, height: 420 })),
+  ).toBe(true)
+  expect(isWholePicture({ width: 500, height: 500 }, wholeCrop({ width: 500, height: 500 }))).toBe(
     false,
   )
   expect(
-    isWholePicture({ width: 1000, height: 400 }, { x: 0, y: 0, width: 900, height: 400 }),
+    isWholePicture({ width: 1000, height: 400 }, coverCrop({ width: 1000, height: 400 })),
   ).toBe(false)
 })
 
 test("the field holds the frame at its resolution, 108 – 640 px high, within the API's 64 – 4000 px", () => {
-  expect(documentCanvas({ x: 0, y: 0, width: 1000, height: 400 })).toEqual({
-    width: 1000,
-    height: 400,
+  expect(documentCanvas({ x: 0, y: 0, width: 800, height: 164 })).toEqual({
+    width: 800,
+    height: 164,
   })
-  expect(documentCanvas({ x: -50, y: 0, width: 400, height: 400 })).toEqual({
-    width: 400,
-    height: 400,
-  })
-  expect(documentCanvas({ x: 0, y: 0, width: 8000, height: 6000 })).toEqual({
-    width: 853,
+  expect(documentCanvas({ x: 0, y: 0, width: 8000 * R, height: 8000 })).toEqual({
+    width: Math.round(640 * R),
     height: 640,
   })
-  expect(documentCanvas({ x: 0, y: 0, width: 20, height: 10 })).toEqual({ width: 216, height: 108 })
-  expect(documentCanvas(fitWidthCrop({ width: 4000, height: 4000 }))).toEqual({
-    width: 2667,
-    height: 640,
+  expect(documentCanvas({ x: 0, y: 0, width: 20 * R, height: 20 })).toEqual({
+    width: Math.round(108 * R),
+    height: 108,
   })
 })
 
@@ -234,8 +231,8 @@ describe('renderDocumentLogo', () => {
       wholeCrop({ width: 300, height: 400 }),
     )
     expect(blob?.type).toBe('image/png')
-    // 400 × 400, the 300 × 400 picture centred at its own size; no white fill, so transparency stays.
-    expect(draws).toEqual([[400, 400, 50, 0, 300, 400]])
+    // 400 high at the box's shape, the 300 × 400 picture at its left at its own size; no white fill, so transparency stays.
+    expect(draws).toEqual([[Math.round(400 * R), 400, 0, 0, 300, 400]])
     expect(fills).not.toHaveBeenCalled()
   })
 
@@ -258,8 +255,8 @@ describe('renderDocumentLogo', () => {
     sizes = [big, 10]
     await renderDocumentLogo({} as CanvasImageSource, { width: 1000, height: 400 }, whole)
     expect(draws.map(([width, height]) => [width, height])).toEqual([
-      [1000, 400],
-      [750, 300],
+      [Math.round(400 * R), 400],
+      [Math.round(300 * R), 300],
     ])
     draws.length = 0
     sizes = [big, big, big]
@@ -365,20 +362,11 @@ describe('svgSize', () => {
   })
 })
 
-const dpi = (width: number, height: number) => documentDpi(wholeCrop({ width, height }))
-
-test('a document logo needs 150 dpi at the 18 mm it is printed high', () => {
-  // 2.5 : 1 prints 45 × 18 mm: 400 px high is 564 dpi; 18 mm need 107 px.
-  expect(dpi(1000, 400)).toBeCloseTo(564.4, 1)
-  expect(dpi(266, 107)).toBeGreaterThanOrEqual(150)
-  expect(dpi(260, 104)).toBeLessThan(150)
-  expect(dpi(107, 107)).toBeGreaterThanOrEqual(150)
-  // A 5 : 1 wordmark fills the 75 mm in a 75 : 18 frame with room above and below: it needs 443 px across.
-  expect(dpi(444, 89)).toBeGreaterThanOrEqual(150)
-  expect(dpi(440, 88)).toBeLessThan(150)
-  expect(dpi(270, 27)).toBeCloseTo(91.4, 1)
-  // A small part of a picture spreads the same pixels over the same paper.
-  expect(documentDpi({ x: 0, y: 0, width: 250, height: 100 })).toBeCloseTo(141.1, 1)
+test('a document logo needs 150 dpi at the 16.4 mm it is printed high', () => {
+  // 16.4 mm need 96.85 px of the frame's height.
+  expect(documentDpi({ x: 0, y: 0, width: 97 * R, height: 97 })).toBeGreaterThanOrEqual(150)
+  expect(documentDpi({ x: 0, y: 0, width: 96 * R, height: 96 })).toBeLessThan(150)
+  expect(documentDpi({ x: 0, y: 0, width: 2048, height: 420 })).toBeCloseTo(650.5, 1)
 })
 
 describe('normalizeLogo', () => {
@@ -468,123 +456,4 @@ describe('workspaceCropTooSmall', () => {
   ])('refuses a %i × %i crop', (width, height) => {
     expect(workspaceCropTooSmall(area(width, height))).toBe(true)
   })
-})
-
-/** A width × height picture of `fill`, with `paint` drawn over the pixels it covers. */
-const pixels = (
-  width: number,
-  height: number,
-  fill: number[],
-  paint: { x: number; y: number; width: number; height: number; color: number[] }[] = [],
-) => {
-  const data = new Uint8ClampedArray(width * height * 4)
-  for (let y = 0; y < height; y++)
-    for (let x = 0; x < width; x++) {
-      const spot = paint.findLast(
-        (p) => x >= p.x && x < p.x + p.width && y >= p.y && y < p.y + p.height,
-      )
-      data.set(spot?.color ?? fill, (y * width + x) * 4)
-    }
-  return { data, width, height }
-}
-const white = [255, 255, 255, 255]
-const clear = [0, 0, 0, 0]
-const ink = [20, 40, 160, 255]
-
-describe('trimBox', () => {
-  test("cuts an even white margin, as an SVG's background rectangle leaves", () => {
-    const picture = pixels(50, 20, white, [{ x: 6, y: 4, width: 30, height: 9, color: ink }])
-    expect(trimBox(picture)).toEqual({ x: 6, y: 4, width: 30, height: 9 })
-  })
-
-  test('cuts a transparent margin whatever colour its clear pixels carry', () => {
-    const picture = pixels(40, 30, clear, [
-      { x: 0, y: 0, width: 40, height: 3, color: [255, 0, 0, 5] },
-      { x: 10, y: 12, width: 5, height: 5, color: ink },
-    ])
-    expect(trimBox(picture)).toEqual({ x: 10, y: 12, width: 5, height: 5 })
-  })
-
-  test('a slightly uneven margin is still margin; a faint mark is not', () => {
-    const off = [245, 250, 255, 255]
-    const picture = pixels(30, 30, white, [
-      { x: 0, y: 0, width: 30, height: 5, color: off },
-      { x: 12, y: 10, width: 4, height: 4, color: [200, 200, 200, 255] },
-    ])
-    expect(trimBox(picture)).toEqual({ x: 12, y: 10, width: 4, height: 4 })
-  })
-
-  test.each([
-    [
-      'corners that differ',
-      pixels(20, 20, white, [{ x: 19, y: 19, width: 1, height: 1, color: ink }]),
-    ],
-    ['nothing but margin', pixels(20, 20, white)],
-    ['no margin at all', pixels(20, 20, ink)],
-  ])('keeps the whole picture with %s', (_, picture) =>
-    expect(trimBox(picture)).toEqual({ x: 0, y: 0, width: 20, height: 20 }),
-  )
-})
-
-describe('normalizeLogo with trim', () => {
-  let picture: ReturnType<typeof pixels>
-  const draws: number[][] = []
-  beforeEach(() => {
-    draws.length = 0
-    vi.stubGlobal(
-      'createImageBitmap',
-      vi
-        .fn<() => Promise<unknown>>()
-        .mockImplementation(() =>
-          Promise.resolve({ width: picture.width, height: picture.height, close: () => undefined }),
-        ),
-    )
-    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockImplementation(function (
-      this: HTMLCanvasElement,
-    ) {
-      return {
-        drawImage: (_: unknown, ...at: number[]) => draws.push([this.width, this.height, ...at]),
-        getImageData: () => picture,
-      } as unknown as CanvasRenderingContext2D
-    })
-    vi.spyOn(HTMLCanvasElement.prototype, 'toBlob').mockImplementation((done, type) =>
-      done(new Blob(['png'], { type })),
-    )
-  })
-  afterEach(() => {
-    vi.unstubAllGlobals()
-    vi.restoreAllMocks()
-  })
-
-  test('a PNG without an even margin is handed back as it is', async () => {
-    picture = pixels(40, 10, ink)
-    const file = new File([png(40, 10)], 'a.png', { type: 'image/png' })
-    expect(await normalizeLogo(file, 'png', { width: 40, height: 10 }, true)).toEqual({
-      file,
-      vector: false,
-    })
-  })
-
-  test('a JPEG with a white margin becomes a PNG of the mark alone', async () => {
-    picture = pixels(60, 20, white, [{ x: 5, y: 3, width: 50, height: 10, color: ink }])
-    const file = new File([jpeg(60, 20)], 'logo.jpg', { type: 'image/jpeg' })
-    const made = await normalizeLogo(file, 'jpeg', { width: 60, height: 20 }, true)
-    expect(made.file).not.toBe(file)
-    expect(made.file.name).toBe('logo.png')
-    expect(draws.at(-1)).toEqual([50, 10, -5, -3, 60, 20])
-  })
-
-  test('a JPEG its EXIF turns is read with its sides swapped', async () => {
-    picture = pixels(20, 60, ink)
-    const file = new File([jpeg(60, 20)], 'logo.jpg', { type: 'image/jpeg' })
-    expect((await normalizeLogo(file, 'jpeg', { width: 60, height: 20 }, true)).file).toBe(file)
-  })
-})
-
-test('a frame prints in the PDF box as large as it fits, never stretched', () => {
-  // 75 × 18 mm at most: every frame from 1 : 1 to 75 : 18 is 18 mm high.
-  expect(documentPrintSize(75 / 18)).toEqual({ width: 75, height: 18 })
-  expect(documentPrintSize(2.5)).toEqual({ width: 45, height: 18 })
-  expect(documentPrintSize(1)).toEqual({ width: 18, height: 18 })
-  expect(DOCUMENT_LOGO_BOX_MM.width / DOCUMENT_LOGO_BOX_MM.height).toBeCloseTo(4.17, 2)
 })

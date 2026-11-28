@@ -1,23 +1,23 @@
 'use client'
 import { cn } from '@helvetly/ui/lib/utils'
 import Image from 'next/image'
-import { useRef, useState, type KeyboardEvent, type PointerEvent } from 'react'
+import { useEffect, useRef, type KeyboardEvent, type PointerEvent } from 'react'
 
 import { translate } from '@/lib/i18n'
 import {
   DOCUMENT_LOGO_BOX_MM,
-  documentPrintSize,
-  documentStage,
-  moveCrop,
-  resizeCrop,
-  scaleCrop,
-  type CropHandle,
+  DOCUMENT_RATIO,
+  documentZoom,
+  panCrop,
+  zoomCrop,
   type DocumentCrop,
 } from '@/lib/logo-crop'
 
-// One arrow press moves the frame by this share of the stage's longest side; with Shift it resizes instead.
-const KEY_STEP = 0.02
+// One arrow press moves the picture by this share of the frame's width; + and − zoom by this factor.
+const KEY_STEP = 0.05
 const ZOOM_KEY_FACTOR = 1.1
+// How much one pixel of wheel scroll zooms (a trackpad pinch arrives as a wheel with Ctrl).
+const WHEEL_ZOOM = 0.002
 // The PDFs' A4 page and the left and top margins the logo is drawn at (apps/api/internal/invoicepdf).
 const PAGE_MM = 210
 const MARGIN_MM = { left: 20, top: 15 }
@@ -28,8 +28,8 @@ const mm = (value: number) => `${(value / PAGE_MM) * 100}%`
 /** A length down the page as a share of the part shown. */
 const mmDown = (value: number) => `${(value / SHOWN_MM) * 100}%`
 
-/** The width : height of the PDFs' widest logo box: the shape a saved logo's thumbnail is shown in. */
-export const LOGO_BOX_ASPECT = DOCUMENT_LOGO_BOX_MM.width / DOCUMENT_LOGO_BOX_MM.height
+/** The width : height of the PDFs' logo box: the shape a saved logo's thumbnail is shown in. */
+export const LOGO_BOX_ASPECT = DOCUMENT_RATIO
 
 /** A transparent logo shows on a checkerboard, so its edges and any transparent padding are visible. */
 export const CHECKER =
@@ -37,6 +37,7 @@ export const CHECKER =
 
 type Size = { width: number; height: number }
 type Box = { x: number; y: number; width: number; height: number }
+type Point = { x: number; y: number }
 
 /** `inner` as percentages of `outer`, both in the picture's pixels. */
 const within = (inner: Box, outer: Box) => ({
@@ -85,30 +86,26 @@ function PlacedPicture({
   )
 }
 
-const HANDLES: { handle: CropHandle; className: string }[] = [
-  { handle: { x: -1, y: 0 }, className: 'top-1/2 left-0 cursor-ew-resize' },
-  { handle: { x: 1, y: 0 }, className: 'top-1/2 left-full cursor-ew-resize' },
-  { handle: { x: 0, y: -1 }, className: 'top-0 left-1/2 cursor-ns-resize' },
-  { handle: { x: 0, y: 1 }, className: 'top-full left-1/2 cursor-ns-resize' },
-  { handle: { x: -1, y: -1 }, className: 'top-0 left-0 cursor-nwse-resize' },
-  { handle: { x: 1, y: 1 }, className: 'top-full left-full cursor-nwse-resize' },
-  { handle: { x: 1, y: -1 }, className: 'top-0 left-full cursor-nesw-resize' },
-  { handle: { x: -1, y: 1 }, className: 'top-full left-0 cursor-nesw-resize' },
-]
+/** A point on the screen as shares of the frame, for zooming around it. */
+function shareOf(frame: HTMLElement | null, point: Point) {
+  const box = frame?.getBoundingClientRect()
+  if (!box?.width) return undefined
+  return { x: (point.x - box.left) / box.width, y: (point.y - box.top) / box.height }
+}
+
+const distance = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.y - b.y)
 
 /**
- * The document logo's crop frame over the whole picture: the stage is the picture (with transparent room when its
- * shape is outside 1 : 1 – 75 : 18) on a checkerboard, the part outside the frame dimmed. Drag the frame to move it,
- * its side and corner handles to resize it (its shape stays between 1 : 1 and 75 : 18), with a rule-of-thirds grid
- * while dragging. The keyboard moves it with the arrows, resizes it with Shift and the arrows, and zooms with `+`
- * and `-`. `fitOnly` (an SVG) shows the frame without handles: only the fit buttons change it.
+ * The document logo's fixed 75 : 18 frame with the picture behind it: drag the picture to move it, zoom with the
+ * wheel, a pinch or the slider beside it. The frame shows the part that prints on a checkerboard (transparent where
+ * the picture is not), the rest of the picture dimmed around it. The keyboard moves the picture with the arrows and
+ * zooms with `+` and `-`.
  */
 export function DocumentLogoFrame({
   url,
   natural,
   crop,
   disabled,
-  fitOnly,
   onChange,
   onDecoded,
   onError,
@@ -117,137 +114,136 @@ export function DocumentLogoFrame({
   natural: Size
   crop: DocumentCrop
   disabled?: boolean
-  fitOnly?: boolean
   onChange: (crop: DocumentCrop) => void
   /** The picture's own size once decoded, with any EXIF turn applied (a JPEG's header size does not have it). */
   onDecoded: (size: Size) => void
   onError: () => void
 }) {
-  const stageBox = useRef<HTMLDivElement>(null)
-  const drag = useRef<{ x: number; y: number; crop: DocumentCrop; handle: CropHandle | null }>(null)
-  const [dragging, setDragging] = useState(false)
-  const stage = documentStage(natural)
-  const locked = disabled || fitOnly
+  const view = useRef<HTMLDivElement>(null)
+  const frame = useRef<HTMLDivElement>(null)
+  // The pointers down on the picture, and the frame and pointers when the gesture (or its second finger) began.
+  const pointers = useRef(new Map<number, Point>())
+  const gesture = useRef<{ crop: DocumentCrop; points: Point[] } | null>(null)
+  const latest = useRef({ crop, natural, onChange, disabled })
+  useEffect(() => {
+    latest.current = { crop, natural, onChange, disabled }
+  })
 
-  const press = (event: PointerEvent<HTMLDivElement>, handle: CropHandle | null) => {
-    if (locked) return
-    event.stopPropagation()
+  // The wheel needs a listener that may prevent scrolling the dialog, which React's passive onWheel cannot.
+  useEffect(() => {
+    const element = view.current
+    if (!element) return
+    const wheel = (event: WheelEvent) => {
+      const now = latest.current
+      if (now.disabled) return
+      event.preventDefault()
+      const zoom = documentZoom(now.natural, now.crop) * Math.exp(-event.deltaY * WHEEL_ZOOM)
+      const focus = shareOf(frame.current, { x: event.clientX, y: event.clientY })
+      now.onChange(zoomCrop(now.crop, zoom, now.natural, focus))
+    }
+    element.addEventListener('wheel', wheel, { passive: false })
+    return () => element.removeEventListener('wheel', wheel)
+  }, [])
+
+  const begin = () => {
+    gesture.current = { crop, points: [...pointers.current.values()] }
+  }
+  const press = (event: PointerEvent<HTMLDivElement>) => {
+    if (disabled) return
     event.currentTarget.setPointerCapture(event.pointerId)
-    drag.current = { x: event.clientX, y: event.clientY, crop, handle }
-    setDragging(true)
+    pointers.current.set(event.pointerId, { x: event.clientX, y: event.clientY })
+    begin()
   }
   const track = (event: PointerEvent) => {
-    const start = drag.current
-    const box = stageBox.current?.getBoundingClientRect()
+    if (!pointers.current.has(event.pointerId)) return
+    pointers.current.set(event.pointerId, { x: event.clientX, y: event.clientY })
+    const start = gesture.current
+    const box = frame.current?.getBoundingClientRect()
     if (!start || !box?.width) return
-    const dx = ((event.clientX - start.x) / box.width) * stage.width
-    const dy = ((event.clientY - start.y) / box.height) * stage.height
-    onChange(
-      start.handle
-        ? resizeCrop(start.crop, start.handle, dx, dy, natural)
-        : moveCrop(start.crop, dx, dy, natural),
-    )
+    const [a, b] = [...pointers.current.values()]
+    const [startA, startB] = start.points
+    if (!a || !startA) return
+    // Picture pixels per screen pixel in the frame.
+    const scale = start.crop.width / box.width
+    if (b && startB) {
+      const zoom = documentZoom(natural, start.crop) * (distance(a, b) / distance(startA, startB))
+      const middle = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }
+      const startMiddle = { x: (startA.x + startB.x) / 2, y: (startA.y + startB.y) / 2 }
+      const zoomed = zoomCrop(start.crop, zoom, natural, shareOf(frame.current, startMiddle))
+      const moved = zoomed.width / box.width
+      onChange(
+        panCrop(
+          zoomed,
+          (startMiddle.x - middle.x) * moved,
+          (startMiddle.y - middle.y) * moved,
+          natural,
+        ),
+      )
+    } else
+      onChange(panCrop(start.crop, (startA.x - a.x) * scale, (startA.y - a.y) * scale, natural))
   }
-  const release = () => {
-    drag.current = null
-    setDragging(false)
+  const release = (event: PointerEvent) => {
+    pointers.current.delete(event.pointerId)
+    // The finger left behind carries on from here, so the picture does not jump.
+    if (pointers.current.size) begin()
+    else gesture.current = null
   }
   const key = (event: KeyboardEvent) => {
-    const step = Math.max(stage.width, stage.height) * KEY_STEP
+    const step = crop.width * KEY_STEP
     const arrows: Record<string, [number, number]> = {
-      ArrowLeft: [-step, 0],
-      ArrowRight: [step, 0],
-      ArrowUp: [0, -step],
-      ArrowDown: [0, step],
+      ArrowLeft: [step, 0],
+      ArrowRight: [-step, 0],
+      ArrowUp: [0, step],
+      ArrowDown: [0, -step],
     }
     const arrow = arrows[event.key]
-    if (arrow && event.shiftKey)
-      onChange(resizeCrop(crop, { x: arrow[0] ? 1 : 0, y: arrow[1] ? 1 : 0 }, ...arrow, natural))
-    else if (arrow) onChange(moveCrop(crop, arrow[0], arrow[1], natural))
+    const zoom = documentZoom(natural, crop)
+    if (arrow) onChange(panCrop(crop, arrow[0], arrow[1], natural))
     else if (event.key === '+' || event.key === '=')
-      onChange(scaleCrop(crop, 1 / ZOOM_KEY_FACTOR, natural))
-    else if (event.key === '-') onChange(scaleCrop(crop, ZOOM_KEY_FACTOR, natural))
+      onChange(zoomCrop(crop, zoom * ZOOM_KEY_FACTOR, natural))
+    else if (event.key === '-') onChange(zoomCrop(crop, zoom / ZOOM_KEY_FACTOR, natural))
     else return
     event.preventDefault()
   }
-  const place = within(crop, stage)
-  const pointer = { onPointerMove: track, onPointerUp: release, onPointerCancel: release }
 
   return (
-    <div className="flex h-64 items-center justify-center rounded-lg bg-muted px-5 py-4 select-none">
+    <div
+      ref={view}
+      data-testid="logo-stage"
+      onPointerDown={press}
+      onPointerMove={track}
+      onPointerUp={release}
+      onPointerCancel={release}
+      className={cn(
+        'relative h-48 touch-none overflow-hidden rounded-lg bg-muted select-none sm:h-56',
+        disabled ? 'cursor-default' : 'cursor-grab active:cursor-grabbing',
+      )}
+    >
       <div
-        ref={stageBox}
-        data-testid="logo-stage"
-        // Fits the panel at the stage's own shape; the handles may stand past its edge.
-        style={{
-          aspectRatio: stage.width / stage.height,
-          width: `min(100%, ${13 * (stage.width / stage.height)}rem)`,
-        }}
-        className="relative touch-none"
+        ref={frame}
+        data-testid="logo-frame"
+        style={{ aspectRatio: DOCUMENT_RATIO }}
+        className={cn('absolute inset-x-4 top-1/2 -translate-y-1/2 sm:inset-x-8', CHECKER)}
       >
-        <div className={cn('absolute inset-0 overflow-hidden', CHECKER)}>
-          <PlacedPicture
-            url={url}
-            natural={natural}
-            area={stage}
-            onDecoded={onDecoded}
-            onError={onError}
-          />
-          {/* Dims the stage outside the frame, clipped to the stage. */}
-          <span
-            aria-hidden
-            className="pointer-events-none absolute outline-[100vmax] outline-black/50 outline-solid"
-            style={place}
-          />
-        </div>
-        <div
-          data-testid="logo-frame"
-          onPointerDown={(event) => press(event, null)}
-          {...pointer}
-          style={place}
-          className={cn(
-            'absolute border border-white ring-1 ring-black/35',
-            locked ? 'cursor-default' : 'cursor-move',
-          )}
-        >
-          <button
-            type="button"
-            disabled={disabled}
-            aria-label={translate(fitOnly ? 'logoFrameFitOnlyLabel' : 'logoFrameLabel')}
-            onKeyDown={fitOnly ? undefined : key}
-            className="absolute inset-0 outline-none focus-visible:ring-3 focus-visible:ring-ring/60"
-          />
-          {dragging && (
-            <span aria-hidden data-grid className="pointer-events-none absolute inset-0">
-              <span className="absolute inset-y-0 left-1/3 w-px bg-white/70" />
-              <span className="absolute inset-y-0 left-2/3 w-px bg-white/70" />
-              <span className="absolute inset-x-0 top-1/3 h-px bg-white/70" />
-              <span className="absolute inset-x-0 top-2/3 h-px bg-white/70" />
-            </span>
-          )}
-          {!locked &&
-            HANDLES.map(({ handle, className }) => (
-              // A 24 px target around a small visible knob; side handles are bars along their side.
-              <div
-                key={`${handle.x},${handle.y}`}
-                aria-hidden
-                data-handle={`${handle.x},${handle.y}`}
-                onPointerDown={(event) => press(event, handle)}
-                {...pointer}
-                className={cn(
-                  'absolute flex size-6 -translate-1/2 touch-none items-center justify-center',
-                  className,
-                )}
-              >
-                <span
-                  className={cn(
-                    'block rounded-full bg-white ring-1 ring-black/40',
-                    handle.x && handle.y ? 'size-2.5' : handle.x ? 'h-4 w-1.5' : 'h-1.5 w-4',
-                  )}
-                />
-              </div>
-            ))}
-        </div>
+        <PlacedPicture
+          url={url}
+          natural={natural}
+          area={crop}
+          onDecoded={onDecoded}
+          onError={onError}
+        />
+        {/* Dims the picture around the frame; the view clips it. */}
+        <span
+          aria-hidden
+          className="pointer-events-none absolute inset-0 border border-white outline-[100vmax] outline-black/50 outline-solid"
+        />
+        <button
+          type="button"
+          disabled={disabled}
+          aria-label={translate('logoFrameLabel')}
+          onKeyDown={key}
+          className="absolute inset-0 cursor-[inherit] outline-none focus-visible:ring-3 focus-visible:ring-ring/60"
+        />
       </div>
     </div>
   )
@@ -266,7 +262,7 @@ export function DocumentLogoPreview({
   natural: Size
   crop: DocumentCrop
 }) {
-  const printed = documentPrintSize(crop.width / crop.height)
+  const printed = DOCUMENT_LOGO_BOX_MM
   const line = 'block h-[3px] rounded-full bg-black/10'
   return (
     <figure className="grid gap-2">
@@ -281,7 +277,7 @@ export function DocumentLogoPreview({
             left: mm(MARGIN_MM.left),
             top: mmDown(MARGIN_MM.top),
             width: mm(printed.width),
-            aspectRatio: crop.width / crop.height,
+            aspectRatio: DOCUMENT_RATIO,
           }}
         >
           <PlacedPicture url={url} natural={natural} area={crop} />
@@ -314,14 +310,8 @@ export function DocumentLogoPreview({
           <span className={cn(line, 'w-11/12')} />
         </span>
       </div>
-      <figcaption className="grid gap-0.5 text-body-sm text-muted-foreground">
-        <span className="font-medium text-foreground">
-          {translate('logoOnInvoicePreview', {
-            width: Math.round(printed.width),
-            height: Math.round(printed.height),
-          })}
-        </span>
-        <span>{translate('logoPrintSizeHint')}</span>
+      <figcaption className="text-body-sm font-medium text-foreground">
+        {translate('logoOnInvoicePreview', printed)}
       </figcaption>
     </figure>
   )
