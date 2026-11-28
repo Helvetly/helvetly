@@ -640,7 +640,7 @@ function TagsPanel({
       ) : file.tags.length > 0 ? (
         <span className="flex flex-wrap gap-1">
           {file.tags.map((tag) =>
-            file.auto_tags?.includes(tag) ? (
+            locked.includes(tag) || file.auto_tags?.includes(tag) ? (
               <AutomaticTag key={tag} tag={tag} locked={locked.includes(tag)} />
             ) : (
               <Badge size="sm" key={tag}>

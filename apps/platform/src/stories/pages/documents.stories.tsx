@@ -1617,7 +1617,7 @@ export const ProtectedDocumentTags: Story = {
         data: {
           ...sampleFiles[0],
           tags: ['urgent', 'invoice', 'signed', 'year-2026-02', 'acme', '2026-in-005'],
-          auto_tags: ['invoice', 'signed', 'year-2026-02', 'acme', '2026-in-005'],
+          auto_tags: ['signed', 'year-2026-02', 'acme', '2026-in-005'],
           locked_tags: ['invoice', 'signed', 'year-2026-02', '2026-in-005'],
         },
       }),
@@ -1625,6 +1625,7 @@ export const ProtectedDocumentTags: Story = {
   ]),
   play: async ({ canvasElement }) => {
     const body = within(canvasElement.ownerDocument.body)
+    await expect(await body.findByText('Invoice', { selector: '[data-auto-tag]' })).toBeVisible()
     await userEvent.click(await body.findByRole('button', { name: 'Edit' }))
     await Promise.all(
       ['Invoice', 'Signed', '2026-02', '2026-in-005'].map(async (tag) => {
