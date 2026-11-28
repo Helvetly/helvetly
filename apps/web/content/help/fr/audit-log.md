@@ -4,12 +4,12 @@ description: Consultez dans l’ordre chaque événement financier de votre espa
 category: VAT and books
 categoryLabel: TVA et comptabilité
 order: 3
-updated: 2026-11-11
+updated: 2026-11-28
 ---
 
 Le journal d’audit est un historique complet de chaque modification financière qui révèle les altérations.
 
-1. Ouvrez **Paramètres → Journal d’audit**. Cet onglet est réservé aux propriétaires et administrateurs.
+1. Ouvrez **Paramètres → Journal d’audit**. Les propriétaires et les administrateurs ont accès à cet onglet. Les membres peuvent aussi y accéder s’ils ont le droit de consulter le journal d’audit.
 2. Parcourez les événements financiers dans l’ordre, avec leur auteur. Cliquez sur **Charger plus** pour afficher les plus anciens.
 3. Un contrôle en haut de page confirme l’intégrité de la chaîne ou indique l’endroit où elle est rompue.
 
