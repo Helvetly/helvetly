@@ -1,9 +1,9 @@
 import { isValidUid } from '@/components/clients/client-form-model'
 import { translate } from '@/lib/i18n'
 import {
+  bankErrors,
   defaultNumberFormat,
   formatIban,
-  ibanInfo,
   type DocLanguage,
   type InvoiceSettings,
   type NumberFormat,
@@ -26,6 +26,8 @@ export type Values = {
   vat_registered: boolean
   vat_number: string
   iban: string
+  bank_name: string
+  bic: string
   language: DocLanguage
   currency: string
   default_terms_days: number
@@ -51,6 +53,8 @@ export function valuesFrom(settings: InvoiceSettings, interfaceLanguage?: DocLan
     vat_registered: settings.vat_registered,
     vat_number: seller.vat_number ?? '',
     iban: settings.iban ? formatIban(settings.iban) : '',
+    bank_name: settings.bank_name ?? '',
+    bic: settings.bic ?? '',
     language: settings.is_complete ? settings.language : (interfaceLanguage ?? settings.language),
     currency: settings.currency || 'CHF',
     default_terms_days: settings.default_terms_days,
@@ -85,16 +89,14 @@ export function vatNumber(values: Values) {
   return `CHE-${digits.slice(0, 3)}.${digits.slice(3, 6)}.${digits.slice(6)} ${vatSuffix(values.language)}`
 }
 
-/** The settings as read, with the welcome's values on top: what PUT /invoice-settings takes. */
+/** PUT preserves omitted fields, including settings introduced by a different API version. */
 export function toSettingsInput(
-  settings: InvoiceSettings,
+  settings: Pick<InvoiceSettings, 'default_vat_mode'>,
   values: Values,
-): SettingsInput & Pick<InvoiceSettings, 'seller'> {
+) {
   const vatMode = settings.default_vat_mode === 'none' ? 'exclusive' : settings.default_vat_mode
   return {
-    ...settings,
     seller: {
-      ...settings.seller,
       name: values.name.trim(),
       street: values.street.trim(),
       street_number: values.street_number.trim(),
@@ -109,11 +111,13 @@ export function toSettingsInput(
     // The two must agree (docs/invoices-contract.md).
     default_vat_mode: values.vat_registered ? vatMode : 'none',
     iban: values.iban.replace(/\s/g, '').toUpperCase() || null,
+    bank_name: values.bank_name.trim() || null,
+    bic: values.bic.replace(/\s/g, '').toUpperCase() || null,
     language: values.language,
     currency: values.currency,
     default_terms_days: values.default_terms_days,
     number_format: values.number_format,
-  }
+  } satisfies SettingsInput
 }
 
 /** The company's name and address (not the apartment) are required, and the server refuses to finish without them. */
@@ -159,8 +163,7 @@ export function validate(
     errors.vat_number = translate('onboardingUidIncomplete')
   else if (values.vat_registered && /^CH/i.test(vat) && !isValidUid(vat))
     errors.vat_number = translate('thisUIDNumberIsnTValidCheckTheDigits')
-  if (values.iban.trim() && !ibanInfo(values.iban).valid)
-    errors.iban = translate('thisIBANSCheckDigitsDonTMatchCheck')
+  Object.assign(errors, bankErrors(values))
   // The server takes whole days from 0 (the invoice date itself) to 365; a saved 10, 60 or other value in range stays valid.
   if (
     !Number.isInteger(values.default_terms_days) ||
