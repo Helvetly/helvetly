@@ -87,6 +87,7 @@ import { among, oneValue, SINCE_PRESETS, type QueryField } from '@/lib/list-quer
 import { useCan } from '@/lib/permissions'
 import { usePrefetch, useSession } from '@/lib/queries'
 import { setUrlQuery } from '@/lib/url-query'
+import { useSelectedRows } from '@/lib/use-selected-rows'
 import { useStableCallback } from '@/lib/use-stable-callback'
 import { usePortalAddress } from '@/lib/workspaces'
 
@@ -125,14 +126,15 @@ export function ClientsPage() {
   const importDrawer = useImportDrawer()
 
   const [search, setSearch] = useState(params.search)
-  const [selected, setSelected] = useState<ReadonlySet<string>>(new Set())
+  const list = useClientList(params)
+  const rows = list.data?.data ?? []
+  const { selected, selectedRows, setSelected, toggleRow } = useSelectedRows(rows)
   const [portalChange, setPortalChange] = useState<{ enabled: boolean; ids: string[] } | null>(null)
   const portal = usePortalAddress(canWrite && selected.size > 0).data
   const [form, setForm] = useState<{ client?: Client; focus?: 'address' } | null>(null)
   const [deleting, setDeleting] = useState<Client[] | null>(null)
   const hiddenColumns = useHiddenColumns('helvetly:clients:columns', ['tags'])
 
-  const list = useClientList(params)
   const queryFields = useQueryFields()
   const save = useSaveClient()
   const remove = useDeleteClient()
@@ -175,7 +177,6 @@ export function ClientsPage() {
     navigate(next)
   }
 
-  const rows = list.data?.data ?? []
   const meta = list.data?.meta
   const filtered =
     Boolean(params.search) ||
@@ -186,12 +187,6 @@ export function ClientsPage() {
     params.created !== null ||
     Boolean(params.name || params.email || params.city)
   const allSelected = rows.length > 0 && rows.every((row) => selected.has(row.id))
-  const toggleRow = (id: string) =>
-    setSelected((current) => {
-      const next = new Set(current)
-      if (!next.delete(id)) next.add(id)
-      return next
-    })
 
   const setActive = (client: Client, active: boolean) =>
     save.mutate(
@@ -271,7 +266,7 @@ export function ClientsPage() {
       exportCsv: unlessLocked(exportLock, () =>
         window.location.assign(exportIdsUrl([...selected], archived)),
       ),
-      remove: () => setDeleting(rows.filter((row) => selected.has(row.id))),
+      remove: () => setDeleting(selectedRows),
     }),
   }
   const importAction = useImportAction(translate('import'), importDrawer.open)
