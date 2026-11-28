@@ -122,6 +122,11 @@ const post = (json: unknown, isPublic = false): RequestOptions => ({
 })
 
 export const api = {
+  lookupBank: (country: string, iid: string, signal: AbortSignal) =>
+    request<{ data: { bank_name: string; bic: string } | null }>(
+      `/banks/lookup?${new URLSearchParams({ country, iid })}`,
+      { signal },
+    ),
   authConfig: () => request<AuthConfig>('/auth/config', { public: true }),
   startEmailSignIn: (email: string) =>
     request<EmailCodeSent>('/auth/email/start', post({ email }, true)),

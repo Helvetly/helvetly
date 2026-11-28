@@ -156,6 +156,7 @@ export const storyDefaults = [
     HttpResponse.json({ google: false, email: true, passkey: true, dev_codes: false }),
   ),
   http.get('/api/v1/invoice-settings', () => nothing(sampleSettings({ vat_registered: false }))),
+  http.get('/api/v1/banks/lookup', () => nothing(null)),
   http.get('/api/v1/vat-return/settings', () =>
     nothing({ method: 'effective', period: 'quarterly', basis: 'agreed', net_rates: [] }),
   ),

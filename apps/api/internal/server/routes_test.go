@@ -7,6 +7,7 @@ import (
 	"net/http/httptest"
 	"testing"
 
+	"helvetly.com/api/internal/banks"
 	"helvetly.com/api/internal/books"
 	"helvetly.com/api/internal/dashboard"
 	"helvetly.com/api/internal/einvoice"
@@ -35,6 +36,7 @@ func TestNewRoutesRegistered(t *testing.T) {
 	inv := invoices.New(nil, signedOut{}, nil, nil, nil)
 	h := New(http.NotFoundHandler(), func(mux *http.ServeMux) { // the same services main wires, together, so patterns cannot clash
 		inv.Register(mux)
+		banks.Routes(mux, signedOut{})
 		instalments.New(nil, signedOut{}, inv, nil, nil).Register(mux)
 		books.New(nil, signedOut{}).Register(mux)
 		einvoice.New(nil, signedOut{}, nil).Register(mux)
@@ -42,6 +44,7 @@ func TestNewRoutesRegistered(t *testing.T) {
 		heidi.New(nil, signedOut{}, nil, nil, heidi.Options{}).Register(mux)
 	})
 	for _, tt := range []struct{ method, path string }{
+		{"GET", "/api/v1/banks/lookup"},
 		{"GET", "/api/v1/instalment-plans"},
 		{"GET", "/api/v1/instalment-plans/p1"},
 		{"POST", "/api/v1/instalment-plans/p1/pause"},

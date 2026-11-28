@@ -105,6 +105,43 @@ export const Welcome: Story = {
 
 export const WelcomeDark: Story = { ...Welcome, parameters: { dark: true } }
 
+export const CompanyBankPreview: Story = {
+  parameters: {
+    msw: {
+      handlers: [
+        http.get('/api/v1/banks/lookup', ({ request }) => {
+          const matches = new URL(request.url).searchParams.get('iid') === '09000'
+          return HttpResponse.json({
+            data: matches ? { bank_name: 'PostFinance AG', bic: 'POFICHBEXXX' } : null,
+          })
+        }),
+        ...meta.parameters.msw.handlers,
+      ],
+    },
+  },
+  play: async ({ canvasElement }) => {
+    await begin(canvasElement)
+    const company = within(await step(canvasElement, 'company'))
+    const iban = company.getByLabelText('IBAN')
+    await waitFor(() => expect(iban).toBeEnabled())
+    await userEvent.clear(iban)
+    await userEvent.type(iban, 'CH58 0900 0000 0001 2345 6')
+    await expect(await company.findByText('Detected from IBAN')).toBeVisible()
+    await expect(company.getByLabelText('Bank name')).toHaveValue('PostFinance AG')
+    await expect(company.getByLabelText('BIC / SWIFT')).toHaveValue('POFICHBEXXX')
+
+    const preview = within(canvasElement).getByRole('complementary', { name: 'Invoice preview' })
+    const payment = within(
+      within(preview).getByRole('region', { name: /Bank.*angaben|Bank and payment details/ }),
+    )
+    await expect(payment.getByText('PostFinance AG')).toBeVisible()
+    await expect(payment.getByText('POFICHBEXXX')).toBeVisible()
+    await userEvent.clear(company.getByLabelText('Bank name'))
+    await userEvent.type(company.getByLabelText('Bank name'), 'My clearing bank')
+    await expect(payment.getByText('My clearing bank')).toBeVisible()
+  },
+}
+
 /** An empty name stays on the first step with its error; nothing is saved. */
 export const NameRequired: Story = {
   play: async ({ canvasElement }) => {
@@ -189,8 +226,8 @@ export const CompanyBankDetails: Story = {
     const iban = bank.getByLabelText('IBAN')
     const name = bank.getByLabelText('Bank name')
     const bic = bank.getByLabelText('BIC / SWIFT')
-    await expect(name).toHaveAttribute('placeholder', 'UBS Switzerland AG')
-    await expect(bic).toHaveAttribute('placeholder', 'UBSWCHZH80A')
+    await expect(name).toHaveAttribute('placeholder', 'PostFinance AG')
+    await expect(bic).toHaveAttribute('placeholder', 'POFICHBEXXX')
     const ibanBox = iban.getBoundingClientRect()
     const nameBox = name.getBoundingClientRect()
     const bicBox = bic.getBoundingClientRect()
