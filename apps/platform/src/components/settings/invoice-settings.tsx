@@ -927,7 +927,7 @@ function SettingsForm({
       >
         <div className="grid min-w-0 content-start gap-5">
           {/* Phones and tablets: the sections as a scrolling row. */}
-          <div className="-mx-1 flex gap-1 overflow-x-auto px-1 @4xl:hidden">
+          <div className="-mx-1 flex gap-1 overflow-x-auto px-1 @4xl/settings:hidden">
             {sections.map((section) => (
               <button
                 key={section.id}
