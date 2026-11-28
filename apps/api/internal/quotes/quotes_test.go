@@ -37,13 +37,19 @@ var fixedNow = time.Date(2026, 11, 16, 9, 0, 0, 0, time.UTC)
 type fakeStorage struct {
 	mu      sync.Mutex
 	objects map[string][]byte
+	putErr  error
 }
+
+func (f *fakeStorage) DiscardUpload(ctx context.Context, key string) error { return f.Delete(ctx, key) }
 
 func (f *fakeStorage) Put(_ context.Context, key string, body io.Reader, _ int64, _, _ string) error {
 	b, err := io.ReadAll(body)
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.objects[key] = b
+	if err == nil {
+		return f.putErr
+	}
 	return err
 }
 
@@ -60,8 +66,13 @@ func (f *fakeStorage) Get(_ context.Context, key string) ([]byte, error) {
 func (f *fakeStorage) PresignDownload(_ context.Context, key string, _ time.Duration, _ string) (string, error) {
 	return "https://s3.test/" + key, nil
 }
-func (f *fakeStorage) ProxyDownloads() bool                       { return false }
-func (f *fakeStorage) Delete(_ context.Context, key string) error { return nil }
+func (f *fakeStorage) ProxyDownloads() bool { return false }
+func (f *fakeStorage) Delete(_ context.Context, key string) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	delete(f.objects, key)
+	return nil
+}
 func (f *fakeStorage) Open(context.Context, string) (io.ReadSeekCloser, error) {
 	return nil, errors.New("unused")
 }
@@ -574,4 +585,53 @@ func TestDuplicate(t *testing.T) {
 		t.Fatal(err)
 	}
 	e.fails(b, "POST", "/api/v1/quotes/"+src.ID+"/duplicate", nil, 409, "invalid_state", "")
+}
+
+type quotaRefusedMail struct{}
+
+func (quotaRefusedMail) Send(context.Context, mail.Message) error {
+	return auth.Error(http.StatusPaymentRequired, "limit_reached", "Monthly email allowance reached.", nil)
+}
+
+func TestRefusedEmailLeavesOnlyCommittedQuotePDFs(t *testing.T) {
+	e := newEnv(t)
+	b := e.workspace()
+	quote := e.draft(b, e.client(b))
+	path := "/api/v1/quotes/" + quote.ID + "/send"
+	body := map[string]any{}
+	e.files.putErr = errors.New("lost upload response")
+	e.do(b, "POST", path, map[string]any{"email": false}, 500, nil)
+	if len(e.files.objects) != 0 {
+		t.Fatalf("unacknowledged PUT left %d files", len(e.files.objects))
+	}
+	e.files.putErr = nil
+	e.svc.mail = quotaRefusedMail{}
+	e.fails(b, "POST", path, body, 402, "limit_reached", "")
+	if len(e.files.objects) != 0 || len(e.revisions(b, quote.ID, 200)) != 0 {
+		t.Fatalf("refusal left %d files for an unsent draft", len(e.files.objects))
+	}
+	e.quote(b, "POST", path, map[string]any{"email": false}, 200)
+	revisions := e.revisions(b, quote.ID, 200)
+	if len(revisions) != 1 {
+		t.Fatal(revisions)
+	}
+	first, err := e.st.QuoteRevision(context.Background(), b.workspace, quote.ID, 1)
+	if err != nil || first.PDFKey == nil {
+		t.Fatalf("sent revision %v %v", first, err)
+	}
+	before, err := e.files.Get(context.Background(), *first.PDFKey)
+	if err != nil {
+		t.Fatal(err)
+	}
+	e.fails(b, "POST", path, body, 402, "limit_reached", "")
+	e.quote(b, "POST", "/api/v1/quotes/"+quote.ID+"/revise", body, 200)
+	e.fails(b, "POST", path, body, 402, "limit_reached", "")
+	after, err := e.files.Get(context.Background(), *first.PDFKey)
+	if len(e.files.objects) != 1 || err != nil || !bytes.Equal(before, after) {
+		t.Fatalf("refused revision damaged the first PDF or left a new one: files=%d, err=%v", len(e.files.objects), err)
+	}
+	e.quote(b, "POST", path, map[string]any{"email": false}, 200)
+	if len(e.files.objects) != 2 || len(e.revisions(b, quote.ID, 200)) != 2 {
+		t.Fatal("retry did not file exactly one PDF per sent revision")
+	}
 }

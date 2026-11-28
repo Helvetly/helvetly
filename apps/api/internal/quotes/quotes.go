@@ -49,6 +49,7 @@ type Invoices interface {
 // Storage keeps the PDF of each send, which the portal lists as a document; earlier revisions' PDFs are downloaded through it.
 type Storage interface {
 	storage.Source
+	DiscardUpload(context.Context, string) error
 	Put(ctx context.Context, key string, body io.Reader, size int64, contentType, filename string) error
 	Get(ctx context.Context, key string) ([]byte, error)
 }

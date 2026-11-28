@@ -18,6 +18,7 @@ import (
 	"helvetly.com/api/internal/mail"
 	"helvetly.com/api/internal/notifications"
 	"helvetly.com/api/internal/store"
+	"helvetly.com/api/internal/uploads"
 )
 
 const (
@@ -54,6 +55,7 @@ func (s *Service) send(w http.ResponseWriter, r *http.Request, sess store.Sessio
 		return auth.Error(http.StatusServiceUnavailable, "mail_unavailable", "Email is not set up on this server.", nil)
 	}
 	ctx, id, now := r.Context(), r.PathValue("id"), s.now()
+	var uploaded string
 	err := s.db.Tx(ctx, func(q store.Q) error {
 		t, err := q.Quote(ctx, sess.Workspace.ID, id, today(sess.Workspace, now), true)
 		if err != nil {
@@ -109,10 +111,12 @@ func (s *Service) send(w http.ResponseWriter, r *http.Request, sess store.Sessio
 			if pdf, err = s.invoices.QuotePDF(ctx, q, sess.Workspace.ID, asInvoice(t), false); err != nil {
 				return err
 			}
-			key := fmt.Sprintf("quotes/%s/%s-r%d.pdf", sess.Workspace.ID, t.ID, t.Revision)
+			// A retry owns a different object, even while a failed send is cleaning up.
+			key := fmt.Sprintf("quotes/%s/%s/%s-r%d.pdf", sess.Workspace.ID, t.ID, auth.NewID("pdf"), t.Revision)
 			if err := q.ReserveObject(ctx, sess.Workspace.ID, key, int64(len(pdf)), false, now); err != nil {
 				return err
 			}
+			uploaded = key // a failed PUT may still have reached storage
 			if err := s.files.Put(ctx, key, bytes.NewReader(pdf), int64(len(pdf)), "application/pdf", FileName(t)); err != nil {
 				return fmt.Errorf("store quote pdf: %w", err)
 			}
@@ -143,6 +147,19 @@ func (s *Service) send(w http.ResponseWriter, r *http.Request, sess store.Sessio
 		return nil
 	})
 	if err != nil {
+		if uploaded != "" {
+			cleanup, cancel := uploads.CleanupContext(ctx)
+			defer cancel()
+			// A commit whose acknowledgement was lost may already have filed the PDF.
+			// The storage reservation commits in the same transaction as every reference to it.
+			recorded, checkErr := s.db.QuotePDFStored(cleanup, sess.Workspace.ID, id, uploaded)
+			if checkErr == nil && !recorded {
+				checkErr = s.files.DiscardUpload(cleanup, uploaded)
+			}
+			if checkErr != nil {
+				s.log.WarnContext(cleanup, "clean up failed quote PDF", "key", uploaded, "error", checkErr)
+			}
+		}
 		return err
 	}
 	return s.respond(w, r, sess, http.StatusOK, id)

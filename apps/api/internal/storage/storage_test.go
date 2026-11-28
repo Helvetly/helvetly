@@ -238,6 +238,31 @@ func TestS3PinsTheWrittenVersion(t *testing.T) {
 	}
 }
 
+// An acknowledged write records its version. Simulate a lost PUT acknowledgement by writing directly to S3.
+func TestDiscardUploadWithNoRecordedVersion(t *testing.T) {
+	cfg := testConfig(t)
+	cfg.Bucket = newBucket(t, cfg, false)
+	db, _ := storetest.New(t)
+	s, err := New(cfg, db)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx := t.Context()
+	key := randomKey("abandoned.pdf")
+	v, err := s.client.PutObject(ctx, cfg.Bucket, key, strings.NewReader("lost response"), 13, minio.PutObjectOptions{})
+	if err != nil || !pinned(v.VersionID) {
+		t.Fatalf("versioned PUT: %+v %v", v, err)
+	}
+	for range 2 {
+		if err := s.DiscardUpload(ctx, key); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for item := range s.client.ListObjects(ctx, cfg.Bucket, minio.ListObjectsOptions{Prefix: key, WithVersions: true}) {
+		t.Fatalf("expected no versions or delete markers after retry, got %+v", item)
+	}
+}
+
 // Required protection: a bucket without Object Lock, or credentials that may not read it, stop the start; nothing
 // falls back to unprotected storage.
 func TestS3RequiredProtectionRefusesToStart(t *testing.T) {

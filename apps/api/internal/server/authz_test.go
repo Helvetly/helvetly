@@ -71,6 +71,8 @@ type memStorage struct {
 	objects map[string][]byte
 }
 
+func (m *memStorage) DiscardUpload(ctx context.Context, key string) error { return m.Delete(ctx, key) }
+
 func (m *memStorage) Put(_ context.Context, key string, body io.Reader, _ int64, _, _ string) error {
 	b, err := io.ReadAll(body)
 	if err != nil {
