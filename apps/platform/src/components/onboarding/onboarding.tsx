@@ -2,6 +2,7 @@
 import { locale } from '@helvetly/i18n'
 import { Button } from '@helvetly/ui/components/button'
 import { Callout } from '@helvetly/ui/components/callout'
+import { Checkbox } from '@helvetly/ui/components/checkbox'
 import { describedBy, FormField } from '@helvetly/ui/components/form-field'
 import { HeidiSparkle } from '@helvetly/ui/components/heidi-mark'
 import { FieldError } from '@helvetly/ui/components/inline-error'
@@ -23,6 +24,7 @@ import {
   ArrowLeft,
   ArrowRight,
   Check,
+  FileText,
   FileUp,
   Landmark,
   PartyPopper,
@@ -72,6 +74,7 @@ import {
 import { useCan } from '@/lib/permissions'
 import { queryKeys, useAuthConfig, useSession } from '@/lib/queries'
 import { safeNextPath } from '@/lib/safe'
+import { siteUrl } from '@/lib/site'
 import { useUpdateWorkspace } from '@/lib/workspaces'
 
 import { InvoicePreview } from './invoice-preview'
@@ -110,8 +113,8 @@ export function Welcome() {
 /**
  * The welcome at /welcome: a full-screen page shown once per new workspace, the
  * steps on the left, a live invoice on the right. There is no way out but through: a step's own
- * "Skip" only moves on to the next step, except on the company step, which has none. Reaching the last step ends it for good
- * (POST /session/onboarded), and its actions go on to where the person was going. Each step saves
+ * "Skip" only moves on to the next step. The last step requires legal acceptance before continuing
+ * (POST /session/onboarded). Each step saves
  * what it has before moving on, so nothing typed is lost. Only a new workspace's owner gets here
  * (GET /session's `onboarded`); invited people never do.
  */
@@ -169,8 +172,9 @@ export function WelcomePage({ session }: { session: Session }) {
     })
   }
 
-  // Ended on the server when the last step opens (a reload there must not start over); in the
-  // session's cache once the person leaves, which sends them on (below).
+  const termsVersion = session.onboarding_terms_version
+  const [acceptedTermsVersion, setAcceptedTermsVersion] = useState<string>()
+  const accepted = Boolean(termsVersion && acceptedTermsVersion === termsVersion)
   const finish = useMutation({ mutationFn: api.finishOnboarding })
   const done = session.onboarded
 
@@ -196,10 +200,6 @@ export function WelcomePage({ session }: { session: Session }) {
     return true
   }
 
-  const go = (to: StepId) => {
-    setStep(to)
-    if (to === 'done') finish.mutate()
-  }
   // Each step announces itself, the first included: when its keyed container is committed (not a frame later,
   // which can come before it) the scroller starts at the step's top, progress bar included, and focus moves to
   // the new heading, already attached by then.
@@ -208,8 +208,8 @@ export function WelcomePage({ session }: { session: Session }) {
     if (scroller.current) scroller.current.scrollTop = 0
     heading.current?.focus()
   }, [])
-  const next = () => go(steps[Math.min(index + 1, steps.length - 1)] ?? 'done')
-  const back = index > 0 ? () => go(steps[index - 1] ?? 'welcome') : undefined
+  const next = () => setStep(steps[Math.min(index + 1, steps.length - 1)] ?? 'done')
+  const back = index > 0 ? () => setStep(steps[index - 1] ?? 'welcome') : undefined
   // Focus goes to the first field with an error once the errors are on screen.
   const [invalidTick, setInvalidTick] = useState(0)
   useEffect(() => {
@@ -278,12 +278,15 @@ export function WelcomePage({ session }: { session: Session }) {
 
   /** Leaves the welcome through one of the last step's actions, keeping what was typed. */
   const leave = async (to?: string, then?: () => void) => {
-    if (finish.isPending) return
+    if (!accepted || !termsVersion || finish.isPending) return
     // What was typed and can't be saved stays on screen with its errors, rather than being lost.
     if (!(await persist(false))) return
     try {
-      if (!finish.isSuccess) await finish.mutateAsync()
-    } catch {
+      await finish.mutateAsync(termsVersion)
+    } catch (error) {
+      if (error instanceof ApiError && error.code === 'onboarding_terms_changed') {
+        setAcceptedTermsVersion(undefined)
+      }
       return // shown in the alert; the page stays so the person can try again
     }
     if (to) setTarget(to)
@@ -301,6 +304,7 @@ export function WelcomePage({ session }: { session: Session }) {
     finish.error ??
     (profile.error && profile.error.status !== 422 ? profile.error : null) ??
     (save.error && save.error.status !== 422 ? save.error : null)
+  const errorCode = error instanceof ApiError ? error.code : undefined
   const logo = settings.data ? logoSrc(settings.data) || null : null
 
   return (
@@ -318,7 +322,11 @@ export function WelcomePage({ session }: { session: Session }) {
             <Progress index={index} total={steps.length} />
             {error && (
               <Callout tone="danger" role="alert" className="mt-4">
-                {errorMessage(error)}
+                {errorCode === 'onboarding_terms_changed'
+                  ? translate('onboardingTermsReload')
+                  : errorCode === 'onboarding_terms_required'
+                    ? translate('onboardingTermsRequired')
+                    : errorMessage(error)}
               </Callout>
             )}
             <div
@@ -388,6 +396,11 @@ export function WelcomePage({ session }: { session: Session }) {
                   name={confirmedName}
                   settings={settings.data}
                   busy={busy}
+                  accepted={accepted}
+                  termsAvailable={Boolean(termsVersion)}
+                  onAccept={(checked) =>
+                    setAcceptedTermsVersion(checked ? termsVersion : undefined)
+                  }
                   onOpen={(href) => void leave(href)}
                   canImport={canImport}
                   onAskHeidi={heidi ? () => void leave(undefined, () => heidi.ask()) : undefined}
@@ -1153,6 +1166,9 @@ function DoneStep({
   name,
   settings,
   busy,
+  accepted,
+  termsAvailable,
+  onAccept,
   canImport,
   onOpen,
   onAskHeidi,
@@ -1162,6 +1178,9 @@ function DoneStep({
   name: string | null
   settings: InvoiceSettings | undefined
   busy: boolean
+  accepted: boolean
+  termsAvailable: boolean
+  onAccept: (checked: boolean) => void
   onOpen: (href: string) => void
   canImport: boolean
   /** Missing without AI on the installation: no Heidi. */
@@ -1169,29 +1188,61 @@ function DoneStep({
   onClose: () => void
 }) {
   const missing = settings?.missing_fields ?? []
+  const disabled = busy || !accepted
+  const StatusIcon = accepted ? PartyPopper : FileText
   // What is set up is a quiet confirmation; what is still needed to issue invoices is a warning with its way out.
-  const ready: { key: string; text: string }[] = settings
-    ? [
-        ...(missing.length === 0
-          ? [{ key: 'company', text: translate('yourCompanyIsReadyToIssueInvoices') }]
-          : []),
-        ...(settings.logo_url ? [{ key: 'logo', text: translate('yourLogoIsOnEveryPDF') }] : []),
-      ]
-    : []
+  const ready: { key: string; text: string }[] =
+    accepted && settings
+      ? [
+          ...(missing.length === 0
+            ? [{ key: 'company', text: translate('yourCompanyIsReadyToIssueInvoices') }]
+            : []),
+          ...(settings.logo_url ? [{ key: 'logo', text: translate('yourLogoIsOnEveryPDF') }] : []),
+        ]
+      : []
   return (
     <div>
       <div className="flex size-14 items-center justify-center rounded-2xl bg-primary/5 text-primary ring-1 ring-border">
-        <PartyPopper className="size-7 stroke-[1.75] motion-safe:animate-[bounce_1s_ease-in-out_2]" />
+        <StatusIcon
+          className={cn(
+            'size-7 stroke-[1.75]',
+            accepted && 'motion-safe:animate-[bounce_1s_ease-in-out_2]',
+          )}
+        />
       </div>
       <div className="mt-6">
-        <StepHeader
-          heading={heading}
-          title={name ? translate('youReAllSetNamed', { name }) : translate('youReAllSet')}
-        >
-          {onAskHeidi
-            ? translate('hereIsWhereMostPeopleStartHeidiIsOne')
-            : translate('hereIsWhereMostPeopleStart')}
-        </StepHeader>
+        {accepted ? (
+          <StepHeader
+            heading={heading}
+            title={name ? translate('youReAllSetNamed', { name }) : translate('youReAllSet')}
+          >
+            {onAskHeidi
+              ? translate('hereIsWhereMostPeopleStartHeidiIsOne')
+              : translate('hereIsWhereMostPeopleStart')}
+          </StepHeader>
+        ) : (
+          <StepHeader heading={heading} title={translate('onboardingTermsTitle')} />
+        )}
+      </div>
+
+      <div className="mt-5 flex items-start gap-3 rounded-xl border px-4 py-3">
+        <Checkbox
+          className="mt-0.5"
+          required
+          checked={accepted}
+          disabled={busy || !termsAvailable}
+          aria-labelledby="onboarding-legal-agreement"
+          aria-describedby={accepted ? undefined : 'onboarding-legal-hint'}
+          onCheckedChange={(checked) => onAccept(checked === true)}
+        />
+        <div className="grid gap-1 text-sm">
+          <p id="onboarding-legal-agreement">{termsAgreement()}</p>
+          {!accepted && (
+            <p id="onboarding-legal-hint" className="text-muted-foreground">
+              {translate(termsAvailable ? 'onboardingTermsRequired' : 'onboardingTermsReload')}
+            </p>
+          )}
+        </div>
       </div>
       {missing.length > 0 && (
         <output className="mt-7 block">
@@ -1207,6 +1258,7 @@ function DoneStep({
               variant="outline"
               size="sm"
               className="mt-2 w-fit"
+              disabled={disabled}
               onClick={() => onOpen('/settings/company')}
             >
               {translate('finishInSettings')}
@@ -1232,14 +1284,14 @@ function DoneStep({
           icon={<UserPlus />}
           title={translate('addYourFirstClient')}
           description={translate('whoYouWorkForWithTheirAddressAndContacts')}
-          disabled={busy}
+          disabled={disabled}
           onClick={() => onOpen('/clients?new=1')}
         />
         <NextStep
           icon={<ReceiptText />}
           title={translate('createAnInvoice')}
           description={translate('draftItPreviewThePDFIssueAndSendIt')}
-          disabled={busy}
+          disabled={disabled}
           onClick={() => onOpen('/invoices/new')}
         />
         {canImport && (
@@ -1247,7 +1299,7 @@ function DoneStep({
             icon={<FileUp />}
             title={translate('importYourClients')}
             description={translate('fromASpreadsheetPDFOrYourOldToolYou')}
-            disabled={busy}
+            disabled={disabled}
             onClick={() => onOpen('/clients?import=1')}
           />
         )}
@@ -1262,19 +1314,41 @@ function DoneStep({
             }
             description={translate('askAboutAnythingInYourWorkspace')}
             heidi
-            disabled={busy}
+            disabled={disabled}
             onClick={onAskHeidi}
           />
         )}
       </div>
       <Actions>
-        <Button size="xl" type="button" className={bigButton} disabled={busy} onClick={onClose}>
+        <Button size="xl" type="button" className={bigButton} disabled={disabled} onClick={onClose}>
           {translate('goToTheDashboard')}
           <ArrowRight />
         </Button>
       </Actions>
     </div>
   )
+}
+
+function termsAgreement() {
+  const message = translate('onboardingTermsAgreement', {
+    termsLink: '{termsLink}',
+    privacyLink: '{privacyLink}',
+  })
+  return message.split(/(\{termsLink\}|\{privacyLink\})/).map((part) => {
+    if (part !== '{termsLink}' && part !== '{privacyLink}') return part
+    const terms = part === '{termsLink}'
+    return (
+      <a
+        key={part}
+        href={siteUrl(terms ? '/terms' : '/privacy')}
+        target="_blank"
+        rel="noopener noreferrer"
+        className="font-medium underline underline-offset-2"
+      >
+        {translate(terms ? 'termsOfService' : 'privacyPolicy')}
+      </a>
+    )
+  })
 }
 
 /** One way out of the welcome: a card with what it opens. Quiet at rest; only hover and keyboard focus raise it. */

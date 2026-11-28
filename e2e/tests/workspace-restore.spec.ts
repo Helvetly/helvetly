@@ -13,7 +13,7 @@ test('a deleted workspace is restored by its owner with its data and members', a
   await expect(created).toBeOK()
   api.csrf = text(object(await created.json()).csrf_token)
   await api.settings()
-  await expect(await api.write('/session/onboarded')).toBeOK()
+  await api.finishOnboarding()
   const client = await api.client()
 
   const mate = `e2e-mate-${randomUUID()}@example.test`
