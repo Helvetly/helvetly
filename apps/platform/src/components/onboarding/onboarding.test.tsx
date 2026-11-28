@@ -105,6 +105,7 @@ const server = setupServer(
     return HttpResponse.json({ data: { id: 'wsp_1', name: 'x', timezone: 'Europe/Zurich' } })
   }),
   http.get('/api/v1/invoice-settings', () => HttpResponse.json({ data: empty })),
+  http.get('/api/v1/banks/lookup', () => HttpResponse.json({ data: null })),
   http.put('/api/v1/invoice-settings', async ({ request }) => {
     const input = (await request.json()) as SettingsInput
     saved.push(input)

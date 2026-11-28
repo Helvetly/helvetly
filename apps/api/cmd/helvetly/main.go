@@ -20,6 +20,7 @@ import (
 	"helvetly.com/api/internal/approvals"
 	"helvetly.com/api/internal/auth"
 	"helvetly.com/api/internal/avatars"
+	"helvetly.com/api/internal/banks"
 	"helvetly.com/api/internal/billing"
 	"helvetly.com/api/internal/books"
 	"helvetly.com/api/internal/calsync"
@@ -369,6 +370,7 @@ func run() error {
 		clientsSvc.Register(mux)
 		uidregister.Routes(mux, authSvc, uidRegister)
 		addresses.Routes(mux, authSvc, addressSuggest)
+		banks.Routes(mux, authSvc)
 		portalSvc.Register(mux)
 		invoicesSvc.Register(mux)
 		approvalsSvc.Register(mux)

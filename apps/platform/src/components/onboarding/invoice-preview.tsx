@@ -1,10 +1,11 @@
 import { cn } from '@helvetly/ui/lib/utils'
 import Image from 'next/image'
+import { Fragment } from 'react'
 
 import { COUNTRY_OPTIONS } from '@/components/clients/fields'
 import { LOGO_BOX_ASPECT } from '@/components/shared/document-logo-frame'
 import { streetLine } from '@/lib/clients'
-import { translate } from '@/lib/i18n'
+import { translate, translateFor } from '@/lib/i18n'
 import {
   DEFAULT_TERMS_DAYS,
   ibanInfo,
@@ -105,6 +106,7 @@ export function InvoicePreview({
   vat: PreviewVat | undefined
 }) {
   const language = values?.language ?? 'de'
+  const documentText = translateFor(language)
   const countryCode = values?.country || 'CH'
   const words = WORDS[language]
   const currency = values?.currency ?? 'CHF'
@@ -114,6 +116,12 @@ export function InvoicePreview({
   const rate = (Number(totals.rate) / 100).toLocaleString(locale, { maximumFractionDigits: 2 })
   const country = COUNTRY_OPTIONS.find((option) => option.value === values?.country)?.label
   const iban = values && ibanInfo(values.iban)
+  const payment = [
+    [documentText('invoiceAccountHolder'), iban?.valid ? values?.name.trim() : ''],
+    [documentText('invoiceBankName'), values?.bank_name.trim()],
+    ['SWIFT / BIC', values?.bic.replace(/\s/g, '').toUpperCase()],
+    ['IBAN', iban?.valid ? iban.formatted : ''],
+  ].filter(([, value]) => value)
   const place = [values?.zip, values?.city].filter(Boolean).join(' ')
   const street = values ? streetLine(values) : ''
 
@@ -183,6 +191,20 @@ export function InvoicePreview({
         </p>
       </div>
       <p className="mt-3 text-neutral-500">{words.terms(days)}</p>
+
+      {payment.length > 0 && (
+        <section aria-label={documentText('invoicePaymentDetails')} className="mt-4">
+          <p className="mb-1 font-semibold">{documentText('invoicePaymentDetails')}</p>
+          <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-0.5">
+            {payment.map(([label, value]) => (
+              <Fragment key={label}>
+                <dt className="text-neutral-600">{label}</dt>
+                <dd className="wrap-anywhere">{value}</dd>
+              </Fragment>
+            ))}
+          </dl>
+        </section>
+      )}
 
       {/* The QR bill's payment part, as on the PDF's last page. */}
       <div className="mt-6 flex gap-4 border-t border-dashed border-neutral-300 pt-4">

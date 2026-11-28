@@ -1266,7 +1266,11 @@ function SettingsForm({ settings, page }: { settings: InvoiceSettings; page: Set
                   errors={shown}
                   required
                   inputClassName={bigInput}
-                  onChange={set}
+                  onChange={({ iban: newIban, bank_name, bic }) => {
+                    if (newIban !== undefined) set('iban', newIban)
+                    if (bank_name !== undefined) set('bank_name', bank_name)
+                    if (bic !== undefined) set('bic', bic)
+                  }}
                 />
                 {values.iban.trim() && iban.valid && <IbanNote iban={iban} />}
               </Section>

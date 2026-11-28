@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react'
+import { render, screen, within } from '@testing-library/react'
 
 import type { InvoiceSettings } from '@/lib/invoices'
 
@@ -29,6 +29,28 @@ const registered: Values = { ...values, vat_registered: true }
 type Vat = Pick<InvoiceSettings, 'default_vat_rate' | 'default_vat_mode'>
 const net = (rate: string): Vat => ({ default_vat_rate: rate, default_vat_mode: 'exclusive' })
 const gross = (rate: string): Vat => ({ default_vat_rate: rate, default_vat_mode: 'inclusive' })
+
+test('prints current bank details in the payment block in the document language', () => {
+  const draft: Values = { ...values, language: 'fr', iban: 'CH5430000000000123456' }
+  const { rerender } = render(<InvoicePreview values={draft} logo={null} vat={undefined} />)
+  const payment = within(
+    screen.getByRole('region', { name: 'Coordonnées bancaires et de paiement' }),
+  )
+  expect(payment.getByText('Titulaire du compte')).toBeInTheDocument()
+  expect(payment.queryByText('Banque')).not.toBeInTheDocument()
+  expect(payment.queryByText('SWIFT / BIC')).not.toBeInTheDocument()
+
+  rerender(
+    <InvoicePreview
+      values={{ ...draft, bank_name: 'PostFinance AG', bic: 'POFICHBEXXX' }}
+      logo={null}
+      vat={undefined}
+    />,
+  )
+  expect(payment.getByText('PostFinance AG')).toBeInTheDocument()
+  expect(payment.getByText('POFICHBEXXX')).toBeInTheDocument()
+  expect(screen.getAllByText('POFICHBEXXX')).toHaveLength(1)
+})
 
 /** The sample's lines come to CHF 2'450.00 before VAT. */
 const row = (label: string | RegExp) => screen.getByText(label).parentElement

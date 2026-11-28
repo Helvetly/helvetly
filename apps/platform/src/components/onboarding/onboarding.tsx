@@ -406,7 +406,7 @@ export function WelcomePage({ session }: { session: Session }) {
       ) : (
         <aside
           aria-label={translate('invoicePreview')}
-          className="relative isolate m-3 hidden flex-col items-center justify-center gap-8 overflow-hidden rounded-2xl border bg-muted/70 bg-[radial-gradient(var(--color-border)_1px,transparent_1px)] [background-size:14px_14px] p-10 lg:flex"
+          className="relative isolate m-3 hidden flex-col items-center justify-center-safe gap-8 overflow-y-auto rounded-2xl border bg-muted/70 bg-[radial-gradient(var(--color-border)_1px,transparent_1px)] [background-size:14px_14px] p-10 lg:flex"
         >
           <div className="grid max-w-sm gap-2 text-center [@media(max-height:46rem)]:hidden">
             <h2 className="text-xl font-semibold tracking-tight">
@@ -815,7 +815,7 @@ function CompanyStep({
             idPrefix="onboarding"
             values={values ?? { iban: '', bank_name: '', bic: '' }}
             errors={errors}
-            disabled={!values}
+            disabled={!values || busy}
             inputClassName={inputClass}
             ibanStatus={
               iban.valid &&
@@ -823,7 +823,7 @@ function CompanyStep({
                 ? translate('aQRIBANInvoicesGetAQRReferenceQRR')
                 : translate('invoicesGetACreditorReferenceSCOR'))
             }
-            onChange={(field, value) => onChange({ [field]: value })}
+            onChange={onChange}
           />
         </section>
       </div>
