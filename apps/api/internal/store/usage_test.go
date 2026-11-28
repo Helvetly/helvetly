@@ -41,7 +41,8 @@ func TestUsagePeriodIsTheUTCCalendarMonth(t *testing.T) {
 // capOf admits a monthly resource up to max in the month being admitted, as billing's AllowResource does.
 func capOf(max int64, now func() time.Time) store.Admission {
 	return func(ctx context.Context, q store.Q, workspaceID, resource string, add int64) error {
-		u, err := q.UsageInPeriods(ctx, workspaceID, resource, q.AdmissionPeriod(now()), q.AdmissionPeriod(now()))
+		month := store.UsagePeriod(q.AdmissionTime(now()))
+		u, err := q.UsageInPeriods(ctx, workspaceID, resource, month, month)
 		if err != nil {
 			return err
 		}
