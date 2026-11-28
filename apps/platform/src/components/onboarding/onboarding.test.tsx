@@ -472,6 +472,8 @@ describe('the welcome', () => {
       vat_registered: false,
       default_vat_mode: 'none',
       iban: null,
+      bank_name: null,
+      bic: null,
       language: 'en',
       currency: 'CHF',
       default_terms_days: 30,
