@@ -644,7 +644,7 @@ export function schedulingHandlers(state: SchedulingState = sampleState(), now =
     ),
     http.get('/api/v1/scheduling/settings', () => HttpResponse.json({ data: state.settings })),
     http.get('/api/v1/scheduling/holidays', () =>
-      HttpResponse.json({ data: { days: state.holidays ?? [] } }),
+      HttpResponse.json({ data: { days: state.holidays ?? [], canton: null, default_canton: '' } }),
     ),
     http.get('/api/v1/scheduling/event-types', () => HttpResponse.json({ data: state.eventTypes })),
     http.get<{ id: string }>('/api/v1/scheduling/hosts/:id', () =>

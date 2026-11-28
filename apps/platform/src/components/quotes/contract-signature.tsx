@@ -47,10 +47,10 @@ export function ContractSignatureEditor({
   const [error, setError] = useState('')
   // A new upload is a new image: the URL changes so no earlier one is shown.
   const [version, setVersion] = useState(0)
-  // null until edited: the stored place
   const [edited, setEdited] = useState<string | null>(null)
   const data = signature.data
-  const place = edited ?? data?.place ?? ''
+  const savedPlace = data?.place || data?.default_place || ''
+  const place = edited ?? savedPlace
 
   const busy = upload.isPending || remove.isPending
   const store = (image: Blob) => {
@@ -67,8 +67,16 @@ export function ContractSignatureEditor({
     if (!problem) store(file)
   }
   const commitPlace = () => {
-    if (data && place.trim() !== data.place)
-      savePlace.mutate(place.trim(), { onError: (failure) => setError(errorMessage(failure)) })
+    if (!data || edited === null) return
+    const next = edited.trim()
+    if (next === data.place || next === savedPlace) {
+      setEdited(null)
+      return
+    }
+    savePlace.mutate(next, {
+      onSuccess: () => setEdited((current) => (current === edited ? null : current)),
+      onError: (failure) => setError(errorMessage(failure)),
+    })
   }
 
   return (
@@ -163,6 +171,9 @@ export function ContractSignatureEditor({
           id={`${id}-place`}
           value={place}
           maxLength={100}
+          autoComplete="address-level2"
+          data-1p-ignore
+          data-lpignore="true"
           placeholder={data?.default_place || translate('city')}
           onChange={(event) => setEdited(event.target.value)}
           onBlur={commitPlace}
