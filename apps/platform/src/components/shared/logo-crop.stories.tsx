@@ -176,31 +176,119 @@ const renderLoaded: Story['render'] = (_args, { loaded }) => {
   return <Dialog file={loaded.file} onSave={saved} />
 }
 
-const frame = (body: HTMLElement) => within(body).findByRole('button', { name: /arrow keys/ })
+/** The stage: the whole picture (its `img`) with the crop frame over it. */
+const frame = (body: HTMLElement) => within(body).findByTestId('logo-stage')
+/** The frame's keyboard target. */
+const frameKeys = (body: HTMLElement) => within(body).findByRole('button', { name: /^Logo frame/ })
+const frameBox = (body: HTMLElement) =>
+  within(body).getByTestId('logo-frame').getBoundingClientRect()
 
-/** A portrait photo starts whole and centred in a square field; arrows move it, Fit puts it back. */
+/** A portrait photo starts whole in a square frame; arrows move a smaller frame, Fit puts it back. */
 export const Portrait: Story = {
   loaders: [pictureLoader(600, 800)],
   render: renderLoaded,
   play: async ({ canvasElement }) => {
-    const body = within(canvasElement.ownerDocument.body)
-    const field = await frame(canvasElement.ownerDocument.body)
-    const placed = field.querySelector('img')?.parentElement
-    await waitFor(() => expect(placed?.style.height).toBe('100%'))
-    const start = placed?.style.left
-    field.focus()
-    await userEvent.keyboard('{ArrowLeft}{ArrowLeft}')
-    await expect(placed?.style.left).not.toBe(start)
-    await userEvent.click(body.getByRole('button', { name: /whole picture/i }))
-    await expect(placed?.style.left).toBe(start)
+    const doc = canvasElement.ownerDocument.body
+    const body = within(doc)
+    const stage = await frame(doc)
     await expect(
-      field.getBoundingClientRect().width / field.getBoundingClientRect().height,
+      stage.getBoundingClientRect().width / stage.getBoundingClientRect().height,
     ).toBeCloseTo(1, 1)
+    await expect(body.getByText('On your invoice: 18 × 18 mm')).toBeVisible()
+    await expect(body.getByText(/Square logos print 18 × 18 mm/)).toBeVisible()
+    const keys = await frameKeys(doc)
+    keys.focus()
+    await userEvent.keyboard('++{ArrowLeft}{ArrowLeft}')
+    const moved = frameBox(doc)
+    await expect(moved.width).toBeLessThan(stage.getBoundingClientRect().width)
+    await userEvent.click(body.getByRole('button', { name: /whole picture/i }))
+    await expect(frameBox(doc).width).toBeCloseTo(stage.getBoundingClientRect().width, 0)
   },
 }
 
-/** A wide, low wordmark fills the field's width. */
-export const Wordmark: Story = { loaders: [pictureLoader(1500, 300)], render: renderLoaded }
+/** A wide, low 5 : 1 wordmark: whole in a 75 : 18 frame with transparent room above and below. */
+export const Wordmark: Story = {
+  loaders: [pictureLoader(1500, 300)],
+  render: renderLoaded,
+  play: async ({ canvasElement }) => {
+    const body = within(canvasElement.ownerDocument.body)
+    await frame(canvasElement.ownerDocument.body)
+    await expect(body.getByText('On your invoice: 75 × 18 mm')).toBeVisible()
+  },
+}
+
+/** A tall picture: whole in a square frame (18 × 18 mm), the hint says how wide logos print. */
+export const Tall: Story = { loaders: [pictureLoader(400, 900)], render: renderLoaded }
+
+/** A 1600 × 1000 picture like a screenshot, a red wordmark in the middle of a white page. */
+async function screenshot() {
+  const canvas = document.createElement('canvas')
+  canvas.width = 1600
+  canvas.height = 1000
+  const context = canvas.getContext('2d')
+  if (!context) throw new Error('no canvas')
+  context.fillStyle = '#ffffff'
+  context.fillRect(0, 0, 1600, 1000)
+  context.fillStyle = '#e5e7eb'
+  context.fillRect(0, 0, 1600, 80)
+  context.fillRect(80, 760, 1440, 40)
+  context.fillStyle = '#c0392b'
+  context.fillRect(500, 400, 600, 144)
+  const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/png'))
+  if (!blob) throw new Error('no png')
+  return new File([blob], 'screenshot.png', { type: 'image/png' })
+}
+
+/**
+ * A wordmark cut out of a screenshot: drag the frame's corner and sides over it; the saved PNG is just that part, at
+ * the frame's shape, never stretched.
+ */
+export const WordmarkFromScreenshot: Story = {
+  loaders: [fileLoader(screenshot)],
+  render: renderLoaded,
+  play: async ({ canvasElement }) => {
+    const doc = canvasElement.ownerDocument.body
+    const body = within(doc)
+    const stage = await frame(doc)
+    const box = stage.getBoundingClientRect()
+    const at = (fx: number, fy: number) => ({
+      clientX: box.left + fx * box.width,
+      clientY: box.top + fy * box.height,
+    })
+    const drag = async (handle: string, from: [number, number], to: [number, number]) => {
+      const target = stage.querySelector(`[data-handle="${handle}"]`)
+      if (!target) throw new Error(`no handle ${handle}`)
+      await userEvent.pointer([
+        { keys: '[MouseLeft>]', target, coords: at(...from) },
+        { coords: at(...to) },
+        { keys: '[/MouseLeft]' },
+      ])
+    }
+    // From the whole picture to the mark at 500–1100 × 400–544 (a 600 × 144 frame, 75 : 18).
+    await drag('-1,-1', [0, 0], [500 / 1600, 400 / 1000])
+    await drag('1,1', [1, 1], [1100 / 1600, 544 / 1000])
+    await expect(body.getByText('On your invoice: 75 × 18 mm')).toBeVisible()
+    saved.mockClear()
+    await userEvent.click(body.getByRole('button', { name: 'Use this logo' }))
+    await waitFor(() => expect(saved).toHaveBeenCalled())
+    const logo = saved.mock.calls[0]?.[0]
+    if (!logo) throw new Error('nothing saved')
+    const bitmap = await createImageBitmap(logo)
+    await expect(bitmap.width / bitmap.height).toBeCloseTo(75 / 18, 1)
+    // Only the red mark: red in the middle and near each corner.
+    const points = [
+      [0.5, 0.5],
+      [0.05, 0.1],
+      [0.95, 0.9],
+    ] as const
+    const colours = await Promise.all(
+      points.map(([x, y]) =>
+        pixelAt(logo, Math.round(x * bitmap.width), Math.round(y * bitmap.height)),
+      ),
+    )
+    await expect(colours.every(([r = 0, g = 0]) => r > 150 && g < 90)).toBe(true)
+  },
+}
 
 /** The colour at pixel (x, y) of a picture. */
 async function pixelAt(blob: Blob, x: number, y: number) {
@@ -229,8 +317,9 @@ const documentLoader = (make: () => File) => async () => {
 }
 
 /**
- * A wide SVG with a white background and an inner margin: the margin is trimmed before the dialog shows it, so the mark
- * fills a field of its own 4.8 : 1 shape, zoom and drag still work, and the saved PNG is that same mark, edge to edge.
+ * A wide SVG with a white background and an inner margin: the margin is trimmed before the dialog shows it. Its 4.8 : 1
+ * mark is fit-only (no handles): whole, it sits in a 75 : 18 frame with transparent room above and below; "Fit width"
+ * fills the frame and cuts its ends. The saved PNG keeps that room transparent.
  */
 export const WideSvgTrimmed: Story = {
   loaders: [documentLoader(marginedSvg)],
@@ -241,24 +330,19 @@ export const WideSvgTrimmed: Story = {
     return <Dialog file={file} origin={origin} onSave={saved} />
   },
   play: async ({ canvasElement }) => {
-    const body = within(canvasElement.ownerDocument.body)
-    const field = await frame(canvasElement.ownerDocument.body)
-    const placed = field.querySelector('img')?.parentElement
-    const width = () => parseFloat(placed?.style.width ?? '')
-    await waitFor(() => expect(width()).toBeCloseTo(100, 1))
-    await expect(parseFloat(placed?.style.height ?? '')).toBeCloseTo(100, 1)
-    const box = field.getBoundingClientRect()
-    await expect(box.width / box.height).toBeCloseTo(4.8, 1)
-    await expect(body.queryByText(/wide area on documents/)).toBeNull()
+    const doc = canvasElement.ownerDocument.body
+    const body = within(doc)
+    const stage = await frame(doc)
+    const placed = stage.querySelector('img')?.parentElement
+    await waitFor(() => expect(parseFloat(placed?.style.width ?? '')).toBeCloseTo(100, 1))
+    const box = stage.getBoundingClientRect()
+    await expect(box.width / box.height).toBeCloseTo(75 / 18, 1)
+    await expect(stage.querySelector('[data-handle]')).toBeNull()
+    await expect(body.getByRole('button', { name: /whole picture/i })).toBeDisabled()
 
-    field.focus()
-    await userEvent.keyboard('+')
-    await expect(width()).toBeGreaterThan(100)
-    const zoomed = placed?.style.left
-    await userEvent.keyboard('{ArrowRight}')
-    await expect(placed?.style.left).not.toBe(zoomed)
+    await userEvent.click(body.getByRole('button', { name: 'Fit width' }))
+    await expect(body.getByRole('button', { name: /whole picture/i })).toBeEnabled()
     await userEvent.click(body.getByRole('button', { name: /whole picture/i }))
-    await expect(width()).toBeCloseTo(100, 1)
 
     saved.mockClear()
     await userEvent.click(body.getByRole('button', { name: 'Use this logo' }))
@@ -266,9 +350,11 @@ export const WideSvgTrimmed: Story = {
     const logo = saved.mock.calls[0]?.[0]
     if (!logo) throw new Error('nothing saved')
     const bitmap = await createImageBitmap(logo)
-    await expect(bitmap.width / bitmap.height).toBeCloseTo(4.8, 1)
-    // No white strip and no margin: the dark mark reaches the corner, and the red dot is where the editor shows it.
-    const [r = 0, g = 0, b = 0, a = 0] = await pixelAt(logo, 4, 4)
+    await expect(bitmap.width / bitmap.height).toBeCloseTo(75 / 18, 1)
+    // Transparent room above the mark, the dark mark from edge to edge across the middle, the red dot where shown.
+    const [, , , clear = 255] = await pixelAt(logo, 4, 2)
+    await expect(clear).toBe(0)
+    const [r = 0, g = 0, b = 0, a = 0] = await pixelAt(logo, 4, bitmap.height >> 1)
     await expect(r < 60 && g < 60 && b < 80 && a === 255).toBe(true)
     const [red = 0, green = 0] = await pixelAt(
       logo,
@@ -285,8 +371,8 @@ export const SquareDocumentLogo: Story = {
   render: renderLoaded,
   play: async ({ canvasElement }) => {
     const body = within(canvasElement.ownerDocument.body)
-    const field = await frame(canvasElement.ownerDocument.body)
-    const box = field.getBoundingClientRect()
+    const stage = await frame(canvasElement.ownerDocument.body)
+    const box = stage.getBoundingClientRect()
     await expect(box.width / box.height).toBeCloseTo(1, 1)
     await expect(body.getByRole('button', { name: /whole picture/i })).toBeDisabled()
     saved.mockClear()
@@ -346,9 +432,9 @@ const exactTurned =
   (corner: readonly [number, number]): Story['play'] =>
   async ({ canvasElement }) => {
     const body = within(canvasElement.ownerDocument.body)
-    const field = await frame(canvasElement.ownerDocument.body)
+    const stage = await frame(canvasElement.ownerDocument.body)
     // Saving before the picture decodes would use the header's unturned size, not the shape the browser shows.
-    await waitFor(() => expect(field.querySelector('img')?.naturalWidth).toBe(1000))
+    await waitFor(() => expect(stage.querySelector('img')?.naturalWidth).toBe(1000))
     saved.mockClear()
     await userEvent.click(await body.findByRole('button', { name: 'Use this logo' }))
     await waitFor(() => expect(saved).toHaveBeenCalled())

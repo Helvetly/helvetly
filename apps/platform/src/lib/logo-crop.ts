@@ -1,9 +1,9 @@
 import type { CropArea } from '@helvetly/ui/lib/photo'
 
 // The two logos a workspace has. The workspace's own mark is a fixed square PNG that keeps its transparency; the
-// document logo is a PNG whose field has the picture's own shape (between 1 : 1 and 5 : 1, at most 75 × 18 mm in the
-// PDF), with any even margin around the picture trimmed first, the whole picture contained in it unless the person
-// zooms in, so the preview is the file is the printed logo. PNG, JPEG, WebP, GIF (its first frame) and SVG can be
+// document logo is a PNG of the part the person frames (between 1 : 1 and 75 : 18, so 18 mm high and 18 – 75 mm wide
+// in the PDF), with any even margin around the picture trimmed first and the whole picture framed at first, so the
+// preview is the file is the printed logo. PNG, JPEG, WebP, GIF (its first frame) and SVG can be
 // picked; the last three are first turned into a static PNG here (normalizeLogo), so the editor, the preview and the
 // saved file share one frozen picture. The API checks the bytes again (PNG or JPEG, at most 2 MiB, the short
 // side at least 64 px and the long side at most 4000 px), so this only makes a pick fit and says why when it cannot.
@@ -93,91 +93,158 @@ export function sizeProblem(width: number, height: number): LogoProblem | null {
   return null
 }
 
-export const DOCUMENT_MIN_ZOOM = 1
-export const DOCUMENT_MAX_ZOOM = 4
-// The narrowest and the widest field: a picture between them keeps its own shape, any other gets the nearest one.
-const DOCUMENT_MIN_RATIO = 1
-const DOCUMENT_MAX_RATIO = 5
 /** The PDFs' logo box in mm (invoicepdf and engagementpdf logoMaxW, logoMaxH): the cropper and previews draw it. */
 export const DOCUMENT_LOGO_BOX_MM = { width: 75, height: 18 }
-// A newly rendered document logo is at most 640 px high (3200 px wide at 5 : 1, about 900 dpi in the field), and at
-// least the 150 dpi its at most 18 mm need (107 px), so its short side is always above the API's 64 px. Older and
-// untouched PNGs may be bigger (up to LOGO_MAX_SIDE).
+// The narrowest and the widest frame: square (18 × 18 mm) up to the whole box (75 × 18 mm), so every frame prints 18 mm high.
+export const DOCUMENT_MIN_RATIO = 1
+export const DOCUMENT_MAX_RATIO = DOCUMENT_LOGO_BOX_MM.width / DOCUMENT_LOGO_BOX_MM.height
+// A newly rendered document logo is at most 640 px high (2667 px wide at 75 : 18, about 900 dpi), and at least the
+// 150 dpi its 18 mm need (107 px), so its short side is always above the API's 64 px. Older and untouched PNGs may be
+// bigger (up to LOGO_MAX_SIDE).
 const DOCUMENT_MAX_HEIGHT = 640
 const DOCUMENT_MIN_HEIGHT = 108
+// The smallest frame side, as a share of the stage's longest side: small enough for a wordmark in a screenshot.
+const MIN_CROP_SHARE = 0.02
 // How far (per channel, of 255) a margin's pixel may be from the corner's colour and still be trimmed.
 const TRIM_TOLERANCE = 16
 
 type Size = { width: number; height: number }
-/** How the picture sits in the field: `zoom` times the contained size, `x` and `y` the shift in field widths and heights. */
-export type DocumentView = { zoom: number; x: number; y: number }
-export const WHOLE_PICTURE: DocumentView = { zoom: 1, x: 0, y: 0 }
+/**
+ * The part of the picture that is printed, in the picture's own pixels. It may reach past the picture's edges into
+ * the stage (documentStage), which stays transparent: a tall or very wide picture is kept whole that way.
+ */
+export type DocumentCrop = { x: number; y: number; width: number; height: number }
+/** Which edges a handle moves: -1 the left or top one, 1 the right or bottom one, 0 neither. */
+export type CropHandle = { x: -1 | 0 | 1; y: -1 | 0 | 1 }
 
 const clamp = (value: number, low: number, high: number) => Math.min(high, Math.max(low, value))
+const ratioOf = ({ width, height }: Size) => width / height
+const keepRatio = (ratio: number) => clamp(ratio, DOCUMENT_MIN_RATIO, DOCUMENT_MAX_RATIO)
 
-/** The field's width : height for a picture: its own, kept between 1 : 1 and 5 : 1. */
-export const documentRatio = ({ width, height }: Size) =>
-  clamp(width / height, DOCUMENT_MIN_RATIO, DOCUMENT_MAX_RATIO)
+/**
+ * "Fit the whole picture": all of it, in a frame of its own shape kept between 1 : 1 and 75 : 18, centred with
+ * transparent room where its shape is outside that. This is also the stage the frame moves in.
+ */
+export function wholeCrop(natural: Size): DocumentCrop {
+  const ratio = keepRatio(ratioOf(natural))
+  const width = Math.max(natural.width, natural.height * ratio)
+  const height = width / ratio
+  return { x: (natural.width - width) / 2, y: (natural.height - height) / 2, width, height }
+}
+export const documentStage = wholeCrop
 
-/** The field the picture is saved in: just big enough for it at its own resolution, 108 – 640 px high. */
-export function documentCanvas(natural: Size): Size {
-  const ratio = documentRatio(natural)
-  const height = Math.round(
-    clamp(
-      Math.max(natural.height, natural.width / ratio),
-      DOCUMENT_MIN_HEIGHT,
-      DOCUMENT_MAX_HEIGHT,
-    ),
-  )
-  return { width: Math.round(height * ratio), height }
+/** "Fit width": the full 75 × 18 mm box, the largest such part of the picture, centred. */
+export function fitWidthCrop(natural: Size): DocumentCrop {
+  const width = Math.min(natural.width, natural.height * DOCUMENT_MAX_RATIO)
+  const height = width / DOCUMENT_MAX_RATIO
+  return { x: (natural.width - width) / 2, y: (natural.height - height) / 2, width, height }
 }
 
-/** Where the picture sits in a field of `canvas`, in its pixels: uniform scale, and never panned out of reach. */
-export function placeOnCanvas(natural: Size, view: DocumentView, canvas: Size) {
-  const zoom = clamp(view.zoom, DOCUMENT_MIN_ZOOM, DOCUMENT_MAX_ZOOM)
-  const scale = Math.min(canvas.width / natural.width, canvas.height / natural.height) * zoom
-  const width = natural.width * scale
-  const height = natural.height * scale
-  // A picture smaller than the field stays inside it, a bigger one keeps covering it: no empty strip appears by panning.
-  const reachX = Math.abs(canvas.width - width) / 2
-  const reachY = Math.abs(canvas.height - height) / 2
+const minSide = (stage: Size) => Math.max(stage.width, stage.height) * MIN_CROP_SHARE
+
+/** The frame moved by dx, dy picture pixels, never past the stage. */
+export function moveCrop(crop: DocumentCrop, dx: number, dy: number, natural: Size): DocumentCrop {
+  const stage = documentStage(natural)
   return {
-    x: (canvas.width - width) / 2 + clamp(view.x * canvas.width, -reachX, reachX),
-    y: (canvas.height - height) / 2 + clamp(view.y * canvas.height, -reachY, reachY),
+    ...crop,
+    x: clamp(crop.x + dx, stage.x, stage.x + stage.width - crop.width),
+    y: clamp(crop.y + dy, stage.y, stage.y + stage.height - crop.height),
+  }
+}
+
+/**
+ * The frame with the edges `handle` names moved by dx, dy picture pixels, inside the stage and its shape kept between
+ * 1 : 1 and 75 : 18. On a side handle the side follows the pointer and the other dimension gives way around the
+ * middle; on a corner the dimension that went past the shape is cut back at the dragged corner.
+ */
+export function resizeCrop(
+  start: DocumentCrop,
+  handle: CropHandle,
+  dx: number,
+  dy: number,
+  natural: Size,
+): DocumentCrop {
+  const stage = documentStage(natural)
+  const min = minSide(stage)
+  const [stageRight, stageBottom] = [stage.x + stage.width, stage.y + stage.height]
+  let [left, top] = [start.x, start.y]
+  let [right, bottom] = [start.x + start.width, start.y + start.height]
+  if (handle.x < 0) left = clamp(left + dx, stage.x, right - min)
+  if (handle.x > 0) right = clamp(right + dx, left + min, stageRight)
+  if (handle.y < 0) top = clamp(top + dy, stage.y, bottom - min)
+  if (handle.y > 0) bottom = clamp(bottom + dy, top + min, stageBottom)
+  let [width, height] = [right - left, bottom - top]
+  const ratio = keepRatio(width / height)
+  if (ratio === width / height) return { x: left, y: top, width, height }
+  // The stage's own shape is within the range, so a frame of any allowed shape fits in it at some size.
+  if (handle.y === 0) {
+    height = width / ratio
+    if (height > stage.height) {
+      height = stage.height
+      width = height * ratio
+      if (handle.x < 0) left = right - width
+    }
+    top = clamp(start.y + start.height / 2 - height / 2, stage.y, stageBottom - height)
+  } else if (handle.x === 0) {
+    width = height * ratio
+    if (width > stage.width) {
+      width = stage.width
+      height = width / ratio
+      if (handle.y < 0) top = bottom - height
+    }
+    left = clamp(start.x + start.width / 2 - width / 2, stage.x, stageRight - width)
+  } else if (width / height > ratio) {
+    width = height * ratio
+    if (handle.x < 0) left = right - width
+  } else {
+    height = width / ratio
+    if (handle.y < 0) top = bottom - height
+  }
+  return { x: left, y: top, width, height }
+}
+
+/** The frame scaled by `factor` around its middle (its shape kept), within the stage. */
+export function scaleCrop(crop: DocumentCrop, factor: number, natural: Size): DocumentCrop {
+  const stage = documentStage(natural)
+  const ratio = ratioOf(crop)
+  const height = clamp(
+    crop.height * factor,
+    minSide(stage),
+    Math.min(stage.height, stage.width / ratio),
+  )
+  const width = height * ratio
+  const sized = {
+    x: crop.x + (crop.width - width) / 2,
+    y: crop.y + (crop.height - height) / 2,
     width,
     height,
   }
+  return moveCrop(sized, 0, 0, natural)
 }
 
-/** The view with its zoom and shift brought into range (the shift is the placement's, in field widths and heights). */
-export function clampView(natural: Size, view: DocumentView): DocumentView {
-  const field = { width: documentRatio(natural), height: 1 }
-  const placed = placeOnCanvas(natural, view, field)
-  return {
-    zoom: clamp(view.zoom, DOCUMENT_MIN_ZOOM, DOCUMENT_MAX_ZOOM),
-    x: (placed.x + placed.width / 2 - field.width / 2) / field.width,
-    y: (placed.y + placed.height / 2 - field.height / 2) / field.height,
-  }
-}
+const near = (a: number, b: number) => Math.abs(a - b) < 0.5
+/** Whether two frames are the same to half a pixel. */
+export const sameCrop = (a: DocumentCrop, b: DocumentCrop) =>
+  near(a.x, b.x) && near(a.y, b.y) && near(a.width, b.width) && near(a.height, b.height)
 
-/** Whether the picture is already the field's shape (within 1%) and shown whole, so it is sent as picked. */
-export const isWholePicture = (natural: Size, view: DocumentView) =>
-  Math.abs(natural.width / natural.height / documentRatio(natural) - 1) <= 0.01 &&
-  view.zoom <= DOCUMENT_MIN_ZOOM &&
-  view.x === 0 &&
-  view.y === 0
+/** Whether the frame is exactly the picture (so its shape is within range), so it is sent as picked. */
+export const isWholePicture = (natural: Size, crop: DocumentCrop) =>
+  sameCrop(crop, { x: 0, y: 0, ...natural })
 
-/** The dots per inch the picture's own pixels print at, placed as `view` says in the field at its largest printed size. */
-export function documentDpi(natural: Size, view: DocumentView) {
-  const ratio = documentRatio(natural)
-  const at = placeOnCanvas(natural, view, { width: ratio, height: 1 })
-  return (natural.width * 25.4) / (at.width * documentPrintSize(ratio).height)
-}
-
-/** The size in mm a field of this width : height prints at where the text beside it leaves the widest box. */
+/** The size in mm a frame of this width : height prints at where the text beside it leaves the widest box. */
 export function documentPrintSize(ratio: number) {
   const { width, height } = DOCUMENT_LOGO_BOX_MM
   return { width: Math.min(width, height * ratio), height: Math.min(height, width / ratio) }
+}
+
+/** The dots per inch the picture's own pixels print at, in this frame at its largest printed size. */
+export const documentDpi = (crop: DocumentCrop) =>
+  (crop.height * 25.4) / documentPrintSize(ratioOf(crop)).height
+
+/** The field the frame is saved in: its own resolution, 108 – 640 px high. */
+export function documentCanvas(crop: DocumentCrop): Size {
+  const height = Math.round(clamp(crop.height, DOCUMENT_MIN_HEIGHT, DOCUMENT_MAX_HEIGHT))
+  return { width: Math.round(height * ratioOf(crop)), height }
 }
 
 /** Whether the part chosen (in the picture's own pixels) is too small for a workspace mark. */
@@ -221,27 +288,33 @@ export async function cropWorkspaceLogo(source: CanvasImageSource, area: CropAre
 }
 
 /**
- * The document logo: the picture placed in its field exactly as the dialog shows it, as a PNG whose
- * transparency stays. The same view gives the same bytes in one browser. A result over 2 MiB is retried at a smaller
- * field; null when even that does not fit.
+ * The document logo: the frame's part of the picture as a PNG, transparent where the picture is (and in any room the
+ * frame takes past its edges). The same frame gives the same bytes in one browser. A result over 2 MiB is retried at a
+ * smaller field; null when even that does not fit.
  */
 export async function renderDocumentLogo(
   source: CanvasImageSource,
   natural: Size,
-  view: DocumentView,
+  crop: DocumentCrop,
   shares: readonly number[] = [1, 0.75, 0.5],
 ): Promise<Blob | null> {
   const [share, ...smaller] = shares
   if (share === undefined) return null
-  const height = Math.round(documentCanvas(natural).height * share)
+  const height = Math.round(documentCanvas(crop).height * share)
   if (height < DOCUMENT_MIN_HEIGHT) return null
-  const field = { width: Math.round(height * documentRatio(natural)), height }
+  const field = { width: Math.round(height * ratioOf(crop)), height }
   const { canvas, context } = canvasOf(field.width, field.height)
-  const at = placeOnCanvas(natural, view, field)
-  context.drawImage(source, at.x, at.y, at.width, at.height)
+  const scale = field.height / crop.height
+  context.drawImage(
+    source,
+    (0 - crop.x) * scale,
+    (0 - crop.y) * scale,
+    natural.width * scale,
+    natural.height * scale,
+  )
   const blob = await encode(canvas, 'image/png')
   // One size after another, never several at once: each canvas can be large.
-  return blob.size <= LOGO_MAX_BYTES ? blob : renderDocumentLogo(source, natural, view, smaller)
+  return blob.size <= LOGO_MAX_BYTES ? blob : renderDocumentLogo(source, natural, crop, smaller)
 }
 
 const finitePositive = (w: number, h: number) =>

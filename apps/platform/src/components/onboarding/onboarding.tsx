@@ -1052,27 +1052,26 @@ function PreferencesStep({
       <StepHeader heading={heading} title={translate('invoiceDefaults')}>
         {translate('whatANewInvoiceStartsWithEachClientAnd')}
       </StepHeader>
-      <div className="mt-7 grid gap-5">
-        <div className="grid gap-5 sm:grid-cols-2 sm:gap-4">
-          <FormField id="onboarding-language" label={translate('invoiceLanguage')}>
-            <LanguageSelect
-              id="onboarding-language"
-              value={values?.language ?? 'de'}
-              languages={DOC_LANGUAGES}
-              placeholder={translate('chooseALanguage')}
-              onChange={(language) => onChange({ language })}
-            />
-          </FormField>
-          <FormField id="onboarding-currency" label={translate('currency')}>
-            <Combobox
-              id="onboarding-currency"
-              value={values?.currency ?? 'CHF'}
-              options={CURRENCY_OPTIONS}
-              placeholder={translate('chooseACurrency2')}
-              onChange={(currency) => onChange({ currency })}
-            />
-          </FormField>
-        </div>
+      {/* One grid: the number format is as wide as the language above it; the payment terms span both columns. */}
+      <div className="mt-7 grid items-start gap-5 sm:grid-cols-2 sm:gap-x-4">
+        <FormField id="onboarding-language" label={translate('invoiceLanguage')}>
+          <LanguageSelect
+            id="onboarding-language"
+            value={values?.language ?? 'de'}
+            languages={DOC_LANGUAGES}
+            placeholder={translate('chooseALanguage')}
+            onChange={(language) => onChange({ language })}
+          />
+        </FormField>
+        <FormField id="onboarding-currency" label={translate('currency')}>
+          <Combobox
+            id="onboarding-currency"
+            value={values?.currency ?? 'CHF'}
+            options={CURRENCY_OPTIONS}
+            placeholder={translate('chooseACurrency2')}
+            onChange={(currency) => onChange({ currency })}
+          />
+        </FormField>
         <FormField
           id="onboarding-number-format"
           label={translate('numberFormat')}
@@ -1081,7 +1080,6 @@ function PreferencesStep({
             !formatError &&
             translate('yourNextInvoiceNumber', { number: exampleNumber(numberFormat, today(), 1) })
           }
-          className="max-w-56"
         >
           <NumberFormatField
             id="onboarding-number-format"
@@ -1091,7 +1089,7 @@ function PreferencesStep({
             onChange={(number_format) => onChange({ number_format })}
           />
         </FormField>
-        <fieldset className="grid gap-1.5">
+        <fieldset className="grid gap-1.5 sm:col-span-2">
           <legend className="mb-1.5 flex items-center gap-1.5 text-[13px] font-medium">
             {translate('paymentTerms')}
             <HelpTip label={translate('paymentTerms')}>{translate('paymentTermsHelp')}</HelpTip>
