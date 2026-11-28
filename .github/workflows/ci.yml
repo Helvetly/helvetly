@@ -157,7 +157,7 @@ jobs:
           retention-days: 7
 
   go:
-    name: Go tests (
+    name: Go tests (${{ matrix.shard }})
     needs: [changes, quick]
     if: ${{ !github.event.pull_request.draft && needs.changes.outputs.backend == 'true' }}
     runs-on: ubuntu-latest
@@ -246,7 +246,7 @@ jobs:
           retention-days: 7
 
   vitest:
-    name: Unit and Storybook tests (
+    name: Unit and Storybook tests (${{ matrix.shard }})
     needs: changes
     if: ${{ !github.event.pull_request.draft && needs.changes.outputs.frontend == 'true' }}
     runs-on: ubuntu-latest
@@ -361,7 +361,7 @@ jobs:
           retention-days: 1
 
   visual:
-    name: Visual regression (
+    name: Visual regression (${{ matrix.shard }})
     needs: [changes, storybook]
     if: ${{ !github.event.pull_request.draft && needs.changes.outputs.visual == 'true' }}
     runs-on: ubuntu-latest
@@ -394,7 +394,7 @@ jobs:
           retention-days: 7
 
   e2e:
-    name: E2E (
+    name: E2E (${{ matrix.shard }})
     needs: changes
     if: ${{ !github.event.pull_request.draft && needs.changes.outputs.e2e == 'true' }}
     runs-on: ubuntu-latest

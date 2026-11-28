@@ -310,6 +310,9 @@ test('metadata edits keep full CI running and use the same required check', () =
 
   for (const job of jobs) {
     const id = job.slice(0, job.indexOf(':'))
+    if (['go', 'vitest', 'visual', 'e2e'].includes(id)) {
+      assert.match(job, /^    name: .+ \(\$\{\{ matrix\.shard \}\}\)$/m)
+    }
     if (id === 'changes') {
       assert.ok(job.includes(`if: \${{ ${verify} }}`))
     } else if (id !== 'required') {
