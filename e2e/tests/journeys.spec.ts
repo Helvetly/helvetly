@@ -58,8 +58,19 @@ test('email sign-in validates input, rejects a wrong code, accepts once and logs
   // the dashboard offers importing instead.
   await page.getByRole('button', { name: 'Skip', exact: true }).click()
   await expect(page.getByRole('heading', { name: 'Bring your data' })).toHaveCount(0)
+  await expect(page.getByRole('heading', { name: 'One last step' })).toBeVisible()
+  const dashboard = page.getByRole('button', { name: 'Go to the dashboard' })
+  await expect(dashboard).toBeDisabled()
+  const pending = object(await (await page.request.get('/api/v1/session')).json())
+  expect(pending.onboarded).toBe(false)
+  const missingConsent = await page.request.post('/api/v1/session/onboarded', {
+    headers: { 'X-CSRF-Token': text(pending.csrf_token) },
+  })
+  expect(missingConsent.status()).toBe(422)
+  expect(object(object(await missingConsent.json()).error).code).toBe('onboarding_terms_required')
+  await page.getByRole('checkbox', { name: /I accept the Terms of Service/ }).check()
   await expect(page.getByRole('heading', { name: 'You’re all set, Journey Owner' })).toBeVisible()
-  await page.getByRole('button', { name: 'Go to the dashboard' }).click()
+  await dashboard.click()
   await expect(page).toHaveURL(/\/clients/)
   const saved = object(await (await page.request.get('/api/v1/session')).json())
   expect(object(saved.user).name).toBe('Journey Owner')
@@ -430,7 +441,7 @@ test('workspace switches isolate records and refresh the browser session', async
   await expect(created).toBeOK()
   api.csrf = text(object(await created.json()).csrf_token)
   await api.settings()
-  await expect(await api.write('/session/onboarded')).toBeOK()
+  await api.finishOnboarding()
   expect((await api.request.get(`/api/v1/clients/${text(client.id)}`)).status()).toBe(404)
   await openPage(page, '/clients', 'Clients')
   await expect(page.getByText(text(client.name), { exact: true })).toHaveCount(0)
@@ -452,7 +463,7 @@ test('the sidebar switcher shows only the chosen workspace, without a reload', a
   await expect(created).toBeOK()
   api.csrf = text(object(await created.json()).csrf_token)
   await api.settings()
-  await expect(await api.write('/session/onboarded')).toBeOK()
+  await api.finishOnboarding()
   const back = await api.write('/session/workspace', { workspace_id: text(first.id) })
   await expect(back).toBeOK()
 

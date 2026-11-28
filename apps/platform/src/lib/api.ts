@@ -48,8 +48,9 @@ export type Session = {
   role: string
   /** What the person may use (`read:clients`, `*:*`); missing until the API sends it: everything. */
   scopes?: string[]
-  /** Finished or skipped the welcome (components/onboarding); false shows it. */
+  /** Finished the welcome (components/onboarding); false shows it. */
   onboarded: boolean
+  onboarding_terms_version?: string
   csrf_token: string
   /** Keyed hashes of the user's and workspace's ids for Google Analytics (optional only for older test fixtures). */
   analytics?: { user_id: string; workspace_id: string }
@@ -141,7 +142,8 @@ export const api = {
 
   session: () => request<Session>('/session'),
   signOut: () => request<void>('/session', { method: 'DELETE' }),
-  finishOnboarding: () => request<void>('/session/onboarded', { method: 'POST' }),
+  finishOnboarding: (accepted_terms_version: string) =>
+    request<void>('/session/onboarded', post({ accepted_terms_version })),
   passkeys: () => request<{ data: Passkey[] }>('/account/passkeys'),
   startPasskey: () => request<Challenge<CreationOptionsJSON>>('/account/passkeys/start', post({})),
   finishPasskey: (body: { challenge_id: string; name: string; response: unknown }) =>

@@ -427,10 +427,11 @@ function Editor({
                   </div>
 
                   <ProseField
-                    aria-label={translate('introduction')}
+                    label={translate('introduction')}
+                    defaultText={settings.intro}
                     aria-invalid={errors.intro ? true : undefined}
                     value={values.intro}
-                    onChange={(event) => set('intro', event.target.value)}
+                    onChange={(value) => set('intro', value)}
                     placeholder={translate('printedAboveTheLinesEGThankYouFor')}
                     wrapperClassName="mt-10"
                     className={proseInput}
@@ -521,10 +522,11 @@ function Editor({
 
                   <PaperFooter>
                     <ProseField
-                      aria-label={translate('footer')}
+                      label={translate('footer')}
+                      defaultText={settings.footer}
                       aria-invalid={errors.footer ? true : undefined}
                       value={values.footer}
-                      onChange={(event) => set('footer', event.target.value)}
+                      onChange={(value) => set('footer', value)}
                       placeholder={translate('printedAtTheBottomEGTermsOrWhat')}
                       className={cn(proseInput, 'text-body-sm text-muted-foreground')}
                     />

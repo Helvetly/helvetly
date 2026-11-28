@@ -438,7 +438,14 @@ export const Invoices: Story = {
     nextjs: { navigation: { pathname: '/settings/invoices' } },
     msw: {
       handlers: [
-        http.get('/api/v1/invoice-settings', () => HttpResponse.json({ data: sampleSettings() })),
+        http.get('/api/v1/invoice-settings', () =>
+          HttpResponse.json({
+            data: sampleSettings({
+              intro: 'We invoice the following services:',
+              footer: 'Payment within 30 days.',
+            }),
+          }),
+        ),
         ...screenHandlers,
       ],
     },
@@ -448,6 +455,13 @@ export const Invoices: Story = {
     const canvas = within(canvasElement)
     await canvas.findByRole('region', { name: 'Numbering' })
     await tabMarked(canvasElement, 'Invoices')
+    const header = canvas.getByRole('region', { name: 'Header' })
+    const footer = canvas.getByRole('region', { name: 'Footer' })
+    await expect(header.nextElementSibling).toBe(footer)
+    await expect(within(header).getByRole('textbox', { name: 'Intro text' })).toHaveValue(
+      'We invoice the following services:',
+    )
+    await expect(within(header).getByText('34 / 800')).toBeInTheDocument()
     await sectionsAreBands(canvasElement)
     await headerRuled(canvasElement)
     await expect(canvas.queryByRole('region', { name: 'Company' })).toBeNull()
