@@ -350,7 +350,7 @@ describe('invoicing', () => {
         expect(await screen.findByRole('button', { name: label })).toBeEnabled()
         await userEvent.click(await screen.findByRole('button', { name: fr('periodActions') }))
         expect(await screen.findByRole('menu')).toBeVisible()
-        expect(screen.queryByRole('menuitem', { name: label, exact: true })).toBeNull()
+        expect(screen.queryByRole('menuitem', { name: label })).toBeNull()
       } finally {
         translation.mockRestore()
       }
