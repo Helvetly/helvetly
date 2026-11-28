@@ -24,6 +24,9 @@ const (
 	csrfHeader    = "X-CSRF-Token"
 )
 
+// Revision dates of apps/web/content/legal/{terms,privacy-policy}.md.
+const onboardingTermsVersion = "terms:2026-11-18,privacy:2026-11-18"
+
 type newSession struct {
 	createdAccount bool
 	token, csrf    string
@@ -144,8 +147,9 @@ func (s *Service) getSession(w http.ResponseWriter, r *http.Request, sess store.
 		"role":   sess.Role,
 		"scopes": scopes,
 		// false shows the welcome: only to the owner of a workspace that isn't set up yet.
-		"onboarded":  sess.Workspace.Onboarded || sess.Role != "owner",
-		"csrf_token": sess.CSRFToken,
+		"onboarded":                sess.Workspace.Onboarded || sess.Role != "owner",
+		"onboarding_terms_version": onboardingTermsVersion,
+		"csrf_token":               sess.CSRFToken,
 		// Pseudonyms for the platform's Google Analytics: Google never gets our ids, and they cannot be reversed.
 		"analytics": map[string]string{"user_id": s.analyticsID("user", u.ID), "workspace_id": s.analyticsID("workspace", sess.Workspace.ID)},
 	})
@@ -158,8 +162,7 @@ func (s *Service) analyticsID(kind, id string) string {
 	return hex.EncodeToString(mac.Sum(nil)[:12])
 }
 
-// finishOnboarding: the workspace's welcome was finished (its company step cannot be skipped: the stored company
-// details must be complete); it is not shown again.
+// finishOnboarding records the owner or admin's acceptance after checking the stored company details.
 func (s *Service) finishOnboarding(w http.ResponseWriter, r *http.Request, sess store.Session) {
 	if sess.Role != "owner" && sess.Role != "admin" {
 		s.WriteError(w, r, &apiError{status: http.StatusForbidden, code: "forbidden", message: "Only an owner or admin can set up the workspace."})
@@ -169,12 +172,26 @@ func (s *Service) finishOnboarding(w http.ResponseWriter, r *http.Request, sess 
 		w.WriteHeader(http.StatusNoContent)
 		return
 	}
+	var input struct {
+		AcceptedTermsVersion string `json:"accepted_terms_version"`
+	}
+	if r.ContentLength != 0 && !s.Decode(w, r, &input) {
+		return
+	}
+	if input.AcceptedTermsVersion == "" {
+		s.WriteError(w, r, Error(http.StatusUnprocessableEntity, "onboarding_terms_required", "Accept the Terms of Service and Privacy Policy to finish setup.", nil))
+		return
+	}
+	if input.AcceptedTermsVersion != onboardingTermsVersion {
+		s.WriteError(w, r, Error(http.StatusUnprocessableEntity, "onboarding_terms_changed", "The legal documents have changed. Reload the page and accept the current versions.", nil))
+		return
+	}
 	if s.CompleteOnboarding == nil {
 		s.WriteError(w, r, Error(http.StatusServiceUnavailable, "onboarding_unavailable", "The workspace cannot be set up right now. Try again later.", nil))
 		return
 	}
 	err := s.CompleteOnboarding(r.Context(), sess.Workspace.ID, func(q store.Q) error {
-		return q.SetWorkspaceOnboarded(r.Context(), sess.Workspace.ID, s.now())
+		return q.SetWorkspaceOnboarded(r.Context(), sess.Workspace.ID, sess.User.ID, onboardingTermsVersion, s.now())
 	})
 	if err != nil {
 		s.WriteError(w, r, err)

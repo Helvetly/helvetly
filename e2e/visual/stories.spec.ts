@@ -4,6 +4,8 @@ import { open, shard, sizes, type App } from './storybook'
 
 // Whole screens: desktop and phone, light and dark. Design-system stories: the story root, light and dark.
 const screens: [App, string, section?: string][] = [
+  ['platform', 'onboarding--terms-required'],
+  ['platform', 'onboarding--all-steps'],
   ['platform', 'pages-dashboard--with-data'],
   ['platform', 'pages-invoices--list'],
   ['platform', 'pages-invoices--detail'],

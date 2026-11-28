@@ -57,6 +57,15 @@ export class FinancialAPI {
     ).toBeOK()
   }
 
+  async finishOnboarding() {
+    const session = await this.request.get('/api/v1/session')
+    await expect(session).toBeOK()
+    const version = text(object(await session.json()).onboarding_terms_version)
+    await expect(
+      await this.write('/session/onboarded', { accepted_terms_version: version }),
+    ).toBeOK()
+  }
+
   async consent() {
     const response = await this.request.get('/api/v1/heidi/consent?lang=en')
     await expect(response).toBeOK()
@@ -150,7 +159,7 @@ export async function signIn(request: APIRequestContext, email: string) {
   const session = object(await (await request.get('/api/v1/session')).json())
   if (session.onboarded === false && (session.role === 'owner' || session.role === 'admin')) {
     await api.settings() // the server refuses to finish the welcome without the company details
-    await expect(await api.write('/session/onboarded')).toBeOK()
+    await api.finishOnboarding()
   }
   return api
 }
