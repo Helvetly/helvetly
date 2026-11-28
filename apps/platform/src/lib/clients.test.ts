@@ -88,15 +88,16 @@ test('round-trips through the URL', () => {
   expect(parseListParams(listParamsToQuery(params))).toEqual(params)
 })
 
+const clientSearchKey = (search: string) => clientKeys.list({ ...DEFAULT_PARAMS, search })
+
 test('searches from two characters, or at once for a number', () => {
   expect(effectiveSearch('k')).toBe('')
   expect(effectiveSearch(' ke ')).toBe('ke')
   expect(effectiveSearch('7')).toBe('7')
   expect(effectiveSearch('#12')).toBe('#12')
-  const key = (search: string) => clientKeys.list({ ...DEFAULT_PARAMS, search })
-  expect(key('k')).toEqual(key(''))
-  expect(key(' ke ')).toEqual(key('ke'))
-  expect(key('7')).not.toEqual(key(''))
+  expect(clientSearchKey('k')).toEqual(clientSearchKey(''))
+  expect(clientSearchKey(' ke ')).toEqual(clientSearchKey('ke'))
+  expect(clientSearchKey('7')).not.toEqual(clientSearchKey(''))
   expect(apiQuery({ ...DEFAULT_PARAMS, search: 'k' }).get('search')).toBeNull()
   expect(apiQuery({ ...DEFAULT_PARAMS, page: 2 }).toString()).toBe(
     'page=2&page_size=50&sort=-created_at',

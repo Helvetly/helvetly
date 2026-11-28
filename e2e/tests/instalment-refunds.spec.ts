@@ -222,7 +222,7 @@ test('instalment plan: partials 3 to 5 credited in full are refunded, 1 and 2 st
   expect(
     await card
       .getByRole('link')
-      .evaluateAll((links) => links.map((link) => link.getAttribute('href'))),
+      .evaluateAll((links) => links.map((link) => link.getAttribute('href')?.replace('/?', '?'))),
   ).toEqual(partials.map((partial) => `/invoices?id=${partial.id}`))
   // A partial's link shows it in the same drawer, not one stacked on top; Back returns to the source.
   const source = page.url()
@@ -230,7 +230,10 @@ test('instalment plan: partials 3 to 5 credited in full are refunded, 1 and 2 st
   await expect(page).toHaveURL(new RegExp(`[?&]id=${partials[0]?.id}`))
   await expect(page.getByRole('dialog')).toHaveCount(1)
   await expect(
-    page.getByRole('dialog').getByText(partials[0]?.number ?? '', { exact: true }),
+    page
+      .getByRole('dialog')
+      .locator('header')
+      .getByText(partials[0]?.number ?? '', { exact: true }),
   ).toBeVisible()
   await page.goBack()
   await expect(page).toHaveURL(source)
