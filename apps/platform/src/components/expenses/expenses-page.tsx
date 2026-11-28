@@ -137,7 +137,7 @@ export function ExpensesPage() {
   const [search, setSearch] = useState(params.search)
   const [selected, setSelected] = useState<ReadonlySet<string>>(new Set())
   const [form, setForm] = useState<{ expense?: Expense } | null>(null)
-  const [deleting, setDeleting] = useState<Expense[] | null>(null)
+  const [deleting, setDeleting] = useState<{ ids: string[]; expense?: Expense } | null>(null)
   const [voiding, setVoiding] = useState<Expense | null>(null)
 
   const list = useExpenseList(params)
@@ -202,7 +202,7 @@ export function ExpensesPage() {
 
   const command = (name: ExpenseCommand, expense: Expense) => {
     if (name === 'edit') setForm({ expense })
-    if (name === 'delete') setDeleting([expense])
+    if (name === 'delete') setDeleting({ ids: [expense.id], expense })
     if (name === 'void') setVoiding(expense)
     if (name === 'mark_paid' || name === 'mark_unpaid' || name === 'mark_reimbursed')
       runBulk(name, [expense.id])
@@ -247,24 +247,20 @@ export function ExpensesPage() {
     )
 
   const confirmDelete = (approved: boolean) => {
-    const targets = deleting ?? []
+    const targets = deleting
     setDeleting(null)
-    if (!approved) return
-    if (targets.length === 1 && targets[0]) {
-      const target = targets[0]
+    if (!approved || !targets) return
+    if (targets.expense) {
+      const target = targets.expense
       remove.mutate(target.id, {
         onSuccess: () => {
           toast.success(translate('draftDeleted', { number: target.number }))
-          setSelected(new Set())
+          setSelected((current) => new Set([...current].filter((id) => id !== target.id)))
           if (target.id === openId) openExpense(null)
         },
         onError: toastError,
       })
-    } else
-      runBulk(
-        'delete',
-        targets.map((expense) => expense.id),
-      )
+    } else runBulk('delete', targets.ids)
   }
 
   // Receipts go through the AI import: read into drafts that are reviewed in its drawer, then land in "To review".
@@ -325,7 +321,7 @@ export function ExpensesPage() {
       {
         label: translate('deleteDrafts'),
         icon: <Trash2 />,
-        onClick: () => setDeleting(selectedRows),
+        onClick: () => setDeleting({ ids: [...selected] }),
         destructive: true,
         write: true,
       },
@@ -608,18 +604,18 @@ export function ExpensesPage() {
           }}
         />
       )}
-      {deleting && deleting.length > 0 && (
+      {deleting && (
         <ConfirmDialog
           title={
-            deleting.length === 1
-              ? translate('deleteDraft3', { value1: deleting[0]?.number })
-              : translate('deleteExpenses', { length: deleting.length })
+            deleting.expense
+              ? translate('deleteDraft3', { value1: deleting.expense.number })
+              : translate('deleteExpenses', { length: deleting.ids.length })
           }
           body={translate('onlyDraftsAreDeletedBookedExpensesAreKeptAnd')}
           confirmLabel={
-            deleting.length === 1
+            deleting.ids.length === 1
               ? translate('deleteDraft2')
-              : translate('delete6', { length: deleting.length })
+              : translate('delete6', { length: deleting.ids.length })
           }
           tone="destructive"
           onDecide={confirmDelete}

@@ -167,3 +167,50 @@ test('after a rejection the receipt is read again, the chosen values applied and
     await maria.context.close()
   }
 })
+
+test('bulk delete keeps booked expenses and deletes selected drafts on every page', async ({
+  api,
+  page,
+}) => {
+  const categories = object(await (await api.request.get('/api/v1/expense-categories')).json()).data
+  if (!Array.isArray(categories) || !categories.length)
+    throw new Error('Expected seeded categories')
+  const booked = await api.save('/expenses', {
+    supplier_name: 'Booked supplier',
+    supplier_country: 'CH',
+    document_date: today(),
+    category_id: text(object(categories[0]).id),
+    receipt_missing_reason: 'Substitute voucher retained',
+    description: 'Consulting',
+    lines: [{ amount: '108.10', vat_rate: '8.1' }],
+    input_tax: 'full',
+  })
+  await api.save(`/expenses/${text(booked.id)}/book`)
+  const drafts = await Promise.all(
+    Array.from({ length: 25 }, (_, index) =>
+      api.save('/expenses', { supplier_name: `Draft supplier ${index + 1}` }),
+    ),
+  )
+  drafts.sort((a, b) => Number(a.number) - Number(b.number))
+  const first = drafts[0]!
+  const last = drafts.at(-1)!
+  await page.addInitScript(() => localStorage.setItem('helvetly.table.expenses.pageSize', '25'))
+  await page.goto('/expenses?sort=number')
+  const select = (expense: Record<string, unknown>) =>
+    page.getByRole('checkbox', { name: `Select expense #${expense.number}`, exact: true }).check()
+  await select(booked)
+  await select(first)
+  await page.getByRole('button', { name: 'Next page' }).click()
+  await select(last)
+  await page.getByRole('button', { name: 'Delete drafts' }).click()
+  await page
+    .getByRole('dialog', { name: 'Delete 3 expenses?' })
+    .getByRole('button', { name: 'Delete 3', exact: true })
+    .click()
+  const status = async (expense: Record<string, unknown>) =>
+    (await api.request.get(`/api/v1/expenses/${text(expense.id)}`)).status()
+  await expect.poll(() => status(first)).toBe(404)
+  expect(await status(last)).toBe(404)
+  expect((await api.read(`/expenses/${text(booked.id)}`)).status).toBe('booked')
+  expect(await status(drafts[1]!)).toBe(200)
+})
