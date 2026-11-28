@@ -1,4 +1,8 @@
 name: CI
+run-name: >-
+  ${{ github.event_name == 'pull_request' && format('CI {0} for PR #{1}: {2}',
+      (github.event.action == 'edited' && github.event.changes.base == null && (github.event.changes.title != null || github.event.changes.body != null)) && 'metadata' || 'full',
+      github.event.pull_request.number, github.event.pull_request.title) || '' }}
 
 on:
   pull_request:
@@ -29,9 +33,8 @@ env:
   GIT_CONFIG_VALUE_0: main
 
 jobs:
-  # GitHub publishes skipped jobs as checks too. Keep metadata edits out of every protected check name.
   changes:
-    name: Select checks${{ github.event.action == 'edited' && github.event.changes.base == null && (github.event.changes.title != null || github.event.changes.body != null) && ' (metadata only)' || '' }}
+    name: Select checks
     if: ${{ github.event.action != 'edited' || github.event.changes.base != null || (github.event.changes.title == null && github.event.changes.body == null) }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -58,7 +61,7 @@ jobs:
           GITHUB_TOKEN: ${{ github.token }}
 
   quick:
-    name: Quick checks${{ needs.changes.result == 'skipped' && ' (metadata only)' || '' }}
+    name: Quick checks
     needs: changes
     runs-on: ubuntu-latest
     timeout-minutes: 20
@@ -110,7 +113,7 @@ jobs:
 
   static:
     # Preserve the existing check name for repositories that already require it.
-    name: Format, lint, typecheck, build${{ needs.changes.result == 'skipped' && ' (metadata only)' || '' }}
+    name: Format, lint, typecheck, build
     needs: [changes, quick]
     if: ${{ !github.event.pull_request.draft && needs.changes.outputs.build == 'true' }}
     runs-on: ubuntu-latest
@@ -154,7 +157,7 @@ jobs:
           retention-days: 7
 
   go:
-    name: Go tests (${{ matrix.shard }})${{ needs.changes.result == 'skipped' && ' (metadata only)' || '' }}
+    name: Go tests (
     needs: [changes, quick]
     if: ${{ !github.event.pull_request.draft && needs.changes.outputs.backend == 'true' }}
     runs-on: ubuntu-latest
@@ -196,7 +199,7 @@ jobs:
           go list ./... | awk -v s="$shard" -v n="$shards" 'NR % n == s % n' | xargs go test -race
 
   einvoice:
-    name: XSD and KoSIT validation${{ needs.changes.result == 'skipped' && ' (metadata only)' || '' }}
+    name: XSD and KoSIT validation
     needs: [changes, quick]
     if: ${{ !github.event.pull_request.draft && needs.changes.outputs.backend == 'true' }}
     runs-on: ubuntu-latest
@@ -243,7 +246,7 @@ jobs:
           retention-days: 7
 
   vitest:
-    name: Unit and Storybook tests (${{ matrix.shard }})${{ needs.changes.result == 'skipped' && ' (metadata only)' || '' }}
+    name: Unit and Storybook tests (
     needs: changes
     if: ${{ !github.event.pull_request.draft && needs.changes.outputs.frontend == 'true' }}
     runs-on: ubuntu-latest
@@ -286,7 +289,7 @@ jobs:
           retention-days: 1
 
   coverage:
-    name: Coverage report${{ needs.changes.result == 'skipped' && ' (metadata only)' || '' }}
+    name: Coverage report
     needs: [changes, vitest]
     if: ${{ !github.event.pull_request.draft && needs.changes.outputs.frontend == 'true' && needs.changes.outputs.unitFiles == '[]' }}
     runs-on: ubuntu-latest
@@ -316,7 +319,7 @@ jobs:
           retention-days: 7
 
   storybook:
-    name: Build Storybooks${{ needs.changes.result == 'skipped' && ' (metadata only)' || '' }}
+    name: Build Storybooks
     needs: changes
     if: ${{ !github.event.pull_request.draft && needs.changes.outputs.visual == 'true' }}
     runs-on: ubuntu-latest
@@ -358,7 +361,7 @@ jobs:
           retention-days: 1
 
   visual:
-    name: Visual regression (${{ matrix.shard }})${{ needs.changes.result == 'skipped' && ' (metadata only)' || '' }}
+    name: Visual regression (
     needs: [changes, storybook]
     if: ${{ !github.event.pull_request.draft && needs.changes.outputs.visual == 'true' }}
     runs-on: ubuntu-latest
@@ -391,7 +394,7 @@ jobs:
           retention-days: 7
 
   e2e:
-    name: E2E (${{ matrix.shard }})${{ needs.changes.result == 'skipped' && ' (metadata only)' || '' }}
+    name: E2E (
     needs: changes
     if: ${{ !github.event.pull_request.draft && needs.changes.outputs.e2e == 'true' }}
     runs-on: ubuntu-latest
@@ -423,14 +426,59 @@ jobs:
           retention-days: 7
 
   required:
-    name: CI required${{ github.event.action == 'edited' && github.event.changes.base == null && (github.event.changes.title != null || github.event.changes.body != null) && ' (metadata only)' || '' }}
+    name: CI required
     needs: [changes, quick, static, go, einvoice, vitest, coverage, storybook, visual, e2e]
-    if: ${{ always() && (github.event.action != 'edited' || github.event.changes.base != null || (github.event.changes.title == null && github.event.changes.body == null)) }}
+    if: ${{ always() }}
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: ${{ needs.changes.result == 'skipped' && 62 || 5 }}
+    permissions:
+      actions: read
+      checks: read
+      contents: read
     steps:
-      - *checkout
+      - name: Mirror full CI result
+        if: needs.changes.result == 'skipped'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: |
+          for ((attempt = 0; attempt < 120; attempt++)); do
+            # Select again after each wait so a newer full run for this SHA takes precedence.
+            full=$(gh api --method GET --paginate --slurp \
+              "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs" \
+              -f head_sha="$HEAD_SHA" -f event=pull_request -F per_page=100 |
+              jq -r --arg prefix "CI full for PR #$PR_NUMBER:" '
+                [.[].workflow_runs[] | select(.display_title | startswith($prefix))]
+                | max_by(.run_number) | select(. != null)
+                | [.status, (.conclusion // "-"), .html_url] | @tsv')
+            if [[ -z "$full" ]]; then
+              echo "::error::No full CI for $HEAD_SHA. Push a commit or re-run full CI."
+              exit 1
+            fi
+            IFS=$'\t' read -r status conclusion url <<< "$full"
+            if [[ "$status" == completed ]]; then
+              if [[ "$conclusion" == success ]]; then
+                echo "Full CI for $HEAD_SHA passed: $url"
+                exit 0
+              fi
+              echo "::error::Full CI for $HEAD_SHA was $conclusion: $url"
+              exit 1
+            fi
+            if (( attempt == 0 )); then
+              echo "Waiting for full CI for $HEAD_SHA: $url"
+            fi
+            sleep 30
+          done
+          echo "::error::Timed out waiting for full CI for $HEAD_SHA: $url"
+          exit 1
+      - if: needs.changes.result != 'skipped'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - name: Require every selected check to succeed
+        if: needs.changes.result != 'skipped'
         env:
           CI_NEEDS: ${{ toJSON(needs) }}
           CI_DRAFT: ${{ github.event.pull_request.draft == true }}
