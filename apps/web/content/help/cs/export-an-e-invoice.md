@@ -10,7 +10,7 @@ Někteří klienti a úřady potřebují faktury jako strukturované XML. Zde je
 
 Export XML e-faktur je součástí **Business**. Helvetly vytváří soubory; nedoručuje je přes Peppol, KSeF ani rumunskou síť.
 
-1. Nejprve vyplňte **Settings → Documents → E-invoices** (registrační číslo, schéma adresy e-faktury a elektronickou adresu).
+1. V části **Settings → Company** zadejte registrační číslo firmy. V části **Settings → Documents → E-invoices** vyplňte schéma adresy a elektronickou adresu pro fakturaci.
 2. Otevřete vystavenou fakturu a nabídku **…**.
 3. V **E-invoice XML** vyberte **XRechnung (UBL)**, **XRechnung (CII)**, **Peppol BIS 3.0** nebo **ZUGFeRD / Factur-X (PDF)**: vystavené PDF jako PDF/A-3 s vloženým XML EN 16931, jeden soubor pro lidi i software. Pro rumunského klienta uvidíte také **e-Factura (CIUS-RO)** a u polské firmy **KSeF FA(3)**.
 4. Stažený soubor sami nahrajte do přijímacího portálu, například SPV pro e-Factura nebo Aplikacja Podatnika pro KSeF.
