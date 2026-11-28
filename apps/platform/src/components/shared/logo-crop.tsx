@@ -21,10 +21,8 @@ import { errorMessage } from '@/lib/api'
 import { translate } from '@/lib/i18n'
 import { LOGO_MAX_BYTES, logoProblem } from '@/lib/invoices'
 import {
-  coverCrop,
+  belowPrintFloor,
   cropWorkspaceLogo,
-  DOCUMENT_MIN_DPI,
-  documentDpi,
   documentZoom,
   documentZoomRange,
   imageSize,
@@ -36,6 +34,7 @@ import {
   sizeProblem,
   sameCrop,
   sniffFormat,
+  startCrop,
   svgSize,
   wholeCrop,
   workspaceCropTooSmall,
@@ -231,7 +230,7 @@ export function LogoCropDialog({
     natural: { width: number; height: number }
     crop: DocumentCrop
   } | null>(null)
-  const crop = natural && (framed?.natural === natural ? framed.crop : coverCrop(natural))
+  const crop = natural && (framed?.natural === natural ? framed.crop : startCrop(natural))
   const [problem, setProblem] = useState('')
   // The resolution refusal is about the current placement, so moving or zooming clears it; the next save checks again.
   const [lowResolution, setLowResolution] = useState('')
@@ -264,7 +263,7 @@ export function LogoCropDialog({
     try {
       // New uploads keep the printing floor whatever their format, so an untouched PNG does not bypass it either.
       // An SVG is already a fixed raster by now (2048 px on its long side), so it is held to the same floor.
-      if (isDocument && documentDpi(crop) < DOCUMENT_MIN_DPI) {
+      if (isDocument && belowPrintFloor(crop)) {
         setLowResolution(translate('logoRasterResolutionTooLow'))
         return
       }
@@ -295,7 +294,7 @@ export function LogoCropDialog({
         const logo =
           !isDocument && area
             ? await cropWorkspaceLogo(bitmap, area.pixels)
-            : await renderDocumentLogo(bitmap, decoded, sameSize ? crop : coverCrop(decoded))
+            : await renderDocumentLogo(bitmap, decoded, sameSize ? crop : startCrop(decoded))
         if (logo) onSave(logo)
         else setProblem(translate('theLogoCanBeAtMost2MB'))
       } finally {

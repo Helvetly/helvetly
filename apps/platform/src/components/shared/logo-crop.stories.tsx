@@ -190,6 +190,12 @@ const pictureBox = (body: HTMLElement) => {
   return placed.getBoundingClientRect()
 }
 
+/** The width : height the dialog draws the picture at: its size as the dialog knows it. */
+const pictureShape = (body: HTMLElement) => {
+  const box = pictureBox(body)
+  return box.width / box.height
+}
+
 /**
  * A portrait photo starts filling the 4.88 : 1 frame (a strip from its middle); the keys zoom and move it, and "Fit the
  * whole picture" shows all of it at the frame's left.
@@ -417,8 +423,10 @@ export const Tiny: Story = { loaders: [pictureLoader(64, 64, false)], render: re
 
 const keepsTheDiscRound: Story['play'] = async ({ canvasElement }) => {
   const body = within(canvasElement.ownerDocument.body)
-  const stage = await frame(canvasElement.ownerDocument.body)
-  await waitFor(() => expect(stage.querySelector('img')?.naturalWidth).toBe(400))
+  const doc = canvasElement.ownerDocument.body
+  await frame(doc)
+  // The dialog takes the turned size from the picture's load: until then a fit is of the header's unturned size.
+  await waitFor(() => expect(pictureShape(doc)).toBeCloseTo(400 / 600, 2))
   await userEvent.click(body.getByRole('button', { name: /whole picture/i }))
   saved.mockClear()
   await userEvent.click(await body.findByRole('button', { name: 'Use this logo' }))
@@ -450,9 +458,10 @@ const exactTurned =
   (corner: readonly [number, number]): Story['play'] =>
   async ({ canvasElement }) => {
     const body = within(canvasElement.ownerDocument.body)
-    const stage = await frame(canvasElement.ownerDocument.body)
-    // Saving before the picture decodes would use the header's unturned size, not the shape the browser shows.
-    await waitFor(() => expect(stage.querySelector('img')?.naturalWidth).toBe(1000))
+    const doc = canvasElement.ownerDocument.body
+    await frame(doc)
+    // Fitting before the dialog has the turned size from the picture's load would fit the header's unturned size.
+    await waitFor(() => expect(pictureShape(doc)).toBeCloseTo(1000 / 400, 2))
     await userEvent.click(body.getByRole('button', { name: /whole picture/i }))
     saved.mockClear()
     await userEvent.click(await body.findByRole('button', { name: 'Use this logo' }))

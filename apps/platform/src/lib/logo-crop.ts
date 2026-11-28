@@ -131,11 +131,24 @@ export function coverCrop(natural: Size): DocumentCrop {
 export const documentZoom = (natural: Size, crop: DocumentCrop) =>
   wholeCrop(natural).width / crop.width
 
-/** The zooms the slider spans: from the whole picture to the 150 dpi floor (at least the filled frame), at most 10. */
+/**
+ * The zooms the slider spans: from the whole picture to the 150 dpi floor, at most 10 (just the whole picture when
+ * even that is below the floor: it is refused on saving).
+ */
 export function documentZoomRange(natural: Size) {
-  const fill = documentZoom(natural, coverCrop(natural))
   const floor = wholeCrop(natural).height / MIN_PRINT_HEIGHT
-  return { min: 1, max: Math.max(fill, Math.min(floor, MAX_ZOOM)) }
+  return { min: 1, max: Math.max(1, Math.min(floor, MAX_ZOOM)) }
+}
+
+/**
+ * The frame a pick starts with: filled by the picture (coverCrop), unless that is below the 150 dpi floor; then as far
+ * in as the floor allows, so a small picture can be saved as it opens.
+ */
+export function startCrop(natural: Size): DocumentCrop {
+  const cover = coverCrop(natural)
+  const zoom = documentZoom(natural, cover)
+  const max = documentZoomRange(natural).max
+  return zoom <= max ? cover : zoomCrop(cover, max, natural)
 }
 
 const axis = (at: number, size: number, whole: number) =>
@@ -187,6 +200,9 @@ export const isWholePicture = (natural: Size, crop: DocumentCrop) =>
 /** The dots per inch the picture's own pixels print at in this frame. */
 export const documentDpi = (crop: DocumentCrop) =>
   (crop.height * 25.4) / DOCUMENT_LOGO_BOX_MM.height
+
+/** Whether the frame prints below DOCUMENT_MIN_DPI (a frame zoomed exactly to the floor is not, whatever the rounding). */
+export const belowPrintFloor = (crop: DocumentCrop) => documentDpi(crop) < DOCUMENT_MIN_DPI - 1e-6
 
 /** The field the frame is saved in: its own resolution, 108 – 640 px high. */
 export function documentCanvas(crop: DocumentCrop): Size {

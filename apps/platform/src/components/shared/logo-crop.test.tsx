@@ -138,32 +138,30 @@ describe('LogoCropDialog, document logo', () => {
     await waitFor(() => expect(onSave).toHaveBeenCalledWith(file))
   })
 
-  test('a low-resolution refusal is cleared by fitting the whole picture, which then saves', async () => {
+  test('a small picture opens zoomed in only as far as 150 dpi allows, and saves as it opens', async () => {
     const decode = vi.fn<() => Promise<ImageBitmap>>().mockRejectedValue(new Error('decoded'))
     vi.stubGlobal('createImageBitmap', decode)
     try {
-      // Filled, the frame is 82 px high (127 dpi); whole, 120 px (186 dpi).
+      // Filled, the frame would be 82 px high (127 dpi); it opens 96.85 px high instead, the most the + button allows.
       const onSave = open(png(400, 120))
       await picture()
-      await userEvent.click(screen.getByRole('button', { name: 'Use this logo' }))
-      expect((await screen.findByRole('alert')).textContent).toMatch(/crop is too small/)
-      expect(screen.getByRole('button', { name: 'Use this logo' })).toBeDisabled()
-      await userEvent.click(screen.getByRole('button', { name: 'Fit the whole picture' }))
-      expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+      expect(screen.getByRole('button', { name: 'Zoom in' })).toBeDisabled()
       await userEvent.click(screen.getByRole('button', { name: 'Use this logo' }))
       await waitFor(() => expect(decode).toHaveBeenCalled())
+      expect(screen.queryByText(/crop is too small/)).not.toBeInTheDocument()
       expect(onSave).not.toHaveBeenCalled()
     } finally {
       vi.unstubAllGlobals()
     }
   })
 
-  test('zooming out a little also clears the refusal, and a still-too-small crop is refused again on save', async () => {
-    const onSave = open(png(400, 120))
+  test('a picture below 150 dpi even whole is refused; any change clears the refusal until the next save', async () => {
+    const onSave = open(png(200, 80))
     await picture()
     await userEvent.click(screen.getByRole('button', { name: 'Use this logo' }))
-    await screen.findByRole('alert')
-    fireEvent.keyDown(frameKeys(), { key: '-' })
+    expect((await screen.findByRole('alert')).textContent).toMatch(/crop is too small/)
+    expect(screen.getByRole('button', { name: 'Use this logo' })).toBeDisabled()
+    fireEvent.keyDown(frameKeys(), { key: 'ArrowLeft' })
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { name: 'Use this logo' }))
     expect((await screen.findByRole('alert')).textContent).toMatch(/crop is too small/)
@@ -281,11 +279,11 @@ describe('LogoCropDialog, document logo', () => {
       Object.defineProperty(img, 'height', { value: 288 })
       fireEvent.load(img)
     }
-    // Turned, a strip 400 wide: the picture is 600 / (400 / R) of the frame high.
+    // Turned, 400 × 600: filled would be below 150 dpi, so it opens with the frame 96.85 px high.
+    const floor = (150 * 16.4) / 25.4
     await waitFor(() =>
-      expect(parseFloat(box?.style.height ?? '')).toBeCloseTo((600 / (400 / R)) * 100, 2),
+      expect(parseFloat(box?.style.height ?? '')).toBeCloseTo((600 / floor) * 100, 2),
     )
-    expect(box?.style.width).toBe('100%')
   })
 
   test('an unreadable picture says so', async () => {

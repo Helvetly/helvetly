@@ -1,4 +1,5 @@
 import {
+  belowPrintFloor,
   coverCrop,
   documentCanvas,
   documentDpi,
@@ -15,6 +16,7 @@ import {
   sameCrop,
   sizeProblem,
   sniffFormat,
+  startCrop,
   svgSize,
   wholeCrop,
   workspaceCropTooSmall,
@@ -120,9 +122,20 @@ describe('zooming and dragging', () => {
     expect(documentZoomRange(natural).min).toBe(1)
     expect(documentZoomRange(natural).max).toBe(10)
     expect(documentZoomRange({ width: 800, height: 500 }).max).toBeCloseTo(500 / floor, 6)
-    // Too small to zoom at all: still allowed to fill the frame.
-    const small = { width: 200, height: 100 }
-    expect(documentZoomRange(small).max).toBe(documentZoom(small, coverCrop(small)))
+    // Below the floor even whole: nothing to zoom, and saving refuses it.
+    expect(documentZoomRange({ width: 200, height: 80 }).max).toBe(1)
+  })
+
+  test('a pick opens filled by the picture, or a small one zoomed in only as far as 150 dpi allows', () => {
+    expect(startCrop(natural)).toEqual(coverCrop(natural))
+    const square = { width: 300, height: 300 }
+    const start = startCrop(square)
+    expect(start.height).toBeCloseTo(floor, 6)
+    expect(start.y + start.height / 2).toBeCloseTo(150, 6)
+    expect(belowPrintFloor(start)).toBe(false)
+    expect(belowPrintFloor({ ...start, height: floor - 0.01 })).toBe(true)
+    // Below the floor even whole: it opens whole, around the middle.
+    expect(startCrop({ width: 200, height: 80 }).width).toBeCloseTo(80 * R, 6)
   })
 
   test('zooming in keeps the middle and the shape, never past the range', () => {
