@@ -4,7 +4,7 @@ description: Créez des factures partielles, d’acompte, pro forma et en autofa
 category: Invoices and getting paid
 categoryLabel: Factures et encaissements
 order: 4
-updated: 2026-11-15
+updated: 2026-11-28
 ---
 
 En plus des factures ordinaires, Helvetly gère les types courants de documents de facturation.
@@ -20,4 +20,4 @@ Les notes de crédit, notes de débit et factures corrigées nécessitent **Pro*
 ## Bon à savoir
 
 - Une facture corrigée remplace l’original dès son émission et reprend ses paiements.
-- Une facture en autofacturation est payée par vous. Vous pouvez enregistrer les accords d’autofacturation dans l’onglet **Vue d’ensemble** du client, sous **Accords d’autofacturation**.
+- Une facture en autofacturation est payée par vous. Vous pouvez enregistrer les accords d’autofacturation dans l’onglet **Vue d’ensemble** du client, sous **Accords d’autofacturation**. Le propriétaire ou un administrateur enregistre la période de validité de l’accord. Une fois l’accord donné par le fournisseur, indiquez la date et l’heure locale de son acceptation ainsi que le nom de son représentant. Vous pouvez enregistrer un accord en attente. Si une entrée existe déjà sans date d’acceptation, ajoutez une nouvelle entrée avec les renseignements confirmés avant d’émettre la facture. L’accord doit couvrir la date d’émission.

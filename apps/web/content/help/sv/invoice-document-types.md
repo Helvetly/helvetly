@@ -4,7 +4,7 @@ description: Skapa del-, förskotts-, proforma- och självfakturor samt kreditno
 category: Invoices and getting paid
 categoryLabel: Fakturor och betalningar
 order: 4
-updated: 2026-11-15
+updated: 2026-11-28
 ---
 
 Utöver vanliga fakturor hanterar Helvetly alla vanliga fakturadokumenttyper.
@@ -20,4 +20,4 @@ Kreditnotor, debetnotor och rättade fakturor kräver **Pro** eller **Business**
 ## Bra att veta
 
 - En rättad faktura ersätter originalet när du utfärdar den, och eventuella betalningar flyttas över.
-- En självfaktura betalas ut av dig. Du kan registrera självfaktureringsavtal på kundens flik **Overview**, under **Self-billing agreements**.
+- En självfaktura betalas ut av dig. Du kan registrera självfaktureringsavtal på kundens flik **Overview**, under **Self-billing agreements**. En ägare eller administratör anger avtalets giltighetstid. När leverantören har godkänt avtalet anger du det faktiska datumet, den lokala tiden och namnet på den person som godkände det för leverantörens räkning. Du kan spara avtalet i väntan på bekräftelse. Om en tidigare registrering saknar tidpunkt för godkännandet lägger du till en ny registrering med de bekräftade uppgifterna innan du utfärdar fakturan. Avtalet måste gälla på fakturadatumet.

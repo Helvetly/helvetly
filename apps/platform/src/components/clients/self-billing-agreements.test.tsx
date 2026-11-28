@@ -1,8 +1,9 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { render, screen, waitFor } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { setupServer } from 'msw/node'
 
+import { booksApi } from '@/lib/books'
 import { queryKeys } from '@/lib/queries'
 import { handlers } from '@/mocks/handlers'
 
@@ -49,10 +50,49 @@ describe('SelfBillingAgreements', () => {
     await userEvent.type(screen.getByLabelText(/^Starts on\*?$/), '2027-01-01')
     await userEvent.type(screen.getByLabelText('Accepted by'), 'Eva Keller')
     await userEvent.click(screen.getByRole('button', { name: 'Save agreement' }))
-    expect(await screen.findByText(/Eva Keller/)).toBeTruthy()
+    expect((await screen.findByText(/Eva Keller/)).textContent).toContain('Acceptance not recorded')
 
     await userEvent.click(screen.getByRole('button', { name: 'Delete agreement from 1 Jan 2027' }))
     await waitFor(() => expect(screen.queryByText(/Eva Keller/)).toBeNull())
+  })
+
+  it('sends the actual local acceptance time and supplier representative only when recorded', async () => {
+    wrap('owner', 'cli_sba_recorded')
+    await userEvent.click(screen.getByRole('button', { name: /add agreement/i }))
+    await userEvent.type(screen.getByLabelText(/^Starts on/), '2025-11-01')
+    const accepted = screen.getByLabelText('Supplier accepted at (local time)')
+    expect(accepted).toHaveValue('')
+    fireEvent.change(accepted, { target: { value: '2025-11-05T14:30' } })
+    await userEvent.click(screen.getByRole('button', { name: 'Save agreement' }))
+    expect(
+      screen.getByText('Enter the name of the person who accepted for the supplier.'),
+    ).toBeVisible()
+    await userEvent.type(screen.getByLabelText(/^Accepted by/), 'Ada Keller')
+    const submitted = vi.spyOn(booksApi, 'createAgreement')
+    try {
+      await userEvent.click(screen.getByRole('button', { name: 'Save agreement' }))
+      await screen.findByText(/Ada Keller/)
+      expect(submitted).toHaveBeenCalledWith(
+        'cli_sba_recorded',
+        expect.objectContaining({
+          accepted_by: 'Ada Keller',
+          accepted_at: new Date(2025, 10, 5, 14, 30).toISOString(),
+        }),
+      )
+    } finally {
+      submitted.mockRestore()
+    }
+  })
+
+  it('drops an abandoned acceptance time when starting another agreement', async () => {
+    wrap('owner', 'cli_sba_abandoned')
+    await userEvent.click(screen.getByRole('button', { name: /add agreement/i }))
+    fireEvent.change(screen.getByLabelText('Supplier accepted at (local time)'), {
+      target: { value: '2025-11-05T14:30' },
+    })
+    await userEvent.click(screen.getByRole('button', { name: 'Cancel' }))
+    await userEvent.click(screen.getByRole('button', { name: /add agreement/i }))
+    expect(screen.getByLabelText('Supplier accepted at (local time)')).toHaveValue('')
   })
 
   it('lets a member read only', async () => {

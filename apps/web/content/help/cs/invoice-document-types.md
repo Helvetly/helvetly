@@ -3,7 +3,7 @@ title: Dobropisy, proformy, zálohy a další typy dokladů
 description: Vytvářejte dílčí, zálohové, proforma a samofakturační faktury i dobropisy, vrubopisy a opravné faktury.
 category: Invoices and getting paid
 order: 4
-updated: 2026-11-15
+updated: 2026-11-28
 ---
 
 Kromě běžných faktur podporuje Helvetly všechny obvyklé typy fakturačních dokladů.
@@ -19,4 +19,4 @@ Dobropisy, vrubopisy a opravné faktury vyžadují **Pro** nebo **Business**; os
 ## Co je dobré vědět
 
 - Opravná faktura po vystavení nahradí původní a převedou se na ni všechny platby.
-- Samofakturační fakturu hradíte vy. Dohody o samofakturaci evidujete u klienta na kartě **Overview** v části **Self-billing agreements**.
+- Samofakturační fakturu hradíte vy. Dohody o samofakturaci evidujete u klienta na kartě **Overview** v části **Self-billing agreements**. Vlastník nebo správce zadá dobu platnosti dohody. Po souhlasu dodavatele uveďte skutečné datum a místní čas přijetí a jméno osoby, která za něj dohodu přijala. Dohodu lze uložit i před potvrzením. Pokud uložený záznam nemá čas přijetí, přidejte před vystavením faktury nový záznam s doloženými údaji. Dohoda musí platit v den vystavení faktury.
