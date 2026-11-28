@@ -191,7 +191,8 @@ func (s *Service) update(w http.ResponseWriter, r *http.Request, sess store.Sess
 			}
 		}
 		if !same(before.EmploymentEnd, e.EmploymentEnd) || before.WorkCountry != e.WorkCountry || !same(before.WorkRegion, e.WorkRegion) ||
-			before.EmployerCountry != e.EmployerCountry {
+			before.EmployerCountry != e.EmployerCountry || before.CrossBorder != e.CrossBorder || !same(before.WorkLocality, e.WorkLocality) ||
+			!same(before.ResidenceCountry, e.ResidenceCountry) || !same(before.SocialSecurity, e.SocialSecurity) {
 			return s.recomputeRetention(r, q, sess, e)
 		}
 		return nil
@@ -495,7 +496,9 @@ func (s *Service) erase(w http.ResponseWriter, r *http.Request, sess store.Sessi
 		if err != nil {
 			return err
 		}
+		rules := documentRetentionRules(e, today)
 		for _, d := range docs {
+			d = withMinimumRetention(d, rules(d))
 			if d.LegalHold || d.RetainUntil == nil || *d.RetainUntil >= today {
 				kept++
 				continue

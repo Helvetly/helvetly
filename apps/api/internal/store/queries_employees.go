@@ -469,28 +469,29 @@ func (q Q) DeleteFuturePayTerms(ctx context.Context, workspaceID, employeeID, id
 // ---- employee documents (HR files with their employment metadata) ----
 
 type EmployeeDocument struct {
-	ID            string    `json:"id"`
-	Name          string    `json:"name"`
-	Size          int64     `json:"size"`
-	ContentType   string    `json:"content_type"`
-	Type          string    `json:"type"`
-	DocumentDate  *string   `json:"document_date"`
-	RetainUntil   *string   `json:"retain_until"`
-	RetentionRule *string   `json:"retention_rule"` // the rule that set retain_until; nil when a person set it
-	LegalHold     bool      `json:"legal_hold"`
-	UploadedBy    *string   `json:"uploaded_by"`
-	CreatedAt     time.Time `json:"created_at"`
+	ID                string    `json:"id"`
+	Name              string    `json:"name"`
+	Size              int64     `json:"size"`
+	ContentType       string    `json:"content_type"`
+	Type              string    `json:"type"`
+	DocumentDate      *string   `json:"document_date"`
+	RetainUntil       *string   `json:"retain_until"`
+	ManualRetainUntil *string   `json:"-"`              // the chosen date, even while a later minimum applies
+	RetentionRule     *string   `json:"retention_rule"` // the rule that set retain_until; nil when a person set it
+	LegalHold         bool      `json:"legal_hold"`
+	UploadedBy        *string   `json:"uploaded_by"`
+	CreatedAt         time.Time `json:"created_at"`
 }
 
 const employeeDocumentSelect = `SELECT d.id, d.name, d.size, d.content_type, x.type, x.document_date::text, x.retain_until::text,
-	x.retention_rule, x.legal_hold, coalesce(nullif(u.name, ''), u.email), d.created_at
+	x.retention_rule, x.manual_retain_until::text, x.legal_hold, coalesce(nullif(u.name, ''), u.email), d.created_at
 	FROM employee_documents x JOIN documents d ON d.id = x.document_id AND d.hr_private
 	LEFT JOIN users u ON u.id = d.uploaded_by `
 
 func scanEmployeeDocument(row interface{ Scan(...any) error }) (EmployeeDocument, error) {
 	var d EmployeeDocument
 	err := row.Scan(&d.ID, &d.Name, &d.Size, &d.ContentType, &d.Type, &d.DocumentDate, &d.RetainUntil, &d.RetentionRule,
-		&d.LegalHold, &d.UploadedBy, &d.CreatedAt)
+		&d.ManualRetainUntil, &d.LegalHold, &d.UploadedBy, &d.CreatedAt)
 	return d, err
 }
 
@@ -521,11 +522,12 @@ func (q Q) EmployeeDocument(ctx context.Context, workspaceID, employeeID, id str
 // SaveEmployeeDocument inserts or updates a document's employment metadata.
 func (q Q) SaveEmployeeDocument(ctx context.Context, workspaceID, employeeID string, d EmployeeDocument) error {
 	_, err := q.db.Exec(ctx, `INSERT INTO employee_documents (document_id, workspace_id, employee_id, type, document_date,
-		retain_until, retention_rule, legal_hold) VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+		retain_until, retention_rule, legal_hold, manual_retain_until) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
 		ON CONFLICT (document_id) DO UPDATE SET type = EXCLUDED.type, document_date = EXCLUDED.document_date,
-		retain_until = EXCLUDED.retain_until, retention_rule = EXCLUDED.retention_rule, legal_hold = EXCLUDED.legal_hold
+		retain_until = EXCLUDED.retain_until, retention_rule = EXCLUDED.retention_rule, legal_hold = EXCLUDED.legal_hold,
+		manual_retain_until = EXCLUDED.manual_retain_until
 		WHERE employee_documents.workspace_id = EXCLUDED.workspace_id AND employee_documents.employee_id = EXCLUDED.employee_id`,
-		d.ID, workspaceID, employeeID, d.Type, d.DocumentDate, d.RetainUntil, d.RetentionRule, d.LegalHold)
+		d.ID, workspaceID, employeeID, d.Type, d.DocumentDate, d.RetainUntil, d.RetentionRule, d.LegalHold, d.ManualRetainUntil)
 	return err
 }
 

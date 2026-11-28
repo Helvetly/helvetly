@@ -38,16 +38,15 @@ func (s *Service) documents(w http.ResponseWriter, r *http.Request, sess store.S
 	if err != nil {
 		return err
 	}
-	on, _ := time.Parse(time.DateOnly, today)
-	res := resolve(e, on)
+	rules := documentRetentionRules(e, today)
 	out := make([]documentView, len(list))
 	for i, d := range list {
+		rule := rules(d)
+		d = withMinimumRetention(d, rule)
 		out[i] = documentView{EmployeeDocument: d, Guidance: []employment.Rule{},
 			Due: d.RetainUntil != nil && *d.RetainUntil < today && !d.LegalHold && !e.LegalHold}
-		if res.Status == employment.RegisterOnly {
-			if g := employment.RetainUntil(res.Applicable, d.Type, parseDay(d.DocumentDate), parseDay(e.EmploymentEnd), on).Guidance; g != nil {
-				out[i].Guidance = g
-			}
+		if rule.Guidance != nil {
+			out[i].Guidance = rule.Guidance
 		}
 	}
 	auth.WriteJSON(w, http.StatusOK, data(out))
@@ -65,43 +64,66 @@ func parseDay(v *string) *time.Time {
 	return &t
 }
 
-// retention is the end of a document's retention under the rule for the employee's situation, or nil when no rule
-// applies or the situation is not plain enough to pick one (employment.Resolve blocks the suggestion then).
-func (s *Service) retention(e store.Employee, typ string, documentDate *string, today string) (*string, *string) {
+// documentRetentionRules resolves the jurisdiction once for the employee's documents.
+func documentRetentionRules(e store.Employee, today string) func(store.EmployeeDocument) employment.Retention {
 	on, _ := time.Parse(time.DateOnly, today)
 	res := resolve(e, on)
-	if res.Status != employment.RegisterOnly {
-		return nil, nil
+	end := parseDay(e.EmploymentEnd)
+	return func(d store.EmployeeDocument) employment.Retention {
+		if res.Status != employment.RegisterOnly {
+			return employment.Retention{}
+		}
+		return employment.RetainUntil(res.Applicable, d.Type, parseDay(d.DocumentDate), end, on)
 	}
-	r := employment.RetainUntil(res.Applicable, typ, parseDay(documentDate), parseDay(e.EmploymentEnd), on)
+}
+
+// withMinimumRetention also protects stored documents whose manual date predates a corrected rule minimum.
+func withMinimumRetention(d store.EmployeeDocument, r employment.Retention) store.EmployeeDocument {
 	if r.Until == nil {
-		return nil, nil
+		return d
+	}
+	day := r.Until.Format(time.DateOnly)
+	if d.RetainUntil != nil && *d.RetainUntil >= day {
+		return d
 	}
 	ids := make([]string, len(r.Rules))
 	for i, rule := range r.Rules {
 		ids[i] = rule.ID
 	}
-	day, joined := r.Until.Format(time.DateOnly), strings.Join(ids, ",")
-	return &day, &joined
+	joined := strings.Join(ids, ",")
+	d.RetainUntil, d.RetentionRule = &day, &joined
+	return d
 }
 
-// recomputeRetention updates the rule-set retention of the employee's documents after the dates or place changed;
-// a date a person set stays.
+// On a change to the document or employee, recalculate rule-set dates and preserve longer manual dates.
+func recalculatedRetention(d store.EmployeeDocument, r employment.Retention) store.EmployeeDocument {
+	d.RetainUntil, d.RetentionRule = d.ManualRetainUntil, nil
+	return withMinimumRetention(d, r)
+}
+
+func setManualRetention(d *store.EmployeeDocument, manual *string, rule employment.Retention) error {
+	if manual != nil && rule.Until != nil {
+		minimum := rule.Until.Format(time.DateOnly)
+		if *manual < minimum {
+			return validationFailed(map[string]string{"retain_until": "Keep it at least until " + minimum + ", as its retention rule says."})
+		}
+	}
+	d.ManualRetainUntil = manual
+	return nil
+}
+
 func (s *Service) recomputeRetention(r *http.Request, q store.Q, sess store.Session, e store.Employee) error {
 	docs, err := q.EmployeeDocuments(r.Context(), sess.Workspace.ID, e.ID)
 	if err != nil {
 		return err
 	}
+	rules := documentRetentionRules(e, s.today(sess))
 	for _, d := range docs {
-		if d.RetentionRule == nil && d.RetainUntil != nil {
+		updated := recalculatedRetention(d, rules(d))
+		if same(updated.RetainUntil, d.RetainUntil) && same(updated.RetentionRule, d.RetentionRule) {
 			continue
 		}
-		until, rule := s.retention(e, d.Type, d.DocumentDate, s.today(sess))
-		if same(until, d.RetainUntil) && same(rule, d.RetentionRule) {
-			continue
-		}
-		d.RetainUntil, d.RetentionRule = until, rule
-		if err := q.SaveEmployeeDocument(r.Context(), sess.Workspace.ID, e.ID, d); err != nil {
+		if err := q.SaveEmployeeDocument(r.Context(), sess.Workspace.ID, e.ID, updated); err != nil {
 			return err
 		}
 	}
@@ -137,13 +159,12 @@ func (s *Service) upload(w http.ResponseWriter, r *http.Request, sess store.Sess
 		if len(f) > 0 {
 			return validationFailed(f)
 		}
-		d.RetainUntil, d.RetentionRule = s.retention(e, d.Type, d.DocumentDate, s.today(sess))
-		if manual != nil {
-			if d.RetainUntil != nil && *manual < *d.RetainUntil {
-				return validationFailed(map[string]string{"retain_until": "Keep it at least until " + *d.RetainUntil + ", as its retention rule says."})
-			}
-			d.RetainUntil, d.RetentionRule = manual, nil
+		rules := documentRetentionRules(locked, s.today(sess))
+		rule := rules(d)
+		if err := setManualRetention(&d, manual, rule); err != nil {
+			return err
 		}
+		d = recalculatedRetention(d, rule)
 		if err := q.SaveEmployeeDocument(r.Context(), sess.Workspace.ID, employeeID, d); err != nil {
 			return err
 		}
@@ -213,16 +234,14 @@ func (s *Service) updateDocument(w http.ResponseWriter, r *http.Request, sess st
 		if len(f) > 0 {
 			return validationFailed(f)
 		}
-		ruleUntil, rule := s.retention(e, d.Type, d.DocumentDate, s.today(sess))
-		switch {
-		case setsRetention && manual != nil:
-			if ruleUntil != nil && *manual < *ruleUntil {
-				return validationFailed(map[string]string{"retain_until": "Keep it at least until " + *ruleUntil + ", as its retention rule says."})
+		rules := documentRetentionRules(e, s.today(sess))
+		rule := rules(d)
+		if setsRetention {
+			if err := setManualRetention(&d, manual, rule); err != nil {
+				return err
 			}
-			d.RetainUntil, d.RetentionRule = manual, nil
-		case setsRetention || d.RetentionRule != nil || d.RetainUntil == nil:
-			d.RetainUntil, d.RetentionRule = ruleUntil, rule
 		}
+		d = recalculatedRetention(d, rule)
 		if err := q.SaveEmployeeDocument(r.Context(), sess.Workspace.ID, employeeID, d); err != nil {
 			return err
 		}
@@ -259,6 +278,8 @@ func (s *Service) deleteDocument(w http.ResponseWriter, r *http.Request, sess st
 		if err != nil {
 			return err
 		}
+		rules := documentRetentionRules(e, today)
+		d = withMinimumRetention(d, rules(d))
 		switch {
 		case d.LegalHold || e.LegalHold:
 			return conflict("legal_hold", "This document is under a legal hold.")

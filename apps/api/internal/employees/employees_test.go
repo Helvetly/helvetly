@@ -625,6 +625,100 @@ func TestRetentionAndEndOfEmployment(t *testing.T) {
 	}
 }
 
+func TestManualRetentionFollowsCorrectedDocumentDate(t *testing.T) {
+	e := newEnv(t)
+	owner := e.workspace()
+	id := e.employee(owner, anna)
+	path := "/api/v1/employees/" + id + "/documents"
+	status, result := e.upload(owner, path, "payroll.pdf", pdf, map[string]string{
+		"type": "payroll_record", "document_date": "2025-03-31", "retain_until": "2036-01-31",
+	})
+	if status != 201 {
+		t.Fatalf("upload: %d %v", status, result)
+	}
+	item := path + "/" + result["data"].(map[string]any)["id"].(string)
+	corrected := e.must(owner, 200, "PATCH", item, map[string]any{"document_date": "2026-03-31"})
+	if corrected["retain_until"] != "2036-12-31" || !strings.Contains(fmt.Sprint(corrected["retention_rule"]), "CH-RET-PAYROLL-001") {
+		t.Fatalf("corrected document: %v", corrected)
+	}
+	export := &recorder{rows: map[string][]map[string]any{}}
+	if _, included, err := e.svc.Export(context.Background(), owner.workspace, export); err != nil || !included {
+		t.Fatalf("export: included %t, %v", included, err)
+	}
+	row := export.rows["employee_documents"][0]
+	if row["retain_until"] != "2036-12-31" || row["manual_retain_until"] != "2036-01-31" {
+		t.Errorf("retention in the workspace export: %v", row)
+	}
+	earlier := e.must(owner, 200, "PATCH", item, map[string]any{"document_date": "2025-03-31"})
+	if earlier["retain_until"] != "2036-01-31" || earlier["retention_rule"] != nil {
+		t.Fatalf("manual date after the second correction: %v", earlier)
+	}
+	e.must(owner, 200, "PATCH", item, map[string]any{"retain_until": "2040-01-01"})
+	longer := e.must(owner, 200, "PATCH", item, map[string]any{"document_date": "2025-03-31"})
+	if longer["retain_until"] != "2040-01-01" || longer["retention_rule"] != nil {
+		t.Fatalf("longer manual retention: %v", longer)
+	}
+	reset := e.must(owner, 200, "PATCH", item, map[string]any{"retain_until": nil})
+	if reset["retain_until"] != "2035-12-31" || reset["retention_rule"] == nil {
+		t.Fatalf("return to the rule: %v", reset)
+	}
+}
+
+func TestManualRetentionFollowsEmployeeJurisdiction(t *testing.T) {
+	e := newEnv(t)
+	owner := e.workspace()
+	id := e.employee(owner, with(anna, "cross_border", true))
+	path := "/api/v1/employees/" + id
+	status, result := e.upload(owner, path+"/documents", "payroll.pdf", pdf, map[string]string{
+		"type": "payroll_record", "document_date": "2025-03-31", "retain_until": "2027-03-31",
+	})
+	if status != 201 {
+		t.Fatalf("upload: %d %v", status, result)
+	}
+	e.must(owner, 200, "PATCH", path, map[string]any{"cross_border": false})
+	docID := result["data"].(map[string]any)["id"].(string)
+	var until string
+	if err := e.raw.QueryRow(context.Background(), `SELECT retain_until::text FROM employee_documents WHERE document_id = $1`, docID).Scan(&until); err != nil || until != "2035-12-31" {
+		t.Fatalf("stored date after jurisdiction change: %q, %v", until, err)
+	}
+}
+
+func TestHistoricalManualRetentionProtectsDocument(t *testing.T) {
+	e := newEnv(t)
+	owner := e.workspace()
+	id := e.employee(owner, with(anna, "employment_end", "2026-01-31"))
+	path := "/api/v1/employees/" + id
+	status, result := e.upload(owner, path+"/documents", "payroll.pdf", pdf, map[string]string{
+		"type": "payroll_record", "document_date": "2025-03-31",
+	})
+	if status != 201 {
+		t.Fatalf("upload: %d %v", status, result)
+	}
+	docID := result["data"].(map[string]any)["id"].(string)
+	// An older installation could keep a short manual date after the document date changed.
+	ctx := context.Background()
+	if _, err := e.raw.Exec(ctx, `UPDATE employee_documents SET retain_until = '2025-12-31', retention_rule = NULL WHERE document_id = $1`, docID); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := e.raw.Exec(ctx, `UPDATE documents SET created_at = now() - interval '2 days' WHERE id = $1`, docID); err != nil {
+		t.Fatal(err)
+	}
+	doc := e.list(owner, path+"/documents")[0].(map[string]any)
+	if doc["retain_until"] != "2035-12-31" || doc["retention_due"] != false {
+		t.Fatalf("historical document in list: %v", doc)
+	}
+	item := e.list(owner, "/api/v1/employment/retention")[0].(map[string]any)
+	if item["next_due"] != "2035-12-31" || item["documents_kept"] != float64(1) || len(item["documents_due"].([]any)) != 0 {
+		t.Fatalf("retention review: %v", item)
+	}
+	if status, result := e.send(owner, "DELETE", path+"/documents/"+docID, nil); status != 409 || code(result) != "retained" {
+		t.Fatalf("deleting a historical document: %d %v", status, result)
+	}
+	if status, result := e.send(owner, "POST", path+"/erase", nil); status != 200 || result["deleted_documents"] != float64(0) || result["kept_documents"] != float64(1) {
+		t.Fatalf("erasure: %d %v", status, result)
+	}
+}
+
 func TestJurisdictionIsResolvedNotGuessed(t *testing.T) {
 	e := newEnv(t)
 	owner := e.workspace()

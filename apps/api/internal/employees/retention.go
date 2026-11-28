@@ -42,7 +42,9 @@ func (s *Service) retentionReview(w http.ResponseWriter, r *http.Request, sess s
 		}
 		item := retentionItem{EmployeeID: e.ID, Name: e.FirstName + " " + e.LastName, EmploymentEnd: *e.EmploymentEnd,
 			DocumentsDue: []store.EmployeeDocument{}}
+		rules := documentRetentionRules(e, today)
 		for _, d := range docs {
+			d = withMinimumRetention(d, rules(d))
 			if d.LegalHold || d.RetainUntil == nil || *d.RetainUntil >= today {
 				item.DocumentsKept++
 				if !d.LegalHold && d.RetainUntil != nil && (item.NextDue == nil || *d.RetainUntil < *item.NextDue) {
