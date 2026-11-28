@@ -1,9 +1,9 @@
 'use client'
-import { PlanBadge } from '@helvetly/ui/components/plan-badge'
 import { BadgeCheck } from 'lucide-react'
 import Link from 'next/link'
 
 import { useFeatureLock } from '@/components/billing/feature-lock'
+import { PlanChip } from '@/components/billing/upgrade'
 import { DOC_TYPES, useApprovalSettings, type ApprovalPolicy } from '@/lib/approvals'
 import { translate } from '@/lib/i18n'
 import { formatMoney } from '@/lib/invoices'
@@ -43,9 +43,7 @@ export function ApprovalsRow({ currency }: { currency: string }) {
         title={translate('approvalsRowTitle')}
         meta={
           lock ? (
-            <PlanBadge plan={lock.plan?.id ?? 'business'}>
-              {translate('includedInPlan', { plan: lock.plan?.name ?? 'Business' })}
-            </PlanBadge>
+            <PlanChip feature={lock.feature} plan={lock.plan} />
           ) : (
             <Summary currency={currency} />
           )

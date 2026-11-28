@@ -42,7 +42,7 @@ import { useRouter } from 'next/navigation'
 import { useContext, useEffect, useState, type ReactNode } from 'react'
 import { toast } from 'sonner'
 
-import { lockedAction, useFeatureLock } from '@/components/billing/feature-lock'
+import { lockedAction, offerUpgrade, useFeatureLock } from '@/components/billing/feature-lock'
 import { toastError } from '@/components/billing/upgrade-prompt'
 import type { KnownTag } from '@/components/clients/fields'
 import { InlineTagsEditor } from '@/components/clients/inline-tags'
@@ -206,8 +206,8 @@ export function Preview({
           <span className="mx-1 h-5 w-px bg-border" />
           {canWrite && file && !trashed && ai.available && (
             <ExtractButton
-              reason={aiLock?.hint ?? extractBlock([file], 0)}
-              onClick={() => commands.extract(file)}
+              reason={aiLock ? null : extractBlock([file], 0)}
+              onClick={() => (aiLock ? offerUpgrade(aiLock) : commands.extract(file))}
             />
           )}
           {canWrite && file && !trashed && (
@@ -243,8 +243,8 @@ export function Preview({
                       group: 'send',
                       icon: <FileSignature />,
                       label: translate('sendForSignature'),
-                      ...lockedAction(signLock),
                       onSelect: () => commands.sign(file),
+                      ...lockedAction(signLock),
                     },
                     {
                       id: 'share',

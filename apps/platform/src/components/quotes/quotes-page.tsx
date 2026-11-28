@@ -26,7 +26,6 @@ import { memo, useEffect, useMemo, useState, type ComponentProps, type ReactNode
 import { toast } from 'sonner'
 
 import { ApprovalInbox } from '@/components/approvals/approval-inbox'
-import { useFeatureLock } from '@/components/billing/feature-lock'
 import { activeFilters, ListFilters } from '@/components/data/list-filters'
 import { ListSearch, ListToolbar } from '@/components/data/list-toolbar'
 import {
@@ -296,8 +295,7 @@ export function QuotesPage() {
   const allSelected = rows.length > 0 && selectedRows.length === rows.length
   const active = VIEWS.findIndex((view) => view.status === status)
   const importDrawer = useImportDrawer()
-  const aiLock = useFeatureLock('ai_import')
-  const canImport = canWrite && !aiLock
+  const canImport = canWrite
   const dropping = useImportDrop('quotes', canImport && !creating && !openId)
   const importAction = useImportAction(translate('import'), importDrawer.open)
   const items = [canWrite && importAction]

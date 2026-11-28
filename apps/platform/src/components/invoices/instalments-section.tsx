@@ -15,7 +15,8 @@ import { cn } from '@helvetly/ui/lib/utils'
 import { CalendarRange, Pencil, RotateCcw } from 'lucide-react'
 import { useState } from 'react'
 
-import { PlanTag, useFeatureLock } from '@/components/billing/feature-lock'
+import { offerUpgrade, useFeatureLock } from '@/components/billing/feature-lock'
+import { PlanChip } from '@/components/billing/upgrade'
 import { inputClass, NativeSelect } from '@/components/clients/fields'
 import { translate } from '@/lib/i18n'
 import { formatMoney, INTERVALS, type Interval, type InvoiceSettings } from '@/lib/invoices'
@@ -110,7 +111,7 @@ export function InstalmentsSection({
       >
         <CalendarRange className="size-3.5" />
         {translate('payInInstalments')}
-        {lock && <PlanTag lock={lock} className="ml-1" />}
+        {lock && <PlanChip feature={lock.feature} plan={lock.plan} className="ml-1" />}
       </label>
       {value && (
         <span
@@ -146,17 +147,19 @@ export function InstalmentsSection({
             type="button"
             variant={prefersPlan ? 'outline' : 'ghost'}
             size="sm"
-            disabled={Boolean(lock)}
-            onClick={onSplit}
+            onClick={lock ? () => offerUpgrade(lock) : onSplit}
           >
             {translate('splitIntoInstalmentInvoices')}
           </Button>
         )}
         <Switch
           id="invoice-instalments"
-          disabled={startLocked}
+          // Off on a plan without automations, yet clickable: it opens the upgrade offer.
+          aria-disabled={startLocked || undefined}
+          className={cn(startLocked && 'opacity-50')}
           checked={value !== null}
           onCheckedChange={(on) => {
+            if (lock && startLocked) return offerUpgrade(lock)
             if (!on) return onChange(null)
             setOpened({ before: null, reminders })
             onChange(startInstalments(settings, firstDue))

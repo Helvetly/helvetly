@@ -1,11 +1,11 @@
 'use client'
 import { Button } from '@helvetly/ui/components/button'
-import { PlanBadge } from '@helvetly/ui/components/plan-badge'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@helvetly/ui/components/tooltip'
 import { FileUp, X } from 'lucide-react'
 import { useState } from 'react'
 
 import { useFeatureLock } from '@/components/billing/feature-lock'
+import { PlanChip } from '@/components/billing/upgrade'
 import { ImportDrawer } from '@/components/import/import-drawer'
 import { useAI } from '@/lib/ai'
 import { translate } from '@/lib/i18n'
@@ -66,7 +66,7 @@ export function ImportCard({ className }: { className?: string }) {
           <Button type="button" variant="outline" onClick={() => setOpen(true)}>
             {translate('importDocuments')}
           </Button>
-          {lock && <PlanBadge plan={lock.plan?.id ?? 'pro'}>{lock.plan?.name ?? 'Pro'}</PlanBadge>}
+          {lock && <PlanChip feature={lock.feature} plan={lock.plan} />}
         </div>
       </div>
       {open && (

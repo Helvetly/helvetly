@@ -136,7 +136,7 @@ export const expectPaperMeetsBottomPanel = async (paper: HTMLElement) => {
 
 /** The upsell card is compact, not the page's full width, and its benefits are stacked one under another. */
 export async function expectCompactStacked(firstBenefit: HTMLElement) {
-  const card = firstBenefit.closest<HTMLElement>('[data-slot="upsell-card"]')
+  const card = firstBenefit.closest<HTMLElement>('[data-slot="upgrade-card"]')
   const items = [...(card?.querySelectorAll('li') ?? [])]
   await expect(items).toHaveLength(3)
   await expect(card?.getBoundingClientRect().width).toBeLessThanOrEqual(672)

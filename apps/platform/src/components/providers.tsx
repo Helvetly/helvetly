@@ -10,6 +10,7 @@ import { useEffect, useState, type ReactNode } from 'react'
 
 import { Analytics } from '@/components/analytics'
 import { toastPlanRequired } from '@/components/billing/plan-required-toast'
+import { UpgradeDrawer } from '@/components/billing/upgrade'
 import { UpgradePrompt, promptUpgrade } from '@/components/billing/upgrade-prompt'
 import { ThemeShortcut } from '@/components/shortcuts/theme-shortcut'
 import { ApiError, setUnauthorizedHandler } from '@/lib/api'
@@ -64,6 +65,7 @@ export function Providers({ children }: { children: ReactNode }) {
           {/* On phones, above the bottom tab bar. */}
           <Toaster position="bottom-right" mobileOffset={{ bottom: 88 }} />
           <UpgradePrompt />
+          <UpgradeDrawer />
           <ThemeShortcut />
           <Analytics />
         </TooltipProvider>

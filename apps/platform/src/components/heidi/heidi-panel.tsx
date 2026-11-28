@@ -29,6 +29,7 @@ import { ChatHistory } from './chat-history'
 import { Composer } from './composer'
 import { EmptyState } from './empty-state'
 import { MIN_WIDTH, useHeidi } from './heidi-provider'
+import { LockedBody } from './locked-body'
 import { Message } from './message'
 import { withQuote } from './quote'
 import { SelectionMenu } from './selection-menu'
@@ -77,7 +78,7 @@ export function HeidiPanel() {
   const heidi = useHeidi()
   const mobile = useIsMobile()
   if (!heidi) return null
-  const body = <PanelBody />
+  const body = heidi.locked ? <LockedBody /> : <PanelBody />
 
   if (mobile)
     return (

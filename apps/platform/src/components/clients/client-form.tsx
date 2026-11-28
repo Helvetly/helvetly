@@ -15,6 +15,8 @@ import { Building2, DoorOpen, Lock, MapPin, Receipt, UserRound } from 'lucide-re
 import { useEffect, useEffectEvent, useRef, useState, type ComponentProps } from 'react'
 import { toast } from 'sonner'
 
+import { offerUpgrade, useFeatureLock } from '@/components/billing/feature-lock'
+import { PlanChip } from '@/components/billing/upgrade'
 import { toastError } from '@/components/billing/upgrade-prompt'
 import { FormChoiceCards, FormSection } from '@/components/form-section'
 import { useImportSubmit, type FormImport } from '@/components/import/form-import'
@@ -99,6 +101,7 @@ export function ClientForm({
   onClose: () => void
   onSaved: (client: Client, created: boolean) => void
 }) {
+  const portalLock = useFeatureLock('client_portal')
   const { readHabits, remember } = useHabits()
   const [fromImport] = useState(() => importing && valuesFromImport(importing.data))
   const [initial] = useState(() =>
@@ -726,10 +729,21 @@ export function ClientForm({
           >
             <SwitchRow
               id="client-portal"
-              label={translate('letTheClientSignIn')}
+              label={
+                portalLock && !values.portal_enabled ? (
+                  <span className="inline-flex flex-wrap items-center gap-1.5">
+                    {translate('letTheClientSignIn')}
+                    <PlanChip feature={portalLock.feature} plan={portalLock.plan} />
+                  </span>
+                ) : (
+                  translate('letTheClientSignIn')
+                )
+              }
               description={translate('withItsEmailOrTheBillingEmailWhenThere')}
               checked={values.portal_enabled}
-              onCheckedChange={(on) => set('portal_enabled', on)}
+              onCheckedChange={(on) =>
+                portalLock && on ? offerUpgrade(portalLock) : set('portal_enabled', on)
+              }
             />
             {values.portal_enabled && (
               <PortalStatus

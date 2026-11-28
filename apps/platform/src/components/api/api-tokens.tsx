@@ -29,6 +29,8 @@ import {
   type NewApiToken,
   type TokenExpiry,
 } from '@/lib/account'
+import { plansHref } from '@/components/billing/upgrade'
+import { Bold } from '@/components/i18n/bold'
 import { errorMessage } from '@/lib/api'
 import { useApiOrigin } from '@/lib/api-origin'
 import { useLockedFeature } from '@/lib/billing'
@@ -134,13 +136,15 @@ export function ApiTokens({ className }: { className?: string }) {
           icon={Lock}
           actions={
             <Button asChild size="sm" variant="outline">
-              <Link href="/settings/billing/plans">{translate('seePlans')}</Link>
+              <Link href={plansHref(locked.plan)}>{translate('seePlans')}</Link>
             </Button>
           }
         >
-          {locked.plan
-            ? translate('newAPITokensComeWithThePlan', { name: locked.plan.name })
-            : translate('yourPlanDoesNotIncludeNewAPITokens')}{' '}
+          {locked.plan ? (
+            <Bold text={translate('newAPITokensComeWithThePlan', { name: locked.plan.name })} />
+          ) : (
+            translate('yourPlanDoesNotIncludeNewAPITokens')
+          )}{' '}
           {translate('tokensYouAlreadyHaveKeepWorking')}
         </Callout>
       )}

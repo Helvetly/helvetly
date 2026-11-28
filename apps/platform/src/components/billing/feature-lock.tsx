@@ -8,7 +8,6 @@ import { cn } from '@helvetly/ui/lib/utils'
 import { Download, Lock } from 'lucide-react'
 import Link from 'next/link'
 import type { ReactNode } from 'react'
-import { toast } from 'sonner'
 
 import {
   FEATURE_LABELS,
@@ -17,9 +16,13 @@ import {
   type Billing,
   type FeatureKey,
 } from '@/lib/billing'
+import { Bold } from '@/components/i18n/bold'
 import { translate } from '@/lib/i18n'
 
-export const PLANS_HREF = '/settings/billing/plans'
+import { plansHref } from './upgrade'
+import { openUpgrade } from './upgrade-store'
+
+export { PLANS_HREF } from './upgrade'
 
 /** A feature the workspace's plan lacks: the plan that has it and a short reason; null while allowed. */
 export function featureLock(billing: Billing | undefined, feature: FeatureKey) {
@@ -29,6 +32,7 @@ export function featureLock(billing: Billing | undefined, feature: FeatureKey) {
   if (!locked) return null
   const name = FEATURE_LABELS[feature]
   return {
+    feature,
     plan: locked.plan,
     name,
     hint: locked.plan
@@ -67,7 +71,7 @@ export function useEmployeesHidden() {
 /** `featureLock` for the signed-in workspace. */
 export const useFeatureLock = (feature: FeatureKey) => featureLock(useBilling().data, feature)
 
-/** The plan an entry point needs, as a small tag beside its label: "🔒 Pro". */
+/** The plan a menu item needs, as a small tag beside its label ("🔒 Pro"); the item itself opens the offer. */
 export function PlanTag({
   lock,
   className,
@@ -88,16 +92,8 @@ export function PlanTag({
   )
 }
 
-/** A toast for an entry point the plan lacks, with the way to the plans. */
-export function toastLocked(
-  lock: NonNullable<FeatureLock>,
-  seePlans = () => window.location.assign(PLANS_HREF),
-) {
-  toast(`${lock.hint}.`, {
-    id: `locked-${lock.hint}`,
-    action: { label: seeLabel(lock), onClick: seePlans },
-  })
-}
+/** Opens the upgrade drawer for a feature the plan lacks: what it gives, then the way to the plans. */
+export const offerUpgrade = (lock: NonNullable<FeatureLock>) => openUpgrade(lock.feature)
 
 /** Why a page's new work is off, in the page's content: what stays available and the way to the plans. */
 export function FeatureLockNotice({
@@ -115,6 +111,7 @@ export function FeatureLockNotice({
 }) {
   if (!lock) return null
   const label = seeLabel(lock)
+  const href = plansHref(lock.plan)
   return (
     <Callout
       data-slot="feature-lock-notice"
@@ -128,28 +125,31 @@ export function FeatureLockNotice({
           </Button>
         ) : (
           <Button asChild size="sm" variant="outline">
-            <Link href={PLANS_HREF}>{label}</Link>
+            <Link href={href}>{label}</Link>
           </Button>
         )
       }
     >
-      {lock.plan
-        ? translate('upgradeToUseFeature', { plan: lock.plan.name, name: lock.name })
-        : `${lock.hint}.`}{' '}
+      {lock.plan ? (
+        <Bold text={translate('upgradeToUseFeature', { plan: lock.plan.name, name: lock.name })} />
+      ) : (
+        `${lock.hint}.`
+      )}{' '}
       {kept}
     </Callout>
   )
 }
 
-/** The action while allowed; a toast naming the plan it needs while locked. */
+/** The action while allowed; the upgrade drawer while locked. */
 export const unlessLocked = (lock: FeatureLock, action: () => void) =>
-  lock ? () => toastLocked(lock) : action
+  lock ? () => offerUpgrade(lock) : action
 
-/** A plan lock as a menu action's disabled reason (its tooltip) and plan tag. */
-export const lockedAction = (lock: FeatureLock): Pick<Action, 'disabledReason' | 'extra'> => ({
-  disabledReason: lock?.hint,
-  extra: lock && <PlanTag lock={lock} />,
-})
+/**
+ * A plan lock on a menu action: the plan's tag beside it and, while locked, the upgrade drawer instead of the action.
+ * Spread it after the action's own `onSelect`.
+ */
+export const lockedAction = (lock: FeatureLock): Pick<Action, 'onSelect' | 'extra'> =>
+  lock ? { extra: <PlanTag lock={lock} />, onSelect: () => offerUpgrade(lock) } : {}
 
 /** A menu's CSV download, or, on a plan without data exports, a disabled action naming the plan that has them. */
 export function useExportAction(label: string, href: string): Action {
@@ -161,8 +161,7 @@ export function useExportAction(label: string, href: string): Action {
     label,
     href: lock ? undefined : href,
     download: true,
-    disabledReason: lock?.hint,
-    extra: lock && <PlanTag lock={lock} />,
+    ...lockedAction(lock),
   }
 }
 

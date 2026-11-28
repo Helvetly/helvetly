@@ -73,11 +73,12 @@ import { toast } from 'sonner'
 import { AIBudgetTip } from '@/components/ai/ai-budget'
 import {
   lockedAction,
+  offerUpgrade,
   PlanTag,
-  toastLocked,
   useFeatureLock,
   type FeatureLock,
 } from '@/components/billing/feature-lock'
+import { UpgradePage } from '@/components/billing/upgrade'
 import { toastError } from '@/components/billing/upgrade-prompt'
 import { ListFilters, SingleSelect } from '@/components/data/list-filters'
 import { ListSearch } from '@/components/data/list-toolbar'
@@ -858,8 +859,8 @@ export function DocumentsPage() {
               group: 'send',
               icon: <FileSignature />,
               label: translate('sendForSignature'),
-              ...lockedAction(signLock),
               onSelect: () => setSignFrom(file),
+              ...lockedAction(signLock),
             },
             single && folder && starAction(folder, toggleStar),
             canWrite &&
@@ -904,8 +905,8 @@ export function DocumentsPage() {
               group: 'create',
               icon: <LayoutTemplate />,
               label: translate('makeATemplate'),
-              ...lockedAction(templateLock),
               onSelect: () => setEditing({ template: null, document: file }),
+              ...lockedAction(templateLock),
             },
             canWrite &&
               ai.available && {
@@ -914,9 +915,9 @@ export function DocumentsPage() {
                 tone: 'ai',
                 icon: <HeidiSparkle />,
                 label: translate('extractWithAI'),
-                ...lockedAction(aiLock),
-                disabledReason: aiLock?.hint ?? extract ?? undefined,
+                disabledReason: aiLock ? undefined : (extract ?? undefined),
                 onSelect: () => setExtracting(split.files),
+                ...lockedAction(aiLock),
               },
             canWrite &&
               !locked && {
@@ -1133,19 +1134,18 @@ export function DocumentsPage() {
         // Upload, Create, Organize and "…" act on files; Templates and Signatures put their own
         // "New" here instead, and Trash has its controls under the tabs.
         actions={
-          (sectionLock && <PlanTag lock={sectionLock} className="self-center" />) ||
-          (canWrite && listing && (
+          canWrite &&
+          listing && (
             <>
               {ai.available && (
                 <AIBudgetTip usedUp={ai.usedUp}>
                   <Button
                     variant="ai"
                     disabled={ai.usedUp}
-                    onClick={() => (aiLock ? toastLocked(aiLock) : setOrganizing(true))}
+                    onClick={() => (aiLock ? offerUpgrade(aiLock) : setOrganizing(true))}
                   >
                     <HeidiSparkle />
                     {translate('organizeButton')}
-                    {aiLock && <PlanTag lock={aiLock} />}
                   </Button>
                 </AIBudgetTip>
               )}
@@ -1158,12 +1158,12 @@ export function DocumentsPage() {
                 onFolder={() => setNewFolderIn(current)}
               />
             </>
-          ))
+          )
         }
         primary={primaryLabel}
         onPrimary={() => {
           if (listing) picker$.current?.click()
-          else if (sectionLock) toastLocked(sectionLock)
+          else if (sectionLock) offerUpgrade(sectionLock)
           else if (view.section === 'templates') setEditing({ template: null, document: null })
           else setSignFrom(null)
         }}
@@ -1285,7 +1285,9 @@ export function DocumentsPage() {
           {/* The search field's own row, filled while it is open (see ListSearch). */}
           <div ref={setSearchRow} className="sticky top-[100px] z-10" />
 
-          {view.section === 'templates' ? (
+          {sectionLock ? (
+            <UpgradePage feature={sectionLock.feature} />
+          ) : view.section === 'templates' ? (
             <TemplatesView
               onEdit={(template) => setEditing({ template, document: null })}
               onFill={(template) => setFilling(template)}
@@ -2333,8 +2335,8 @@ function CreateMenu({
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="min-w-60">
         <DropdownMenuItem
-          disabled={Boolean(templateLock) || noTemplates}
-          onSelect={onFromTemplate}
+          disabled={!templateLock && noTemplates}
+          onSelect={templateLock ? () => offerUpgrade(templateLock) : onFromTemplate}
           className="items-start py-2"
         >
           <LayoutTemplate className="mt-0.5" />
@@ -2348,9 +2350,7 @@ function CreateMenu({
           </span>
           {templateLock && <PlanTag lock={templateLock} />}
         </DropdownMenuItem>
-        <DropdownMenuItem
-          disabled={Boolean(signLock)}
-          onSelect={onSign}
+        <DropdownMenuItem onSelect={signLock ? () => offerUpgrade(signLock) : onSign}
           className="items-start py-2"
         >
           <FileSignature className="mt-0.5" />

@@ -99,7 +99,7 @@ describe('planCards', () => {
     expect(featureLabels('pro')).toEqual([
       'Everything in Basic',
       'Heidi AI assistant',
-      'AI import & smart capture',
+      'AI receipt & invoice import',
       'E-signatures & contracts',
       'Automatic reminders',
     ])
@@ -132,12 +132,12 @@ describe('planCards', () => {
 })
 
 describe('AI import wording', () => {
-  it('names it "AI import & smart capture" in English and translates it in every language', () => {
+  it('names it "AI receipt & invoice import" in English and translates it in every language', () => {
     const en = translatorFor('en')
-    expect(en('planRowAIImport')).toBe('AI import & smart capture')
-    expect(en('planCardAIImport')).toBe('AI import & smart capture')
+    expect(en('planRowAIImport')).toBe('AI receipt & invoice import')
+    expect(en('planCardAIImport')).toBe('AI receipt & invoice import')
     expect(en('planHintAIImport')).toBe(
-      'Drop PDFs, photos or spreadsheets — invoices, clients and expenses are created for you.',
+      'Drop PDFs, photos or spreadsheets — invoices, clients and expenses are created for you, and receipts are read into expenses. Attaching a receipt to an expense by hand is on every plan.',
     )
     for (const language of ['de', 'fr', 'it', 'nl', 'cs', 'sv'] as const) {
       const translate = translatorFor(language)

@@ -26,23 +26,24 @@ export function WorkspaceMark({
       aria-hidden
       // The letter keeps its colour on the tile: menu items recolour a child on hover.
       className={cn(
-        'relative flex size-8 shrink-0 items-center justify-center overflow-hidden rounded-lg text-body font-semibold',
+        // `--mark-r` is the frame's radius; the logo's is 1px less, so the corners stay concentric around the gap.
+        'relative flex size-8 shrink-0 items-center justify-center overflow-hidden rounded-(--mark-r) text-body font-semibold [--mark-r:var(--radius-lg)]',
         logo
-          ? 'bg-white ring-1 ring-black/10 dark:ring-white/15'
+          ? // The gap is the muted surface, so a logo on white still reads as framed.
+            'bg-muted p-px ring-1 ring-black/10 dark:ring-white/15'
           : 'bg-primary text-primary-foreground! shadow-elevation-1',
         className,
       )}
     >
       {logo ? (
-        // Its own size, centred by the tile: a margin in proportion at every size, and no parent height to depend on
-        // (a "fill" image in an absolutely placed box rendered 0 px high in the app).
+        // Sized by the frame's padding box, not "fill": a "fill" image in an absolutely placed box rendered 0 px high.
         <Image
           src={logo}
           alt=""
           width={64}
           height={64}
           unoptimized
-          className="size-3/4 object-contain"
+          className="size-full rounded-[calc(var(--mark-r)-1px)] object-cover"
           onError={() => setFailed(logo)}
         />
       ) : (

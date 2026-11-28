@@ -17,11 +17,10 @@ import { Sheet, SheetContent, SheetDescription, SheetTitle } from '@helvetly/ui/
 import { cn } from '@helvetly/ui/lib/utils'
 import { useQueryClient } from '@tanstack/react-query'
 import { CheckCheck, ChevronRight, FileSearch, LoaderCircle, Sparkles } from 'lucide-react'
-import Link from 'next/link'
 import { useEffect, useId, useMemo, useRef, useState } from 'react'
 
 import { useAIApproval } from '@/components/ai/ai-approval'
-import { featureLock, PLANS_HREF, PlanTag } from '@/components/billing/feature-lock'
+import { featureLock, offerUpgrade } from '@/components/billing/feature-lock'
 import { RecordLink } from '@/components/record-link'
 import { useAI } from '@/lib/ai'
 import { ApiError, errorMessage } from '@/lib/api'
@@ -452,14 +451,16 @@ export function WorkspaceAuditButton() {
     setStopping(true)
   }
   if (!ai.available || !billing.data) return null
+  // On a plan without it the button opens the audit's offer in place, never a badge or a jump to the plans.
   if (lock) {
     return (
-      <Button asChild variant="outline">
-        <Link href={PLANS_HREF}>
-          <Sparkles aria-hidden className="text-heidi" />
-          <span className="@max-2xl:sr-only">{translate('workspaceAuditAudit')}</span>
-          <PlanTag lock={lock} />
-        </Link>
+      <Button
+        variant="outline"
+        aria-label={translate('workspaceAuditAudit')}
+        onClick={() => offerUpgrade(lock)}
+      >
+        <Sparkles aria-hidden className="text-heidi" />
+        <span className="@max-2xl:hidden">{translate('workspaceAuditAudit')}</span>
       </Button>
     )
   }

@@ -122,7 +122,13 @@ export { usageKey }
 /** One conversation with Heidi: sending, streaming, stopping, retrying and confirmations. */
 const noScreens: readonly string[] = []
 
-export function useHeidiChat(page: HeidiPage, scope: string, paths: readonly string[] = noScreens) {
+export function useHeidiChat(
+  page: HeidiPage,
+  scope: string,
+  paths: readonly string[] = noScreens,
+  /** False while the plan lacks Heidi (or billing is unknown): no conversation is loaded. */
+  enabled = true,
+) {
   const queryClient = useQueryClient()
   const storageKey = `${STORAGE}:${scope}`
   // The conversation to pick up again, read once from this browser.
@@ -182,9 +188,9 @@ export function useHeidiChat(page: HeidiPage, scope: string, paths: readonly str
 
   // Resume the last conversation once, if it is recent enough.
   useEffect(() => {
-    if (!resumeId) return
+    if (!resumeId || !enabled) return
     load(resumeId, () => setConversationId(newConversationId()))
-  }, [resumeId, load])
+  }, [resumeId, load, enabled])
 
   const update = useCallback(
     (id: string, change: (message: ChatMessage) => Partial<ChatMessage>) =>

@@ -37,6 +37,7 @@ import { ApprovalInbox } from '@/components/approvals/approval-inbox'
 import {
   useExportAction,
   FeatureLockNotice,
+  lockedAction,
   unlessLocked,
   useFeatureLock,
 } from '@/components/billing/feature-lock'
@@ -129,6 +130,7 @@ export function ExpensesPage() {
   const canManage = canManageExpenses(useSession().data?.role)
   const canWrite = useCan('write:expenses')
   const lock = useFeatureLock('expenses')
+  const importLock = useFeatureLock('ai_import')
   // a plan without expenses keeps the ones there are readable, but adds none
   const canAdd = canWrite && !lock
 
@@ -333,13 +335,15 @@ export function ExpensesPage() {
     `${translate('exportCSV')}${filtered || params.view !== 'all' ? translate('thisView') : ''}`,
     localizedHref(exportUrl(params)),
   )
+  // Import receipts, Export CSV, then the categories after a separator.
   const pageItems: ActionMenuSpec['actions'] = [
     canAdd && {
       id: 'import',
-      group: 'create',
+      group: 'view',
       icon: <FileUp />,
       label: translate('importReceipts'),
       onSelect: importReceipts,
+      ...lockedAction(importLock),
     },
     exportAction,
     canManage && {

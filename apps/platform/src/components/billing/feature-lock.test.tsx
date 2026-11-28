@@ -4,6 +4,7 @@ import { employeesHidden, featureLock } from './feature-lock'
 test('a feature the plan lacks names the cheapest plan that has it', () => {
   const basic = billingFixture({ plan: 'basic', locked: false })
   expect(featureLock(basic, 'heidi')).toEqual({
+    feature: 'heidi',
     plan: expect.objectContaining({ id: 'pro' }),
     name: 'Heidi',
     hint: 'Your plan doesn’t include Heidi; Pro does',
@@ -44,4 +45,12 @@ test('employees are hidden on a plan without them unless the owner has records t
   expect(employeesHidden(undefined)).toBe(false)
   expect(employeesHidden(billingFixture())).toBe(true)
   expect(employeesHidden(billingFixture({ plan: '', locked: true, features: [] }))).toBe(false)
+})
+
+test('every gated feature has its own upgrade copy: a title, a pitch and three benefits', async () => {
+  const { UPGRADES } = await import('./upgrades')
+  const incomplete = Object.entries(UPGRADES).filter(
+    ([, upgrade]) => !upgrade.title || !upgrade.pitch || upgrade.benefits.length !== 3,
+  )
+  expect(incomplete.map(([feature]) => feature)).toEqual([])
 })

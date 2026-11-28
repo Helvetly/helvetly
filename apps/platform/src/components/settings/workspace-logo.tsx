@@ -55,7 +55,11 @@ export function WorkspaceLogoControl({
   if (!canEdit)
     return (
       <div data-testid="workspace-logo">
-        <WorkspaceMark name={name} logoUrl={logoUrl} className="size-16 rounded-2xl text-page" />
+        <WorkspaceMark
+          name={name}
+          logoUrl={logoUrl}
+          className="size-16 text-page [--mark-r:var(--radius-2xl)]"
+        />
       </div>
     )
 
@@ -103,7 +107,7 @@ export function WorkspaceLogoControl({
           <WorkspaceMark
             name={name}
             logoUrl={logoUrl}
-            className="size-20 shrink-0 rounded-lg ring-1 ring-border"
+            className="size-20 shrink-0 ring-1 ring-border"
           />
         ) : (
           <span className="flex size-20 shrink-0 items-center justify-center rounded-lg bg-muted text-muted-foreground ring-1 ring-border">

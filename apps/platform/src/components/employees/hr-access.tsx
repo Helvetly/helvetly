@@ -1,7 +1,7 @@
 'use client'
 
 import { Tooltip, TooltipContent, TooltipTrigger } from '@helvetly/ui/components/tooltip'
-import { Banknote, FileLock2, IdCard, Users } from 'lucide-react'
+import { Banknote, IdCard } from 'lucide-react'
 import { useRouter } from 'next/navigation'
 import type { ReactNode } from 'react'
 
@@ -10,7 +10,7 @@ import {
   useFeatureLock,
   type FeatureLock,
 } from '@/components/billing/feature-lock'
-import { UpsellCard } from '@/components/billing/upsell-card'
+import { UpgradePage } from '@/components/billing/upgrade'
 import { useBilling } from '@/lib/billing'
 import { translate } from '@/lib/i18n'
 import { can, useScopes } from '@/lib/permissions'
@@ -86,21 +86,7 @@ export function HrLockNotice({ hr }: { hr: HrAccess }) {
 /** The Employees module offered where it would be, on a plan without it. */
 export function HrUpsell({ hr }: { hr: HrAccess }) {
   if (!hr.lock) return null
-  return (
-    <div className="p-3 md:p-5">
-      <UpsellCard
-        heading="h2"
-        lock={hr.lock}
-        title={translate('employeesUpsellTitle')}
-        pitch={translate('employeesUpsellPitch')}
-        benefits={[
-          { icon: Users, text: translate('employeesBenefitRecords') },
-          { icon: Banknote, text: translate('employeesBenefitPayroll') },
-          { icon: FileLock2, text: translate('employeesBenefitFiles') },
-        ]}
-      />
-    </div>
-  )
+  return <UpgradePage feature="employees" />
 }
 
 /** The module's two screens as the header's tabs, each where the person may read it. */

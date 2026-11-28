@@ -28,6 +28,8 @@ import { useRouter } from 'next/navigation'
 import { useState, type ComponentProps, type ReactNode } from 'react'
 import { toast } from 'sonner'
 
+import { offerUpgrade, useFeatureLock } from '@/components/billing/feature-lock'
+import { PlanChip } from '@/components/billing/upgrade'
 import { toastError } from '@/components/billing/upgrade-prompt'
 import { ClientEngagements } from '@/components/clients/client-engagements'
 import { ImportDrawer } from '@/components/import/import-drawer'
@@ -374,6 +376,7 @@ function Detail({
   onClose: () => void
   onCommand: (command: ClientCommand, client: Client) => void
 }) {
+  const portalLock = useFeatureLock('client_portal')
   const lines = addressLines(client)
   const missing = client.missing_fields.map((field) => ADDRESS_LABELS[field])
   const country = client.country ? countryName(client.country) : null
@@ -663,12 +666,18 @@ function Detail({
         <Panel
           title={translate('clientPortal')}
           action={
-            <Switch
+            <span className="inline-flex items-center gap-2">
+              {portalLock && !client.portal_enabled && (
+                <PlanChip feature={portalLock.feature} plan={portalLock.plan} />
+              )}
+              <Switch
               aria-label={translate('clientPortal')}
               checked={Boolean(client.portal_enabled)}
               disabled={!canWrite || saveClient.isPending}
               onCheckedChange={(on) =>
-                saveClient.mutate(
+                portalLock && on
+                  ? offerUpgrade(portalLock)
+                  : saveClient.mutate(
                   { id: client.id, input: { portal_enabled: on } },
                   {
                     onSuccess: () =>
@@ -680,6 +689,7 @@ function Detail({
                 )
               }
             />
+            </span>
           }
         >
           <PortalAccess client={client} canWrite={canWrite} onAddEmail={edit} />
