@@ -164,8 +164,7 @@ export function Combobox({
                   'min-w-0 flex-1 truncate text-left',
                   // The clear button sits over this gap, just before the chevron.
                   clearable && 'mr-5',
-                  // As light as a typed field's placeholder, so nothing chosen never reads as a value.
-                  !selected && 'text-placeholder',
+                  !selected && 'text-muted-foreground',
                 )}
               >
                 {selected ? (renderValue?.(selected) ?? selected.label) : placeholder}
