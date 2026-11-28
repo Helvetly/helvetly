@@ -398,11 +398,11 @@ function Editor({
       : emptyValues(settings, preset, kind),
   )
   const [draftId, setDraftId] = useState(invoice?.id ?? null)
-  const lockCredit = (input: Partial<InvoiceInput>) => lockedInput(kind, input)
+  const editableInput = (input: Partial<InvoiceInput>) => lockedInput(kind, input)
   const [savedPayload, setSavedPayload] = useState(() =>
     invoice
       ? JSON.stringify(
-          lockCredit(toInput(valuesFromInvoice(invoice, settings.default_vat_rate)).input),
+          editableInput(toInput(valuesFromInvoice(invoice, settings.default_vat_rate)).input),
         )
       : null,
   )
@@ -485,7 +485,7 @@ function Editor({
     payment_methods: usableMethods(values.payment_methods, settings, values.currency),
   }
   const converted = toInput(sendable)
-  const body = lockCredit(converted.input)
+  const body = editableInput(converted.input)
   // The kind is fixed once the draft exists, so only the first save sends it.
   const createBody: Partial<InvoiceInput> = { ...body, kind }
   const payload = JSON.stringify(body)
@@ -816,6 +816,7 @@ function Editor({
                   <Combobox
                     value={values.currency}
                     options={CURRENCY_OPTIONS}
+                    disabled={Boolean(preceding)}
                     label={translate('currency')}
                     placeholder={translate('currency')}
                     renderValue={(option) => option.value}
@@ -917,7 +918,7 @@ function Editor({
                     missing={translate('chooseWhoThisInvoiceIsFor')}
                     client={client ?? null}
                     open={picking}
-                    locked={credit}
+                    locked={Boolean(preceding)}
                     invalid={clientError && !values.client_id}
                     onOpenChange={setPicking}
                     onPick={(picked) => {
