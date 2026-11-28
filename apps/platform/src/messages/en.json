@@ -5994,7 +5994,7 @@
   "attachments": "Attachments",
   "emailPreview": "Email preview",
   "emailLanguage": "Email language",
-  "emailLanguageTip": "The email's text comes from your email template in this language (Settings → Email templates).",
+  "emailLanguageTip": "Helvetly fills in the message in the selected language. You can edit it before sending.",
   "theEmailToTheSigners": "The email to the signers",
   "eachSignerGetsThisEmailWithTheirOwnLink": "Each signer gets this email with their own link below the message. The title also heads the signing page.",
   "forClient": "For: {name}",

@@ -5994,7 +5994,7 @@
   "attachments": "Allegati",
   "emailPreview": "Anteprima dell’e-mail",
   "emailLanguage": "Lingua dell’e-mail",
-  "emailLanguageTip": "Il testo dell’e-mail viene dal suo modello e-mail in questa lingua (Impostazioni → Modelli e-mail).",
+  "emailLanguageTip": "Helvetly prepara il messaggio nella lingua scelta. Puoi modificarlo prima di inviarlo.",
   "theEmailToTheSigners": "L’e-mail ai firmatari",
   "eachSignerGetsThisEmailWithTheirOwnLink": "Ogni firmatario riceve questa e-mail con il proprio link sotto il messaggio. Il titolo compare anche in cima alla pagina di firma.",
   "forClient": "Per: {name}",
