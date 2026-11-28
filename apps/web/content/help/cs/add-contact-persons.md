@@ -9,7 +9,7 @@ updated: 2026-11-28
 Uložte si lidi za každým klientem, abyste vždy věděli, koho oslovit.
 
 1. S oprávněním upravovat klienty otevřete klienta v **Clients** a zvolte **People**.
-2. Klikněte na **Add contact**, zadejte jméno a volitelně e-mail a telefon a potvrďte přes **Add contact**.
+2. Klikněte na **Add contact**. Zadejte jméno a e-mailovou adresu. Telefonní číslo je nepovinné. Kontakt uložte tlačítkem **Add contact**.
 3. Pro úpravy, odstranění nebo **Make primary** použijte nabídku **Actions** (…) vedle kontaktu.
 
 ## Co je dobré vědět

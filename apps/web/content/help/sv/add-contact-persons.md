@@ -10,7 +10,7 @@ updated: 2026-11-28
 Spara personerna bakom kunden så att du alltid vet vem du ska kontakta.
 
 1. Öppna kunden under **Clients** med behörighet att redigera kunder och välj **People**.
-2. Klicka på **Add contact**, ange namn och vid behov mejl och telefon, och klicka sedan på **Add contact**.
+2. Klicka på **Add contact**. Ange namn och e-postadress. Telefonnummer är valfritt. Klicka på **Add contact** för att spara.
 3. Använd menyn **Actions** (…) bredvid kontakten för att redigera, ta bort eller välja **Make primary**.
 
 ## Bra att veta

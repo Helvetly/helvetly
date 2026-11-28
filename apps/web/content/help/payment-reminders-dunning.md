@@ -1,19 +1,19 @@
 ---
 title: Send payment reminders (dunning)
-description: Send automatic reminders for overdue invoices with up to three levels, fees, interest and a QR bill for the total.
+description: Send payment reminders in up to ten steps, with optional fees, interest and a QR bill.
 category: Invoices and getting paid
 order: 12
-updated: 2026-11-15
+updated: 2026-11-28
 ---
 
 Let Helvetly chase overdue invoices for you, politely and on time.
 
 Automatic reminders need **Pro** or **Business**; each reminder sent uses one automated action.
 
-1. Go to **Settings → Documents → Dunning** and turn on **Send reminders automatically**.
-2. Set up to three levels. For each level, set when it is **Sent**, an optional **Fee** and **Own text**. You can also set **Default interest**.
-3. Overdue invoices then get each level once, by email to the client's billing address, with a QR bill for the total.
-4. To act on one invoice, open it. The reminders card lets you **Send … now**, **Pause** or **Resume**. Each sent letter opens as a PDF.
+1. In **Settings → Client emails**, turn on **Reminders for overdue invoices**.
+2. Open **Reminder steps** to set up to ten steps. Choose the timing and wording for each step, whether to attach a QR bill, and any applicable fees or interest.
+3. Each step sends one email to the invoice recipient. If you attach a QR bill, it shows the amount still due.
+4. Open an invoice to send its next reminder manually. Use **Pause** or **Resume** to control automatic reminders for that invoice. Open any sent reminder to download its PDF.
 5. To leave a client out, edit the client and turn off **Payment reminders**.
 
 ## Good to know

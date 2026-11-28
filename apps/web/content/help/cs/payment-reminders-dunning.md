@@ -1,19 +1,19 @@
 ---
 title: Odesílání upomínek plateb (dunning)
-description: Automaticky upomínejte faktury po splatnosti až ve třech úrovních s poplatky, úroky a QR účtem na celkovou částku.
+description: Nastavte až deset platebních upomínek. Podle potřeby můžete přidat poplatky, úroky a QR fakturu.
 category: Invoices and getting paid
 order: 12
-updated: 2026-11-15
+updated: 2026-11-28
 ---
 
 Nechte Helvetly zdvořile a včas upomínat nezaplacené faktury.
 
 Automatické upomínky vyžadují **Pro** nebo **Business**; každá odeslaná upomínka spotřebuje jednu automatickou akci.
 
-1. Přejděte do **Settings → Documents → Dunning** a zapněte **Send reminders automatically**.
-2. Nastavte až tři úrovně. Pro každou nastavte termín **Sent**, volitelný **Fee** a **Own text**. Můžete nastavit i **Default interest**.
-3. Faktury po splatnosti pak obdrží každou úroveň jednou e-mailem na fakturační adresu klienta s QR účtem na celkovou částku.
-4. Pro jednu fakturu ji otevřete. Karta upomínek nabízí **Send … now**, **Pause** a **Resume**. Každý odeslaný dopis lze otevřít jako PDF.
+1. V **Settings → Client emails** zapněte **Reminders for overdue invoices**.
+2. Otevřete **Reminder steps** a nastavte až deset kroků. U každého zvolte termín a text upomínky a zda chcete přiložit QR fakturu. Podle potřeby nastavte i poplatky a úroky.
+3. V každém kroku dostane příjemce faktury jeden e-mail. Přiložená QR faktura uvádí zbývající dlužnou částku.
+4. Chcete-li další upomínku odeslat ručně, otevřete fakturu. Automatické upomínky u této faktury můžete pozastavit pomocí **Pause** a obnovit pomocí **Resume**. Každou odeslanou upomínku lze otevřít jako PDF.
 5. Pro vynechání klienta upravte jeho údaje a vypněte **Payment reminders**.
 
 ## Co je dobré vědět

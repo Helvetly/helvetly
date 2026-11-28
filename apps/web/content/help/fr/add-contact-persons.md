@@ -10,7 +10,7 @@ updated: 2026-11-28
 Enregistrez les personnes qui travaillent chez chaque client pour toujours savoir qui contacter.
 
 1. Avec le droit de modifier les clients, ouvrez la fiche du client dans **Clients**, puis l’onglet **Personnes**.
-2. Cliquez sur **Ajouter un contact**, saisissez un nom et, si souhaité, un e-mail et un téléphone, puis cliquez sur **Ajouter un contact**.
+2. Cliquez sur **Ajouter un contact**. Saisissez son nom et son adresse e-mail. Le numéro de téléphone est facultatif. Cliquez sur **Ajouter un contact** pour enregistrer.
 3. Pour modifier, supprimer ou choisir **Rendre primaire**, utilisez le menu **Actions** (…) à côté du contact.
 
 ## Bon à savoir

@@ -9,7 +9,7 @@ updated: 2026-11-28
 Store the people behind each client so you always know who to reach.
 
 1. With permission to edit clients, open the client in **Clients** and select **People**.
-2. Click **Add contact**, enter a name and optionally an email and phone, then click **Add contact**.
+2. Click **Add contact**. Enter a name and email address. You can also add a phone number. Click **Add contact** to save.
 3. To edit, remove or **Make primary**, use the **Actions** (…) menu next to the contact.
 
 ## Good to know

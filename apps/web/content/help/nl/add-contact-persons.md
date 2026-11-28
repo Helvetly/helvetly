@@ -9,7 +9,7 @@ updated: 2026-11-28
 Leg de mensen achter elke klant vast, zodat je altijd weet wie je kunt bereiken.
 
 1. Open met bewerkrechten voor klanten de klant onder **Clients** en selecteer **People**.
-2. Klik op **Add contact**, voer een naam en optioneel e-mailadres en telefoonnummer in en klik op **Add contact**.
+2. Klik op **Add contact**. Vul de naam en het e-mailadres in. Het telefoonnummer is optioneel. Klik op **Add contact** om op te slaan.
 3. Gebruik het menu **Actions** (…) naast de contactpersoon om gegevens te wijzigen, het contact te verwijderen of **Make primary** te kiezen.
 
 ## Goed om te weten
