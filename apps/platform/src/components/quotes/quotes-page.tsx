@@ -69,6 +69,7 @@ import {
 } from '@/lib/quotes'
 import { useContractCounts } from '@/lib/templates'
 import { setUrlQuery } from '@/lib/url-query'
+import { useSelectedRows } from '@/lib/use-selected-rows'
 import { useStableCallback } from '@/lib/use-stable-callback'
 
 import { QuoteRowStatus } from './quote-bits'
@@ -273,7 +274,6 @@ export function QuotesPage() {
   }
   const sort = parseSort(query.get('sort'), QUOTE_SORT_FIELDS, DEFAULT_QUOTE_SORT)
   const [search, setSearch] = useState(term)
-  const [selected, setSelected] = useState<ReadonlySet<string>>(new Set())
   const [confirming, setConfirming] = useState<{ kind: BulkKind; quotes: Quote[] } | null>(null)
   /** The quote whose drawer opens in the editor (Edit, a revised quote). */
   const [editId, setEditId] = useState<string | null>(null)
@@ -290,9 +290,9 @@ export function QuotesPage() {
   })
   const prefetch = usePrefetch(quoteQuery)
   const rows = list.data?.data ?? []
+  const { selected, selectedRows, setSelected, toggleRow } = useSelectedRows(rows)
   const meta = list.data?.meta
-  const selectedRows = rows.filter((row) => selected.has(row.id))
-  const allSelected = rows.length > 0 && selectedRows.length === rows.length
+  const allSelected = rows.length > 0 && rows.every((row) => selected.has(row.id))
   const active = VIEWS.findIndex((view) => view.status === status)
   const importDrawer = useImportDrawer()
   const canImport = canWrite
@@ -324,12 +324,6 @@ export function QuotesPage() {
   const sortBy = (field: QuoteSortField, desc: boolean) =>
     navigate({
       sort: sortParam({ field, desc }, DEFAULT_QUOTE_SORT),
-    })
-  const toggleRow = (id: string) =>
-    setSelected((current) => {
-      const next = new Set(current)
-      if (!next.delete(id)) next.add(id)
-      return next
     })
 
   const commands = useQuoteCommands({
@@ -436,7 +430,7 @@ export function QuotesPage() {
         }}
         selectAll={
           rows.length && !allSelected
-            ? { onSelect: () => setSelected(new Set(rows.map((row) => row.id))) }
+            ? { onSelect: () => setSelected(new Set([...selected, ...rows.map((row) => row.id)])) }
             : undefined
         }
         onRefresh={() => void queryClient.invalidateQueries({ queryKey: ['quotes'] })}
