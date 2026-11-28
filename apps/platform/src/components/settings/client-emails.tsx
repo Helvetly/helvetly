@@ -7,7 +7,8 @@ import { MailCheck, PanelBottom } from 'lucide-react'
 import Link from 'next/link'
 import { toast } from 'sonner'
 
-import { useFeatureLock } from '@/components/billing/feature-lock'
+import { useFeatureLock, type FeatureLock } from '@/components/billing/feature-lock'
+import { PlanChip } from '@/components/billing/upgrade'
 import { toastError } from '@/components/billing/upgrade-prompt'
 import { apiFieldErrors, useSectionForm } from '@/components/section-form'
 import { translate } from '@/lib/i18n'
@@ -71,6 +72,8 @@ type Row = {
   checked: boolean
   save: (on: boolean) => Promise<unknown>
   disabledReason?: string
+  /** The plan the option needs, as a chip beside its label that opens the upgrade offer. */
+  lock?: FeatureLock
   link?: { href: string; label: string }
 }
 
@@ -126,7 +129,7 @@ function AutomaticEmails({ manager }: { manager: boolean }) {
       ...invoiceRow((on) => ({ dunning: { enabled: on } })),
       // A plan without automations keeps a reminder already on, and offers no way to turn one on.
       ...(automations && !invoices.dunning.enabled && canInvoices
-        ? { disabledReason: `${automations.hint}.` }
+        ? { disabledReason: `${automations.hint}.`, lock: automations }
         : {}),
       link: { href: '/settings/invoices#dunning', label: translate('clientEmailsReminderSteps') },
     },
@@ -156,7 +159,16 @@ function AutomaticEmails({ manager }: { manager: boolean }) {
         <div key={row.id} className="grid gap-1.5">
           <SwitchRow
             id={`client-emails-${row.id}`}
-            label={row.label}
+            label={
+              row.lock ? (
+                <span className="inline-flex flex-wrap items-center gap-1.5">
+                  {row.label}
+                  <PlanChip feature={row.lock.feature} plan={row.lock.plan} />
+                </span>
+              ) : (
+                row.label
+              )
+            }
             description={row.description}
             checked={row.checked}
             disabled={busy}

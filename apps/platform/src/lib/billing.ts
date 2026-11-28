@@ -365,7 +365,8 @@ export function lockedFeature(
   billing: Billing | undefined,
   feature: FeatureKey,
 ): { plan: Plan | null } | null {
-  if (!billing || billing.features.includes(feature)) return null
+  // An answer without features (billing off for this member, a stub) gates nothing; the API still refuses.
+  if (!Array.isArray(billing?.features) || billing.features.includes(feature)) return null
   return { plan: billing.plans.find((plan) => plan.features.includes(feature)) ?? null }
 }
 

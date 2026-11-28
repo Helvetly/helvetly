@@ -31,7 +31,8 @@ import { usePathname, useSearchParams } from 'next/navigation'
 import { useState } from 'react'
 import { toast } from 'sonner'
 
-import { FeatureLockNotice, useFeatureLock } from '@/components/billing/feature-lock'
+import { useFeatureLock } from '@/components/billing/feature-lock'
+import { UpgradeCard } from '@/components/billing/upgrade'
 import { BooksHeader } from '@/components/books/books-tabs'
 import { inputClass, NativeSelect } from '@/components/clients/fields'
 import { ariaSort, SortButton } from '@/components/data/sort-header'
@@ -173,10 +174,7 @@ export function LedgerPage() {
       <>
         <BooksHeader />
         <SettingsPage title={translate('ledger')} description={DESCRIPTION}>
-          <FeatureLockNotice
-            lock={lock}
-            kept={translate('yourInvoicesPaymentsAndExpensesStayAsThey')}
-          />
+          <UpgradeCard feature="ledger_exports" />
         </SettingsPage>
       </>
     )

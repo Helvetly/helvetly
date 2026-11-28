@@ -10,7 +10,6 @@ import { Loader } from '@helvetly/ui/components/loader'
 import { SwitchRow } from '@helvetly/ui/components/switch-row'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@helvetly/ui/components/tooltip'
 import {
-  BadgeCheck,
   FileMinus,
   FilePen,
   FilePlus,
@@ -30,8 +29,8 @@ import { useRef, useState, type ReactNode } from 'react'
 import { toast } from 'sonner'
 
 import { useFeatureLock } from '@/components/billing/feature-lock'
+import { UpgradeCard } from '@/components/billing/upgrade'
 import { toastError } from '@/components/billing/upgrade-prompt'
-import { UpsellCard } from '@/components/billing/upsell-card'
 import { fieldErrors, FormDialog } from '@/components/invoices/invoice-dialogs'
 import { apiFieldErrors, useSectionForm, type FieldErrors } from '@/components/section-form'
 import { ApiError, errorMessage } from '@/lib/api'
@@ -155,17 +154,7 @@ export function ApprovalsSettings() {
             {translate('approvalsManagersOnlyBody')}
           </SettingsEmpty>
         ) : lock ? (
-          <UpsellCard
-            heading="h2"
-            lock={lock}
-            title={translate('approvalsUpsellTitle')}
-            pitch={translate('approvalsUpsellPitch')}
-            benefits={[
-              { icon: Users, text: translate('approvalsBenefitGroups') },
-              { icon: BadgeCheck, text: translate('approvalsBenefitRules') },
-              { icon: ShieldCheck, text: translate('approvalsBenefitTrail') },
-            ]}
-          />
+          <UpgradeCard feature="document_approvals" />
         ) : (
           <Approvals />
         )}

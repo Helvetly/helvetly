@@ -5,7 +5,8 @@ import { Tooltip, TooltipContent, TooltipTrigger } from '@helvetly/ui/components
 import { Lock } from 'lucide-react'
 import { useId, useState, type ReactNode } from 'react'
 
-import { PlanTag, useEmployeesHidden, useFeatureLock } from '@/components/billing/feature-lock'
+import { useEmployeesHidden, useFeatureLock } from '@/components/billing/feature-lock'
+import { PlanChip } from '@/components/billing/upgrade'
 import { HelpTip } from '@/components/settings/help-tip'
 import { translate } from '@/lib/i18n'
 import {
@@ -113,7 +114,11 @@ export function AccessEditor({
               <HelpTip label={translate('accessHRHelpLabel')}>
                 {translate('accessSealedHelp')}
               </HelpTip>
-              {lock ? <PlanTag lock={lock} className="ml-0" /> : !canChangeHR && <OwnerOnly />}
+              {lock ? (
+                <PlanChip feature={lock.feature} plan={lock.plan} />
+              ) : (
+                !canChangeHR && <OwnerOnly />
+              )}
             </span>
           }
           rows={HR}

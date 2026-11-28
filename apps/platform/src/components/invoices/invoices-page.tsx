@@ -35,8 +35,8 @@ import { toast } from 'sonner'
 
 import { ApprovalInbox } from '@/components/approvals/approval-inbox'
 import {
+  lockedAction,
   useExportAction,
-  PlanTag,
   unlessLocked,
   useFeatureLock,
 } from '@/components/billing/feature-lock'
@@ -429,8 +429,7 @@ export function InvoicesPage() {
   const active = INVOICE_KINDS.indexOf(kind)
   const selectTab = (index: number) => update({ kind: INVOICE_KINDS[index]?.kind })
   const exportLock = useFeatureLock('data_export')
-  const aiLock = useFeatureLock('ai_import')
-  const canImport = canWrite && !aiLock
+  const canImport = canWrite
   const dropping = useImportDrop('invoices', canImport && !compose && !openId)
   const selection = {
     count: selected.size,
@@ -467,12 +466,13 @@ export function InvoicesPage() {
     localizedHref(exportUrl(params)),
   )
   const newActions = useNewInvoiceActions(openEditor, setDeriving, canWrite)
+  // Import, then Export, then the page's settings after a separator.
   const pageItems: ActionMenuSpec['actions'] = [
     canWrite && importAction,
     exportAction,
     {
       id: 'settings',
-      group: 'view',
+      group: 'edit',
       icon: <ReceiptText />,
       label: translate('invoiceSettings2'),
       onSelect: () => router.push('/settings/invoices'),
@@ -794,9 +794,8 @@ function useNewInvoiceActions(
             </span>
           </span>
         ),
-        disabledReason: corrections?.hint,
-        extra: corrections && <PlanTag lock={corrections} />,
         onSelect: () => onDerive(derived),
+        ...lockedAction(corrections),
       }
     }),
   ]

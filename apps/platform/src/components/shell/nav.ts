@@ -34,7 +34,7 @@ export type NavItem = {
   heidi?: boolean
   /** In the sidebar, opens the notifications bubble; `href` is its full page (the command palette's). */
   bell?: boolean
-  /** The plan feature it needs; without it the item carries the plan's tag. */
+  /** The plan feature it needs; without it the item opens the upgrade offer (no tag in the menu). */
   feature?: FeatureKey
   /** An area of tabbed pages: the item links to the first one the person may read (`href` is the area's first). */
   pages?: string[]

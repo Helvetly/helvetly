@@ -16,7 +16,8 @@ import { useRouter } from 'next/navigation'
 import { useMemo, useState, type FormEvent } from 'react'
 import { toast } from 'sonner'
 
-import { PlanTag, useFeatureLock } from '@/components/billing/feature-lock'
+import { offerUpgrade, useFeatureLock } from '@/components/billing/feature-lock'
+import { PlanChip } from '@/components/billing/upgrade'
 import { toastError } from '@/components/billing/upgrade-prompt'
 import { Combobox, type Option } from '@/components/clients/fields'
 import { confirmPhrase } from '@/components/confirm-phrase'
@@ -256,8 +257,8 @@ function ExportCard() {
       >
         {lock ? (
           <span className="flex items-center gap-2">
-            <PlanTag lock={lock} />
-            <Button size="sm" variant="outline" disabled>
+            <PlanChip feature={lock.feature} plan={lock.plan} />
+            <Button size="sm" variant="outline" onClick={() => offerUpgrade(lock)}>
               {translate('downloadExport')}
             </Button>
           </span>

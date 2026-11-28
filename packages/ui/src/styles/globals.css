@@ -15,6 +15,8 @@
 
 @theme inline {
   --font-heading: var(--font-sans);
+  /* A logo inset 1px in its frame (whose radius is --mark-r): corners concentric around the gap. */
+  --radius-mark-inner: calc(var(--mark-r) - 1px);
   --color-sidebar-ring: var(--sidebar-ring);
   --color-sidebar-border: var(--sidebar-border);
   --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
@@ -210,16 +212,19 @@
   --warning-solid: #dd7b26;
   --warning-surface: #fbf0e3;
   --warning-border: #f0dcc5;
-  /* Plan badges: ink ≥ 7:1 on its surface. Business is gold on black, Pro violet, Basic neutral. */
+  /* Plan badges: ink ≥ 7:1 on its surface. Business gold, Pro violet, Basic sky, Free neutral (white, so it stands out on the grey sidebar). */
   --plan-business: #4a3506;
   --plan-business-surface: #fbf1d4;
   --plan-business-border: #dcc27a;
   --plan-pro: #432b8f;
   --plan-pro-surface: #e8e0fb;
   --plan-pro-border: #b8a5ec;
-  --plan-basic: var(--muted-foreground);
-  --plan-basic-surface: var(--muted);
-  --plan-basic-border: var(--border);
+  --plan-basic: #0b4a63;
+  --plan-basic-surface: #dff1f9;
+  --plan-basic-border: #9fcfe3;
+  --plan-free: #3f3f46;
+  --plan-free-surface: #ffffff;
+  --plan-free-border: #d4d4d8;
   /* Done, paid, saved, switched on. */
   --success: #11733a;
   --success-solid: #17a052;
@@ -311,6 +316,12 @@
   --plan-pro: #d5c8fa;
   --plan-pro-surface: #2a2052;
   --plan-pro-border: #6a58b5;
+  --plan-basic: #b9e2f3;
+  --plan-basic-surface: #0f2a36;
+  --plan-basic-border: #2f6379;
+  --plan-free: #e4e4e7;
+  --plan-free-surface: #2a2a2e;
+  --plan-free-border: #55555c;
   --success: oklch(0.8 0.16 150);
   --success-solid: oklch(0.72 0.18 150);
   --success-surface: oklch(0.28 0.06 150);

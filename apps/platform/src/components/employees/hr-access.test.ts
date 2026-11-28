@@ -3,6 +3,7 @@ import { effectiveScopes } from '@/lib/permissions'
 import { hrAccess } from './hr-access'
 
 const lock = {
+  feature: 'employees' as const,
   plan: null,
   name: 'employees and payroll',
   hint: 'Your plan doesn’t include employees and payroll',

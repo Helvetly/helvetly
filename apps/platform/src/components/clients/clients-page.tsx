@@ -252,8 +252,7 @@ export function ClientsPage() {
   }
 
   const exportLock = useFeatureLock('data_export')
-  const aiLock = useFeatureLock('ai_import')
-  const canImport = canWrite && !aiLock
+  const canImport = canWrite
   const dropping = useImportDrop('clients', canImport && !formState && !openId)
   const selection = {
     count: selected.size,

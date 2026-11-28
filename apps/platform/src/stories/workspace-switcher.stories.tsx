@@ -65,3 +65,76 @@ const open = (plan: 'basic' | 'pro' | 'business'): Story => ({
 export const BasicPlan: Story = open('basic')
 export const ProPlan: Story = open('pro')
 export const BusinessPlan: Story = open('business')
+
+/** A logo drawn on white: the muted 1px gap and the ring still frame it, in both themes. */
+const whiteLogo = `data:image/svg+xml,${encodeURIComponent(
+  '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" fill="#fff"/><circle cx="32" cy="32" r="16" fill="#0f766e"/></svg>',
+)}`
+const logoSession = {
+  ...storySession,
+  workspace: { ...storySession.workspace, logo_url: whiteLogo },
+}
+
+/** The logo sits 1px inside its frame with a radius 1px smaller, so the corners are concentric. */
+const expectInset = async (frame: Element | null | undefined) => {
+  const img = frame?.querySelector('img')
+  if (!frame || !img) throw new Error('workspace logo not rendered')
+  const outer = frame.getBoundingClientRect()
+  const inner = img.getBoundingClientRect()
+  await expect(inner.left - outer.left).toBeCloseTo(1, 1)
+  await expect(outer.right - inner.right).toBeCloseTo(1, 1)
+  await expect(getComputedStyle(img).objectFit).toBe('cover')
+  await expect(parseFloat(getComputedStyle(img).borderTopLeftRadius)).toBeCloseTo(
+    parseFloat(getComputedStyle(frame).borderTopLeftRadius) - 1,
+    1,
+  )
+}
+
+export const WhiteLogo: Story = {
+  render: () => (
+    <TooltipProvider>
+      <SidebarProvider keyboardShortcut={false}>
+        <div className="w-64 p-2">
+          <WorkspaceSwitcher session={logoSession} />
+        </div>
+      </SidebarProvider>
+    </TooltipProvider>
+  ),
+  parameters: {
+    msw: {
+      handlers: [
+        http.get('/api/v1/session/workspaces', () =>
+          HttpResponse.json({
+            data: [
+              { ...logoSession.workspace, role: 'owner', current: true, plan: 'pro' },
+              {
+                id: 'wrk_logo',
+                name: 'Logo AG',
+                role: 'owner',
+                current: false,
+                logo_url: whiteLogo,
+              },
+            ],
+          }),
+        ),
+        ...handlers('pro'),
+      ],
+    },
+  },
+  play: async ({ canvasElement }) => {
+    const trigger = within(canvasElement).getByRole('button', { name: /Muster AG/ })
+    await waitFor(() => expect(trigger.querySelector('img')).not.toBeNull())
+    await expectInset(trigger.querySelector('img')?.parentElement)
+    await userEvent.click(trigger)
+    const row = await screen.findByRole('menuitem', { name: /Logo AG/ })
+    await waitFor(() => expect(row.querySelector('img')).not.toBeNull())
+    await expectInset(row.querySelector('img')?.parentElement)
+    await userEvent.keyboard('{Escape}')
+    await waitFor(() => expect(screen.queryByRole('menu')).toBeNull())
+  },
+}
+
+export const WhiteLogoDark: Story = {
+  ...WhiteLogo,
+  parameters: { ...WhiteLogo.parameters, dark: true },
+}

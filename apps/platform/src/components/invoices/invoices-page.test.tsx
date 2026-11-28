@@ -291,10 +291,10 @@ test('right-clicking the page outside the rows offers the page’s actions', asy
   const menu = await screen.findByRole('menu')
   expect(within(menu).getByText('Invoices')).toBeInTheDocument()
   expect(menuItems()).toEqual([
+    'Import',
     'Export CSV',
     'Invoice settings',
     'New invoice',
-    'Import',
     'Select all',
     'View',
     'Refresh',

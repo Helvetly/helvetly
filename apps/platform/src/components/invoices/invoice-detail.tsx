@@ -42,7 +42,7 @@ import {
   awaitsApproval,
   showsApproval,
 } from '@/components/approvals/approval-panel'
-import { PlanTag, useFeatureLock } from '@/components/billing/feature-lock'
+import { lockedAction, useFeatureLock } from '@/components/billing/feature-lock'
 import { toastError } from '@/components/billing/upgrade-prompt'
 import { useMarkSent } from '@/components/invoices/invoice-dialogs'
 import { HeroFact, HeroLink, RecordHero } from '@/components/invoices/record-hero'
@@ -846,21 +846,25 @@ function useEinvoiceAction(invoice: Invoice): Action {
       </span>
     ),
     disabled: Boolean(blocked),
-    extra: lock && <PlanTag lock={lock} className="ml-1.5" />,
-    submenu: einvoiceFormatsFor(invoice.seller?.country, invoice.buyer?.country).map((format) => ({
-      id: format.value,
-      group: 'view',
-      icon: <FileCode2 />,
-      label: (
-        <span className="grid">
-          {format.label}
-          {format.hint && <span className="text-[12px] text-muted-foreground">{format.hint}</span>}
-        </span>
-      ),
-      disabled: busy,
-      disabledReason: lock?.hint,
-      onSelect: () => void download(format.value),
-    })),
+    // On a plan without it the item opens the offer instead of the formats.
+    ...lockedAction(lock),
+    submenu: lock
+      ? undefined
+      : einvoiceFormatsFor(invoice.seller?.country, invoice.buyer?.country).map((format) => ({
+          id: format.value,
+          group: 'view',
+          icon: <FileCode2 />,
+          label: (
+            <span className="grid">
+              {format.label}
+              {format.hint && (
+                <span className="text-[12px] text-muted-foreground">{format.hint}</span>
+              )}
+            </span>
+          ),
+          disabled: busy,
+          onSelect: () => void download(format.value),
+        })),
   }
 }
 

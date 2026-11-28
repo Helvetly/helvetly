@@ -385,7 +385,7 @@ describe('pricing page', () => {
     expect(within(card(1)).getByText('Up to 5 people')).toBeTruthy()
     const stats = (index: number) => card(index).querySelector('[data-slot="plan-stats"]')
     expect(stats(1)).toHaveTextContent('15 invoices / mo · 30 clients · 500 MB')
-    expect(within(card(2)).getByText('AI import & smart capture')).toBeTruthy()
+    expect(within(card(2)).getByText('AI receipt & invoice import')).toBeTruthy()
     expect(within(card(3)).getByText('Everything in Pro')).toBeTruthy()
     expect(within(card(3)).getByText('Approvals')).toBeTruthy()
     expect(stats(3)?.textContent).toMatch(/^Unlimited invoices · Unlimited clients · \d+ GB$/)

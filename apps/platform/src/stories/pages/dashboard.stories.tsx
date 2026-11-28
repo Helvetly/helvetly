@@ -240,10 +240,20 @@ export const WorkspaceAudit: Story = {
 export const WorkspaceAuditLocked: Story = {
   parameters: pageParameters('/', {}, [...attentionHandlers(), auditUsage]),
   play: async () => {
-    const link = await body().findByRole('link', { name: /AI Audit.*Business/ })
-    await expect(link).toHaveAttribute('href', '/settings/billing/plans/')
-    await expect(within(link).getByText('Business')).toBeVisible()
-    await expect(body().queryByRole('dialog', { name: 'AI Audit' })).toBeNull()
+    // No plan badge: the button opens the audit's offer in place, never the plans page.
+    const button = await body().findByRole('button', { name: 'AI Audit' })
+    await expect(button.querySelector('[data-slot=plan-badge]')).toBeNull()
+    await userEvent.click(button)
+    const drawer = await body().findByRole('dialog')
+    const card = await within(drawer).findByRole('region', {
+      name: 'An AI check of your whole workspace',
+    })
+    await expect(within(card).getByText('Included in Business')).toBeVisible()
+    await expect(within(card).getByRole('link', { name: 'Upgrade to Business' })).toHaveAttribute(
+      'href',
+      '/settings/billing/plans/?plan=business',
+    )
+    await expect(within(card).getByRole('link', { name: 'Compare plans' })).toBeVisible()
   },
 }
 

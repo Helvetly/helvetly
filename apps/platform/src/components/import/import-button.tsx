@@ -4,7 +4,7 @@ import type { Action } from '@helvetly/ui/components/action-menu'
 import { FileUp } from 'lucide-react'
 import { usePathname, useSearchParams } from 'next/navigation'
 
-import { PlanTag, useFeatureLock } from '@/components/billing/feature-lock'
+import { lockedAction, useFeatureLock } from '@/components/billing/feature-lock'
 import { useAI } from '@/lib/ai'
 import { setUrlQuery } from '@/lib/url-query'
 
@@ -22,7 +22,7 @@ export function useImportDrawer() {
 }
 
 /**
- * A menu's AI import, or, on a plan without it, a disabled action naming the plan that has it;
+ * A menu's AI import, or, on a plan without it, the same item with the plan's tag opening the upgrade offer;
  * null on an installation without AI.
  */
 export function useImportAction(label: string, onSelect: () => void): Action | null {
@@ -32,11 +32,11 @@ export function useImportAction(label: string, onSelect: () => void): Action | n
   if (!ai.available) return null
   return {
     id: 'import',
-    group: 'create',
+    // First, next to Export CSV: the data that comes in and goes out.
+    group: 'view',
     icon: <FileUp />,
     label,
     onSelect,
-    disabledReason: lock?.hint,
-    extra: lock && <PlanTag lock={lock} />,
+    ...lockedAction(lock),
   }
 }

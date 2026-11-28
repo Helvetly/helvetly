@@ -20,7 +20,7 @@ import {
 import { useMemo, useState } from 'react'
 import { toast } from 'sonner'
 
-import { PlanTag, useFeatureLock } from '@/components/billing/feature-lock'
+import { lockedAction, useFeatureLock } from '@/components/billing/feature-lock'
 import { ContractSignDrawer } from '@/components/signatures/create-drawer'
 import { useAI } from '@/lib/ai'
 import { translate } from '@/lib/i18n'
@@ -274,9 +274,8 @@ export function quoteActions({
       ...(contract.ai
         ? { tone: 'ai' as const, icon: <HeidiSparkle />, label: translate('createContract') }
         : { icon: <ScrollText />, label: translate('createContract') }),
-      disabledReason: contract.lock?.hint,
-      extra: contract.lock && <PlanTag lock={contract.lock} />,
       onSelect: () => contract.start(quote),
+      ...lockedAction(contract.lock),
     },
     allowed('invoice') && action('invoice'),
     allowed('delete') && action('delete'),

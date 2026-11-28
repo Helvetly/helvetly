@@ -44,13 +44,7 @@ import { type ReactNode, useState } from 'react'
 import { toast } from 'sonner'
 
 import { useSignOut } from '@/components/auth/use-sign-out'
-import {
-  featureLock,
-  PLANS_HREF,
-  PlanTag,
-  toastLocked,
-  useBillingStatus,
-} from '@/components/billing/feature-lock'
+import { featureLock, useBillingStatus } from '@/components/billing/feature-lock'
 import { toastError } from '@/components/billing/upgrade-prompt'
 import { useHeidi } from '@/components/heidi/heidi-provider'
 import { HelpDialog } from '@/components/help/help-dialog'
@@ -184,10 +178,9 @@ export function AppSidebar({ session }: { session: Session }) {
                     feature,
                     badge: Count,
                   }) => {
-                    const lock = feature ? featureLock(billing, feature) : null
-                    const tag = lock ? (
-                      <PlanTag lock={lock} className="group-data-[collapsible=icon]:hidden" />
-                    ) : Count ? (
+                    // No plan tag in the menu: a module the plan lacks opens its upgrade page or drawer.
+                    const locked = Boolean(feature && featureLock(billing, feature))
+                    const tag = locked ? null : Count ? (
                       <Count className="ml-auto group-data-[collapsible=icon]:hidden" />
                     ) : (
                       isNew && <NewTag />
@@ -217,8 +210,7 @@ export function AppSidebar({ session }: { session: Session }) {
                               : opensHeidi
                                 ? () => {
                                     setOpenMobile(false)
-                                    if (lock) toastLocked(lock, () => router.push(PLANS_HREF))
-                                    else heidi?.setOpen(!heidi.open)
+                                    heidi?.setOpen(!heidi.open)
                                   }
                                 : () => toast(translate('isComingSoon', { label: label }))
                           }
@@ -323,7 +315,7 @@ export function WorkspaceSwitcher({ session }: { session: Session }) {
               <WorkspaceMark
                 name={workspace.name}
                 logoUrl={workspace.logo_url}
-                className="size-7 rounded-[7px] text-[12px]"
+                className="size-7 text-[12px] [--mark-r:7px]"
               />
               <span className="grid min-w-0 flex-1 leading-tight">
                 <span className="truncate text-[14px] text-[#161618] dark:text-foreground">

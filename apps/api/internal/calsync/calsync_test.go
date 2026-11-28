@@ -285,15 +285,14 @@ func TestConnectRefused(t *testing.T) {
 			t.Fatalf("feed on Basic: %d", status)
 		}
 	})
-	t.Run("Free: scheduling and its feed, no calendar sync", func(t *testing.T) {
+	t.Run("Free: scheduling, no calendar sync or feed", func(t *testing.T) {
 		e := newEnv(t)
 		b := e.member(auth.NewID("wsp"), "owner") // no paid plan: Free
-		status, out := e.do(b, "GET", "/api/v1/scheduling/calendars/google/connect", nil)
-		if got, _ := out["error"].(map[string]any); status != http.StatusForbidden || got["code"] != "feature_not_in_plan" {
-			t.Fatalf("connect on Free: %d %v", status, out)
-		}
-		if status, out := e.do(b, "POST", "/api/v1/scheduling/feed", nil); status != http.StatusOK {
-			t.Fatalf("feed on Free: %d %v", status, out)
+		for _, call := range [][2]string{{"GET", "/api/v1/scheduling/calendars/google/connect"}, {"POST", "/api/v1/scheduling/feed"}} {
+			status, out := e.do(b, call[0], call[1], nil)
+			if got, _ := out["error"].(map[string]any); status != http.StatusForbidden || got["code"] != "feature_not_in_plan" {
+				t.Fatalf("%s %s on Free: %d %v", call[0], call[1], status, out)
+			}
 		}
 	})
 }
@@ -886,6 +885,49 @@ func TestFeed(t *testing.T) {
 	}
 	if res, _ := get(u, nil); res.StatusCode != 404 {
 		t.Fatalf("deleted feed: %d", res.StatusCode)
+	}
+}
+
+// TestFeedPlan: the feed comes with calendar sync (Basic and up). Below it the feed is neither made nor served.
+func TestFeedPlan(t *testing.T) {
+	for _, tc := range []struct {
+		name    string
+		without string // a feature the plan loses after the feed is made
+		status  int
+		events  int
+	}{
+		{"Basic", "", http.StatusOK, 1},
+		{"without calendar sync", store.FeatureCalendarSync, http.StatusNotFound, 0},
+		{"without scheduling", store.FeatureScheduling, http.StatusNotFound, 0},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			e := newEnv(t)
+			b := e.workspace(billing.Basic, "member")
+			e.session(b, b.userID, e.clock.Add(24*time.Hour))
+			status, out := e.do(b, "POST", "/api/v1/scheduling/feed", nil)
+			if status != http.StatusOK {
+				t.Fatalf("feed on Basic: %d %v", status, out)
+			}
+			feedURL := out["data"].(map[string]any)["url"].(string)
+			if tc.without != "" {
+				billingtest.Without(t, e.st, b.ws, tc.without)
+				if status, _ := e.do(b, "POST", "/api/v1/scheduling/feed", nil); status != http.StatusForbidden {
+					t.Fatalf("rotate %s: %d", tc.name, status)
+				}
+			}
+			res, err := http.Get(strings.Replace(feedURL, publicURL, e.srv.URL, 1))
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer res.Body.Close()
+			buf := new(bytes.Buffer)
+			_, _ = buf.ReadFrom(res.Body)
+			body := buf.String()
+			if res.StatusCode != tc.status || strings.Count(body, "BEGIN:VEVENT") != tc.events ||
+				(tc.events == 0 && strings.Contains(body, "Müller")) {
+				t.Fatalf("%d\n%s", res.StatusCode, body)
+			}
+		})
 	}
 }
 

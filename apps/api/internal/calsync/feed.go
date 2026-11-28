@@ -53,6 +53,9 @@ func (s *Service) feedRotate(w http.ResponseWriter, r *http.Request, sess store.
 	if err := s.db.RequireFeature(r.Context(), sess.Workspace.ID, store.FeatureScheduling); err != nil {
 		return err
 	}
+	if err := s.requireFeature(r.Context(), sess.Workspace.ID); err != nil {
+		return err
+	}
 	raw := make([]byte, 32)
 	if _, err := rand.Read(raw); err != nil {
 		return err
@@ -86,7 +89,7 @@ func (s *Service) feedDelete(w http.ResponseWriter, r *http.Request, sess store.
 }
 
 // feed serves GET /api/v1/public/calendar/{token}.ics: 404 for anything that is not a live feed of a member of a
-// live workspace whose plan includes Scheduling.
+// live workspace whose plan includes Scheduling and calendar sync (Basic and up).
 func (s *Service) feed(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Referrer-Policy", "no-referrer")
 	w.Header().Set("X-Robots-Tag", "noindex")
@@ -129,8 +132,10 @@ func (s *Service) feedBody(ctx context.Context, hash []byte) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
-	if ok, err := s.db.FeatureAllowed(ctx, f.WorkspaceID, store.FeatureScheduling); err != nil || !ok {
-		return nil, errors.Join(err, store.ErrNotFound)
+	for _, feature := range []string{store.FeatureScheduling, store.FeatureCalendarSync} {
+		if ok, err := s.db.FeatureAllowed(ctx, f.WorkspaceID, feature); err != nil || !ok {
+			return nil, errors.Join(err, store.ErrNotFound)
+		}
 	}
 	settings, err := s.db.SchedulingSettings(ctx, f.WorkspaceID)
 	if err != nil {
@@ -141,6 +146,7 @@ func (s *Service) feedBody(ctx context.Context, hash []byte) ([]byte, error) {
 		return nil, err
 	}
 	now := s.now().In(workspace.Location())
+	cal := ical.Calendar{Method: ical.Publish, Name: workspace.Name + " · Helvetly", Stamp: now}
 	year, month, day := now.Date()
 	from := time.Date(year, month, day, 0, 0, 0, 0, now.Location())
 	to := now.Add(horizon)
@@ -153,7 +159,6 @@ func (s *Service) feedBody(ctx context.Context, hash []byte) ([]byte, error) {
 	if u, err := url.Parse(s.publicURL); err == nil && u.Hostname() != "" {
 		host = u.Hostname()
 	}
-	cal := ical.Calendar{Method: ical.Publish, Name: workspace.Name + " · Helvetly", Stamp: now}
 	busy := settings.FeedDetails == "busy"
 	cache := &lookups{events: map[string]store.SchedEvent{}, clients: map[string]string{}}
 	for _, o := range occs {

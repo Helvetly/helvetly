@@ -607,7 +607,13 @@ export const NotInPlan: Story = {
   parameters: { msw: { handlers: [sessionHandler(), noBatches, onPlan('basic')] } },
   play: async () => {
     await opened()
-    await expect(await body().findByText(/Upgrade to Pro to use the AI import\./)).toBeVisible()
+    await expect(
+      await body().findByText(
+        (_, node) =>
+          node?.getAttribute('data-slot') === 'feature-lock-notice' &&
+          Boolean(node.textContent?.includes('Upgrade to Pro to use the AI import.')),
+      ),
+    ).toBeVisible()
     await expect(body().getByText(/Imports already read stay open for review\./)).toBeVisible()
     // The plans open over the drawer: the page, and with it a welcome in progress, stays where it is.
     await userEvent.click(body().getByRole('button', { name: 'Upgrade to Pro' }))
@@ -635,26 +641,28 @@ const ImportMenu = () => {
   )
 }
 
-/** A page's "…" menu on Basic: Import is off, tagged with the plan that has it, its reason in a tooltip. */
+/** A page's "…" menu on Basic: Import keeps the plan's tag and opens the upgrade offer instead of the drawer. */
 export const MenuItemOnBasic: Story = {
   render: () => <ImportMenu />,
   parameters: { layout: 'centered', msw: { handlers: [sessionHandler(), onPlan('basic')] } },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement)
     await userEvent.click(canvas.getByRole('button', { name: 'More actions' }))
-    // Locked once billing answers: the item is then rendered with its reason's tooltip.
-    await waitFor(() =>
-      expect(body().getByRole('menuitem', { name: /Import/ })).toHaveAttribute(
-        'aria-disabled',
-        'true',
-      ),
-    )
-    const item = body().getByRole('menuitem', { name: /Import/ })
+    // Locked once billing answers: the item then carries the plan's tag.
+    const item = await waitFor(() => {
+      const found = body().getByRole('menuitem', { name: /Import/ })
+      expect(found.querySelector('[data-slot=plan-tag]')).toHaveTextContent('Pro')
+      return found
+    })
+    await expect(item).not.toHaveAttribute('aria-disabled')
     await userEvent.click(item)
     await expect(canvas.queryByText('Drawer opened')).not.toBeInTheDocument()
-    await expect(item.querySelector('[data-slot=plan-tag]')).toHaveTextContent('Pro')
+    const drawer = await body().findByRole('dialog')
+    await expect(
+      await within(drawer).findByRole('region', { name: 'Bring your data in with AI' }),
+    ).toBeVisible()
     await userEvent.keyboard('{Escape}')
-    await waitFor(() => expect(item).not.toBeInTheDocument())
+    await waitFor(() => expect(body().queryByRole('dialog')).toBeNull())
   },
 }
 

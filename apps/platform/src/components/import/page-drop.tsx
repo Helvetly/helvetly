@@ -5,6 +5,8 @@ import { FileUp, Upload } from 'lucide-react'
 import { useEffect, useEffectEvent, useState, type ReactNode } from 'react'
 import { toast } from 'sonner'
 
+import { offerUpgrade, useFeatureLock } from '@/components/billing/feature-lock'
+import { PlanChip } from '@/components/billing/upgrade'
 import { handOffImport } from '@/components/import/hand-off'
 import { useImportDrawer } from '@/components/import/import-button'
 import { addFiles } from '@/components/import/import-files'
@@ -103,11 +105,14 @@ export function useFileDrop(enabled: boolean, onFiles: (files: File[]) => void) 
 
 /**
  * Files dropped anywhere on a list page start that page's AI import with them chosen: the same
- * drawer (and so the same upload, checks and review) as its Import entry. Off while the drawer is open.
+ * drawer (and so the same upload, checks and review) as its Import entry. Off while the drawer is open. On a plan
+ * without AI import a drop uploads nothing and opens the upgrade offer.
  */
 export function useImportDrop(kind: ImportKind, enabled: boolean) {
   const drawer = useImportDrawer()
+  const lock = useFeatureLock('ai_import')
   const start = (dropped: File[]) => {
+    if (lock) return offerUpgrade(lock)
     const heic = dropped.filter(isHeic)
     if (heic.length)
       toast.error(
@@ -149,7 +154,8 @@ export function DropOverlay({ title }: { title: string }) {
 
 /**
  * An empty list's buttons: its own first action, then Import and the hint that a drop works too,
- * or the first action alone without `onImport` (no import for this person or plan).
+ * or the first action alone without `onImport` (no import for this person). On a plan without AI import the button
+ * opens the upgrade offer, with the plan's chip beside it.
  */
 export function EmptyImportActions({
   children,
@@ -163,17 +169,24 @@ export function EmptyImportActions({
   onImport: (() => void) | undefined
 }) {
   const ai = useAI()
+  const lock = useFeatureLock('ai_import')
   if (!onImport || !ai.available) return children
   return (
     <>
-      <div className="flex flex-wrap justify-center gap-2">
+      <div className="flex flex-wrap items-center justify-center gap-2">
         {children}
-        <Button variant="outline" size="sm" className="cursor-pointer" onClick={onImport}>
+        <Button
+          variant="outline"
+          size="sm"
+          className="cursor-pointer"
+          onClick={lock ? () => offerUpgrade(lock) : onImport}
+        >
           <FileUp />
           {importLabel}
         </Button>
+        {lock && <PlanChip feature="ai_import" plan={lock.plan} />}
       </div>
-      <p className="mt-3 text-xs text-muted-foreground">{hint}</p>
+      {!lock && <p className="mt-3 text-xs text-muted-foreground">{hint}</p>}
     </>
   )
 }

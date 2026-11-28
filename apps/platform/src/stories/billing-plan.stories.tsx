@@ -409,15 +409,21 @@ export const FreePlan: Story = {
     await expect(await summary.findByRole('heading', { name: 'Free' })).toBeVisible()
     await expect(summary.getByText('Free forever for one person · no card needed')).toBeVisible()
     await expect(canvas.queryByText(/read-only/i)).not.toBeInTheDocument()
-    await expect(summary.getByRole('region', { name: '14 days free on Pro' })).toHaveTextContent(
-      'Try Pro free for 14 days with up to 2 people. Until you choose a plan, the workspace stays on Free.',
-    )
+    // The trial is the one main action, with Pro's benefits and honest small print.
+    const offer = within(summary.getByRole('region', { name: 'Try Pro free for 14 days' }))
+    await expect(offer.getByText('Heidi, your AI assistant for questions and drafts')).toBeVisible()
+    await expect(offer.getByRole('button', { name: 'Start 14-day free trial' })).toBeVisible()
+    await expect(
+      offer.getByText('Card required. Until you choose a plan, the workspace stays on Free.'),
+    ).toBeVisible()
+    await changePlanLink(offer, 'Compare plans')
+    // nothing below leads with a paid plan while the trial is offered
+    await expect(summary.queryByRole('link', { name: 'Upgrade to Basic' })).toBeNull()
     // Free's limits are measured like any plan's.
     const clients = within(canvas.getByRole('region', { name: 'Usage' }))
       .getByText('Clients', { exact: true })
       .closest('[data-slot=usage-meter]')
     await expect(clients).toHaveTextContent('4 of 5')
-    await changePlanLink(summary, 'Upgrade to Basic')
   },
 }
 

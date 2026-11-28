@@ -9,7 +9,6 @@ import { Tooltip, TooltipContent, TooltipTrigger } from '@helvetly/ui/components
 import { formatDate } from '@helvetly/ui/lib/format'
 import { STATUS_TONES } from '@helvetly/ui/lib/status-tones'
 import {
-  BadgeCheck,
   Check,
   Circle,
   Copy,
@@ -18,7 +17,6 @@ import {
   Link2,
   Lock,
   RefreshCw,
-  ShieldCheck,
   Timer,
   Trash2,
 } from 'lucide-react'
@@ -26,8 +24,8 @@ import { useState, type ReactNode } from 'react'
 import { toast } from 'sonner'
 
 import { useFeatureLock } from '@/components/billing/feature-lock'
+import { UpgradeCard } from '@/components/billing/upgrade'
 import { toastError } from '@/components/billing/upgrade-prompt'
-import { UpsellCard } from '@/components/billing/upsell-card'
 import { ApiError } from '@/lib/api'
 import { translate } from '@/lib/i18n'
 import {
@@ -145,18 +143,10 @@ export function PortalDomainRow({
   const body = settings.domain ? (
     <DomainStatus domain={settings.domain} canEdit={canEdit} />
   ) : lock ? (
-    <UpsellCard
-      lock={lock}
-      title={translate('customDomainUpsellTitle')}
-      pitch={translate('customDomainUpsellPitch', {
-        example: translate('customDomainUpsellExample'),
-      })}
+    <UpgradeCard
+      feature="custom_portal_domain"
+      heading="h4"
       preview={currentUrl && <AddressPreview currentUrl={currentUrl} />}
-      benefits={[
-        { icon: BadgeCheck, text: translate('customDomainBenefitBrand') },
-        { icon: ShieldCheck, text: translate('customDomainBenefitTls') },
-        { icon: Timer, text: translate('customDomainBenefitSetup') },
-      ]}
     />
   ) : canEdit ? (
     <AddDomain />

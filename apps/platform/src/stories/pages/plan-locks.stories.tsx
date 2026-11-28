@@ -51,6 +51,18 @@ export default meta
 type Story = StoryObj<typeof meta>
 
 const body = () => within(document.body)
+/** The plan notice whose text starts so (its plan name is bold, so the text spans elements). */
+const noticeOf = async (start: string) =>
+  waitFor(
+    () => {
+      const notice = [
+        ...document.body.querySelectorAll<HTMLElement>('[data-slot=feature-lock-notice]'),
+      ].find((node) => node.textContent?.includes(start))
+      if (!notice) throw new Error(`No notice: ${start}`)
+      return notice
+    },
+    { timeout: 8000 },
+  )
 /** A toast slides in: found at once, visible a moment later. */
 const toastShows = async (text: string) => {
   const found = await body().findByText(text)
@@ -59,34 +71,33 @@ const toastShows = async (text: string) => {
 
 /**
  * Basic (on an earlier offer) has no expenses, and no Heidi: the page says so with the way to Pro, adds nothing new and keeps what there is; the
- * sidebar tags both entry points with the plan that has them, and Heidi's opens a toast instead of her panel.
+ * sidebar carries no plan tags, and Heidi's entry opens her panel on her offer, over a blurred example.
  */
 export const ExpensesOnBasic: Story = {
   play: async () => {
     const screen = body()
-    const notice = await screen.findByText(
-      /Upgrade to Pro to use expenses\./,
-      {},
-      { timeout: 8000 },
-    )
-    await expect(notice.closest('[data-slot=feature-lock-notice]')).toHaveTextContent(
-      'Expenses you already have stay available to read.',
-    )
-    await expect(screen.getByRole('link', { name: 'Upgrade to Pro' })).toHaveAttribute(
+    const notice = await noticeOf('Upgrade to Pro to use expenses.')
+    await expect(notice).toHaveTextContent('Expenses you already have stay available to read.')
+    // the plan's name is bold
+    await expect(within(notice).getByText('Pro', { selector: 'strong' })).toBeVisible()
+    await expect(within(notice).getByRole('link', { name: 'Upgrade to Pro' })).toHaveAttribute(
       'href',
-      '/settings/billing/plans/',
+      '/settings/billing/plans/?plan=pro',
     )
     await expect(screen.queryByRole('button', { name: 'New expense' })).toBeNull()
     const nav = screen.getByRole('link', { name: /^Expenses/ })
-    await expect(within(nav).getByText('Pro')).toBeVisible()
+    await expect(nav.querySelector('[data-slot=plan-badge]')).toBeNull()
     const heidi = screen.getByRole('button', { name: /^Ask Heidi/ })
-    await expect(heidi.querySelector('[data-slot=plan-tag]')).toHaveTextContent('Pro')
+    await expect(heidi.querySelector('[data-slot=plan-badge]')).toBeNull()
     await userEvent.click(heidi)
-    await toastShows('Your plan doesn’t include Heidi; Pro does.')
-    // her panel stays shut
-    await expect(
-      screen.getByRole('complementary', { hidden: true, name: 'Heidi' }),
-    ).toHaveAttribute('inert')
+    // her panel opens on her offer, and nothing is asked of her
+    const panel = await screen.findByRole('complementary', { name: 'Heidi' })
+    const offer = await within(panel).findByRole('region', {
+      name: 'Ask Heidi about your business',
+    })
+    // the panel slides in: visible once the slide ends
+    await waitFor(() => expect(offer).toBeVisible())
+    await expect(within(panel).getByRole('link', { name: 'Upgrade to Pro' })).toBeVisible()
   },
 }
 export const ExpensesOnBasicDark = dark(ExpensesOnBasic)
@@ -95,14 +106,12 @@ export const ExpensesOnBasicPhone: Story = {
   // the phone's tab bar has no sidebar tags: the page's notice is the entry point there
   play: async () => {
     const screen = body()
-    await expect(
-      await screen.findByText(/Upgrade to Pro to use expenses\./, {}, { timeout: 8000 }),
-    ).toBeVisible()
+    await expect(await noticeOf('Upgrade to Pro to use expenses.')).toBeVisible()
     await expect(screen.queryByRole('button', { name: 'New expense' })).toBeNull()
   },
 }
 
-/** The ledger on Basic: the notice instead of the report, and the report is not even asked for. */
+/** The ledger on Basic: its upgrade card instead of the report, and the report is not even asked for. */
 export const LedgerOnBasic: Story = {
   parameters: pageParameters('/books/ledger', {}, [
     billingIs(basic),
@@ -117,9 +126,14 @@ export const LedgerOnBasic: Story = {
   ),
   play: async () => {
     const screen = body()
-    await expect(
-      await screen.findByText(/Upgrade to Pro to use the ledger\./, {}, { timeout: 8000 }),
-    ).toBeVisible()
+    const card = await screen.findByRole(
+      'region',
+      { name: 'Your books, built for you' },
+      { timeout: 8000 },
+    )
+    await expect(within(card).getByText('Included in Pro')).toBeVisible()
+    await expect(within(card).getByText('Trial balance (Saldenliste) for any period')).toBeVisible()
+    await expect(within(card).getByRole('link', { name: 'Upgrade to Pro' })).toBeVisible()
     await expect(screen.queryByRole('button', { name: /Export/ })).toBeNull()
   },
 }
@@ -231,11 +245,8 @@ export const LockedAreaBlurred: Story = {
   },
   play: async () => {
     const screen = body()
-    const notice = await screen.findByText(/Upgrade to Pro to use expenses\./)
-    await expect(notice.closest('[data-slot=feature-lock-notice]')).toHaveAttribute(
-      'data-tone',
-      'warning',
-    )
+    const notice = await noticeOf('Upgrade to Pro to use expenses.')
+    await expect(notice).toHaveAttribute('data-tone', 'warning')
     await expect(screen.getByRole('link', { name: 'Upgrade to Pro' })).toBeVisible()
     // the content behind is inert: out of the tab order and the accessibility tree
     await expect(screen.getByText('Office rent, 1 200.00 CHF').closest('[inert]')).not.toBeNull()

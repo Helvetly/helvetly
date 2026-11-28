@@ -35,7 +35,8 @@ import {
 import { useState, type ReactNode } from 'react'
 import { toast } from 'sonner'
 
-import { FeatureLockNotice, useFeatureLock } from '@/components/billing/feature-lock'
+import { useFeatureLock } from '@/components/billing/feature-lock'
+import { UpgradeCard } from '@/components/billing/upgrade'
 import { BooksHeader } from '@/components/books/books-tabs'
 import { NativeSelect } from '@/components/clients/fields'
 import { fixCount, FixDialog, FixLink, FixList } from '@/components/fix-list'
@@ -144,7 +145,7 @@ export function VATReturnPage() {
       >
         <SwissScopeNotice area="vat-return" />
         {lock ? (
-          <FeatureLockNotice lock={lock} kept={translate('vatOnYourInvoicesIsStillCalculatedIn')} />
+          <UpgradeCard feature="vat_returns" />
         ) : settings.error ? (
           <p className="text-body text-muted-foreground">{errorMessage(settings.error)}</p>
         ) : settings.data && latest ? (

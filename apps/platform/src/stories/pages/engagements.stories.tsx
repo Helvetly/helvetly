@@ -704,7 +704,7 @@ export const PageMenu: Story = {
       within(menu)
         .getAllByRole('menuitem')
         .map((item) => item.textContent?.trim()),
-    ).toEqual(['Export CSV', 'New engagement', 'Import', 'Select all', 'View', 'Refresh'])
+    ).toEqual(['Import', 'Export CSV', 'New engagement', 'Select all', 'View', 'Refresh'])
     await userEvent.click(body.getByRole('menuitem', { name: 'Select all' }))
     await expect(await body.findByRole('toolbar', { name: 'Selected rows' })).toBeVisible()
   },

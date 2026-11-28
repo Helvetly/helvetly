@@ -15,8 +15,10 @@ import Link from 'next/link'
 import { useState, type FormEvent } from 'react'
 import { toast } from 'sonner'
 
+import { plansHref } from '@/components/billing/upgrade'
 import { toastError } from '@/components/billing/upgrade-prompt'
 import { Snippet } from '@/components/developers/snippet'
+import { Bold } from '@/components/i18n/bold'
 import { LoadError } from '@/components/load-error'
 import { apiFieldErrors, type FieldErrors } from '@/components/section-form'
 import { SettingsEmpty, SettingsRow, SettingsSection } from '@/components/settings/layout'
@@ -134,13 +136,15 @@ export function ApiTokens({ className }: { className?: string }) {
           icon={Lock}
           actions={
             <Button asChild size="sm" variant="outline">
-              <Link href="/settings/billing/plans">{translate('seePlans')}</Link>
+              <Link href={plansHref(locked.plan)}>{translate('seePlans')}</Link>
             </Button>
           }
         >
-          {locked.plan
-            ? translate('newAPITokensComeWithThePlan', { name: locked.plan.name })
-            : translate('yourPlanDoesNotIncludeNewAPITokens')}{' '}
+          {locked.plan ? (
+            <Bold text={translate('newAPITokensComeWithThePlan', { name: locked.plan.name })} />
+          ) : (
+            translate('yourPlanDoesNotIncludeNewAPITokens')
+          )}{' '}
           {translate('tokensYouAlreadyHaveKeepWorking')}
         </Callout>
       )}

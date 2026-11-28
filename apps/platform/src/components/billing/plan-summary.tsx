@@ -1,6 +1,7 @@
 'use client'
 import { Badge, type Tone } from '@helvetly/ui/components/badge'
 import { Button } from '@helvetly/ui/components/button'
+import { PlanBadge } from '@helvetly/ui/components/plan-badge'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@helvetly/ui/components/tooltip'
 import { formatDate } from '@helvetly/ui/lib/format'
 import { STATUS_TONES } from '@helvetly/ui/lib/status-tones'
@@ -11,9 +12,13 @@ import {
   CalendarClock,
   CreditCard,
   ExternalLink,
+  FileSignature,
+  FileUp,
   Info,
   Layers,
   Lock,
+  MessageSquare,
+  Repeat,
   Sparkles,
   Tag,
   Zap,
@@ -21,6 +26,7 @@ import {
 import Link from 'next/link'
 import type { ReactNode } from 'react'
 
+import { TrialButton, TrialNote, trialPlanFor } from '@/components/billing/upgrade'
 import { SettingsSection } from '@/components/settings/layout'
 import {
   describeDiscount,
@@ -34,6 +40,7 @@ import {
   seatTotal,
   trialDaysLeft,
   type Billing,
+  type Plan,
   type PlanId,
 } from '@/lib/billing'
 import { translate } from '@/lib/i18n'
@@ -194,22 +201,8 @@ function NextStep({
             : translate('paymentOverdueOnFreeAsk', { ASK: translate('askAnOwnerOrAdmin') })}
         </Panel>
       )
-    if (!billing.trial_available || !billing.can_manage) return null
-    const trialPlan = planName(billing, billing.trial_plan)
-    return (
-      <Panel
-        tone="muted"
-        label={translate('daysFreeOnPlan', { days: billing.trial_days, plan: trialPlan })}
-        icon={<Sparkles aria-hidden />}
-        title={translate('daysFreeOnPlan', { days: billing.trial_days, plan: trialPlan })}
-      >
-        {translate('tryPlanFree', {
-          plan: trialPlan,
-          trial_days: billing.trial_days,
-          trial_seats: billing.trial_seats,
-        })}
-      </Panel>
-    )
+    const trial = trialPlanFor(billing)
+    return trial ? <TrialOffer billing={billing} plan={trial} /> : null
   }
   if (billing.status === 'past_due')
     return (
@@ -368,6 +361,60 @@ function Panel({
   )
 }
 
+/** Pro's features the trial offer names, each shown only while the trial's plan has it. */
+const TRIAL_BENEFITS = [
+  { feature: 'heidi', icon: MessageSquare, text: translate('trialBenefitHeidi') },
+  { feature: 'ai_import', icon: FileUp, text: translate('trialBenefitImport') },
+  { feature: 'simple_signatures', icon: FileSignature, text: translate('trialBenefitSignatures') },
+  { feature: 'automations', icon: Repeat, text: translate('trialBenefitReminders') },
+] as const
+
+/**
+ * Free's invitation to the trial: what the trial's plan adds, the trial as the one main action and the plans beside
+ * it, with the small print (a card, and Free until a plan is chosen).
+ */
+function TrialOffer({ billing, plan }: { billing: Billing; plan: Plan }) {
+  const benefits = TRIAL_BENEFITS.filter(({ feature }) => plan.features.includes(feature))
+  const title = translate('trialOfferTitle', { plan: plan.name, days: billing.trial_days })
+  return (
+    <section
+      aria-label={title}
+      data-slot="trial-offer"
+      className="grid gap-4 rounded-xl border border-brand-solid/20 bg-brand-surface/40 p-4 sm:p-5"
+    >
+      <div className="grid gap-1.5">
+        <PlanBadge plan={plan.id}>
+          <Sparkles aria-hidden />
+          {translate('daysFreeOnPlan', { days: billing.trial_days, plan: plan.name })}
+        </PlanBadge>
+        <h4 className="text-title-sm font-semibold text-balance">{title}</h4>
+        <p className="text-body-sm text-pretty text-muted-foreground">
+          {translate('trialOfferLead', { plan: plan.name, seats: billing.trial_seats })}
+        </p>
+      </div>
+      <ul className="grid gap-2 sm:grid-cols-2">
+        {benefits.map(({ icon: Icon, text }) => (
+          <li key={text} className="flex items-start gap-2 text-body-sm">
+            <span className="grid size-5 shrink-0 place-items-center rounded-md bg-background/70 text-brand ring-1 ring-brand-solid/15">
+              <Icon aria-hidden className="size-3" />
+            </span>
+            {text}
+          </li>
+        ))}
+      </ul>
+      <div className="grid gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <TrialButton billing={billing} plan={plan} />
+          <Button asChild size="sm" variant="outline">
+            <Link href={PLANS_PAGE}>{translate('comparePlans')}</Link>
+          </Button>
+        </div>
+        <TrialNote />
+      </div>
+    </section>
+  )
+}
+
 const planName = (billing: Billing, id: PlanId) =>
   billing.plans.find((entry) => entry.id === id)?.name ?? id
 
@@ -427,6 +474,8 @@ function Actions({
   if (!billing.enabled) return null
   const portal = billing.has_customer && billing.can_manage
   const canChange = billing.can_manage && billing.status !== 'past_due'
+  // The trial offer above carries the main action and the plans; nothing here competes with it.
+  if (trialPlanFor(billing)) return null
   const upgrade = canChange && !billing.cancel_at_period_end ? nextPlan(billing) : undefined
   return (
     // A narrow card: the buttons share its width.

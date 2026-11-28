@@ -102,7 +102,7 @@ test('a card is compact: a tagline, five lead features at most and three key sta
   const pro = card('Pro')
   expect(pro).toHaveTextContent('Everything in Basic')
   expect(pro).toHaveTextContent('Heidi AI assistant')
-  expect(pro).toHaveTextContent('AI import & smart capture')
+  expect(pro).toHaveTextContent('AI receipt & invoice import')
   expect(card('Business')).toHaveTextContent('White-label client portal')
   for (const name of ['Basic', 'Pro', 'Business']) {
     const features = card(name).querySelector<HTMLElement>('[data-slot=plan-features]')!

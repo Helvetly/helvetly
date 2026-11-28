@@ -1,5 +1,5 @@
 'use client'
-import { usePathname, useRouter } from 'next/navigation'
+import { usePathname } from 'next/navigation'
 import {
   createContext,
   useCallback,
@@ -11,12 +11,7 @@ import {
 } from 'react'
 import { toast } from 'sonner'
 
-import {
-  employeesHidden,
-  featureLock,
-  PLANS_HREF,
-  toastLocked,
-} from '@/components/billing/feature-lock'
+import { employeesHidden, featureLock } from '@/components/billing/feature-lock'
 import { addFiles as addImportFiles } from '@/components/import/import-files'
 import { useAI } from '@/lib/ai'
 import { useBilling } from '@/lib/billing'
@@ -76,6 +71,8 @@ function loadPanel(): PanelState {
 
 type HeidiContextValue = {
   open: boolean
+  /** The plan lacks Heidi: the panel shows its offer over a blurred example, and nothing is sent. */
+  locked: boolean
   max: boolean
   width: number
   page: HeidiPage
@@ -111,15 +108,14 @@ export function HeidiProvider({ children, scope }: { children: ReactNode; scope:
         : [],
     [session, billing, loadingBilling],
   )
-  const chat = useHeidiChat(page, scope, paths)
+  // Heidi needs a plan with it: the panel opens on its offer, and nothing is asked of Heidi's API.
+  const lock = useMemo(() => featureLock(billing, 'heidi'), [billing])
+  const chat = useHeidiChat(page, scope, paths, !loadingBilling && !lock)
   const [panel, setPanel] = useState(loadPanel)
   const [max, setMaxState] = useState(false)
   const [draft, setDraft] = useState('')
   const [files, setFiles] = useState<File[]>([])
   const returnFocus = useRef<HTMLElement | null>(null)
-  const router = useRouter()
-  // Heidi needs a plan with it: the panel stays shut and says which plan has it
-  const lock = useMemo(() => featureLock(billing, 'heidi'), [billing])
 
   const persist = useCallback((next: PanelState) => {
     setPanel(next)
@@ -130,10 +126,6 @@ export function HeidiProvider({ children, scope }: { children: ReactNode; scope:
 
   const setOpen = useCallback(
     (open: boolean) => {
-      if (open && lock) {
-        toastLocked(lock, () => router.push(PLANS_HREF))
-        return
-      }
       if (open && !panel.open && document.activeElement instanceof HTMLElement)
         returnFocus.current = document.activeElement
       if (!open) {
@@ -143,7 +135,7 @@ export function HeidiProvider({ children, scope }: { children: ReactNode; scope:
       }
       persist({ ...panel, open })
     },
-    [panel, persist, lock, router],
+    [panel, persist],
   )
 
   const setMax = useCallback(
@@ -168,11 +160,12 @@ export function HeidiProvider({ children, scope }: { children: ReactNode; scope:
 
   // Without AI on the installation there is no Heidi: every entry point reads a null context.
   const { available } = useAI('heidi')
-  useShortcut('heidi', () => setOpen(!panel.open || Boolean(lock)), available)
+  useShortcut('heidi', () => setOpen(!panel.open), available)
 
   const value = useMemo<HeidiContextValue>(
     () => ({
-      open: panel.open && !lock,
+      open: panel.open,
+      locked: Boolean(lock),
       max,
       width: panel.width,
       page,
@@ -188,7 +181,7 @@ export function HeidiProvider({ children, scope }: { children: ReactNode; scope:
       clearFiles: () => setFiles([]),
       ask: (prompt) => {
         if (prompt) setDraft(prompt)
-        if (!panel.open || lock) setOpen(true)
+        if (!panel.open) setOpen(true)
       },
     }),
     [panel, lock, max, page, draft, files, chat, setOpen, setMax, persist, addFiles],

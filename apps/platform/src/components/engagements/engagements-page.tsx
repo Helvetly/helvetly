@@ -480,8 +480,7 @@ export function EngagementsPage() {
   const access = { canWrite, canManage: role === 'owner' || role === 'admin' }
   const refresh = useRefreshEngagement()
   const exportLock = useFeatureLock('data_export')
-  const aiLock = useFeatureLock('ai_import')
-  const canImport = canWrite && !aiLock
+  const canImport = canWrite
   const dropping = useImportDrop('engagements', canImport && !showForm && !editing && !openId)
   const act = useMutation({
     mutationFn: (run: () => Promise<unknown>) => run(),

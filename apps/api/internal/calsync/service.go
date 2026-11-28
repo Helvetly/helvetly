@@ -233,7 +233,7 @@ func (s *Service) own(ctx context.Context, sess store.Session, id string) (store
 	return c, err
 }
 
-// requireFeature: Google and Microsoft calendars are a paid feature; the iCal feed comes with scheduling.
+// requireFeature: Google and Microsoft calendars and the iCal feed are a paid feature.
 func (s *Service) requireFeature(ctx context.Context, workspaceID string) error {
 	return s.db.RequireFeature(ctx, workspaceID, store.FeatureCalendarSync)
 }

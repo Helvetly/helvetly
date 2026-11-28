@@ -29,6 +29,6 @@ describe('PlanBadge', () => {
   })
   it('falls back to the neutral tone for an unknown plan', () => {
     render(<PlanBadge plan="gold">Upgrade</PlanBadge>)
-    expect(screen.getByText('Upgrade')).toHaveAttribute('data-plan', 'basic')
+    expect(screen.getByText('Upgrade')).toHaveAttribute('data-plan', 'free')
   })
 })

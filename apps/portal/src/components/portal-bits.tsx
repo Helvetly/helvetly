@@ -41,20 +41,28 @@ export function WorkspaceMark({
   logoUrl?: string
   large?: boolean
 }) {
-  const radius = large ? 'rounded-xl' : 'rounded-lg'
   return (
-    // A tile, not a face: square corners on every layer and no avatar ring.
-    <Avatar aria-hidden className={cn('after:hidden', radius, large ? 'size-12' : 'size-9')}>
+    // A tile, not a face: `--mark-r` is the frame's radius, the logo's is 1px less so the corners stay concentric
+    // around the gap. With a logo the gap is the muted surface inside an outer ring (the Avatar's inner border would
+    // cover it), so a white logo still reads as framed; the initials fill the tile edge to edge.
+    <Avatar
+      aria-hidden
+      className={cn(
+        'rounded-(--mark-r) after:hidden',
+        large ? 'size-12 [--mark-r:var(--radius-xl)]' : 'size-9 [--mark-r:var(--radius-lg)]',
+        logoUrl && 'bg-muted ring-1 ring-black/10 dark:ring-white/15',
+      )}
+    >
       {logoUrl && (
         <AvatarImage
           src={logoUrl}
           alt=""
-          className={cn('size-full bg-card object-contain', radius)}
+          className="size-[calc(100%-2px)] rounded-mark-inner object-cover"
         />
       )}
       <AvatarFallback
         // Not cn(): tailwind-merge would drop the type-scale size for the colour.
-        className={`size-full ${radius} ${large ? 'text-title' : 'text-body-sm'} bg-brand-surface font-semibold text-brand`}
+        className={`size-full rounded-(--mark-r) ${large ? 'text-title' : 'text-body-sm'} bg-brand-surface font-semibold text-brand`}
       >
         {initialsOf(name)}
       </AvatarFallback>

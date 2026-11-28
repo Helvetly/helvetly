@@ -269,7 +269,7 @@ export const compareIn = perLanguage((translate, language) => {
       translate('cmpUsEinvoicesNote', { plans: plansWith('einvoice_xml') }),
     ],
     sessions: [true, translate('cmpUsSessionsNote')],
-    calendarSync: ['Google, Microsoft', translate('cmpUsCalendarNote')],
+    calendarSync: ['Google, Microsoft, iCal', translate('cmpUsCalendarNote')],
     documentFiling: [
       true,
       translate('cmpDocumentFilingOurs', { value1: plansWith('automations') }),

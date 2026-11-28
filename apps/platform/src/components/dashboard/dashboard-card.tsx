@@ -78,7 +78,7 @@ function DragHandle({ drag }: { drag: CardDrag }) {
           type="button"
           aria-label={translate('dashboardMoveCard', { name: drag.label })}
           aria-describedby="dashboard-move-hint"
-          className="absolute top-5 left-0 flex h-6 w-4 cursor-grab touch-none items-center justify-center rounded-sm text-muted-foreground opacity-0 transition-opacity select-none group-hover/card:opacity-100 focus-visible:opacity-100 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none active:cursor-grabbing [@media(hover:none)]:opacity-60"
+          className="absolute top-3 left-0 flex h-9 w-4 cursor-grab touch-none items-center justify-center rounded-sm text-muted-foreground opacity-0 transition-opacity select-none group-hover/card:opacity-100 focus-visible:opacity-100 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none active:cursor-grabbing [@media(hover:none)]:opacity-60"
           {...drag.handle}
         >
           <GripVertical aria-hidden className="size-3.5" />
