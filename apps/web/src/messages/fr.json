@@ -1005,7 +1005,7 @@
   "cmpGroupTeam": "Équipe et sécurité",
   "cmpGroupData": "Données et intégrations",
   "cmpYearByTeamSize": "Une année selon la taille de l’équipe",
-  "cmpPriceBlockNote": "Helvetly facture à l’année en CHF, TVA et remise annuelle de {percent}% comprises. Pour {name}, la devise, le marché et la période sont ceux du tarif publié. Prix vérifiés le {date}.",
+  "cmpPriceBlockNote": "Le tableau indique les tarifs annuels de Helvetly en Suisse, en CHF, TVA et remise annuelle de {percent}% comprises. Pour {name}, la devise, le marché et la période sont ceux du tarif publié. Prix vérifiés le {date}.",
   "cmpLegend": "✓ Disponible. Un tiret indique une absence confirmée. Une fonction non documentée reste à confirmer. Ouvrez (?) pour les détails sur {name} et Helvetly.",
   "cmpAbout": "À propos : {label}",
   "cmpUsMadeFor": "Indépendants et petites équipes",

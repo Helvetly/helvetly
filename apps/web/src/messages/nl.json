@@ -1005,7 +1005,7 @@
   "cmpGroupTeam": "Team en beveiliging",
   "cmpGroupData": "Data en integraties",
   "cmpYearByTeamSize": "Een jaar per teamgrootte",
-  "cmpPriceBlockNote": "Helvetly factureert jaarlijks in CHF, inclusief btw en {percent}% jaarkorting. Voor {name} gelden de gepubliceerde valuta, markt en facturatieperiode. Prijzen gecontroleerd op {date}.",
+  "cmpPriceBlockNote": "De tabel toont de jaarprijzen van Helvetly voor Zwitserland in CHF, inclusief btw en de jaarkorting van {percent}%. Voor {name} gelden de gepubliceerde valuta, markt en facturatieperiode. Prijzen gecontroleerd op {date}.",
   "cmpLegend": "✓ Beschikbaar. Een streepje betekent dat vaststaat dat de functie ontbreekt. Een ongedocumenteerde functie blijft onbevestigd. Open (?) voor details over {name} en Helvetly.",
   "cmpAbout": "Meer over: {label}",
   "cmpUsMadeFor": "Zzp’ers en kleine teams",

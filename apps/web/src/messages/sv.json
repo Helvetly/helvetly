@@ -1005,7 +1005,7 @@
   "cmpGroupTeam": "Team och säkerhet",
   "cmpGroupData": "Data och integrationer",
   "cmpYearByTeamSize": "Ett år efter teamstorlek",
-  "cmpPriceBlockNote": "Helvetly fakturerar årsvis i CHF, inklusive moms och {percent}% årsrabatt. För {name} gäller prislistans valuta, marknad och faktureringsperiod. Priserna kontrollerades den {date}.",
+  "cmpPriceBlockNote": "Tabellen visar Helvetlys årspriser för Schweiz i CHF, inklusive moms och {percent}% årsrabatt. För {name} gäller prislistans valuta, marknad och faktureringsperiod. Priserna kontrollerades den {date}.",
   "cmpLegend": "✓ Erbjuds. Ett streck betyder att funktionen bekräftats saknas. En odokumenterad funktion är fortfarande obekräftad. Öppna (?) för detaljer om {name} och Helvetly.",
   "cmpAbout": "Mer om: {label}",
   "cmpUsMadeFor": "Frilansare och små team",

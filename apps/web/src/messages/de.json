@@ -1005,7 +1005,7 @@
   "cmpGroupTeam": "Team und Sicherheit",
   "cmpGroupData": "Daten und Integrationen",
   "cmpYearByTeamSize": "Ein Jahr nach Teamgrösse",
-  "cmpPriceBlockNote": "Helvetly rechnet jährlich in CHF ab, inklusive MWST und {percent}% Jahresrabatt. Für {name} gelten die angegebene Währung, der Markt und das Abrechnungsintervall. Preise geprüft am {date}.",
+  "cmpPriceBlockNote": "Die Tabelle zeigt die Jahrespreise von Helvetly für die Schweiz in CHF, inklusive MWST und {percent}% Jahresrabatt. Für {name} gelten die angegebene Währung, der Markt und das Abrechnungsintervall. Preise geprüft am {date}.",
   "cmpLegend": "✓ Angeboten. Ein Strich steht für eine bestätigte fehlende Funktion. Ohne Beleg bleibt die Funktion unbestätigt. Unter (?) finden Sie Details zu {name} und Helvetly.",
   "cmpAbout": "Mehr zu: {label}",
   "cmpUsMadeFor": "Selbständige und kleine Teams",
