@@ -6,6 +6,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 
 import { request } from '@/lib/api'
 import { translate } from '@/lib/i18n'
+import { queryKeys } from '@/lib/queries'
 
 type One<T> = { data: T }
 const send = (method: 'POST' | 'PATCH' | 'PUT', json: unknown) => ({ method, json }) as const
@@ -98,7 +99,7 @@ export type Feed = { url: string; created_at: string; last_fetched_at: string | 
 
 export const schedulingKeys = {
   settings: ['scheduling', 'settings'] as const,
-  holidays: ['scheduling', 'holidays'] as const,
+  holidays: queryKeys.schedulingHolidays,
   eventTypes: ['scheduling', 'event-types'] as const,
   hours: (userId: string) => ['scheduling', 'hosts', userId] as const,
   calendars: ['scheduling', 'calendars'] as const,
@@ -107,6 +108,8 @@ export const schedulingKeys = {
 
 const eventTypePath = (id: string) => `/scheduling/event-types/${encodeURIComponent(id)}`
 const calendarPath = (id: string) => `/scheduling/calendars/${encodeURIComponent(id)}`
+
+export type HolidaySettings = { days: Holiday[]; canton: string | null; default_canton: string }
 
 export const schedulingApi = {
   settings: async () =>
@@ -118,15 +121,14 @@ export const schedulingApi = {
       await request<One<SchedulingSettingsResponse>>('/scheduling/settings', send('PUT', input))
     ).data
   },
-  holidays: async () => (await request<One<{ days: Holiday[] }>>('/scheduling/holidays')).data.days,
-  saveHolidays: async (days: Holiday[]) =>
-    (await request<One<{ days: Holiday[] }>>('/scheduling/holidays', send('PUT', { days }))).data
-      .days,
+  holidays: async () => (await request<One<HolidaySettings>>('/scheduling/holidays')).data,
+  saveHolidays: async (changes: { days?: Holiday[]; canton?: string }) =>
+    (await request<One<HolidaySettings>>('/scheduling/holidays', send('PUT', changes))).data,
   /** Suggestions, not saved: the country's public holidays and the canton's (Switzerland). */
   suggestHolidays: async (year: number, canton: string) =>
     (
       await request<One<{ days: Holiday[] }>>(
-        `/scheduling/holidays?suggest=CH&year=${year}${canton ? `&canton=${canton}` : ''}`,
+        `/scheduling/holidays?suggest=CH&year=${year}&canton=${canton}`,
       )
     ).data.days,
   eventTypes: async () => (await request<One<EventType[]>>('/scheduling/event-types')).data,
@@ -202,7 +204,7 @@ function useWrite<Input, Output>(
 export const useSaveSchedulingSettings = () =>
   useWrite(schedulingApi.saveSettings, schedulingKeys.settings, (saved) => saved)
 export const useSaveHolidays = () =>
-  useWrite(schedulingApi.saveHolidays, schedulingKeys.holidays, (days) => days)
+  useWrite(schedulingApi.saveHolidays, schedulingKeys.holidays, (saved) => saved)
 export const useCreateEventType = () =>
   useWrite(schedulingApi.createEventType, schedulingKeys.eventTypes)
 export const useUpdateEventType = () =>

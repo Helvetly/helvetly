@@ -276,10 +276,20 @@ export const Documents: Story = {
     await expect(section.getByText(/Only you see it here/)).toBeVisible()
     await expect(await section.findByRole('button', { name: 'Upload image' })).toBeEnabled()
     const place = section.getByRole('textbox', { name: /^Place/ })
+    await waitFor(() => expect(place).toHaveValue('Zürich'))
+    await expect(place).toHaveAttribute('autocomplete', 'address-level2')
+    await expect(place).toHaveAttribute('data-1p-ignore')
+    await expect(place).toHaveAttribute('data-lpignore', 'true')
     await userEvent.clear(place)
     await userEvent.type(place, 'Winterthur')
     await userEvent.tab()
-    await waitFor(() => expect(place).toHaveValue('Winterthur'))
+    await waitFor(async () => {
+      const response = await fetch('/api/v1/account/contract-signature')
+      await expect(await response.json()).toMatchObject({ data: { place: 'Winterthur' } })
+    })
+    await userEvent.clear(place)
+    await userEvent.tab()
+    await waitFor(() => expect(place).toHaveValue('Zürich'))
   },
 }
 
@@ -438,7 +448,14 @@ export const Invoices: Story = {
     nextjs: { navigation: { pathname: '/settings/invoices' } },
     msw: {
       handlers: [
-        http.get('/api/v1/invoice-settings', () => HttpResponse.json({ data: sampleSettings() })),
+        http.get('/api/v1/invoice-settings', () =>
+          HttpResponse.json({
+            data: sampleSettings({
+              intro: 'We invoice the following services:',
+              footer: 'Payment within 30 days.',
+            }),
+          }),
+        ),
         ...screenHandlers,
       ],
     },
@@ -448,6 +465,13 @@ export const Invoices: Story = {
     const canvas = within(canvasElement)
     await canvas.findByRole('region', { name: 'Numbering' })
     await tabMarked(canvasElement, 'Invoices')
+    const header = canvas.getByRole('region', { name: 'Header' })
+    const footer = canvas.getByRole('region', { name: 'Footer' })
+    await expect(header.nextElementSibling).toBe(footer)
+    await expect(within(header).getByRole('textbox', { name: 'Intro text' })).toHaveValue(
+      'We invoice the following services:',
+    )
+    await expect(within(header).getByText('34 / 800')).toBeInTheDocument()
     await sectionsAreBands(canvasElement)
     await headerRuled(canvasElement)
     await expect(canvas.queryByRole('region', { name: 'Company' })).toBeNull()

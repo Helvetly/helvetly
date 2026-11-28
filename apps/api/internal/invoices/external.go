@@ -78,7 +78,7 @@ var QuoteFields = []string{"client_id", "issue_date", "currency", "language", "v
 	"discount_percent", "lines", "instalments"}
 
 // NewQuote: an invoice-shaped quote (kind "quote") for a client of the workspace, with the settings' and the client's
-// currency, language, VAT mode, footer and reference. A missing client is a validation error on client_id.
+// currency, language, VAT mode, intro, footer and reference. A missing client is a validation error on client_id.
 func (s *Service) NewQuote(ctx context.Context, q store.Q, sess store.Session, body map[string]json.RawMessage) (store.Invoice, error) {
 	client, err := clientFor(ctx, q, sess.Workspace.ID, body)
 	if err != nil {

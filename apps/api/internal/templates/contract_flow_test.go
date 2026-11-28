@@ -13,6 +13,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"helvetly.com/api/internal/store"
 )
 
 func signaturePNG(t *testing.T) []byte {
@@ -120,6 +122,24 @@ func TestContractSignatureAutoApplied(t *testing.T) {
 		t.Fatalf("a non-image: %d", status)
 	}
 	var view struct{ Data signatureView }
+	var settings sellerSettings
+	if _, err := e.st.InvoiceSettings(context.Background(), b.workspace, &settings); err != nil {
+		t.Fatal(err)
+	}
+	settings.Seller.City = " Zürich "
+	if err := e.st.PutInvoiceSettings(context.Background(), b.workspace, settings, time.Now()); err != nil {
+		t.Fatal(err)
+	}
+	e.do(b, "GET", "/api/v1/account/contract-signature", nil, http.StatusOK, &view)
+	if view.Data.Place != "" || view.Data.DefaultPlace != "Zürich" {
+		t.Fatalf("signature's default city: %+v", view.Data)
+	}
+	contractor, err := e.svc.contractorSignature(context.Background(), store.Session{
+		Workspace: store.Workspace{ID: b.workspace}, User: store.User{ID: b.user},
+	})
+	if err != nil || contractor == nil || contractor.Place != view.Data.DefaultPlace {
+		t.Fatalf("contract's default city: %+v, %v", contractor, err)
+	}
 	e.do(b, "PUT", "/api/v1/account/contract-signature", obj{"place": "Winterthur"}, http.StatusOK, &view)
 	if !view.Data.HasImage || view.Data.Place != "Winterthur" {
 		t.Fatalf("signature: %+v", view.Data)

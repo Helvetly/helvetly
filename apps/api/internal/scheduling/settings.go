@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"time"
 
+	"helvetly.com/api/internal/addresses"
 	"helvetly.com/api/internal/auth"
 	"helvetly.com/api/internal/invoicecalc"
 	"helvetly.com/api/internal/recur"
@@ -113,6 +114,31 @@ func (s *Service) putSettings(w http.ResponseWriter, r *http.Request, sess store
 	return nil
 }
 
+type holidaysView struct {
+	Days          []store.SchedHoliday `json:"days"`
+	Canton        *string              `json:"canton"`
+	DefaultCanton string               `json:"default_canton"`
+}
+
+func holidaySettings(ctx context.Context, q store.Q, workspaceID string, days []store.SchedHoliday) (holidaysView, error) {
+	view := holidaysView{Days: days}
+	canton, err := q.SchedulingHolidayCanton(ctx, workspaceID)
+	if err != nil {
+		return view, err
+	}
+	view.Canton = canton
+	if canton == nil {
+		var settings struct {
+			Seller store.Party `json:"seller"`
+		}
+		if _, err := q.InvoiceSettings(ctx, workspaceID, &settings); err != nil {
+			return view, err
+		}
+		view.DefaultCanton = addresses.SwissCanton(settings.Seller.Country, settings.Seller.Zip, settings.Seller.City)
+	}
+	return view, nil
+}
+
 func (s *Service) getHolidays(w http.ResponseWriter, r *http.Request, sess store.Session) error {
 	query := r.URL.Query()
 	if query.Get("suggest") != "" {
@@ -135,7 +161,11 @@ func (s *Service) getHolidays(w http.ResponseWriter, r *http.Request, sess store
 	if err != nil {
 		return err
 	}
-	auth.WriteJSON(w, http.StatusOK, data(map[string]any{"days": days}))
+	view, err := holidaySettings(r.Context(), s.db.Q, sess.Workspace.ID, days)
+	if err != nil {
+		return err
+	}
+	auth.WriteJSON(w, http.StatusOK, data(view))
 	return nil
 }
 
@@ -144,12 +174,16 @@ func (s *Service) putHolidays(w http.ResponseWriter, r *http.Request, sess store
 		return errOwnerAdmin
 	}
 	var in struct {
-		Days []store.SchedHoliday `json:"days"`
+		Days   []store.SchedHoliday `json:"days"`
+		Canton *string              `json:"canton"`
 	}
 	if !s.auth.Decode(w, r, &in) {
 		return nil
 	}
 	f := form{}
+	if in.Canton != nil && *in.Canton != "" && !slices.Contains(schedpolicy.Cantons, *in.Canton) {
+		f.fail("canton", "Choose a canton code such as ZH.")
+	}
 	seen := map[string]bool{}
 	if len(in.Days) > 400 {
 		f.fail("days", "List at most 400 holidays.")
@@ -168,24 +202,48 @@ func (s *Service) putHolidays(w http.ResponseWriter, r *http.Request, sess store
 		return err
 	}
 	ctx := r.Context()
+	ws := sess.Workspace.ID
 	var ed edit
+	var view holidaysView
 	err := s.db.Tx(ctx, func(q store.Q) error {
-		if err := q.RequireFeature(ctx, sess.Workspace.ID, store.FeatureScheduling); err != nil {
+		if err := q.RequireFeature(ctx, ws, store.FeatureScheduling); err != nil {
 			return err
 		}
-		if err := q.ReplaceSchedulingHolidays(ctx, sess.Workspace.ID, in.Days); err != nil {
-			return err
+		days := in.Days
+		replaceDays := days != nil || in.Canton == nil
+		if in.Canton != nil {
+			if err := q.SaveSchedulingHolidayCanton(ctx, ws, *in.Canton, s.now()); err != nil {
+				return err
+			}
 		}
-		if err := s.audit(ctx, q, sess.Workspace.ID, &sess.User.ID, "scheduling.holidays_changed", sess.Workspace.ID,
-			map[string]any{"days": len(in.Days)}); err != nil {
-			return err
+		if replaceDays {
+			if err := q.ReplaceSchedulingHolidays(ctx, ws, days); err != nil {
+				return err
+			}
+		} else {
+			var err error
+			days, err = q.SchedulingHolidays(ctx, ws, "", "")
+			if err != nil {
+				return err
+			}
 		}
 		var err error
-		ed, err = s.refitHolidays(ctx, q, sess.User.ID, sess.Workspace.ID)
+		view, err = holidaySettings(ctx, q, ws, days)
 		if err != nil {
 			return err
 		}
-		return s.cal.Enqueue(ctx, q, sess.Workspace.ID, slices.Concat(ed.touched, ed.cancelled, ed.added))
+		details := map[string]any{"days": len(days)}
+		if in.Canton != nil {
+			details["canton"] = *in.Canton
+		}
+		if err := s.audit(ctx, q, ws, &sess.User.ID, "scheduling.holidays_changed", ws, details); err != nil || !replaceDays {
+			return err
+		}
+		ed, err = s.refitHolidays(ctx, q, sess.User.ID, ws)
+		if err != nil {
+			return err
+		}
+		return s.cal.Enqueue(ctx, q, ws, slices.Concat(ed.touched, ed.cancelled, ed.added))
 	})
 	if err != nil {
 		return err
@@ -194,7 +252,7 @@ func (s *Service) putHolidays(w http.ResponseWriter, r *http.Request, sess store
 		{Kind: ChangeCancelled, WorkspaceID: sess.Workspace.ID, OccurrenceIDs: ed.cancelled, ActorID: sess.User.ID, Notify: true},
 		{Kind: ChangeInvited, WorkspaceID: sess.Workspace.ID, OccurrenceIDs: ed.added, ActorID: sess.User.ID, Notify: true},
 	})
-	auth.WriteJSON(w, http.StatusOK, data(map[string]any{"days": in.Days}))
+	auth.WriteJSON(w, http.StatusOK, data(view))
 	return nil
 }
 

@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 
 import { uploadedPng } from '@/components/signatures/ink'
 import { request, type ApiError, type Session } from '@/lib/api'
+import { queryKeys } from '@/lib/queries'
 
 /**
  * Your own signature for contracts in this workspace: an image you drew or uploaded (private to you) and the place
@@ -11,7 +12,7 @@ import { request, type ApiError, type Session } from '@/lib/api'
 export type ContractSignature = { has_image: boolean; place: string; default_place: string }
 
 const PATH = '/account/contract-signature'
-const signatureKey = ['contract-signature'] as const
+const signatureKey = queryKeys.contractSignature
 
 /** The image's address; `version` changes with each upload so the browser shows the new one. */
 export const signatureImageUrl = (version: number) => `${API_PREFIX}${PATH}/image?v=${version}`

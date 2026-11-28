@@ -10,9 +10,10 @@ import {
 } from '@helvetly/ui/components/dialog'
 import { InlineError } from '@helvetly/ui/components/inline-error'
 import { Slider } from '@helvetly/ui/components/slider'
+import { Tooltip, TooltipContent, TooltipTrigger } from '@helvetly/ui/components/tooltip'
 import type { CropArea } from '@helvetly/ui/lib/photo'
 import { cn } from '@helvetly/ui/lib/utils'
-import { LoaderCircle, Maximize2, MoveHorizontal, ZoomIn, ZoomOut } from 'lucide-react'
+import { LoaderCircle, Maximize2, ZoomIn, ZoomOut } from 'lucide-react'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import Cropper from 'react-easy-crop'
 
@@ -20,10 +21,10 @@ import { errorMessage } from '@/lib/api'
 import { translate } from '@/lib/i18n'
 import { LOGO_MAX_BYTES, logoProblem } from '@/lib/invoices'
 import {
+  belowPrintFloor,
   cropWorkspaceLogo,
-  DOCUMENT_MIN_DPI,
-  documentDpi,
-  fitWidthCrop,
+  documentZoom,
+  documentZoomRange,
   imageSize,
   isWholePicture,
   LOGO_MAX_SIDE,
@@ -33,9 +34,11 @@ import {
   sizeProblem,
   sameCrop,
   sniffFormat,
+  startCrop,
   svgSize,
   wholeCrop,
   workspaceCropTooSmall,
+  zoomCrop,
   type DocumentCrop,
   type LogoFormat,
 } from '@/lib/logo-crop'
@@ -45,6 +48,8 @@ import { DocumentLogoFrame, DocumentLogoPreview } from './document-logo-frame'
 const MIN_ZOOM = 1
 const MAX_ZOOM = 4
 const ZOOM_STEP = 0.1
+// The − and + buttons zoom the document logo by this factor.
+const DOCUMENT_ZOOM_FACTOR = 1.25
 
 /** Whether the bytes, not the claimed type, are a PNG: the server and the PDF library go by bytes too. */
 async function isPngBytes(file: Blob) {
@@ -87,16 +92,12 @@ type Picked = { file: File; url: string; origin: Origin }
 /** Where the picture comes from: as picked (PNG, JPEG), a static PNG made from a WebP or GIF, or one drawn from an SVG. */
 type Origin = 'file' | 'raster' | 'vector'
 
-/** The file to crop (a WebP, GIF or SVG already turned into a PNG, a document logo trimmed) or why there is none. */
-export async function prepareLogo(
-  file: File,
-  kind: LogoKind = 'workspace',
-): Promise<{ problem: string } | Omit<Picked, 'url'>> {
+/** The file to crop (a WebP, GIF or SVG already turned into a PNG) or why there is none. */
+export async function prepareLogo(file: File): Promise<{ problem: string } | Omit<Picked, 'url'>> {
   const found = await inspect(file)
   if ('problem' in found) return found
   try {
-    // A document logo loses its even margin before the dialog shows it, so the preview stays the printed logo.
-    const made = await normalizeLogo(file, found.format, found.size, kind === 'document')
+    const made = await normalizeLogo(file, found.format, found.size)
     const origin = made.vector ? 'vector' : made.file === file ? 'file' : 'raster'
     return { file: made.file, origin }
   } catch {
@@ -144,7 +145,7 @@ export function useLogoCrop({
   const pick = (file: File | undefined) => {
     if (!file) return
     const turn = (latest.current += 1)
-    void prepareLogo(file, kind).then((prepared) => {
+    void prepareLogo(file).then((prepared) => {
       if (turn !== latest.current) return
       setUploadError('')
       if ('problem' in prepared) setPickError(prepared.problem)
@@ -191,10 +192,10 @@ export function useLogoCrop({
 
 /**
  * Frames a picked logo before it is saved. The workspace's mark is a square: drag (or arrow keys) and zoom to choose it,
- * saved as a 512 px PNG that keeps its transparency. The document logo is the part inside a resizable frame (1 : 1 to
- * 75 : 18, so it prints 18 mm high and 18 – 75 mm wide): it starts as the whole picture, "Fit width" fills the whole
- * 75 × 18 mm box, and it is never stretched. An SVG is fit-only. Cancelling sends nothing; a failed upload keeps the
- * dialog open so saving again retries it.
+ * saved as a 512 px PNG that keeps its transparency. The document logo is the part inside a fixed 75 : 18 frame (the
+ * PDF's whole 75 × 18 mm box): it starts filled by the picture, which is dragged and zoomed behind it, "Fit the whole
+ * picture" shows all of it with transparent room, and it is never stretched. Cancelling sends nothing; a failed upload
+ * keeps the dialog open so saving again retries it.
  */
 export function LogoCropDialog({
   kind,
@@ -229,7 +230,7 @@ export function LogoCropDialog({
     natural: { width: number; height: number }
     crop: DocumentCrop
   } | null>(null)
-  const crop = natural && (framed?.natural === natural ? framed.crop : wholeCrop(natural))
+  const crop = natural && (framed?.natural === natural ? framed.crop : startCrop(natural))
   const [problem, setProblem] = useState('')
   // The resolution refusal is about the current placement, so moving or zooming clears it; the next save checks again.
   const [lowResolution, setLowResolution] = useState('')
@@ -262,11 +263,11 @@ export function LogoCropDialog({
     try {
       // New uploads keep the printing floor whatever their format, so an untouched PNG does not bypass it either.
       // An SVG is already a fixed raster by now (2048 px on its long side), so it is held to the same floor.
-      if (isDocument && documentDpi(crop) < DOCUMENT_MIN_DPI) {
+      if (isDocument && belowPrintFloor(crop)) {
         setLowResolution(translate('logoRasterResolutionTooLow'))
         return
       }
-      // A PNG (untrimmed) framed whole, its shape within range, is sent as picked: the same bytes, so a duplicate is found.
+      // A PNG already of the box's shape, framed whole, is sent as picked: the same bytes, so a duplicate is found.
       // A JPEG never is, whatever its name or type says: its EXIF turn (the PDF library ignores it) is only applied by decoding and re-encoding it.
       if (
         isDocument &&
@@ -293,7 +294,7 @@ export function LogoCropDialog({
         const logo =
           !isDocument && area
             ? await cropWorkspaceLogo(bitmap, area.pixels)
-            : await renderDocumentLogo(bitmap, decoded, sameSize ? crop : wholeCrop(decoded))
+            : await renderDocumentLogo(bitmap, decoded, sameSize ? crop : startCrop(decoded))
         if (logo) onSave(logo)
         else setProblem(translate('theLogoCanBeAtMost2MB'))
       } finally {
@@ -308,39 +309,45 @@ export function LogoCropDialog({
 
   return (
     <Dialog open onOpenChange={(next) => !next && !busy && onCancel()}>
-      <DialogContent className={isDocument ? 'sm:max-w-3xl' : 'sm:max-w-lg'}>
+      <DialogContent
+        className={cn(
+          'max-h-[calc(100dvh-2rem)] overflow-y-auto',
+          isDocument ? 'sm:max-w-[min(48rem,calc(100%-2rem))]' : 'sm:max-w-lg',
+        )}
+      >
         <DialogHeader>
           <DialogTitle>{translate('adjustLogo')}</DialogTitle>
           <DialogDescription>
-            {translate(
-              !isDocument
-                ? 'dragTheLogoToPlaceItAndZoom'
-                : origin === 'vector'
-                  ? 'logoCropVectorDescription'
-                  : 'logoCropDescription',
-            )}
+            {translate(isDocument ? 'logoCropDescription' : 'dragTheLogoToPlaceItAndZoom')}
           </DialogDescription>
         </DialogHeader>
         {isDocument ? (
           natural &&
           crop && (
-            <div className="grid gap-4 sm:grid-cols-[minmax(0,1fr)_18rem] sm:items-center">
-              <DocumentLogoFrame
-                url={url}
-                natural={natural}
-                crop={crop}
-                disabled={busy}
-                fitOnly={origin === 'vector'}
-                onChange={placeDocument}
-                onDecoded={(size) =>
-                  setNatural((current) =>
-                    current?.width === size.width && current.height === size.height
-                      ? current
-                      : size,
-                  )
-                }
-                onError={() => setProblem(translate('logoUnreadable'))}
-              />
+            <div className="grid min-w-0 gap-4 md:grid-cols-[minmax(0,1fr)_16rem] md:items-center">
+              <div className="grid min-w-0 gap-3">
+                <DocumentLogoFrame
+                  url={url}
+                  natural={natural}
+                  crop={crop}
+                  disabled={busy}
+                  onChange={placeDocument}
+                  onDecoded={(size) =>
+                    setNatural((current) =>
+                      current?.width === size.width && current.height === size.height
+                        ? current
+                        : size,
+                    )
+                  }
+                  onError={() => setProblem(translate('logoUnreadable'))}
+                />
+                <DocumentZoom
+                  natural={natural}
+                  crop={crop}
+                  disabled={busy}
+                  onChange={placeDocument}
+                />
+              </div>
               <DocumentLogoPreview url={url} natural={natural} crop={crop} />
             </div>
           )
@@ -384,45 +391,20 @@ export function LogoCropDialog({
             </figure>
           </div>
         )}
-        {isDocument && natural && crop ? (
-          <div className="flex flex-wrap gap-2">
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              disabled={busy || sameCrop(crop, fitWidthCrop(natural))}
-              onClick={() => placeDocument(fitWidthCrop(natural))}
-            >
-              <MoveHorizontal />
-              {translate('logoFitWidth')}
-            </Button>
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              disabled={busy || sameCrop(crop, wholeCrop(natural))}
-              onClick={() => placeDocument(wholeCrop(natural))}
-            >
-              <Maximize2 />
-              {translate('fitWholePicture')}
-            </Button>
+        {!isDocument && (
+          <div className="flex items-center gap-3">
+            <ZoomOut aria-hidden className="size-4 shrink-0 text-muted-foreground" />
+            <Slider
+              aria-label={translate('zoom')}
+              min={MIN_ZOOM}
+              max={MAX_ZOOM}
+              step={ZOOM_STEP}
+              value={[zoom]}
+              onValueChange={([next]) => next !== undefined && zoomTo(next)}
+              disabled={busy}
+            />
+            <ZoomIn aria-hidden className="size-4 shrink-0 text-muted-foreground" />
           </div>
-        ) : (
-          !isDocument && (
-            <div className="flex items-center gap-3">
-              <ZoomOut aria-hidden className="size-4 shrink-0 text-muted-foreground" />
-              <Slider
-                aria-label={translate('zoom')}
-                min={MIN_ZOOM}
-                max={MAX_ZOOM}
-                step={ZOOM_STEP}
-                value={[zoom]}
-                onValueChange={([next]) => next !== undefined && zoomTo(next)}
-                disabled={busy}
-              />
-              <ZoomIn aria-hidden className="size-4 shrink-0 text-muted-foreground" />
-            </div>
-          )
         )}
         {progress !== null && (
           <span className="block h-1 overflow-hidden rounded-full bg-muted">
@@ -454,6 +436,79 @@ export function LogoCropDialog({
         </DialogFooter>
       </DialogContent>
     </Dialog>
+  )
+}
+
+/** The document logo's zoom: − and + buttons around a slider, and "Fit the whole picture". */
+function DocumentZoom({
+  natural,
+  crop,
+  disabled,
+  onChange,
+}: {
+  natural: { width: number; height: number }
+  crop: DocumentCrop
+  disabled: boolean
+  onChange: (crop: DocumentCrop) => void
+}) {
+  const range = documentZoomRange(natural)
+  const zoom = documentZoom(natural, crop)
+  const fixed = disabled || range.max <= range.min
+  const to = (next: number) => onChange(zoomCrop(crop, next, natural))
+  const step = (label: string, icon: ReactNode, next: number, off: boolean) => (
+    <Tooltip>
+      <TooltipTrigger asChild>
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon-sm"
+          aria-label={label}
+          disabled={fixed || off}
+          onClick={() => to(next)}
+        >
+          {icon}
+        </Button>
+      </TooltipTrigger>
+      <TooltipContent>{label}</TooltipContent>
+    </Tooltip>
+  )
+  return (
+    <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+      <div className="flex min-w-48 flex-1 items-center gap-1">
+        {step(
+          translate('zoomOut'),
+          <ZoomOut />,
+          zoom / DOCUMENT_ZOOM_FACTOR,
+          zoom <= range.min + 1e-6,
+        )}
+        <Slider
+          aria-label={translate('zoom')}
+          min={range.min}
+          max={range.max}
+          step={(range.max - range.min) / 100 || 1}
+          value={[zoom]}
+          onValueChange={([next]) => next !== undefined && to(next)}
+          disabled={fixed}
+          className="mx-1"
+        />
+        {step(
+          translate('zoomIn'),
+          <ZoomIn />,
+          zoom * DOCUMENT_ZOOM_FACTOR,
+          zoom >= range.max - 1e-6,
+        )}
+      </div>
+      <Button
+        type="button"
+        variant="outline"
+        size="sm"
+        disabled={disabled || sameCrop(crop, wholeCrop(natural))}
+        onClick={() => onChange(wholeCrop(natural))}
+      >
+        <Maximize2 />
+        {translate('fitWholePicture')}
+      </Button>
+    </div>
   )
 }
 

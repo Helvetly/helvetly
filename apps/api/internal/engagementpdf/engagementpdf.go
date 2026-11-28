@@ -41,8 +41,7 @@ type Document struct {
 const (
 	left, right, contentW = 20.0, 190.0, 170.0
 	bottom                = 272.0
-	logoMaxW, logoMaxH    = 75.0, 18.0 // as invoicepdf: a wordmark may be wider than 45 mm
-	logoGap               = 10.0       // between the logo and the seller's block
+	logoGap               = 10.0 // between the logo and the seller's block
 	mmPerPixel            = 25.4 / 96
 )
 
@@ -161,7 +160,7 @@ func (r *renderer) header() float64 {
 		info = append(info, *d.Seller.Email)
 	}
 	// seller block, right-aligned beside the logo (top left) when there is one, and clear of it: a wordmark may be
-	// up to logoMaxW wide where the seller's lines leave room, never less than the 45 mm the box always had
+	// up to invoicepdf.LogoMaxW wide where the seller's lines leave room, never less than the 45 mm the box always had
 	sellerX, align := left, "L"
 	if d.Logo != nil && logoType(d.Logo) != "" {
 		if cfg, _, err := image.DecodeConfig(bytes.NewReader(d.Logo)); err == nil {
@@ -171,11 +170,11 @@ func (r *renderer) header() float64 {
 			for _, s := range info {
 				text = max(text, r.txt.Width(s))
 			}
-			maxW := min(max(right-text-logoGap-left, 45), logoMaxW)
+			maxW := min(max(right-text-logoGap-left, 45), invoicepdf.LogoMaxW)
 			opts := fpdf.ImageOptions{ImageType: logoType(d.Logo)}
 			p.RegisterImageOptionsReader("logo", opts, bytes.NewReader(invoicepdf.OnWhite(d.Logo)))
 			w, h := float64(cfg.Width)*mmPerPixel, float64(cfg.Height)*mmPerPixel
-			scale := min(maxW/w, logoMaxH/h, 1)
+			scale := min(maxW/w, invoicepdf.LogoMaxH/h, 1)
 			p.ImageOptions("logo", left, 15, w*scale, h*scale, false, opts, 0, "")
 			sellerX, align = max(90, left+w*scale+logoGap), "R"
 		}

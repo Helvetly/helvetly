@@ -151,7 +151,7 @@ export function emptyValues(
     contract_reference: '',
     contract_document: null,
     tax_currency_rate: '',
-    intro: '',
+    intro: settings.intro ?? '',
     footer: settings.footer ?? '',
     note: '',
     discount_percent: '',

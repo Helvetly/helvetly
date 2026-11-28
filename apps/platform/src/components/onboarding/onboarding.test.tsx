@@ -29,6 +29,8 @@ vi.mock('next/navigation', () => ({
 
 let onboarded = false
 let finished = 0
+const termsVersion = 'terms:2026-11-18,privacy:2026-11-18'
+let acceptance: unknown
 let saved: SettingsInput[] = []
 let renamed: unknown[] = []
 let named: unknown[] = []
@@ -72,6 +74,7 @@ const session = (): Session => ({
   workspace: { id: 'wsp_1', name: workspaceName },
   role: 'owner',
   onboarded,
+  onboarding_terms_version: termsVersion,
   csrf_token: 't',
 })
 
@@ -86,8 +89,9 @@ const server = setupServer(
   http.get('/api/v1/heidi/consent', () =>
     HttpResponse.json({ data: aiConsent(false), notice: aiNotice }),
   ),
-  http.post('/api/v1/session/onboarded', () => {
+  http.post('/api/v1/session/onboarded', async ({ request }) => {
     finished++
+    acceptance = await request.json()
     onboarded = true
     return new HttpResponse(null, { status: 204 })
   }),
@@ -119,6 +123,7 @@ beforeEach(() => {
   onboarded = false
   usage = noAI()
   finished = 0
+  acceptance = undefined
   saved = []
   renamed = []
   named = []
@@ -777,9 +782,27 @@ describe('the welcome', () => {
     await user.type(screen.getByLabelText('Number of days'), '45')
     await user.click(screen.getByRole('button', { name: /Continue/ }))
 
-    expect(
-      await screen.findByRole('heading', { name: 'You’re all set, Anna Muster' }),
-    ).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'One last step' })).toBeInTheDocument()
+    const consent = screen.getByRole('checkbox', { name: /I accept the Terms of Service/ })
+    const dashboard = screen.getByRole('button', { name: 'Go to the dashboard' })
+    const firstClient = screen.getByRole('button', { name: /Add your first client/ })
+    expect(consent).not.toBeChecked()
+    expect(dashboard).toBeDisabled()
+    expect(firstClient).toBeDisabled()
+    expect(screen.queryByText('Your company is ready to issue invoices')).not.toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Terms of Service' })).toHaveAttribute(
+      'target',
+      '_blank',
+    )
+    expect(screen.getByRole('link', { name: 'Privacy Policy' })).toHaveAttribute('target', '_blank')
+    await user.click(consent)
+    expect(dashboard).toBeEnabled()
+    expect(firstClient).toBeEnabled()
+    await user.click(consent)
+    expect(dashboard).toBeDisabled()
+    expect(firstClient).toBeDisabled()
+    await user.click(consent)
+    expect(screen.getByRole('heading', { name: 'You’re all set, Anna Muster' })).toBeInTheDocument()
     // The UID follows the invoice language.
     expect(saved[1]).toMatchObject({
       language: 'fr',
@@ -787,17 +810,17 @@ describe('the welcome', () => {
       currency: 'CHF',
       seller: { vat_number: 'CHE-109.322.551 TVA' },
     })
-    // Reaching the end is finishing: a reload here does not start over.
-    await waitFor(() => expect(finished).toBe(1))
+    expect(finished).toBe(0)
     // What is still missing is a warning with its way out, not one more list row.
     const warning = screen.getByRole('status')
     expect(warning).toHaveTextContent('Still needed to issue invoices')
     expect(warning).toHaveTextContent('IBAN')
     expect(within(warning).getByRole('button', { name: 'Finish in Settings' })).toBeEnabled()
 
-    await user.click(screen.getByRole('button', { name: /Add your first client/ }))
+    await user.click(firstClient)
     await waitFor(() => expect(replace).toHaveBeenCalledWith('/clients?new=1'))
     expect(finished).toBe(1)
+    expect(acceptance).toEqual({ accepted_terms_version: termsVersion })
   })
   describe('payment terms', () => {
     test('offers 7, 14 and 30 days and Custom, with 14 chosen, and a help icon', async () => {
@@ -989,7 +1012,7 @@ describe('importing', () => {
     expect(screen.getByRole('progressbar', { name: 'Setup progress' })).toHaveAttribute('max', '5')
     expect(screen.getByText('Step 4 of 5')).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: /Continue/ }))
-    await screen.findByRole('heading', { name: /all set/ })
+    await screen.findByRole('heading', { name: 'One last step' })
   })
 
   test('is no step with AI either; the last step still offers it', async () => {
@@ -998,7 +1021,7 @@ describe('importing', () => {
     await toDefaults(user)
     expect(screen.getByRole('progressbar', { name: 'Setup progress' })).toHaveAttribute('max', '5')
     await user.click(screen.getByRole('button', { name: /Continue/ }))
-    await screen.findByRole('heading', { name: /all set/ })
+    await screen.findByRole('heading', { name: 'One last step' })
     expect(screen.queryByRole('heading', { name: 'Bring your data' })).toBeNull()
     expect(screen.getByText('Import your clients')).toBeInTheDocument()
   })

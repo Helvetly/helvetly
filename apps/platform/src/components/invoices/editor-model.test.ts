@@ -89,6 +89,7 @@ const settings = {
   language: 'de',
   default_terms_days: 30,
   number_format: '{YYYY}-{NNN}',
+  intro: null,
   footer: 'Thank you.',
   qr_bill_enabled: true,
   revolut_enabled: false,

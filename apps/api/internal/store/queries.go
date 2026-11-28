@@ -118,9 +118,10 @@ func (q Q) AddMember(ctx context.Context, workspaceID, userID, role string, now 
 	return err
 }
 
-// SetWorkspaceOnboarded keeps the first time: repeating it changes nothing.
-func (q Q) SetWorkspaceOnboarded(ctx context.Context, workspaceID string, now time.Time) error {
-	_, err := q.db.Exec(ctx, `UPDATE workspaces SET onboarded_at = coalesce(onboarded_at, $2) WHERE id = $1`, workspaceID, now)
+// SetWorkspaceOnboarded records the first completion and its acceptance together.
+func (q Q) SetWorkspaceOnboarded(ctx context.Context, workspaceID, userID, termsVersion string, now time.Time) error {
+	_, err := q.db.Exec(ctx, `UPDATE workspaces SET onboarded_at = $2, accepted_terms_by = $3, accepted_terms_version = $4
+		WHERE id = $1 AND onboarded_at IS NULL`, workspaceID, now, userID, termsVersion)
 	return err
 }
 

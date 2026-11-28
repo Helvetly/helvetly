@@ -536,6 +536,7 @@ export type InvoiceSettings = {
   language: DocLanguage
   default_terms_days: number
   number_format: NumberFormat
+  intro: string | null
   footer: string | null
   /** Offered on invoices; new ones start with the enabled methods. */
   qr_bill_enabled: boolean
@@ -1807,6 +1808,8 @@ export function useSaveInvoiceSettings() {
       queryClient.setQueryData(invoiceKeys.settings, settings)
       // Drafts show the current IBAN; previews and PDFs of drafts use the current seller.
       void queryClient.invalidateQueries({ queryKey: ['invoices', 'preview'] })
+      void queryClient.invalidateQueries({ queryKey: queryKeys.schedulingHolidays })
+      void queryClient.invalidateQueries({ queryKey: queryKeys.contractSignature, exact: true })
     },
   })
 }

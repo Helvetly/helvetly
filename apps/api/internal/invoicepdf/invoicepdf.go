@@ -42,14 +42,17 @@ type Document struct {
 	SentWith   bool          // the page footer ends with "Created with Helvetly" (Free and Basic)
 }
 
-// Logo box on the first page, in mm: at most 18 mm high and, for a wordmark, up to 75 mm wide where the text beside
-// it leaves room (never less than the 45 mm the box always had). A logo is never drawn larger than its pixels at
-// 96 dpi, so a small image is not blown up into a blurry one.
+// LogoMaxW × LogoMaxH: the logo box on the first page, in mm, the shape the platform crops every document logo to
+// (DOCUMENT_LOGO_BOX_MM in apps/platform/src/lib/logo-crop.ts, held to it by a test): 4.88 : 1, so a wordmark like
+// a 697 × 143 one prints at the box's full width and height. It is as wide as the text beside it leaves room for,
+// never less than logoMinW. A logo is never drawn larger than its pixels at 96 dpi, so a small image is not blown up
+// into a blurry one.
 const (
-	logoMinW, logoMaxW, logoMaxH = 45.0, 75.0, 18.0
-	logoGap                      = 5.0 // between the logo and the header's title and details
-	letterheadGap                = 10.0
-	mmPerPixel                   = 25.4 / 96
+	LogoMaxW, LogoMaxH = 80.0, 16.4
+	logoMinW           = 45.0
+	logoGap            = 5.0 // between the logo and the header's title and details
+	letterheadGap      = 10.0
+	mmPerPixel         = 25.4 / 96
 )
 
 // logoType: the fpdf image type of PNG or JPEG bytes, "" for anything else.
@@ -80,10 +83,10 @@ func CheckLogo(b []byte) (err error) {
 	return pdf.Error()
 }
 
-// logoSize fits w × h pixels into the logo box, room mm wide within logoMinW – logoMaxW, keeping the aspect ratio.
+// logoSize fits w × h pixels into the logo box, room mm wide within logoMinW – LogoMaxW, keeping the aspect ratio.
 func logoSize(w, h, room float64) (float64, float64) {
-	maxW := min(max(room, logoMinW), logoMaxW)
-	scale := min(maxW/(w*mmPerPixel), logoMaxH/(h*mmPerPixel), 1)
+	maxW := min(max(room, logoMinW), LogoMaxW)
+	scale := min(maxW/(w*mmPerPixel), LogoMaxH/(h*mmPerPixel), 1)
 	return w * mmPerPixel * scale, h * mmPerPixel * scale
 }
 

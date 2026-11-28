@@ -98,10 +98,10 @@ export function LogoDropzone({ url, canEdit }: { url: string | null; canEdit: bo
       >
         {url ? (
           <>
-            {/* In the PDF's largest 75 × 18 mm box, from its left as printed; transparency on a checkerboard. */}
+            {/* The PDF's 75 × 18 mm box, edge to edge as printed; transparency on a checkerboard. */}
             <span
               className={cn(
-                'flex w-56 shrink-0 items-center justify-center rounded-lg p-2 ring-1 ring-border',
+                'flex w-56 shrink-0 items-center justify-center overflow-hidden rounded-lg ring-1 ring-border',
                 CHECKER,
               )}
               style={{ aspectRatio: LOGO_BOX_ASPECT }}

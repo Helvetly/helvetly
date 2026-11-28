@@ -4,7 +4,7 @@ import { expect, userEvent, waitFor, within } from 'storybook/test'
 
 import { InvoiceEditorDrawer } from '@/components/invoices/invoice-editor'
 import type { InvoiceInput } from '@/lib/invoices'
-import { previewRows, sampleSchedule } from '@/test/invoice-api'
+import { previewRows, sampleSchedule, sampleSettings } from '@/test/invoice-api'
 
 import { draftInvoice } from './api'
 import {
@@ -64,11 +64,30 @@ const meta = {
 } satisfies Meta
 export default meta
 type Story = StoryObj<typeof meta>
+const invoiceIntro = 'We invoice the following services:'
+const invoiceFooter = 'Payment within 30 days.'
 
 export const DraftWithLines: Story = {
+  parameters: {
+    msw: pageParameters('/invoices', { compose: 'inv_draft' }, [
+      autosave,
+      http.get('/api/v1/invoice-settings', () =>
+        HttpResponse.json({ data: sampleSettings({ intro: invoiceIntro, footer: invoiceFooter }) }),
+      ),
+      http.get('/api/v1/invoices/inv_draft', () =>
+        HttpResponse.json({
+          data: { ...draftInvoice, intro: invoiceIntro, footer: invoiceFooter },
+        }),
+      ),
+    ]).msw,
+  },
   play: async (context) => {
     await shows('Alpenglow Studio GmbH')?.(context)
     await shows(/Brand workshop/)?.(context)
+    const page = within(document.body)
+    await expect(page.getByRole('textbox', { name: 'Introduction' })).toHaveValue(invoiceIntro)
+    await expect(page.getByRole('textbox', { name: 'Footer' })).toHaveValue(invoiceFooter)
+    await expect(page.getAllByText('Using the default')).toHaveLength(2)
   },
 }
 export const DraftWithLinesDark = dark(DraftWithLines)

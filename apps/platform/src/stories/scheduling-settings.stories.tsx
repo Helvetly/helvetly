@@ -198,6 +198,7 @@ export const CalendarConnectedToast: Story = {
 
 /** The holiday suggestion adds the canton's days to the list. */
 export const HolidaySuggestion: Story = {
+  beforeEach: () => resetSchedulingSettings({ defaultCanton: 'ZH' }),
   parameters: page('owner'),
   render: () => (
     <Shell>
@@ -205,9 +206,31 @@ export const HolidaySuggestion: Story = {
     </Shell>
   ),
   play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement)
-    await userEvent.click(await canvas.findByRole('button', { name: /^Suggest \d{4} holidays/ }))
-    await expect(await canvas.findByText('Swiss National Day')).toBeVisible()
+    const holidays = await holidaysOf(canvasElement)
+    await expect(holidays.getByRole('button', { name: 'Public holidays ZH' })).toBeVisible()
+    await userEvent.click(holidays.getByRole('button', { name: /^Suggest \d{4} holidays/ }))
+    await expect(await holidays.findByText('Swiss National Day')).toBeVisible()
+    await expect(schedulingCalls()).toContainEqual(expect.stringMatching(/&canton=ZH$/))
+  },
+}
+
+export const HolidayRegionOverride: Story = {
+  beforeEach: () => resetSchedulingSettings({ defaultCanton: 'ZH' }),
+  render: HolidaySuggestion.render,
+  play: async ({ canvasElement }) => {
+    const holidays = await holidaysOf(canvasElement)
+    await userEvent.click(holidays.getByRole('button', { name: 'Public holidays ZH' }))
+    await userEvent.click(
+      await body(canvasElement).findByRole('option', { name: 'Federal holidays only' }),
+    )
+    await userEvent.click(holidays.getByRole('button', { name: 'Save' }))
+    await waitFor(() => expect(schedulingCalls()).toContain('PUT /scheduling/holidays'))
+    await waitFor(() =>
+      expect(within(canvasElement).queryByRole('button', { name: /^Save$/ })).toBeNull(),
+    )
+    await expect(
+      (await holidaysOf(canvasElement)).getByRole('button', { name: /Public holidays Federal/ }),
+    ).toBeVisible()
   },
 }
 
@@ -322,6 +345,55 @@ export const EventTypeDrawer: Story = {
     await userEvent.click(drawer.getByRole('button', { name: 'Save event type' }))
     await waitFor(() => expect(canvas.getByText('Follow-up')).toBeVisible())
   },
+}
+
+/** Editing an event type: a live summary under the title, duration chips, location cards, booking rules. */
+export const EventTypeDrawerEdit: Story = {
+  parameters: page('owner'),
+  beforeEach: () => resetSchedulingSettings({ eventTypes: [sampleEventType] }),
+  render: () => (
+    <Shell>
+      <SchedulingSettingsPage />
+    </Shell>
+  ),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement)
+    await userEvent.click(await canvas.findByRole('button', { name: 'Edit Intro call' }))
+    const drawer = within(
+      await body(canvasElement).findByRole('dialog', { name: 'Edit event type' }),
+    )
+    await expect(
+      drawer.getByText('30 minutes · Online · bookable 12 hours–60 days ahead'),
+    ).toBeVisible()
+    await expect(drawer.getByRole('radio', { name: '30 min' })).toBeChecked()
+    await userEvent.click(drawer.getByRole('radio', { name: 'In person' }))
+    await expect(drawer.getByRole('textbox', { name: 'Location' })).toBeVisible()
+    await userEvent.click(drawer.getByRole('radio', { name: 'Online' }))
+    await userEvent.click(drawer.getByRole('radio', { name: 'Custom…' }))
+    const minutes = drawer.getByRole('textbox', { name: 'Duration in minutes' })
+    await userEvent.clear(minutes)
+    await userEvent.type(minutes, '50')
+    await expect(
+      drawer.getByText('50 minutes · Online · bookable 12 hours–60 days ahead'),
+    ).toBeVisible()
+    await userEvent.click(drawer.getByRole('switch', { name: /Clients can book it/ }))
+    await expect(drawer.getByText('50 minutes · Online · not bookable by clients')).toBeVisible()
+    await userEvent.click(drawer.getByRole('switch', { name: /Clients can book it/ }))
+    await userEvent.clear(minutes)
+    await userEvent.type(minutes, '30')
+    await userEvent.click(drawer.getByRole('radio', { name: '30 min' }))
+  },
+}
+
+export const EventTypeDrawerEditPhone: Story = {
+  ...EventTypeDrawerEdit,
+  parameters: {
+    ...page('owner'),
+    viewport: {
+      options: { phone: { name: 'Phone', styles: { width: '390px', height: '844px' } } },
+    },
+  },
+  globals: { viewport: { value: 'phone' } },
 }
 
 /** Your calendars: the connected one as a card (status, Sync now, ⋯ with Disconnect); the rest as rows to connect. */

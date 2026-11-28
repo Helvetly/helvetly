@@ -86,6 +86,18 @@ type SchedHoliday struct {
 	Name string `json:"name"`
 }
 
+func (q Q) SchedulingHolidayCanton(ctx context.Context, workspaceID string) (*string, error) {
+	var canton *string
+	err := q.db.QueryRow(ctx, `SELECT (SELECT holiday_canton FROM scheduling_settings WHERE workspace_id = $1)`, workspaceID).Scan(&canton)
+	return canton, err
+}
+
+func (q Q) SaveSchedulingHolidayCanton(ctx context.Context, workspaceID, canton string, now time.Time) error {
+	_, err := q.db.Exec(ctx, `INSERT INTO scheduling_settings (workspace_id, holiday_canton, updated_at)
+		VALUES ($1, $2, $3) ON CONFLICT (workspace_id) DO UPDATE SET holiday_canton = $2`, workspaceID, canton, now)
+	return err
+}
+
 // SchedulingHolidays lists the workspace's holidays by day, from and to inclusive ("" = no bound).
 func (q Q) SchedulingHolidays(ctx context.Context, workspaceID, from, to string) ([]SchedHoliday, error) {
 	rows, err := q.db.Query(ctx, `SELECT day::text, name FROM scheduling_holidays WHERE workspace_id = $1

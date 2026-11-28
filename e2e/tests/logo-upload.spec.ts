@@ -104,19 +104,20 @@ test('a GIF, an SVG and a WebP are saved as the same PNG logos the API already a
   // The document logo lives on the company settings page.
   await openPage(page, '/settings/company', 'Company')
   const document = page.getByRole('region', { name: 'Logo' }).locator('input[type=file]')
-  // The document logo keeps the picture's own shape (1 : 1 to 5 : 1) after an even margin is trimmed, at most 640 px
-  // high: the square GIF stays square, the SVG and the WebP lose their transparent margin around the drawn box.
+  // The document logo is always the PDF box's shape (80 × 16.4 mm), from the frame the dialog opens with: filled by
+  // the picture, or for a small one zoomed in only as far as 150 dpi allows (the square GIF: 96.85 of its 300 px, saved
+  // 108 px high). The SVG drawn at 2048 × 819 and the WebP fill it across their width.
   expect(await save(document, gif, '/api/v1/invoice-settings/logo')).toEqual({
-    width: 300,
-    height: 300,
+    width: 527,
+    height: 108,
   })
   expect(await save(document, vector, '/api/v1/invoice-settings/logo')).toEqual({
-    width: 1788,
-    height: 640,
+    width: 2049,
+    height: 420,
   })
   expect(await save(document, still, '/api/v1/invoice-settings/logo')).toEqual({
-    width: 480,
-    height: 120,
+    width: 600,
+    height: 123,
   })
 
   expect(probes).toEqual([])
