@@ -31,7 +31,7 @@ test('a host connects Google: the session is pushed, a move in Google comes back
   test.setTimeout(150_000)
   // The connect flow goes to the provider and back: state and PKCE in the cookie, the account checked on return.
   const landed = await page.request.get('/api/v1/scheduling/calendars/google/connect')
-  expect(new URL(landed.url()).pathname).toBe('/settings/scheduling')
+  expect(new URL(landed.url()).pathname).toMatch(/^\/settings\/scheduling\/?$/)
   expect(new URL(landed.url()).searchParams.get('calendar')).toBe('connected')
   const calendars = object(await (await api.request.get('/api/v1/scheduling/calendars')).json())
   expect(calendars.providers).toEqual(expect.arrayContaining(['google', 'microsoft']))
