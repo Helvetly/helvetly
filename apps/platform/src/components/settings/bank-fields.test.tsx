@@ -70,12 +70,34 @@ test('ignores stale responses and preserves text typed while the latest lookup i
   expect(bic).toHaveValue('MYBKCHZZ')
 })
 
-test('leaves saved details alone for invalid, foreign and unknown IBANs', async () => {
+test.each([
+  ['BE71 0961 2345 6769', 'BE', '096'],
+  ['CZ65 0800 0000 1920 0014 5399', 'CZ', '0800'],
+  ['DE89 3704 0044 0532 0130 00', 'DE', '37040044'],
+  ['ES91 2100 0418 4502 0005 1332', 'ES', '2100'],
+  ['FR14 2004 1010 0505 0001 3M02 606', 'FR', '20041'],
+  ['MT84 MALT 0110 0001 2345 MTLC AST0 01S', 'MT', 'MALT'],
+  ['SI56 1910 0001 2345 438', 'SI', '19100'],
+  ['SK68 0720 0002 8919 8742 6353', 'SK', '0720'],
+])('autofills for %s using only its country and bank code', async (example, country, bankCode) => {
+  const result = { bank_name: 'Bank from directory', bic: 'BANKDEFFXXX' }
+  const lookup = vi.spyOn(api, 'lookupBank').mockResolvedValue({ data: result })
+  const { iban, name, bic } = form()
+
+  fireEvent.change(iban, { target: { value: example.toLowerCase() } })
+
+  await waitFor(() => expect(name).toHaveValue(result.bank_name))
+  expect(bic).toHaveValue(result.bic)
+  expect(lookup).toHaveBeenCalledExactlyOnceWith(country, bankCode, expect.any(AbortSignal))
+})
+
+test('leaves saved details alone for invalid, unsupported and unknown IBANs', async () => {
   const lookup = vi.spyOn(api, 'lookupBank').mockResolvedValue({ data: null })
   const { iban, name, bic } = form({ ...postFinance, iban: postFinanceIban })
 
   fireEvent.change(iban, { target: { value: 'CH00 0900 0000 0001 2345 6' } })
-  fireEvent.change(iban, { target: { value: 'DE89 3704 0044 0532 0130 00' } })
+  fireEvent.change(iban, { target: { value: 'DE00 3704 0044 0532 0130 00' } })
+  fireEvent.change(iban, { target: { value: 'GB29 NWBK 6016 1331 9268 19' } })
   expect(lookup).not.toHaveBeenCalled()
 
   await act(async () => fireEvent.change(iban, { target: { value: 'CH93 0076 2011 6238 5295 7' } }))
