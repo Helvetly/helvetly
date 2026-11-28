@@ -6,7 +6,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from '@helvetly/ui/components
 import { cn } from '@helvetly/ui/lib/utils'
 import { ArrowUpRight, CircleAlert, CircleHelp, Plus } from 'lucide-react'
 import Link from 'next/link'
-import { type ComponentProps, type ReactNode, useState } from 'react'
+import { type ComponentProps, type ReactNode, useId, useRef, useState } from 'react'
 
 import { addressLines } from '@/components/clients/client-bits'
 import { ClientFixButton } from '@/components/clients/client-fix'
@@ -39,16 +39,32 @@ export const proseInput =
 export function ProseField({
   className,
   wrapperClassName,
+  label,
+  defaultText,
   value,
+  onChange,
   ...props
-}: Omit<ComponentProps<'textarea'>, 'value'> & { value: string; wrapperClassName?: string }) {
+}: Omit<ComponentProps<'textarea'>, 'value' | 'onChange'> & {
+  label: string
+  defaultText: string | null
+  value: string
+  onChange: (value: string) => void
+  wrapperClassName?: string
+}) {
+  const statusId = useId()
+  const fieldRef = useRef<HTMLTextAreaElement>(null)
+  const usingDefault = Boolean(defaultText) && value === defaultText
   const length = [...value].length
   const over = length > DOCUMENT_TEXT_MAX
   return (
     <div className={cn('group relative', wrapperClassName)}>
       <textarea
         {...props}
+        ref={fieldRef}
+        aria-label={label}
+        aria-describedby={usingDefault ? statusId : undefined}
         value={value}
+        onChange={(event) => onChange(event.target.value)}
         maxLength={DOCUMENT_TEXT_MAX}
         rows={1}
         className={cn('block', className)}
@@ -64,6 +80,25 @@ export function ProseField({
       >
         {length} / {DOCUMENT_TEXT_MAX}
       </span>
+      {defaultText && (
+        <div className="mt-1 text-caption text-muted-foreground">
+          {usingDefault ? (
+            <span id={statusId}>{translate('usingTheDefault')}</span>
+          ) : (
+            <button
+              type="button"
+              className="text-link underline underline-offset-2 hover:no-underline"
+              aria-label={translate('resetTextFieldToDefault', { field: label })}
+              onClick={() => {
+                onChange(defaultText)
+                fieldRef.current?.focus()
+              }}
+            >
+              {translate('resetToDefault')}
+            </button>
+          )}
+        </div>
+      )}
     </div>
   )
 }

@@ -22,7 +22,7 @@ import (
 // one); also returns the payment terms in days.
 func newDraft(client *store.Client, set Settings, today string) (store.Invoice, int) {
 	inv := store.Invoice{ID: auth.NewID("inv"), Kind: "invoice", Status: "draft", IssueDate: today, Currency: set.Currency,
-		Language: set.Language, VATMode: set.DefaultVATMode, Footer: set.Footer, Lines: []store.InvoiceLine{},
+		Language: set.Language, VATMode: set.DefaultVATMode, Intro: set.Intro, Footer: set.Footer, Lines: []store.InvoiceLine{},
 		VATBreakdown: []invoicecalc.Group{}, Payments: []store.Payment{}, RemindersEnabled: set.Instalments.RemindersEnabled}
 	if !set.VATRegistered {
 		inv.VATMode = invoicecalc.None
