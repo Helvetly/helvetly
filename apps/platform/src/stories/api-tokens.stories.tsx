@@ -99,7 +99,7 @@ export const LockedByPlan: Story = {
     await expect(canvas.getByText('Pro', { selector: 'strong' })).toBeVisible()
     await expect(canvas.getByRole('link', { name: 'Compare plans' })).toHaveAttribute(
       'href',
-      expect.stringMatching(/^\/settings\/billing\/plans\/?$/),
+      expect.stringMatching(/^\/settings\/billing\/plans\/?\?plan=pro$/),
     )
     await expect(canvas.getByRole('button', { name: 'Create token' })).toBeDisabled()
     // Tokens made before keep working and can still be revoked.
