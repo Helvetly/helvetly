@@ -165,3 +165,31 @@ func TestSentWithHelvetlyByPlan(t *testing.T) {
 		}
 	}
 }
+
+func TestQuotePDFChecksBrandingInTransaction(t *testing.T) {
+	e := newEnv(t)
+	ws := e.workspace().workspace
+	ctx := context.Background()
+	const buyer = "client_in_quote_transaction"
+	checked := false
+	e.st.SetFeatureGate(func(ctx context.Context, q store.Q, workspaceID, feature string) error {
+		if feature != store.FeatureRemoveBranding {
+			t.Fatalf("unexpected feature %q", feature)
+		}
+		checked = true
+		// Only the quote's transaction can see its uncommitted buyer.
+		_, err := q.Client(ctx, workspaceID, buyer)
+		return err
+	})
+	err := e.st.Tx(ctx, func(q store.Q) error {
+		if err := q.CreateClient(ctx, ws, buyer, map[string]any{"name": "Buyer"}, e.svc.now()); err != nil {
+			return err
+		}
+		quote := store.Invoice{Kind: "quote", ClientID: buyer, Currency: "CHF", Language: "en", IssueDate: "2026-11-28", DueDate: "2026-12-28"}
+		_, err := e.svc.QuotePDF(ctx, q, ws, quote, true)
+		return err
+	})
+	if err != nil || !checked {
+		t.Fatalf("branding check in quote transaction: checked=%t, err=%v", checked, err)
+	}
+}
