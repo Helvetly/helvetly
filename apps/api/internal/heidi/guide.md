@@ -345,7 +345,7 @@ Pages: /settings/company
 ## Set up document settings (numbering, payment methods, defaults, dunning)
 
 Keywords: invoice settings, numbering, number format, footer, defaults, payment terms, Revolut, QR bill, e-invoice address, instalments, dunning
-Pages: /settings/documents
+Pages: /settings/documents, /settings/invoices
 
 1. Go to **Settings → Documents**, or **Document settings** in the **Invoices** page menu.
 2. Upload a **Logo** and enter **Bank details**, then under **Payment methods** turn on **Swiss QR bill** and/or **Revolut**. Under **Electronic invoicing**, add the e-invoice address your provider registered.
