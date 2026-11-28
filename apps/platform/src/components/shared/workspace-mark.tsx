@@ -43,7 +43,7 @@ export function WorkspaceMark({
           width={64}
           height={64}
           unoptimized
-          className="size-full rounded-[calc(var(--mark-r)-1px)] object-cover"
+          className="size-full rounded-mark-inner object-cover"
           onError={() => setFailed(logo)}
         />
       ) : (

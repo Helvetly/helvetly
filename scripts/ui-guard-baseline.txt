@@ -57,7 +57,7 @@
 3 radius apps/platform/src/components/invoices/pdf-view.tsx
 1 radius apps/platform/src/components/kpi-band.tsx
 1 radius apps/platform/src/components/settings/periods-settings.tsx
-2 radius apps/platform/src/components/shell/app-sidebar.tsx
+1 radius apps/platform/src/components/shell/app-sidebar.tsx
 1 radius apps/platform/src/components/shell/page-header.tsx
 1 radius apps/platform/src/components/signatures/parts.tsx
 1 radius apps/platform/src/components/signatures/pdf-parts.tsx

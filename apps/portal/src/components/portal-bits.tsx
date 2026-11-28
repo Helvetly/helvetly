@@ -57,7 +57,7 @@ export function WorkspaceMark({
         <AvatarImage
           src={logoUrl}
           alt=""
-          className="size-[calc(100%-2px)] rounded-[calc(var(--mark-r)-1px)] object-cover"
+          className="size-[calc(100%-2px)] rounded-mark-inner object-cover"
         />
       )}
       <AvatarFallback

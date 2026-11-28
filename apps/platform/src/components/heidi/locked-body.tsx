@@ -27,8 +27,8 @@ export function LockedBody() {
       <header className="flex h-[52px] shrink-0 items-center gap-1 border-b border-border/60 px-3">
         <HeidiSparkle className="mr-1.5 size-5" />
         <div className="mr-auto flex min-w-0 items-baseline gap-2">
-          <h2 className="text-[15px] font-medium">{translate('heidi')}</h2>
-          <span className="truncate text-[13px] text-muted-foreground">
+          <h2 className="text-body font-medium">{translate('heidi')}</h2>
+          <span className="truncate text-body-sm text-muted-foreground">
             {translate('yourAIAssistant')}
           </span>
         </div>
