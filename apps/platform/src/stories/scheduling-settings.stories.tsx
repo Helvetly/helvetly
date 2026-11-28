@@ -226,7 +226,7 @@ export const HolidayRegionOverride: Story = {
     await userEvent.click(holidays.getByRole('button', { name: 'Save' }))
     await waitFor(() => expect(schedulingCalls()).toContain('PUT /scheduling/holidays'))
     await waitFor(() =>
-      expect(within(canvasElement).queryByRole('button', { name: 'Save', exact: true })).toBeNull(),
+      expect(within(canvasElement).queryByRole('button', { name: /^Save$/ })).toBeNull(),
     )
     await expect(
       (await holidaysOf(canvasElement)).getByRole('button', { name: /Public holidays Federal/ }),
