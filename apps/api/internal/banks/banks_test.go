@@ -32,7 +32,7 @@ func TestLookup(t *testing.T) {
 
 type signedIn struct{ auth.Service }
 
-func (signedIn) SignedIn(next func(http.ResponseWriter, *http.Request, store.Session)) http.HandlerFunc {
+func (*signedIn) SignedIn(next func(http.ResponseWriter, *http.Request, store.Session)) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) { next(w, r, store.Session{}) }
 }
 
