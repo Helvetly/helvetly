@@ -791,14 +791,14 @@ func (q Q) UnmarkSent(ctx context.Context, id string, now time.Time) (bool, erro
 // ---- payments ----
 
 // ClaimPaymentRequest runs with the invoice locked. Its receipt survives removal of the payment.
-func (q Q) ClaimPaymentRequest(ctx context.Context, invoiceID, requestID string, hash []byte) (replay, conflict bool, err error) {
+func (q Q) ClaimPaymentRequest(ctx context.Context, invoiceID, requestID string, hash, legacyHash []byte) (replay, conflict bool, err error) {
 	tag, err := q.db.Exec(ctx, `INSERT INTO invoice_payment_requests (invoice_id, request_id, params_hash)
         VALUES ($1, $2, $3) ON CONFLICT DO NOTHING`, invoiceID, requestID, hash)
 	if err != nil || tag.RowsAffected() == 1 {
 		return false, false, err
 	}
-	err = q.db.QueryRow(ctx, `SELECT params_hash = $3 FROM invoice_payment_requests
-        WHERE invoice_id = $1 AND request_id = $2`, invoiceID, requestID, hash).Scan(&replay)
+	err = q.db.QueryRow(ctx, `SELECT params_hash IN ($3, $4) FROM invoice_payment_requests
+        WHERE invoice_id = $1 AND request_id = $2`, invoiceID, requestID, hash, legacyHash).Scan(&replay)
 	return replay, !replay, err
 }
 
@@ -1028,6 +1028,11 @@ func (q Q) EachInvoice(ctx context.Context, workspaceID, today string, f Invoice
 	page := ""
 	if limit > 0 {
 		page = fmt.Sprintf(" LIMIT %d OFFSET %d", limit, offset)
+		if offset > 0 && strings.TrimPrefix(f.Sort, "-") != "next_due_date" {
+			// Pick the page before loading its approval and instalments, unless instalments determine the order.
+			where = "i.id IN (SELECT i.id" + invoiceListFrom + " WHERE " + where + " ORDER BY " + f.orderBy() + page + ")"
+			page = ""
+		}
 	}
 	instalments := ` LEFT JOIN LATERAL (
 		SELECT min(b.due_date) AS next_due_date, jsonb_agg(jsonb_build_object(

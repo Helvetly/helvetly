@@ -245,6 +245,15 @@ export const test = base.extend<{ api: FinancialAPI; email: string; runtimeError
   },
 })
 
+export async function recordPayment(page: Page, amount: string) {
+  await page.getByRole('tab', { name: /Payments/ }).click()
+  await page.getByRole('button', { name: 'Record payment' }).click()
+  const dialog = page.getByRole('dialog', { name: 'Record a payment' })
+  await dialog.getByLabel('Amount').fill(amount)
+  await dialog.getByRole('button', { name: 'Record payment' }).click()
+  await expect(dialog).toBeHidden()
+}
+
 export async function openPage(page: Page, path: string, heading: string) {
   await page.goto(path)
   await expect(page.locator('main'), heading).toBeVisible()

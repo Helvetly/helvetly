@@ -3,8 +3,6 @@ package store
 import (
 	"context"
 	"time"
-
-	"github.com/jackc/pgx/v5"
 )
 
 // PaymentConfirmation is a queued email confirming one payment to the client: the payment's amount and day, and the
@@ -29,20 +27,18 @@ func (q Q) QueuePaymentConfirmation(ctx context.Context, c PaymentConfirmation, 
 	return err
 }
 
-// ClaimPaymentConfirmations takes up to limit queued confirmations, oldest first, marking them uncertain: a send
-// interrupted after this is never repeated, only a definite refusal puts one back (FinishPaymentConfirmation).
-func (q Q) ClaimPaymentConfirmations(ctx context.Context, limit int, now time.Time) ([]PaymentConfirmation, error) {
-	rows, err := q.db.Query(ctx, `WITH due AS (
-			SELECT payment_id FROM payment_confirmations WHERE state = 'pending' AND (retry_at IS NULL OR retry_at <= $2)
-			ORDER BY created_at, payment_id LIMIT $1 FOR UPDATE SKIP LOCKED)
+// ClaimPaymentConfirmation marks only the next send uncertain. Later payments stay queued if the worker stops.
+func (q Q) ClaimPaymentConfirmation(ctx context.Context, now time.Time) (PaymentConfirmation, error) {
+	var c PaymentConfirmation
+	err := q.db.QueryRow(ctx, `WITH due AS (
+			SELECT payment_id FROM payment_confirmations WHERE state = 'pending' AND (retry_at IS NULL OR retry_at <= $1)
+			ORDER BY created_at, payment_id LIMIT 1 FOR UPDATE SKIP LOCKED)
 		UPDATE payment_confirmations c SET state = 'uncertain', attempts = c.attempts + 1
 		FROM due, invoice_payments p WHERE c.payment_id = due.payment_id AND p.id = c.payment_id
 		RETURNING c.payment_id, c.workspace_id, c.invoice_id, c.recorded_by, p.amount, p.paid_on::text, c.open, c.next_amount,
-			c.next_due::text, c.attempts`, limit, now)
-	if err != nil {
-		return nil, err
-	}
-	return pgx.CollectRows(rows, pgx.RowToStructByPos[PaymentConfirmation])
+			c.next_due::text, c.attempts`, now).Scan(&c.PaymentID, &c.WorkspaceID, &c.InvoiceID, &c.RecordedBy,
+		&c.Amount, &c.PaidOn, &c.Open, &c.NextAmount, &c.NextDue, &c.Attempts)
+	return c, err
 }
 
 // FinishPaymentConfirmation records how a claimed send ended: sent, skipped (no address), failed, or pending to try
