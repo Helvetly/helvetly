@@ -92,9 +92,11 @@ export const ExpensesOnBasic: Story = {
     await userEvent.click(heidi)
     // her panel opens on her offer, and nothing is asked of her
     const panel = await screen.findByRole('complementary', { name: 'Heidi' })
-    await expect(
-      await within(panel).findByRole('region', { name: 'Ask Heidi about your business' }),
-    ).toBeVisible()
+    const offer = await within(panel).findByRole('region', {
+      name: 'Ask Heidi about your business',
+    })
+    // the panel slides in: visible once the slide ends
+    await waitFor(() => expect(offer).toBeVisible())
     await expect(within(panel).getByRole('link', { name: 'Upgrade to Pro' })).toBeVisible()
   },
 }
