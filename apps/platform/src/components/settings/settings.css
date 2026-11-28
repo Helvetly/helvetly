@@ -82,10 +82,14 @@
   border-top: 1px solid var(--border);
 }
 
-/* A section's first row starts level with its title: no hairline above it (a boxed row keeps its box). */
+/* A section's first row starts level with its title: no hairline above it (a boxed row, such as a notice, keeps its box). */
 [data-slot='settings-section']
   [data-slot='settings-fields']
-  > :first-child:not([data-slot='danger-zone']),
+  > :first-child:not(
+    [data-slot='danger-zone'],
+    [data-slot='callout'],
+    [data-slot='feature-lock-notice']
+  ),
 [data-slot='settings-section']
   [data-slot='settings-fields']
   > :is(form, fieldset:not(:has(> legend))):first-child

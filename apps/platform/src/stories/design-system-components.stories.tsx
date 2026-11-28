@@ -46,6 +46,15 @@ const middle = (element: Element | null) => {
   return box ? box.top + box.height / 2 : Number.NaN
 }
 
+// The middle of a callout's first line of text, however narrow the viewport makes it wrap.
+const firstLine = (callout: Element) => {
+  const text = callout.querySelector('[data-slot=callout-text]') ?? callout
+  const range = document.createRange()
+  range.selectNodeContents(document.createTreeWalker(text, NodeFilter.SHOW_TEXT).nextNode() ?? text)
+  const line = range.getClientRects().item(0)
+  return line ? line.top + line.height / 2 : Number.NaN
+}
+
 const TONES = ['info', 'warning', 'danger', 'success', 'neutral'] as const
 
 /** Every tone with an action: one line, two lines, and title + body. */
@@ -93,18 +102,17 @@ export const CalloutActions: Story = {
     </div>
   ),
   play: ({ canvasElement }) => {
-    for (const row of canvasElement.querySelectorAll('[data-tone-row]')) {
-      const [single, wrapped] = [...row.querySelectorAll('[data-slot=callout]')]
-      const button = middle(single?.querySelector('button') ?? null)
-      // One line: icon and text sit level with the button.
-      expect(Math.abs(middle(single?.querySelector('svg') ?? null) - button)).toBeLessThan(1.5)
-      expect(
-        Math.abs(middle(single?.querySelector('[data-slot=callout-text]') ?? null) - button),
-      ).toBeLessThan(1.5)
-      // Wrapped: the icon stays on the first line, above the button's middle.
-      expect(middle(wrapped?.querySelector('svg') ?? null)).toBeLessThan(
-        middle(wrapped?.querySelector('button') ?? null) - 4,
-      )
+    for (const callout of canvasElement.querySelectorAll('[data-slot=callout]')) {
+      // Icon, first line of text and button share one centre line; wrapped lines continue below.
+      const button = middle(callout.querySelector('button'))
+      expect(Math.abs(firstLine(callout) - button)).toBeLessThan(1.5)
+      expect(Math.abs(middle(callout.querySelector('svg')) - button)).toBeLessThan(1.5)
+      // As much room above the content as below, for one line, wrapped text and title + body.
+      const box = callout.getBoundingClientRect()
+      const parts = [...callout.children].map((child) => child.getBoundingClientRect())
+      const top = Math.min(...parts.map((part) => part.top)) - box.top
+      const bottom = box.bottom - Math.max(...parts.map((part) => part.bottom))
+      expect(Math.abs(top - bottom)).toBeLessThan(0.5)
     }
   },
 }

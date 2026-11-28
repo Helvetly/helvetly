@@ -41,25 +41,30 @@ export function Callout({
 } & Omit<ComponentProps<'div'>, 'title'>) {
   const { box, accent, icon: toneIcon } = TONES[tone]
   const Icon = icon ?? toneIcon
-  // The icon and text are one group that centres on the actions: a one-line notice sits level with its button, a
-  // wrapped one keeps its icon on the first line and the actions in the middle.
+  // Icon, text and actions share the first line's baseline, so a one-line notice sits level with its button and a
+  // wrapped one centres its first line (and icon) on the button, the rest continuing below. The icon's box is one
+  // line high and holds a zero-width space, giving it that line's baseline.
   return (
     <div
       data-slot="callout"
       data-tone={tone}
       className={cn(
-        'flex items-center gap-3 rounded-xl px-4 py-3 text-body-sm ring-1 ring-inset',
+        'flex items-baseline gap-3 rounded-xl px-4 py-3 text-body-sm ring-1 ring-inset',
         box,
         className,
       )}
       {...props}
     >
-      <div className="flex min-w-0 flex-1 items-start gap-3">
-        <Icon aria-hidden className={cn('mt-px size-4 shrink-0', accent)} />
-        <div data-slot="callout-text" className="grid min-w-0 flex-1 gap-1">
-          {title && <p className={cn('text-body font-medium', accent)}>{title}</p>}
-          {children && <div className="text-pretty text-foreground">{children}</div>}
-        </div>
+      <span
+        aria-hidden
+        className={cn('flex h-lh shrink-0 items-center', title && 'text-body', accent)}
+      >
+        {'\u200b'}
+        <Icon className="size-4" />
+      </span>
+      <div data-slot="callout-text" className="grid min-w-0 flex-1 gap-1">
+        {title && <p className={cn('text-body font-medium', accent)}>{title}</p>}
+        {children && <div className="text-pretty text-foreground">{children}</div>}
       </div>
       {actions && <div className="flex shrink-0 items-center gap-2">{actions}</div>}
     </div>
