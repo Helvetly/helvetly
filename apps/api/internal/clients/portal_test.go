@@ -136,6 +136,27 @@ func TestClientEmailChangeEndsSessions(t *testing.T) {
 	}
 }
 
+func TestInviteWhenClientCreatedWithPortal(t *testing.T) {
+	e, m := newPortalEnv(t)
+	b := e.workspace()
+	body := address("New customer")
+	body["portal_enabled"], body["billing_email"] = true, "books@example.test"
+	c := e.create(b, body)
+	if m.count() != 1 || m.sent[0].To[0] != "books@example.test" || !strings.Contains(m.sent[0].Text, "https://portal.example.com/w/acme/") {
+		t.Fatalf("new client invitation: %+v", m.sent)
+	}
+	var got struct{ Data store.Client }
+	e.do(b, "GET", "/api/v1/clients/"+c.ID, nil, 200, &got)
+	if c.PortalInvitedAt == nil || got.Data.PortalInvitedAt == nil || !c.PortalInvitedAt.Equal(*got.Data.PortalInvitedAt) {
+		t.Fatalf("invitation time after create: response %v, stored %v", c.PortalInvitedAt, got.Data.PortalInvitedAt)
+	}
+	m.err = errors.New("mail unavailable")
+	body["name"], body["billing_email"] = "Another client", "other@example.test"
+	if failed := e.create(b, body); failed.PortalInvitedAt != nil || !failed.PortalEnabled {
+		t.Fatalf("creation after delivery failure: %+v", failed)
+	}
+}
+
 func TestInviteWhenTurnedOnOrMoved(t *testing.T) {
 	e, m := newPortalEnv(t)
 	b := e.workspace()
@@ -222,6 +243,9 @@ func TestNoInviteWhilePortalOff(t *testing.T) {
 	if err := e.st.SetPortalOff(context.Background(), b.workspace, true); err != nil {
 		t.Fatal(err)
 	}
+	if c := e.create(b, map[string]any{"name": "New customer", "portal_enabled": true, "email": "new@example.test"}); c.PortalInvitedAt != nil || m.count() != 0 {
+		t.Fatalf("new client invited while portal closed: %+v", c)
+	}
 	c := e.create(b, address("Acme"))
 	var out struct{ Data store.Client }
 	e.do(b, "PATCH", "/api/v1/clients/"+c.ID, map[string]any{"email": "ana@acme.ch", "portal_enabled": true}, 200, &out)
@@ -294,7 +318,7 @@ func TestPortalNeedsAnAddress(t *testing.T) {
 	if got := e.client(b, c.ID); !got.PortalEnabled || got.BillingEmail != nil {
 		t.Fatalf("client = %+v", got)
 	}
-	if m.count() != 1 { // the turn-on with an address (a create sends no invitation)
+	if m.count() != 3 { // both creations with an address and the later change
 		t.Fatalf("mails = %d", m.count())
 	}
 }
@@ -374,6 +398,9 @@ func TestNoInviteWhileInvitationsOff(t *testing.T) {
 	b := e.workspace()
 	if err := e.st.SetWorkspaceClientEmails(context.Background(), b.workspace, store.ClientEmails{SessionReminders: true}); err != nil {
 		t.Fatal(err)
+	}
+	if c := e.create(b, map[string]any{"name": "New customer", "portal_enabled": true, "email": "new@example.test"}); c.PortalInvitedAt != nil || m.count() != 0 {
+		t.Fatalf("new client invited while invitations disabled: %+v", c)
 	}
 	c := e.create(b, address("Acme"))
 	e.do(b, "PATCH", "/api/v1/clients/"+c.ID, map[string]any{"email": "ana@acme.ch", "portal_enabled": true}, 200, nil)

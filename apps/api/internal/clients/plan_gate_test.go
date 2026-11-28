@@ -47,14 +47,14 @@ func TestPortalNeedsPlanWithIt(t *testing.T) {
 	if got := e.client(b, c.ID); got.PortalEnabled {
 		t.Fatal("the portal was opened on Basic")
 	}
-	if m.count() != invites {
-		t.Fatalf("an invitation went out on Basic: %d", m.count()-invites)
-	}
 	body := address("Beta")
 	body["email"], body["portal_enabled"] = "bea@beta.ch", true
 	e.fails(b, "POST", "/api/v1/clients", body, 403, "feature_not_in_plan")
 	if n := e.list(b, "").Meta.Total; n != 2 {
 		t.Fatalf("clients after the refused create: %d", n)
+	}
+	if m.count() != invites {
+		t.Fatalf("an invitation went out on Basic: %d", m.count()-invites)
 	}
 }
 
