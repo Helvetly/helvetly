@@ -218,11 +218,21 @@ function pricesOf(plan: Plan): PlanPrices | null {
 
 /**
  * The plans to choose from, the website's cards: a monthly / yearly toggle (yearly first) with what yearly saves,
- * Free as a compact strip while the workspace is on it, then Basic, Pro and Business with their tiered price, what
+ * Basic, Pro and Business with their tiered price, what
  * the workspace's people pay in total, one way to each plan (a live subscription confirms first) and what each
- * includes over the plan before. Every feature side by side opens in place under them.
+ * includes over the plan before. Free follows the paid plans in a compact row.
  */
-export function PlanCards({ billing, offer }: { billing: Billing; offer: PublicOffer }) {
+type FreeChoice = { onChoose?: () => void; pending: boolean }
+
+export function PlanCards({
+  billing,
+  offer,
+  freeChoice,
+}: {
+  billing: Billing
+  offer: PublicOffer
+  freeChoice?: FreeChoice
+}) {
   const ui = useTranslate()
   const [interval, setInterval] = useState<Interval>(billing.interval || 'year')
   const searchParams = useSearchParams()
@@ -240,7 +250,7 @@ export function PlanCards({ billing, offer }: { billing: Billing; offer: PublicO
   const subscribed = isPaid(billing.plan)
   // The plan a link asked for (?plan=, e.g. "Buy more" AI), else Pro, unless the workspace already has it or more
   const asked = billing.plans.find((plan) => plan.id === searchParams?.get('plan'))?.id
-  const wanted = asked ?? RECOMMENDED
+  const wanted = freeChoice ? RECOMMENDED : (asked ?? RECOMMENDED)
   const recommended = isUpgrade(billing.plan, wanted) ? wanted : undefined
 
   const catalogue = catalogueOf(offer, billing)
@@ -280,10 +290,6 @@ export function PlanCards({ billing, offer }: { billing: Billing; offer: PublicO
 
       {/* The page's heading is an h1 and the cards' names are h3s. */}
       <h2 className="sr-only">{translate('plans')}</h2>
-      {billing.plan === 'free' && free && (
-        <FreeStrip card={free} catalogue={catalogue} currency={billing.currency} />
-      )}
-
       <div className="grid items-stretch gap-4 md:grid-cols-3">
         {billing.plans.map((plan) => {
           const card = cards.find((entry) => entry.plan === plan.id)
@@ -298,7 +304,7 @@ export function PlanCards({ billing, offer }: { billing: Billing; offer: PublicO
               team={team}
               promo={promo}
               recommended={plan.id === recommended}
-              busy={busy}
+              busy={busy || freeChoice?.pending === true}
               onChoose={() => (subscribed ? setConfirm(plan) : choose(plan))}
               onKeep={() =>
                 start({ plan: plan.id, interval }, translate('youStayOnPlan', { name: plan.name }))
@@ -307,6 +313,16 @@ export function PlanCards({ billing, offer }: { billing: Billing; offer: PublicO
           )
         })}
       </div>
+
+      {(freeChoice || billing.plan === 'free') && free && (
+        <FreeStrip
+          card={free}
+          catalogue={catalogue}
+          currency={billing.currency}
+          choice={freeChoice}
+          busy={busy}
+        />
+      )}
 
       <p
         data-slot="allowance-legend"
@@ -407,15 +423,19 @@ function HeadPrice({
   return <PlanHeadPrice prices={prices} interval={interval} currency={billing.currency} />
 }
 
-/** Free while the workspace is on it: the shared compact row with its few facts, no way to choose it. */
+/** The shared Free row, with a button during the first plan choice. */
 function FreeStrip({
   card,
   catalogue,
   currency,
+  choice,
+  busy,
 }: {
   card: PlanCardData
   catalogue: PlanCatalogue
   currency: string
+  choice?: FreeChoice
+  busy: boolean
 }) {
   const ui = useTranslate()
   return (
@@ -423,11 +443,20 @@ function FreeStrip({
       name={card.name}
       summary={`${ui('planFreeSummary', { price: formatPrice({ amount: 0, currency }), count: 1 })} · ${translate('upgradeAnyTimeNothingIsLost')}`}
       facts={freePlanFacts(catalogue, locale)}
+      action={
+        choice?.onChoose && (
+          <Button variant="outline" onClick={choice.onChoose} disabled={busy || choice.pending}>
+            {translate('continueWithFree')}
+          </Button>
+        )
+      }
       badge={
-        <Badge tone="blue" size="sm">
-          <Check className="size-3" aria-hidden />
-          {translate('yourCurrentPlan')}
-        </Badge>
+        !choice && (
+          <Badge tone="blue" size="sm">
+            <Check className="size-3" aria-hidden />
+            {translate('yourCurrentPlan')}
+          </Badge>
+        )
       }
     />
   )

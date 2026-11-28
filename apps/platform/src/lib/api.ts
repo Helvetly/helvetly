@@ -51,6 +51,8 @@ export type Session = {
   /** Finished the welcome (components/onboarding); false shows it. */
   onboarded: boolean
   onboarding_terms_version?: string
+  /** Billing is enabled and this workspace still needs its first plan choice. */
+  plan_choice_required?: boolean
   csrf_token: string
   /** Keyed hashes of the user's and workspace's ids for Google Analytics (optional only for older test fixtures). */
   analytics?: { user_id: string; workspace_id: string }
@@ -142,6 +144,7 @@ export const api = {
 
   session: () => request<Session>('/session'),
   signOut: () => request<void>('/session', { method: 'DELETE' }),
+  chooseFreePlan: () => request<void>('/billing/choose-free', { method: 'POST' }),
   finishOnboarding: (accepted_terms_version: string) =>
     request<void>('/session/onboarded', post({ accepted_terms_version })),
   passkeys: () => request<{ data: Passkey[] }>('/account/passkeys'),

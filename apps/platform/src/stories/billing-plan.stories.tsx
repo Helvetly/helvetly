@@ -1,6 +1,7 @@
 import { SidebarProvider } from '@helvetly/ui/components/sidebar'
 import { Toaster } from '@helvetly/ui/components/sonner'
 import type { Meta, StoryObj } from '@storybook/nextjs-vite'
+import { getRouter } from '@storybook/nextjs-vite/navigation.mock'
 import { http, HttpResponse } from 'msw'
 import { expect, fn, userEvent, waitFor, within } from 'storybook/test'
 
@@ -9,7 +10,7 @@ import { BillingSettings } from '@/components/billing/billing-settings'
 import { ChangePlan } from '@/components/billing/change-plan'
 import type { Billing, BillingDetails } from '@/lib/billing'
 
-import { screenHandlers, unavailable } from './screen-fixtures'
+import { screenHandlers, sessionHandler, unavailable } from './screen-fixtures'
 
 const checkoutRequest = fn()
 const portalRequest = fn()
@@ -707,6 +708,55 @@ export const PlansPastDue: Story = {
     await expect(businessCard.getByText('Update the payment method first.')).toBeVisible()
   },
 }
+
+const firstPlanBilling = billingFixture({ seats: 1 })
+const firstPlan = plansPage(firstPlanBilling)
+export const FirstPlanChoice = {
+  ...firstPlan,
+  parameters: {
+    ...firstPlan.parameters,
+    msw: {
+      handlers: [sessionHandler({ plan_choice_required: true }), ...handlers(firstPlanBilling)],
+    },
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement)
+    const free = within(await canvas.findByRole('region', { name: 'Free' }))
+    await expect(await free.findByRole('button', { name: 'Continue with Free' })).toBeEnabled()
+    await expect(canvas.getByRole('heading', { name: 'Choose a plan' })).toBeVisible()
+    await expect(canvas.queryByRole('link', { name: 'Back to billing' })).toBeNull()
+    await expect(canvas.queryByText('Your current plan')).toBeNull()
+    await expect(canvasElement.querySelector('[data-slot=current-plan-pill]')).toBeNull()
+    await expect(card(canvas, 'Pro').getByText('Recommended')).toBeVisible()
+    const order = Array.from(canvasElement.querySelectorAll('[data-plan]')).map((plan) =>
+      plan.getAttribute('data-plan'),
+    )
+    await expect(order).toEqual(['basic', 'pro', 'business', 'free'])
+  },
+} satisfies Story
+
+export const ChooseFree: Story = {
+  ...FirstPlanChoice,
+  parameters: {
+    ...FirstPlanChoice.parameters,
+    msw: {
+      handlers: [
+        http.post('/api/v1/billing/choose-free', () => new HttpResponse(null, { status: 204 })),
+        ...FirstPlanChoice.parameters.msw.handlers,
+      ],
+    },
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement)
+    const choose = await canvas.findByRole('button', { name: 'Continue with Free' })
+    const router = getRouter()
+    router.replace.mockClear()
+    await userEvent.click(choose)
+    await waitFor(() => expect(router.replace).toHaveBeenCalledWith('/'))
+  },
+}
+
+export const ReturningPlanChoice: Story = plansPage(billingFixture())
 
 /** A workspace on Free: Free as its current plan, the paid plans as upgrades, yearly first; the trial is on Pro. */
 export const PlansFree: Story = {

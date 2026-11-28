@@ -12,6 +12,8 @@ import { translate } from '@/lib/i18n'
 
 /** A paid plan, sold through Stripe; Free is what a workspace has without one. */
 export type PlanId = 'basic' | 'pro' | 'business'
+
+export const PLAN_PICKER_PATH = '/settings/billing/plans'
 /** The workspace has a paid plan. */
 export const isPaid = (plan: Billing['plan']): plan is PlanId => plan !== '' && plan !== 'free'
 export type Interval = 'month' | 'year'

@@ -49,6 +49,7 @@ import { WorkspaceLogoControl } from '@/components/settings/workspace-logo'
 import { useUpdateProfile } from '@/lib/account'
 import { useAI } from '@/lib/ai'
 import { api, ApiError, errorMessage, type Session } from '@/lib/api'
+import { PLAN_PICKER_PATH } from '@/lib/billing'
 import { translate } from '@/lib/i18n'
 import {
   exampleNumber,
@@ -134,7 +135,9 @@ export function WelcomePage({ session }: { session: Session }) {
   const heading = useRef<HTMLHeadingElement>(null)
   const scroller = useRef<HTMLDivElement>(null)
   const [chosenTarget, setTarget] = useState<string | null>(null)
-  const target = chosenTarget ?? safeNextPath(searchParams.get('next'))
+  const target = session.plan_choice_required
+    ? PLAN_PICKER_PATH
+    : (chosenTarget ?? safeNextPath(searchParams.get('next')))
 
   const settings = useInvoiceSettings()
   const legalForms = useLegalForms().data
@@ -394,6 +397,7 @@ export function WelcomePage({ session }: { session: Session }) {
                 <DoneStep
                   heading={heading}
                   name={confirmedName}
+                  choosePlan={Boolean(session.plan_choice_required)}
                   settings={settings.data}
                   busy={busy}
                   accepted={accepted}
@@ -1164,6 +1168,7 @@ function PreferencesStep({
 function DoneStep({
   heading,
   name,
+  choosePlan,
   settings,
   busy,
   accepted,
@@ -1176,6 +1181,7 @@ function DoneStep({
 }: {
   heading: HeadingRef
   name: string | null
+  choosePlan: boolean
   settings: InvoiceSettings | undefined
   busy: boolean
   accepted: boolean
@@ -1216,9 +1222,11 @@ function DoneStep({
             heading={heading}
             title={name ? translate('youReAllSetNamed', { name }) : translate('youReAllSet')}
           >
-            {onAskHeidi
-              ? translate('hereIsWhereMostPeopleStartHeidiIsOne')
-              : translate('hereIsWhereMostPeopleStart')}
+            {choosePlan
+              ? translate('onboardingChoosePlanHint')
+              : onAskHeidi
+                ? translate('hereIsWhereMostPeopleStartHeidiIsOne')
+                : translate('hereIsWhereMostPeopleStart')}
           </StepHeader>
         ) : (
           <StepHeader heading={heading} title={translate('onboardingTermsTitle')} />
@@ -1253,16 +1261,18 @@ function DoneStep({
             <p className="wrap-anywhere">
               {missing.map((field) => MISSING_LABELS[field] ?? field).join(', ')}
             </p>
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              className="mt-2 w-fit"
-              disabled={disabled}
-              onClick={() => onOpen('/settings/company')}
-            >
-              {translate('finishInSettings')}
-            </Button>
+            {!choosePlan && (
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                className="mt-2 w-fit"
+                disabled={disabled}
+                onClick={() => onOpen('/settings/company')}
+              >
+                {translate('finishInSettings')}
+              </Button>
+            )}
           </Callout>
         </output>
       )}
@@ -1279,49 +1289,51 @@ function DoneStep({
           ))}
         </ul>
       )}
-      <div className="mt-6 grid gap-2.5 sm:grid-cols-2">
-        <NextStep
-          icon={<UserPlus />}
-          title={translate('addYourFirstClient')}
-          description={translate('whoYouWorkForWithTheirAddressAndContacts')}
-          disabled={disabled}
-          onClick={() => onOpen('/clients?new=1')}
-        />
-        <NextStep
-          icon={<ReceiptText />}
-          title={translate('createAnInvoice')}
-          description={translate('draftItPreviewThePDFIssueAndSendIt')}
-          disabled={disabled}
-          onClick={() => onOpen('/invoices/new')}
-        />
-        {canImport && (
+      {!choosePlan && (
+        <div className="mt-6 grid gap-2.5 sm:grid-cols-2">
           <NextStep
-            icon={<FileUp />}
-            title={translate('importYourClients')}
-            description={translate('fromASpreadsheetPDFOrYourOldToolYou')}
+            icon={<UserPlus />}
+            title={translate('addYourFirstClient')}
+            description={translate('whoYouWorkForWithTheirAddressAndContacts')}
             disabled={disabled}
-            onClick={() => onOpen('/clients?import=1')}
+            onClick={() => onOpen('/clients?new=1')}
           />
-        )}
-        {onAskHeidi && (
           <NextStep
-            icon={<HeidiSparkle />}
-            title={
-              <>
-                {translate('askHeidi2')}
-                <Kbd className="ml-1">{translate('j')}</Kbd>
-              </>
-            }
-            description={translate('askAboutAnythingInYourWorkspace')}
-            heidi
+            icon={<ReceiptText />}
+            title={translate('createAnInvoice')}
+            description={translate('draftItPreviewThePDFIssueAndSendIt')}
             disabled={disabled}
-            onClick={onAskHeidi}
+            onClick={() => onOpen('/invoices/new')}
           />
-        )}
-      </div>
+          {canImport && (
+            <NextStep
+              icon={<FileUp />}
+              title={translate('importYourClients')}
+              description={translate('fromASpreadsheetPDFOrYourOldToolYou')}
+              disabled={disabled}
+              onClick={() => onOpen('/clients?import=1')}
+            />
+          )}
+          {onAskHeidi && (
+            <NextStep
+              icon={<HeidiSparkle />}
+              title={
+                <>
+                  {translate('askHeidi2')}
+                  <Kbd className="ml-1">{translate('j')}</Kbd>
+                </>
+              }
+              description={translate('askAboutAnythingInYourWorkspace')}
+              heidi
+              disabled={disabled}
+              onClick={onAskHeidi}
+            />
+          )}
+        </div>
+      )}
       <Actions>
         <Button size="xl" type="button" className={bigButton} disabled={disabled} onClick={onClose}>
-          {translate('goToTheDashboard')}
+          {translate(choosePlan ? 'chooseAPlan' : 'goToTheDashboard')}
           <ArrowRight />
         </Button>
       </Actions>
