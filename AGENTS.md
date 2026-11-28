@@ -462,8 +462,8 @@ on the server of `HELVETLY_TEST_DATABASE_URL` (default: the compose database), d
 ## 7. Quality gate
 
 `pnpm check` must pass before a change is finished. CI (`.github/workflows/ci.yml`) selects checks
-by PR scope after a quick gate; drafts run only that gate. Ready-for-review and manual runs select the full suite. A merge group or a push to main selects checks by changed paths only after CI passes on its base commit. `CI required` is the one required check.
-Selected tests run in parallel jobs (unit and Storybook tests once, through `pnpm test:coverage`;
+by PR scope; drafts run quick checks only. Ready-for-review and manual runs select the full suite. A merge group or a push to main selects checks by changed paths only after CI passes on its base commit. `CI required` is the one required check.
+Selected browser tests start alongside quick checks and run in parallel jobs (unit and Storybook tests once, through `pnpm test:coverage`;
 E2E specs sharded with `HELVETLY_E2E_SHARD`). The build job uploads the `helvetly` binary as an
 artifact. A step added to `check` goes into a CI job too. Rules:
 
@@ -487,7 +487,7 @@ artifact. A step added to `check` goes into a CI job too. Rules:
   `e2e/visual/field-surface.spec.ts` compares every field of every story with it in both themes; the only exemptions
   carry `field-quiet` (the invoice and quote paper, a list toolbar's search, a menu's search, a chat composer), and
   `ui-guard` counts hand-made `border-input` boxes.
-- A button-like control's label is centred in its box to within 1 px (`e2e/visual/text-centring.spec.ts`, every
+- A button-like control's label is centred in its box to within 1 px (`e2e/visual/text-centring.ts`, every
   story at both widths). Chromium rounds Inter's ascent and descent to whole pixels, differently on macOS and
   Linux, so give a control's label a whole-pixel size with its paired line height (`text-body-sm`, `text-sm`), not
   a fractional size such as `text-[13.5px]` or an inherited ratio; never nudge a label with `translate-y` or

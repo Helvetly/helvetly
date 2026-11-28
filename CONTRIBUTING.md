@@ -74,7 +74,7 @@ Start the local services (`pnpm infra:up`), then run the full gate from the repo
 pnpm check    # format:check, lint, typecheck, test, build
 ```
 
-CI (`.github/workflows/ci.yml`) selects checks by PR scope after a quick gate; drafts run quick checks only.
+CI (`.github/workflows/ci.yml`) selects checks by PR scope; drafts run quick checks only.
 Ready-for-review and manual runs select the full suite. A merge group or a push to main selects checks by changed paths only after CI passes on its base commit. `CI required` must be green
 before merging. CI needs no secrets, so it runs the same for pull requests from forks.
 
@@ -91,6 +91,22 @@ Also, depending on the change:
   migration since CI passed, rerun CI against the current base and renumber yours above it if needed.
 - **API contract:** update the typed client in `apps/platform/src/lib/api.ts` in the same pull request, and
   `apps/api/internal/openapi/openapi.json` when the route is part of the public API (drift tests check both).
+
+### Accepting an intentional screenshot change
+
+Review the expected, actual and diff images in the failed **Visual regression** job's artifact.
+From the clean, current PR branch with GitHub CLI authenticated, run:
+
+```sh
+pnpm visual:accept <CI-run-ID>
+```
+
+Use the number after `/actions/runs/` in the run URL. This commits and pushes every changed
+screenshot from that run under your configured Git identity. CI already rendered the actual PNGs in
+the version-matched Playwright Linux image. The command checks the PR head and merge commit before
+copying them. A new push or a changed base needs fresh artifacts. CI runs again on the new commit.
+For local regeneration use `pnpm build:storybook && pnpm test:visual --update-snapshots`.
+Both Playwright suites run with zero retries.
 
 ## Tests
 

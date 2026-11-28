@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process'
-import { readFileSync, writeFileSync } from 'node:fs'
+import { appendFileSync, readFileSync, writeFileSync } from 'node:fs'
 import { join, normalize } from 'node:path'
 import { pathToFileURL } from 'node:url'
 
@@ -19,7 +19,7 @@ export function affectedStories(paths, graphs) {
     const audit = /^e2e\/visual\/(?!__screenshots__\/|stories\.spec\.ts$)/
     if (
       audit.test(path) ||
-      /^(scripts\/visual-affected\.mjs|package\.json|pnpm-.*|apps\/[a-z]+\/\.storybook\/.*)$/.test(
+      /^(scripts\/(ci|visual-affected)\.mjs|\.github\/workflows\/ci\.yml|package\.json|pnpm-.*|apps\/[a-z]+\/\.storybook\/.*)$/.test(
         path,
       )
     )
@@ -76,25 +76,40 @@ export function readGraph(app, root) {
   return { importers, stories }
 }
 
+// Always run the curated screenshots. Two runners cover those; larger audits get up to ten.
+export function visualShards(stories) {
+  const light =
+    stories &&
+    Object.values(stories)
+      .flat()
+      .filter((id) => !id.endsWith('-dark')).length
+  const count = light === null ? 10 : Math.min(10, Math.max(2, Math.ceil(light / 70)))
+  return Array.from({ length: count }, (_, index) => `${index + 1}/${count}`)
+}
+
 if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
   // node scripts/visual-affected.mjs <base sha> <out file>: writes the story ids, or nothing for all.
   const [base, out] = process.argv.slice(2)
-  const paths = execFileSync(
-    'git',
-    ['diff', '--name-only', '-z', '--no-renames', base, 'HEAD', '--'],
-    {
-      encoding: 'utf8',
-      maxBuffer: 10 * 1024 * 1024,
-    },
-  )
-    .split('\0')
-    .filter(Boolean)
-  const graphs = Object.fromEntries(apps.map((app) => [app, readGraph(app, process.cwd())]))
-  const stories = affectedStories(paths, graphs)
-  if (stories) writeFileSync(out, JSON.stringify(stories))
+  let stories = null
+  if (base) {
+    const paths = execFileSync(
+      'git',
+      ['diff', '--name-only', '-z', '--no-renames', base, 'HEAD', '--'],
+      {
+        encoding: 'utf8',
+        maxBuffer: 10 * 1024 * 1024,
+      },
+    )
+      .split('\0')
+      .filter(Boolean)
+    const graphs = Object.fromEntries(apps.map((app) => [app, readGraph(app, process.cwd())]))
+    stories = affectedStories(paths, graphs)
+    if (stories) writeFileSync(out, JSON.stringify(stories))
+  }
+  const shards = visualShards(stories)
+  if (process.env.GITHUB_OUTPUT)
+    appendFileSync(process.env.GITHUB_OUTPUT, `shards=${JSON.stringify(shards)}\n`)
   console.log(
-    stories
-      ? `Focus audit of ${apps.map((app) => `${stories[app].length} ${app}`).join(' and ')} stories.`
-      : 'Focus audit of every story.',
+    `Auditing ${stories ? apps.map((app) => `${stories[app].length} ${app}`).join(' and ') : 'all'} stories on ${shards.length} shards.`,
   )
 }

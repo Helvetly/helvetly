@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test'
 
 import { render, sizes, stories } from './storybook'
+import { offCentre } from './text-centring'
 
 // Focusing a form control must never move or resize anything: not the control, its label or hint, nor the
 // fields below it. Every story with a control is opened at desktop and phone width; each control is focused
@@ -203,6 +204,8 @@ for (const app of ['platform', 'portal'] as const) {
       test(`focus keeps the layout: ${app} ${id} ${size}`, async ({ page }) => {
         await page.setViewportSize(viewport)
         await render(page, app, id)
+        // Measure untouched labels on the same rendered viewport before the focus audit interacts.
+        expect(await offCentre(page), 'these labels sit off the middle of their box').toEqual([])
         await install(page)
         // The audit focuses every field twice, so a long form needs time in proportion; the default 30 s
         // fits a short one but not an 18-field editor on a busy CI shard.
