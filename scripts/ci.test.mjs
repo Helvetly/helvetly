@@ -35,6 +35,15 @@ const backend = { ...full, frontend: false, visual: false }
 test('change selection follows application dependencies and defaults to full CI', () => {
   for (const [paths, expected] of [
     [['README.md', 'docs/invoices-contract.md'], docs],
+    [
+      [
+        'ICLA.md',
+        'CCLA.md',
+        '.github/pull_request_template.md',
+        '.github/ISSUE_TEMPLATE/bug_report.yml',
+      ],
+      docs,
+    ],
     [['apps/platform/src/app/page.tsx'], frontend],
     [['apps/portal/src/app/page.tsx'], frontend],
     [['packages/ui/src/components/button.tsx'], frontend],

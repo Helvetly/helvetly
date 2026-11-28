@@ -6,7 +6,8 @@ import { pathToFileURL } from 'node:url'
 import { specShards } from '../e2e/scripts/shards.mjs'
 
 const unitTest = /^(apps\/(platform|portal|web)|packages\/(ui|i18n))\/src\/.*\.test\.tsx?$/
-const prose = /^(docs\/.*\.md|(?:README|CONTRIBUTING|AGENTS|SECURITY)\.md|LICENSE|NOTICE)$/
+const prose =
+  /^(docs\/.*\.md|(?:README|CONTRIBUTING|AGENTS|SECURITY|ICLA|CCLA)\.md|\.github\/pull_request_template\.md|\.github\/ISSUE_TEMPLATE\/[^/]+\.yml|LICENSE|NOTICE)$/
 const allE2E = ['1/3', '2/3', '3/3']
 const full = {
   backend: true,
