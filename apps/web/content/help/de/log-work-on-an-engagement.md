@@ -4,14 +4,14 @@ description: Protokollieren Sie Stunden oder andere geleistete Arbeit für einen
 category: Engagements
 categoryLabel: Engagements
 order: 2
-updated: 2026-11-11
+updated: 2026-11-28
 ---
 
 Protokollieren Sie, was Sie liefern, damit Sie immer wissen, wie viel Engagement noch übrig ist.
 
 1. Öffnen Sie die Verlobung von **Aufträge**.
-2. Geben Sie unter **Leistung erfassen** die Menge und einen Hinweis („Was wurde getan?“) ein und drücken Sie dann die Eingabetaste oder klicken Sie auf **Protokoll**.
-3. Protokollierte Einträge werden unter **Einträge** angezeigt. Verwenden Sie die Symbole „Bearbeiten“ und „Löschen“, um eines zu beheben.
+2. Geben Sie unter **Leistung erfassen** die Menge und bei Bedarf eine Notiz ein. Drücken Sie im Mengenfeld die Eingabetaste oder klicken Sie auf die Schaltfläche mit der zu erfassenden Menge.
+3. Wählen Sie unter **Einträge** die Aktion **Eintrag bearbeiten** und speichern Sie Ihre Änderungen, oder wählen Sie **Eintrag löschen** und bestätigen Sie. Bereits mit einer Rechnung verknüpfte Einträge zeigen anstelle dieser Aktionen einen Link zur Rechnung.
 4. Die **Aktueller Zeitraum**-Karte zeigt an, was verbraucht wurde, was noch übrig ist und wie viel Tempo es gibt.
 
 ## Gut zu wissen

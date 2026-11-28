@@ -4,14 +4,14 @@ description: Enregistrez des heures ou d’autres prestations réalisées sur un
 category: Engagements
 categoryLabel: Mandats
 order: 2
-updated: 2026-11-11
+updated: 2026-11-28
 ---
 
 Enregistrez vos prestations pour toujours connaître le solde du mandat.
 
 1. Ouvrez le mandat depuis **Mandats**.
-2. Sous **Saisir une prestation**, saisissez la quantité et une note (« What was done? »), puis appuyez sur Entrée ou cliquez sur **Journal**.
-3. Les prestations enregistrées apparaissent sous **Entrées**. Utilisez les icônes de modification et de suppression pour les rectifier.
+2. Sous **Saisir une prestation**, saisissez la quantité et, si besoin, une note. Appuyez sur Entrée dans le champ de quantité ou cliquez sur le bouton indiquant la quantité à enregistrer.
+3. Sous **Entrées**, choisissez **Modifier l’entrée** et enregistrez vos modifications, ou choisissez **Supprimer l’entrée** et confirmez. Pour une entrée déjà liée à une facture, un lien vers celle-ci remplace ces actions.
 4. La carte **Période actuelle** indique la consommation, le solde et le rythme d’utilisation.
 
 ## Bon à savoir

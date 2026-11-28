@@ -4,17 +4,17 @@ description: Facturez une période de mandat à l’avance ou selon l’utilisat
 category: Engagements
 categoryLabel: Mandats
 order: 3
-updated: 2026-11-11
+updated: 2026-11-28
 ---
 
 Transformez une période de mandat en facture et montrez à votre client les prestations correspondantes.
 
 1. Ouvrez le mandat et descendez jusqu’à **Périodes**.
-2. Pour une facturation à l’avance, cliquez sur **Facture d’avance** sur une période. Pour les prestations réalisées, cliquez sur **Utilisation des factures**. La flèche adjacente propose l’autre présentation des lignes (une ligne récapitulative ou une ligne par entrée).
-3. Un brouillon de facture s’ouvre. Vérifiez-le et émettez-le.
-4. Pour partager le détail du travail réalisé, cliquez sur **Télécharger le rapport** ou **Send report**. Renseignez To, Cc, Subject et Message, puis envoyez.
+2. Pour facturer une période à l’avance, choisissez **Facture d’avance**. Pour les prestations réalisées qui restent à facturer, choisissez **Utilisation des factures**. Pour passer d’une ligne récapitulative à une ligne par entrée ou inversement, ouvrez le menu **…** de la période (**Actions de période**) et choisissez l’autre option de facturation des prestations.
+3. Vérifiez le brouillon qui s’ouvre. Sa création ne déclenche ni l’émission ni l’envoi de la facture par e-mail. Émettez-la une fois prête.
+4. Ouvrez **Actions de période**. Choisissez **Télécharger le rapport** pour obtenir le PDF ou **Envoyer le rapport…** pour l’envoyer par e-mail. Vérifiez le destinataire, l’objet et le message, ajoutez si nécessaire une personne en copie, puis envoyez le rapport.
 
 ## Bon à savoir
 
 - Si une partie d’une période facturée à l’avance n’a pas été réalisée, la période propose **Émettre un avoir ?**.
-- Utilisez **Renouveler**, **Résilier le mandat** ou **CV** dans le menu **…** du mandat.
+- Utilisez **Renouveler**, **Résilier le mandat** ou **Reprendre** dans le menu **…** du mandat.

@@ -3,15 +3,15 @@ title: Fakturace zakázky a odeslání výkazu služeb
 description: Vyfakturujte období zakázky předem nebo podle využití a stáhněte či odešlete výkaz provedené práce.
 category: Engagements
 order: 3
-updated: 2026-11-11
+updated: 2026-11-28
 ---
 
 Převeďte období zakázky na fakturu a ukažte klientovi související práci.
 
 1. Otevřete zakázku a přejděte k **Periods**.
-2. Při fakturaci předem klikněte u období na **Invoice upfront**. Pro dodanou práci klikněte na **Invoice usage**. Šipka vedle nabízí druhý styl položek (jeden souhrnný řádek nebo jeden řádek pro každý záznam).
-3. Otevře se návrh faktury. Zkontrolujte jej a vystavte.
-4. Pro sdílení provedené práce klikněte na **Download report** nebo **Send report**. Vyplňte To, Cc, Subject a Message a odešlete.
+2. Pro fakturaci období předem zvolte **Invoice upfront**. Pro dosud nevyfakturovanou práci zvolte **Invoice usage**. Chcete-li použít souhrnný řádek nebo samostatný řádek pro každý záznam, otevřete nabídku **…** u období (**Period actions**) a vyberte druhou variantu fakturace práce.
+3. Zkontrolujte otevřený návrh. Vytvořením návrhu se faktura nevystaví ani neodešle e-mailem. Až bude připravená, vystavte ji.
+4. Otevřete **Period actions**. Volbou **Download report** stáhnete PDF, volbou **Send report…** jej pošlete e-mailem. Zkontrolujte příjemce, předmět a zprávu, podle potřeby přidejte příjemce do kopie a výkaz odešlete.
 
 ## Co je dobré vědět
 

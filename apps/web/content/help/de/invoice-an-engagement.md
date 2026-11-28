@@ -4,15 +4,15 @@ description: Rechnungen Sie einen Einsatzzeitraum im Voraus oder nach Nutzung un
 category: Engagements
 categoryLabel: Engagements
 order: 3
-updated: 2026-11-11
+updated: 2026-11-28
 ---
 
 Verwandeln Sie einen Auftragszeitraum in eine Rechnung und zeigen Sie Ihrem Kunden die Arbeit dahinter.
 
 1. Öffnen Sie die Verlobung und scrollen Sie zu **Perioden**.
-2. Klicken Sie für die Vorausabrechnung für einen Zeitraum auf **Rechnung im Voraus**. Klicken Sie für gelieferte Arbeiten auf **Rechnungsverwendung**. Der Pfeil daneben bietet den anderen Zeilenstil (eine Zusammenfassungszeile oder eine Zeile pro Eintrag).
-3. Ein Rechnungsentwurf wird geöffnet. Überprüfen Sie es und geben Sie es aus.
-4. Um die geleistete Arbeit zu teilen, klicken Sie auf **Bericht herunterladen** oder **Send report**. Geben Sie „An“, „Cc“, „Betreff“ und „Nachricht“ ein und senden Sie dann.
+2. Wählen Sie für eine im Voraus abgerechnete Periode **Rechnung im Voraus**, für noch nicht abgerechnete Leistungen **Rechnungsverwendung**. Um zwischen einer Sammelposition und einer Position pro Eintrag zu wechseln, öffnen Sie das **…**-Menü (**Periodenaktionen**) und wählen Sie die andere Abrechnungsvariante.
+3. Prüfen Sie den Rechnungsentwurf. Beim Erstellen wird er weder ausgestellt noch per E-Mail verschickt. Stellen Sie die Rechnung aus, sobald sie fertig ist.
+4. Öffnen Sie **Periodenaktionen**. Mit **Bericht herunterladen** laden Sie den Leistungsbericht als PDF herunter, mit **Bericht senden…** verschicken Sie ihn per E-Mail. Prüfen Sie Empfänger, Betreff und Nachricht, ergänzen Sie bei Bedarf eine Kopie und senden Sie den Bericht.
 
 ## Gut zu wissen
 

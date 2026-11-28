@@ -4,7 +4,7 @@ description: Richten Sie für einen Kunden eine Honorarvereinbarung, ein Stunden
 category: Engagements
 categoryLabel: Engagements
 order: 1
-updated: 2026-11-24
+updated: 2026-11-28
 ---
 
 Bei einem Engagement wird die engagierte Arbeit für einen Kunden erfasst, beispielsweise ein Honorar von 30 Stunden pro Monat.
@@ -13,11 +13,11 @@ Free umfasst 1 aktiven Auftrag und Basic bis zu 3, manuell verwaltet; für gepla
 
 1. Gehen Sie zu **Aufträge** und klicken Sie auf **Neuer Auftrag**.
 2. Wählen Sie unter **Kunde & Service** den **Kunde** aus und geben Sie einen **Titel** ein.
-3. Stellen Sie unter **Geltungsbereich** die Menge pro Periode und den **Einheit** ein, beispielsweise 30 Stunden.
-4. Wählen Sie unter **Schedule** **Einmalig** (ein fester Zeitraum) oder **Wiederkehrend** und legen Sie dann **Every** und **Startet** fest.
-5. Wählen Sie unter **Preis & MwSt** die Option **Abrechnung**: **Voraus** (Rechnung für den Zeitraum im Voraus) oder **Rückstände** (Rechnung für den gelieferten Betrag im Nachhinein). Anschliessend legen Sie Währung, Preis und Mehrwertsteuer fest.
-6. Unter **Details & Automatisierung** können Sie ungenutzte Mengen über und **Rechnungsentwürfe automatisch erstellen** übertragen. Klicken Sie auf **Auftrag erstellen**.
+3. Geben Sie unter **Geltungsbereich** die Menge ein, zum Beispiel 30. Als **Einheit** können Sie etwa Stunden wählen.
+4. Legen Sie unter **Zeitplan** das Startdatum (**Startet**) fest. Bei **Einmalig** ist auch das Enddatum (**Endet**) erforderlich. Bei **Wiederkehrend** wählen Sie die Periode und unter **Jeden** ein Intervall von 1 bis 12. Das Enddatum ist optional.
+5. Wählen Sie unter **Verrechnung** die Option **Separat bezahlt**, um bereits bezahlte Leistungen zu erfassen. Mit **Voraus** rechnen Sie die Periode im Voraus ab, mit **Rückstände** die erbrachten Leistungen im Nachhinein. Geben Sie für diese beiden Optionen den Preis ein und prüfen Sie Währung und Mehrwertsteuer.
+6. Aktivieren Sie im selben Abschnitt bei Bedarf **Rechnungsentwürfe automatisch erstellen**. Bei wiederkehrenden Aufträgen können Sie ungenutzte Mengen übertragen, wenn die Option angezeigt wird. Klicken Sie auf **Auftrag erstellen**.
 
 ## Gut zu wissen
 
-- Ohne Sie wird nichts versendet oder ausgestellt. Automatische Entwürfe warten immer noch darauf, dass Sie sie ausstellen.
+- Bei Vorauszahlung erstellt die Automatisierung einen Entwurf für die laufende Periode. Sie kann auch noch nicht abgerechnete Leistungen der zuletzt abgeschlossenen Periode in einen Entwurf übernehmen. Prüfen und stellen Sie jede Rechnung selbst aus.

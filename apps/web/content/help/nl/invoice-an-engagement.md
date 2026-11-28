@@ -3,15 +3,15 @@ title: Een opdracht factureren en een dienstenrapport versturen
 description: Factureer een opdrachtperiode vooraf of naar verbruik en download of e-mail een dienstenrapport van het uitgevoerde werk.
 category: Engagements
 order: 3
-updated: 2026-11-11
+updated: 2026-11-28
 ---
 
 Zet een opdrachtperiode om in een factuur en laat je klant het bijbehorende werk zien.
 
 1. Open de opdracht en ga naar **Periods**.
-2. Klik voor vooraf factureren op **Invoice upfront** bij een periode. Klik voor geleverd werk op **Invoice usage**. Het pijltje ernaast biedt de andere regelindeling (één samenvattingsregel of één regel per registratie).
-3. Een conceptfactuur opent. Controleer deze en geef de factuur uit.
-4. Klik op **Download report** of **Send report** om het uitgevoerde werk te delen. Vul To, Cc, Subject en Message in en verstuur het bericht.
+2. Kies **Invoice upfront** om een periode vooraf te factureren of **Invoice usage** voor nog niet gefactureerd werk. Open het **…**-menu van de periode (**Period actions**) en kies de andere optie om te wisselen tussen een samenvattingsregel en een regel per registratie.
+3. Controleer de conceptfactuur die wordt geopend. Bij het aanmaken wordt de factuur nog niet uitgegeven of gemaild. Geef de factuur uit zodra deze klaar is.
+4. Open **Period actions**. Kies **Download report** om een PDF te downloaden of **Send report…** om het rapport te mailen. Controleer ontvanger, onderwerp en bericht, voeg eventueel een ontvanger in de cc toe en verstuur het rapport.
 
 ## Goed om te weten
 

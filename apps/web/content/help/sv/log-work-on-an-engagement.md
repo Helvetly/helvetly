@@ -4,14 +4,14 @@ description: Registrera timmar eller annat levererat arbete på ett uppdrag och 
 category: Engagements
 categoryLabel: Uppdrag
 order: 2
-updated: 2026-11-11
+updated: 2026-11-28
 ---
 
 Registrera det du levererar så att du alltid vet hur mycket av uppdraget som återstår.
 
 1. Öppna uppdraget från **Engagements**.
-2. Under **Log delivery** anger du mängden och en anteckning (”What was done?”) och trycker sedan på Enter eller klickar på **Log**.
-3. Registrerade poster visas under **Entries**. Använd redigerings- och raderingsikonerna för att rätta en post.
+2. Ange mängden under **Log delivery** och lägg vid behov till en anteckning. Tryck på Enter i mängdfältet eller klicka på knappen som visar mängden som ska registreras.
+3. Välj **Edit entry** under **Entries** och spara ändringarna, eller välj **Delete entry** och bekräfta. För poster som redan är kopplade till en faktura visas en länk till fakturan i stället för dessa åtgärder.
 4. Kortet **Current period** visar vad som använts, vad som återstår och arbetstakten.
 
 ## Bra att veta
