@@ -4,13 +4,13 @@ description: Stellen Sie Heidi-Anleitungsfragen, melden Sie ein Problem oder sch
 category: Getting started
 categoryLabel: Erste Schritte
 order: 4
-updated: 2026-11-11
+updated: 2026-11-28
 ---
 
 Stecken Sie fest, haben Sie einen Fehler gefunden oder haben Sie eine Idee? So erreichen Sie uns.
 
-1. Klicken Sie unten in der Seitenleiste auf **Hilfe und Feedback** oder wählen Sie es in Ihrem Namensmenü oder in den Schnellaktionen aus.
-2. Für eine Anleitungsfrage klicken Sie oben auf **Ask Heidi**. Das Bedienfeld von Heidi wird geöffnet.
+1. Öffnen Sie das Menü unter Ihrem Namen oder die **Schnellaktionen** und wählen Sie **Hilfe und Feedback**. Ausserhalb eines Eingabefelds können Sie auch `H` drücken.
+2. Wenn Heidi in Ihrem Arbeitsbereich verfügbar ist, wählen Sie **Fragen Sie Heidi**, um eine Frage zur Bedienung zu stellen.
 3. Um dem Team etwas mitzuteilen, wählen Sie **Ein Problem melden** oder **Schlagen Sie eine Idee vor**.
 4. Schreiben Sie einen **Beschreibung**. Sie können auch **Screenshots** hinzufügen (ablegen, einfügen oder durchsuchen): bis zu 5 PNG-, JPEG- oder WebP-Bilder, jeweils 5 MB.
 5. Klicken Sie auf **Feedback senden**.

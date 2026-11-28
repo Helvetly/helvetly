@@ -4,7 +4,7 @@ description: Invita colleghi o il tuo contabile via email o link e scegli ruolo 
 category: Team and workspace
 categoryLabel: Team e spazio di lavoro
 order: 4
-updated: 2026-11-24
+updated: 2026-11-28
 ---
 
 Aggiungi colleghi o il tuo contabile allo spazio di lavoro, concedendo solo l’accesso necessario.
@@ -14,7 +14,7 @@ Free è per una persona, quindi per invitare qualcuno serve un piano a pagamento
 1. Vai a **Membri** e fai clic su **Invita membro**.
 2. Inserisci la sua **Email**.
 3. In **Come invitare**, scegli **Via e-mail** oppure **Tramite collegamento** (condividerai il link personalmente).
-4. Scegli un **Ruolo**: Owner, Admin o Member. Per un Member, imposta **Accesso**: Full access, Read only, Accountant o Custom per area.
+4. Scegli **Admin** o **Member**. Solo chi ha il ruolo **Owner** può invitare un altro **Owner**. Per un membro, scegli **Sola lettura**, **Accesso completo** o **Personalizzato** per definire l’accesso per area.
 5. Fai clic su **Invia invito** o **Crea collegamento**. Gli inviti aperti sono nella scheda **Invitato**, dove puoi reinviarli o revocarli.
 
 ## Da sapere

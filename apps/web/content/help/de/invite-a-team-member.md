@@ -4,7 +4,7 @@ description: Laden Sie Kollegen oder Ihren Buchhalter per E-Mail oder Link ein u
 category: Team and workspace
 categoryLabel: Team und Arbeitsbereich
 order: 4
-updated: 2026-11-24
+updated: 2026-11-28
 ---
 
 Bringen Sie Kollegen oder Ihren Buchhalter mit genau dem Zugriff, den sie benötigen, in Ihren Arbeitsbereich.
@@ -14,7 +14,7 @@ Free ist für eine Person, Einladungen brauchen deshalb einen bezahlten Plan. Ba
 1. Gehen Sie zu **Mitglieder** und klicken Sie auf **Mitglied einladen**.
 2. Geben Sie ihren **E-Mail** ein.
 3. Wählen Sie unter **So laden Sie ein** **Per E-Mail** oder **Per Link** (Sie teilen den Link selbst).
-4. Wählen Sie einen **Rolle**: Besitzer, Administrator oder Mitglied. Legen Sie für ein Mitglied den **Zugriff** fest: Vollzugriff, Nur Lesen, Buchhalter oder Benutzerdefiniert pro Bereich.
+4. Wählen Sie **Admin** oder **Member**. Nur wer die Rolle **Owner** hat, kann eine weitere Person als **Owner** einladen. Für die Rolle **Member** wählen Sie **Schreibgeschützt**, **Voller Zugriff** oder **Benutzerdefiniert** für den Zugriff pro Bereich.
 5. Klicken Sie auf **Einladung senden** oder **Link erstellen**. Offene Einladungen befinden sich auf der Registerkarte **Eingeladen**, wo Sie sie erneut senden oder widerrufen können.
 
 ## Gut zu wissen
