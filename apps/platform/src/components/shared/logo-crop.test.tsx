@@ -64,15 +64,27 @@ describe('WorkspaceMark', () => {
   })
 })
 
-const picture = () =>
-  screen.findByRole('button', { name: /arrow keys/ }).then((frame) => frame.querySelector('img'))
+const picture = () => screen.findByTestId('logo-stage').then((stage) => stage.querySelector('img'))
+const frameKeys = () => screen.getByRole('button', { name: /^Logo frame/ })
+/** The frame's place on the stage, in percent. */
+const frameBox = () => {
+  const style = screen.getByTestId('logo-frame').style
+  return {
+    left: parseFloat(style.left),
+    top: parseFloat(style.top),
+    width: parseFloat(style.width),
+    height: parseFloat(style.height),
+  }
+}
+const gridLines = () => screen.getByTestId('logo-frame').querySelectorAll('[data-grid] > span')
 
-const open = (file: File) => {
+const open = (file: File, origin?: 'file' | 'vector') => {
   const onSave = vi.fn<(logo: Blob) => void>()
   render(
     <LogoCropDialog
       kind="document"
       file={file}
+      origin={origin}
       url="blob:logo"
       saving={false}
       progress={null}
@@ -85,12 +97,15 @@ const open = (file: File) => {
 }
 
 describe('LogoCropDialog, document logo', () => {
-  test('a picture of the field shape, shown whole, is saved as the very file picked', async () => {
+  test('a picture framed whole, its shape within range, is saved as the very file picked', async () => {
     const file = png(1000, 400)
     const onSave = open(file)
     await picture()
+    expect(frameBox()).toEqual({ left: 0, top: 0, width: 100, height: 100 })
     expect(screen.getByRole('button', { name: 'Fit the whole picture' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Fit width' })).toBeEnabled()
     expect(screen.getByText('On your invoice: 45 × 18 mm')).toBeInTheDocument()
+    expect(screen.getByText(/Square logos print 18 × 18 mm/)).toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { name: 'Use this logo' }))
     await waitFor(() => expect(onSave).toHaveBeenCalledWith(file))
   })
@@ -117,13 +132,24 @@ describe('LogoCropDialog, document logo', () => {
     await waitFor(() => expect(onSave).toHaveBeenCalledWith(file))
   })
 
+  test('fit width frames the full 75 × 18 mm, and the whole picture comes back', async () => {
+    open(png(1000, 400))
+    await picture()
+    await userEvent.click(screen.getByRole('button', { name: 'Fit width' }))
+    expect(screen.getByText('On your invoice: 75 × 18 mm')).toBeInTheDocument()
+    expect(frameBox().width).toBe(100)
+    expect(frameBox().height).toBeCloseTo(60, 5)
+    expect(screen.getByRole('button', { name: 'Fit width' })).toBeDisabled()
+    await userEvent.click(screen.getByRole('button', { name: 'Fit the whole picture' }))
+    expect(screen.getByText('On your invoice: 45 × 18 mm')).toBeInTheDocument()
+  })
+
   test('a low-resolution refusal is cleared by correcting the crop, and the same dialog then saves', async () => {
     const file = png(1000, 400)
     const onSave = open(file)
     await picture()
-    const group = screen.getByRole('button', { name: /arrow keys/ })
-    // Zoomed to the top, 1000 px over a quarter of the field is below 150 dpi.
-    for (let press = 0; press < 30; press += 1) fireEvent.keyDown(group, { key: '+' })
+    // Zoomed to the smallest frame, a few pixels over 18 mm is below 150 dpi.
+    for (let press = 0; press < 40; press += 1) fireEvent.keyDown(frameKeys(), { key: '+' })
     await userEvent.click(screen.getByRole('button', { name: 'Use this logo' }))
     expect((await screen.findByRole('alert')).textContent).toMatch(/crop is too small/)
     expect(screen.getByRole('button', { name: 'Use this logo' })).toBeDisabled()
@@ -138,11 +164,10 @@ describe('LogoCropDialog, document logo', () => {
   test('zooming back out also clears the refusal, and a still-too-small crop is refused again on save', async () => {
     const onSave = open(png(1000, 400))
     await picture()
-    const group = screen.getByRole('button', { name: /arrow keys/ })
-    for (let press = 0; press < 30; press += 1) fireEvent.keyDown(group, { key: '+' })
+    for (let press = 0; press < 40; press += 1) fireEvent.keyDown(frameKeys(), { key: '+' })
     await userEvent.click(screen.getByRole('button', { name: 'Use this logo' }))
     await screen.findByRole('alert')
-    fireEvent.keyDown(group, { key: '+' })
+    fireEvent.keyDown(frameKeys(), { key: '-' })
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { name: 'Use this logo' }))
     expect((await screen.findByRole('alert')).textContent).toMatch(/crop is too small/)
@@ -183,28 +208,56 @@ describe('LogoCropDialog, document logo', () => {
     }
   })
 
-  test('a portrait picture starts contained and centred, moves with the arrow keys, and fits again', async () => {
+  test('a portrait picture starts whole in a square frame, moves and resizes with the keys, and fits again', async () => {
     open(png(300, 400))
     const img = (await picture())?.parentElement
-    const left = () => parseFloat(img?.style.left ?? '')
-    const start = left()
-    expect(img?.style.height).toBe('100%')
-    // A portrait picture gets the square field: 75 % of it wide, centred.
-    expect(start).toBeCloseTo(12.5, 5)
-    expect(screen.getByText(/wide area on documents/)).toBeInTheDocument()
-    // The invoice preview prints a square field 18 mm high, as the PDF's logo box allows.
+    // The stage is square: the 300 × 400 picture is 75 % of it wide, centred, and the frame is all of it.
+    expect(parseFloat(img?.style.left ?? '')).toBeCloseTo(12.5, 5)
+    expect(frameBox()).toEqual({ left: 0, top: 0, width: 100, height: 100 })
     expect(screen.getByText('On your invoice: 18 × 18 mm')).toBeInTheDocument()
 
-    const group = screen.getByRole('button', { name: /arrow keys/ })
-    fireEvent.keyDown(group, { key: 'ArrowLeft' })
-    expect(left()).toBeLessThan(start)
-    for (let press = 0; press < 40; press += 1) fireEvent.keyDown(group, { key: 'ArrowLeft' })
-    expect(left()).toBe(0)
+    fireEvent.keyDown(frameKeys(), { key: '+' })
+    const zoomed = frameBox()
+    expect(zoomed.width).toBeLessThan(100)
+    fireEvent.keyDown(frameKeys(), { key: 'ArrowLeft' })
+    expect(frameBox().left).toBeLessThan(zoomed.left)
+    // Shift and the arrows resize: wider is a wider print, up to 75 mm.
+    for (let press = 0; press < 5; press += 1)
+      fireEvent.keyDown(frameKeys(), { key: 'ArrowRight', shiftKey: true })
+    expect(frameBox().width).toBeGreaterThan(zoomed.width)
+    expect(screen.queryByText('On your invoice: 18 × 18 mm')).not.toBeInTheDocument()
 
     await userEvent.click(screen.getByRole('button', { name: 'Fit the whole picture' }))
-    expect(left()).toBeCloseTo(start, 5)
-    fireEvent.keyDown(group, { key: '+' })
-    expect(parseFloat(img?.style.height ?? '')).toBeCloseTo(110, 5)
+    expect(frameBox()).toEqual({ left: 0, top: 0, width: 100, height: 100 })
+  })
+
+  test('dragging a side handle resizes the frame, with the grid shown while dragging', async () => {
+    open(png(1600, 1000))
+    await picture()
+    const stage = screen.getByTestId('logo-stage')
+    stage.getBoundingClientRect = () => DOMRect.fromRect({ width: 320, height: 200 })
+    await userEvent.click(screen.getByRole('button', { name: 'Fit width' }))
+    const fitted = frameBox()
+    const left = stage.querySelector<HTMLElement>('[data-handle="-1,0"]')
+    if (!left) throw new Error('no handle')
+    left.setPointerCapture = vi.fn<(id: number) => void>()
+    fireEvent.pointerDown(left, { clientX: 0, clientY: 100, pointerId: 1 })
+    fireEvent.pointerMove(left, { clientX: 32, clientY: 100, pointerId: 1 })
+    expect(gridLines()).toHaveLength(4)
+    fireEvent.pointerUp(left, { pointerId: 1 })
+    expect(gridLines()).toHaveLength(0)
+    // 10 % narrower on the left, so below 75 : 18 the height stays.
+    expect(frameBox().left).toBeCloseTo(fitted.left + 10, 5)
+    expect(frameBox().height).toBeCloseTo(fitted.height, 5)
+  })
+
+  test('an SVG is fit-only: no handles, only the fit buttons change the frame', async () => {
+    open(png(1000, 400), 'vector')
+    await picture()
+    expect(screen.getByTestId('logo-stage').querySelector('[data-handle]')).toBeNull()
+    expect(screen.getByRole('button', { name: 'Logo frame' })).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Fit width' }))
+    expect(screen.getByText('On your invoice: 75 × 18 mm')).toBeInTheDocument()
   })
 
   test('once decoded, the picture’s own size wins over the header (an EXIF-turned JPEG is wider in the header than on screen)', async () => {
@@ -212,7 +265,7 @@ describe('LogoCropDialog, document logo', () => {
     open(png(600, 400))
     const img = await picture()
     const box = img?.parentElement
-    // As the header says, 3 : 2 fills its own field.
+    // As the header says, 3 : 2 fills its own stage.
     expect(parseFloat(box?.style.width ?? '')).toBeCloseTo(100, 5)
     if (img) {
       Object.defineProperty(img, 'naturalWidth', { value: 400 })
@@ -221,6 +274,7 @@ describe('LogoCropDialog, document logo', () => {
       Object.defineProperty(img, 'height', { value: 288 })
       fireEvent.load(img)
     }
+    // Turned, the stage is square and the picture two thirds of it wide.
     await waitFor(() => expect(parseFloat(box?.style.width ?? '')).toBeCloseTo(66.667, 2))
     expect(box?.style.height).toBe('100%')
     expect(parseFloat(box?.style.left ?? '')).toBeCloseTo(16.667, 2)

@@ -713,6 +713,22 @@ export const NumberFormat: Story = {
     const prefs = within(await step(canvasElement, 'preferences'))
     const year = new Date().getFullYear()
     await expect(await prefs.findByText(`Your next invoice: ${year}-001`)).toBeVisible()
+    // One grid: the number format is as wide and as high as the language; the payment terms start the next row.
+    const box = (id: string) => {
+      const element = canvasElement.ownerDocument.getElementById(id)
+      if (!element) throw new Error(`no #${id}`)
+      return element.getBoundingClientRect()
+    }
+    const [language, format] = [box('onboarding-language'), box('onboarding-number-format')]
+    await expect(format.width).toBeCloseTo(language.width, 0)
+    await expect(format.height).toBeCloseTo(language.height, 0)
+    await expect(format.left).toBeCloseTo(language.left, 0)
+    const terms = prefs.getByRole('radio', { name: '14 days' }).closest('fieldset')
+    if (!terms) throw new Error('no payment terms')
+    await expect(terms.getBoundingClientRect().left).toBeCloseTo(language.left, 0)
+    // Every option on one line.
+    const heights = [...terms.querySelectorAll('label')].map((option) => option.offsetHeight)
+    await expect(Math.max(...heights)).toBeLessThan(36)
     await userEvent.click(prefs.getByRole('button', { name: /Number format/ }))
     // The country's usual numbering is marked in the list, and only that one.
     const usual = await within(document.body).findByRole('option', {
