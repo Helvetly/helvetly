@@ -11,16 +11,29 @@ import {
   InputGroupText,
 } from '@helvetly/ui/components/input-group'
 import { MetaItem, MetaList } from '@helvetly/ui/components/meta-list'
-import { Segmented } from '@helvetly/ui/components/segmented'
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from '@helvetly/ui/components/sheet'
 import { SwitchRow } from '@helvetly/ui/components/switch-row'
 import { Textarea } from '@helvetly/ui/components/textarea'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@helvetly/ui/components/tooltip'
-import { CalendarCheck, Clock, MapPin, Pencil, Plus, Trash2, Video } from 'lucide-react'
-import { useState, type ReactNode } from 'react'
+import {
+  CalendarCheck,
+  CalendarClock,
+  Clock,
+  Eye,
+  FileText,
+  Link2,
+  MapPin,
+  Pencil,
+  Plus,
+  Trash2,
+  Users,
+  Video,
+} from 'lucide-react'
+import { useId, useState, type ReactNode } from 'react'
 import { toast } from 'sonner'
 
 import { toastError } from '@/components/billing/upgrade-prompt'
+import { FormChoiceCards, FormSection } from '@/components/form-section'
 import { apiFieldErrors, type FieldErrors } from '@/components/section-form'
 import { SettingsEmpty, SettingsRow, SettingsSection } from '@/components/settings/layout'
 import { translate } from '@/lib/i18n'
@@ -36,6 +49,7 @@ import {
 } from '@/lib/scheduling-settings'
 
 import { AddressInput } from '../address-input'
+import { GoogleMeetMark, TeamsMark } from './calendar-marks'
 import { DurationSelect } from './duration-select'
 
 const blank = (): EventTypeInput => ({
@@ -58,7 +72,6 @@ const blank = (): EventTypeInput => ({
   color: null,
 })
 
-const DURATION_PRESETS = [15, 30, 45, 60, 90, 120]
 const BUFFER_PRESETS = [0, 5, 10, 15, 30, 45, 60]
 const MIN_NOTICE_PRESETS = [0, 60, 120, 240, 720, 1440, 2880, 4320, 10080]
 
@@ -216,6 +229,117 @@ function IconAction({
   )
 }
 
+const QUICK_DURATIONS = [15, 30, 45, 60]
+const CUSTOM = 'custom'
+
+const MEETING_NAME = {
+  manual: () => translate('schedulingSettingsMeetingManual'),
+  google_meet: () => translate('schedulingSettingsMeetingGoogle'),
+  teams: () => translate('schedulingSettingsMeetingTeams'),
+}
+
+/** "30 min · Online · Google Meet · bookable 12 h–60 days ahead": the event type in one line, as typed. */
+export function eventTypeSummary(input: EventTypeInput): string {
+  const parts = [
+    Number.isFinite(input.duration_minutes) && input.duration_minutes > 0
+      ? durationText(input.duration_minutes)
+      : '',
+    input.mode === 'online'
+      ? translate('schedulingSettingsOnline')
+      : translate('schedulingSettingsLive'),
+    input.mode === 'online'
+      ? input.meeting_provider && input.meeting_provider !== 'manual'
+        ? MEETING_NAME[input.meeting_provider]()
+        : ''
+      : (input.location?.trim() ?? ''),
+    !input.bookable
+      ? translate('schedulingEventTypeNotBookable')
+      : Number.isFinite(input.max_horizon_days) && input.max_horizon_days > 0
+        ? translate('schedulingEventTypeBookableWindow', {
+            notice:
+              Number.isFinite(input.min_notice_minutes) && input.min_notice_minutes > 0
+                ? durationText(input.min_notice_minutes)
+                : 'none',
+            days: input.max_horizon_days,
+          })
+        : '',
+  ]
+  return parts.filter(Boolean).join(' · ')
+}
+
+/** The length as quick chips (15, 30, 45, 60 min) or Custom, which asks for minutes; they wrap on a narrow screen. */
+function DurationChips({
+  value,
+  invalid,
+  onChange,
+}: {
+  value: number
+  invalid: boolean
+  onChange: (minutes: number) => void
+}) {
+  const [custom, setCustom] = useState(() => !QUICK_DURATIONS.includes(value))
+  const [typed, setTyped] = useState(Number.isFinite(value) ? String(value) : '')
+  const name = useId()
+  return (
+    <>
+      <fieldset className="flex flex-wrap gap-2">
+        <legend className="sr-only">{translate('schedulingSettingsDuration')}</legend>
+        {[
+          ...QUICK_DURATIONS.map((minutes) => ({
+            value: String(minutes),
+            label: translate('schedulingEventTypeQuickMinutes', { count: minutes }),
+          })),
+          { value: CUSTOM, label: translate('schedulingSettingsCustom') },
+        ].map((option) => (
+          <label
+            key={option.value}
+            className="relative inline-flex h-9 cursor-pointer items-center rounded-lg border border-border bg-card px-3.5 text-sm whitespace-nowrap text-muted-foreground transition-colors hover:border-foreground/20 hover:text-foreground has-checked:border-brand-solid/45 has-checked:bg-brand-surface/40 has-checked:font-medium has-checked:text-foreground has-focus-visible:ring-2 has-focus-visible:ring-ring/50"
+          >
+            <input
+              type="radio"
+              name={name}
+              value={option.value}
+              checked={(custom ? CUSTOM : String(value)) === option.value}
+              onChange={() => {
+                if (option.value === CUSTOM) {
+                  setTyped(Number.isFinite(value) ? String(value) : '')
+                  return setCustom(true)
+                }
+                setCustom(false)
+                onChange(Number(option.value))
+              }}
+              className="absolute inset-0 cursor-pointer appearance-none opacity-0"
+            />
+            {option.label}
+          </label>
+        ))}
+      </fieldset>
+      {custom && (
+        <InputGroup className="mt-2 max-w-48">
+          <InputGroupInput
+            id="event-type-duration"
+            aria-invalid={invalid || undefined}
+            aria-describedby={invalid ? 'event-type-duration-error' : undefined}
+            aria-label={translate('schedulingEventTypeMinutes')}
+            inputMode="numeric"
+            autoComplete="off"
+            className="tabular-nums"
+            value={typed}
+            onChange={(event) => {
+              const digits = event.target.value.replace(/\D/g, '').slice(0, 3)
+              setTyped(digits)
+              onChange(digits === '' ? NaN : Number(digits))
+            }}
+          />
+          <InputGroupAddon align="inline-end">
+            <InputGroupText>{translate('schedulingEventTypeMinutesUnit')}</InputGroupText>
+          </InputGroupAddon>
+        </InputGroup>
+      )}
+    </>
+  )
+}
+
 /** One drawer to add or change an event type. */
 function EventTypeDrawer({ type, onClose }: { type: EventType | null; onClose: () => void }) {
   const [draft, setDraft] = useState<EventTypeInput>(() => {
@@ -259,16 +383,16 @@ function EventTypeDrawer({ type, onClose }: { type: EventType | null; onClose: (
     <Sheet open onOpenChange={(open) => !open && !pending && onClose()}>
       <SheetContent
         side="right"
-        className="w-full! max-w-none! gap-0 p-0 sm:w-[min(560px,calc(100vw-6rem))]! dark:bg-card"
+        className="w-full! max-w-none! gap-0 p-0 sm:w-[min(900px,calc(100vw-6rem))]! dark:bg-card"
       >
-        <div className="grid shrink-0 gap-0.5 border-b px-5 py-4 pr-12 md:px-8">
+        <div className="grid shrink-0 gap-1 border-b px-5 py-4 pr-12 md:px-8">
           <SheetTitle className="text-lg font-semibold">
             {type
               ? translate('schedulingSettingsEditEventTypeTitle')
               : translate('schedulingSettingsNewEventTypeTitle')}
           </SheetTitle>
-          <SheetDescription className="text-body-sm">
-            {translate('schedulingSettingsEventTypeDrawerDescription')}
+          <SheetDescription aria-live="polite" className="text-body-sm text-muted-foreground">
+            {eventTypeSummary(draft)}
           </SheetDescription>
         </div>
         <form
@@ -279,192 +403,242 @@ function EventTypeDrawer({ type, onClose }: { type: EventType | null; onClose: (
           }}
           className="flex min-h-0 flex-1 flex-col"
         >
-          <div className="grid flex-1 content-start gap-5 overflow-y-auto px-5 py-6 md:px-8">
-            <FormField id="event-type-name" label={translate('name')} required error={errors.name}>
-              <Input
-                {...describedBy('event-type-name', errors.name)}
-                maxLength={120}
-                value={draft.name}
-                placeholder={translate('schedulingSettingsEventTypeNamePlaceholder')}
-                onChange={(event) => set({ name: event.target.value })}
-              />
-            </FormField>
-            <FormField
-              id="event-type-description"
-              label={translate('schedulingSettingsDescription')}
-            >
-              <Textarea
-                rows={2}
-                maxLength={1000}
-                value={draft.description ?? ''}
-                onChange={(event) => set({ description: event.target.value || null })}
-              />
-            </FormField>
-            <div className="grid gap-5 sm:grid-cols-2">
+          <div className="min-h-0 flex-1 overflow-y-auto">
+            <FormSection icon={FileText} title={translate('schedulingEventTypeBasics')}>
+              <FormField
+                id="event-type-name"
+                label={translate('name')}
+                required
+                error={errors.name}
+              >
+                <Input
+                  {...describedBy('event-type-name', errors.name)}
+                  maxLength={120}
+                  value={draft.name}
+                  placeholder={translate('schedulingSettingsEventTypeNamePlaceholder')}
+                  onChange={(event) => set({ name: event.target.value })}
+                />
+              </FormField>
+              <FormField
+                id="event-type-description"
+                label={translate('schedulingSettingsDescription')}
+                tip={translate('schedulingEventTypeDescriptionTip')}
+              >
+                <Textarea
+                  id="event-type-description"
+                  rows={2}
+                  maxLength={1000}
+                  value={draft.description ?? ''}
+                  onChange={(event) => set({ description: event.target.value || null })}
+                />
+              </FormField>
               <FormField
                 id="event-type-duration"
                 label={translate('schedulingSettingsDuration')}
+                required
+                group
                 error={errors.duration_minutes}
               >
-                <DurationSelect
-                  id="event-type-duration"
+                <DurationChips
                   value={draft.duration_minutes}
-                  onChange={(minutes) => set({ duration_minutes: minutes })}
-                  presets={DURATION_PRESETS}
-                  units={['minutes', 'hours']}
                   invalid={Boolean(errors.duration_minutes)}
+                  onChange={(minutes) => set({ duration_minutes: minutes })}
                 />
               </FormField>
-              <FormField id="event-type-mode" label={translate('schedulingSettingsMode')} group>
-                <Segmented
+            </FormSection>
+            <FormSection icon={MapPin} title={translate('schedulingEventTypeLocation')}>
+              <FormField
+                id="event-type-mode"
+                label={translate('schedulingSettingsMode')}
+                required
+                group
+              >
+                <FormChoiceCards
                   label={translate('schedulingSettingsMode')}
                   value={draft.mode}
                   onChange={(mode) => set({ mode })}
                   options={[
-                    { value: 'online', label: translate('schedulingSettingsOnline') },
-                    { value: 'live', label: translate('schedulingSettingsLive') },
+                    {
+                      value: 'online',
+                      icon: Video,
+                      title: translate('schedulingSettingsOnline'),
+                      text: translate('schedulingEventTypeOnlineText'),
+                    },
+                    {
+                      value: 'live',
+                      icon: MapPin,
+                      title: translate('schedulingSettingsLive'),
+                      text: translate('schedulingEventTypeLiveText'),
+                    },
                   ]}
                 />
               </FormField>
-            </div>
-            {draft.mode === 'online' ? (
-              <FormField id="event-type-meeting" label={translate('schedulingSettingsMeeting')}>
-                <Combobox
-                  id="event-type-meeting"
-                  value={draft.meeting_provider ?? 'manual'}
-                  placeholder={translate('schedulingSettingsMeeting')}
-                  onChange={(value) =>
-                    set({
-                      meeting_provider:
-                        value === 'google_meet' || value === 'teams' ? value : 'manual',
-                    })
-                  }
-                  options={[
-                    { value: 'manual', label: translate('schedulingSettingsMeetingManual') },
-                    { value: 'google_meet', label: translate('schedulingSettingsMeetingGoogle') },
-                    { value: 'teams', label: translate('schedulingSettingsMeetingTeams') },
-                  ]}
-                />
-              </FormField>
-            ) : (
-              <FormField id="event-type-location" label={translate('schedulingSettingsLocation')}>
-                <AddressInput
-                  id="event-type-location"
-                  maxLength={200}
-                  value={draft.location ?? ''}
-                  placeholder={translate('schedulingSettingsLocationPlaceholder')}
-                  onChange={(location) => set({ location: location || null })}
-                  className={inputClass}
-                />
-              </FormField>
-            )}
-            <FormField
-              id="event-type-hosts"
-              label={translate('schedulingSettingsHosts')}
-              tip={translate('schedulingSettingsHostsTip')}
-            >
-              <Combobox
-                id="event-type-hosts"
-                value=""
-                values={draft.host_ids}
-                disabled={!members.data || members.data.length === 0}
-                placeholder={translate('schedulingSettingsAnyHost')}
-                options={(members.data ?? []).map((member) => ({
-                  value: member.user_id,
-                  label: member.name,
-                }))}
-                onChange={(id) =>
-                  set({
-                    host_ids: draft.host_ids.includes(id)
-                      ? draft.host_ids.filter((one) => one !== id)
-                      : [...draft.host_ids, id],
-                  })
-                }
-                onClear={() => set({ host_ids: [] })}
-                clearLabel={translate('schedulingSettingsAnyHost')}
-              />
-            </FormField>
-            <div className="grid gap-5 sm:grid-cols-2">
-              <FormField
-                id="event-type-buffer-before"
-                label={translate('schedulingSettingsBufferBefore')}
-                error={errors.buffer_before}
-              >
-                <DurationSelect
-                  id="event-type-buffer-before"
-                  value={draft.buffer_before}
-                  onChange={(minutes) => set({ buffer_before: minutes })}
-                  presets={BUFFER_PRESETS}
-                  units={['minutes', 'hours']}
-                  zero={translate('schedulingSettingsNoBuffer')}
-                  invalid={Boolean(errors.buffer_before)}
-                />
-              </FormField>
-              <FormField
-                id="event-type-buffer-after"
-                label={translate('schedulingSettingsBufferAfter')}
-                error={errors.buffer_after}
-              >
-                <DurationSelect
-                  id="event-type-buffer-after"
-                  value={draft.buffer_after}
-                  onChange={(minutes) => set({ buffer_after: minutes })}
-                  presets={BUFFER_PRESETS}
-                  units={['minutes', 'hours']}
-                  zero={translate('schedulingSettingsNoBuffer')}
-                  invalid={Boolean(errors.buffer_after)}
-                />
-              </FormField>
-              <FormField
-                id="event-type-min-notice"
-                label={translate('schedulingSettingsMinNotice')}
-                error={errors.min_notice_minutes}
-                tip={translate('schedulingSettingsMinNoticeTip')}
-              >
-                <DurationSelect
-                  id="event-type-min-notice"
-                  value={draft.min_notice_minutes}
-                  onChange={(minutes) => set({ min_notice_minutes: minutes })}
-                  presets={MIN_NOTICE_PRESETS}
-                  units={['hours', 'days']}
-                  suffix="before"
-                  zero={translate('schedulingSettingsNoticeAnytime')}
-                  invalid={Boolean(errors.min_notice_minutes)}
-                />
-              </FormField>
-              <FormField
-                id="event-type-horizon"
-                label={translate('schedulingSettingsHorizon')}
-                error={errors.max_horizon_days}
-              >
-                <InputGroup>
-                  <InputGroupInput
-                    {...describedBy('event-type-horizon', errors.max_horizon_days)}
-                    inputMode="numeric"
-                    autoComplete="off"
-                    className="tabular-nums"
-                    value={Number.isFinite(draft.max_horizon_days) ? draft.max_horizon_days : ''}
-                    onChange={(event) =>
+              {draft.mode === 'online' ? (
+                <FormField id="event-type-meeting" label={translate('schedulingSettingsMeeting')}>
+                  <Combobox
+                    id="event-type-meeting"
+                    value={draft.meeting_provider ?? 'manual'}
+                    searchable={false}
+                    placeholder={translate('schedulingSettingsMeeting')}
+                    onChange={(value) =>
                       set({
-                        max_horizon_days:
-                          event.target.value.trim() === '' ? NaN : Number(event.target.value),
+                        meeting_provider:
+                          value === 'google_meet' || value === 'teams' ? value : 'manual',
                       })
                     }
+                    options={[
+                      {
+                        value: 'manual',
+                        label: MEETING_NAME.manual(),
+                        icon: <Link2 className="size-4 text-muted-foreground" />,
+                      },
+                      {
+                        value: 'google_meet',
+                        label: MEETING_NAME.google_meet(),
+                        icon: <ProviderLogo mark={<GoogleMeetMark />} />,
+                      },
+                      {
+                        value: 'teams',
+                        label: MEETING_NAME.teams(),
+                        icon: <ProviderLogo mark={<TeamsMark />} />,
+                      },
+                    ]}
                   />
-                  <InputGroupAddon align="inline-end">
-                    <InputGroupText>{translate('schedulingSettingsDaysAhead')}</InputGroupText>
-                  </InputGroupAddon>
-                </InputGroup>
+                </FormField>
+              ) : (
+                <FormField id="event-type-location" label={translate('schedulingSettingsLocation')}>
+                  <AddressInput
+                    id="event-type-location"
+                    maxLength={200}
+                    value={draft.location ?? ''}
+                    placeholder={translate('schedulingSettingsLocationPlaceholder')}
+                    onChange={(location) => set({ location: location || null })}
+                    className={inputClass}
+                  />
+                </FormField>
+              )}
+            </FormSection>
+            <FormSection icon={Users} title={translate('schedulingEventTypeWhoHosts')}>
+              <FormField
+                id="event-type-hosts"
+                label={translate('schedulingSettingsHosts')}
+                tip={translate('schedulingSettingsHostsTip')}
+              >
+                <Combobox
+                  id="event-type-hosts"
+                  value=""
+                  values={draft.host_ids}
+                  disabled={!members.data || members.data.length === 0}
+                  placeholder={translate('schedulingSettingsAnyHost')}
+                  options={(members.data ?? []).map((member) => ({
+                    value: member.user_id,
+                    label: member.name,
+                  }))}
+                  onChange={(id) =>
+                    set({
+                      host_ids: draft.host_ids.includes(id)
+                        ? draft.host_ids.filter((one) => one !== id)
+                        : [...draft.host_ids, id],
+                    })
+                  }
+                  onClear={() => set({ host_ids: [] })}
+                  clearLabel={translate('schedulingSettingsAnyHost')}
+                />
               </FormField>
-            </div>
-            <SwitchRow
-              label={translate('schedulingSettingsBookableSwitch')}
-              description={translate('schedulingSettingsBookableSwitchDescription')}
-              checked={draft.bookable}
-              onCheckedChange={(bookable) => set({ bookable })}
-            />
+            </FormSection>
+            <FormSection
+              icon={CalendarClock}
+              title={translate('schedulingEventTypeBookingRules')}
+              description={translate('schedulingEventTypeBookingRulesDescription')}
+            >
+              <div className="grid gap-x-4 gap-y-5 sm:grid-cols-2">
+                <FormField
+                  id="event-type-buffer-before"
+                  label={translate('schedulingEventTypeBreakBefore')}
+                  tip={translate('schedulingEventTypeBreakTip')}
+                  error={errors.buffer_before}
+                >
+                  <DurationSelect
+                    id="event-type-buffer-before"
+                    value={draft.buffer_before}
+                    onChange={(minutes) => set({ buffer_before: minutes })}
+                    presets={BUFFER_PRESETS}
+                    units={['minutes', 'hours']}
+                    zero={translate('schedulingSettingsNoBuffer')}
+                    invalid={Boolean(errors.buffer_before)}
+                  />
+                </FormField>
+                <FormField
+                  id="event-type-buffer-after"
+                  label={translate('schedulingEventTypeBreakAfter')}
+                  tip={translate('schedulingEventTypeBreakTip')}
+                  error={errors.buffer_after}
+                >
+                  <DurationSelect
+                    id="event-type-buffer-after"
+                    value={draft.buffer_after}
+                    onChange={(minutes) => set({ buffer_after: minutes })}
+                    presets={BUFFER_PRESETS}
+                    units={['minutes', 'hours']}
+                    zero={translate('schedulingSettingsNoBuffer')}
+                    invalid={Boolean(errors.buffer_after)}
+                  />
+                </FormField>
+                <FormField
+                  id="event-type-min-notice"
+                  label={translate('schedulingEventTypeBookAtLeast')}
+                  tip={translate('schedulingSettingsMinNoticeTip')}
+                  error={errors.min_notice_minutes}
+                >
+                  <DurationSelect
+                    id="event-type-min-notice"
+                    value={draft.min_notice_minutes}
+                    onChange={(minutes) => set({ min_notice_minutes: minutes })}
+                    presets={MIN_NOTICE_PRESETS}
+                    units={['hours', 'days']}
+                    suffix="before"
+                    zero={translate('schedulingSettingsNoticeAnytime')}
+                    invalid={Boolean(errors.min_notice_minutes)}
+                  />
+                </FormField>
+                <FormField
+                  id="event-type-horizon"
+                  label={translate('schedulingEventTypeBookAtMost')}
+                  tip={translate('schedulingEventTypeBookAtMostTip')}
+                  required
+                  error={errors.max_horizon_days}
+                >
+                  <InputGroup>
+                    <InputGroupInput
+                      {...describedBy('event-type-horizon', errors.max_horizon_days)}
+                      inputMode="numeric"
+                      autoComplete="off"
+                      className="tabular-nums"
+                      value={Number.isFinite(draft.max_horizon_days) ? draft.max_horizon_days : ''}
+                      onChange={(event) =>
+                        set({
+                          max_horizon_days:
+                            event.target.value.trim() === '' ? NaN : Number(event.target.value),
+                        })
+                      }
+                    />
+                    <InputGroupAddon align="inline-end">
+                      <InputGroupText>{translate('schedulingSettingsDaysAhead')}</InputGroupText>
+                    </InputGroupAddon>
+                  </InputGroup>
+                </FormField>
+              </div>
+            </FormSection>
+            <FormSection icon={Eye} title={translate('schedulingEventTypeVisibility')}>
+              <SwitchRow
+                label={translate('schedulingSettingsBookableSwitch')}
+                description={translate('schedulingSettingsBookableSwitchDescription')}
+                checked={draft.bookable}
+                onCheckedChange={(bookable) => set({ bookable })}
+              />
+            </FormSection>
           </div>
-          <div className="flex shrink-0 justify-end gap-2 border-t px-5 py-3 md:px-7">
+          <div className="flex shrink-0 justify-end gap-2 border-t px-5 py-3 md:px-8">
             <Button type="button" variant="outline" onClick={onClose} disabled={pending}>
               {translate('cancel')}
             </Button>
@@ -476,4 +650,9 @@ function EventTypeDrawer({ type, onClose }: { type: EventType | null; onClose: (
       </SheetContent>
     </Sheet>
   )
+}
+
+/** A service's logo at the size of a list icon. */
+function ProviderLogo({ mark }: { mark: ReactNode }) {
+  return <span className="flex size-4 shrink-0 [&_svg]:size-4">{mark}</span>
 }

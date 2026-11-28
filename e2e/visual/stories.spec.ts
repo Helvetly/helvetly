@@ -24,6 +24,8 @@ const screens: [App, string, section?: string][] = [
   ['platform', 'books-ledger--save-invalid'],
   ['platform', 'settings-portal-address--with-domain'],
   ['platform', 'settings-portal-address--domain-locked'],
+  ['platform', 'invoices-dunning--step-dialog'],
+  ['platform', 'scheduling-settings--event-type-drawer-edit'],
   ['portal', 'pages-portal--overview'],
   ['portal', 'pages-portal--invoices'],
   ['portal', 'pages-portal--profile'],

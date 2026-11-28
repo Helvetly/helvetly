@@ -1,4 +1,5 @@
 'use client'
+import { languageTag } from '@helvetly/i18n'
 import { Button } from '@helvetly/ui/components/button'
 import { ConfirmDialog } from '@helvetly/ui/components/confirm-dialog'
 import {
@@ -9,19 +10,17 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@helvetly/ui/components/dialog'
-import { describedBy, FormField } from '@helvetly/ui/components/form-field'
-import { Segmented } from '@helvetly/ui/components/segmented'
+import { describedBy, FormField, HelpTip } from '@helvetly/ui/components/form-field'
 import { Switch } from '@helvetly/ui/components/switch'
 import { cn } from '@helvetly/ui/lib/utils'
 import { CalendarClock, Pencil, Plus, Trash2 } from 'lucide-react'
-import { useState } from 'react'
+import { useId, useState, type ReactNode } from 'react'
 
-import { inputClass } from '@/components/clients/fields'
+import { inputClass, NativeSelect } from '@/components/clients/fields'
 import type { FieldErrors } from '@/components/section-form'
 import { translate } from '@/lib/i18n'
 import { parseDecimalInput, type DunningTiming } from '@/lib/invoices'
 
-import { SettingsPreview } from './layout'
 import { UnitInput } from './unit-input'
 
 /** One step of settings.dunning.steps as typed. */
@@ -313,16 +312,69 @@ function Rail({ first, last, center }: { first: boolean; last: boolean; center: 
   )
 }
 
-const TIMINGS: { value: DunningTiming; label: string }[] = [
-  { value: 'before_due', label: translate('beforeDue') },
-  { value: 'after_due', label: translate('afterDue') },
-  { value: 'after_previous', label: translate('afterPrevious') },
-]
+const TIMINGS: DunningTiming[] = ['before_due', 'after_due', 'after_previous']
 
-const DAYS_SUFFIX: Record<DunningTiming, string> = {
-  before_due: translate('daysBeforeTheDueDate'),
-  after_due: translate('daysAfterTheDueDate'),
-  after_previous: translate('daysAfterThePreviousOne'),
+const timingLabel = (timing: DunningTiming, count: number) =>
+  timing === 'before_due'
+    ? translate('reminderDaysBeforeDue', { count })
+    : timing === 'after_due'
+      ? translate('reminderDaysAfterDue', { count })
+      : translate('reminderDaysAfterPrevious', { count })
+
+// Only day and month are shown, so any year keeps the example the same.
+const EXAMPLE_DUE = new Date(2000, 11, 10)
+const dayMonth = (date: Date) =>
+  date.toLocaleDateString(languageTag, { day: 'numeric', month: 'short' })
+
+/** "E.g. invoice due on 10 Dec → sent on 20 Dec.", from the step's planned day around the due date. */
+export function sendExample(daysFromDue: number): string {
+  const sent = new Date(EXAMPLE_DUE)
+  sent.setDate(sent.getDate() + daysFromDue)
+  return translate('reminderSendExample', { due: dayMonth(EXAMPLE_DUE), sent: dayMonth(sent) })
+}
+
+/** The standard sentence as a letter excerpt: its [placeholders] as quiet chips. */
+function LetterText({ text }: { text: string }) {
+  let from = 0
+  const parts: ReactNode[] = []
+  for (const match of text.matchAll(/\[([^\]]+)\]/g)) {
+    parts.push(text.slice(from, match.index))
+    parts.push(
+      <span
+        key={match.index}
+        className="mx-px rounded-md bg-muted px-1.5 py-px text-body-sm whitespace-nowrap text-muted-foreground ring-1 ring-border/60"
+      >
+        {match[1]}
+      </span>,
+    )
+    from = match.index + match[0].length
+  }
+  parts.push(text.slice(from))
+  return parts
+}
+
+function DialogSection({
+  title,
+  tip,
+  children,
+}: {
+  title: string
+  tip?: string
+  children: ReactNode
+}) {
+  const headingId = useId()
+  return (
+    <section aria-labelledby={headingId} className="grid gap-3 border-t border-border pt-5">
+      <h3
+        id={headingId}
+        className="flex items-center gap-1 text-body-sm font-semibold text-foreground"
+      >
+        {title}
+        {tip && <HelpTip label={title}>{tip}</HelpTip>}
+      </h3>
+      {children}
+    </section>
+  )
 }
 
 const id = (field: string) => `dunning-step-${field}`
@@ -372,6 +424,8 @@ function StepDialog({
     index === null && !nameEdited && !isNote(draft)
       ? translate('reminder', { rank: reminderRank(next, mine) })
       : draft.name
+  const timingError = errors.days ?? errors.timing
+  const daysValid = !stepErrors(draft).days
 
   const apply = () => {
     const problems = timingProblems(next)
@@ -392,7 +446,7 @@ function StepDialog({
           <DialogTitle>
             {index === null ? translate('newReminder') : translate('edit5', { title: title })}
           </DialogTitle>
-          <DialogDescription>{translate('appliesToTheSectionSaveThereToKeepIt')}</DialogDescription>
+          <DialogDescription>{translate('reminderChangesApplyOnSave')}</DialogDescription>
         </DialogHeader>
         <form
           noValidate
@@ -400,7 +454,7 @@ function StepDialog({
             event.preventDefault()
             apply()
           }}
-          className="grid gap-5"
+          className="grid gap-6"
         >
           <FormField
             id={id('name')}
@@ -423,68 +477,96 @@ function StepDialog({
               className={fieldInput}
             />
           </FormField>
-          <FormField
-            id={id('days')}
-            required
-            label={translate('when')}
-            error={errors.days ?? errors.timing}
-            group
-          >
-            <Segmented
-              label={translate('when')}
-              fill
-              value={draft.timing}
-              options={TIMINGS}
-              onChange={(timing) => set({ timing })}
-            />
-            <UnitInput
-              {...describedBy(id('days'), errors.days ?? errors.timing)}
-              inputMode="numeric"
-              aria-label={translate('days2')}
-              unit={DAYS_SUFFIX[draft.timing]}
-              value={draft.days}
-              onChange={(e) => set({ days: e.target.value.replace(/\D/g, '').slice(0, 2) })}
-              className="mt-1 w-56"
-            />
-          </FormField>
-          {isNote(draft) ? (
-            <SettingsPreview label={translate('aboutNotes')}>
-              {translate('aNoteBeforeTheDueDateIsFriendlyNo')}
-            </SettingsPreview>
-          ) : (
+          <DialogSection title={translate('reminderTiming')}>
             <FormField
-              id={id('fee')}
-              label={translate('fee2')}
-              error={errors.fee}
-              tip={translate('chargedOnlyIfAgreedWithTheClientEG')}
+              id={id('days')}
+              required
+              label={translate('when')}
+              error={timingError}
+              status={daysValid ? sendExample(plannedDays(next)[mine] ?? 0) : undefined}
+              group
             >
-              <UnitInput
-                {...describedBy(id('fee'), errors.fee)}
-                inputMode="decimal"
-                unit={currency}
-                value={draft.fee}
-                placeholder="0.00"
-                onChange={(e) => set({ fee: e.target.value })}
-                className="w-56"
-              />
+              <div className="grid grid-cols-[5.5rem_minmax(0,1fr)] gap-2">
+                <input
+                  {...describedBy(id('days'), timingError)}
+                  inputMode="numeric"
+                  aria-label={translate('days2')}
+                  value={draft.days}
+                  onChange={(e) => set({ days: e.target.value.replace(/\D/g, '').slice(0, 2) })}
+                  className={cn(fieldInput, 'text-right tabular-nums')}
+                />
+                <NativeSelect
+                  aria-label={translate('reminderCountedFrom')}
+                  value={draft.timing}
+                  onChange={(e) => {
+                    const timing = TIMINGS.find((value) => value === e.target.value)
+                    if (timing) set({ timing })
+                  }}
+                >
+                  {TIMINGS.map((timing) => (
+                    <option key={timing} value={timing}>
+                      {timingLabel(timing, Number(draft.days) || 0)}
+                    </option>
+                  ))}
+                </NativeSelect>
+              </div>
             </FormField>
-          )}
-          <div className="flex items-center justify-between gap-4 text-body">
-            <label htmlFor={id('qr')} className="grid gap-0.5">
-              <span className="font-medium">{translate('qrBill')}</span>
-              <span className="text-body-sm text-muted-foreground">
-                {translate('attachAQRBillForTheTotalToThe')}
-              </span>
-            </label>
-            <Switch
-              id={id('qr')}
-              checked={draft.qr_bill}
-              onCheckedChange={(qr_bill) => set({ qr_bill })}
-            />
-          </div>
-          <SettingsPreview label={translate('standardText')}>
-            {standardText(withDraft, at)}
-          </SettingsPreview>
+          </DialogSection>
+          <DialogSection title={translate('reminderFeeAndPayment')}>
+            <div className="grid gap-4 sm:grid-cols-2">
+              {isNote(draft) ? (
+                <p className="text-body-sm text-pretty text-muted-foreground sm:self-center">
+                  {translate('aNoteBeforeTheDueDateIsFriendlyNo')}
+                </p>
+              ) : (
+                <FormField
+                  id={id('fee')}
+                  label={translate('fee2')}
+                  error={errors.fee}
+                  tip={translate('chargedOnlyIfAgreedWithTheClientEG')}
+                >
+                  <UnitInput
+                    {...describedBy(id('fee'), errors.fee)}
+                    inputMode="decimal"
+                    unit={currency}
+                    value={draft.fee}
+                    placeholder="0.00"
+                    onChange={(e) => set({ fee: e.target.value })}
+                  />
+                </FormField>
+              )}
+              <FormField
+                id={id('qr')}
+                label={translate('qrBill')}
+                tip={translate('reminderQrBillTip')}
+              >
+                <div className="flex h-9 items-center gap-2.5">
+                  <Switch
+                    id={id('qr')}
+                    checked={draft.qr_bill}
+                    onCheckedChange={(qr_bill) => set({ qr_bill })}
+                  />
+                  <label htmlFor={id('qr')} className="text-body-sm text-muted-foreground">
+                    {translate('reminderAttachToLetter')}
+                  </label>
+                </div>
+              </FormField>
+            </div>
+          </DialogSection>
+          <DialogSection
+            title={translate('reminderLetterPreview')}
+            tip={translate('reminderLetterTip')}
+          >
+            <figure
+              aria-label={translate('reminderLetterPreview')}
+              className="grid gap-1.5 rounded-lg border border-border bg-muted/30 px-4 py-3.5"
+            >
+              <p className="text-body font-medium">{title}</p>
+              <p className="text-body-sm/6 text-pretty text-foreground/80">
+                <LetterText text={standardText(withDraft, at)} />
+              </p>
+            </figure>
+          </DialogSection>
           <DialogFooter className="items-center sm:justify-between">
             {index !== null && steps.length > 1 ? (
               <Button
@@ -503,7 +585,9 @@ function StepDialog({
               <Button type="button" variant="outline" onClick={onClose}>
                 {translate('cancel')}
               </Button>
-              <Button type="submit">{translate('apply')}</Button>
+              <Button type="submit">
+                {index === null ? translate('reminderAdd') : translate('saveChanges')}
+              </Button>
             </div>
           </DialogFooter>
         </form>
