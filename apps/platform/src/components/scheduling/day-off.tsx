@@ -16,7 +16,7 @@ export type DaysOff = ReadonlyMap<string, string>
 
 /** The workspace's days off, date → name; empty until they load (the API still refuses one without the flag). */
 export function useDaysOff(): DaysOff {
-  return new Map((useHolidays().data ?? []).map((day) => [day.date, day.name]))
+  return new Map((useHolidays().data?.days ?? []).map((day) => [day.date, day.name]))
 }
 
 /** "Day off: no bookings (Christmas Day)", for a tooltip or an accessible name. */

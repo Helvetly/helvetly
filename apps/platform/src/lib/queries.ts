@@ -8,6 +8,8 @@ import { setWorkspaceTimezone } from '@/lib/timezone'
 
 export const queryKeys = {
   authConfig: ['auth-config'],
+  contractSignature: ['contract-signature'],
+  schedulingHolidays: ['scheduling', 'holidays'],
   session: ['session'],
   passkeys: ['passkeys'],
   dashboard: ['dashboard'],

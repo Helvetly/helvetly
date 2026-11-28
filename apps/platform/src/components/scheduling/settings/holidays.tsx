@@ -18,6 +18,7 @@ import {
   useHolidays,
   useSaveHolidays,
   type Holiday,
+  type HolidaySettings,
 } from '@/lib/scheduling-settings'
 
 const DATE = /^\d{4}-\d{2}-\d{2}$/
@@ -62,7 +63,7 @@ export function HolidaysSection({ canEdit }: { canEdit: boolean }) {
       </SettingsSection>
     )
   if (!holidays.data) return null
-  // Keyed by the saved list: a save starts the form again from it.
+  // A save starts the form again from the returned settings.
   return (
     <HolidaysForm
       key={JSON.stringify(holidays.data)}
@@ -80,7 +81,7 @@ function HolidaysForm({
   suggested,
   onSuggested,
 }: {
-  saved: Holiday[]
+  saved: HolidaySettings
   canEdit: boolean
   suggested: ReadonlySet<string>
   onSuggested: (dates: ReadonlySet<string>) => void
@@ -88,20 +89,24 @@ function HolidaysForm({
   const save = useSaveHolidays()
   const [nextYear] = useState(() => new Date().getFullYear() + 1)
   const [now] = useState(today)
-  const [canton, setCanton] = useState('')
   const [adding, setAdding] = useState(false)
   const [date, setDate] = useState('')
   const [name, setName] = useState('')
   const [problem, setProblem] = useState('')
   const [suggesting, setSuggesting] = useState(false)
   const form = useSectionForm({
-    initial: { days: saved },
-    sections: [{ id: 'holidays', fields: ['days'] }],
-    save: ({ days }) => save.mutateAsync(days),
+    initial: { days: saved.days, canton: saved.canton },
+    sections: [{ id: 'holidays', fields: ['days', 'canton'] }],
+    save: ({ days, canton }, _section, before) =>
+      save.mutateAsync({
+        days: days === before.days ? undefined : days,
+        canton: canton === before.canton ? undefined : (canton ?? undefined),
+      }),
     fieldErrors: apiFieldErrors,
     savedMessage: () => translate('schedulingSettingsHolidaysSaved'),
   })
   const days = form.values.days
+  const canton = form.values.canton ?? saved.default_canton
   const close = () => {
     setAdding(false)
     setDate('')
@@ -155,13 +160,14 @@ function HolidaysForm({
             <div className="flex flex-col gap-2 border-b px-3 py-2.5 sm:flex-row sm:items-center sm:justify-between">
               <div className="w-full sm:w-60">
                 <Combobox
-                  value={canton}
+                  value={canton || 'federal'}
                   label={translate('schedulingSettingsPublicHolidays')}
                   placeholder={translate('schedulingSettingsFederalOnly')}
-                  onChange={setCanton}
-                  onClear={() => setCanton('')}
-                  clearLabel={translate('schedulingSettingsFederalOnly')}
-                  options={CANTONS.map((code) => ({ value: code, label: code }))}
+                  onChange={(value) => form.set('canton', value === 'federal' ? '' : value)}
+                  options={[
+                    { value: 'federal', label: translate('schedulingSettingsFederalOnly') },
+                    ...CANTONS.map((code) => ({ value: code, label: code })),
+                  ]}
                 />
               </div>
               <Button

@@ -276,10 +276,17 @@ export const Documents: Story = {
     await expect(section.getByText(/Only you see it here/)).toBeVisible()
     await expect(await section.findByRole('button', { name: 'Upload image' })).toBeEnabled()
     const place = section.getByRole('textbox', { name: /^Place/ })
+    await expect(place).toHaveValue('Zürich')
+    await expect(place).toHaveAttribute('autocomplete', 'address-level2')
+    await expect(place).toHaveAttribute('data-1p-ignore')
+    await expect(place).toHaveAttribute('data-lpignore', 'true')
     await userEvent.clear(place)
     await userEvent.type(place, 'Winterthur')
     await userEvent.tab()
     await waitFor(() => expect(place).toHaveValue('Winterthur'))
+    await userEvent.clear(place)
+    await userEvent.tab()
+    await waitFor(() => expect(place).toHaveValue('Zürich'))
   },
 }
 

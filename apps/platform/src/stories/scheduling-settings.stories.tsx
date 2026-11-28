@@ -198,6 +198,7 @@ export const CalendarConnectedToast: Story = {
 
 /** The holiday suggestion adds the canton's days to the list. */
 export const HolidaySuggestion: Story = {
+  beforeEach: () => resetSchedulingSettings({ defaultCanton: 'ZH' }),
   parameters: page('owner'),
   render: () => (
     <Shell>
@@ -205,9 +206,29 @@ export const HolidaySuggestion: Story = {
     </Shell>
   ),
   play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement)
-    await userEvent.click(await canvas.findByRole('button', { name: /^Suggest \d{4} holidays/ }))
-    await expect(await canvas.findByText('Swiss National Day')).toBeVisible()
+    const holidays = await holidaysOf(canvasElement)
+    await expect(holidays.getByRole('button', { name: 'Public holidays ZH' })).toBeVisible()
+    await userEvent.click(holidays.getByRole('button', { name: /^Suggest \d{4} holidays/ }))
+    await expect(await holidays.findByText('Swiss National Day')).toBeVisible()
+    await expect(schedulingCalls()).toContainEqual(expect.stringMatching(/&canton=ZH$/))
+  },
+}
+
+export const HolidayRegionOverride: Story = {
+  beforeEach: () => resetSchedulingSettings({ defaultCanton: 'ZH' }),
+  render: HolidaySuggestion.render,
+  play: async ({ canvasElement }) => {
+    const holidays = await holidaysOf(canvasElement)
+    await userEvent.click(holidays.getByRole('button', { name: 'Public holidays ZH' }))
+    await userEvent.click(
+      await body(canvasElement).findByRole('option', { name: 'Federal holidays only' }),
+    )
+    await userEvent.click(holidays.getByRole('button', { name: 'Save' }))
+    await waitFor(() => expect(schedulingCalls()).toContain('PUT /scheduling/holidays'))
+    await waitFor(() => expect(holidays.queryByRole('button', { name: 'Save' })).toBeNull())
+    await expect(
+      (await holidaysOf(canvasElement)).getByRole('button', { name: /Public holidays Federal/ }),
+    ).toBeVisible()
   },
 }
 

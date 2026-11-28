@@ -1807,6 +1807,8 @@ export function useSaveInvoiceSettings() {
       queryClient.setQueryData(invoiceKeys.settings, settings)
       // Drafts show the current IBAN; previews and PDFs of drafts use the current seller.
       void queryClient.invalidateQueries({ queryKey: ['invoices', 'preview'] })
+      void queryClient.invalidateQueries({ queryKey: queryKeys.schedulingHolidays })
+      void queryClient.invalidateQueries({ queryKey: queryKeys.contractSignature, exact: true })
     },
   })
 }

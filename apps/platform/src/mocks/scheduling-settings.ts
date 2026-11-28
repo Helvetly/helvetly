@@ -82,6 +82,8 @@ export const sampleHours: HostHours = {
 
 let settings: SchedulingSettings
 let holidays: Holiday[]
+let holidayCanton: string | null
+let defaultCanton: string
 let eventTypes: EventType[]
 let hours: HostHours
 let connections: Connections
@@ -92,6 +94,7 @@ export function resetSchedulingSettings(
   over: {
     settings?: Partial<SchedulingSettings>
     holidays?: Holiday[]
+    defaultCanton?: string
     eventTypes?: EventType[]
     hours?: Partial<HostHours>
     providers?: Provider[]
@@ -101,6 +104,8 @@ export function resetSchedulingSettings(
 ) {
   settings = { ...DEFAULT_SETTINGS, ...over.settings }
   holidays = over.holidays ?? []
+  holidayCanton = null
+  defaultCanton = over.defaultCanton ?? ''
   eventTypes = over.eventTypes ?? []
   hours = { ...sampleHours, ...over.hours }
   connections = {
@@ -146,17 +151,28 @@ export const schedulingSettingsHandlers = [
   }),
   http.get('/api/v1/scheduling/holidays', ({ request }) => {
     const url = new URL(request.url)
-    if (url.searchParams.has('suggest'))
+    if (url.searchParams.has('suggest')) {
+      note(request)
       return HttpResponse.json({
         data: { days: suggestions(Number(url.searchParams.get('year'))) },
       })
-    return HttpResponse.json({ data: { days: holidays } })
+    }
+    return HttpResponse.json({
+      data: { days: holidays, canton: holidayCanton, default_canton: defaultCanton },
+    })
   }),
-  http.put<never, { days: Holiday[] }>('/api/v1/scheduling/holidays', async ({ request }) => {
-    note(request)
-    holidays = (await request.json()).days.toSorted((a, b) => a.date.localeCompare(b.date))
-    return HttpResponse.json({ data: { days: holidays } })
-  }),
+  http.put<never, { days?: Holiday[]; canton?: string }>(
+    '/api/v1/scheduling/holidays',
+    async ({ request }) => {
+      note(request)
+      const { days, canton } = await request.json()
+      if (days) holidays = days.toSorted((a, b) => a.date.localeCompare(b.date))
+      if (canton !== undefined) holidayCanton = canton
+      return HttpResponse.json({
+        data: { days: holidays, canton: holidayCanton, default_canton: defaultCanton },
+      })
+    },
+  ),
   http.get('/api/v1/scheduling/event-types', () => HttpResponse.json({ data: eventTypes })),
   http.post<never, EventTypeInput>('/api/v1/scheduling/event-types', async ({ request }) => {
     note(request)
