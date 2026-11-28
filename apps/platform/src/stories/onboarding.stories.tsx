@@ -577,8 +577,8 @@ export const LogoCropCancel: Story = {
 }
 
 /**
- * The document logo starts as the whole picture: saved untouched, the same bytes the person picked, when the picture
- * already has the shape of the field on the PDF (45 × 18 mm, 2.5 : 1), here 1000 × 400.
+ * A picture already of the PDF logo box's shape (80 × 16.4 mm), here 800 × 164, fills the frame whole: saved
+ * untouched, the same bytes the person picked.
  */
 export const DocumentLogoWholePicture: Story = {
   parameters: {
@@ -607,7 +607,7 @@ export const DocumentLogoWholePicture: Story = {
       .getByTestId('logo-drop')
       .parentElement?.querySelector<HTMLInputElement>('input[type=file]')
     if (!field) throw new Error('no file input')
-    const picked = await logoFile('image/png', 1000, 400)
+    const picked = await logoFile('image/png', 800, 164)
     await userEvent.upload(field, picked)
     const dialog = within(await within(document.body).findByRole('dialog', { name: 'Adjust logo' }))
     await waitFor(() => expect(dialog.getByRole('button', { name: 'Use this logo' })).toBeEnabled())

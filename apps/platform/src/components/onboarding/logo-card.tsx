@@ -80,7 +80,7 @@ export function LogoCard({ url }: { url: string | null }) {
               fill
               unoptimized
               sizes="176px"
-              className="object-contain object-left p-1.5"
+              className="object-contain object-left"
             />
           ) : (
             <ImagePlus className="size-7 stroke-[1.5]" />
