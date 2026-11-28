@@ -109,24 +109,39 @@ export function traceCountry(trace: string): string {
   return loc === 'XX' || loc === 'T1' ? '' : loc
 }
 
-/**
- * The visitor's currency: CHF in the static export, then by time zone once the page runs, then by the country
- * Cloudflare saw, from its same-origin /cdn-cgi/trace (the site is served by Cloudflare; elsewhere it is missing
- * and the time zone stays).
- */
+const SESSION_CURRENCY = 'helvetly.pricing.currency'
+
+function storedCurrency(): Currency | null {
+  try {
+    const value = sessionStorage.getItem(SESSION_CURRENCY)
+    return value === 'chf' || value === 'eur' || value === 'usd' ? value : null
+  } catch {
+    return null
+  }
+}
+
+const browserCurrency = () =>
+  storedCurrency() ?? currencyOf('', Intl.DateTimeFormat().resolvedOptions().timeZone)
+const noChanges = () => () => {}
+
+/** The static export shows CHF. Keep a confirmed currency for this tab; until then use its time zone. */
 export function useCurrency(): Currency {
-  const zone = useSyncExternalStore(noChanges, browserZone, () => '')
-  const [country, setCountry] = useState('')
+  const initial = useSyncExternalStore<Currency>(noChanges, browserCurrency, () => 'chf')
+  const [confirmed, setConfirmed] = useState<Currency>()
   useEffect(() => {
+    if (storedCurrency()) return
     const ask = new AbortController()
     fetch('/cdn-cgi/trace', { signal: ask.signal })
       .then((res) => (res.ok ? res.text() : ''))
-      .then((trace) => setCountry(traceCountry(trace)))
-      .catch(() => {}) // no trace (local, blocked): the time zone stays
+      .then((trace) => {
+        const country = traceCountry(trace)
+        if (!country) return
+        const currency = currencyOf(country, '')
+        setConfirmed(currency)
+        sessionStorage.setItem(SESSION_CURRENCY, currency)
+      })
+      .catch(() => {}) // No trace: keep the time zone. Storage refused: keep the currency for this page.
     return () => ask.abort()
   }, [])
-  return zone || country ? currencyOf(country, zone) : 'chf'
+  return confirmed ?? initial
 }
-
-const browserZone = () => Intl.DateTimeFormat().resolvedOptions().timeZone
-const noChanges = () => () => {}
