@@ -46,15 +46,19 @@ for (const app of [
     }) => {
       const title = app.area === 'platform' ? language.platform : language.portal
       await page.goto(`${app.origin}/login?next=%2Finvoices#details`)
-      const localized = new URL(page.url())
-      localized.searchParams.set('lang', language.code)
       await page.getByRole('button', { name: 'Change language' }).click()
       await page
         .getByRole('dialog')
         .getByRole('button', { name: language.name, exact: true })
         .click()
 
-      await expect(page).toHaveURL(localized.href)
+      await expect(page).toHaveURL(
+        (url) =>
+          url.origin === app.origin &&
+          /^\/login\/?$/.test(url.pathname) &&
+          url.search === `?next=%2Finvoices&lang=${language.code}` &&
+          url.hash === '#details',
+      )
       await expect(page.getByRole('heading', { name: title, exact: true })).toBeVisible()
       await expect(page.locator('html')).toHaveAttribute('lang', language.code)
       await expect(page.getByRole('button', { name: language.change })).toBeVisible()
