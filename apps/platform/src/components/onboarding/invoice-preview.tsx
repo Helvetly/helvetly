@@ -198,7 +198,7 @@ export function InvoicePreview({
           <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-0.5">
             {payment.map(([label, value]) => (
               <Fragment key={label}>
-                <dt className="text-neutral-600">{label}</dt>
+                <dt className="opacity-75">{label}</dt>
                 <dd className="wrap-anywhere">{value}</dd>
               </Fragment>
             ))}
