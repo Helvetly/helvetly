@@ -1,28 +1,47 @@
 'use client'
 import { Button } from '@helvetly/ui/components/button'
 import { Loader } from '@helvetly/ui/components/loader'
+import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { ArrowLeft } from 'lucide-react'
 import Link from 'next/link'
+import { useRouter } from 'next/navigation'
 
-import { PlanScreen } from '@/components/shell/plan-gate'
-import { errorMessage } from '@/lib/api'
+import { PlanScreen, useCheckoutCanceled } from '@/components/shell/plan-gate'
+import { api, errorMessage, type Session } from '@/lib/api'
 import {
   isPaid,
   people,
+  PLAN_PICKER_PATH,
   trialDaysLeft,
   useBilling,
   usePublicOffer,
   type Billing,
 } from '@/lib/billing'
 import { translate } from '@/lib/i18n'
+import { queryKeys, useSession } from '@/lib/queries'
 
 import { PlanCards } from './plan-cards'
+import { toastError } from './upgrade-prompt'
 
 /**
- * The plan picker, a full-screen page reached from Plan & billing's "Change plan"; Checkout and a
- * change in place return to Plan & billing.
+ * The full-screen plan picker for the first plan choice and changes from Plan & billing.
  */
 export function ChangePlan() {
+  const router = useRouter()
+  const queryClient = useQueryClient()
+  const firstChoice = useSession().data?.plan_choice_required === true
+  const chooseFree = useMutation({
+    mutationFn: api.chooseFreePlan,
+    onSuccess: () => {
+      queryClient.setQueryData<Session>(
+        queryKeys.session,
+        (session) => session && { ...session, plan_choice_required: false },
+      )
+      router.replace('/')
+    },
+    onError: toastError,
+  })
+  useCheckoutCanceled(PLAN_PICKER_PATH)
   const billing = useBilling()
   const offer = usePublicOffer()
   const data = billing.data
@@ -30,12 +49,14 @@ export function ChangePlan() {
   return (
     <PlanScreen
       action={
-        <Button asChild variant="ghost" size="sm" className="gap-1.5 text-muted-foreground">
-          <Link href="/settings/billing">
-            <ArrowLeft className="size-3.5" aria-hidden />
-            {translate('backToBilling')}
-          </Link>
-        </Button>
+        !firstChoice && (
+          <Button asChild variant="ghost" size="sm" className="gap-1.5 text-muted-foreground">
+            <Link href="/settings/billing">
+              <ArrowLeft className="size-3.5" aria-hidden />
+              {translate('backToBilling')}
+            </Link>
+          </Button>
+        )
       }
     >
       <div className="grid max-w-2xl justify-items-center gap-4 text-center">
@@ -49,7 +70,7 @@ export function ChangePlan() {
             : ''}
           {translate('addPeopleOrMoveUpWhenYouGrowThe')}
         </p>
-        {data && <CurrentPlanPill billing={data} />}
+        {!firstChoice && data && <CurrentPlanPill billing={data} />}
       </div>
       <div className="mt-12 w-full max-w-[1080px]">
         {error ? (
@@ -60,7 +81,18 @@ export function ChangePlan() {
         ) : !data || !offer.data ? (
           <Loader label={translate('loadingPlans')} className="min-h-96" />
         ) : (
-          <PlanCards billing={data} offer={offer.data} />
+          <PlanCards
+            billing={data}
+            offer={offer.data}
+            freeChoice={
+              firstChoice
+                ? {
+                    onChoose: data.can_manage ? () => chooseFree.mutate() : undefined,
+                    pending: chooseFree.isPending,
+                  }
+                : undefined
+            }
+          />
         )}
       </div>
     </PlanScreen>

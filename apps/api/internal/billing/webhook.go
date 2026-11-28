@@ -294,6 +294,11 @@ func (s *Service) save(ctx context.Context, q store.Q, workspaceID string, befor
 	if err := q.ApplySubscription(ctx, workspaceID, sub.Customer, after, s.now()); err != nil {
 		return after, err
 	}
+	if paid(after.Plan) && (after.Status == "active" || after.Status == "trialing") {
+		if err := q.RecordPlanChoice(ctx, workspaceID, s.now()); err != nil {
+			return after, err
+		}
+	}
 	if id := sub.Metadata["checkout_id"]; id != "" {
 		if err := q.SettleBillingCheckout(ctx, id, sub.ID, s.now()); err != nil {
 			return after, err

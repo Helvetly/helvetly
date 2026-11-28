@@ -7,6 +7,7 @@ import { toast } from 'sonner'
 
 import { billingFixture } from '@/components/billing/billing-fixture'
 import type { Billing } from '@/lib/billing'
+import { storySession } from '@/stories/screen-fixtures'
 
 import { Activating, isActivating } from './activating'
 
@@ -25,6 +26,7 @@ let reads: Billing[] = []
 let syncs = 0
 let syncFails = false
 const server = setupServer(
+  http.get('/api/v1/session', () => HttpResponse.json(storySession)),
   // The billing reads answer in turn, the last one for good; Stripe's read agrees with the next one.
   http.get('/api/v1/billing', () =>
     HttpResponse.json({ data: reads.length > 1 ? reads.shift() : reads[0] }),
@@ -39,6 +41,7 @@ const server = setupServer(
 beforeAll(() => server.listen({ onUnhandledFrame: 'error' }))
 afterAll(() => server.close())
 afterEach(() => {
+  server.resetHandlers()
   vi.useRealTimers()
   replace.mockClear()
   vi.mocked(toast.error).mockClear()
@@ -47,12 +50,12 @@ afterEach(() => {
   syncFails = false
 })
 
-function renderPage() {
+function renderPage(slowAfter?: number) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   render(
     <QueryClientProvider client={client}>
       <TooltipProvider>
-        <Activating />
+        <Activating slowAfter={slowAfter} />
       </TooltipProvider>
     </QueryClientProvider>,
   )
@@ -86,6 +89,20 @@ test.each([
   reads = [billing]
   renderPage()
   await waitFor(() => expect(replace).toHaveBeenCalledWith('/'))
+})
+
+test('after first checkout, the slow notice offers a retry without a billing link', async () => {
+  server.use(
+    http.get('/api/v1/session', () =>
+      HttpResponse.json({ ...storySession, plan_choice_required: true }),
+    ),
+  )
+  reads = [locked]
+  renderPage(0)
+  await screen.findByRole('button', { name: 'Check again' })
+  await waitFor(() =>
+    expect(screen.queryByRole('link', { name: /go to billing/i })).not.toBeInTheDocument(),
+  )
 })
 
 test('after a minute without the plan, a calm notice replaces the spinner and can check again', async () => {
