@@ -149,7 +149,7 @@
   "planHintScheduling": "Eenmalige en terugkerende sessies met klanten, vrije dagen en herinneringen per e-mail. Telt geplande sessies per maand.",
   "planRowBookingLinks": "Boekingslinks",
   "planHintBookingLinks": "Een link waarmee nieuwe klanten zelf een vrij moment boeken; bestaande klanten boeken in het klantenportaal (Business).",
-  "planRowCalendarSync": "Agendasync met Google en Microsoft",
+  "planRowCalendarSync": "Agendasync & iCal-feed",
   "planHintCalendarSync": "Tweerichtingssync met Google Agenda en Outlook, plus een privé iCal-feed.",
   "planRowExpenses": "Kosten en bonnetjes",
   "planHintExpenses": "Kosten met bonnetjes, categorieën en boeking. Telt toegevoegde kosten per maand.",

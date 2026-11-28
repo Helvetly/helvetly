@@ -149,7 +149,7 @@
   "planHintScheduling": "Jednorázové i opakované schůzky s klienty, volné dny a připomínky e-mailem. Počítají se naplánované schůzky za měsíc.",
   "planRowBookingLinks": "Rezervační odkazy",
   "planHintBookingLinks": "Odkaz, přes který si noví klienti sami rezervují volný termín; stávající klienti rezervují v klientském portálu (Business).",
-  "planRowCalendarSync": "Synchronizace s Google a Microsoft",
+  "planRowCalendarSync": "Synchronizace kalendáře & kanál iCal",
   "planHintCalendarSync": "Obousměrná synchronizace s Kalendářem Google a Outlookem a soukromý kanál iCal.",
   "planRowExpenses": "Výdaje a účtenky",
   "planHintExpenses": "Výdaje s účtenkami, kategoriemi a zaúčtováním. Počítají se výdaje přidané za měsíc.",

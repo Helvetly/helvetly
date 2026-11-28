@@ -56,6 +56,7 @@ type Calendar struct {
 	Method Method
 	ProdID string    // empty = DefaultProdID
 	Name   string    // X-WR-CALNAME, for feeds
+	Note   string    // X-WR-CALDESC, for feeds
 	Stamp  time.Time // every event's DTSTAMP
 	Events []Event
 }
@@ -72,6 +73,9 @@ func (c Calendar) Bytes() []byte {
 	}
 	if c.Name != "" {
 		w.line("X-WR-CALNAME:" + text(c.Name))
+	}
+	if c.Note != "" {
+		w.line("X-WR-CALDESC:" + text(c.Note))
 	}
 	for _, z := range c.zones() {
 		writeZone(w, z.loc, z.from, z.to)

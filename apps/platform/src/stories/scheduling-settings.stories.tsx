@@ -390,7 +390,7 @@ export const ConnectOffersConfiguredProviders: Story = {
   },
 }
 
-/** On Free, sessions and the iCal feed work, but Google and Microsoft calendars come with a paid plan. */
+/** On Free, sessions work; Google and Microsoft calendars and the iCal feed come with a paid plan, under one callout. */
 export const CalendarSyncNotOnFree: Story = {
   parameters: {
     msw: {
@@ -409,8 +409,11 @@ export const CalendarSyncNotOnFree: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement)
     await expect(
-      await canvas.findByText(/Google and Microsoft calendar sync comes with the Basic plan/),
+      await canvas.findByText(/Calendar sync and your iCal feed come with the/),
     ).toBeVisible()
+    await expect(canvas.getByText('Basic', { selector: 'strong' })).toBeVisible()
+    await expect(canvas.getAllByText(/come with the/)).toHaveLength(1)
+    await expect(await canvas.findByRole('button', { name: 'Create feed' })).toBeDisabled()
     await expect(canvas.getByRole('link', { name: 'Compare plans' })).toHaveAttribute(
       'href',
       '/settings/billing/plans/',

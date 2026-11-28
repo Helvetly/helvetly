@@ -149,7 +149,7 @@
   "planHintScheduling": "One-off and recurring sessions with clients, days off and email reminders. Counts sessions scheduled a month.",
   "planRowBookingLinks": "Booking links",
   "planHintBookingLinks": "A link where new clients book a free slot themselves; existing clients book in the client portal (Business).",
-  "planRowCalendarSync": "Google and Microsoft calendar sync",
+  "planRowCalendarSync": "Calendar sync & iCal feed",
   "planHintCalendarSync": "Two-way sync with Google Calendar and Outlook, plus a private iCal feed.",
   "planRowExpenses": "Expenses and receipts",
   "planHintExpenses": "Expenses with receipts, categories and booking. Counts expenses added a month.",

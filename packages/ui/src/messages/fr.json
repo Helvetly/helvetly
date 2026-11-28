@@ -149,7 +149,7 @@
   "planHintScheduling": "Séances ponctuelles et récurrentes avec les clients, jours de congé et rappels par e-mail. Compte les séances planifiées par mois.",
   "planRowBookingLinks": "Liens de réservation",
   "planHintBookingLinks": "Un lien où les nouveaux clients réservent eux-mêmes un créneau libre ; les clients existants réservent dans le portail client (Business).",
-  "planRowCalendarSync": "Synchronisation Google et Microsoft",
+  "planRowCalendarSync": "Synchro d’agenda & flux iCal",
   "planHintCalendarSync": "Synchronisation bidirectionnelle avec Google Agenda et Outlook, plus un flux iCal privé.",
   "planRowExpenses": "Dépenses et justificatifs",
   "planHintExpenses": "Dépenses avec justificatifs, catégories et comptabilisation. Compte les dépenses ajoutées par mois.",

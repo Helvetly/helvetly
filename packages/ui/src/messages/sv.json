@@ -149,7 +149,7 @@
   "planHintScheduling": "Enstaka och återkommande möten med kunder, lediga dagar och påminnelser via e-post. Räknar schemalagda möten per månad.",
   "planRowBookingLinks": "Bokningslänkar",
   "planHintBookingLinks": "En länk där nya kunder själva bokar en ledig tid; befintliga kunder bokar i kundportalen (Business).",
-  "planRowCalendarSync": "Kalendersynk med Google och Microsoft",
+  "planRowCalendarSync": "Kalendersynk & iCal-flöde",
   "planHintCalendarSync": "Tvåvägssynk med Google Kalender och Outlook, plus ett privat iCal-flöde.",
   "planRowExpenses": "Utgifter och kvitton",
   "planHintExpenses": "Utgifter med kvitton, kategorier och bokföring. Räknar tillagda utgifter per månad.",

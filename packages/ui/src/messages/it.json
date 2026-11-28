@@ -149,7 +149,7 @@
   "planHintScheduling": "Sedute singole e ricorrenti con i clienti, giorni liberi e promemoria via email. Conta le sedute pianificate al mese.",
   "planRowBookingLinks": "Link di prenotazione",
   "planHintBookingLinks": "Un link con cui i nuovi clienti prenotano da soli uno slot libero; i clienti esistenti prenotano nel portale clienti (Business).",
-  "planRowCalendarSync": "Sincronizzazione con Google e Microsoft",
+  "planRowCalendarSync": "Sincronizzazione calendario & feed iCal",
   "planHintCalendarSync": "Sincronizzazione bidirezionale con Google Calendar e Outlook, più un feed iCal privato.",
   "planRowExpenses": "Spese e ricevute",
   "planHintExpenses": "Spese con ricevute, categorie e contabilizzazione. Conta le spese aggiunte al mese.",

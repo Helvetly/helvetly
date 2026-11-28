@@ -24,6 +24,7 @@ import { useEffect, useState, type ReactNode } from 'react'
 import { toast } from 'sonner'
 
 import { toastError } from '@/components/billing/upgrade-prompt'
+import { Bold } from '@/components/i18n/bold'
 import { SettingsEmpty, SettingsRow, SettingsSection } from '@/components/settings/layout'
 import { ApiError, errorMessage } from '@/lib/api'
 import { useLockedFeature } from '@/lib/billing'
@@ -84,6 +85,8 @@ export function useCalendarCallbackToast() {
 export function Calendars({ userId }: { userId: string }) {
   useCalendarCallbackToast()
   const calendars = useCalendars()
+  // Free schedules sessions without Google or Microsoft calendars or the iCal feed (the API refuses both).
+  const locked = useLockedFeature('calendar_sync')
   // Scheduling off for the plan, the role or the instance: the page has no such section.
   if (calendars.error instanceof ApiError && [402, 403, 404].includes(calendars.error.status))
     return null
@@ -95,15 +98,33 @@ export function Calendars({ userId }: { userId: string }) {
         title={translate('schedulingSettingsCalendars')}
         description={translate('schedulingSettingsCalendarsDescription')}
       >
+        {locked?.plan && (
+          <Callout
+            className="mb-4 max-w-[var(--settings-form,44rem)]"
+            icon={Lock}
+            actions={
+              <Button asChild size="sm" variant="outline">
+                <Link href="/settings/billing/plans">{translate('seePlans')}</Link>
+              </Button>
+            }
+          >
+            <Bold text={translate('calendarSyncComesWithThePlan', { name: locked.plan.name })} />{' '}
+            {translate('calendarSyncSessionsOnEveryPlan')}
+          </Callout>
+        )}
         {calendars.error ? (
           <p className="text-body text-muted-foreground">{errorMessage(calendars.error)}</p>
         ) : !calendars.data ? (
           <Loader className="min-h-24" />
         ) : (
-          <Providers providers={calendars.data.providers} connections={calendars.data.data} />
+          <Providers
+            providers={calendars.data.providers}
+            connections={calendars.data.data}
+            locked={!!locked}
+          />
         )}
       </SettingsSection>
-      <CalendarFeed />
+      <CalendarFeed locked={!!locked} />
       <WeeklyHours userId={userId} />
     </>
   )
@@ -114,12 +135,12 @@ const connectHref = (provider: Provider) => `/api/v1/scheduling/calendars/${prov
 function Providers({
   providers,
   connections,
+  locked,
 }: {
   providers: Provider[]
   connections: Connection[]
+  locked: boolean
 }) {
-  // Free schedules sessions without Google or Microsoft calendars (the API refuses the connection).
-  const locked = useLockedFeature('calendar_sync')
   if (providers.length === 0 && connections.length === 0)
     return (
       <SettingsEmpty icon={<CalendarSync />} title={translate('schedulingSettingsNoProviders')}>
@@ -131,18 +152,6 @@ function Providers({
   )
   return (
     <div className="grid max-w-[var(--settings-form,44rem)] gap-4">
-      {locked?.plan && open.length > 0 && (
-        <Callout
-          icon={Lock}
-          actions={
-            <Button asChild size="sm" variant="outline">
-              <Link href="/settings/billing/plans">{translate('seePlans')}</Link>
-            </Button>
-          }
-        >
-          {translate('calendarSyncComesWithThePlan', { name: locked.plan.name })}
-        </Callout>
-      )}
       {connections.map((connection) => (
         <ConnectionCard key={connection.id} connection={connection} />
       ))}

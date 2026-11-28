@@ -25,8 +25,11 @@ const copy = async (url: string) => {
   }
 }
 
-/** The person's private iCal address, for Apple Calendar and anything else that subscribes. */
-export function CalendarFeed() {
+/**
+ * The person's private iCal address, for Apple Calendar and anything else that subscribes. `locked`: the plan lacks
+ * it (the callout above says so); an existing feed can still be removed.
+ */
+export function CalendarFeed({ locked }: { locked: boolean }) {
   const feed = useFeed()
   const make = useMakeFeed()
   const remove = useRemoveFeed()
@@ -68,6 +71,7 @@ export function CalendarFeed() {
                   variant="outline"
                   size="icon"
                   aria-label={translate('schedulingSettingsCopyFeed')}
+                  disabled={locked}
                   onClick={() => void copy(current.url)}
                 >
                   <Copy />
@@ -101,7 +105,12 @@ export function CalendarFeed() {
               : translate('schedulingSettingsFeedNeverFetched')}
           </p>
           <div className="flex flex-wrap gap-2">
-            <Button size="sm" variant="outline" onClick={() => setConfirm('rotate')}>
+            <Button
+              size="sm"
+              variant="outline"
+              disabled={locked}
+              onClick={() => setConfirm('rotate')}
+            >
               <RefreshCw />
               {translate('schedulingSettingsFeedRotate')}
             </Button>
@@ -119,7 +128,7 @@ export function CalendarFeed() {
           <Button
             size="sm"
             variant="outline"
-            disabled={make.isPending}
+            disabled={locked || make.isPending}
             onClick={() => create(false)}
           >
             <Link2 />

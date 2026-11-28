@@ -149,7 +149,7 @@
   "planHintScheduling": "Einzel- und Serientermine mit Kunden, freie Tage und E-Mail-Erinnerungen. Gezählt werden geplante Termine pro Monat.",
   "planRowBookingLinks": "Buchungslinks",
   "planHintBookingLinks": "Ein Link, über den neue Kunden selbst einen freien Termin buchen; bestehende Kunden buchen im Kundenportal (Business).",
-  "planRowCalendarSync": "Kalender-Sync mit Google und Microsoft",
+  "planRowCalendarSync": "Kalender-Sync & iCal-Feed",
   "planHintCalendarSync": "Zwei-Wege-Sync mit Google Kalender und Outlook, dazu ein privater iCal-Feed.",
   "planRowExpenses": "Ausgaben und Belege",
   "planHintExpenses": "Ausgaben mit Belegen, Kategorien und Verbuchung. Gezählt werden erfasste Ausgaben pro Monat.",
