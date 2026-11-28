@@ -275,7 +275,7 @@ test('required gate rejects drafts, missing selection and every failed, cancelle
   assert.throws(() => verifyResults(needs, false), /Missing selection/)
 })
 
-test('metadata edits cannot cancel PR verification or publish any of its check names', () => {
+test('metadata edits keep full CI running and use the same required check', () => {
   const workflow = readFileSync(new URL('../.github/workflows/ci.yml', import.meta.url), 'utf8')
   assert.match(workflow, /types: \[[^\]]*\bedited\b/)
   const verify =
@@ -288,24 +288,34 @@ test('metadata edits cannot cancel PR verification or publish any of its check n
     ),
   )
 
+  const edit =
+    "github.event.action == 'edited' && github.event.changes.base == null && (github.event.changes.title != null || github.event.changes.body != null)"
+  assert.ok(workflow.includes(`(${edit}) && 'metadata' || 'full'`))
+
   const jobs = workflow
     .split('\njobs:\n')[1]
     .split(/^  (?=[a-z0-9-]+:$)/m)
     .slice(1)
-  const edit =
-    "github.event.action == 'edited' && github.event.changes.base == null && (github.event.changes.title != null || github.event.changes.body != null)"
+  const required = jobs.find((job) => job.startsWith('required:\n'))
+  assert.match(required, /^    name: CI required$/m)
+  assert.match(required, /^    if: \$\{\{ always\(\) \}\}$/m)
+  assert.match(
+    required,
+    /name: Mirror full CI result\n        if: needs\.changes\.result == 'skipped'/,
+  )
+  assert.match(
+    required,
+    /name: Require every selected check to succeed\n        if: needs\.changes\.result != 'skipped'/,
+  )
+
   for (const job of jobs) {
     const id = job.slice(0, job.indexOf(':'))
-    const name = job.match(/^    name: (.+)$/m)[1]
-    const suffixCondition =
-      id === 'changes' || id === 'required' ? edit : "needs.changes.result == 'skipped'"
-    assert.ok(name.endsWith(`\${{ ${suffixCondition} && ' (metadata only)' || '' }}`), id)
+    if (['go', 'vitest', 'visual', 'e2e'].includes(id)) {
+      assert.match(job, /^    name: .+ \(\$\{\{ matrix\.shard \}\}\)$/m)
+    }
     if (id === 'changes') {
       assert.ok(job.includes(`if: \${{ ${verify} }}`))
-    } else if (id === 'required') {
-      assert.ok(name.startsWith('CI required${{'))
-      assert.ok(job.includes(`if: \${{ always() && (${verify}) }}`))
-    } else {
+    } else if (id !== 'required') {
       assert.match(job, /^    needs: (?:changes$|\[changes[,\]])/m, id)
       assert.doesNotMatch(
         job.match(/^    if: .+$/m)?.[0] ?? '',
@@ -314,7 +324,6 @@ test('metadata edits cannot cancel PR verification or publish any of its check n
       )
     }
   }
-  assert.ok(jobs.some((job) => job.startsWith('required:\n')))
 })
 
 test('workflow keeps event transitions, shards, permissions and parallel browser jobs', () => {
