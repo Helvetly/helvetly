@@ -1005,7 +1005,7 @@
   "cmpGroupTeam": "Tým a zabezpečení",
   "cmpGroupData": "Data a integrace",
   "cmpYearByTeamSize": "Rok podle velikosti týmu",
-  "cmpPriceBlockNote": "Tabulka uvádí roční ceny Helvetly pro Švýcarsko v CHF včetně DPH a roční slevy {percent} %. U {name} platí měna, trh a fakturační období uvedené v ceníku. Ceny ověřeny dne {date}.",
+  "cmpPriceBlockNote": "Tabulka uvádí roční ceny Helvetly pro Švýcarsko v CHF včetně DPH a {percent}% roční slevy. U {name} platí měna, trh a fakturační období uvedené v ceníku. Ceny ověřeny dne {date}.",
   "cmpLegend": "✓ K dispozici. Pomlčka označuje potvrzenou nedostupnost. Nedoložená funkce zůstává neověřená. Podrobnosti k {name} a Helvetly najdete pod (?).",
   "cmpAbout": "Podrobnosti: {label}",
   "cmpUsMadeFor": "Živnostníci a malé týmy",
