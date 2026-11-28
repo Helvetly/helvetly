@@ -356,6 +356,7 @@ export function PortalShell({ children, logoUrl }: { children: ReactNode; logoUr
   const pathname = unscoped(usePathname() ?? '').replace(/\/$/, '') || '/'
   const queryClient = useQueryClient()
   const [languageOpen, setLanguageOpen] = useState(false)
+  const [switchingClient, setSwitchingClient] = useState(false)
   const accountButton = useRef<HTMLButtonElement>(null)
   const {
     data: session,
@@ -376,18 +377,21 @@ export function PortalShell({ children, logoUrl }: { children: ReactNode; logoUr
 
   if (isPortalClosed(scope.error)) return <PortalNotFound closed />
   if (!session && sessionError) return <PortalLoadError retry={() => void refetch()} />
-  if (isPending || scope.isPending || !session) return <Loader size="page" className="min-h-svh" />
+  if (switchingClient || isPending || scope.isPending || !session)
+    return <Loader size="page" className="min-h-svh" />
 
   const switchClient = async (id: string) => {
     if (id === loginKey({ id: session.client.id, participant_id: session.participant?.id })) return
+    setSwitchingClient(true)
     try {
       await switchPortalClient(id)
-      // Not clear(): on '/' nothing re-renders the shell, which would keep the old client. Resetting
-      // drops the old answers and refetches what is on screen.
-      void queryClient.resetQueries()
+      // The former client's page is unmounted while the shell refreshes the session.
+      await queryClient.resetQueries()
       router.replace(scoped('/'))
     } catch (error) {
       toast.error(errorMessage(error))
+    } finally {
+      setSwitchingClient(false)
     }
   }
   const signOut = async () => {

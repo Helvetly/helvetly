@@ -4,8 +4,9 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import { http, HttpResponse } from 'msw'
 import { setupServer } from 'msw/node'
 
-import { portalHandlers, portalSession } from '@/mocks/portal'
+import { portalEngagementHistory, portalHandlers, portalSession } from '@/mocks/portal'
 
+import { PortalEngagements } from './portal-engagements'
 import { PortalShell } from './portal-shell'
 
 const replace = vi.fn<(to: string) => void>()
@@ -22,13 +23,11 @@ afterEach(() => {
 })
 afterAll(() => server.close())
 
-const show = () =>
+const show = (page = <p>Page</p>) =>
   render(
     <QueryClientProvider client={new QueryClient()}>
       <TooltipProvider>
-        <PortalShell>
-          <p>Page</p>
-        </PortalShell>
+        <PortalShell>{page}</PortalShell>
       </TooltipProvider>
     </QueryClientProvider>,
   )
@@ -139,6 +138,39 @@ test('after switching client on the overview, the shell shows the new client', a
   await waitFor(() =>
     expect(screen.getByRole('button', { name: /^Account menu/ }).textContent).toContain('Other AG'),
   )
+})
+
+test('switching clients leaves an open engagement before refreshing the portal queries', async () => {
+  const other = { id: 'cli_2', name: 'Other AG', workspace_name: 'Muster GmbH' }
+  let switched = false
+  const historyRequests: string[] = []
+  server.use(
+    http.get('/api/v1/public/portal/session', () =>
+      HttpResponse.json({
+        ...portalSession,
+        client: switched ? other : portalSession.client,
+        clients: [portalSession.client, other],
+      }),
+    ),
+    http.post('/api/v1/public/portal/session/client', () => {
+      switched = true
+      return HttpResponse.json({ csrf_token: 'new' }, { status: 201 })
+    }),
+    http.get('/api/v1/public/portal/engagements/:id/entries', () => {
+      historyRequests.push(switched ? other.id : portalSession.client.id)
+      return HttpResponse.json({ data: portalEngagementHistory })
+    }),
+  )
+  show(<PortalEngagements />)
+  fireEvent.click((await screen.findAllByRole('button', { name: 'Details' }))[0]!)
+  await waitFor(() => expect(historyRequests).toEqual([portalSession.client.id]))
+  const menu = await openAccountMenu()
+  fireEvent.click(within(menu).getByRole('menuitemradio', { name: 'Other AG' }))
+  await waitFor(() =>
+    expect(screen.getByRole('button', { name: /^Account menu/ })).toHaveTextContent(other.name),
+  )
+  expect(replace).toHaveBeenCalledWith('/')
+  expect(historyRequests).toEqual([portalSession.client.id])
 })
 
 test('the header shows its shadow only while the page is scrolled', async () => {
