@@ -11,7 +11,6 @@ import {
   InputGroupText,
 } from '@helvetly/ui/components/input-group'
 import { MetaItem, MetaList } from '@helvetly/ui/components/meta-list'
-import { Segmented } from '@helvetly/ui/components/segmented'
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from '@helvetly/ui/components/sheet'
 import { SwitchRow } from '@helvetly/ui/components/switch-row'
 import { Textarea } from '@helvetly/ui/components/textarea'
@@ -30,7 +29,7 @@ import {
   Users,
   Video,
 } from 'lucide-react'
-import { useState, type ReactNode } from 'react'
+import { useId, useState, type ReactNode } from 'react'
 import { toast } from 'sonner'
 
 import { toastError } from '@/components/billing/upgrade-prompt'
@@ -268,7 +267,7 @@ export function eventTypeSummary(input: EventTypeInput): string {
   return parts.filter(Boolean).join(' · ')
 }
 
-/** The length as quick chips (15, 30, 45, 60 min) or Custom, which asks for minutes. */
+/** The length as quick chips (15, 30, 45, 60 min) or Custom, which asks for minutes; they wrap on a narrow screen. */
 function DurationChips({
   value,
   invalid,
@@ -280,28 +279,41 @@ function DurationChips({
 }) {
   const [custom, setCustom] = useState(() => !QUICK_DURATIONS.includes(value))
   const [typed, setTyped] = useState(Number.isFinite(value) ? String(value) : '')
+  const name = useId()
   return (
     <>
-      <Segmented
-        label={translate('schedulingSettingsDuration')}
-        fill
-        value={custom ? CUSTOM : String(value)}
-        options={[
+      <fieldset className="flex flex-wrap gap-2">
+        <legend className="sr-only">{translate('schedulingSettingsDuration')}</legend>
+        {[
           ...QUICK_DURATIONS.map((minutes) => ({
             value: String(minutes),
             label: translate('schedulingEventTypeQuickMinutes', { count: minutes }),
           })),
           { value: CUSTOM, label: translate('schedulingSettingsCustom') },
-        ]}
-        onChange={(next) => {
-          if (next === CUSTOM) {
-            setTyped(Number.isFinite(value) ? String(value) : '')
-            return setCustom(true)
-          }
-          setCustom(false)
-          onChange(Number(next))
-        }}
-      />
+        ].map((option) => (
+          <label
+            key={option.value}
+            className="relative inline-flex h-9 cursor-pointer items-center rounded-lg border border-border bg-card px-3.5 text-sm whitespace-nowrap text-muted-foreground transition-colors hover:border-foreground/20 hover:text-foreground has-checked:border-brand-solid/45 has-checked:bg-brand-surface/40 has-checked:font-medium has-checked:text-foreground has-focus-visible:ring-2 has-focus-visible:ring-ring/50"
+          >
+            <input
+              type="radio"
+              name={name}
+              value={option.value}
+              checked={(custom ? CUSTOM : String(value)) === option.value}
+              onChange={() => {
+                if (option.value === CUSTOM) {
+                  setTyped(Number.isFinite(value) ? String(value) : '')
+                  return setCustom(true)
+                }
+                setCustom(false)
+                onChange(Number(option.value))
+              }}
+              className="absolute inset-0 cursor-pointer appearance-none opacity-0"
+            />
+            {option.label}
+          </label>
+        ))}
+      </fieldset>
       {custom && (
         <InputGroup className="mt-2 max-w-48">
           <InputGroupInput
@@ -626,7 +638,7 @@ function EventTypeDrawer({ type, onClose }: { type: EventType | null; onClose: (
               />
             </FormSection>
           </div>
-          <div className="flex shrink-0 justify-end gap-2 border-t bg-background px-5 py-3 md:px-8 dark:bg-card">
+          <div className="flex shrink-0 justify-end gap-2 border-t px-5 py-3 md:px-8">
             <Button type="button" variant="outline" onClick={onClose} disabled={pending}>
               {translate('cancel')}
             </Button>
