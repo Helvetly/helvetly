@@ -292,7 +292,7 @@ test('right-clicking the page outside the rows offers the page’s actions', asy
   expect(within(menu).getByText('Invoices')).toBeInTheDocument()
   expect(menuItems()).toEqual([
     'Export CSV',
-    'Invoice settings',
+    'Document settings',
     'New invoice',
     'Import',
     'Select all',

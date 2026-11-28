@@ -84,6 +84,13 @@ func (q Q) WorkspaceBilling(ctx context.Context, workspaceID string) (Billing, e
 	return b, err
 }
 
+// RecordPlanChoice keeps the first selection time. Earlier workspaces already have access.
+func (q Q) RecordPlanChoice(ctx context.Context, workspaceID string, now time.Time) error {
+	_, err := q.db.Exec(ctx, `UPDATE workspaces SET plan_choice_required = false, plan_chosen_at = $2
+		WHERE id = $1 AND plan_choice_required`, workspaceID, now)
+	return err
+}
+
 // LockBilling serialises Checkout, plan changes and resource admissions until the transaction ends.
 func (q Q) LockBilling(ctx context.Context, workspaceID string) error {
 	return q.LockAddress(ctx, "workspace-billing:"+workspaceID)

@@ -75,6 +75,7 @@ func (s *Service) Register(mux *http.ServeMux) {
 	handle("GET /api/v1/billing/details", true, s.details)
 	handle("POST /api/v1/billing/promotion-code", true, s.promotionCode)
 	handle("POST /api/v1/billing/checkout", true, s.checkout)
+	handle("POST /api/v1/billing/choose-free", true, s.chooseFree)
 	handle("POST /api/v1/billing/ai-tokens", true, s.buyAITokens)
 	handle("POST /api/v1/billing/portal", true, s.portal)
 	handle("POST /api/v1/billing/sync", true, s.sync)
@@ -460,6 +461,17 @@ func (s *Service) promotionCode(w http.ResponseWriter, r *http.Request, sess sto
 
 // ---- checkout and plan changes ----
 
+func (s *Service) chooseFree(w http.ResponseWriter, r *http.Request, sess store.Session) error {
+	if !sess.Workspace.Onboarded {
+		return auth.Error(http.StatusConflict, "onboarding_required", "Finish setting up the workspace before choosing Free.", nil)
+	}
+	if err := s.db.RecordPlanChoice(r.Context(), sess.Workspace.ID, s.now()); err != nil {
+		return err
+	}
+	w.WriteHeader(http.StatusNoContent)
+	return nil
+}
+
 func (s *Service) checkout(w http.ResponseWriter, r *http.Request, sess store.Session) error {
 	var in struct {
 		Plan          string `json:"plan"`
@@ -551,7 +563,7 @@ func (s *Service) checkout(w http.ResponseWriter, r *http.Request, sess store.Se
 				s.log.WarnContext(ctx, "expiring open Checkout sessions failed", "workspace", ws, "error", err)
 			}
 		}
-		if next, err = s.checkoutSession(ctx, *checkout, co, trialDays, promoID, in.Language); err != nil {
+		if next, err = s.checkoutSession(ctx, *checkout, co, trialDays, promoID, in.Language, sess.Workspace.Onboarded && sess.Workspace.PlanChoiceRequired); err != nil {
 			return err
 		}
 	}
@@ -656,11 +668,15 @@ func managedPayments(form url.Values) {
 // checkoutSession opens the Checkout for co: every seat at the full price (Checkout shows the quantity and the total
 // before the customer agrees), and the checkout and its offer in the subscription's metadata, which the webhook
 // settles against co (settleCheckout).
-func (s *Service) checkoutSession(ctx context.Context, b store.Billing, co store.BillingCheckout, trialDays int, promoID, language string) (string, error) {
+func (s *Service) checkoutSession(ctx context.Context, b store.Billing, co store.BillingCheckout, trialDays int, promoID, language string, firstChoice bool) (string, error) {
 	// Paid, the person waits on a page of its own until the subscription unlocks the workspace (platform /activating);
 	// Checkout runs only without a live plan, so leaving it goes back to the plan picker to choose again.
 	activating := s.publicURL + "/activating"
-	canceled := s.publicURL + "/choose-plan?checkout=canceled"
+	cancelPath := "/choose-plan"
+	if firstChoice {
+		cancelPath = "/settings/billing/plans"
+	}
+	canceled := s.publicURL + cancelPath + "?checkout=canceled"
 	form := url.Values{
 		"mode": {"subscription"}, "customer": {b.CustomerID}, "client_reference_id": {co.WorkspaceID}, "currency": {co.Currency},
 		"line_items[0][price]": {co.PriceID}, "line_items[0][quantity]": {strconv.FormatInt(co.Seats, 10)},

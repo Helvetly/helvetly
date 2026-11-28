@@ -77,12 +77,7 @@ export function ChoosePlan() {
     if (open) router.replace('/')
   }, [open, router])
 
-  // Back from a Checkout left without paying: say so once, then tidy the URL.
-  useEffect(() => {
-    if (new URLSearchParams(window.location.search).get('checkout') !== 'canceled') return
-    toast(translate('checkoutCancelledNothingWasCharged'))
-    router.replace(CHOOSE_PLAN_PATH)
-  }, [router])
+  useCheckoutCanceled(CHOOSE_PLAN_PATH)
 
   if (!session) return null
   if (!data || !offer.data || open) {
@@ -177,6 +172,16 @@ function WayOut({ session }: { session: Session }) {
       )}
     </nav>
   )
+}
+
+/** Back from a Checkout left without paying: say so once, then tidy the URL. */
+export function useCheckoutCanceled(returnPath: string) {
+  const router = useRouter()
+  useEffect(() => {
+    if (new URLSearchParams(window.location.search).get('checkout') !== 'canceled') return
+    toast(translate('checkoutCancelledNothingWasCharged'))
+    router.replace(returnPath)
+  }, [returnPath, router])
 }
 
 /** The full-screen frame of the plan pickers: no sidebar, a slim bar on top, a marketing glow. */
