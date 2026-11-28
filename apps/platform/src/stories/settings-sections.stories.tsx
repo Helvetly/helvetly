@@ -51,10 +51,14 @@ const painted = (near: Element, className: string, property: 'color' | 'backgrou
 
 const meta = {
   title: 'Settings/Section save',
-  parameters: { layout: 'fullscreen', msw: { handlers: handlers(saving) } },
+  parameters: {
+    layout: 'fullscreen',
+    nextjs: { navigation: { pathname: '/settings/documents' } },
+    msw: { handlers: handlers(saving) },
+  },
   render: () => (
     <SidebarProvider>
-      <div className="min-w-0 flex-1">
+      <div className="@container min-w-0 flex-1">
         <DocumentSettingsPage />
       </div>
       <Toaster />
