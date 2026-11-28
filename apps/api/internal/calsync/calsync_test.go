@@ -888,19 +888,17 @@ func TestFeed(t *testing.T) {
 	}
 }
 
-// TestFeedPlan: the feed comes with calendar sync. A feed made on a plan with it and served after the plan lost it
-// answers an empty calendar that says why, never the sessions.
+// TestFeedPlan: the feed comes with calendar sync (Basic and up). Below it the feed is neither made nor served.
 func TestFeedPlan(t *testing.T) {
 	for _, tc := range []struct {
 		name    string
 		without string // a feature the plan loses after the feed is made
 		status  int
 		events  int
-		paused  bool
 	}{
-		{"Basic", "", http.StatusOK, 1, false},
-		{"without calendar sync", store.FeatureCalendarSync, http.StatusOK, 0, true},
-		{"without scheduling", store.FeatureScheduling, http.StatusNotFound, 0, false},
+		{"Basic", "", http.StatusOK, 1},
+		{"without calendar sync", store.FeatureCalendarSync, http.StatusNotFound, 0},
+		{"without scheduling", store.FeatureScheduling, http.StatusNotFound, 0},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			e := newEnv(t)
@@ -928,10 +926,6 @@ func TestFeedPlan(t *testing.T) {
 			if res.StatusCode != tc.status || strings.Count(body, "BEGIN:VEVENT") != tc.events ||
 				(tc.events == 0 && strings.Contains(body, "Müller")) {
 				t.Fatalf("%d\n%s", res.StatusCode, body)
-			}
-			if paused := strings.Contains(body, "X-WR-CALDESC:This calendar feed comes with a paid Helvetly plan"); paused != tc.paused ||
-				(tc.paused && (!strings.Contains(body, "BEGIN:VCALENDAR") || !strings.Contains(body, "(paused)"))) {
-				t.Fatalf("paused %v:\n%s", paused, body)
 			}
 		})
 	}

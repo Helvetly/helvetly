@@ -89,8 +89,7 @@ func (s *Service) feedDelete(w http.ResponseWriter, r *http.Request, sess store.
 }
 
 // feed serves GET /api/v1/public/calendar/{token}.ics: 404 for anything that is not a live feed of a member of a
-// live workspace whose plan includes Scheduling. Without calendar sync in the plan it answers an empty calendar that
-// says why: a 404 makes subscribers retry silently, an empty one clears the sessions and names the cause.
+// live workspace whose plan includes Scheduling and calendar sync (Basic and up).
 func (s *Service) feed(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Referrer-Policy", "no-referrer")
 	w.Header().Set("X-Robots-Tag", "noindex")
@@ -133,8 +132,10 @@ func (s *Service) feedBody(ctx context.Context, hash []byte) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
-	if ok, err := s.db.FeatureAllowed(ctx, f.WorkspaceID, store.FeatureScheduling); err != nil || !ok {
-		return nil, errors.Join(err, store.ErrNotFound)
+	for _, feature := range []string{store.FeatureScheduling, store.FeatureCalendarSync} {
+		if ok, err := s.db.FeatureAllowed(ctx, f.WorkspaceID, feature); err != nil || !ok {
+			return nil, errors.Join(err, store.ErrNotFound)
+		}
 	}
 	settings, err := s.db.SchedulingSettings(ctx, f.WorkspaceID)
 	if err != nil {
@@ -146,13 +147,6 @@ func (s *Service) feedBody(ctx context.Context, hash []byte) ([]byte, error) {
 	}
 	now := s.now().In(workspace.Location())
 	cal := ical.Calendar{Method: ical.Publish, Name: workspace.Name + " · Helvetly", Stamp: now}
-	if ok, err := s.db.FeatureAllowed(ctx, f.WorkspaceID, store.FeatureCalendarSync); err != nil {
-		return nil, err
-	} else if !ok {
-		cal.Name += " (paused)"
-		cal.Note = "This calendar feed comes with a paid Helvetly plan. Upgrade the workspace to see your sessions here again."
-		return cal.Bytes(), nil
-	}
 	year, month, day := now.Date()
 	from := time.Date(year, month, day, 0, 0, 0, 0, now.Location())
 	to := now.Add(horizon)
