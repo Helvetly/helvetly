@@ -73,7 +73,7 @@ export const Loading: Story = {
 }
 
 const noQuotes = [
-  http.get('/api/v1/quotes', () => HttpResponse.json({ data: [] })),
+  http.get('/api/v1/quotes', () => HttpResponse.json(emptyPage)),
   http.get('/api/v1/imports', () => HttpResponse.json({ data: [] })),
 ]
 
