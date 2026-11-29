@@ -5,6 +5,7 @@ import { ConfirmDialog } from '@helvetly/ui/components/confirm-dialog'
 import { FormField as SharedField } from '@helvetly/ui/components/form-field'
 import { HeidiSparkle } from '@helvetly/ui/components/heidi-mark'
 import { Kbd } from '@helvetly/ui/components/kbd'
+import { Panel } from '@helvetly/ui/components/panel'
 import { Segmented } from '@helvetly/ui/components/segmented'
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from '@helvetly/ui/components/sheet'
 import { SwitchRow } from '@helvetly/ui/components/switch-row'
@@ -919,12 +920,15 @@ function ExpenseFormBody({
                     onChange={(code) => set('currency', code)}
                   />
                 </FormField>
-                {foreign && (
-                  // One quiet line under the currency: how the expense is converted.
-                  <div className="-mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 sm:col-span-2">
-                    <span aria-hidden className="text-body-sm text-muted-foreground">
-                      {translate('convertWith')}
-                    </span>
+              </div>
+              {foreign && (
+                // How the foreign amount becomes CHF: one card, its choice in the header.
+                <Panel>
+                  {/* Its own header: on a phone the choice moves under the title instead of squeezing it. */}
+                  <div className="mb-3 flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
+                    <h3 className="text-body-sm font-medium whitespace-nowrap text-muted-foreground">
+                      {translate('conversionTo', { currency: baseCurrency })}
+                    </h3>
                     <Segmented
                       label={translate('convertWith')}
                       value={values.rate_mode}
@@ -933,99 +937,102 @@ function ExpenseFormBody({
                         { value: 'rate', label: translate('exchangeRate') },
                         {
                           value: 'paid',
-                          label: translate('amountPaidIn', { currency: baseCurrency }),
+                          label: translate('amountPaid'),
+                          name: translate('amountPaidIn', { currency: baseCurrency }),
                         },
                       ]}
                       onChange={setRateMode}
                     />
                   </div>
-                )}
-                {foreign && values.rate_mode === 'rate' && (
-                  <>
-                    <FormField
-                      field="exchange_rate"
-                      label={translate('per1', {
-                        baseCurrency: baseCurrency,
-                        currency: values.currency,
-                      })}
-                      error={errors.exchange_rate}
-                      required
-                      tip={translate('theRateYouBookWithTheESTVRateFor')}
-                    >
-                      <input
-                        {...describe('exchange_rate')}
-                        inputMode="decimal"
-                        value={values.exchange_rate}
-                        onChange={(event) => set('exchange_rate', event.target.value)}
-                        placeholder="0.9412"
-                        className={cn(inputClass, 'text-right tabular-nums')}
-                      />
-                    </FormField>
-                    <div className="grid grid-cols-2 gap-2">
-                      <FormField field="exchange_rate_date" label={translate('rateDate')}>
-                        <input
-                          {...describe('exchange_rate_date')}
-                          type="date"
-                          value={values.exchange_rate_date}
-                          onChange={(event) => set('exchange_rate_date', event.target.value)}
-                          placeholder={translate('yyyyMMDD')}
-                          className={cn(inputClass, 'cursor-text px-2 tabular-nums')}
-                        />
-                      </FormField>
-                      <FormField field="exchange_rate_source" label={translate('source')}>
-                        <Combobox
-                          id={fieldId('exchange_rate_source')}
-                          value={values.exchange_rate_source}
-                          options={RATE_SOURCES.map((source) => ({
-                            value: source.value,
-                            label: source.label,
-                          }))}
-                          placeholder={translate('source')}
-                          contentClassName="w-56"
-                          onChange={(source) =>
-                            set(
-                              'exchange_rate_source',
-                              RATE_SOURCES.find((s) => s.value === source)?.value ?? '',
-                            )
-                          }
-                        />
-                      </FormField>
-                    </div>
-                  </>
-                )}
-                {foreign && values.rate_mode === 'paid' && (
-                  <>
-                    <FormField
-                      field="paid_base_total"
-                      mark={mark('paid_base_total')}
-                      label={translate('paidIn', { currency: baseCurrency })}
-                      error={errors.paid_base_total}
-                      required
-                      tip={translate('paidInTip')}
-                      // Always a line, so the rate appearing never moves the form.
-                      status={derivedRate ?? '\u00a0'}
-                    >
-                      <AmountInput
-                        {...describe('paid_base_total')}
-                        currency={baseCurrency}
-                        value={values.paid_base_total}
-                        onValueChange={(value) => set('paid_base_total', value)}
-                        placeholder="0.00"
-                      />
-                    </FormField>
-                    <FormField field="exchange_rate_date" label={translate('rateDate')}>
-                      <input
-                        {...describe('exchange_rate_date')}
-                        type="date"
-                        value={values.exchange_rate_date}
-                        onChange={(event) => set('exchange_rate_date', event.target.value)}
-                        placeholder={translate('yyyyMMDD')}
-                        className={cn(inputClass, 'cursor-text px-2 tabular-nums')}
-                      />
-                    </FormField>
-                  </>
-                )}
-              </div>
+                  <div className="grid gap-4 sm:grid-cols-2">
+                    {values.rate_mode === 'rate' && (
+                      <>
+                        <FormField
+                          field="exchange_rate"
+                          label={translate('per1', {
+                            baseCurrency: baseCurrency,
+                            currency: values.currency,
+                          })}
+                          error={errors.exchange_rate}
+                          required
+                          tip={translate('theRateYouBookWithTheESTVRateFor')}
+                        >
+                          <input
+                            {...describe('exchange_rate')}
+                            inputMode="decimal"
+                            value={values.exchange_rate}
+                            onChange={(event) => set('exchange_rate', event.target.value)}
+                            placeholder="0.9412"
+                            className={cn(inputClass, 'text-right tabular-nums')}
+                          />
+                        </FormField>
+                        <div className="grid grid-cols-2 gap-2">
+                          <FormField field="exchange_rate_date" label={translate('rateDate')}>
+                            <input
+                              {...describe('exchange_rate_date')}
+                              type="date"
+                              value={values.exchange_rate_date}
+                              onChange={(event) => set('exchange_rate_date', event.target.value)}
+                              placeholder={translate('yyyyMMDD')}
+                              className={cn(inputClass, 'cursor-text px-2 tabular-nums')}
+                            />
+                          </FormField>
+                          <FormField field="exchange_rate_source" label={translate('source')}>
+                            <Combobox
+                              id={fieldId('exchange_rate_source')}
+                              value={values.exchange_rate_source}
+                              options={RATE_SOURCES.map((source) => ({
+                                value: source.value,
+                                label: source.label,
+                              }))}
+                              placeholder={translate('source')}
+                              contentClassName="w-56"
+                              onChange={(source) =>
+                                set(
+                                  'exchange_rate_source',
+                                  RATE_SOURCES.find((s) => s.value === source)?.value ?? '',
+                                )
+                              }
+                            />
+                          </FormField>
+                        </div>
+                      </>
+                    )}
+                    {values.rate_mode === 'paid' && (
+                      <>
+                        <FormField
+                          field="paid_base_total"
+                          mark={mark('paid_base_total')}
+                          label={translate('paidIn', { currency: baseCurrency })}
+                          error={errors.paid_base_total}
+                          required
+                          tip={translate('paidInTip')}
+                          // Always a line, so the rate appearing never moves the form.
+                          status={derivedRate ?? '\u00a0'}
+                        >
+                          <AmountInput
+                            {...describe('paid_base_total')}
+                            currency={baseCurrency}
+                            value={values.paid_base_total}
+                            onValueChange={(value) => set('paid_base_total', value)}
+                            placeholder="0.00"
+                          />
+                        </FormField>
+                        <FormField field="exchange_rate_date" label={translate('rateDate')}>
+                          <input
+                            {...describe('exchange_rate_date')}
+                            type="date"
+                            value={values.exchange_rate_date}
+                            onChange={(event) => set('exchange_rate_date', event.target.value)}
+                            placeholder={translate('yyyyMMDD')}
+                            className={cn(inputClass, 'cursor-text px-2 tabular-nums')}
+                          />
+                        </FormField>
+                      </>
+                    )}
+                  </div>
+                </Panel>
+              )}
 
               <ExpenseTotals expense={totals} foreign={foreign} loading={preview.isFetching} />
             </FormSection>

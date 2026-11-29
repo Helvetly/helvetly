@@ -2461,6 +2461,7 @@
   "peppolBIS": "Peppol BIS",
   "peppolBIS30": "Peppol BIS 3.0",
   "per1": "{baseCurrency} per 1 {currency}",
+  "conversionTo": "Conversion to {currency}",
   "convertWith": "Convert with",
   "amountPaidIn": "Amount paid in {currency}",
   "paidIn": "Paid in {currency}",
