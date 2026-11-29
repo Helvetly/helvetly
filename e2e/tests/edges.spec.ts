@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto'
 
-import type { BrowserContext } from '@playwright/test'
+import type { BrowserContext, Locator } from '@playwright/test'
 
 import { expect, object, openPage, signIn, test, text } from './fixtures'
 
@@ -83,20 +83,22 @@ test.describe('core page layouts', () => {
       await use(authenticatedState)
     },
   })
-  const routes = [
-    'clients',
-    'products',
-    'invoices',
-    'expenses',
-    'documents',
-    'members',
-    'engagements',
-    'account',
-    'settings/billing/plans',
-  ]
+  // Wait for the route's loaded content before measuring. The shared shell fits even while the list is loading.
+  const routes = {
+    clients: (main) => main.getByText('No clients yet', { exact: true }),
+    products: (main) => main.getByText('No products or services yet', { exact: true }),
+    invoices: (main) => main.getByText('No invoices yet', { exact: true }),
+    expenses: (main) => main.getByText('No expenses yet', { exact: true }),
+    documents: (main) => main.getByRole('checkbox', { name: 'Select Tax Documents' }),
+    members: (main) => main.getByText('1 member · 0 pending invitations', { exact: true }),
+    engagements: (main) => main.getByText('No engagements yet', { exact: true }),
+    account: (main) => main.getByRole('heading', { name: 'Account settings', exact: true }),
+    'settings/billing/plans': (main) =>
+      main.getByRole('heading', { name: 'Choose a plan', exact: true }),
+  } satisfies Record<string, (main: Locator) => Locator>
   for (const width of [375, 1440]) {
     for (const theme of ['light', 'dark']) {
-      for (const route of routes) {
+      for (const [route, ready] of Object.entries(routes)) {
         test(`${route} fits ${width}px in ${theme} without horizontal overflow`, async ({
           page,
         }, testInfo) => {
@@ -104,22 +106,16 @@ test.describe('core page layouts', () => {
           await page.setViewportSize({ width, height: 900 })
           await page.emulateMedia({ colorScheme: theme === 'dark' ? 'dark' : 'light' })
           await openPage(page, `/${route}`, route)
+          await expect(ready(page.getByRole('main'))).toBeVisible()
           if (theme === 'dark') await expect(page.locator('html')).toHaveClass(/dark/)
           else await expect(page.locator('html')).not.toHaveClass(/dark/)
           if (route === 'account') {
-            await expect(
-              page.getByRole('heading', { name: 'Account settings', exact: true }),
-            ).toBeVisible()
             await expect(page.getByLabel(/^Full name\*?$/)).toBeVisible()
             await expect(page.getByRole('button', { name: 'Turn on', exact: true })).toBeVisible()
             await expect(
               page.getByRole('button', { name: 'Add passkey', exact: true }),
             ).toBeVisible()
           }
-          if (route === 'settings/billing/plans')
-            await expect(
-              page.getByRole('heading', { name: 'Choose a plan', exact: true }),
-            ).toBeVisible()
           await page.evaluate(() => document.fonts.ready)
           expect(
             await page.evaluate(() => document.documentElement.scrollWidth),
