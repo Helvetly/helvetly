@@ -945,15 +945,21 @@ function SalesTaxRows({ invoice }: { invoice: Invoice }) {
         value={formatMoney('0.00', invoice.currency)}
       />
     )
-  // two taxes may share a name and rate (Los Angeles County's two transit measures): the position keeps them apart
-  return tax.jurisdictions.map((j, i) => (
-    <TotalRow
-      key={`${i}${j.name}`}
-      muted
-      label={`${jurisdictionLabel(j)}${suffix}`}
-      value={formatMoney(j.amount, invoice.currency)}
-    />
-  ))
+  // two taxes may share a name and rate (Los Angeles County's two transit measures): their count keeps them apart
+  const seen = new Map<string, number>()
+  return tax.jurisdictions.map((j) => {
+    const base = `${j.name}|${j.level}|${j.rate}`
+    const nth = (seen.get(base) ?? 0) + 1
+    seen.set(base, nth)
+    return (
+      <TotalRow
+        key={`${base}|${nth}`}
+        muted
+        label={`${jurisdictionLabel(j)}${suffix}`}
+        value={formatMoney(j.amount, invoice.currency)}
+      />
+    )
+  })
 }
 
 function TotalRow({

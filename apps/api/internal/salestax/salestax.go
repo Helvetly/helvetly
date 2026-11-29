@@ -10,6 +10,7 @@ import (
 	"errors"
 	"log/slog"
 	"net/http"
+	"strings"
 	"time"
 
 	"helvetly.com/api/internal/auth"
@@ -283,17 +284,21 @@ func (s *Service) record(ctx context.Context, p store.UnrecordedSalesTax) error 
 	var tx string
 	switch {
 	case p.SalesTax.Reverses == "":
-		tx, err = s.stripe.RecordTransaction(ctx, acc.AccountID, p.SalesTax.Calculation, p.InvoiceID, "salestax-tx-"+p.InvoiceID)
+		tx, err = s.stripe.RecordTransaction(ctx, acc.AccountID, p.SalesTax.Calculation, reference(p.InvoiceID), "salestax-tx-"+p.InvoiceID)
 	case p.Original == "":
 		return nil // the invoice's own transaction comes first
 	default:
-		tx, err = s.stripe.Reverse(ctx, acc.AccountID, p.Original, p.InvoiceID, p.SalesTax.Full, p.SalesTax.Gross, "salestax-rev-"+p.InvoiceID)
+		tx, err = s.stripe.Reverse(ctx, acc.AccountID, p.Original, reference(p.InvoiceID), p.SalesTax.Full, p.SalesTax.Gross, "salestax-rev-"+p.InvoiceID)
 	}
 	if err != nil {
 		return err
 	}
 	return s.db.SetSalesTaxTransaction(ctx, p.InvoiceID, tx)
 }
+
+// reference is the document's id as Stripe Tax keeps it: Stripe refuses references holding a reserved string such as
+// "cn_", so the id's underscore becomes a hyphen ("inv-…").
+func reference(invoiceID string) string { return strings.ReplaceAll(invoiceID, "_", "-") }
 
 // Run records what is left unrecorded every 10 minutes (a Stripe outage at issue time) until ctx ends.
 func (s *Service) Run(ctx context.Context) {

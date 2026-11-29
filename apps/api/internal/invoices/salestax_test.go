@@ -169,7 +169,7 @@ func TestSalesTaxOnIssue(t *testing.T) {
 	if len(fake.calcKeys) != 2 || fake.calcKeys[0] != fake.calcKeys[1] || !strings.HasPrefix(fake.calcKeys[0], "salestax-calc-"+inv.ID+"-") {
 		t.Fatalf("keys: %v", fake.calcKeys)
 	}
-	if st.Transaction != "tax_"+inv.ID { // recorded right after the issue committed
+	if st.Transaction != "tax_"+strings.ReplaceAll(inv.ID, "_", "-") { // recorded right after the issue committed
 		t.Fatalf("transaction: %+v", st)
 	}
 
@@ -265,11 +265,11 @@ func TestSalesTaxVoidAndCreditNoteReverse(t *testing.T) {
 	fake.failTx = false
 	tax.Record(context.Background(), "") // the job: the invoice first, then its credit note
 	tax.Record(context.Background(), "")
-	if len(fake.reversals) != 1 || fake.reversals[0] != "tax_"+id+" 110.25" {
+	if len(fake.reversals) != 1 || fake.reversals[0] != "tax_"+strings.ReplaceAll(id, "_", "-")+" 110.25" {
 		t.Fatalf("reversals: %v", fake.reversals)
 	}
 	cnAfter := e.salesTaxed(b, "GET", path(half), http.StatusOK)
-	if cnAfter.Data.SalesTax.Transaction != "taxrev_"+half {
+	if cnAfter.Data.SalesTax.Transaction != "taxrev_"+strings.ReplaceAll(half, "_", "-") {
 		t.Fatalf("credit note's reversal: %+v", cnAfter.Data.SalesTax)
 	}
 
@@ -280,7 +280,7 @@ func TestSalesTaxVoidAndCreditNoteReverse(t *testing.T) {
 	for _, o := range otherID.Data {
 		if o.ID != id {
 			e.do(b, "POST", path(o.ID, "void"), map[string]any{}, http.StatusOK, nil)
-			if len(fake.reversals) != 2 || fake.reversals[1] != "tax_"+o.ID+" full" {
+			if len(fake.reversals) != 2 || fake.reversals[1] != "tax_"+strings.ReplaceAll(o.ID, "_", "-")+" full" {
 				t.Fatalf("void reversals: %v", fake.reversals)
 			}
 			return
