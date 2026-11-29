@@ -136,27 +136,25 @@ test('a platform passkey registers, signs in and can be removed through the brow
       })
       .toBe(1)
     await expect(await api.write('/session', undefined, 'DELETE')).toBeOK()
-    // Keep the virtual key waiting during conditional autofill.
+    // Keep conditional autofill waiting for a person until the explicit sign-in prompt is open.
     await device.send('WebAuthn.setAutomaticPresenceSimulation', {
       authenticatorId: authenticator.authenticatorId,
       enabled: false,
     })
-    const signInChallenge = '**/api/v1/auth/passkey/start'
-    await Promise.all([page.waitForResponse(signInChallenge), page.goto('/login')])
-    // The button cancels autofill and requests its own challenge. Chromium must see the
-    // virtual key as present before starting this ceremony, even on a fast local API.
-    await page.route(
-      signInChallenge,
-      async (route) => {
-        await device.send('WebAuthn.setAutomaticPresenceSimulation', {
-          authenticatorId: authenticator.authenticatorId,
-          enabled: true,
-        })
-        await route.continue()
-      },
-      { times: 1 },
-    )
+    await page.goto('/login')
+    // The prompt's challenge waits until presence is back on: a request started before that would wait for a
+    // person forever, and a busy runner can start it before the CDP call lands.
+    const presence = Promise.withResolvers<void>()
+    await page.route('**/api/v1/auth/passkey/start', async (route) => {
+      await presence.promise
+      await route.continue()
+    })
     await page.getByRole('button', { name: 'Continue with a passkey', exact: true }).click()
+    await device.send('WebAuthn.setAutomaticPresenceSimulation', {
+      authenticatorId: authenticator.authenticatorId,
+      enabled: true,
+    })
+    presence.resolve()
     await expect.poll(async () => (await api.request.get('/api/v1/session')).status()).toBe(200)
     await openPage(page, '/account', 'Account settings')
     await page.getByRole('button', { name: /^Remove / }).click()
