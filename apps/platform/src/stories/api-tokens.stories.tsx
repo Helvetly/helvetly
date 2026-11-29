@@ -15,7 +15,7 @@ const onPlan = (plan: PlanId) =>
   )
 const tokens = (handler: Parameters<typeof http.get>[1]) => ({
   msw: {
-    handlers: [http.get('/api/v1/account/tokens', handler), onPlan('pro'), ...accountHandlers],
+    handlers: [http.get('/api/v1/account/tokens', handler), onPlan('basic'), ...accountHandlers],
   },
 })
 
@@ -32,7 +32,7 @@ const meta = {
         http.post('/api/v1/account/tokens', async ({ request }) => {
           created(await request.clone().json())
         }),
-        onPlan('pro'),
+        onPlan('basic'),
         ...accountHandlers,
       ],
     },
@@ -90,16 +90,16 @@ export const Empty: Story = {
 
 /** A plan without API access: new tokens are locked behind the plan that has it; existing ones stay. */
 export const LockedByPlan: Story = {
-  parameters: { msw: { handlers: [onPlan('basic'), ...accountHandlers] } },
+  parameters: { msw: { handlers: [onPlan('free'), ...accountHandlers] } },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement)
     await waitFor(() =>
-      expect(canvasElement).toHaveTextContent('New API tokens come with the Pro plan.'),
+      expect(canvasElement).toHaveTextContent('New API tokens come with the Basic plan.'),
     )
-    await expect(canvas.getByText('Pro', { selector: 'strong' })).toBeVisible()
+    await expect(canvas.getByText('Basic', { selector: 'strong' })).toBeVisible()
     await expect(canvas.getByRole('link', { name: 'Compare plans' })).toHaveAttribute(
       'href',
-      expect.stringMatching(/^\/settings\/billing\/plans\/?\?plan=pro$/),
+      expect.stringMatching(/^\/settings\/billing\/plans\/?\?plan=basic$/),
     )
     await expect(canvas.getByRole('button', { name: 'Create token' })).toBeDisabled()
     // Tokens made before keep working and can still be revoked.

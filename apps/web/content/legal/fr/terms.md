@@ -29,6 +29,7 @@ en font partie. Vos propres conditions générales ne s’appliquent pas.
   les modèles, signatures, corrections de factures, décomptes TVA, le grand livre, les exports de
   données et les automatisations nécessitent Pro ou Business ; le portail client et les exports
   XML de factures électroniques nécessitent Business.
+- Basic, Pro et Business permettent de créer des jetons d’API personnels pour l’API REST et MCP. Avec Free, les jetons actifs déjà créés continuent à fonctionner avec leurs autorisations actuelles.
 - **Free** est gratuit, ne demande aucune carte et n’a pas de date de fin. Il est prévu pour une
   seule personne et offre les plus petits quotas. Un espace sans formule payante est sur Free.
 - Avec Free et Basic, les e-mails envoyés à vos clients et les PDF que vous créez portent une

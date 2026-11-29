@@ -181,12 +181,29 @@
         "free": false,
         "pro": true
       }
+    },
+    {
+      "key": "api_access",
+      "label": "API tokens and MCP",
+      "limit_keys": [],
+      "plans": {
+        "basic": true,
+        "business": true,
+        "free": false,
+        "pro": true
+      }
     }
   ],
   "currencies": ["CHF", "EUR", "USD"],
   "features": {
     "ai_import": {
       "basic": false,
+      "business": true,
+      "free": false,
+      "pro": true
+    },
+    "api_access": {
+      "basic": true,
       "business": true,
       "free": false,
       "pro": true

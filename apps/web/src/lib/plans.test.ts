@@ -20,6 +20,7 @@ import {
   YEARLY_DISCOUNT_PERCENT,
   yearlyTerms,
 } from './plans'
+import golden from './public-offer.golden.json'
 
 const { BENEFITS, bytes, LIMITS, PLANS, plansWith, tokens, planById } = plansIn('en')
 
@@ -84,7 +85,7 @@ describe('plans', () => {
   it('give each feature to the plans the offer does', () => {
     for (const key of OFFER_FEATURE_KEYS)
       expect({ [key]: PLAN_IDS.filter((id) => has(id, key)) }).toEqual({
-        [key]: access.get(key) ?? [],
+        [key]: PLAN_IDS.filter((id) => golden.features[key][id]),
       })
   })
 
@@ -110,7 +111,7 @@ describe('plans', () => {
 })
 
 describe('offer helvetly-v2 public projection', () => {
-  it('compares the sixteen business benefits', () => {
+  it('compares the published business benefits', () => {
     expect(BENEFITS.map((b) => b.key)).toEqual([
       'invoicing',
       'swiss_qr',
@@ -128,6 +129,7 @@ describe('offer helvetly-v2 public projection', () => {
       'ledger_exports',
       'employees',
       'remove_branding',
+      'api_access',
     ])
   })
 
@@ -166,6 +168,8 @@ describe('offer helvetly-v2 public projection', () => {
     expect(has('basic', 'scheduling')).toBe(true)
     expect(has('basic', 'ai_import')).toBe(false)
     expect(has('basic', 'remove_branding')).toBe(false)
+    expect(has('free', 'api_access')).toBe(false)
+    expect(has('basic', 'api_access')).toBe(true)
     expect(plansWith('heidi')).toBe('Pro or Business')
     expect(plansWith('heidi', 'conjunction')).toBe('Pro and Business')
     expect(plansWith('client_portal')).toBe('Business')

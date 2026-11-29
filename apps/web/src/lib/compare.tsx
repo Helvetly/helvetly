@@ -323,7 +323,7 @@ export const compareIn = perLanguage((translate, language) => {
       }),
     ],
     hosting: [true, translate('cmpHostingOurs')],
-    api: [translate('cmpUsApi'), translate('cmpUsApiNote')],
+    api: [translate('cmpUsApi'), translate('cmpApiOurs', { value1: plansWith('api_access') })],
   }
 
   const COMPETITORS: Competitor[] = [

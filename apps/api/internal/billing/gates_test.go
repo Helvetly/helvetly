@@ -19,6 +19,7 @@ import (
 	"helvetly.com/api/internal/auth"
 	"helvetly.com/api/internal/billing"
 	"helvetly.com/api/internal/billing/billingtest"
+	"helvetly.com/api/internal/clients"
 	"helvetly.com/api/internal/config"
 	"helvetly.com/api/internal/mcp"
 	"helvetly.com/api/internal/openapi"
@@ -60,7 +61,14 @@ func newGateEnv(t *testing.T) (*store.Store, *httptest.Server, func(plan string)
 	if err != nil {
 		t.Fatal(err)
 	}
+	a.TokenResources = []string{"clients"}
+	a.APIRate = svc.APIRate
 	mux := http.NewServeMux()
+	a.Register(mux)
+	clientRoutes := http.NewServeMux()
+	clients.New(st, a, nil, discard).Register(clientRoutes)
+	mux.Handle("GET /api/v1/clients", clientRoutes)
+	mux.Handle("POST /api/v1/clients", clientRoutes)
 	m := mcp.New(a, openapi.Operations)
 	m.Register(mux)
 	mux.HandleFunc("POST /api/v1/", func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusCreated) })
@@ -175,17 +183,65 @@ func TestGatedRoutesByPlan(t *testing.T) {
 	if refused[false] < aboveBasic || refused[true] < 15 {
 		t.Fatalf("refusals: session %d, token %d of %d routes", refused[false], refused[true], len(billing.GatedRoutes()))
 	}
-	// No paid plan: Free, which lacks the module like Basic.
+	// Free and Basic cannot open the ledger.
 	none := workspace("")
 	if code, body := call(t, srv, none, false, http.MethodGet, "/api/v1/ledger", nil); code != http.StatusForbidden {
 		t.Fatalf("no plan: %d %v", code, body)
 	}
-	// Token creation keeps the answer clients knew before the offer.
+
+}
+
+func TestBasicPersonalAPITokenAndDowngrade(t *testing.T) {
+	st, srv, workspace := newGateEnv(t)
 	basic := workspace(billing.Basic)
-	if code, body := call(t, srv, basic, false, http.MethodPost, "/api/v1/account/tokens", map[string]any{}); code != http.StatusPaymentRequired ||
-		body["error"].(map[string]any)["code"] != "plan_required" {
-		t.Fatalf("token on Basic: %d %v", code, body)
+	input := map[string]any{"name": "Client integration", "scopes": []string{"write:clients"}}
+	code, body := call(t, srv, basic, false, http.MethodPost, "/api/v1/account/tokens", input)
+	data, _ := body["data"].(map[string]any)
+	token, _ := data["token"].(string)
+	if code != http.StatusCreated || !strings.HasPrefix(token, "hvt_") {
+		t.Fatalf("create token on Basic: HTTP %d, code %v", code, body["error"])
 	}
+	basic.token = token
+
+	const name = "Shared REST and MCP client"
+	code, body = call(t, srv, basic, true, http.MethodPost, "/api/v1/clients", map[string]any{"name": name})
+	if code != http.StatusCreated {
+		t.Fatalf("REST create with Basic token: %d %v", code, body)
+	}
+
+	assertReads := func(plan string) {
+		t.Helper()
+		code, body := call(t, srv, basic, true, http.MethodGet, "/api/v1/clients", nil)
+		list, _ := body["data"].([]any)
+		var first map[string]any
+		if len(list) != 0 {
+			first, _ = list[0].(map[string]any)
+		}
+		if code != http.StatusOK || len(list) != 1 || first["name"] != name {
+			t.Fatalf("REST list on %s: %d %v", plan, code, body)
+		}
+		result := mcpCall(t, srv, basic, http.MethodGet, "/api/v1/clients")
+		if result["isError"] == true || !strings.Contains(textOf(result), name) {
+			t.Fatalf("MCP list on %s: %v", plan, result)
+		}
+	}
+	assertReads(billing.Basic)
+
+	ctx, now := t.Context(), time.Now()
+	if err := st.ApplySubscription(ctx, basic.workspace, "cus_"+basic.workspace, store.Subscription{
+		ID: "sub_" + basic.workspace, Status: "canceled", Plan: billing.Basic, Interval: "month", PlanExpiresAt: &now,
+	}, now); err != nil {
+		t.Fatal(err)
+	}
+	for _, c := range []caller{basic, workspace("")} {
+		code, body := call(t, srv, c, false, http.MethodPost, "/api/v1/account/tokens", input)
+		failure, _ := body["error"].(map[string]any)
+		details, _ := failure["details"].(map[string]any)
+		if code != http.StatusPaymentRequired || failure["code"] != "plan_required" || details["required_plan"] != billing.Basic {
+			t.Errorf("create token on Free: HTTP %d, %v", code, failure)
+		}
+	}
+	assertReads(billing.Free)
 }
 
 // TestGatesFollowTheWorkspace: one person in a Basic and a Business workspace gets each workspace's answer, through

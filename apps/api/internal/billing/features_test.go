@@ -17,12 +17,12 @@ func TestIncludes(t *testing.T) {
 		t.Fatal(err)
 	}
 	// api_access as the offer gives it: a change there has to change this too.
-	for plan, want := range map[string]bool{"": false, Basic: false, Pro: true, Business: true} {
+	for plan, want := range map[string]bool{"": false, Free: false, Basic: true, Pro: true, Business: true} {
 		if got := cat.includes(plan, APIAccess); got != want {
 			t.Errorf("includes(%q, api_access) = %v, want %v", plan, got, want)
 		}
 	}
-	for from, want := range map[string]string{"": Pro, Basic: Pro, Pro: Business, Business: ""} {
+	for from, want := range map[string]string{"": Basic, Free: Basic, Basic: Pro, Pro: Business, Business: ""} {
 		if got := cat.cheapestWith(APIAccess, from); got != want {
 			t.Errorf("cheapestWith(api_access, %q) = %q, want %q", from, got, want)
 		}
@@ -59,18 +59,13 @@ func TestRequire(t *testing.T) {
 	if err := e.svc.Require(ctx, e.st.Q, pro, APIAccess); err != nil {
 		t.Fatalf("pro: %v", err)
 	}
-	err := e.svc.Require(ctx, e.st.Q, basic, APIAccess)
-	if status, code, _, ok := auth.Describe(err); !ok || status != http.StatusPaymentRequired || code != "plan_required" {
+	if err := e.svc.Require(ctx, e.st.Q, basic, APIAccess); err != nil {
 		t.Fatalf("basic: %v", err)
 	}
-	// The workspace's offer is the source of truth: on an offer that switches the values the answer flips at once.
-	e.setPlanValue(Pro, Limit(APIAccess), StateDisabled, nil)
-	e.setPlanValue(Basic, Limit(APIAccess), StateEnabled, nil)
-	if status, _, _, ok := auth.Describe(e.svc.Require(ctx, e.st.Q, pro, APIAccess)); !ok || status != http.StatusPaymentRequired {
-		t.Fatal("pro still has api_access after its value was switched off")
-	}
-	if err := e.svc.Require(ctx, e.st.Q, basic, APIAccess); err != nil {
-		t.Fatalf("basic after its value was switched on: %v", err)
+	// A workspace assigned to an offer that disables token creation follows that offer.
+	e.setPlanValue(Basic, Limit(APIAccess), StateDisabled, nil)
+	if status, code, _, ok := auth.Describe(e.svc.Require(ctx, e.st.Q, basic, APIAccess)); !ok || status != http.StatusPaymentRequired || code != "plan_required" {
+		t.Fatal("basic still has api_access after its value was switched off")
 	}
 }
 
@@ -94,13 +89,16 @@ func TestGuardFeatures(t *testing.T) {
 		}
 	})
 	e := newEnv(t, true)
-	basic, pro := e.workspace(), e.workspace()
+	free, basic, pro := e.workspace(), e.workspace(), e.workspace()
 	e.subscribe(basic.workspace, "price_bm")
 	e.subscribe(pro.workspace, "price_pm")
-	got := refused(t, e, basic)
+	got := refused(t, e, free)
 	details, _ := got["details"].(map[string]any)
-	if got["code"] != "plan_required" || details["feature"] != string(APIAccess) || details["required_plan"] != Pro || details["plan"] != Basic {
-		t.Fatalf("basic: %v", got)
+	if got["code"] != "plan_required" || details["feature"] != string(APIAccess) || details["required_plan"] != Basic || details["plan"] != Free {
+		t.Fatalf("free: %v", got)
+	}
+	if got := refused(t, e, basic); got != nil {
+		t.Fatalf("basic refused: %v", got)
 	}
 	if got := refused(t, e, pro); got != nil {
 		t.Fatalf("pro refused: %v", got)
@@ -139,10 +137,10 @@ func TestOverviewFeatures(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(own) != len(cat.featuresOf(Basic)) || slices.Contains(own, any(string(APIAccess))) || !slices.Contains(own, any("swiss_qr")) {
+	if len(own) != len(cat.featuresOf(Basic)) || !slices.Contains(own, any(string(APIAccess))) || !slices.Contains(own, any("swiss_qr")) {
 		t.Fatalf("basic workspace features: %v", own)
 	}
-	if slices.Contains(plans[Basic], any(string(APIAccess))) || !slices.Contains(plans[Pro], any(string(APIAccess))) ||
+	if slices.Contains(plans[Free], any(string(APIAccess))) || !slices.Contains(plans[Basic], any(string(APIAccess))) || !slices.Contains(plans[Pro], any(string(APIAccess))) ||
 		slices.Contains(plans[Pro], any("client_portal")) || !slices.Contains(plans[Business], any("client_portal")) {
 		t.Fatalf("plan features: %v", plans)
 	}
@@ -151,19 +149,18 @@ func TestOverviewFeatures(t *testing.T) {
 func TestWorkspaceLimits(t *testing.T) {
 	ctx := context.Background()
 	e := newEnv(t, true)
-	basic, pro, other := e.workspace(), e.workspace(), e.workspace()
+	basic, pro, free := e.workspace(), e.workspace(), e.workspace()
 	e.subscribe(basic.workspace, "price_bm")
 	e.subscribe(pro.workspace, "price_pm")
-	e.subscribe(other.workspace, "price_bm")
 	allowed := func(ws string) bool { return e.svc.Require(ctx, e.st.Q, ws, APIAccess) == nil }
 
 	// A workspace's own value replaces its plan's, for a feature either way.
-	e.override(basic.workspace, Limit(APIAccess), StateEnabled, nil, nil)
+	e.override(free.workspace, Limit(APIAccess), StateEnabled, nil, nil)
 	e.override(pro.workspace, Limit(APIAccess), StateDisabled, nil, nil)
-	if !allowed(basic.workspace) || allowed(pro.workspace) || allowed(other.workspace) {
-		t.Fatalf("feature overrides: basic %v, pro %v, other basic %v", allowed(basic.workspace), allowed(pro.workspace), allowed(other.workspace))
+	if !allowed(basic.workspace) || allowed(pro.workspace) || !allowed(free.workspace) {
+		t.Fatalf("feature overrides: basic %v, pro %v, free %v", allowed(basic.workspace), allowed(pro.workspace), allowed(free.workspace))
 	}
-	if code, body := e.do(basic, http.MethodPost, "/api/v1/account/tokens", map[string]any{}); code != http.StatusUnprocessableEntity {
+	if code, body := e.do(free, http.MethodPost, "/api/v1/account/tokens", map[string]any{}); code != http.StatusUnprocessableEntity {
 		t.Fatalf("guard ignored the override: %d %v", code, body)
 	}
 
@@ -175,16 +172,16 @@ func TestWorkspaceLimits(t *testing.T) {
 		t.Fatalf("numeric override: %d %v", code, body)
 	}
 	e.exec(`INSERT INTO products (id, workspace_id, type, name, price_basis, unit_price, currency, vat_category, vat_rate,
-		created_at, updated_at) VALUES ('prd_o', $1, 'service', 'S', 'net', 100, 'CHF', 'S', 810, now(), now())`, other.workspace)
-	if code, body := e.do(other, http.MethodPost, "/api/v1/products", map[string]any{}); code != http.StatusCreated {
+		created_at, updated_at) VALUES ('prd_o', $1, 'service', 'S', 'net', 100, 'CHF', 'S', 810, now(), now())`, free.workspace)
+	if code, body := e.do(free, http.MethodPost, "/api/v1/products", map[string]any{}); code != http.StatusCreated {
 		t.Fatalf("another workspace got the override: %d %v", code, body)
 	}
 
 	// Cleared, the plan's value applies again.
-	e.clearOverride(basic.workspace, Limit(APIAccess))
+	e.clearOverride(free.workspace, Limit(APIAccess))
 	e.clearOverride(basic.workspace, Products)
 	e.clearOverride(pro.workspace, Limit(APIAccess))
-	if allowed(basic.workspace) || !allowed(pro.workspace) {
+	if !allowed(basic.workspace) || !allowed(pro.workspace) || allowed(free.workspace) {
 		t.Fatal("clearing the overrides did not fall back to the plans")
 	}
 	if code, body := e.do(basic, http.MethodPost, "/api/v1/products", map[string]any{}); code != http.StatusCreated {

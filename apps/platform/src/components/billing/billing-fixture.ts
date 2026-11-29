@@ -63,10 +63,9 @@ const business: Record<LimitKey, number | null> = {
 type Gated = FeatureKey | 'invoice_instalments' | 'remove_branding'
 // Gated features every plan has (Free too), what every paid plan adds, then the ones Pro and Business add.
 const ALL_FEATURES: Gated[] = ['expenses', 'scheduling']
-const PAID_FEATURES: Gated[] = [...ALL_FEATURES, 'calendar_sync']
+const PAID_FEATURES: Gated[] = [...ALL_FEATURES, 'calendar_sync', 'api_access']
 const PRO_FEATURES: Gated[] = [
   ...PAID_FEATURES,
-  'api_access',
   'heidi',
   'ai_import',
   'document_templates',

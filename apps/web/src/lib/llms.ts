@@ -105,7 +105,7 @@ export function llmsTxt(): string {
     '',
     '## Developers',
     '',
-    `- [API documentation](${DOCS_URL}): the REST API and its OpenAPI catalogue, with personal API tokens`,
+    `- [API documentation](${DOCS_URL}): the REST API and OpenAPI catalogue. Create personal API tokens on Basic, Pro or Business.`,
     `- [MCP server](${PLATFORM_URL}/api/mcp): remote MCP (Streamable HTTP) with the API's operations as tools; ` +
       'authenticate with a personal API token (Authorization: Bearer hvt_…)',
     '',

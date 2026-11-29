@@ -115,6 +115,7 @@ export const OFFER_FEATURES = {
   expenses: 'free',
   scheduling: 'free',
   calendar_sync: 'basic',
+  api_access: 'basic',
   document_library: 'free',
   recipient_document_access: 'free',
   dashboard_reports: 'free',
@@ -148,12 +149,9 @@ export const OFFER_FEATURE_KEYS = Object.keys(OFFER_FEATURES).filter((key): key 
   Object.hasOwn(OFFER_FEATURES, key),
 )
 /** The comparison's bundles that callers name as one feature: templates and signatures, corrections and VAT. */
-export type Feature = OfferFeature | 'templates_signatures' | 'corrections_vat' | 'api_access'
+export type Feature = OfferFeature | 'templates_signatures' | 'corrections_vat'
 
-/** API & MCP tokens: an internal key of the offer (not in its public `features`), Pro and Business (00065). */
-const API_FROM: PlanId = 'pro'
-
-const offerFeature = (feature: Exclude<Feature, 'api_access'>): OfferFeature =>
+const offerFeature = (feature: Feature): OfferFeature =>
   feature === 'templates_signatures'
     ? 'simple_signatures'
     : feature === 'corrections_vat'
@@ -161,7 +159,7 @@ const offerFeature = (feature: Exclude<Feature, 'api_access'>): OfferFeature =>
       : feature
 
 export function has(plan: PlanId, feature: Feature): boolean {
-  const from = feature === 'api_access' ? API_FROM : OFFER_FEATURES[offerFeature(feature)]
+  const from = OFFER_FEATURES[offerFeature(feature)]
   return from !== null && PLAN_IDS.indexOf(plan) >= PLAN_IDS.indexOf(from)
 }
 
@@ -348,7 +346,7 @@ export const plansIn = perLanguage((translate, language) => {
     return v
   }
 
-  /** The sixteen business benefits the API compares, in this order (public_pricing.comparison_rows). */
+  /** Business benefits the API compares, in offer order (public_pricing.comparison_rows). */
   const BENEFITS: Benefit[] = [
     {
       key: 'invoicing',
@@ -450,6 +448,12 @@ export const plansIn = perLanguage((translate, language) => {
       label: translate('noSentWithHelvetlyOnEmailAndPDFs'),
       limitKeys: [],
       features: ['remove_branding'],
+    },
+    {
+      key: 'api_access',
+      label: translate('featureAPI'),
+      limitKeys: [],
+      features: ['api_access'],
     },
   ]
 
