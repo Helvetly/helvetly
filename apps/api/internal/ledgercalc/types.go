@@ -89,6 +89,7 @@ type Invoice struct {
 	Sign     int                 `json:"sign"`
 	Groups   []invoicecalc.Group `json:"groups"`
 	Rounding invoicecalc.Money   `json:"rounding"`
+	SalesTax invoicecalc.Money   `json:"sales_tax"` // US sales tax, owed to the states like output VAT
 }
 
 // Payment is a payment on an invoice, or a refund when Refund is true.

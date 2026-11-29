@@ -143,14 +143,20 @@ type Stripe struct {
 	// it enabled in the dashboard and the products need an eligible tax code (txcd_10103001, SaaS).
 	ManagedPayments bool
 	APIBase         string // https://api.stripe.com, or stripe-mock / a fake in tests
+	// ConnectWebhookSecret (STRIPE_CONNECT_WEBHOOK_SECRET, optional) signs the Connect endpoint's events (account.updated
+	// of the accounts US workspaces connect for sales tax), which Stripe sends to the same URL from its own endpoint.
+	ConnectWebhookSecret string
+	// PublishableKey (STRIPE_PUBLISHABLE_KEY, optional) loads Stripe's embedded tax settings and registrations in the
+	// platform; without it a connected workspace manages them in its own Stripe Dashboard.
+	PublishableKey string
 }
 
 func (c Config) BillingEnabled() bool { return c.Stripe.SecretKey != "" }
 
-// WebhookSecrets are the signing secrets in WebhookSecret, trimmed, empty ones left out.
+// WebhookSecrets are the signing secrets in WebhookSecret and ConnectWebhookSecret, trimmed, empty ones left out.
 func (s Stripe) WebhookSecrets() []string {
 	var out []string
-	for v := range strings.SplitSeq(s.WebhookSecret, ",") {
+	for v := range strings.SplitSeq(s.WebhookSecret+","+s.ConnectWebhookSecret, ",") {
 		if v = strings.TrimSpace(v); v != "" {
 			out = append(out, v)
 		}
@@ -453,13 +459,20 @@ func Load() (Config, error) {
 	}
 
 	c.Stripe = Stripe{SecretKey: env("STRIPE_SECRET_KEY", ""), WebhookSecret: env("STRIPE_WEBHOOK_SECRET", ""),
-		AutomaticTax: boolean("STRIPE_AUTOMATIC_TAX", true), ManagedPayments: boolean("STRIPE_MANAGED_PAYMENTS", false), APIBase: env("STRIPE_API_BASE", "https://api.stripe.com")}
+		AutomaticTax: boolean("STRIPE_AUTOMATIC_TAX", true), ManagedPayments: boolean("STRIPE_MANAGED_PAYMENTS", false), APIBase: env("STRIPE_API_BASE", "https://api.stripe.com"),
+		ConnectWebhookSecret: env("STRIPE_CONNECT_WEBHOOK_SECRET", ""), PublishableKey: env("STRIPE_PUBLISHABLE_KEY", "")}
 	if c.Stripe.SecretKey != "" {
 		if !strings.HasPrefix(c.Stripe.SecretKey, "sk_") && !strings.HasPrefix(c.Stripe.SecretKey, "rk_") {
 			fail("STRIPE_SECRET_KEY must be a Stripe secret or restricted key (sk_… or rk_…)")
 		}
+		if v := c.Stripe.ConnectWebhookSecret; v != "" && !strings.HasPrefix(v, "whsec_") {
+			fail("STRIPE_CONNECT_WEBHOOK_SECRET must be a Stripe signing secret (whsec_…)")
+		}
+		if v := c.Stripe.PublishableKey; v != "" && !strings.HasPrefix(v, "pk_") {
+			fail("STRIPE_PUBLISHABLE_KEY must be a Stripe publishable key (pk_…)")
+		}
 		secrets := c.Stripe.WebhookSecrets()
-		if len(secrets) == 0 || slices.ContainsFunc(secrets, func(v string) bool { return !strings.HasPrefix(v, "whsec_") }) {
+		if strings.TrimSpace(c.Stripe.WebhookSecret) == "" || slices.ContainsFunc(secrets, func(v string) bool { return !strings.HasPrefix(v, "whsec_") }) {
 			fail("STRIPE_WEBHOOK_SECRET is required with STRIPE_SECRET_KEY (whsec_…, from `docker compose logs stripe` or the dashboard; several separated by commas)")
 		}
 		if u, err := url.Parse(c.Stripe.APIBase); err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" {

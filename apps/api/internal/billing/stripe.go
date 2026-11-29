@@ -1,6 +1,7 @@
 package billing
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -50,10 +51,35 @@ func (e *StripeError) Error() string {
 // else a 429 (rate limit, or lock_timeout), and a 409 idempotency_key_in_use (the same key still in flight). Never a
 // network error or another 5xx: Stripe may have done it.
 func (c *StripeClient) Call(ctx context.Context, method, path string, form url.Values, idempotencyKey string, out any) error {
+	return c.call(ctx, request{method: method, path: path, form: form, idempotencyKey: idempotencyKey}, out)
+}
+
+// CallAs is Call on a connected account's behalf (the Stripe-Account header).
+func (c *StripeClient) CallAs(ctx context.Context, account, method, path string, form url.Values, idempotencyKey string, out any) error {
+	return c.call(ctx, request{method: method, path: path, form: form, idempotencyKey: idempotencyKey, account: account}, out)
+}
+
+// PostJSON posts a JSON body: the v2 API (/v2/…) takes JSON, not a form.
+func (c *StripeClient) PostJSON(ctx context.Context, path string, body any, idempotencyKey string, out any) error {
+	raw, err := json.Marshal(body)
+	if err != nil {
+		return fmt.Errorf("stripe POST %s: %w", path, err)
+	}
+	return c.call(ctx, request{method: http.MethodPost, path: path, json: raw, idempotencyKey: idempotencyKey}, out)
+}
+
+type request struct {
+	method, path, idempotencyKey, account string
+	form                                  url.Values
+	json                                  []byte
+}
+
+func (c *StripeClient) call(ctx context.Context, rq request, out any) error {
+	method, path := rq.method, rq.path
 	ctx, cancel := context.WithTimeout(ctx, 20*time.Second)
 	defer cancel()
 	for attempt := 0; ; attempt++ {
-		raw, err := c.once(ctx, method, path, form, idempotencyKey)
+		raw, err := c.once(ctx, rq)
 		var se *StripeError
 		if errors.As(err, &se) && se.retry && attempt < stripeRetries {
 			select {
@@ -73,14 +99,19 @@ func (c *StripeClient) Call(ctx context.Context, method, path string, form url.V
 }
 
 // once sends one request: the body of a 2xx answer, else a *StripeError that says whether it may be sent again.
-func (c *StripeClient) once(ctx context.Context, method, path string, form url.Values, idempotencyKey string) ([]byte, error) {
+func (c *StripeClient) once(ctx context.Context, rq request) ([]byte, error) {
+	method, path, form, idempotencyKey := rq.method, rq.path, rq.form, rq.idempotencyKey
 	target := c.base + path
 	var body io.Reader
-	if method == http.MethodGet || method == http.MethodDelete {
+	contentType := "application/x-www-form-urlencoded"
+	switch {
+	case rq.json != nil:
+		body, contentType = bytes.NewReader(rq.json), "application/json"
+	case method == http.MethodGet || method == http.MethodDelete:
 		if len(form) > 0 {
 			target += "?" + form.Encode()
 		}
-	} else {
+	default:
 		body = strings.NewReader(form.Encode())
 	}
 	req, err := http.NewRequestWithContext(ctx, method, target, body)
@@ -90,7 +121,10 @@ func (c *StripeClient) once(ctx context.Context, method, path string, form url.V
 	req.SetBasicAuth(c.key, "")
 	req.Header.Set("Stripe-Version", stripeVersion)
 	if body != nil {
-		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+		req.Header.Set("Content-Type", contentType)
+	}
+	if rq.account != "" {
+		req.Header.Set("Stripe-Account", rq.account)
 	}
 	if idempotencyKey != "" {
 		req.Header.Set("Idempotency-Key", idempotencyKey)

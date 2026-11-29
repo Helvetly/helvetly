@@ -654,6 +654,14 @@ func (r *renderer) totals(y float64) float64 {
 			rows = append(rows, row{label, g.VATAmount, false})
 		}
 	}
+	if st := inv.SalesTax; st != nil { // a US seller: sales tax per jurisdiction instead of VAT
+		for _, j := range st.Jurisdictions {
+			rows = append(rows, row{SalesTaxLabel(j), j.Amount, false})
+		}
+		if len(st.Jurisdictions) == 0 {
+			rows = append(rows, row{l.SalesTaxNone, 0, false})
+		}
+	}
 	rows = append(rows, row{total, inv.Total, inv.RoundingAmount == 0})
 	if inv.RoundingAmount != 0 {
 		rows = append(rows, row{l.Rounding, inv.RoundingAmount, false}, row{final, inv.Payable(), true})
@@ -903,4 +911,18 @@ func withHelvetly(page string, l labels, sent bool) string {
 		return page
 	}
 	return page + "  ·  " + l.MadeWith + " Helvetly"
+}
+
+// SalesTaxLabel names a jurisdiction's row: "California State 6.00%", "Los Angeles County 0.25%".
+func SalesTaxLabel(j store.SalesTaxJurisdiction) string {
+	name := j.Name
+	suffix := map[string]string{"state": " State", "county": " County", "city": " City"}[j.Level]
+	if suffix != "" && !strings.HasSuffix(name, suffix) {
+		name += suffix
+	}
+	rate := j.Rate
+	if r, err := strconv.ParseFloat(j.Rate, 64); err == nil {
+		rate = strconv.FormatFloat(r, 'f', 2, 64)
+	}
+	return name + " " + rate + "%"
 }

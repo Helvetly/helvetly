@@ -56,6 +56,8 @@ export const AUDIT_KINDS = [
   'workspace.portal_domain_removed',
   'workspace.reply_to_changed',
   'workspace.client_emails_changed',
+  'sales_tax.connected',
+  'sales_tax.disconnected',
   'portal.preview_started',
   'portal.preview_ended',
   'portal.participant_signed_in',
@@ -325,6 +327,12 @@ function words(event: FinancialEvent): { line: string; amount: string | null } {
       }
     case 'approvals.group_deleted':
       return { line: translate('auditSentenceGroupDeleted'), amount: null }
+    case 'sales_tax.connected':
+    case 'sales_tax.disconnected':
+      return {
+        line: translate('auditSentenceSalesTax', { action, account: text(event.payload.account_id) }),
+        amount: null,
+      }
     case 'approvals.policy_saved':
       return {
         line: translate('auditSentencePolicySaved', { doc: text(event.payload.doc_type) }),

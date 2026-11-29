@@ -136,3 +136,11 @@ func TestPostAcquisitionTax(t *testing.T) {
 		t.Fatalf("no acquisition tax without reverse charge: %+v", rows)
 	}
 }
+
+func TestPostSalesTaxGoesToOutputTax(t *testing.T) {
+	rows := Post(DefaultAccounts(), Sources{Invoices: []Invoice{{Ref: "US1", Sign: 1, Currency: "USD",
+		Groups: []invoicecalc.Group{{Category: "O", TaxableAmount: 100000}}, SalesTax: 10250}}})
+	if got := brief(rows); !reflect.DeepEqual(got, [][3]any{{"1100", "3200", invoicecalc.Money(100000)}, {"1100", "2200", invoicecalc.Money(10250)}}) {
+		t.Fatalf("got %v", got)
+	}
+}
