@@ -105,6 +105,7 @@ type Expense struct {
 	ExchangeRate         invoicecalc.Rate    `json:"exchange_rate"`
 	ExchangeRateDate     *string             `json:"exchange_rate_date"`
 	ExchangeRateSource   *string             `json:"exchange_rate_source"`
+	PaidBaseTotal        *invoicecalc.Money  `json:"paid_base_total"` // the amount paid in the base currency, which the rate is derived from
 	Base                 ExpenseBase         `json:"base"`
 	PaymentStatus        string              `json:"payment_status"`
 	PaidOn               *string             `json:"paid_on"`
@@ -144,7 +145,8 @@ func (e *Expense) Derive(today string) {
 		{"category", e.CategoryID == nil},
 		{"total", e.Total == 0},
 		{"items", e.UnnamedItems || unnamedItems(e.EntryMode, e.Lines)},
-		{"exchange_rate", e.Currency != e.Base.Currency && (e.ExchangeRateDate == nil || e.ExchangeRateSource == nil)},
+		{"exchange_rate", e.Currency != e.Base.Currency && (e.ExchangeRateDate == nil || e.ExchangeRateSource == nil ||
+			*e.ExchangeRateSource == "paid_amount" && e.PaidBaseTotal == nil)},
 		{"receipt", e.ReceiptsCount == 0 && e.ReceiptMissingReason == nil},
 	} {
 		if f.missing {
@@ -356,7 +358,7 @@ var expenseColumns = `e.id, e.number, e.status, e.source, e.supplier_name, e.sup
 	e.base_deductible_vat, e.payment_status, e.paid_on::text, e.payment_method, e.paid_by, pb.name, ` + avatarOf("pb") + `, e.reimbursed_on::text, e.note,
 	e.receipt_missing_reason, (SELECT count(*) FROM expense_receipts r WHERE r.expense_id = e.id), e.created_by, cb.name, ` + avatarOf("cb") + `,
 	e.booked_at, e.booked_by, bb.name, ` + avatarOf("bb") + `, e.voided_at, e.voided_by, vb.name, ` + avatarOf("vb") + `, e.void_reason, e.created_at, e.updated_at,
-	e.reverse_charge, e.input_tax_box, e.entry_mode, ` + unnamedItemsSQL + `, ` + approvalStateOf("e")
+	e.reverse_charge, e.input_tax_box, e.entry_mode, e.paid_base_total, ` + unnamedItemsSQL + `, ` + approvalStateOf("e")
 
 const expenseFrom = ` FROM expenses e LEFT JOIN expense_categories c ON c.id = e.category_id
 	LEFT JOIN users pb ON pb.id = e.paid_by LEFT JOIN users cb ON cb.id = e.created_by
@@ -374,7 +376,7 @@ func scanExpense(row interface{ Scan(...any) error }, today string) (Expense, er
 		&e.Base.DeductibleVAT, &e.PaymentStatus, &e.PaidOn, &e.PaymentMethod, &e.PaidByID, &paidByName, &paidByAvatar, &e.ReimbursedOn, &e.Note,
 		&e.ReceiptMissingReason, &e.ReceiptsCount, &createdBy, &createdByName, &createdByAvatar,
 		&e.BookedAt, &bookedBy, &bookedByName, &bookedByAvatar, &e.VoidedAt, &voidedBy, &voidedByName, &voidedByAvatar, &e.VoidReason, &e.CreatedAt, &e.UpdatedAt,
-		&e.ReverseCharge, &e.InputTaxBox, &e.EntryMode, &e.UnnamedItems, &e.ApprovalState)
+		&e.ReverseCharge, &e.InputTaxBox, &e.EntryMode, &e.PaidBaseTotal, &e.UnnamedItems, &e.ApprovalState)
 	if err != nil {
 		return e, err
 	}
@@ -457,13 +459,14 @@ func (q Q) SaveExpense(ctx context.Context, workspaceID string, e Expense, now t
 		exchange_rate = $19, exchange_rate_date = $20, exchange_rate_source = $21, base_currency = $22, base_net_total = $23,
 		base_vat_total = $24, base_total = $25, base_deductible_vat = $26, payment_status = $27, paid_on = $28,
 		payment_method = $29, paid_by = $30, reimbursed_on = $31, note = $32, receipt_missing_reason = $33, updated_at = $34,
-		supplier_country = $35, reverse_charge = $36, input_tax_box = $37, entry_mode = COALESCE(NULLIF($38, ''), 'single')
+		supplier_country = $35, reverse_charge = $36, input_tax_box = $37, entry_mode = COALESCE(NULLIF($38, ''), 'single'),
+		paid_base_total = $39
 		WHERE workspace_id = $1 AND id = $2`,
 		workspaceID, e.ID, e.SupplierName, e.SupplierVATNumber, e.Reference, e.Description, e.CategoryID, e.DocumentDate, e.DueDate,
 		e.Currency, e.AmountMode, e.InputTax, e.DeductiblePercent, e.NetTotal, e.VATTotal, e.Total, e.DeductibleVAT, breakdown,
 		e.ExchangeRate, e.ExchangeRateDate, e.ExchangeRateSource, e.Base.Currency, e.Base.NetTotal, e.Base.VATTotal, e.Base.Total,
 		e.Base.DeductibleVAT, e.PaymentStatus, e.PaidOn, e.PaymentMethod, e.PaidByID, e.ReimbursedOn, e.Note, e.ReceiptMissingReason, now, e.SupplierCountry,
-		e.ReverseCharge, e.InputTaxBox, e.EntryMode)
+		e.ReverseCharge, e.InputTaxBox, e.EntryMode, e.PaidBaseTotal)
 	if err != nil {
 		return err
 	}
@@ -546,7 +549,8 @@ var expenseNumber = regexp.MustCompile(`^#?(\d{1,18})$`)
 
 // incompleteSQL mirrors Expense.Derive's missing fields for drafts.
 const incompleteSQL = `(e.status = 'draft' AND (e.supplier_name IS NULL OR e.document_date IS NULL OR e.category_id IS NULL OR e.total = 0
-	OR (e.currency <> e.base_currency AND (e.exchange_rate_date IS NULL OR e.exchange_rate_source IS NULL))
+	OR (e.currency <> e.base_currency AND (e.exchange_rate_date IS NULL OR e.exchange_rate_source IS NULL
+		OR (e.exchange_rate_source = 'paid_amount' AND e.paid_base_total IS NULL)))
 	OR (e.receipt_missing_reason IS NULL AND NOT EXISTS (SELECT 1 FROM expense_receipts r WHERE r.expense_id = e.id))
 	OR (` + unnamedItemsSQL + `)))`
 

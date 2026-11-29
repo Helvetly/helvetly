@@ -46,6 +46,9 @@ export type FormValues = {
   exchange_rate: string
   exchange_rate_date: string
   exchange_rate_source: RateSource | ''
+  /** How a foreign currency is converted: by the rate typed, or by the amount paid in the base currency. */
+  rate_mode: RateMode
+  paid_base_total: string
   paid: boolean
   paid_on: string
   payment_method: PaymentMethod | ''
@@ -55,6 +58,8 @@ export type FormValues = {
   note: string
   receipt_missing_reason: string
 }
+
+export type RateMode = 'rate' | 'paid'
 
 export type FieldErrors = Partial<Record<string, string>>
 
@@ -104,6 +109,8 @@ export function emptyValues(currency: string, vatRate: string, registered: boole
     exchange_rate: '',
     exchange_rate_date: '',
     exchange_rate_source: '',
+    rate_mode: 'rate',
+    paid_base_total: '',
     paid: false,
     paid_on: '',
     payment_method: '',
@@ -144,6 +151,8 @@ export function valuesFromExpense(expense: Expense): FormValues {
     exchange_rate: foreign ? expense.exchange_rate : '',
     exchange_rate_date: expense.exchange_rate_date ?? '',
     exchange_rate_source: expense.exchange_rate_source ?? '',
+    rate_mode: foreign && expense.paid_base_total !== null ? 'paid' : 'rate',
+    paid_base_total: expense.paid_base_total ?? '',
     paid: expense.payment_status === 'paid',
     paid_on: expense.paid_on ?? '',
     payment_method: expense.payment_method ?? '',
@@ -152,6 +161,27 @@ export function valuesFromExpense(expense: Expense): FormValues {
     reimbursed_on: expense.reimbursed_on ?? '',
     note: expense.note ?? '',
     receipt_missing_reason: expense.receipt_missing_reason ?? '',
+  }
+}
+
+/**
+ * The values converted the other way. Each mode keeps what was typed for it; the amount paid is dated by the payment
+ * (else the document) unless a rate date is there, and the rate list never shows the derived source.
+ */
+export function withRateMode(values: FormValues, mode: RateMode): FormValues {
+  if (mode === values.rate_mode) return values
+  if (mode === 'rate')
+    return {
+      ...values,
+      rate_mode: mode,
+      exchange_rate_source:
+        values.exchange_rate_source === 'paid_amount' ? '' : values.exchange_rate_source,
+    }
+  return {
+    ...values,
+    rate_mode: mode,
+    exchange_rate_date:
+      values.exchange_rate_date || (values.paid && values.paid_on) || values.document_date,
   }
 }
 
@@ -214,7 +244,12 @@ export function validate(values: FormValues, today: string, booking: boolean): F
     if (share === null || Number(share) <= 0 || Number(share) >= 100)
       errors.deductible_percent = translate('enterAShareAbove0AndBelow100')
   }
-  if (values.exchange_rate.trim()) {
+  if (values.rate_mode === 'paid' && values.paid_base_total.trim()) {
+    const paid = parseDecimalInput(values.paid_base_total, 2)
+    if (paid === null || !(Number(paid) > 0))
+      errors.paid_base_total = translate('enterTheAmountPaidAbove0')
+  }
+  if (values.rate_mode === 'rate' && values.exchange_rate.trim()) {
     const rate = parseDecimalInput(values.exchange_rate, 6)
     if (rate === null || Number(rate) <= 0)
       errors.exchange_rate = translate('enterARateAbove0EG09412')
@@ -269,6 +304,7 @@ export function toInput(
   if (options.booked) return { ...payment, note: blank(values.note) }
 
   const foreign = values.currency !== options.baseCurrency
+  const paidMode = foreign && values.rate_mode === 'paid'
   return {
     supplier_name: blank(values.supplier_name),
     supplier_vat_number: blank(values.supplier_vat_number),
@@ -297,11 +333,13 @@ export function toInput(
     ...(values.input_tax === 'partial'
       ? { deductible_percent: parseDecimalInput(values.deductible_percent, 2) ?? '0' }
       : {}),
-    ...(foreign && values.exchange_rate.trim()
+    ...(foreign && !paidMode && values.exchange_rate.trim()
       ? { exchange_rate: parseDecimalInput(values.exchange_rate, 6) ?? undefined }
       : {}),
     exchange_rate_date: foreign ? values.exchange_rate_date || null : null,
-    exchange_rate_source: foreign ? values.exchange_rate_source || null : null,
+    // The API sets the source paid_amount with the amount; without one the rate is still to be entered.
+    exchange_rate_source: foreign && !paidMode ? values.exchange_rate_source || null : null,
+    paid_base_total: paidMode ? parseDecimalInput(values.paid_base_total, 2, true) : null,
     ...payment,
     note: blank(values.note),
     receipt_missing_reason: blank(values.receipt_missing_reason),
@@ -396,6 +434,7 @@ export const ERROR_ORDER = [
   'description',
   'lines',
   'exchange_rate',
+  'paid_base_total',
   'deductible_percent',
   'paid_on',
   'reimbursed_on',

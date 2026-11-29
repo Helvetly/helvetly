@@ -179,6 +179,7 @@ export const expense = (change: Partial<Expense>): Expense => ({
   exchange_rate: '1',
   exchange_rate_date: null,
   exchange_rate_source: null,
+  paid_base_total: null,
   base: {
     currency: 'CHF',
     net_total: '170.77',

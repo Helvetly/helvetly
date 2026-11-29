@@ -4,6 +4,7 @@ import { parseDecimalInput, toCents } from '@/lib/invoices'
 
 import {
   newLine,
+  withRateMode,
   withSupplierCountry,
   type FormValues,
   type LineValues,
@@ -34,6 +35,7 @@ const GROUP_OF: Partial<Record<string, ReadGroup>> = {
   document_date: 'document',
   due_date: 'document',
   payment: 'payment',
+  paid_base_total: 'payment',
 }
 
 /** Below this the category is filled but marked to check. */
@@ -78,6 +80,8 @@ export function applyRecognition(
   options: {
     registered: boolean
     currencyOk: (code: string) => boolean
+    /** The workspace's currency: a card's charge in it converts the expense by what was paid. */
+    baseCurrency: string
     /** The starting country is the person's saved habit (even CH), not the form's built-in fallback. */
     countrySaved: boolean
   },
@@ -146,6 +150,15 @@ export function applyRecognition(
     }
   }
 
+  const paid = applied.includes('amounts') ? paidFrom(suggestions, options.baseCurrency) : null
+  if (paid) {
+    if (RATE_FIELDS.some((field) => touched.has(field))) kept.push('paid_base_total')
+    else {
+      values = withRateMode({ ...values, paid_base_total: paid }, 'paid')
+      applied.push('paid_base_total')
+    }
+  }
+
   const uncertain = applied.filter((field) => {
     if (field === 'category_id') return (category?.confidence ?? 0) < SURE_CATEGORY
     const group = GROUP_OF[field]
@@ -155,6 +168,22 @@ export function applyRecognition(
 }
 
 const PAYMENT_FIELDS = ['paid', 'paid_on', 'payment_method'] as const
+const RATE_FIELDS = [
+  'rate_mode',
+  'exchange_rate',
+  'exchange_rate_date',
+  'exchange_rate_source',
+  'paid_base_total',
+] as const
+
+/** What a foreign-currency document was charged in the base currency (a card's conversion), else null. */
+export function paidFrom(s: ReceiptSuggestions, baseCurrency: string): string | null {
+  const currency = s.currency?.toUpperCase()
+  if (!currency || currency === baseCurrency) return null
+  if (s.payment.charged_currency?.toUpperCase() !== baseCurrency) return null
+  const amount = parseDecimalInput(s.payment.charged_amount ?? '', 2, true)
+  return amount && Number(amount) > 0 ? amount : null
+}
 
 /**
  * The document's items when it lists several that add up to its gross total (an expense report, a hotel bill), else

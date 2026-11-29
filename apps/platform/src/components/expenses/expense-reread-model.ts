@@ -4,10 +4,11 @@ import type { Expense, ReceiptSuggestions } from '@/lib/expenses'
 import { translate } from '@/lib/i18n'
 import { formatDay, formatMoney, toCents } from '@/lib/invoices'
 
-import { withSupplierCountry, type FormValues } from './expense-form-model'
+import { withRateMode, withSupplierCountry, type FormValues } from './expense-form-model'
 import {
   amountsFrom,
   isDate,
+  paidFrom,
   TEXT_FIELDS,
   textOf,
   type TextField,
@@ -24,6 +25,7 @@ export const recognizedLabel = (field: string) =>
     document_date: translate('receiptDate'),
     due_date: translate('dueDate'),
     amounts: translate('amounts'),
+    paid_base_total: translate('amountPaid'),
     payment: translate('payment'),
     category_id: translate('category'),
   })[field] ?? field
@@ -33,7 +35,7 @@ export type RereadField = TextField | 'category_id' | 'amounts' | 'payment'
 /** One value the reading would change: what the draft has now, what the receipt says, and whether now is empty. */
 export type RereadRow = { field: RereadField; now: string; read: string; empty: boolean }
 
-type Options = { registered: boolean; currencyOk: (code: string) => boolean }
+type Options = { registered: boolean; currencyOk: (code: string) => boolean; baseCurrency: string }
 
 const lineKey = (line: { amount: string; vat_rate: string }) =>
   `${toCents(line.amount)}@${Number(line.vat_rate)}`
@@ -149,5 +151,8 @@ export function applyReread(
       paid_on: paidOn,
       payment_method: s.payment.method ?? next.payment_method,
     }
+  // The amounts come with what they were charged in the base currency, when the receipt shows it (dated by the payment).
+  const paid = money ? paidFrom(s, options.baseCurrency) : null
+  if (paid) next = withRateMode({ ...next, paid_base_total: paid }, 'paid')
   return next
 }

@@ -358,6 +358,9 @@ type expense struct {
 	Country       string   `json:"supplier_country"`
 	Percent       string   `json:"deductible_percent"`
 	ExchangeRate  string   `json:"exchange_rate"`
+	RateDate      *string  `json:"exchange_rate_date"`
+	RateSource    *string  `json:"exchange_rate_source"`
+	PaidBaseTotal *string  `json:"paid_base_total"`
 	PaymentStatus string   `json:"payment_status"`
 	PaidOn        *string  `json:"paid_on"`
 	IsComplete    bool     `json:"is_complete"`
@@ -368,8 +371,11 @@ type expense struct {
 		AccountCode string `json:"account_code"`
 	} `json:"category"`
 	Base struct {
-		Currency string `json:"currency"`
-		Total    string `json:"total"`
+		Currency      string `json:"currency"`
+		Total         string `json:"total"`
+		NetTotal      string `json:"net_total"`
+		VATTotal      string `json:"vat_total"`
+		DeductibleVAT string `json:"deductible_vat"`
 	} `json:"base"`
 	PaidByMember *struct{ ID string }   `json:"paid_by_member"`
 	CreatedBy    *struct{ Name string } `json:"created_by"`
@@ -626,6 +632,64 @@ func TestInput(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+// TestPaidBaseTotal: a foreign-currency expense converted by what was paid in the base currency books exactly that
+// amount, whatever the lines, VAT rates and deductible share; the rate is derived and dated by the payment.
+func TestPaidBaseTotal(t *testing.T) {
+	e := newEnv(t)
+	b := e.workspace()
+	path := "/api/v1/expenses/"
+	usd := e.create(b, map[string]any{"currency": "USD", "supplier_country": "US", "document_date": "2026-11-02",
+		"lines": []map[string]any{{"amount": "152.00", "vat_rate": "0"}}, "paid_base_total": "132.56"})
+	if usd.Base.Total != "132.56" || usd.ExchangeRate != "0.872105" || *usd.RateSource != "paid_amount" ||
+		*usd.RateDate != "2026-11-02" || *usd.PaidBaseTotal != "132.56" || slices.Contains(usd.MissingFields, "exchange_rate") {
+		t.Fatalf("card payment: %+v", usd)
+	}
+
+	// Two VAT rates and full input tax: the base VAT and the deductible part are the paid amount's share, net the rest.
+	var got struct{ Data expense }
+	e.do(b, "PATCH", path+usd.ID, map[string]any{"currency": "EUR", "supplier_country": "DE", "input_tax": "full",
+		"payment_status": "paid", "paid_on": "2026-11-05", "exchange_rate_date": nil, "paid_base_total": "161.37",
+		"lines": []map[string]any{{"amount": "119.00", "vat_rate": "19"}, {"amount": "53.50", "vat_rate": "7"}}}, 200, &got)
+	x := got.Data
+	if x.Total != "172.50" || x.Base.Total != "161.37" || x.Base.VATTotal != "21.05" || x.Base.NetTotal != "140.32" ||
+		x.Base.DeductibleVAT != "21.05" || x.ExchangeRate != "0.935478" || *x.RateDate != "2026-11-05" {
+		t.Fatalf("two rates: %+v", x)
+	}
+
+	// New lines derive a new rate; the base total stays what was paid.
+	e.do(b, "PATCH", path+usd.ID, map[string]any{"lines": []map[string]any{{"amount": "1234567.89", "vat_rate": "0"}},
+		"paid_base_total": "1076543.21"}, 200, &got)
+	if got.Data.Base.Total != "1076543.21" || got.Data.ExchangeRate != "0.872" {
+		t.Fatalf("rate a rappen off: %+v", got.Data)
+	}
+
+	// Back to a typed rate: the rate converts again and its source is the person's.
+	e.do(b, "PATCH", path+usd.ID, map[string]any{"paid_base_total": nil, "exchange_rate": "0.9", "exchange_rate_source": "bank",
+		"lines": []map[string]any{{"amount": "100.00", "vat_rate": "0"}}}, 200, &got)
+	if got.Data.PaidBaseTotal != nil || got.Data.Base.Total != "90.00" || *got.Data.RateSource != "bank" {
+		t.Fatalf("back to a rate: %+v", got.Data)
+	}
+	// The source "paid amount" without the amount leaves the rate to be entered.
+	e.do(b, "PATCH", path+usd.ID, map[string]any{"exchange_rate_source": "paid_amount"}, 200, &got)
+	if !slices.Contains(got.Data.MissingFields, "exchange_rate") {
+		t.Fatalf("paid_amount without the amount: %+v", got.Data)
+	}
+
+	// No total yet: nothing to divide by, nothing booked in the base currency.
+	empty := e.create(b, map[string]any{"currency": "USD", "paid_base_total": "50.00"})
+	if empty.Base.Total != "0.00" || *empty.PaidBaseTotal != "50.00" {
+		t.Fatalf("no total: %+v", empty)
+	}
+	// The home currency has no paid amount to convert by.
+	home := e.create(b, map[string]any{"currency": "CHF", "paid_base_total": "50.00", "lines": []map[string]any{{"amount": "10.00"}}})
+	if home.PaidBaseTotal != nil || home.Base.Total != "10.00" || home.RateSource != nil {
+		t.Fatalf("home currency: %+v", home)
+	}
+	for _, bad := range []any{"0", "-1.00", "1.001", "abc", "1000000000.00"} {
+		e.fails(b, "POST", "/api/v1/expenses", map[string]any{"currency": "USD", "paid_base_total": bad}, 422, "validation_failed", "paid_base_total")
 	}
 }
 

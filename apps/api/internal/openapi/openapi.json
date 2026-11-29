@@ -9571,7 +9571,13 @@
             "format": "date"
           },
           "exchange_rate_source": {
-            "type": ["string", "null"]
+            "type": ["string", "null"],
+            "description": "estv_monthly, estv_daily, bank, manual, or paid_amount when the rate is derived from paid_base_total."
+          },
+          "paid_base_total": {
+            "type": ["string", "null"],
+            "pattern": "^\\d+\\.\\d{2}$",
+            "description": "The amount paid in the workspace currency for a foreign-currency expense; when set, base.total equals it exactly and exchange_rate is derived from it (paid_base_total / total, six decimals)."
           },
           "base": {
             "$ref": "#/components/schemas/ExpenseBase"
@@ -13498,7 +13504,12 @@
           },
           "exchange_rate_source": {
             "type": ["string", "null"],
-            "enum": ["estv_monthly", "estv_daily", "bank", "manual", null]
+            "enum": ["estv_monthly", "estv_daily", "bank", "manual", "paid_amount", null],
+            "description": "Set to paid_amount whenever paid_base_total is given."
+          },
+          "paid_base_total": {
+            "type": ["string", "number", "null"],
+            "description": "Instead of exchange_rate: the amount paid in the workspace currency (a card or bank charge), above 0 with 2 decimals. The base total is then exactly this amount and the rate is derived from it; exchange_rate_date defaults to paid_on, else document_date. null converts by exchange_rate again."
           },
           "payment_status": {
             "type": "string",

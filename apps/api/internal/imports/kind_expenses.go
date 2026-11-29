@@ -35,7 +35,9 @@ var expensesKind = Kind{
 		"receipt shows VAT at a second rate, amount is the part at the first rate and amount_2 the part at vat_rate_2 " +
 		"(their sum is the receipt's total). A rate is the percentage shown (\"8.1\"), never an amount; a receipt that shows " +
 		"no VAT has vat_rate null. document_date and due_date are YYYY-MM-DD. currency is the ISO 4217 code printed on " +
-		"the receipt; never convert amounts. supplier_country is the supplier's ISO 3166 alpha-2 code. reverse_charge is " +
+		"the receipt; never convert amounts. When the document also shows what its total was charged in another currency " +
+		"(a card slip's or statement's conversion such as \"USD 152.00 = CHF 132.56\", a charged or billed amount), " +
+		"charged_amount is that amount and charged_currency its ISO 4217 code; else both are null. supplier_country is the supplier's ISO 3166 alpha-2 code. reverse_charge is " +
 		"true only when the invoice says the recipient owes the VAT (reverse charge, Bezugsteuer). Guess nothing: a field " +
 		"the document does not carry is null. category is what the expense was for: pick from the listed categories.",
 	PlacesDocument: true,
@@ -67,6 +69,8 @@ var expensesKind = Kind{
 		"amount_2":            nullable("string", "Part including VAT at a second rate, when shown"),
 		"vat_rate_2":          nullable("string", "The second VAT rate in percent, e.g. 2.6"),
 		"reverse_charge":      nullable("boolean", "true when the recipient owes the VAT (reverse charge)"),
+		"charged_amount":      nullable("string", "The total as charged in another currency, when shown, e.g. 132.56"),
+		"charged_currency":    nullable("string", "ISO 4217 code of charged_amount"),
 		"category": nullable("string", "One of the listed categories, exactly as written; when none fits, a short new "+
 			"category name (Title Case, like the listed ones)"),
 	}),
@@ -170,6 +174,12 @@ func checkExpense(ctx context.Context, q store.Q, workspaceID string, user store
 			invalid["reverse_charge"] = "Choose yes or no."
 		}
 	}
+	// A charge in the workspace's currency converts the expense by what was paid; one in a third currency is no use.
+	if charged := strings.ToUpper(rawText(data["charged_currency"])); charged == d.Currency && charged != strings.ToUpper(rawText(data["currency"])) {
+		if raw, ok := data["charged_amount"]; ok {
+			body["paid_base_total"] = raw
+		}
+	}
 	var lines []map[string]json.RawMessage
 	var pairs [][2]string // the record's fields of each line
 	for _, pair := range expenseLines {
@@ -228,8 +238,11 @@ func checkExpense(ctx context.Context, q store.Q, workspaceID string, user store
 
 // recordField names the record's field of an ExpenseInput message key ("lines.1.amount" is amount_2).
 func recordField(key string, pairs [][2]string) string {
-	if key == "lines" {
+	switch key {
+	case "lines":
 		return "amount"
+	case "paid_base_total":
+		return "charged_amount"
 	}
 	for i, pair := range pairs {
 		if rest, ok := strings.CutPrefix(key, fmt.Sprintf("lines.%d.", i)); ok {
@@ -293,6 +306,9 @@ const receiptPrompt = "Read the one expense document the attached files show (se
 	"amount being the line's total and date the line's own date when it has one; leave items empty when the document " +
 	"lists none. Dates are YYYY-MM-DD; document.date is the document's date, else its latest line's. currency is " +
 	"the ISO 4217 code printed (\"$\" alone is USD); never convert amounts. supplier.country is the supplier's ISO 3166 alpha-2 code. " +
+	"payment.charged_amount and payment.charged_currency: when the document also shows what its total was charged in " +
+	"another currency (a card slip's or statement's conversion such as \"USD 152.00 = CHF 132.56\", a charged or billed " +
+	"amount), that amount and its ISO 4217 code; else null. Never compute a conversion yourself. " +
 	"payment.status is paid only when the document shows it was paid (a till receipt, \"paid\", a card slip, a " +
 	"statement's booked transactions), unpaid " +
 	"when it asks for payment, else unknown. reverse_charge is true only when the document says the recipient owes the " +
@@ -340,9 +356,11 @@ var (
 			"category":    nullable("string", "Key of a listed category"),
 		})},
 		"payment": record(map[string]any{
-			"status":  map[string]any{"type": "string", "enum": []string{"paid", "unpaid", "unknown"}},
-			"method":  map[string]any{"type": []string{"string", "null"}, "enum": []any{"card", "cash", "bank_transfer", "twint", "other", nil}},
-			"paid_on": nullable("string", "Payment date, YYYY-MM-DD"),
+			"status":           map[string]any{"type": "string", "enum": []string{"paid", "unpaid", "unknown"}},
+			"method":           map[string]any{"type": []string{"string", "null"}, "enum": []any{"card", "cash", "bank_transfer", "twint", "other", nil}},
+			"paid_on":          nullable("string", "Payment date, YYYY-MM-DD"),
+			"charged_amount":   receiptAmount("The total as charged in another currency (a card or bank conversion), when shown"),
+			"charged_currency": nullable("string", "ISO 4217 code of charged_amount"),
 		}),
 		"reverse_charge": map[string]any{"type": "boolean", "description": "true when the recipient owes the VAT"},
 		"category": record(map[string]any{

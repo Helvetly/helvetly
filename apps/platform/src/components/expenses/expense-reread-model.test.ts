@@ -4,7 +4,11 @@ import { expense as storyExpense } from '@/stories/pages/api'
 import { toInput, valuesFromExpense } from './expense-form-model'
 import { applyReread, rereadRows, type RereadField } from './expense-reread-model'
 
-const options = { registered: true, currencyOk: (code: string) => code === 'CHF' || code === 'EUR' }
+const options = {
+  registered: true,
+  baseCurrency: 'CHF',
+  currencyOk: (code: string) => code === 'CHF' || code === 'EUR',
+}
 
 const reading = (more: Partial<ReceiptSuggestions> = {}): ReceiptSuggestions => ({
   supplier: { name: 'SBB CFF FFS', vat_number: null, country: 'CH', iban: null },
@@ -14,7 +18,13 @@ const reading = (more: Partial<ReceiptSuggestions> = {}): ReceiptSuggestions => 
   totals: { net: null, vat: null, gross: '184.60' },
   vat_breakdown: [{ rate: '8.1', net: null, vat: null, gross: '184.60' }],
   items: [],
-  payment: { status: 'unknown', method: null, paid_on: null },
+  payment: {
+    status: 'unknown',
+    method: null,
+    paid_on: null,
+    charged_amount: null,
+    charged_currency: null,
+  },
   reverse_charge: false,
   category: null,
   confidence: {
@@ -118,7 +128,15 @@ test.each<{
   {
     name: 'a payment the draft does not record yet',
     expense: {},
-    s: { payment: { status: 'paid', method: 'card', paid_on: '2026-11-05' } },
+    s: {
+      payment: {
+        status: 'paid',
+        method: 'card',
+        paid_on: '2026-11-05',
+        charged_amount: null,
+        charged_currency: null,
+      },
+    },
     rows: [{ field: 'payment', empty: true }],
   },
 ])('$name', ({ expense, s, rows }) => {
@@ -161,7 +179,13 @@ test('applying changes only the chosen parts', () => {
       { rate: '8.1', net: null, vat: null, gross: '100.00' },
       { rate: '2.6', net: null, vat: null, gross: '50.00' },
     ],
-    payment: { status: 'paid', method: 'twint', paid_on: '2026-11-05' },
+    payment: {
+      status: 'paid',
+      method: 'twint',
+      paid_on: '2026-11-05',
+      charged_amount: null,
+      charged_currency: null,
+    },
     category: {
       id: 'cat_telecom',
       name: 'Telecom',
@@ -229,4 +253,30 @@ test('the category row names both categories in the user’s language', async ()
   expect(row?.read).toBe('Übernachtung · 6641')
   vi.unstubAllEnvs()
   window.history.replaceState(null, '', '/')
+})
+
+test('applying the amounts of a card slip converts by what was paid, dated by the payment', () => {
+  const s = reading({
+    currency: 'EUR',
+    vat_breakdown: [{ rate: '8.1', net: null, vat: null, gross: '290.10' }],
+    payment: {
+      status: 'paid',
+      method: 'card',
+      paid_on: '2026-11-05',
+      charged_amount: '272.37',
+      charged_currency: 'CHF',
+    },
+  })
+  const next = applyReread(
+    valuesFromExpense(storyExpense({ status: 'draft' })),
+    s,
+    new Set<RereadField>(['amounts', 'payment']),
+    options,
+  )
+  expect(next).toMatchObject({
+    currency: 'EUR',
+    rate_mode: 'paid',
+    paid_base_total: '272.37',
+    exchange_rate_date: '2026-11-05',
+  })
 })

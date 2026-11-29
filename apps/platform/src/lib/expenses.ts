@@ -26,7 +26,8 @@ export type AmountMode = 'gross' | 'net'
 /** single: one amount per VAT rate; itemised: one line per item, each with an optional category of its own. */
 export type EntryMode = 'single' | 'itemised'
 export type InputTax = 'full' | 'partial' | 'none'
-export type RateSource = 'estv_monthly' | 'estv_daily' | 'bank' | 'manual'
+/** `paid_amount`: the rate is derived from `paid_base_total` (set by the API, never chosen in the list). */
+export type RateSource = 'estv_monthly' | 'estv_daily' | 'bank' | 'manual' | 'paid_amount'
 export type MissingField =
   | 'supplier_name'
   | 'document_date'
@@ -96,6 +97,8 @@ export type Expense = {
   exchange_rate: Decimal
   exchange_rate_date: string | null
   exchange_rate_source: RateSource | null
+  /** The amount paid in the base currency: base.total equals it and the rate is derived from it. */
+  paid_base_total: Decimal | null
   base: {
     currency: string
     net_total: Decimal
@@ -151,6 +154,7 @@ export type ExpenseInput = {
   exchange_rate: Decimal
   exchange_rate_date: string | null
   exchange_rate_source: RateSource | null
+  paid_base_total: Decimal | null
   payment_status: 'unpaid' | 'paid'
   paid_on: string | null
   payment_method: PaymentMethod | null
@@ -190,7 +194,8 @@ export const MISSING_LABELS: Record<MissingField, string> = {
   receipt: translate('receipt'),
 }
 
-export const RATE_SOURCES: { value: RateSource; label: string }[] = [
+/** The sources a person chooses; `paid_amount` comes with the amount paid instead. */
+export const RATE_SOURCES: { value: Exclude<RateSource, 'paid_amount'>; label: string }[] = [
   { value: 'estv_monthly', label: translate('estvMonthlyRate') },
   { value: 'estv_daily', label: translate('estvDailyRate') },
   { value: 'bank', label: translate('bankStatement') },
@@ -636,6 +641,9 @@ export type ReceiptSuggestions = {
     status: 'paid' | 'unpaid' | 'unknown'
     method: PaymentMethod | null
     paid_on: string | null
+    /** What the total was charged in another currency (a card's conversion), with that currency's code. */
+    charged_amount: string | null
+    charged_currency: string | null
   }
   reverse_charge: boolean
   /** One of the workspace's categories, with the AI's confidence from 0 to 1. */
@@ -706,6 +714,8 @@ export function parseSuggestions(body: unknown): ReceiptSuggestions {
       status: pick(payment.status, ['paid', 'unpaid'] as const) ?? 'unknown',
       method: pick(payment.method, PAYMENT_METHODS),
       paid_on: str(payment.paid_on),
+      charged_amount: str(payment.charged_amount),
+      charged_currency: str(payment.charged_currency),
     },
     reverse_charge: data.reverse_charge === true,
     category:

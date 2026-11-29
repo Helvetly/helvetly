@@ -183,6 +183,45 @@ export const LowConfidence: Story = {
 }
 export const LowConfidenceDark = dark(LowConfidence)
 
+/** A US card slip that shows the charge in CHF: the form converts by the amount paid, dated by the payment. */
+export const ReadingChargedInCHF: Story = {
+  parameters: {
+    msw: {
+      handlers: handlers(() =>
+        HttpResponse.json({
+          data: {
+            ...reading,
+            supplier: { ...reading.supplier, name: 'GitHub, Inc.', country: 'US' },
+            currency: 'USD',
+            totals: { net: '152.00', vat: '0.00', gross: '152.00' },
+            vat_breakdown: [{ rate: '0', net: '152.00', vat: '0.00', gross: '152.00' }],
+            payment: {
+              status: 'paid',
+              method: 'card',
+              paid_on: '2026-11-03',
+              charged_amount: '132.56',
+              charged_currency: 'CHF',
+            },
+          },
+        }),
+      ),
+    },
+  },
+  play: async () => {
+    const view = await pick(receipt('github.png'))
+    await userEvent.click(view.getByRole('button', { name: 'Continue' }))
+    await waitFor(() =>
+      expect(view.getByRole('radio', { name: 'Amount paid in CHF' })).toBeChecked(),
+    )
+    const paid = view.getByRole('textbox', { name: /^Paid in CHF/ })
+    await expect(paid).toHaveValue('132.56')
+    await expect(
+      paid.closest('[data-slot="form-field"]')?.querySelector('[data-ai-mark]'),
+    ).not.toBeNull()
+    await expect(view.getByLabelText('Rate date')).toHaveValue('2026-11-03')
+  },
+}
+
 /** A file with no expense in it is a warning with the next step, not an error. */
 export const ReadNothingFound: Story = {
   parameters: {
