@@ -1,7 +1,7 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
-import { useEffect, useState } from 'react'
 
 import { ApiError, request } from '@/lib/api'
+import { useDebounced } from '@/lib/use-debounced'
 
 /** A company as the Swiss UID register lists it (the API's internal/uidregister). */
 export type RegisterCompany = {
@@ -34,18 +34,9 @@ export const uidRegisterApi = {
 const DEBOUNCE_MS = 400
 const STALE_MS = 10 * 60_000
 
-function useDebounced(value: string) {
-  const [debounced, setDebounced] = useState(value)
-  useEffect(() => {
-    const timer = setTimeout(() => setDebounced(value), DEBOUNCE_MS)
-    return () => clearTimeout(timer)
-  }, [value])
-  return debounced
-}
-
 /** Companies whose name (or UID) matches what is typed; off below two characters. */
 export function useRegisterSearch(term: string, enabled: boolean) {
-  const query = useDebounced(term.trim())
+  const query = useDebounced(term.trim(), DEBOUNCE_MS)
   return useQuery({
     queryKey: ['uid-register', 'search', query.toLowerCase()],
     queryFn: async ({ signal }) => (await uidRegisterApi.search(query, signal)).data,

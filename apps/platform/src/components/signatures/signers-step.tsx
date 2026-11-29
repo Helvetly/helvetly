@@ -19,6 +19,7 @@ import { Check, GripVertical, Pencil, UserPlus, X } from 'lucide-react'
 import { useRef, useState, type DragEvent, type ReactNode } from 'react'
 
 import { initialsOf } from '@/components/initials'
+import { LookupStatus } from '@/components/load-error'
 import { OptionSegments } from '@/components/option-segments'
 import { StepTitle } from '@/components/wizard-sheet'
 import { useClientSearch, type Client } from '@/lib/clients'
@@ -455,7 +456,7 @@ function SignerSearch({
     { label: translate('signerGroupContacts'), items: contacts },
     { label: translate('signerGroupTeam'), items: team },
   ].filter((group) => group.items.length > 0)
-  const listed = groups.length > 0
+  const listed = groups.length > 0 || !clients.isSuccess || !members.isSuccess
   const duplicate = EMAIL.test(query) && taken.has(query)
 
   const pick = (person: Suggestion) => {
@@ -505,6 +506,10 @@ function SignerSearch({
                 event.preventDefault()
             }}
           >
+            <LookupStatus query={clients} what={translate('clients')} />
+            {(members.error || !clients.isPending) && (
+              <LookupStatus query={members} what={translate('members')} />
+            )}
             <CommandList>
               {groups.map((group) => (
                 <CommandGroup key={group.label ?? 'typed'} heading={group.label ?? undefined}>

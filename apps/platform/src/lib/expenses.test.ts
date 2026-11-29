@@ -32,7 +32,7 @@ test('malformed URL values fall back to the defaults', () => {
   expect(
     parseListParams(
       new URLSearchParams(
-        'page=-2&view=approved&sort=-price&from=yesterday&currency=EURO&min=-1&max=1.234&receipt=yes',
+        'page=-2&view=approved&sort=-price&from=2026-02-29&currency=EURO&min=-1&max=1.234&receipt=yes',
       ),
     ),
   ).toEqual(DEFAULT_PARAMS)

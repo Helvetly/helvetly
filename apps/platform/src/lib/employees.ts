@@ -2,6 +2,7 @@
 
 // Employees: the company's own staff, typed by hand from apps/api/internal/employees and internal/store
 // (queries_employees.go). An employee is not a member: no access, no invitation, no seat.
+
 import { formatMoney } from '@helvetly/ui/lib/format'
 import {
   keepPreviousData,
@@ -15,6 +16,7 @@ import { request, type ApiError } from '@/lib/api'
 import type { Page } from '@/lib/clients'
 import { translate } from '@/lib/i18n'
 import { parseSort, sortParam, type Sort } from '@/lib/list-sort'
+import { civilDate } from '@/lib/timezone'
 
 export type EmployeeStatus = 'active' | 'upcoming' | 'ended' | 'archived'
 export type EmploymentType =
@@ -142,16 +144,14 @@ export const DEFAULT_PARAMS: ListParams = {
 const isStatus = (value: string | null): value is ListParams['status'] =>
   STATUSES.some((status) => status.value === value)
 
-const dayParam = (value: string | null) => (value && /^\d{4}-\d{2}-\d{2}$/.test(value) ? value : '')
-
 export function parseListParams(query: URLSearchParams): ListParams {
   const status = query.get('status')
   return {
     search: query.get('q') ?? '',
     status: isStatus(status) ? status : DEFAULT_PARAMS.status,
     department: query.get('department') || null,
-    startFrom: dayParam(query.get('from')),
-    startTo: dayParam(query.get('to')),
+    startFrom: civilDate(query.get('from')) ?? '',
+    startTo: civilDate(query.get('to')) ?? '',
     sort: parseSort(query.get('sort'), SORT_FIELDS, DEFAULT_SORT),
   }
 }

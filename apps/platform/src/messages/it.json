@@ -2455,7 +2455,7 @@
   "pdfRemoved": "PDF rimosso",
   "pdfs": "PDF",
   "pdfSummary": " PDF riepilogo",
-  "pendingInvitation": "invito in attesa",
+  "pendingInvitationCount": "{count, plural, one {# invito in sospeso} other {# inviti in sospeso}}",
   "people": "Persone",
   "people2": "{length} persone",
   "peppolBIS": "Peppol BIS",

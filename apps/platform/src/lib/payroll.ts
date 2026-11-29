@@ -3,12 +3,14 @@
 // The payroll register, typed by hand from apps/api/internal/employees (payroll.go, bookings.go) and
 // internal/store/queries_payroll.go. Entries record pay computed elsewhere: saving one certifies nothing,
 // approving one is a person's confirmation, and neither means it was paid.
+
 import { languageTag } from '@helvetly/i18n'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 
 import { request, type ApiError } from '@/lib/api'
 import { translate } from '@/lib/i18n'
 import type { Sort, SortValue } from '@/lib/list-sort'
+import { todayIn } from '@/lib/timezone'
 
 export type ComponentKind = 'earning' | 'deduction' | 'employer_cost'
 export type PayrollComponent = { kind: ComponentKind; label: string; amount: string }
@@ -135,7 +137,7 @@ const MONTH = /^\d{4}-(0[1-9]|1[0-2])$/
 
 /** The month in the URL, else the current one (YYYY-MM). */
 export const monthOr = (value: string | null, today: Date = new Date()) =>
-  value && MONTH.test(value) ? value : today.toISOString().slice(0, 7)
+  value && MONTH.test(value) ? value : todayIn(undefined, today).slice(0, 7)
 
 /** "2026-11" moved by `delta` months. */
 export function shiftMonth(month: string, delta: number): string {

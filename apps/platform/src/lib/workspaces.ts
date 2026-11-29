@@ -1,12 +1,14 @@
 'use client'
 
 // The session's workspace settings, typed by hand from docs/workspaces-contract.md.
+
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 
 import { ApiError, errorFromBody, getCsrfToken, request } from '@/lib/api'
 import { translate } from '@/lib/i18n'
 import { queryKeys } from '@/lib/queries'
+import { useDebounced } from '@/lib/use-debounced'
 
 /** Only the fields sent change: the name (owner only) and the IANA time zone (owner or admin). */
 export type WorkspaceUpdate = { name?: string; timezone?: string }
@@ -112,7 +114,7 @@ export function usePortalAddress(enabled = true) {
  */
 export function useSlugAvailability(slug: string, current: string | undefined) {
   const typed = slug.trim().toLowerCase()
-  const wanted = useDebounced(typed)
+  const wanted = useDebounced(typed, 300)
   const query = useQuery({
     queryKey: [...portalKey, 'availability', wanted],
     queryFn: async () =>
@@ -227,15 +229,6 @@ export function useRemovePortalDomain() {
       void queryClient.invalidateQueries({ queryKey: portalKey, exact: true })
     },
   })
-}
-
-function useDebounced(value: string, ms = 300) {
-  const [debounced, setDebounced] = useState(value)
-  useEffect(() => {
-    const timer = setTimeout(() => setDebounced(value), ms)
-    return () => clearTimeout(timer)
-  }, [value, ms])
-  return debounced
 }
 
 const replyToKey = ['workspace', 'reply-to'] as const

@@ -71,6 +71,7 @@ import {
   type QuoteStatus,
 } from '@/lib/quotes'
 import { useContractCounts } from '@/lib/templates'
+import { civilDate } from '@/lib/timezone'
 import { setUrlQuery } from '@/lib/url-query'
 import { useListPageBounds } from '@/lib/use-list-page-bounds'
 import { useSelectedRows } from '@/lib/use-selected-rows'
@@ -254,7 +255,6 @@ const QUERY_FIELDS: QueryField<QueryParams>[] = [
 ]
 /** The URL keys that decide which quotes are listed. */
 const LIST_KEYS = new Set(['q', 'status', 'client_name', 'from', 'to', 'min', 'max', 'sort'])
-const isDay = (value: string | null) => (value && /^\d{4}-\d{2}-\d{2}$/.test(value) ? value : '')
 const STATUS_VALUES = QUOTE_STATUSES.map((entry) => entry.value)
 
 /** The quotes list; the status view, the search (?q=), the sort (?sort=), the open quote (?id=) and a new one (?new=1) live in the URL. */
@@ -271,8 +271,8 @@ export function QuotesPage() {
   const term = query.get('q') ?? ''
   const clientName = query.get('client_name') ?? ''
   const filters: QuoteFilters = {
-    from: isDay(query.get('from')),
-    to: isDay(query.get('to')),
+    from: civilDate(query.get('from')) ?? '',
+    to: civilDate(query.get('to')) ?? '',
     min: amountParam(query.get('min')),
     max: amountParam(query.get('max')),
   }

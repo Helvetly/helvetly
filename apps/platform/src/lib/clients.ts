@@ -1,5 +1,7 @@
 'use client'
+
 // Clients, typed by hand from docs/clients-contract.md.
+
 import {
   keepPreviousData,
   useMutation,
@@ -12,6 +14,7 @@ import { type ApiError, request } from '@/lib/api'
 import { translate } from '@/lib/i18n'
 import { SINCE_PRESETS, sinceDate, type SincePreset } from '@/lib/list-query'
 import { MAX_FILE_BYTES, uploadInPacks } from '@/lib/upload-packs'
+import { useDebounced } from '@/lib/use-debounced'
 
 export type AddressField = 'street' | 'street_number' | 'zip' | 'city' | 'country'
 export type ElectronicAddress = { scheme: string; id: string }
@@ -394,8 +397,10 @@ const path = (id: string) => `/clients/${encodeURIComponent(id)}`
 
 export const clientsApi = {
   list: (params: ListParams) => request<Page<Client>>(`/clients?${apiQuery(params)}`),
-  search: (term: string) =>
-    request<Page<Client>>(`/clients?${new URLSearchParams({ search: term, page_size: '8' })}`),
+  search: (term: string, signal?: AbortSignal) =>
+    request<Page<Client>>(`/clients?${new URLSearchParams({ search: term, page_size: '8' })}`, {
+      signal,
+    }),
   get: (id: string) => request<{ data: Client }>(path(id)),
   create: (input: Partial<ClientInput>) =>
     request<{ data: Client }>('/clients', { method: 'POST', json: input }),
@@ -578,14 +583,14 @@ export function useClientFiles(id: string) {
 /** Clients for a picker: searched on the server, so there is no cap on how many exist. */
 export function useClientSearch(term: string, enabled = true) {
   const search = effectiveSearch(term)
+  const settled = useDebounced(search, 250)
   return useQuery({
     queryKey: ['clients', 'search', search],
-    queryFn: () =>
+    queryFn: ({ signal }) =>
       search
-        ? clientsApi.search(search)
-        : request<Page<Client>>('/clients?page_size=8&status=active&sort=name'),
-    placeholderData: keepPreviousData,
-    enabled,
+        ? clientsApi.search(search, signal)
+        : request<Page<Client>>('/clients?page_size=8&status=active&sort=name', { signal }),
+    enabled: enabled && (search === '' || search === settled),
   })
 }
 

@@ -9,16 +9,18 @@ import {
 } from '@helvetly/ui/components/command'
 import { Popover, PopoverContent, PopoverTrigger } from '@helvetly/ui/components/popover'
 import { cn } from '@helvetly/ui/lib/utils'
+import { useQuery } from '@tanstack/react-query'
 import { Check, ChevronsUpDown, Upload } from 'lucide-react'
 import { useRouter } from 'next/navigation'
 import { useState } from 'react'
 
 import { handOffImport } from '@/components/import/hand-off'
+import { LookupStatus } from '@/components/load-error'
 import { useClientSearch } from '@/lib/clients'
 import type { HeidiField, HeidiForm } from '@/lib/heidi'
 import { translate } from '@/lib/i18n'
 import { IMPORT_KINDS, importKindByLabel } from '@/lib/imports'
-import { DEFAULT_PARAMS, useInvoiceList } from '@/lib/invoices'
+import { DEFAULT_PARAMS, invoiceListQuery } from '@/lib/invoices'
 
 type Values = Record<string, string[]>
 
@@ -104,7 +106,11 @@ function RecordPicker({
   const [term, setTerm] = useState('')
   // Clients are searched on the server as you type, so a picker is never capped at a page.
   const clients = useClientSearch(term, open && field.record === 'client')
-  const invoices = useInvoiceList({ ...DEFAULT_PARAMS, search: term })
+  const invoices = useQuery({
+    ...invoiceListQuery({ ...DEFAULT_PARAMS, search: term }),
+    enabled: open && field.record === 'invoice',
+  })
+  const lookup = field.record === 'client' ? clients : invoices
   const options =
     field.record === 'client'
       ? (clients.data?.data ?? []).map((client) => `${client.name} · #${client.number}`)
@@ -135,8 +141,12 @@ function RecordPicker({
             value={term}
             onValueChange={setTerm}
           />
+          <LookupStatus
+            query={lookup}
+            what={translate(field.record === 'client' ? 'clients' : 'invoices')}
+          />
           <CommandList>
-            <CommandEmpty>{translate('nothingFound')}</CommandEmpty>
+            {lookup.isSuccess && <CommandEmpty>{translate('nothingFound')}</CommandEmpty>}
             {options.map((option) => (
               <CommandItem
                 key={option}

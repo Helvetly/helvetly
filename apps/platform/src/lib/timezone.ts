@@ -16,3 +16,9 @@ export const getWorkspaceTimezone = () => workspaceTimezone
 /** Today's civil date (YYYY-MM-DD) in `tz`, the workspace's by default. */
 export const todayIn = (tz = workspaceTimezone, now = new Date()) =>
   new Intl.DateTimeFormat('en-CA', { timeZone: tz }).format(now)
+
+/** Accept only calendar days the API can parse. Date alone normalises 31 April to 1 May. */
+export function civilDate(value: string | null): string | null {
+  if (!value || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return null
+  return new Date(value).toJSON()?.slice(0, 10) === value ? value : null
+}

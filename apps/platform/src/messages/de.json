@@ -2455,7 +2455,7 @@
   "pdfRemoved": "PDF entfernt",
   "pdfs": "PDFs",
   "pdfSummary": " PDF Zusammenfassung",
-  "pendingInvitation": "ausstehende Einladung",
+  "pendingInvitationCount": "{count, plural, one {# ausstehende Einladung} other {# ausstehende Einladungen}}",
   "people": "Menschen",
   "people2": "{length} Personen",
   "peppolBIS": "Peppol BIS",

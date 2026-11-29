@@ -1,4 +1,5 @@
 import { sortRows } from '@/lib/list-sort'
+import { setWorkspaceTimezone } from '@/lib/timezone'
 import { entry, totals } from '@/mocks/employees'
 
 import {
@@ -53,6 +54,15 @@ test.each([
   [null, '2026-03'],
 ])('monthOr(%s) is %s', (value, expected) => {
   expect(monthOr(value, new Date('2026-03-10T12:00:00Z'))).toBe(expected)
+})
+
+test('the register opens the current month of the workspace across midnight UTC', () => {
+  setWorkspaceTimezone('Pacific/Auckland')
+  try {
+    expect(monthOr(null, new Date('2026-11-30T12:00:00Z'))).toBe('2026-12')
+  } finally {
+    setWorkspaceTimezone('Europe/Zurich')
+  }
 })
 
 test.each([

@@ -77,6 +77,9 @@ const clampWidth = (width: number) =>
 export function HeidiPanel() {
   const heidi = useHeidi()
   const mobile = useIsMobile()
+  // Keep the dock's contents after first use so collapsing it preserves the draft, selection and scroll.
+  const [opened, setOpened] = useState(false)
+  if (heidi?.open && !opened) setOpened(true)
   if (!heidi) return null
   const body = heidi.locked ? <LockedBody /> : <PanelBody />
 
@@ -115,7 +118,7 @@ export function HeidiPanel() {
       )}
     >
       {!heidi.max && <ResizeHandle />}
-      {body}
+      {opened && body}
     </aside>
   )
 }

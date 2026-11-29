@@ -82,6 +82,7 @@ const server = setupServer(
   http.get('/api/v1/session', () =>
     HttpResponse.json({
       user: { id: 'usr_1', name: 'Anna' },
+      workspace: { id: 'ws_1', name: 'Studio', timezone: 'Europe/Zurich' },
       role: 'owner',
       scopes: ['*:*'],
       csrf_token: 't',
@@ -103,7 +104,11 @@ afterAll(() => server.close())
 
 function renderWith(ui: ReactNode) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
-  render(<QueryClientProvider client={client}>{ui}</QueryClientProvider>)
+  render(
+    <QueryClientProvider client={client}>
+      <TooltipProvider>{ui}</TooltipProvider>
+    </QueryClientProvider>,
+  )
 }
 
 /** The sidebar's Notifications item, as the sidebar renders it. */
@@ -362,6 +367,30 @@ test('the page shows a load error with a retry', async () => {
   renderPage()
   expect(await screen.findByRole('alert')).toHaveTextContent('Server down.')
   expect(screen.getByRole('button', { name: 'Try again' })).toBeVisible()
+})
+
+test('a failed daily digest read offers a retry and a pending change cannot be sent twice', async () => {
+  const user = userEvent.setup()
+  const pending = Promise.withResolvers<Response>()
+  const write = vi.fn<() => Promise<Response>>(() => pending.promise)
+  server.use(
+    http.get('/api/v1/engagement-settings', () => new HttpResponse(null, { status: 503 }), {
+      once: true,
+    }),
+    http.put('/api/v1/engagement-settings', write),
+  )
+  renderWith(<NotificationPrefs />)
+  const alert = await screen.findByRole('alert')
+  expect(alert).toHaveTextContent('Daily e-mail digest')
+  await user.click(within(alert).getByRole('button', { name: 'Try again' }))
+  const toggle = await screen.findByRole('switch', { name: 'Daily e-mail digest' })
+  await user.click(toggle)
+  await waitFor(() => expect(toggle).toBeChecked())
+  await user.click(toggle)
+  expect(write).toHaveBeenCalledTimes(1)
+  pending.resolve(new HttpResponse(null, { status: 503 }))
+  await waitFor(() => expect(toggle).not.toBeChecked())
+  expect(toggle).toBeEnabled()
 })
 
 test('settings save the switches once and hide email where there is none', async () => {

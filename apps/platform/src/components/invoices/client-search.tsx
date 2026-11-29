@@ -2,7 +2,6 @@
 import { Badge } from '@helvetly/ui/components/badge'
 import {
   Command,
-  CommandEmpty,
   CommandGroup,
   CommandInput,
   CommandCreateItem,
@@ -14,6 +13,7 @@ import { Check, Plus } from 'lucide-react'
 import { useState } from 'react'
 
 import { Initials } from '@/components/initials'
+import { LookupStatus } from '@/components/load-error'
 import { useClientSearch, type Client } from '@/lib/clients'
 import { translate } from '@/lib/i18n'
 
@@ -39,10 +39,11 @@ export function ClientSearch({
         onValueChange={setTerm}
         placeholder={translate('searchClientsByNameCityOrNumber')}
       />
+      <LookupStatus query={search} what={translate('clients')} />
       <CommandList className="max-h-80">
-        <CommandEmpty>
-          {search.isFetching ? translate('searching') : translate('noClientFound')}
-        </CommandEmpty>
+        {search.isSuccess && clients.length === 0 && (
+          <output className="block py-6 text-center text-sm">{translate('noClientFound')}</output>
+        )}
         <CommandGroup heading={term ? translate('results') : translate('activeClients')}>
           {clients.map((client) => (
             <CommandItem

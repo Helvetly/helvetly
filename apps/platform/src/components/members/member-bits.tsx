@@ -10,8 +10,6 @@ import { useBilling } from '@/lib/billing'
 import { translate } from '@/lib/i18n'
 import { PRESETS, presetOf } from '@/lib/permissions'
 
-const plural = (count: number, noun: string) => `${count} ${noun}${count === 1 ? '' : 's'}`
-
 /** Name with the email (or other context) as a second line; "You" marks the signed-in person. */
 export function MemberCell({
   name,
@@ -57,7 +55,8 @@ export function TeamSummary({ members, pending }: { members: number; pending: nu
   return (
     <div className="flex h-12 shrink-0 items-center justify-between gap-3 border-b px-5 text-[13px] text-muted-foreground">
       <span>
-        {plural(members, 'member')} · {plural(pending, translate('pendingInvitation'))}
+        {translate('approvalGroupSize', { count: members })} ·{' '}
+        {translate('pendingInvitationCount', { count: pending })}
       </span>
       {seats?.max != null && (
         <span>

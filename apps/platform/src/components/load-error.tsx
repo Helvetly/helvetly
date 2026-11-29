@@ -40,3 +40,22 @@ export function LoadError({
     </div>
   )
 }
+
+/** A remote picker's read is pending or failed. Its other sources and local actions stay usable. */
+export function LookupStatus({
+  query,
+  what,
+}: {
+  query: { isPending: boolean; error: Error | null; refetch: () => Promise<unknown> }
+  what: string
+}) {
+  if (query.error)
+    return <LoadError what={what} error={query.error} onRetry={() => void query.refetch()} />
+  if (query.isPending)
+    return (
+      <output className="block py-3 text-center text-sm text-muted-foreground">
+        {translate('searching')}
+      </output>
+    )
+  return null
+}

@@ -83,6 +83,8 @@ export const LocalFactsAndHonestUsage: Story = {
   render: () => <Panel />,
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement)
+    // An inert desktop panel still has DOM children. Query its contents even while it is hidden.
+    await expect(canvasElement.querySelector('[data-heidi-panel] textarea')).toBeNull()
     await userEvent.click(canvas.getByRole('button', { name: 'Open assistant' }))
     await canvas.findByRole('textbox', { name: 'Message Heidi' })
     await expect(canvas.queryByText(/Local assistance|can make mistakes/)).not.toBeInTheDocument()
