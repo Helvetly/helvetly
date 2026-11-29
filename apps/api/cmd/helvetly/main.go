@@ -55,6 +55,8 @@ import (
 	"helvetly.com/api/internal/products"
 	"helvetly.com/api/internal/quotes"
 	"helvetly.com/api/internal/retention"
+	"helvetly.com/api/internal/salestax"
+	"helvetly.com/api/internal/salestax/stripetax"
 	"helvetly.com/api/internal/server"
 	"helvetly.com/api/internal/signatures"
 	"helvetly.com/api/internal/storage"
@@ -216,7 +218,15 @@ func run() error {
 		return err
 	}
 	db.SetAdmission(billingSvc.AllowResource)
-	authSvc.APIRate = billingSvc.APIRate // the plan's API requests a minute, the catalogue's values
+	var taxStripe salestax.Stripe // nil without Stripe: US sellers see sales tax as unavailable
+	if cfg.BillingEnabled() {
+		taxStripe = stripetax.New(billingSvc.Stripe())
+	}
+	salesTaxSvc := salestax.New(db, authSvc, taxStripe, cfg.PublicURL, cfg.Stripe.PublishableKey, slog.Default())
+	billingSvc.SetAccountUpdated(salesTaxSvc.AccountUpdated)
+	invoicesSvc.SetSalesTax(salesTaxSvc)
+	bg.Go(ctx, "sales tax records", salesTaxSvc.Run) // every 10 min: tax transactions Stripe could not record at issue
+	authSvc.APIRate = billingSvc.APIRate             // the plan's API requests a minute, the catalogue's values
 	if businessMail != nil {
 		businessMail.Meter = billingSvc
 	}
@@ -374,6 +384,7 @@ func run() error {
 		banks.Routes(mux, authSvc)
 		portalSvc.Register(mux)
 		invoicesSvc.Register(mux)
+		salesTaxSvc.Register(mux)
 		approvalsSvc.Register(mux)
 		quotesSvc.Register(mux)
 		dunningSvc.Register(mux)

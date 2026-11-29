@@ -21,6 +21,7 @@ import { translate } from '@/lib/i18n'
 import type { Plan } from '@/lib/instalments'
 import { amountParam } from '@/lib/list-query'
 import { queryKeys } from '@/lib/queries'
+import type { SalesTax } from '@/lib/sales-tax'
 import { civilDate, todayIn } from '@/lib/timezone'
 
 export type Decimal = string
@@ -185,6 +186,8 @@ export type Invoice = Totals & {
   /** UNTDID 1001 code, derived by the API. */
   type_code: string
   prepaid_total: Decimal
+  /** US sellers: the sales tax in total (Stripe Tax); null otherwise and on drafts. */
+  sales_tax?: SalesTax | null
   prepayments: { id: string; number: string | null; payable_total: Decimal }[]
   deducted_on: { id: string; number: string } | null
   number: string | null
@@ -1073,6 +1076,8 @@ const SETTINGS_SECTIONS: Record<string, [section: string, label: string]> = {
   iban: ['bank', translate('bankDetails')],
   'seller.registration_number': ['company', translate('companyDetails')],
   'seller.electronic_address': ['einvoice', translate('eInvoiceSettings')],
+  vat_registered: ['vat', translate('vatSettings')],
+  sales_tax: ['sales-tax', translate('salesTaxSettings')],
 }
 /** Document settings sections, alongside the separate Company page. */
 const DOCUMENT_PAGE_SECTIONS = new Set([

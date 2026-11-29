@@ -53,6 +53,8 @@ type Service struct {
 	planCreated func()
 	// approvals gates issuing a draft whose type needs approval; nil: never
 	approvals *approvals.Service
+	// salesTax is Stripe Tax for US sellers (internal/salestax); nil: a US seller cannot issue
+	salesTax SalesTaxer
 }
 
 // EInvoiceExporter is internal/einvoice's Export: the e-invoice file (XML, or the Factur-X PDF) of an issued invoice.
@@ -107,6 +109,7 @@ func (s *Service) Register(mux *http.ServeMux) {
 	handle("PATCH /api/v1/invoices/{id}", s.update)
 	handle("DELETE /api/v1/invoices/{id}", s.delete)
 	handle("POST /api/v1/invoices/{id}/issue", s.issue)
+	handle("POST /api/v1/invoices/{id}/sales-tax", s.salesTaxPreview)
 	handle("POST /api/v1/invoices/{id}/plan", s.createPlan)
 	handle("POST /api/v1/invoices/{id}/duplicate", s.duplicate)
 	handle("POST /api/v1/invoices/{id}/credit-note", s.creditNote)

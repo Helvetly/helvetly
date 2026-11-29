@@ -42,6 +42,8 @@ type Service struct {
 	prices   map[string]price // by plan_interval key, read from Stripe by lookup key
 	pricedAt time.Time
 
+	accountUpdated func(ctx context.Context, account string) error // internal/salestax's, set by SetAccountUpdated
+
 	customerCurrency sync.Map // Stripe customer id -> the currency Stripe fixed for it
 	refused          sync.Map // workspace and limit -> the amount refused, which automatic actions wait on (AutomationWaits)
 }
@@ -53,6 +55,14 @@ func New(ctx context.Context, db *store.Store, a Auth, cfg config.Config, log *s
 		now:    func() time.Time { return time.Now().UTC() },
 		stripe: NewStripeClient(cfg.Stripe.SecretKey, cfg.Stripe.APIBase)}, nil
 }
+
+// SetAccountUpdated is startup wiring: a connected account's account.updated event goes to f (internal/salestax).
+func (s *Service) SetAccountUpdated(f func(ctx context.Context, account string) error) {
+	s.accountUpdated = f
+}
+
+// Stripe is the client billing talks to Stripe with, shared with internal/salestax's Connect calls.
+func (s *Service) Stripe() *StripeClient { return s.stripe }
 
 type handler func(http.ResponseWriter, *http.Request, store.Session) error
 

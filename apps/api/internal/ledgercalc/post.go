@@ -38,6 +38,7 @@ func Post(a Accounts, s Sources) []Row {
 			post(a.Revenue, g.TaxableAmount)
 			post(a.OutputVAT, g.VATAmount)
 		}
+		post(a.OutputVAT, inv.SalesTax)
 		post(a.Rounding, inv.Rounding)
 	}
 

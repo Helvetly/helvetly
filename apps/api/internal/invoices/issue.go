@@ -51,7 +51,11 @@ func (s *Service) issueOne(ctx context.Context, sess store.Session, id string) e
 		}
 		return s.issueDraft(ctx, q, sess, inv, &pdf)
 	})
-	return s.settlePDF(ctx, pdf, err)
+	if err := s.settlePDF(ctx, pdf, err); err != nil {
+		return err
+	}
+	s.recordSalesTax(ctx, sess)
+	return nil
 }
 
 // settlePDF runs after an issue's transaction: the stored PDF is locked (GeBüV, S3 Object Lock) only once the issue
@@ -162,6 +166,11 @@ func (s *Service) issueDraft(ctx context.Context, q store.Q, sess store.Session,
 	}
 	if len(reasons) > 0 {
 		return cannotIssue(reasons)
+	}
+	if usSeller(set) {
+		if err := s.applySalesTax(ctx, q, sess, &inv, client, credited); err != nil {
+			return err
+		}
 	}
 	// counted before the number, the PDF and their locks; a refusal rolls back and keeps the draft
 	if err := q.CountIssue(ctx, sess.Workspace.ID, inv, s.now()); err != nil {
@@ -794,5 +803,6 @@ func (s *Service) void(w http.ResponseWriter, r *http.Request, sess store.Sessio
 	if err != nil {
 		return err
 	}
+	s.recordSalesTax(ctx, sess)
 	return s.respond(w, r, sess, http.StatusOK, id)
 }

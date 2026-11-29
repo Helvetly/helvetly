@@ -507,3 +507,151 @@ export const PaymentsEmpty: Story = {
     await expect(sheet.queryByRole('button', { name: /^Attach a file to / })).toBeNull()
   },
 }
+
+// A US seller (Settings → Company: United States): Stripe Tax's sales tax replaces the VAT rows.
+const usSession = http.get('/api/v1/session', () =>
+  HttpResponse.json({
+    user: { id: 'usr_story', name: 'Anna Miller', email: 'anna@example.com', avatar_url: null },
+    workspace: {
+      id: 'wrk_story',
+      name: 'Sunset Studio Inc',
+      timezone: 'America/Los_Angeles',
+      country: 'US',
+    },
+    role: 'owner',
+    scopes: ['*:*'],
+    onboarded: true,
+    csrf_token: 'storybook-only',
+  }),
+)
+const losAngeles = [
+  { name: 'California', level: 'state', rate: '6.0', amount: '60.00' },
+  { name: 'San Francisco', level: 'county', rate: '1.25', amount: '12.50' },
+  {
+    name: 'Los Angeles County Transactions and Use Tax',
+    level: 'district',
+    rate: '1.0',
+    amount: '10.00',
+  },
+  {
+    name: 'Los Angeles County Metro Transportation Authority',
+    level: 'district',
+    rate: '0.5',
+    amount: '5.00',
+  },
+  {
+    name: 'Los Angeles County Metro Transportation Authority',
+    level: 'district',
+    rate: '0.5',
+    amount: '5.00',
+  },
+  {
+    name: 'Los Angeles County Traffic Improvement Plan',
+    level: 'district',
+    rate: '0.5',
+    amount: '5.00',
+  },
+  {
+    name: 'Los Angeles County Transportation Commission',
+    level: 'district',
+    rate: '0.5',
+    amount: '5.00',
+  },
+].map((j) => ({ ...j, state: 'CA', taxable: '1000.00' }))
+const usInvoice: Invoice = {
+  ...scheduledInvoice,
+  currency: 'USD',
+  language: 'en',
+  vat_mode: 'none',
+  instalments: null,
+  payments: [],
+  amount_paid: '0.00',
+  lines: scheduledInvoice.lines.map((l) => ({ ...l, vat_category: 'O', vat_rate: '0' })),
+  vat_breakdown: [{ category: 'O', rate: '0', taxable_amount: '1000.00', vat_amount: '0.00' }],
+  vat_total: '0.00',
+  total: '1102.50',
+  payable_total: '1102.50',
+  amount_due: '1102.50',
+  payment_methods: { qr_bill: false, revolut: false },
+  payment: { ...scheduledInvoice.payment, qr_bill: false, reference_type: 'NON', reference: null },
+  sales_tax: { amount: '102.50', lines: ['102.50'], jurisdictions: losAngeles },
+}
+const usDraft: Invoice = {
+  ...usInvoice,
+  status: 'draft',
+  number: null,
+  sales_tax: null,
+  total: '1000.00',
+  payable_total: '1000.00',
+  amount_due: '1000.00',
+}
+const detailOf = (invoice: Invoice, extra: Parameters<typeof pageParameters>[2] = []) =>
+  pageParameters('/invoices', { id: invoice.id }, [
+    usSession,
+    http.get(`/api/v1/invoices/${invoice.id}`, () => HttpResponse.json({ data: invoice })),
+    ...extra,
+  ])
+const drawer = async (canvasElement: HTMLElement) =>
+  within(await within(canvasElement.ownerDocument.body).findByRole('dialog'))
+
+/** An issued US invoice: the sales tax Stripe calculated, per jurisdiction, as the PDF prints it. */
+export const SalesTaxIssued: Story = {
+  parameters: detailOf(usInvoice),
+  play: async ({ canvasElement }) => {
+    const sheet = await drawer(canvasElement)
+    await expect(await sheet.findByText('California State 6.00%')).toBeVisible()
+    await expect(sheet.getByText('San Francisco County 1.25%')).toBeVisible()
+    await expect(
+      sheet.getAllByText('Los Angeles County Metro Transportation Authority 0.50%'),
+    ).toHaveLength(2)
+    await expect(sheet.queryByText(/^VAT /)).toBeNull()
+  },
+}
+export const SalesTaxIssuedDark = dark(SalesTaxIssued)
+
+/** A US draft: Stripe Tax's estimate now, recalculated when issued. */
+export const SalesTaxDraftEstimate: Story = {
+  parameters: detailOf(usDraft, [
+    http.post(`/api/v1/invoices/${usDraft.id}/sales-tax`, () =>
+      HttpResponse.json({
+        data: { amount: '102.50', lines: ['102.50'], jurisdictions: losAngeles },
+      }),
+    ),
+  ]),
+  play: async ({ canvasElement }) => {
+    const sheet = await drawer(canvasElement)
+    await expect(await sheet.findByText('California State 6.00% (estimate)')).toBeVisible()
+  },
+}
+
+/** A US draft before Stripe is connected: the row links to the setting. */
+export const SalesTaxNotConnected: Story = {
+  parameters: detailOf(usDraft, [
+    http.post(`/api/v1/invoices/${usDraft.id}/sales-tax`, () =>
+      HttpResponse.json(
+        {
+          error: {
+            code: 'cannot_issue',
+            message: 'This document cannot be issued yet.',
+            details: {
+              reasons: [
+                {
+                  code: 'sales_tax_not_configured',
+                  field: 'settings.sales_tax',
+                  message:
+                    'Connect Stripe and set up Stripe Tax (head office) in Settings → Company to issue invoices with US sales tax.',
+                },
+              ],
+            },
+          },
+        },
+        { status: 422 },
+      ),
+    ),
+  ]),
+  play: async ({ canvasElement }) => {
+    const sheet = await drawer(canvasElement)
+    const link = await sheet.findByRole('link', { name: 'Connect Stripe' })
+    await expect(link.getAttribute('href')).toMatch(/^\/settings\/company\/?#sales-tax$/)
+  },
+}

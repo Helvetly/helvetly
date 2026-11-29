@@ -131,6 +131,11 @@ func (s *Service) handleEvent(ctx context.Context, ev event) error {
 		return s.dispute(ctx, ev, obj.ID)
 	case "charge.refunded":
 		return s.refund(ctx, ev, obj.ID)
+	case "account.updated": // a connected account (Connect endpoint): sales tax keeps its onboarding state
+		if s.accountUpdated != nil {
+			return s.accountUpdated(ctx, obj.ID)
+		}
+		return nil
 	}
 	if subID == "" {
 		return nil // not an event billing follows

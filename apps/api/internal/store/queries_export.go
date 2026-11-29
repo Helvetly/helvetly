@@ -261,6 +261,7 @@ var ExportExcluded = map[string]string{
 	"object_versions":            "storage version ids of objects, not business data",
 	"portal_slugs":               "routing: the workspace's portal addresses (shown in its settings), not business data",
 	"workspace_domains":          "routing: the workspace's own portal domain and its Cloudflare status (shown in its settings), not business data",
+	"workspace_stripe_accounts":  "the id of the workspace's connected Stripe account for sales tax (shown in its settings), not business data",
 	"stored_objects":             "storage accounting: the bytes each object counts, not business data",
 	"staged_uploads":             "files uploaded but not placed yet, deleted within a day unless confirmed; not business data",
 	"limits":                     "global plan configuration, not workspace data",

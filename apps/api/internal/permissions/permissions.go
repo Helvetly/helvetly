@@ -167,6 +167,8 @@ var instead = []struct {
 	{false, "/api/v1/workspace/logo", []string{}},
 	// the client portal's address is shown with each client's portal switch
 	{false, "/api/v1/workspace/portal", []string{"read:clients|read:workspace"}},
+	// the sales tax connection sits with the company settings (connecting it is owners' and admins', checked by its handler)
+	{false, "/api/v1/workspace/sales-tax", []string{"read:invoice-settings|read:workspace"}},
 	// viewing a client's portal read-only is reading the client
 	{true, "/api/v1/clients/*/portal-preview", []string{"read:clients"}},
 	{false, "/api/v1/employees", []string{"read:employees|read:payroll"}},

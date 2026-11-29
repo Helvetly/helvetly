@@ -54,6 +54,7 @@ import { useInvoiceApproval, type Approval } from '@/lib/approvals'
 import { translate } from '@/lib/i18n'
 import { downloadEinvoice } from '@/lib/invoice-download'
 import {
+  cannotIssueReasons,
   documentName,
   dueLabel,
   einvoiceBlock,
@@ -83,6 +84,8 @@ import {
   type InvoiceListItem,
 } from '@/lib/invoices'
 import { useCan } from '@/lib/permissions'
+import { useSession } from '@/lib/queries'
+import { jurisdictionLabel, useSalesTaxEstimate } from '@/lib/sales-tax'
 
 import { editHref } from './compose'
 import { DunningCard, dunnable } from './dunning-card'
@@ -583,6 +586,7 @@ function Detail({
                   value={formatMoney(group.vat_amount, invoice.currency)}
                 />
               ))}
+            <SalesTaxRows invoice={invoice} />
             {!isZero(invoice.rounding_amount) && (
               <TotalRow
                 muted
@@ -902,6 +906,60 @@ function RemindersRow({ invoice, canManage }: { invoice: Invoice; canManage: boo
       </span>
     </Row>
   )
+}
+
+/**
+ * A US seller's sales tax per jurisdiction: what an issued document keeps, or a draft's estimate from Stripe Tax (the
+ * issue calculates again). Nothing for any other seller.
+ */
+function SalesTaxRows({ invoice }: { invoice: Invoice }) {
+  const us = useSession().data?.workspace.country === 'US'
+  const draft = invoice.status === 'draft' && us && !invoice.sales_tax
+  const estimate = useSalesTaxEstimate(invoice.id, invoice.updated_at, draft)
+  const tax = invoice.sales_tax ?? (draft ? estimate.data : undefined)
+  if (!tax && !draft) return null
+  const reason = cannotIssueReasons(estimate.error)?.[0]
+  if (!tax)
+    return (
+      <div className="flex justify-between gap-4 text-muted-foreground">
+        <dt>{translate('salesTax')}</dt>
+        <dd>
+          {reason?.field === 'settings.sales_tax' ? (
+            <Link href="/settings/company#sales-tax" className="underline underline-offset-4">
+              {translate('salesTaxConnect')}
+            </Link>
+          ) : estimate.isPending ? (
+            '…'
+          ) : (
+            translate('salesTaxOnIssue')
+          )}
+        </dd>
+      </div>
+    )
+  const suffix = draft ? ` ${translate('salesTaxEstimate')}` : ''
+  if (tax.jurisdictions.length === 0)
+    return (
+      <TotalRow
+        muted
+        label={`${translate('salesTaxNone')}${suffix}`}
+        value={formatMoney('0.00', invoice.currency)}
+      />
+    )
+  // two taxes may share a name and rate (Los Angeles County's two transit measures): their count keeps them apart
+  const seen = new Map<string, number>()
+  return tax.jurisdictions.map((j) => {
+    const base = `${j.name}|${j.level}|${j.rate}`
+    const nth = (seen.get(base) ?? 0) + 1
+    seen.set(base, nth)
+    return (
+      <TotalRow
+        key={`${base}|${nth}`}
+        muted
+        label={`${jurisdictionLabel(j)}${suffix}`}
+        value={formatMoney(j.amount, invoice.currency)}
+      />
+    )
+  })
 }
 
 function TotalRow({

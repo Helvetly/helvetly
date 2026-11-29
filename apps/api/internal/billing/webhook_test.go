@@ -192,3 +192,22 @@ func TestWebhookAITokenPackOfAnyAPIVersion(t *testing.T) {
 		t.Fatalf("pack added %d with the current payload, %d with the 2024-06-20 one", now, old)
 	}
 }
+
+func TestAccountUpdatedFromTheConnectEndpoint(t *testing.T) {
+	e := newEnv(t, true)
+	e.svc.cfg.ConnectWebhookSecret = "whsec_connect"
+	var got []string
+	e.svc.SetAccountUpdated(func(_ context.Context, account string) error {
+		got = append(got, account)
+		return nil
+	})
+	if s := e.eventSigned("evt_acct_1", "account.updated", map[string]any{"id": "acct_1"}, "whsec_connect"); s != http.StatusOK {
+		t.Fatalf("status %d", s)
+	}
+	if s := e.eventSigned("evt_acct_2", "account.updated", map[string]any{"id": "acct_2"}, "whsec_other"); s != http.StatusBadRequest {
+		t.Fatalf("unsigned: %d", s)
+	}
+	if len(got) != 1 || got[0] != "acct_1" {
+		t.Fatalf("accounts: %v", got)
+	}
+}

@@ -162,6 +162,7 @@ type Invoice struct {
 	RoundingAmount  Money               `json:"rounding_amount"`
 	PayableTotal    Money               `json:"payable_total"` // total + rounding_amount: what the buyer owes in all
 	PrepaidTotal    Money               `json:"prepaid_total"` // final invoice: the gross prepaid amount, already out of the totals
+	SalesTax        *SalesTax           `json:"sales_tax"`     // US sellers: the sales tax in total (internal/salestax); null otherwise
 	Prepayments     []PrepaymentRef     `json:"prepayments"`
 	DeductedOn      *InvoiceRef         `json:"deducted_on"` // prepayment: the final invoice it was deducted on
 	AmountPaid      Money               `json:"amount_paid"`
@@ -400,7 +401,7 @@ var invoiceColumns = `i.id, i.kind, i.number, i.status, ` + fmt.Sprintf(isOverdu
 	i.updated_at, i.pdf_key, i.prepaid_total, di.id, di.number, i.reminders_enabled, i.instalment_interval, pl.id, COALESCE(i.plan_seq, 0), pl.count,
 	trim_scale(i.tax_currency_rate)::text, i.origin, i.source_document_id, i.client_number_display, i.contract_reference,
 	i.contract_document_id, ` + fmt.Sprintf(contractDocumentName, "i") + `, ` + approvalState + `,
-	` + fmt.Sprintf(pdfDocument, "i", "i.source_document_id") + `, i.participant_contact_id`
+	` + fmt.Sprintf(pdfDocument, "i", "i.source_document_id") + `, i.participant_contact_id, i.sales_tax`
 
 // approvalState: a draft's latest approval request as pending, approved or rejected; null without one or once it was
 // withdrawn or reset. An issued document shows only approved (one issued after its policy was turned off was not).
@@ -429,7 +430,7 @@ func scanInvoice(row pgx.Row) (Invoice, error) {
 		&i.Payment.ReferenceType, &i.Payment.Reference, &i.Payment.QRBill, &i.Payment.RevolutURL, &i.PaymentMethods.QRBill,
 		&i.PaymentMethods.Revolut, &i.Seller, &i.Buyer, &i.IssuedAt, &i.SentAt, &i.SendUncertainAt, &i.UnconfirmedReminders, &i.CreatedAt,
 		&i.UpdatedAt, &i.PDFKey, &i.PrepaidTotal, &deductedID, &deductedNumber, &i.RemindersEnabled, &interval, &planID, &planSeq, &planCount,
-		&i.TaxCurrencyRate, &i.Origin, &i.SourceDocumentID, &i.ClientNumberDisplay, &i.ContractReference, &contractDocID, &contractDocName, &i.ApprovalState, &i.PDFDocument, &i.ParticipantContactID)
+		&i.TaxCurrencyRate, &i.Origin, &i.SourceDocumentID, &i.ClientNumberDisplay, &i.ContractReference, &contractDocID, &contractDocName, &i.ApprovalState, &i.PDFDocument, &i.ParticipantContactID, &i.SalesTax)
 	i.Client.ID = i.ClientID
 	i.ContractDocument = DocumentRefOf(contractDocID, contractDocName)
 	i.PayableTotal = i.Payable()

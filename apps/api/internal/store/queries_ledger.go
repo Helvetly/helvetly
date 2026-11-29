@@ -64,7 +64,7 @@ func (q Q) LedgerAccountNames(ctx context.Context, workspaceID string) (map[stri
 
 // ledgerInvoiceCols: id, ref, party, currency, breakdown and rounding of the `invoices i` joined to `clients c`;
 // each branch of the query adds its own date and sign.
-const ledgerInvoiceCols = `i.id, coalesce(i.number, i.id), coalesce(i.buyer->>'name', c.name, ''), i.currency, i.vat_breakdown, i.rounding_amount`
+const ledgerInvoiceCols = `i.id, coalesce(i.number, i.id), coalesce(i.buyer->>'name', c.name, ''), i.currency, i.vat_breakdown, i.rounding_amount, coalesce((i.sales_tax ->> 'amount')::bigint, 0)`
 
 // LedgerSources gathers the signed documents, payments and booked expenses dated up to and including `to`.
 func (q Q) LedgerSources(ctx context.Context, workspaceID, to string) (ledgercalc.Sources, []LedgerUnposted, error) {
@@ -87,7 +87,7 @@ func (q Q) LedgerSources(ctx context.Context, workspaceID, to string) (ledgercal
 	src.Invoices, err = pgx.CollectRows(rows, func(r pgx.CollectableRow) (ledgercalc.Invoice, error) {
 		var d ledgercalc.Invoice
 		var breakdown []byte
-		if err := r.Scan(&d.ID, &d.Ref, &d.Party, &d.Currency, &breakdown, &d.Rounding, &d.Date, &d.Sign); err != nil {
+		if err := r.Scan(&d.ID, &d.Ref, &d.Party, &d.Currency, &breakdown, &d.Rounding, &d.SalesTax, &d.Date, &d.Sign); err != nil {
 			return d, err
 		}
 		if err := json.Unmarshal(breakdown, &d.Groups); err != nil {

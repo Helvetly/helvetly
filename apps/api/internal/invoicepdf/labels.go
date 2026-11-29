@@ -14,6 +14,7 @@ type labels struct {
 	Subtotal, DocDiscount, NetTotal, VATOn, Total, TotalNoVAT, Rounding, Payable, Credited      string
 	InclusiveNote, SmallBusinessDE, BankDetails, PaymentReference, Page, Draft, Refunded        string
 	MadeWith                                                                                    string // "Created with", before "Helvetly" (Document.SentWith)
+	SalesTax, SalesTaxNone                                                                      string // US sales tax (store.SalesTax): the row, and the row when none applies
 	ContractDetails, PaymentDetails, AccountHolder, BankName, BIC                               string // the labelled blocks below the totals
 	PayWithRevolut, RevolutAmount, RevolutNote                                                  string // RevolutAmount %s %s = currency, amount; RevolutNote %s = number
 	Units                                                                                       map[string]string
@@ -46,7 +47,7 @@ var languages = map[string]labels{
 		Reference: "Ihre Referenz", ClientNumber: "Kundennummer", ContractNumber: "Vertragsnummer", BilledBy: "Absender", BilledTo: "Empfänger",
 		Pos: "Pos.", Description: "Beschreibung", Quantity: "Menge", UnitPrice: "Preis", Discount: "Rabatt", VAT: "MWST", Amount: "Betrag",
 		Subtotal: "Zwischentotal", DocDiscount: "Rabatt %s %%", NetTotal: "Total exkl. MWST", VATOn: "MWST %s %% auf %s",
-		Total: "Total inkl. MWST", TotalNoVAT: "Total", Rounding: "Rundung", Payable: "Zu bezahlen", Credited: "Gutgeschrieben",
+		Total: "Total inkl. MWST", TotalNoVAT: "Total", SalesTax: "Sales Tax", SalesTaxNone: "Sales Tax (keine)", Rounding: "Rundung", Payable: "Zu bezahlen", Credited: "Gutgeschrieben",
 		InclusiveNote: "Preise inkl. MWST.", SmallBusinessDE: "Gemäß § 19 UStG wird keine Umsatzsteuer berechnet.",
 		BankDetails: "Bankverbindung", Refunded: "Der Betrag wird Ihnen zurückerstattet.", PaymentReference: "Zahlungsreferenz", Page: "Seite %d von {nb}", MadeWith: "Erstellt mit", Draft: "ENTWURF",
 		ContractDetails: "Vertragsangaben", PaymentDetails: "Bank- und Zahlungsangaben", AccountHolder: "Kontoinhaber", BankName: "Bank", BIC: "SWIFT / BIC",
@@ -75,7 +76,7 @@ var languages = map[string]labels{
 		Reference: "Votre référence", ClientNumber: "N° client", ContractNumber: "N° de contrat", BilledBy: "Émetteur", BilledTo: "Destinataire",
 		Pos: "Pos.", Description: "Description", Quantity: "Quantité", UnitPrice: "Prix", Discount: "Rabais", VAT: "TVA", Amount: "Montant",
 		Subtotal: "Sous-total", DocDiscount: "Rabais %s %%", NetTotal: "Total hors TVA", VATOn: "TVA %s %% sur %s",
-		Total: "Total TVA incluse", TotalNoVAT: "Total", Rounding: "Arrondi", Payable: "Montant à payer", Credited: "Montant crédité",
+		Total: "Total TVA incluse", TotalNoVAT: "Total", SalesTax: "Sales tax", SalesTaxNone: "Sales tax (aucune)", Rounding: "Arrondi", Payable: "Montant à payer", Credited: "Montant crédité",
 		InclusiveNote: "Prix TVA incluse.", SmallBusinessDE: "Aucune TVA n'est facturée conformément au § 19 UStG.",
 		BankDetails: "Coordonnées bancaires", Refunded: "Le montant vous sera remboursé.", PaymentReference: "Référence de paiement", Page: "Page %d sur {nb}", MadeWith: "Créé avec", Draft: "BROUILLON",
 		ContractDetails: "Données contractuelles", PaymentDetails: "Coordonnées bancaires et de paiement", AccountHolder: "Titulaire du compte", BankName: "Banque", BIC: "SWIFT / BIC",
@@ -104,7 +105,7 @@ var languages = map[string]labels{
 		Reference: "Vostro riferimento", ClientNumber: "N. cliente", ContractNumber: "N. contratto", BilledBy: "Mittente", BilledTo: "Destinatario",
 		Pos: "Pos.", Description: "Descrizione", Quantity: "Quantità", UnitPrice: "Prezzo", Discount: "Sconto", VAT: "IVA", Amount: "Importo",
 		Subtotal: "Subtotale", DocDiscount: "Sconto %s %%", NetTotal: "Totale IVA esclusa", VATOn: "IVA %s %% su %s",
-		Total: "Totale IVA inclusa", TotalNoVAT: "Totale", Rounding: "Arrotondamento", Payable: "Importo da pagare", Credited: "Importo accreditato",
+		Total: "Totale IVA inclusa", TotalNoVAT: "Totale", SalesTax: "Sales tax", SalesTaxNone: "Sales tax (nessuna)", Rounding: "Arrotondamento", Payable: "Importo da pagare", Credited: "Importo accreditato",
 		InclusiveNote: "Prezzi IVA inclusa.", SmallBusinessDE: "IVA non addebitata ai sensi del § 19 UStG.",
 		BankDetails: "Coordinate bancarie", Refunded: "L'importo le verrà rimborsato.", PaymentReference: "Riferimento di pagamento", Page: "Pagina %d di {nb}", MadeWith: "Creato con", Draft: "BOZZA",
 		ContractDetails: "Dati contrattuali", PaymentDetails: "Coordinate bancarie e di pagamento", AccountHolder: "Titolare del conto", BankName: "Banca", BIC: "SWIFT / BIC",
@@ -133,7 +134,7 @@ var languages = map[string]labels{
 		Reference: "Your reference", ClientNumber: "Client number", ContractNumber: "Contract number", BilledBy: "Billed by", BilledTo: "Billed to",
 		Pos: "Pos.", Description: "Description", Quantity: "Qty", UnitPrice: "Price", Discount: "Disc.", VAT: "VAT", Amount: "Amount",
 		Subtotal: "Subtotal", DocDiscount: "Discount %s %%", NetTotal: "Total excl. VAT", VATOn: "VAT %s %% on %s",
-		Total: "Total incl. VAT", TotalNoVAT: "Total", Rounding: "Rounding", Payable: "Amount payable", Credited: "Amount credited",
+		Total: "Total incl. VAT", TotalNoVAT: "Total", SalesTax: "Sales tax", SalesTaxNone: "Sales tax (none)", Rounding: "Rounding", Payable: "Amount payable", Credited: "Amount credited",
 		InclusiveNote: "Prices include VAT.", SmallBusinessDE: "No VAT is charged under § 19 UStG (small business).",
 		BankDetails: "Bank details", Refunded: "The amount will be refunded to you.", PaymentReference: "Payment reference", Page: "Page %d of {nb}", MadeWith: "Created with", Draft: "DRAFT",
 		ContractDetails: "Contract details", PaymentDetails: "Bank and payment details", AccountHolder: "Account holder", BankName: "Bank name", BIC: "SWIFT / BIC",

@@ -8186,6 +8186,60 @@
         },
         "required": ["id", "number", "name"]
       },
+      "SalesTax": {
+        "type": "object",
+        "properties": {
+          "calculation": {
+            "type": "string",
+            "description": "The Stripe Tax calculation (invoices)."
+          },
+          "amount": { "$ref": "#/components/schemas/Money" },
+          "lines": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/Money" },
+            "description": "The tax of each line, in order."
+          },
+          "jurisdictions": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/SalesTaxJurisdiction" }
+          },
+          "reason": {
+            "type": "string",
+            "description": "Stripe's taxability reason when no tax applies, such as not_collecting."
+          },
+          "record": {
+            "type": "boolean",
+            "description": "The document is recorded in the seller's Stripe Tax reports."
+          },
+          "transaction": {
+            "type": "string",
+            "description": "The Stripe tax transaction or reversal, once recorded."
+          },
+          "reverses": {
+            "type": "string",
+            "description": "A credit note's invoice, whose transaction it reverses."
+          },
+          "full": { "type": "boolean", "description": "The reversal is of the whole invoice." },
+          "gross": { "$ref": "#/components/schemas/Money" }
+        },
+        "required": ["amount", "lines", "jurisdictions"]
+      },
+      "SalesTaxJurisdiction": {
+        "type": "object",
+        "properties": {
+          "name": { "type": "string", "examples": ["California"] },
+          "level": { "type": "string", "examples": ["state", "county", "city", "district"] },
+          "state": { "type": "string", "examples": ["CA"] },
+          "rate": {
+            "type": "string",
+            "description": "Percent, as Stripe gives it.",
+            "examples": ["6.0"]
+          },
+          "taxable": { "$ref": "#/components/schemas/Money" },
+          "amount": { "$ref": "#/components/schemas/Money" }
+        },
+        "required": ["name", "level", "state", "rate", "taxable", "amount"]
+      },
       "InvoiceRef": {
         "type": "object",
         "properties": {
@@ -8913,6 +8967,10 @@
           },
           "prepaid_total": {
             "$ref": "#/components/schemas/Money"
+          },
+          "sales_tax": {
+            "description": "US sellers only: the US sales tax Stripe Tax calculated when the document was issued, included in total; null for every other seller and on drafts.",
+            "anyOf": [{ "$ref": "#/components/schemas/SalesTax" }, { "type": "null" }]
           },
           "prepayments": {
             "type": "array",
