@@ -1,5 +1,5 @@
 'use client'
-import { languageTag } from '@helvetly/i18n'
+import { dateLocale } from '@helvetly/i18n'
 // The person's notifications and their settings, typed by hand from docs/notifications-contract.md.
 // Served by Go; the handlers in src/mocks/notifications.ts are a test-only fake.
 import {
@@ -396,8 +396,8 @@ export function shortTime(iso: string, now = new Date()) {
   const at = new Date(iso)
   if (now.getTime() - at.getTime() < 60_000) return translate('now')
   return at >= startOfDay(now)
-    ? at.toLocaleTimeString(languageTag, { hour: '2-digit', minute: '2-digit' })
-    : at.toLocaleDateString(languageTag, { day: 'numeric', month: 'short' })
+    ? at.toLocaleTimeString(dateLocale, { hour: '2-digit', minute: '2-digit' })
+    : at.toLocaleDateString(dateLocale, { day: 'numeric', month: 'short' })
 }
 
 /** Where an arrow key moves the focus among the bubble's rows (`at` -1: none focused), or null for any other key. */

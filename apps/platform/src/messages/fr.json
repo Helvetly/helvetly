@@ -6573,5 +6573,11 @@
   "salesTaxOnIssue": "Calculée à l'émission",
   "salesTaxEstimate": "(estimation)",
   "salesTaxNone": "Sales tax (aucune)",
-  "auditSentenceSalesTax": "{action, select, connected {Compte Stripe {account} connecté pour la sales tax} other {Compte Stripe {account} déconnecté de la sales tax}}"
+  "auditSentenceSalesTax": "{action, select, connected {Compte Stripe {account} connecté pour la sales tax} other {Compte Stripe {account} déconnecté de la sales tax}}",
+  "automaticBrowser": "Automatique (navigateur)",
+  "chooseARegion": "Choisir une région",
+  "chooseARegionFromTheList": "Choisissez une région dans la liste.",
+  "numberAndDateFormat": "Format des nombres et des dates",
+  "howAmountsAndDatesAreWrittenForEveryone": "La façon dont les montants et les dates s’écrivent pour tout l’espace de travail : séparateurs, position de la devise et ordre de la date. Automatique suit le navigateur de chaque personne. La langue de l’interface reste celle de chacun ; les PDF et les e-mails gardent leur format.",
+  "onlyAnOwnerOrAdminCanChangeTheFormat": "Seul un propriétaire ou un administrateur peut modifier le format."
 }

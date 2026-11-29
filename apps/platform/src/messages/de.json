@@ -6573,5 +6573,11 @@
   "salesTaxOnIssue": "Wird beim Ausstellen berechnet",
   "salesTaxEstimate": "(Schätzung)",
   "salesTaxNone": "Sales Tax (keine)",
-  "auditSentenceSalesTax": "{action, select, connected {Stripe-Konto {account} für Sales Tax verbunden} other {Stripe-Konto {account} von der Sales Tax getrennt}}"
+  "auditSentenceSalesTax": "{action, select, connected {Stripe-Konto {account} für Sales Tax verbunden} other {Stripe-Konto {account} von der Sales Tax getrennt}}",
+  "automaticBrowser": "Automatisch (Browser)",
+  "chooseARegion": "Wählen Sie eine Region",
+  "chooseARegionFromTheList": "Wählen Sie eine Region aus der Liste.",
+  "numberAndDateFormat": "Zahlen- und Datumsformat",
+  "howAmountsAndDatesAreWrittenForEveryone": "Wie Beträge und Daten für alle in diesem Workspace geschrieben werden: Trennzeichen, Position der Währung und Reihenfolge im Datum. Automatisch folgt dem Browser jeder Person. Die Sprache der Oberfläche bleibt die eigene; PDFs und E-Mails behalten ihr Format.",
+  "onlyAnOwnerOrAdminCanChangeTheFormat": "Nur ein Owner oder Admin kann das Format ändern."
 }

@@ -1,5 +1,5 @@
 'use client'
-import { languageTag, localizedHref } from '@helvetly/i18n'
+import { dateLocale, localizedHref } from '@helvetly/i18n'
 import { TONES, type Tone } from '@helvetly/ui/components/badge'
 import { Button } from '@helvetly/ui/components/button'
 import { Disclosure } from '@helvetly/ui/components/disclosure'
@@ -84,8 +84,8 @@ import { HelpTip } from './help-tip'
 import { SettingsEmpty, SettingsPage } from './layout'
 import { SettingsHeader } from './settings-tabs'
 
-const time = new Intl.DateTimeFormat(languageTag, { timeStyle: 'short' })
-const fullTime = new Intl.DateTimeFormat(languageTag, {
+const time = new Intl.DateTimeFormat(dateLocale, { timeStyle: 'short' })
+const fullTime = new Intl.DateTimeFormat(dateLocale, {
   dateStyle: 'full',
   timeStyle: 'long',
 })

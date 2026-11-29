@@ -1,6 +1,8 @@
 import { IntlMessageFormat } from 'intl-messageformat'
 
 import { currentBrowserLocale } from './browser-locale'
+import { currentFormatLocale, dateLocaleFor } from './format-locale'
+export { formatLocale, formatStorageKey, regionalTag, saveFormatLocale } from './format-locale'
 import configuration from './locales.json'
 
 export {
@@ -33,7 +35,13 @@ const configuredLocale =
     : (process.env.NEXT_PUBLIC_LOCALE ?? defaultLocale)
 export const locale = isLocale(configuredLocale) ? configuredLocale : 'en'
 export const languageTag = configuration.locales[locale].languageTag
-export const numberLocale = configuration.locales[locale].numberLocale
+/** Numbers and numeric dates: the workspace's or browser's region in the platform and portal, else the language's. */
+export const numberLocale =
+  browserLanguage && typeof window !== 'undefined'
+    ? currentFormatLocale(configuration.locales[locale].numberLocale)
+    : configuration.locales[locale].numberLocale
+/** Dates with month or weekday names: the format's own tag when it is in the interface language, else the language's. */
+export const dateLocale = dateLocaleFor(numberLocale, languageTag)
 /** The language's tag and number format, for a page built in that language. */
 export function localeDetails(language: Locale) {
   return configuration.locales[language]

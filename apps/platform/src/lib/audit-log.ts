@@ -1,5 +1,5 @@
 // The audit log made readable: a sentence per event, toggles and repeats folded into one row, days.
-import { languageTag } from '@helvetly/i18n'
+import { dateLocale } from '@helvetly/i18n'
 import { formatMoney } from '@helvetly/ui/lib/format'
 
 import { recordPageHref, type RecordRef } from '@/components/record-link'
@@ -158,7 +158,7 @@ const MONEY = new Set(['amount', 'payable_total', 'total', 'min_total', ...BASE]
 
 const month = (value: string) =>
   /^\d{4}-\d{2}$/.test(value)
-    ? new Intl.DateTimeFormat(languageTag, {
+    ? new Intl.DateTimeFormat(dateLocale, {
         month: 'long',
         year: 'numeric',
         timeZone: 'UTC',
@@ -502,7 +502,7 @@ const dayKey = (date: Date) =>
 export const byDay = (events: FinancialEvent[]) =>
   Map.groupBy(events, (event) => dayKey(new Date(event.at)))
 
-const dayFormat = new Intl.DateTimeFormat(languageTag, {
+const dayFormat = new Intl.DateTimeFormat(dateLocale, {
   weekday: 'long',
   day: 'numeric',
   month: 'long',

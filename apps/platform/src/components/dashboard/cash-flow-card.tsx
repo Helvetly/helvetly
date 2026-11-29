@@ -1,5 +1,5 @@
 'use client'
-import { languageTag } from '@helvetly/i18n'
+import { dateLocale, numberLocale } from '@helvetly/i18n'
 import { Button } from '@helvetly/ui/components/button'
 import {
   ChartContainer,
@@ -38,16 +38,16 @@ const MEASURES = [
 // This year in blue, the year before in violet, then amber, teal and rose: apart at a glance.
 const YEAR_COLORS = [SERIES[0], SERIES[3], SERIES[4], SERIES[2], SERIES[1]]
 const calendarMonth = (month: number, style: 'short' | 'long') =>
-  new Date(Date.UTC(2026, month, 1)).toLocaleDateString(languageTag, {
+  new Date(Date.UTC(2026, month, 1)).toLocaleDateString(dateLocale, {
     month: style,
     timeZone: 'UTC',
   })
-const percent = new Intl.NumberFormat(languageTag, {
+const percent = new Intl.NumberFormat(numberLocale, {
   style: 'percent',
   maximumFractionDigits: 0,
   signDisplay: 'exceptZero',
 })
-const compact = new Intl.NumberFormat(languageTag, {
+const compact = new Intl.NumberFormat(numberLocale, {
   notation: 'compact',
   maximumFractionDigits: 1,
 })
@@ -57,7 +57,7 @@ const chartConfig = {
 } satisfies ChartConfig
 const tickDate = (period: Period) => (iso: string) =>
   new Date(iso).toLocaleDateString(
-    languageTag,
+    dateLocale,
     period === '12m' ? { month: 'short' } : { day: 'numeric', month: 'short' },
   )
 
@@ -206,7 +206,7 @@ export function CashFlowCard({ className }: { className?: string }) {
                       const date: unknown = payload[0]?.payload?.date
                       if (typeof date !== 'string') return ''
                       return period === '12m'
-                        ? new Date(date).toLocaleDateString(languageTag, {
+                        ? new Date(date).toLocaleDateString(dateLocale, {
                             month: 'long',
                             year: 'numeric',
                           })

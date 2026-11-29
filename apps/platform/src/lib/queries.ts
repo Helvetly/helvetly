@@ -1,5 +1,6 @@
 'use client'
 
+import { saveFormatLocale } from '@helvetly/i18n'
 import { useQuery, useQueryClient, type QueryKey } from '@tanstack/react-query'
 import { useCallback } from 'react'
 
@@ -30,11 +31,15 @@ export function useAuthConfig() {
   return useQuery(authConfigQuery)
 }
 
-/** Every read of the session goes through here: it also keeps the CSRF token and the workspace's time zone. */
+/**
+ * Every read of the session goes through here: it also keeps the CSRF token, the workspace's time zone and its
+ * number and date format, which formatters read once at load: a changed format reloads the page, as a language does.
+ */
 async function fetchSession() {
   const session = await api.session()
   setCsrfToken(session.csrf_token)
   setWorkspaceTimezone(session.workspace.timezone)
+  if (saveFormatLocale(session.workspace.number_format ?? null)) window.location.reload()
   return session
 }
 

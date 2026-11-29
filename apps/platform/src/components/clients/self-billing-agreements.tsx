@@ -1,5 +1,5 @@
 'use client'
-import { languageTag } from '@helvetly/i18n'
+import { dateLocale } from '@helvetly/i18n'
 import { Button } from '@helvetly/ui/components/button'
 import { FormField } from '@helvetly/ui/components/form-field'
 import { HelpPopover } from '@helvetly/ui/components/help-popover'
@@ -28,7 +28,7 @@ const HELP = [
 ] as const
 
 const EMPTY = { starts_on: '', ends_on: '', accepted_at: '', accepted_by: '', note: '' }
-const acceptedTime = new Intl.DateTimeFormat(languageTag, {
+const acceptedTime = new Intl.DateTimeFormat(dateLocale, {
   dateStyle: 'medium',
   timeStyle: 'short',
 })

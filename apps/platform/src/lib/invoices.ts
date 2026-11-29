@@ -1,5 +1,5 @@
 'use client'
-import { languageTag } from '@helvetly/i18n'
+import { dateLocale, numberLocale } from '@helvetly/i18n'
 import { formatAmount } from '@helvetly/ui/lib/format'
 // Invoices, typed by hand from docs/invoices-contract.md. Money travels as decimal strings and is
 // never turned into a float for arithmetic: totals come from the server (or POST /preview); the
@@ -1180,15 +1180,35 @@ export const repeatsAmount = (
   Number(line.quantity) === 1 && !line.unit && isZero(line.discount_percent) && vatMode === 'none'
 export const isPositive = (value: Decimal) => !isZero(value) && !value.trim().startsWith('-')
 
+/** The separator `locale` groups thousands with ("," in en-US, "’" in de-CH, "." in de-DE). */
+const groupSeparator = (locale: string) =>
+  new Intl.NumberFormat(locale).formatToParts(1234567).find((part) => part.type === 'group')
+    ?.value ?? ''
+
 /**
- * A decimal string from what someone typed ("1'234,5", "12.") with at most `scale` decimals, or
- * null when it is not a number. Money is padded to its scale; quantities and rates are not.
+ * A decimal string from what someone typed ("1'234,5", "1,234.50", "1.234,50", "12.") with at most `scale`
+ * decimals, or null when it is not a number. Money is padded to its scale; quantities and rates are not.
+ * Spaces and apostrophes always group. With both "." and "," the last one is the decimal; a lone dot is always one
+ * (fields show stored amounts as "12.50"); a lone comma groups only where `locale` groups with it ("1,234" is 1234
+ * in en-US, 1.234 in de-CH); repeated, either groups.
  */
-export function parseDecimalInput(typed: string, scale: number, pad = false): Decimal | null {
+export function parseDecimalInput(
+  typed: string,
+  scale: number,
+  pad = false,
+  locale = numberLocale,
+): Decimal | null {
   let text = typed.trim().replace(/['’\s_]/g, '')
   if (!text) return null
-  // A lone comma is a decimal comma (de/fr/it); with a dot present, commas group thousands.
-  text = text.includes('.') ? text.replace(/,/g, '') : text.replace(',', '.')
+  const dot = text.lastIndexOf('.')
+  const comma = text.lastIndexOf(',')
+  const repeated = (mark: string) => text.split(mark).length > 2
+  if (dot >= 0 && comma >= 0)
+    text = dot > comma ? text.replace(/,/g, '') : text.replace(/\./g, '').replace(',', '.')
+  else if (repeated('.')) text = text.replace(/\./g, '')
+  else if (repeated(',') || (groupSeparator(locale) === ',' && /^-?\d{1,3}(,\d{3})+$/.test(text)))
+    text = text.replace(/,/g, '')
+  else text = text.replace(',', '.')
   const match = /^(-?)(\d*)(?:\.(\d*))?$/.exec(text)
   if (!match || (!match[2] && !match[3])) return null
   const fraction = match[3] ?? ''
@@ -1226,7 +1246,7 @@ export function daysBetween(from: string, to: string) {
 
 /** "12 Nov 2026" for a civil date, without time zone drift. */
 export const formatDay = (date: string) =>
-  new Intl.DateTimeFormat(languageTag, {
+  new Intl.DateTimeFormat(dateLocale, {
     day: 'numeric',
     month: 'short',
     year: 'numeric',
@@ -1236,7 +1256,7 @@ export const formatDay = (date: string) =>
 /** "1 Oct – 8 Nov 2026"; the first date keeps its year only when the range crosses one. */
 export function formatRange(from: string, to: string) {
   const start = formatDay(from)
-  return `${from.slice(0, 4) === to.slice(0, 4) ? start.replace(/ \d{4}$/, '') : start} – ${formatDay(to)}`
+  return `${from.slice(0, 4) === to.slice(0, 4) ? start.replace(/,? \d{4}$/, '') : start} – ${formatDay(to)}`
 }
 
 /** "Due in 5 days", "Due today", "12 days overdue". */

@@ -1,5 +1,5 @@
 'use client'
-import { languageTag } from '@helvetly/i18n'
+import { dateLocale } from '@helvetly/i18n'
 import { Button } from '@helvetly/ui/components/button'
 import { ConfirmDialog } from '@helvetly/ui/components/confirm-dialog'
 import { Input } from '@helvetly/ui/components/input'
@@ -97,7 +97,7 @@ export function CalendarFeed({ locked }: { locked: boolean }) {
           <p className="text-body-sm text-muted-foreground">
             {current.last_fetched_at
               ? translate('schedulingSettingsFeedFetched', {
-                  time: new Intl.DateTimeFormat(languageTag, {
+                  time: new Intl.DateTimeFormat(dateLocale, {
                     dateStyle: 'medium',
                     timeStyle: 'short',
                   }).format(new Date(current.last_fetched_at)),

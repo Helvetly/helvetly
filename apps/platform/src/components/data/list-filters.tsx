@@ -8,7 +8,7 @@ import { ListFilter, X } from 'lucide-react'
 import { Fragment, useState, type ReactNode } from 'react'
 
 import { translate } from '@/lib/i18n'
-import { addDays, today } from '@/lib/invoices'
+import { addDays, parseDecimalInput, today } from '@/lib/invoices'
 import {
   changeFor,
   resolveValue,
@@ -222,7 +222,7 @@ function AmountInput<P>({ field, params, onSet }: ControlProps<P>) {
     setDraft(current)
   }
   const apply = () => {
-    const value = resolveValue(field, draft.replace(',', '.').replaceAll("'", ''))
+    const value = resolveValue(field, parseDecimalInput(draft, 2) ?? draft)
     if (draft.trim() === '') onSet(field, [])
     else if (value !== null) onSet(field, [value])
     else setDraft(current)

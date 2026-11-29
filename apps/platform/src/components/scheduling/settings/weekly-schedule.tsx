@@ -1,5 +1,5 @@
 'use client'
-import { languageTag } from '@helvetly/i18n'
+import { dateLocale } from '@helvetly/i18n'
 import { ActionMenuContent } from '@helvetly/ui/components/action-menu'
 import { Button } from '@helvetly/ui/components/button'
 import { DropdownMenu, DropdownMenuTrigger } from '@helvetly/ui/components/dropdown-menu'
@@ -27,7 +27,7 @@ import {
 } from '@/lib/weekly-schedule'
 
 const clockLabel = (clock: string) =>
-  new Intl.DateTimeFormat(languageTag, {
+  new Intl.DateTimeFormat(dateLocale, {
     hour: '2-digit',
     minute: '2-digit',
     timeZone: 'UTC',

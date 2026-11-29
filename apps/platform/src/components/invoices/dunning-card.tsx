@@ -1,6 +1,5 @@
 'use client'
-import { localizedHref } from '@helvetly/i18n'
-import { languageTag } from '@helvetly/i18n'
+import { dateLocale, localizedHref } from '@helvetly/i18n'
 import { Button } from '@helvetly/ui/components/button'
 import { Loader } from '@helvetly/ui/components/loader'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@helvetly/ui/components/tooltip'
@@ -35,7 +34,7 @@ const DONE: Record<DunningAction, string> = {
 }
 
 // The viewer's own time zone: when the email actually left, not the invoice's civil day.
-const sentAt = new Intl.DateTimeFormat(languageTag, {
+const sentAt = new Intl.DateTimeFormat(dateLocale, {
   day: 'numeric',
   month: 'short',
   year: 'numeric',

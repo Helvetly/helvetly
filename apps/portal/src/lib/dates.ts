@@ -1,4 +1,4 @@
-import { languageTag } from '@helvetly/i18n'
+import { dateLocale } from '@helvetly/i18n'
 import { formatDate } from '@helvetly/ui/lib/format'
 
 import { translate } from '@/lib/i18n'
@@ -51,7 +51,7 @@ export function sharedText(sharedAt: string, today: string) {
     : translate('shared', { value1: formatDate(sharedAt) })
 }
 
-const range = new Intl.DateTimeFormat(languageTag, {
+const range = new Intl.DateTimeFormat(dateLocale, {
   day: 'numeric',
   month: 'short',
   year: 'numeric',

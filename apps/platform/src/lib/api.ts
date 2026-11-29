@@ -36,7 +36,8 @@ export type Session = {
   user: User
   /**
    * `timezone`: the IANA name dates follow (optional only for older test fixtures). `country`: the business's
-   * country from the invoice settings' seller, CH when none is saved (missing from an older API).
+   * country from the invoice settings' seller, CH when none is saved (missing from an older API). `number_format`:
+   * the BCP 47 tag numbers and dates are written in, null (or missing) for each browser's own region.
    */
   workspace: {
     id: string
@@ -44,6 +45,7 @@ export type Session = {
     timezone?: string
     logo_url?: string | null
     country?: string
+    number_format?: string | null
   }
   role: string
   /** What the person may use (`read:clients`, `*:*`); missing until the API sends it: everything. */

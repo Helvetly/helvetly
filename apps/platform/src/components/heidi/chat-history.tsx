@@ -1,5 +1,5 @@
 'use client'
-import { languageTag } from '@helvetly/i18n'
+import { dateLocale } from '@helvetly/i18n'
 import { Loader } from '@helvetly/ui/components/loader'
 import { useQuery } from '@tanstack/react-query'
 import { MessageSquare, MessagesSquare } from 'lucide-react'
@@ -44,14 +44,14 @@ export function filterChats(chats: HeidiConversation[], term: string) {
   )
 }
 
-const clock = new Intl.DateTimeFormat(languageTag, { hour: '2-digit', minute: '2-digit' })
-const day = new Intl.DateTimeFormat(languageTag, { day: 'numeric', month: 'short' })
-const dayAndYear = new Intl.DateTimeFormat(languageTag, {
+const clock = new Intl.DateTimeFormat(dateLocale, { hour: '2-digit', minute: '2-digit' })
+const day = new Intl.DateTimeFormat(dateLocale, { day: 'numeric', month: 'short' })
+const dayAndYear = new Intl.DateTimeFormat(dateLocale, {
   day: 'numeric',
   month: 'short',
   year: 'numeric',
 })
-const full = new Intl.DateTimeFormat(languageTag, { dateStyle: 'full', timeStyle: 'short' })
+const full = new Intl.DateTimeFormat(dateLocale, { dateStyle: 'full', timeStyle: 'short' })
 
 /** "08:31" for today and yesterday (the group says which), "10 Nov" before, with the year if not this one. */
 export function chatTime(at: Date, now = new Date()) {

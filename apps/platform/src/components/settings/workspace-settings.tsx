@@ -32,6 +32,7 @@ import { useUpdateWorkspace, type WorkspaceUpdate } from '@/lib/workspaces'
 
 import { DangerRow, DangerZone } from './danger-zone'
 import { ActionRow, FieldGrid, SettingsPage, SettingsSection } from './layout'
+import { NumberFormatSelect, numberFormatOptions } from './number-format-select'
 import { PortalAddressSection } from './portal-address'
 import { SettingsHeader } from './settings-tabs'
 import { WorkspaceLogoSection } from './workspace-logo'
@@ -50,6 +51,7 @@ export function WorkspaceSettings() {
             <GeneralCard
               name={session.workspace.name}
               timezone={session.workspace.timezone ?? 'UTC'}
+              numberFormat={session.workspace.number_format ?? ''}
               membershipRole={session.role}
             />
             <WorkspaceLogoSection
@@ -158,31 +160,41 @@ export function TimeZoneSelect({
 export function GeneralCard({
   name,
   timezone,
+  numberFormat = '',
   membershipRole,
 }: {
   name: string
   timezone: string
+  /** A BCP 47 tag such as "en-US"; '' is each browser's own region. */
+  numberFormat?: string
   membershipRole: string
 }) {
   const update = useUpdateWorkspace()
   const owner = membershipRole === 'owner'
   const canZone = owner || membershipRole === 'admin'
   const form = useSectionForm({
-    initial: { name, timezone },
-    sections: [{ id: 'general', fields: ['name', 'timezone'] }],
+    initial: { name, timezone, numberFormat },
+    sections: [{ id: 'general', fields: ['name', 'timezone', 'numberFormat'] }],
     validate: (values) => (values.name.trim() ? {} : { name: translate('giveTheWorkspaceAName') }),
     save: (values, _, before) => {
       const changes: WorkspaceUpdate = {
         ...(values.name.trim() !== before.name.trim() && { name: values.name.trim() }),
         ...(values.timezone !== before.timezone && { timezone: values.timezone }),
+        ...(values.numberFormat !== before.numberFormat && {
+          number_format: values.numberFormat || null,
+        }),
       }
       return update.mutateAsync(changes)
     },
     fieldErrors: (error) => {
       const fields = apiFieldErrors(error)
-      return fields?.timezone
-        ? { ...fields, timezone: translate('chooseATimeZoneFromTheList') }
-        : fields
+      return (
+        fields && {
+          ...fields,
+          ...(fields.timezone && { timezone: translate('chooseATimeZoneFromTheList') }),
+          ...(fields.number_format && { numberFormat: translate('chooseARegionFromTheList') }),
+        }
+      )
     },
     savedMessage: () => translate('workspaceSaved'),
   })
@@ -239,6 +251,33 @@ export function GeneralCard({
               />
             ) : (
               <Input id="workspace-timezone" disabled value={timezone} />
+            )}
+          </FormField>
+
+          <FormField
+            id="workspace-number-format"
+            label={translate('numberAndDateFormat')}
+            width="md"
+            error={form.errors.numberFormat}
+            tip={translate('howAmountsAndDatesAreWrittenForEveryone')}
+            status={canZone ? undefined : translate('onlyAnOwnerOrAdminCanChangeTheFormat')}
+          >
+            {canZone ? (
+              <NumberFormatSelect
+                id="workspace-number-format"
+                value={form.values.numberFormat}
+                invalid={Boolean(form.errors.numberFormat)}
+                onChange={(next) => form.set('numberFormat', next)}
+              />
+            ) : (
+              <Input
+                id="workspace-number-format"
+                disabled
+                value={
+                  numberFormatOptions(numberFormat).find((option) => option.value === numberFormat)
+                    ?.label ?? numberFormat
+                }
+              />
             )}
           </FormField>
         </FieldGrid>
