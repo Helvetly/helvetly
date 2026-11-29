@@ -27,6 +27,14 @@ test('a typed contract signature can be saved and removed from Documents setting
   await dialog.getByRole('button', { name: 'Save signature' }).click()
   await expect(signature.getByRole('button', { name: 'Change signature' })).toBeVisible()
   expect(await api.read('/account/contract-signature')).toMatchObject({ has_image: true })
+  // Removed only once the image has loaded: its request would otherwise reach the API after the delete (404).
+  await expect
+    .poll(() =>
+      signature
+        .getByRole('img', { name: 'Your signature' })
+        .evaluate((image: HTMLImageElement) => image.complete && image.naturalWidth > 0),
+    )
+    .toBe(true)
   await signature.getByRole('button', { name: 'Remove', exact: true }).click()
   await expect(signature.getByRole('button', { name: 'Add signature' })).toBeVisible()
 })
