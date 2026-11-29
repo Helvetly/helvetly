@@ -1,258 +1,258 @@
 {
- "id": "taxcalc_1UhGir76rRVQs8L4zxbBAr0v",
- "object": "tax.calculation",
- "currency": "usd",
- "amount_total": 160250,
- "tax_amount_exclusive": 10250,
- "tax_breakdown": [
-  {
-   "amount": 10250,
-   "taxable_amount": 100000,
-   "taxability_reason": "standard_rated"
-  },
-  {
-   "amount": 0,
-   "taxable_amount": 0,
-   "taxability_reason": "product_exempt"
+  "id": "taxcalc_1UhGir76rRVQs8L4zxbBAr0v",
+  "object": "tax.calculation",
+  "currency": "usd",
+  "amount_total": 160250,
+  "tax_amount_exclusive": 10250,
+  "tax_breakdown": [
+    {
+      "amount": 10250,
+      "taxable_amount": 100000,
+      "taxability_reason": "standard_rated"
+    },
+    {
+      "amount": 0,
+      "taxable_amount": 0,
+      "taxability_reason": "product_exempt"
+    }
+  ],
+  "line_items": {
+    "object": "list",
+    "data": [
+      {
+        "reference": "0",
+        "amount": 100000,
+        "amount_tax": 10250,
+        "tax_breakdown": [
+          {
+            "amount": 6000,
+            "taxable_amount": 100000,
+            "jurisdiction": {
+              "country": "US",
+              "display_name": "California",
+              "level": "state",
+              "state": "CA"
+            },
+            "tax_rate_details": {
+              "display_name": "Sales Tax",
+              "percentage_decimal": "6.0",
+              "tax_type": "sales_tax"
+            },
+            "taxability_reason": "standard_rated"
+          },
+          {
+            "amount": 1250,
+            "taxable_amount": 100000,
+            "jurisdiction": {
+              "country": "US",
+              "display_name": "San Francisco",
+              "level": "county",
+              "state": "CA"
+            },
+            "tax_rate_details": {
+              "display_name": "Sales Tax",
+              "percentage_decimal": "1.25",
+              "tax_type": "sales_tax"
+            },
+            "taxability_reason": "standard_rated"
+          },
+          {
+            "amount": 0,
+            "taxable_amount": 0,
+            "jurisdiction": {
+              "country": "US",
+              "display_name": "Los Angeles",
+              "level": "city",
+              "state": "CA"
+            },
+            "tax_rate_details": null,
+            "taxability_reason": "not_subject_to_tax"
+          },
+          {
+            "amount": 1000,
+            "taxable_amount": 100000,
+            "jurisdiction": {
+              "country": "US",
+              "display_name": "Los Angeles County Transactions and Use Tax",
+              "level": "district",
+              "state": "CA"
+            },
+            "tax_rate_details": {
+              "display_name": "Sales Tax",
+              "percentage_decimal": "1.0",
+              "tax_type": "sales_tax"
+            },
+            "taxability_reason": "standard_rated"
+          },
+          {
+            "amount": 500,
+            "taxable_amount": 100000,
+            "jurisdiction": {
+              "country": "US",
+              "display_name": "Los Angeles County Metro Transportation Authority",
+              "level": "district",
+              "state": "CA"
+            },
+            "tax_rate_details": {
+              "display_name": "Sales Tax",
+              "percentage_decimal": "0.5",
+              "tax_type": "sales_tax"
+            },
+            "taxability_reason": "standard_rated"
+          },
+          {
+            "amount": 500,
+            "taxable_amount": 100000,
+            "jurisdiction": {
+              "country": "US",
+              "display_name": "Los Angeles County Metro Transportation Authority",
+              "level": "district",
+              "state": "CA"
+            },
+            "tax_rate_details": {
+              "display_name": "Sales Tax",
+              "percentage_decimal": "0.5",
+              "tax_type": "sales_tax"
+            },
+            "taxability_reason": "standard_rated"
+          },
+          {
+            "amount": 500,
+            "taxable_amount": 100000,
+            "jurisdiction": {
+              "country": "US",
+              "display_name": "Los Angeles County Traffic Improvement Plan",
+              "level": "district",
+              "state": "CA"
+            },
+            "tax_rate_details": {
+              "display_name": "Sales Tax",
+              "percentage_decimal": "0.5",
+              "tax_type": "sales_tax"
+            },
+            "taxability_reason": "standard_rated"
+          },
+          {
+            "amount": 500,
+            "taxable_amount": 100000,
+            "jurisdiction": {
+              "country": "US",
+              "display_name": "Los Angeles County Transportation Commission",
+              "level": "district",
+              "state": "CA"
+            },
+            "tax_rate_details": {
+              "display_name": "Sales Tax",
+              "percentage_decimal": "0.5",
+              "tax_type": "sales_tax"
+            },
+            "taxability_reason": "standard_rated"
+          }
+        ]
+      },
+      {
+        "reference": "1",
+        "amount": 50000,
+        "amount_tax": 0,
+        "tax_breakdown": [
+          {
+            "amount": 0,
+            "taxable_amount": 0,
+            "jurisdiction": {
+              "country": "US",
+              "display_name": "California",
+              "level": "state",
+              "state": "CA"
+            },
+            "tax_rate_details": null,
+            "taxability_reason": "product_exempt"
+          },
+          {
+            "amount": 0,
+            "taxable_amount": 0,
+            "jurisdiction": {
+              "country": "US",
+              "display_name": "San Francisco",
+              "level": "county",
+              "state": "CA"
+            },
+            "tax_rate_details": null,
+            "taxability_reason": "product_exempt"
+          },
+          {
+            "amount": 0,
+            "taxable_amount": 0,
+            "jurisdiction": {
+              "country": "US",
+              "display_name": "Los Angeles",
+              "level": "city",
+              "state": "CA"
+            },
+            "tax_rate_details": null,
+            "taxability_reason": "not_subject_to_tax"
+          },
+          {
+            "amount": 0,
+            "taxable_amount": 0,
+            "jurisdiction": {
+              "country": "US",
+              "display_name": "Los Angeles County Metro Transportation Authority",
+              "level": "district",
+              "state": "CA"
+            },
+            "tax_rate_details": null,
+            "taxability_reason": "product_exempt"
+          },
+          {
+            "amount": 0,
+            "taxable_amount": 0,
+            "jurisdiction": {
+              "country": "US",
+              "display_name": "Los Angeles County Metro Transportation Authority",
+              "level": "district",
+              "state": "CA"
+            },
+            "tax_rate_details": null,
+            "taxability_reason": "product_exempt"
+          },
+          {
+            "amount": 0,
+            "taxable_amount": 0,
+            "jurisdiction": {
+              "country": "US",
+              "display_name": "Los Angeles County Traffic Improvement Plan",
+              "level": "district",
+              "state": "CA"
+            },
+            "tax_rate_details": null,
+            "taxability_reason": "product_exempt"
+          },
+          {
+            "amount": 0,
+            "taxable_amount": 0,
+            "jurisdiction": {
+              "country": "US",
+              "display_name": "Los Angeles County Transactions and Use Tax",
+              "level": "district",
+              "state": "CA"
+            },
+            "tax_rate_details": null,
+            "taxability_reason": "product_exempt"
+          },
+          {
+            "amount": 0,
+            "taxable_amount": 0,
+            "jurisdiction": {
+              "country": "US",
+              "display_name": "Los Angeles County Transportation Commission",
+              "level": "district",
+              "state": "CA"
+            },
+            "tax_rate_details": null,
+            "taxability_reason": "product_exempt"
+          }
+        ]
+      }
+    ]
   }
- ],
- "line_items": {
-  "object": "list",
-  "data": [
-   {
-    "reference": "0",
-    "amount": 100000,
-    "amount_tax": 10250,
-    "tax_breakdown": [
-     {
-      "amount": 6000,
-      "taxable_amount": 100000,
-      "jurisdiction": {
-       "country": "US",
-       "display_name": "California",
-       "level": "state",
-       "state": "CA"
-      },
-      "tax_rate_details": {
-       "display_name": "Sales Tax",
-       "percentage_decimal": "6.0",
-       "tax_type": "sales_tax"
-      },
-      "taxability_reason": "standard_rated"
-     },
-     {
-      "amount": 1250,
-      "taxable_amount": 100000,
-      "jurisdiction": {
-       "country": "US",
-       "display_name": "San Francisco",
-       "level": "county",
-       "state": "CA"
-      },
-      "tax_rate_details": {
-       "display_name": "Sales Tax",
-       "percentage_decimal": "1.25",
-       "tax_type": "sales_tax"
-      },
-      "taxability_reason": "standard_rated"
-     },
-     {
-      "amount": 0,
-      "taxable_amount": 0,
-      "jurisdiction": {
-       "country": "US",
-       "display_name": "Los Angeles",
-       "level": "city",
-       "state": "CA"
-      },
-      "tax_rate_details": null,
-      "taxability_reason": "not_subject_to_tax"
-     },
-     {
-      "amount": 1000,
-      "taxable_amount": 100000,
-      "jurisdiction": {
-       "country": "US",
-       "display_name": "Los Angeles County Transactions and Use Tax",
-       "level": "district",
-       "state": "CA"
-      },
-      "tax_rate_details": {
-       "display_name": "Sales Tax",
-       "percentage_decimal": "1.0",
-       "tax_type": "sales_tax"
-      },
-      "taxability_reason": "standard_rated"
-     },
-     {
-      "amount": 500,
-      "taxable_amount": 100000,
-      "jurisdiction": {
-       "country": "US",
-       "display_name": "Los Angeles County Metro Transportation Authority",
-       "level": "district",
-       "state": "CA"
-      },
-      "tax_rate_details": {
-       "display_name": "Sales Tax",
-       "percentage_decimal": "0.5",
-       "tax_type": "sales_tax"
-      },
-      "taxability_reason": "standard_rated"
-     },
-     {
-      "amount": 500,
-      "taxable_amount": 100000,
-      "jurisdiction": {
-       "country": "US",
-       "display_name": "Los Angeles County Metro Transportation Authority",
-       "level": "district",
-       "state": "CA"
-      },
-      "tax_rate_details": {
-       "display_name": "Sales Tax",
-       "percentage_decimal": "0.5",
-       "tax_type": "sales_tax"
-      },
-      "taxability_reason": "standard_rated"
-     },
-     {
-      "amount": 500,
-      "taxable_amount": 100000,
-      "jurisdiction": {
-       "country": "US",
-       "display_name": "Los Angeles County Traffic Improvement Plan",
-       "level": "district",
-       "state": "CA"
-      },
-      "tax_rate_details": {
-       "display_name": "Sales Tax",
-       "percentage_decimal": "0.5",
-       "tax_type": "sales_tax"
-      },
-      "taxability_reason": "standard_rated"
-     },
-     {
-      "amount": 500,
-      "taxable_amount": 100000,
-      "jurisdiction": {
-       "country": "US",
-       "display_name": "Los Angeles County Transportation Commission",
-       "level": "district",
-       "state": "CA"
-      },
-      "tax_rate_details": {
-       "display_name": "Sales Tax",
-       "percentage_decimal": "0.5",
-       "tax_type": "sales_tax"
-      },
-      "taxability_reason": "standard_rated"
-     }
-    ]
-   },
-   {
-    "reference": "1",
-    "amount": 50000,
-    "amount_tax": 0,
-    "tax_breakdown": [
-     {
-      "amount": 0,
-      "taxable_amount": 0,
-      "jurisdiction": {
-       "country": "US",
-       "display_name": "California",
-       "level": "state",
-       "state": "CA"
-      },
-      "tax_rate_details": null,
-      "taxability_reason": "product_exempt"
-     },
-     {
-      "amount": 0,
-      "taxable_amount": 0,
-      "jurisdiction": {
-       "country": "US",
-       "display_name": "San Francisco",
-       "level": "county",
-       "state": "CA"
-      },
-      "tax_rate_details": null,
-      "taxability_reason": "product_exempt"
-     },
-     {
-      "amount": 0,
-      "taxable_amount": 0,
-      "jurisdiction": {
-       "country": "US",
-       "display_name": "Los Angeles",
-       "level": "city",
-       "state": "CA"
-      },
-      "tax_rate_details": null,
-      "taxability_reason": "not_subject_to_tax"
-     },
-     {
-      "amount": 0,
-      "taxable_amount": 0,
-      "jurisdiction": {
-       "country": "US",
-       "display_name": "Los Angeles County Metro Transportation Authority",
-       "level": "district",
-       "state": "CA"
-      },
-      "tax_rate_details": null,
-      "taxability_reason": "product_exempt"
-     },
-     {
-      "amount": 0,
-      "taxable_amount": 0,
-      "jurisdiction": {
-       "country": "US",
-       "display_name": "Los Angeles County Metro Transportation Authority",
-       "level": "district",
-       "state": "CA"
-      },
-      "tax_rate_details": null,
-      "taxability_reason": "product_exempt"
-     },
-     {
-      "amount": 0,
-      "taxable_amount": 0,
-      "jurisdiction": {
-       "country": "US",
-       "display_name": "Los Angeles County Traffic Improvement Plan",
-       "level": "district",
-       "state": "CA"
-      },
-      "tax_rate_details": null,
-      "taxability_reason": "product_exempt"
-     },
-     {
-      "amount": 0,
-      "taxable_amount": 0,
-      "jurisdiction": {
-       "country": "US",
-       "display_name": "Los Angeles County Transactions and Use Tax",
-       "level": "district",
-       "state": "CA"
-      },
-      "tax_rate_details": null,
-      "taxability_reason": "product_exempt"
-     },
-     {
-      "amount": 0,
-      "taxable_amount": 0,
-      "jurisdiction": {
-       "country": "US",
-       "display_name": "Los Angeles County Transportation Commission",
-       "level": "district",
-       "state": "CA"
-      },
-      "tax_rate_details": null,
-      "taxability_reason": "product_exempt"
-     }
-    ]
-   }
-  ]
- }
 }

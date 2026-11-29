@@ -179,6 +179,6 @@ func (s *Service) salesTaxPreview(w http.ResponseWriter, r *http.Request, sess s
 		return err
 	}
 	st.Calculation = "" // an estimate is never recorded
-	auth.WriteJSON(w, http.StatusOK, map[string]any{"sales_tax": st})
+	auth.WriteJSON(w, http.StatusOK, map[string]any{"data": st})
 	return nil
 }

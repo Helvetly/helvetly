@@ -105,7 +105,7 @@ func (s *Service) status(w http.ResponseWriter, r *http.Request, sess store.Sess
 	v.Available = us && s.stripe != nil
 	acc, err := s.db.WorkspaceStripeAccount(r.Context(), sess.Workspace.ID)
 	if errors.Is(err, store.ErrNotFound) || !v.Available {
-		auth.WriteJSON(w, http.StatusOK, v)
+		auth.WriteJSON(w, http.StatusOK, map[string]any{"data": v})
 		return nil
 	} else if err != nil {
 		return err
@@ -127,7 +127,7 @@ func (s *Service) status(w http.ResponseWriter, r *http.Request, sess store.Sess
 	if s.publishableKey != "" {
 		v.PublishableKey = &s.publishableKey
 	}
-	auth.WriteJSON(w, http.StatusOK, v)
+	auth.WriteJSON(w, http.StatusOK, map[string]any{"data": v})
 	return nil
 }
 
@@ -163,7 +163,7 @@ func (s *Service) connect(w http.ResponseWriter, r *http.Request, sess store.Ses
 	if err != nil {
 		return err
 	}
-	auth.WriteJSON(w, http.StatusOK, map[string]string{"url": link})
+	auth.WriteJSON(w, http.StatusOK, map[string]any{"data": map[string]string{"url": link}})
 	return nil
 }
 
@@ -181,7 +181,7 @@ func (s *Service) session(w http.ResponseWriter, r *http.Request, sess store.Ses
 	if err != nil {
 		return err
 	}
-	auth.WriteJSON(w, http.StatusOK, map[string]string{"client_secret": secret})
+	auth.WriteJSON(w, http.StatusOK, map[string]any{"data": map[string]string{"client_secret": secret}})
 	return nil
 }
 

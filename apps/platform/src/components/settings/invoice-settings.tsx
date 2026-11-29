@@ -40,6 +40,7 @@ import {
   QrCode,
   SlidersHorizontal,
   type LucideIcon,
+  ReceiptText,
 } from 'lucide-react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
@@ -114,6 +115,7 @@ import {
 } from './instalment-reminders'
 import { SettingsNotice, SettingsPage, SettingsSection } from './layout'
 import { LogoDropzone } from './logo-upload'
+import { SalesTaxSection } from './sales-tax'
 import { SettingsHeader } from './settings-tabs'
 import { UnitInput } from './unit-input'
 
@@ -437,6 +439,7 @@ type SectionId =
   | 'intro'
   | 'footer'
   | 'contract-signature'
+  | 'sales-tax'
 type SettingsPageId = 'company' | 'documents'
 /** Each section: its page, nav icon, the fields issuing needs (`required`) and the fields it saves. */
 const SECTIONS: {
@@ -582,6 +585,14 @@ const SECTIONS: {
     icon: PanelBottom,
     required: [],
     fields: ['footer'],
+  },
+  {
+    id: 'sales-tax',
+    page: 'company',
+    title: translate('salesTax'),
+    icon: ReceiptText,
+    required: [],
+    fields: [],
   },
   {
     id: 'contract-signature',
@@ -794,7 +805,10 @@ function SettingsForm({
   signature?: ReactNode
 }) {
   const sections = SECTIONS.filter(
-    (section) => section.page === page && (section.id !== 'contract-signature' || signature),
+    (section) =>
+      section.page === page &&
+      (section.id !== 'contract-signature' || signature) &&
+      (section.id !== 'sales-tax' || settings.seller.country === 'US'), // a US seller's sales tax replaces VAT
   )
   const shows = (id: SectionId) => sections.some((section) => section.id === id)
   const router = useRouter()
@@ -1758,6 +1772,7 @@ function SettingsForm({
                 ),
             )}
           </fieldset>
+          {shows('sales-tax') && <SalesTaxSection />}
           {signature}
         </div>
       </SettingsPage>

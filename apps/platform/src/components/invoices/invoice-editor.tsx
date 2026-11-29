@@ -472,6 +472,8 @@ function Editor({
     useClient(values.client_id).data ?? (preset?.id === values.client_id ? preset : undefined)
   const credit = kind === 'credit_note'
   const canManage = canManageInvoices(useSession().data?.role)
+  // a US seller's sales tax comes from Stripe Tax on issue (internal/salestax); a credit note shares its invoice's
+  const salesTaxSeller = settings.seller.country === 'US' && values.vat_mode === 'none'
   const noun = kindInfo(kind).label.toLowerCase()
   const preceding = PRECEDING[kind]
   // A notice between the options bar and the page needs a gap; without one the page starts at the bar's line.
@@ -1325,6 +1327,13 @@ function Editor({
                           value={formatAmount(group.vat_amount)}
                         />
                       ))}
+                    {salesTaxSeller && (
+                      <TotalLine
+                        muted
+                        label={translate('salesTax')}
+                        value={translate('salesTaxOnIssue')}
+                      />
+                    )}
                     {totals && !isZero(totals.rounding_amount) && (
                       <TotalLine
                         muted

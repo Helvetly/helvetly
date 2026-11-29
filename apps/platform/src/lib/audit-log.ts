@@ -330,7 +330,10 @@ function words(event: FinancialEvent): { line: string; amount: string | null } {
     case 'sales_tax.connected':
     case 'sales_tax.disconnected':
       return {
-        line: translate('auditSentenceSalesTax', { action, account: text(event.payload.account_id) }),
+        line: translate('auditSentenceSalesTax', {
+          action,
+          account: text(event.payload.account_id),
+        }),
         amount: null,
       }
     case 'approvals.policy_saved':

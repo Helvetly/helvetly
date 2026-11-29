@@ -31,6 +31,8 @@ catalog:
   recharts: ^3.10.1
   qrcode.react: ^4.2.0
   react-easy-crop: 6.2.4
+  '@stripe/connect-js': 3.5.1
+  '@stripe/react-connect-js': 3.5.2
 
 minimumReleaseAgeExclude:
   - lucide-react@1.69.0

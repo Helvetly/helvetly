@@ -147,7 +147,7 @@ func TestSalesTaxOnIssue(t *testing.T) {
 		"lines": []any{line("2", "500.00"), line("1", "500.00")}})
 
 	var preview struct {
-		SalesTax *store.SalesTax `json:"sales_tax"`
+		SalesTax *store.SalesTax `json:"data"`
 	}
 	e.do(b, "POST", path(inv.ID, "sales-tax"), nil, http.StatusOK, &preview)
 	if preview.SalesTax == nil || preview.SalesTax.Amount != 13838 || preview.SalesTax.Calculation != "" {

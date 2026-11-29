@@ -16,6 +16,8 @@
   "dependencies": {
     "@helvetly/i18n": "workspace:*",
     "@helvetly/ui": "workspace:*",
+    "@stripe/connect-js": "catalog:",
+    "@stripe/react-connect-js": "catalog:",
     "@tanstack/react-query": "catalog:",
     "lucide-react": "catalog:",
     "next": "catalog:",

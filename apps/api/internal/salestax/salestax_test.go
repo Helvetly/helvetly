@@ -43,7 +43,9 @@ func (f *fakeStripe) Account(context.Context, string) (salestax.AccountState, er
 	defer f.mu.Unlock()
 	return salestax.AccountState{DetailsSubmitted: f.submitted, TaxActive: f.submitted}, nil
 }
-func (f *fakeStripe) AccountSession(context.Context, string) (string, error) { return "accs_secret", nil }
+func (f *fakeStripe) AccountSession(context.Context, string) (string, error) {
+	return "accs_secret", nil
+}
 func (f *fakeStripe) Calculate(context.Context, string, salestax.Input, string) (store.SalesTax, error) {
 	return store.SalesTax{}, nil
 }
@@ -126,6 +128,9 @@ func (e *env) do(b *browser, method, path string, want int) map[string]any {
 	}
 	out := map[string]any{}
 	_ = json.Unmarshal(raw, &out)
+	if data, ok := out["data"].(map[string]any); ok {
+		return data
+	}
 	return out
 }
 
