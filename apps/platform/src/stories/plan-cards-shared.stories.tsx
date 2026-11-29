@@ -247,7 +247,7 @@ export const Comparison: Story = {
     ])
     await expect(row('Developer API & MCP')).toEqual([
       'Not included',
-      'Not included',
+      'Included',
       'Included',
       'Included',
     ])
