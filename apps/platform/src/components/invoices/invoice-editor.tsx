@@ -1282,10 +1282,7 @@ function Editor({
                   </div>
                   <dl
                     aria-busy={preview.isFetching}
-                    className={cn(
-                      'grid w-full gap-2 text-body transition-opacity sm:w-[320px]',
-                      preview.isFetching && 'opacity-70',
-                    )}
+                    className="grid w-full gap-2 text-body sm:w-[320px]"
                   >
                     <TotalLine
                       failed={previewFailed}

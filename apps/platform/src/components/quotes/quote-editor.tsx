@@ -460,10 +460,7 @@ function Editor({
                   <dl
                     aria-label={translate('totals')}
                     aria-busy={preview.isFetching}
-                    className={cn(
-                      'mt-6 ml-auto grid w-full gap-2 text-body transition-opacity sm:w-[320px]',
-                      preview.isFetching && 'opacity-70',
-                    )}
+                    className="mt-6 ml-auto grid w-full gap-2 text-body sm:w-[320px]"
                   >
                     <TotalLine
                       failed={previewFailed}

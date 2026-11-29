@@ -125,7 +125,11 @@ export function Thumbnail({ file, className }: { file: DocFile; className?: stri
   )
 
   return (
-    <div ref={ref} className={cn('relative overflow-hidden', className)}>
+    <div
+      ref={ref}
+      aria-busy={(near && (isPdf || isImage) && !failed && !loaded) || undefined}
+      className={cn('relative overflow-hidden', className)}
+    >
       {isImage && near && !failed ? (
         <Image
           src={contentUrl(file.id)}

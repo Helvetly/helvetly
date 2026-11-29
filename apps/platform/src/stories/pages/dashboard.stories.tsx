@@ -220,7 +220,8 @@ export const WorkspaceAudit: Story = {
       await drawer.findByText('Scope: Invoices and amounts and Payments and bank'),
     ).toBeVisible()
     await waitFor(() => expect(auditQueries).toEqual(['?lang=en&areas=invoices,payments']))
-    await expect(drawer.getByRole('button', { name: /^1\s*High$/ })).toBeVisible()
+    // The request is sent before its answer renders.
+    await expect(await drawer.findByRole('button', { name: /^1\s*High$/ })).toBeVisible()
     await userEvent.click(await drawer.findByText('Original and record totals differ'))
     await expect(drawer.getByRole('link', { name: 'Original.pdf' })).toHaveAttribute(
       'href',
