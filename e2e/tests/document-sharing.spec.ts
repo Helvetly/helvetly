@@ -123,7 +123,10 @@ test('reopening the document grid retries a thumbnail after a temporary failure'
   await page.goto('/documents/?q=Thumbnail.pdf')
   const card = page.locator(`[data-key="file:${id}"]`)
   await expect(card.getByText('PDF', { exact: true })).toBeVisible()
-  await page.getByRole('button', { name: 'List', exact: true }).click()
+  const list = page.getByRole('button', { name: 'List', exact: true })
+  await list.click()
+  // The switch is a navigation: Grid clicked before List commits replaces it and the card never remounts.
+  await expect(list).toHaveAttribute('aria-pressed', 'true')
   await page.getByRole('button', { name: 'Grid', exact: true }).click()
   const image = card.locator('img')
   await expect(image).toBeVisible()

@@ -591,8 +591,13 @@ export function ExpenseTotals({
       })),
   ]
   return (
-    <Panel className={cn('transition-opacity', loading && 'opacity-60')}>
-      <div aria-live="polite" data-testid="expense-totals" className="grid gap-1.5 text-body-sm">
+    <Panel>
+      <div
+        aria-live="polite"
+        aria-busy={loading}
+        data-testid="expense-totals"
+        className="grid gap-1.5 text-body-sm"
+      >
         {rows.map((row) => (
           <div key={row.label} className="flex justify-between gap-4 text-muted-foreground">
             <span>{row.label}</span>

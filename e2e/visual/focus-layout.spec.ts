@@ -113,7 +113,9 @@ function install(page: Page) {
         before = audit.boxes()
         await audit.frame()
         await audit.frame()
-        if (audit.changed().length > 0 && tries > 1) await audit.still(tries - 1)
+        // Late data (a thumbnail still drawing, marked aria-busy) is not still either.
+        const busy = document.querySelector('[aria-busy="true"]')
+        if ((busy || audit.changed().length > 0) && tries > 1) await audit.still(tries - 1)
       },
       keyboardFocus: async (control: HTMLElement) => {
         await audit.settle(control)
