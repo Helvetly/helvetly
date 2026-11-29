@@ -63,8 +63,8 @@ ne fanno parte. Le tue condizioni generali non si applicano.
   una persona aggiunta oltre quelle incluse viene addebitata subito, proporzionalmente dal giorno della modifica,
   e una che esce non viene più fatturata dal rinnovo successivo (nulla viene accreditato). Gli abbonamenti sottoscritti in precedenza a prezzo fisso per spazio di lavoro
   mantengono prezzo e limite di membri fino al cambiamento del piano o della periodicità.
-- **Prova:** le nuove prove idonee includono Pro per 14 giorni, con un massimo di 2 persone e le
-  disponibilità di Pro per una persona per l’intera prova, che non si rinnovano né aumentano con il
+- **Prova:** le nuove prove idonee includono Pro per 14 giorni, con un massimo di 2 persone e i
+  limiti condivisi per le 2 persone incluse in Pro per l’intera prova, che non si rinnovano né aumentano con il
   numero di persone. È richiesta una carta. Senza una carta valida alla fine della prova,
   l’abbonamento termina e lo spazio di lavoro passa a Free. Ogni cliente ha diritto a una sola
   prova. Quando la prova si converte in abbonamento, si applica il prezzo del piano scelto.

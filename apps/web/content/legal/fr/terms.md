@@ -68,7 +68,7 @@ en font partie. Vos propres conditions générales ne s’appliquent pas.
   Les abonnements souscrits à un ancien prix fixe par espace conservent ce prix et leur limite
   de membres jusqu’à un changement de formule ou de périodicité.
 - **Essai :** les nouveaux essais éligibles donnent accès à Pro pendant 14 jours, avec jusqu’à
-  2 personnes et les quotas de Pro pour une personne pour l’ensemble de l’essai, sans
+  2 personnes et les quotas partagés pour les 2 personnes incluses dans Pro pour l’ensemble de l’essai, sans
   réinitialisation ni augmentation selon le nombre de personnes. Une carte est nécessaire. Sans
   carte valide à la fin de l’essai, l’abonnement prend fin et l’espace passe sur Free. Chaque
   client ne bénéficie que d’un essai. Après conversion, le prix de la formule choisie s’applique.

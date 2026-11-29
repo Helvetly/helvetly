@@ -59,8 +59,8 @@ confirms that they may bind it. The [data processing agreement](dpa.md) and the
   being billed from the next renewal (nothing is credited). Subscriptions
   taken out at an earlier flat price per workspace keep that price, and its member limit, until
   their plan or billing interval changes.
-- **Trial:** New eligible trials include Pro for 14 days, with up to 2 people and Pro's allowances
-  for one person for the whole trial, which neither restart nor grow with the number of people. A
+- **Trial:** New eligible trials include Pro for 14 days, with up to 2 people and the shared Pro allowance
+  for its 2 included people for the whole trial, which neither restarts nor grows with the number of people. A
   card is required. Without a valid card at the end of the trial, the subscription ends and the
   workspace moves to Free. Each customer gets one trial only. Once the trial converts, the chosen
   plan's price applies.
