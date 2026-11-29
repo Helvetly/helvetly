@@ -9,7 +9,7 @@ import { accountHandlers, resetAccountMock } from '@/mocks/account'
 
 const created = fn()
 const body = () => within(document.body)
-const onPlan = (plan: PlanId) =>
+const onPlan = (plan: PlanId | 'free') =>
   http.get('/api/v1/billing', () =>
     HttpResponse.json({ data: billingFixture({ locked: false, plan, status: 'active' }) }),
   )
