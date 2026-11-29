@@ -68,8 +68,12 @@ export const FlowDark: Story = { ...Flow, parameters: { ...meta.parameters, dark
 export const PackageChoice: Story = {
   parameters: withHandlers(
     http.post(`${S}/booking`, async ({ request }) => {
-      const sent = (await request.json()) as { engagement_id?: string; starts_at: string }
-      if (sent.engagement_id !== 'eng_2')
+      const sent = (await request.json()) as {
+        engagement_id?: string
+        host_id?: string
+        starts_at: string
+      }
+      if (sent.engagement_id !== 'eng_2' || sent.host_id)
         return HttpResponse.json(
           { error: { code: 'bad', message: 'No package.' } },
           { status: 422 },
@@ -91,6 +95,11 @@ export const PackageChoice: Story = {
   ),
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement)
+    await userEvent.click(await canvas.findByRole('button', { name: /^Trial lesson/ }))
+    await userEvent.click(
+      within(canvas.getByRole('group', { name: 'With' })).getByText('Tom Huber'),
+    )
+    await userEvent.click(canvas.getByRole('button', { name: 'Back' }))
     await userEvent.click(await canvas.findByRole('button', { name: /^Follow-up call/ }))
     // One host: nothing to choose.
     await expect(canvas.queryByRole('group', { name: 'With' })).toBeNull()

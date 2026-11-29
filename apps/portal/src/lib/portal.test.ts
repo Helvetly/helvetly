@@ -1,4 +1,4 @@
-import { ApiError } from '@helvetly/ui/lib/http'
+import { ApiError, setUnauthorizedHandler } from '@helvetly/ui/lib/http'
 import { http, HttpResponse } from 'msw'
 import { setupServer } from 'msw/node'
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest'
@@ -73,11 +73,21 @@ describe('portal client', () => {
     expect(error instanceof ApiError && error.details).toEqual({ fields: { zip: 'invalid' } })
   })
 
-  it('does not run the staff 401 handler', async () => {
+  it('handles an expired protected request while a signed-out session probe stays on login', async () => {
+    const expired = vi.fn<() => void>()
+    setUnauthorizedHandler(expired)
     server.use(
-      http.get('/api/v1/public/portal/invoices', () => HttpResponse.json({}, { status: 500 })),
+      http.get('/api/v1/public/portal/session', unauthenticated),
+      http.get('/api/v1/public/portal/invoices', unauthenticated),
     )
-    await expect(listPortalInvoices()).rejects.toBeInstanceOf(ApiError)
+    try {
+      expect(await getPortalSession()).toBeNull()
+      expect(expired).not.toHaveBeenCalled()
+      await expect(listPortalInvoices()).rejects.toMatchObject({ status: 401 })
+      expect(expired).toHaveBeenCalledOnce()
+    } finally {
+      setUnauthorizedHandler(() => {})
+    }
   })
 
   it('reads a session from an older API without email or clients', async () => {

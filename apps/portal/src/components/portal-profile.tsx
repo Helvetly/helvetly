@@ -102,14 +102,16 @@ const recent = (decidedAt: string | null) =>
 function Section({
   title,
   icon: Icon,
+  disabled,
   children,
 }: {
   title: string
   icon: LucideIcon
+  disabled: boolean
   children: ReactNode
 }) {
   return (
-    <fieldset className={cn(cardClass, 'grid min-w-0 gap-5 p-4 sm:p-6')}>
+    <fieldset disabled={disabled} className={cn(cardClass, 'grid min-w-0 gap-5 p-4 sm:p-6')}>
       <legend className="float-left flex items-center gap-2 text-title-sm font-medium">
         <span className="flex size-7 items-center justify-center rounded-lg bg-section-icon-surface text-section-icon">
           <Icon className="size-4" aria-hidden />
@@ -292,6 +294,7 @@ export function PortalProfile() {
         }}
       >
         <Section
+          disabled={submit.isPending}
           title={company ? translate('company') : translate('name')}
           icon={company ? Building2 : UserRound}
         >
@@ -305,7 +308,7 @@ export function PortalProfile() {
             {field('website', { type: 'url', placeholder: 'example.ch' })}
           </div>
         </Section>
-        <Section title={translate('contact')} icon={Mail}>
+        <Section disabled={submit.isPending} title={translate('contact')} icon={Mail}>
           <div className="grid gap-4 sm:grid-cols-2">
             {field('preferred_name', {
               label: company ? translate('contactPerson') : translate('preferredName'),
@@ -347,7 +350,7 @@ export function PortalProfile() {
             </FormField>
           </div>
         </Section>
-        <Section title={translate('address')} icon={MapPin}>
+        <Section disabled={submit.isPending} title={translate('address')} icon={MapPin}>
           {/* The platform's address rows: street wide, number and apartment narrow; then ZIP narrow, city, country. */}
           <div
             data-testid="address-line-1"
@@ -387,7 +390,7 @@ export function PortalProfile() {
             </FormField>
           </div>
         </Section>
-        <Section title={translate('taxIDs')} icon={Landmark}>
+        <Section disabled={submit.isPending} title={translate('taxIDs')} icon={Landmark}>
           <div className="grid gap-4 sm:grid-cols-2">
             {field('vat_number', {
               tip: translate('swissUIDLikeCHE123456789MWSTOr'),

@@ -1,5 +1,4 @@
-// Client portal, typed by hand from docs/portal-contract.md. Every call is `public`: a 401 here
-// is the portal's own sign-in, never the staff redirect.
+// Client portal, typed by hand from docs/portal-contract.md.
 import {
   ApiError,
   changeSession,
@@ -143,7 +142,7 @@ export type PortalProfile = {
 
 const base = '/public/portal'
 const call = <T>(path: string, options: Parameters<typeof request>[1] = {}) =>
-  request<T>(base + path, { ...options, public: true })
+  request<T>(base + path, options)
 const id = encodeURIComponent
 
 export const portalKeys = {
@@ -178,7 +177,7 @@ export const isPortalClosed = (error: unknown) =>
  */
 export async function getPortalScope(): Promise<PortalScope | null> {
   try {
-    return await call<PortalScope>('/scope')
+    return await call<PortalScope>('/scope', { public: true })
   } catch (error) {
     if (error instanceof ApiError && error.status === 404 && !isPortalClosed(error)) return null
     throw error
@@ -192,7 +191,7 @@ export const portalScopeQuery = {
 }
 
 export const startPortalSignIn = (email: string) =>
-  call<EmailCodeSent>('/auth/start', { method: 'POST', json: { email } })
+  call<EmailCodeSent>('/auth/start', { public: true, method: 'POST', json: { email } })
 
 /**
  * A session at this workspace's own address (the shared portal signs nobody in). The browser's zone goes along:
@@ -200,6 +199,7 @@ export const startPortalSignIn = (email: string) =>
  */
 export async function verifyPortalCode(email: string, code: string) {
   const result = await call<{ csrf_token: string }>('/auth/verify', {
+    public: true,
     method: 'POST',
     json: { email, code, time_zone: Intl.DateTimeFormat().resolvedOptions().timeZone },
   })
@@ -209,7 +209,7 @@ export async function verifyPortalCode(email: string, code: string) {
 
 /** On the shared portal: emails the address its suppliers' portal links. The answer is the same for every address. */
 export const emailPortalLinks = (email: string) =>
-  call<void>('/auth/links', { method: 'POST', json: { email } })
+  call<void>('/auth/links', { public: true, method: 'POST', json: { email } })
 
 /** /session as an API of any version sends it: older ones have no `email` or `clients`. */
 export type PortalSessionResponse = Omit<PortalSession, 'email' | 'avatar_url' | 'clients'> &
@@ -233,7 +233,7 @@ export const sessionFrom = ({
 /** null when nobody is signed in to the portal. */
 export async function getPortalSession(): Promise<PortalSession | null> {
   try {
-    const session = sessionFrom(await call<PortalSessionResponse>('/session'))
+    const session = sessionFrom(await call<PortalSessionResponse>('/session', { public: true }))
     setCsrfToken(session.csrf_token)
     return session
   } catch (error) {

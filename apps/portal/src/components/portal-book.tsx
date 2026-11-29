@@ -445,7 +445,14 @@ export function BookingFlow({
     <div className="grid gap-5">
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
         {types.length > 1 && (
-          <Button variant="outline" onClick={() => setTypeId('')}>
+          <Button
+            variant="outline"
+            onClick={() => {
+              setTypeId('')
+              setHostId(ANY)
+              setTaken(false)
+            }}
+          >
             <ArrowLeft aria-hidden />
             {translate('bookBack')}
           </Button>

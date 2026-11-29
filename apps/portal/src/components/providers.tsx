@@ -3,13 +3,14 @@
 import { BrowserLanguage } from '@helvetly/ui/components/browser-language'
 import { Toaster } from '@helvetly/ui/components/sonner'
 import { TooltipProvider } from '@helvetly/ui/components/tooltip'
-import { ApiError, watchSessionChanges } from '@helvetly/ui/lib/http'
+import { ApiError, setUnauthorizedHandler, watchSessionChanges } from '@helvetly/ui/lib/http'
 import { QueryClient, QueryClientProvider, useQuery } from '@tanstack/react-query'
+import { useRouter } from 'next/navigation'
 import { useEffect, useState, type ReactNode } from 'react'
 
 import { translate } from '@/lib/i18n'
 import { portalScopeQuery } from '@/lib/portal'
-import { applyScope, scopePrefix } from '@/lib/scope'
+import { applyScope, scoped, scopePrefix } from '@/lib/scope'
 import { initialsOf } from '@/lib/text'
 
 // Before any call: under /w/<slug>/ every API call goes under the same prefix.
@@ -37,9 +38,17 @@ function PortalFavicon() {
 }
 
 export function Providers({ children }: { children: ReactNode }) {
+  const router = useRouter()
   const [client] = useState(
     () => new QueryClient({ defaultOptions: { queries: { retry, staleTime: 30_000 } } }),
   )
+  useEffect(() => {
+    setUnauthorizedHandler(() => {
+      client.clear()
+      router.replace(scoped('/login'))
+    })
+    return () => setUnauthorizedHandler(() => {})
+  }, [client, router])
   useEffect(() => watchSessionChanges(`portal${scopePrefix()}`), [])
   return (
     <BrowserLanguage>
