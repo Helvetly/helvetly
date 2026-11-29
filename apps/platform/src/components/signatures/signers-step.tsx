@@ -497,6 +497,7 @@ function SignerSearch({
             </InputGroup>
           </PopoverAnchor>
           <PopoverContent
+            aria-label={translate('addSigner').trim()}
             align="start"
             className="w-(--radix-popover-trigger-width) min-w-72 p-0"
             onOpenAutoFocus={(event) => event.preventDefault()}

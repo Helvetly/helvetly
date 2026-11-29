@@ -69,7 +69,10 @@ test.each(['template', 'Heidi'] as const)(
     await userEvent.click(
       screen.getByRole('button', { name: picker === 'template' ? /choose a client/i : 'Buyer' }),
     )
-    expect(await screen.findByRole('status')).toHaveTextContent('Searching')
+    const dialog = await screen.findByRole('dialog', {
+      name: picker === 'template' ? 'Client' : 'Buyer',
+    })
+    expect(await within(dialog).findByRole('status')).toHaveTextContent('Searching')
     blocked.resolve(fail())
     const alert = await screen.findByRole('alert')
     expect(alert).toHaveTextContent('Search failed.')

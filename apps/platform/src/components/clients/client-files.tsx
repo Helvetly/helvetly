@@ -38,7 +38,7 @@ const TYPES_HINT = translate('pdfImagesOfficeCSVOrTextUpTo25')
 export const previewHref = (file: Pick<ClientFile, 'id'>) =>
   `/documents?${new URLSearchParams({ file: file.id })}`
 
-/** "8 KB · 6 Nov 2026 · Anna Muster" */
+/** "8.2 KB · 6 Nov 2026 · Anna Muster" */
 export const fileMeta = (file: ClientFile) =>
   [formatSize(file.size), formatDate(file.created_at), file.uploaded_by?.name]
     .filter(Boolean)

@@ -134,7 +134,11 @@ function RecordPicker({
           <ChevronsUpDown className="text-muted-foreground" />
         </Button>
       </PopoverTrigger>
-      <PopoverContent align="start" className="w-(--radix-popover-trigger-width) p-0">
+      <PopoverContent
+        aria-label={field.label}
+        align="start"
+        className="w-(--radix-popover-trigger-width) p-0"
+      >
         <Command>
           <CommandInput
             placeholder={translate('searchS', { record: field.record })}
