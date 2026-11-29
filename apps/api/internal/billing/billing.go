@@ -57,7 +57,9 @@ func New(ctx context.Context, db *store.Store, a Auth, cfg config.Config, log *s
 }
 
 // SetAccountUpdated is startup wiring: a connected account's account.updated event goes to f (internal/salestax).
-func (s *Service) SetAccountUpdated(f func(ctx context.Context, account string) error) { s.accountUpdated = f }
+func (s *Service) SetAccountUpdated(f func(ctx context.Context, account string) error) {
+	s.accountUpdated = f
+}
 
 // Stripe is the client billing talks to Stripe with, shared with internal/salestax's Connect calls.
 func (s *Service) Stripe() *StripeClient { return s.stripe }

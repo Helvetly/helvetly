@@ -1,54 +1,39 @@
-package salestax
+// Package stripetax is salestax.Stripe over billing's Stripe client (its key; Connect calls carry Stripe-Account).
+package stripetax
 
 import (
 	"context"
+	"errors"
 	"net/http"
 	"net/url"
 	"strconv"
 	"strings"
 
 	"helvetly.com/api/internal/billing"
+	"helvetly.com/api/internal/salestax"
 	"helvetly.com/api/internal/store"
 )
 
-// Stripe is the Stripe API calls of sales tax, behind an interface so tests use a fake.
-type Stripe interface {
-	// CreateAccount makes the workspace's connected account (Accounts v2, the company's own full Dashboard).
-	CreateAccount(ctx context.Context, workspaceID, email, name, idempotencyKey string) (string, error)
-	OnboardingLink(ctx context.Context, account, returnURL, refreshURL string) (string, error)
-	// Account reads whether onboarding is done and whether Stripe Tax is active (head office set).
-	Account(ctx context.Context, account string) (AccountState, error)
-	// AccountSession opens Stripe's embedded tax settings and registrations for the account.
-	AccountSession(ctx context.Context, account string) (string, error)
-	Calculate(ctx context.Context, account string, in Input, idempotencyKey string) (store.SalesTax, error)
-	RecordTransaction(ctx context.Context, account, calculation, reference, idempotencyKey string) (string, error)
-	// Reverse reverses a recorded transaction in full, or by gross (tax included, > 0) when not full.
-	Reverse(ctx context.Context, account, original, reference string, full bool, gross store.Money, idempotencyKey string) (string, error)
-}
-
-// AccountState is what the settings show of a connected account.
-type AccountState struct {
-	DetailsSubmitted bool
-	TaxActive        bool     // Stripe Tax can calculate: the head office is set
-	TaxMissing       []string // what Stripe Tax still needs (head_office)
-}
-
-// Address is a customer's address as Stripe Tax takes it.
-type Address struct {
-	Line1, Line2, City, State, PostalCode, Country string
-}
-
-// Input is one calculation: line amounts after discounts, in the document's currency (minor units), tax exclusive.
-type Input struct {
-	Currency string
-	Customer Address
-	Lines    []store.Money
-}
-
 type stripeAPI struct{ c *billing.StripeClient }
 
-// NewStripe uses billing's client and key; Connect calls carry the Stripe-Account header.
-func NewStripe(c *billing.StripeClient) Stripe { return stripeAPI{c} }
+// New uses billing's client and key; Connect calls carry the Stripe-Account header.
+func New(c *billing.StripeClient) salestax.Stripe { return stripeAPI{c} }
+
+// wrap turns a refused call into salestax's errors: Stripe Tax not set up on the account, an address it cannot
+// place, else a ProviderError.
+func wrap(err error) error {
+	var se *billing.StripeError
+	if !errors.As(err, &se) {
+		return err
+	}
+	switch se.Code {
+	case "stripe_tax_inactive", "tax_settings_head_office_missing":
+		return salestax.ErrNotConfigured
+	case "customer_tax_location_invalid":
+		return salestax.ErrAddress
+	}
+	return &salestax.ProviderError{Code: se.Code, Err: err}
+}
 
 func (s stripeAPI) CreateAccount(ctx context.Context, workspaceID, email, name, key string) (string, error) {
 	body := map[string]any{
@@ -67,7 +52,7 @@ func (s stripeAPI) CreateAccount(ctx context.Context, workspaceID, email, name, 
 		ID string `json:"id"`
 	}
 	err := s.c.PostJSON(ctx, "/v2/core/accounts", body, key, &out)
-	return out.ID, err
+	return out.ID, wrap(err)
 }
 
 func (s stripeAPI) OnboardingLink(ctx context.Context, account, returnURL, refreshURL string) (string, error) {
@@ -76,15 +61,15 @@ func (s stripeAPI) OnboardingLink(ctx context.Context, account, returnURL, refre
 	}
 	err := s.c.Call(ctx, http.MethodPost, "/v1/account_links", url.Values{"account": {account}, "type": {"account_onboarding"},
 		"return_url": {returnURL}, "refresh_url": {refreshURL}}, "", &out)
-	return out.URL, err
+	return out.URL, wrap(err)
 }
 
-func (s stripeAPI) Account(ctx context.Context, account string) (AccountState, error) {
+func (s stripeAPI) Account(ctx context.Context, account string) (salestax.AccountState, error) {
 	var acc struct {
 		DetailsSubmitted bool `json:"details_submitted"`
 	}
 	if err := s.c.Call(ctx, http.MethodGet, "/v1/accounts/"+url.PathEscape(account), nil, "", &acc); err != nil {
-		return AccountState{}, err
+		return salestax.AccountState{}, wrap(err)
 	}
 	var set struct {
 		Status        string `json:"status"`
@@ -95,9 +80,9 @@ func (s stripeAPI) Account(ctx context.Context, account string) (AccountState, e
 		} `json:"status_details"`
 	}
 	if err := s.c.CallAs(ctx, account, http.MethodGet, "/v1/tax/settings", nil, "", &set); err != nil {
-		return AccountState{}, err
+		return salestax.AccountState{}, wrap(err)
 	}
-	return AccountState{DetailsSubmitted: acc.DetailsSubmitted, TaxActive: set.Status == "active",
+	return salestax.AccountState{DetailsSubmitted: acc.DetailsSubmitted, TaxActive: set.Status == "active",
 		TaxMissing: set.StatusDetails.Pending.MissingFields}, nil
 }
 
@@ -107,7 +92,7 @@ func (s stripeAPI) AccountSession(ctx context.Context, account string) (string, 
 	}
 	err := s.c.Call(ctx, http.MethodPost, "/v1/account_sessions", url.Values{"account": {account},
 		"components[tax_settings][enabled]": {"true"}, "components[tax_registrations][enabled]": {"true"}}, "", &out)
-	return out.ClientSecret, err
+	return out.ClientSecret, wrap(err)
 }
 
 // calculation is the part of Stripe's tax calculation sales tax keeps.
@@ -137,16 +122,16 @@ type calculation struct {
 	} `json:"line_items"`
 }
 
-func (s stripeAPI) Calculate(ctx context.Context, account string, in Input, key string) (store.SalesTax, error) {
+func (s stripeAPI) Calculate(ctx context.Context, account string, in salestax.Input, key string) (store.SalesTax, error) {
 	var out calculation
 	if err := s.c.CallAs(ctx, account, http.MethodPost, "/v1/tax/calculations", calculationForm(in), key, &out); err != nil {
-		return store.SalesTax{}, err
+		return store.SalesTax{}, wrap(err)
 	}
 	return result(out, len(in.Lines)), nil
 }
 
 // calculationForm: lines referenced by their index; zero lines are left out (Stripe taxes nothing on them).
-func calculationForm(in Input) url.Values {
+func calculationForm(in salestax.Input) url.Values {
 	f := url.Values{"currency": {strings.ToLower(in.Currency)}, "customer_details[address_source]": {"billing"},
 		"expand[]": {"line_items.data.tax_breakdown"}}
 	for k, v := range map[string]string{"line1": in.Customer.Line1, "line2": in.Customer.Line2, "city": in.Customer.City,
@@ -174,20 +159,28 @@ func calculationForm(in Input) url.Values {
 func result(c calculation, lines int) store.SalesTax {
 	st := store.SalesTax{Calculation: c.ID, Amount: store.Money(c.TaxAmount), Lines: make([]store.Money, lines),
 		Jurisdictions: []store.SalesTaxJurisdiction{}}
-	index := map[[4]string]int{}
+	// a line may owe two taxes of one name and rate (two transit measures of Los Angeles County): they stay two rows
+	type key struct {
+		name, level, state, rate string
+		nth                      int
+	}
+	index := map[key]int{}
 	for _, l := range c.LineItems.Data {
 		if i, err := strconv.Atoi(l.Reference); err == nil && i >= 0 && i < lines {
 			st.Lines[i] = store.Money(l.AmountTax)
 		}
+		seen := map[key]int{}
 		for _, b := range l.TaxBreakdown {
 			if b.Amount == 0 || b.TaxRateDetails == nil {
 				continue
 			}
-			k := [4]string{b.Jurisdiction.DisplayName, b.Jurisdiction.Level, b.Jurisdiction.State, b.TaxRateDetails.PercentageDecimal}
+			k := key{b.Jurisdiction.DisplayName, b.Jurisdiction.Level, b.Jurisdiction.State, b.TaxRateDetails.PercentageDecimal, 0}
+			k.nth = seen[k]
+			seen[key{k.name, k.level, k.state, k.rate, 0}]++
 			j, ok := index[k]
 			if !ok {
 				j, index[k] = len(st.Jurisdictions), len(st.Jurisdictions)
-				st.Jurisdictions = append(st.Jurisdictions, store.SalesTaxJurisdiction{Name: k[0], Level: k[1], State: k[2], Rate: k[3]})
+				st.Jurisdictions = append(st.Jurisdictions, store.SalesTaxJurisdiction{Name: k.name, Level: k.level, State: k.state, Rate: k.rate})
 			}
 			st.Jurisdictions[j].Taxable += store.Money(b.TaxableAmount)
 			st.Jurisdictions[j].Amount += store.Money(b.Amount)
@@ -205,7 +198,7 @@ func (s stripeAPI) RecordTransaction(ctx context.Context, account, calc, referen
 	}
 	err := s.c.CallAs(ctx, account, http.MethodPost, "/v1/tax/transactions/create_from_calculation",
 		url.Values{"calculation": {calc}, "reference": {reference}}, key, &out)
-	return out.ID, err
+	return out.ID, wrap(err)
 }
 
 func (s stripeAPI) Reverse(ctx context.Context, account, original, reference string, full bool, gross store.Money, key string) (string, error) {
@@ -218,5 +211,5 @@ func (s stripeAPI) Reverse(ctx context.Context, account, original, reference str
 		ID string `json:"id"`
 	}
 	err := s.c.CallAs(ctx, account, http.MethodPost, "/v1/tax/transactions/create_reversal", f, key, &out)
-	return out.ID, err
+	return out.ID, wrap(err)
 }

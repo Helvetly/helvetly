@@ -13,7 +13,6 @@ import (
 	"time"
 
 	"helvetly.com/api/internal/auth"
-	"helvetly.com/api/internal/billing"
 	"helvetly.com/api/internal/members"
 	"helvetly.com/api/internal/store"
 )
@@ -47,7 +46,8 @@ var (
 	errForbidden = auth.Error(http.StatusForbidden, "forbidden", "Only an owner or admin can connect Stripe.", nil)
 	errNotUS     = auth.Error(http.StatusConflict, "sales_tax_unavailable",
 		"Sales tax through Stripe is for businesses in the United States: set the company's country to US first.", nil)
-	errNoStripe = auth.Error(http.StatusServiceUnavailable, "stripe_unavailable", "Stripe is not set up on this server.", nil)
+	errNotConnected = auth.Error(http.StatusNotFound, "not_connected", "Connect Stripe first.", nil)
+	errNoStripe     = auth.Error(http.StatusServiceUnavailable, "stripe_unavailable", "Stripe is not set up on this server.", nil)
 )
 
 type handler func(http.ResponseWriter, *http.Request, store.Session) error
@@ -72,7 +72,7 @@ func (s *Service) Register(mux *http.ServeMux) {
 
 // providerError answers a refused Stripe call as 502, like billing.
 func providerError(err error) error {
-	var se *billing.StripeError
+	var se *ProviderError
 	if errors.As(err, &se) {
 		return auth.Error(http.StatusBadGateway, "payment_provider_error", "Stripe could not complete this: try again.",
 			map[string]any{"provider_code": se.Code})
@@ -172,8 +172,10 @@ func (s *Service) session(w http.ResponseWriter, r *http.Request, sess store.Ses
 		return err
 	}
 	acc, err := s.db.WorkspaceStripeAccount(r.Context(), sess.Workspace.ID)
-	if err != nil {
-		return err // not connected: 404
+	if errors.Is(err, store.ErrNotFound) {
+		return errNotConnected
+	} else if err != nil {
+		return err
 	}
 	secret, err := s.stripe.AccountSession(r.Context(), acc.AccountID)
 	if err != nil {
@@ -251,17 +253,7 @@ func (s *Service) Calculate(ctx context.Context, workspaceID string, in Input, i
 		return store.SalesTax{}, err
 	}
 	st, err := s.stripe.Calculate(ctx, acc.AccountID, in, idempotencyKey)
-	var se *billing.StripeError
-	if errors.As(err, &se) {
-		switch se.Code {
-		case "stripe_tax_inactive", "account_invalid", "tax_settings_head_office_missing":
-			return st, ErrNotConfigured
-		case "customer_tax_location_invalid":
-			return st, ErrAddress
-		}
-		return st, providerError(err)
-	}
-	return st, err
+	return st, providerError(err)
 }
 
 // Record sends the workspace's issued documents whose tax Stripe has not recorded yet (workspaceID "": every
