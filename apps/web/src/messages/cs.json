@@ -280,6 +280,7 @@
   "heidiYourAIAssistant": "Heidi · vaše AI asistentka",
   "help": "pomoci?",
   "help2": "Nápověda",
+  "helpArticleCount": "{count, plural, one {# článek} few {# články} other {# článků}}",
   "helpCenter": "Centrum nápovědy",
   "helpCenter2": "{name} · Centrum nápovědy",
   "helpQuickImport": "import",

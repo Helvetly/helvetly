@@ -10,7 +10,7 @@ import {
 } from '@helvetly/ui/components/dialog'
 import { Loader } from '@helvetly/ui/components/loader'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@helvetly/ui/components/tooltip'
-import { formatDate, formatFileSize } from '@helvetly/ui/lib/format'
+import { formatDate, formatSize } from '@helvetly/ui/lib/format'
 import { cn } from '@helvetly/ui/lib/utils'
 import { useQueryClient } from '@tanstack/react-query'
 import {
@@ -123,7 +123,7 @@ export function StagedReceipts({
           <span className="grid min-w-0 flex-1 leading-tight">
             <span className="text-body-sm break-all">{file.name}</span>
             <span className="text-xs text-muted-foreground">
-              {formatFileSize(file.size)}
+              {formatSize(file.size)}
               {translate('uploadsWhenYouSave')}
             </span>
           </span>
@@ -208,7 +208,7 @@ function IconAction({
 }
 
 const receiptMeta = (receipt: Receipt) =>
-  [formatFileSize(receipt.size), formatDate(receipt.created_at), receipt.uploaded_by?.name]
+  [formatSize(receipt.size), formatDate(receipt.created_at), receipt.uploaded_by?.name]
     .filter(Boolean)
     .join(' · ')
 

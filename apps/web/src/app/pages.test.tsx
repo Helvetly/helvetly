@@ -210,6 +210,33 @@ const card = (index: number) =>
     ? document.querySelector<HTMLElement>('[data-slot="free-plan"]')!
     : screen.getAllByRole('article')[index - 1]!
 
+it('lets the keyboard select each home showcase tab and reach its panel', async () => {
+  serve()
+  await renderPage(await HomePage(english))
+  for (const [list, next] of [
+    ['Features', '{ArrowDown}'],
+    ['Examples', '{ArrowRight}'],
+  ] as const) {
+    const tabs = within(screen.getByRole('tablist', { name: list })).getAllByRole('tab')
+    act(() => tabs[0]!.focus())
+    await userEvent.keyboard(next)
+    expect(tabs[1]).toHaveFocus()
+    expect(tabs[1]).toHaveAttribute('aria-selected', 'true')
+    expect(tabs[0]).toHaveAttribute('tabindex', '-1')
+    const panel = document.getElementById(tabs[1]!.getAttribute('aria-controls')!)
+    expect(panel).toHaveAttribute('role', 'tabpanel')
+    expect(panel).toHaveAttribute('aria-labelledby', tabs[1]!.id)
+    await userEvent.tab()
+    expect(panel).toHaveFocus()
+    await userEvent.tab({ shift: true })
+    expect(tabs[1]).toHaveFocus()
+    await userEvent.keyboard('{End}')
+    expect(tabs.at(-1)).toHaveFocus()
+    await userEvent.keyboard(next)
+    expect(tabs[0]).toHaveFocus()
+  }
+})
+
 describe('pricing page', () => {
   beforeEach(() => {
     inZone('Europe/Zurich')
@@ -462,6 +489,13 @@ describe('comparison with Magic Heidi', () => {
     expect(screen.getByText(/As published on 24 November 2026/)).toBeTruthy()
     await userEvent.click(screen.getByRole('radio', { name: 'Monthly' }))
     expect(pro).toHaveTextContent('CHF 64 / month')
+    screen.getByRole('slider', { name: 'Team of 3 people' }).focus()
+    await userEvent.keyboard('{ArrowRight}')
+    expect(screen.getByRole('slider', { name: 'Team of 4 people' })).toHaveAttribute(
+      'aria-valuenow',
+      '4',
+    )
+    expect(pro).toHaveTextContent('CHF 79 / month')
     const payroll = screen.getByRole('rowheader', { name: 'Employees and payroll' })
     expect(within(payroll.closest('tr')!).getByText('Payroll as an add-on')).toBeTruthy()
   })
@@ -507,6 +541,20 @@ describe('legal pages', () => {
 describe('questions', () => {
   beforeEach(() => serve())
   const questions = faqIn('en')
+
+  it('keeps the FAQ usable with an invalid hash and opens a subsequent encoded deep link', async () => {
+    window.history.replaceState(null, '', '/faq#%')
+    try {
+      await renderPage(await FaqPage(english))
+      const question = document.getElementById('qr-bills')
+      expect(question).toHaveProperty('open', false)
+      window.history.replaceState(null, '', '/faq#qr%2Dbills')
+      window.dispatchEvent(new HashChangeEvent('hashchange'))
+      expect(question).toHaveProperty('open', true)
+    } finally {
+      window.history.replaceState(null, '', '/')
+    }
+  })
 
   it('answers every question on one page, grouped by topic, each with its own anchor', async () => {
     const { container } = await renderPage(await FaqPage(english))

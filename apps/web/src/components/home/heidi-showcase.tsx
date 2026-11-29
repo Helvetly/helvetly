@@ -2,8 +2,9 @@
 import { HeidiMark } from '@helvetly/ui/components/heidi-mark'
 import { useLanguage } from '@helvetly/ui/components/language-provider'
 import { ArrowUp, Check, Mail } from 'lucide-react'
-import { type ReactNode, useEffect, useRef, useState } from 'react'
+import { type ReactNode, useEffect, useState } from 'react'
 
+import { moveShowcaseFocus, useShowcasePlayback } from '@/components/home/showcase-playback'
 import { cn } from '@/lib/cn'
 import { type MessageKey, translatorFor } from '@/lib/i18n'
 
@@ -287,26 +288,12 @@ type Phase = 'typing' | 'thinking' | 'answer'
 
 export function HeidiShowcase() {
   const translate = translatorFor(useLanguage())
-  const ref = useRef<HTMLDivElement>(null)
   const [active, setActive] = useState(0)
   const [typed, setTyped] = useState(translate(EXAMPLES[0]!.ask).length)
   const [phase, setPhase] = useState<Phase>('answer')
   const [done, setDone] = useState(true)
-  const [visible, setVisible] = useState(false)
-  const [hovered, setHovered] = useState(false)
-  const playing = visible && !hovered
+  const { controls, playing } = useShowcasePlayback(0.35)
   const example = EXAMPLES[active]!
-
-  useEffect(() => {
-    const el = ref.current
-    if (!el || typeof IntersectionObserver === 'undefined') return
-    if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return
-    const observer = new IntersectionObserver(([entry]) => setVisible(!!entry?.isIntersecting), {
-      threshold: 0.35,
-    })
-    observer.observe(el)
-    return () => observer.disconnect()
-  }, [])
 
   // One example's run: type the question, think, answer, hold, then move on.
   useEffect(() => {
@@ -337,10 +324,8 @@ export function HeidiShowcase() {
 
   return (
     <div
-      ref={ref}
-      onPointerEnter={() => setHovered(true)}
-      onPointerLeave={() => setHovered(false)}
-      className="ring-gradient relative overflow-hidden rounded-[1.75rem] bg-white/[0.05] p-3 backdrop-blur-xl sm:p-4"
+      {...controls}
+      className="ring-gradient relative flex flex-col overflow-hidden rounded-[1.75rem] bg-white/[0.05] p-3 backdrop-blur-xl sm:p-4"
     >
       {/* The ask bar, as the panel's input. */}
       <div
@@ -362,41 +347,23 @@ export function HeidiShowcase() {
         </span>
       </div>
 
-      {/* The answer. */}
-      <div
-        aria-live="polite"
-        className="relative min-h-[17rem] px-2 pt-5 pb-3 text-left text-body sm:px-3"
-      >
-        {phase === 'answer' ? (
-          <div key={example.id} className="flex gap-3">
-            <span className="hidden shrink-0 sm:block">
-              <HeidiMark className="mt-0.5 size-6" />
-            </span>
-            <div className="min-w-0 flex-1">{example.answer(done)}</div>
-          </div>
-        ) : (
-          phase === 'thinking' && (
-            <div className="flex items-center gap-3">
-              <HeidiMark className="size-6" animated />
-              <span className="bg-[linear-gradient(90deg,rgb(255_255_255/0.4),white,rgb(255_255_255/0.4))] bg-[length:200%_100%] bg-clip-text text-transparent motion-safe:animate-shimmer">
-                {translate('readingYourBooks')}
-              </span>
-            </div>
-          )
-        )}
-      </div>
-
       {/* The examples, each with its own progress line while it plays. */}
       <div
         role="tablist"
+        tabIndex={-1}
+        onKeyDown={moveShowcaseFocus}
         aria-label={translate('examples')}
-        className="flex [scrollbar-width:none] gap-1.5 overflow-x-auto border-t border-white/8 px-1 pt-3"
+        className="order-2 flex [scrollbar-width:none] gap-1.5 overflow-x-auto border-t border-white/8 px-1 pt-3"
       >
         {EXAMPLES.map((ex, i) => (
           <button
             key={ex.id}
             type="button"
             role="tab"
+            id={`heidi-example-${ex.id}`}
+            tabIndex={i === active ? 0 : -1}
+            aria-controls="heidi-example-panel"
+            onFocus={() => setActive(i)}
             aria-selected={i === active}
             onClick={() => setActive(i)}
             className={cn(
@@ -417,6 +384,34 @@ export function HeidiShowcase() {
             )}
           </button>
         ))}
+      </div>
+
+      {/* The answer. */}
+      <div
+        id="heidi-example-panel"
+        role="tabpanel"
+        tabIndex={0}
+        aria-labelledby={`heidi-example-${example.id}`}
+        aria-live="polite"
+        className="relative order-1 min-h-[17rem] px-2 pt-5 pb-3 text-left text-body sm:px-3"
+      >
+        {phase === 'answer' ? (
+          <div key={example.id} className="flex gap-3">
+            <span className="hidden shrink-0 sm:block">
+              <HeidiMark className="mt-0.5 size-6" />
+            </span>
+            <div className="min-w-0 flex-1">{example.answer(done)}</div>
+          </div>
+        ) : (
+          phase === 'thinking' && (
+            <div className="flex items-center gap-3">
+              <HeidiMark className="size-6" animated />
+              <span className="bg-[linear-gradient(90deg,rgb(255_255_255/0.4),white,rgb(255_255_255/0.4))] bg-[length:200%_100%] bg-clip-text text-transparent motion-safe:animate-shimmer">
+                {translate('readingYourBooks')}
+              </span>
+            </div>
+          )
+        )}
       </div>
     </div>
   )

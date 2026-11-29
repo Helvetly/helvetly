@@ -13,11 +13,15 @@ const file: ClientFile = {
 }
 
 test('the meta line is size, date and uploader', () => {
-  expect(fileMeta(file)).toBe('8 KB · 6 Nov 2026 · Anna Muster')
+  expect(fileMeta(file)).toBe('8.2 KB · 6 Nov 2026 · Anna Muster')
+})
+
+test('small files show their exact byte count', () => {
+  expect(fileMeta({ ...file, size: 400 })).toBe('400 B · 6 Nov 2026 · Anna Muster')
 })
 
 test('a gone uploader is left out of the meta line', () => {
-  expect(fileMeta({ ...file, uploaded_by: null, size: 2_400_000 })).toBe('2.3 MB · 6 Nov 2026')
+  expect(fileMeta({ ...file, uploaded_by: null, size: 2_400_000 })).toBe('2.4 MB · 6 Nov 2026')
 })
 
 test('the preview opens the file in Documents', () => {

@@ -8,7 +8,7 @@ import { InlineError } from '@helvetly/ui/components/inline-error'
 import { Loader } from '@helvetly/ui/components/loader'
 import { Panel } from '@helvetly/ui/components/panel'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@helvetly/ui/components/tooltip'
-import { formatDate, formatFileSize } from '@helvetly/ui/lib/format'
+import { formatDate, formatSize } from '@helvetly/ui/lib/format'
 import { useQueryClient } from '@tanstack/react-query'
 import { Download, Eye, Paperclip, Trash2, Upload } from 'lucide-react'
 import { useRef, useState, type DragEvent, type ReactElement, type ReactNode } from 'react'
@@ -40,7 +40,7 @@ export const previewHref = (file: Pick<ClientFile, 'id'>) =>
 
 /** "8 KB · 6 Nov 2026 · Anna Muster" */
 export const fileMeta = (file: ClientFile) =>
-  [formatFileSize(file.size), formatDate(file.created_at), file.uploaded_by?.name]
+  [formatSize(file.size), formatDate(file.created_at), file.uploaded_by?.name]
     .filter(Boolean)
     .join(' · ')
 
@@ -48,7 +48,7 @@ export const fileMeta = (file: ClientFile) =>
 export function MetaLine({ size, at, by }: { size: number; at: string; by: PersonRef | null }) {
   return (
     <>
-      {formatFileSize(size)} · {formatDate(at)}
+      {formatSize(size)} · {formatDate(at)}
       {by && (
         <>
           {' · '}

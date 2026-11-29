@@ -3,6 +3,7 @@ import { useLanguage } from '@helvetly/ui/components/language-provider'
 import { Check } from 'lucide-react'
 import { type ReactNode, useEffect, useLayoutEffect, useRef, useState } from 'react'
 
+import { moveShowcaseFocus, useShowcasePlayback } from '@/components/home/showcase-playback'
 import { cn } from '@/lib/cn'
 import { translatorFor } from '@/lib/i18n'
 import { type Tone, TONES } from '@/lib/tones'
@@ -29,25 +30,11 @@ const HOLD_MS = 6000
  */
 export function FeatureExplorer({ features }: { features: Feature[] }) {
   const translate = translatorFor(useLanguage())
-  const ref = useRef<HTMLDivElement>(null)
   const viewport = useRef<HTMLDivElement>(null)
   const list = useRef<HTMLDivElement>(null)
   const [active, setActive] = useState(0)
-  const [visible, setVisible] = useState(false)
-  const [hovered, setHovered] = useState(false)
-  const playing = visible && !hovered
+  const { controls, playing } = useShowcasePlayback(0.4)
   const feature = features[active]!
-
-  useEffect(() => {
-    const el = ref.current
-    if (!el || typeof IntersectionObserver === 'undefined') return
-    if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return
-    const observer = new IntersectionObserver(([entry]) => setVisible(!!entry?.isIntersecting), {
-      threshold: 0.4,
-    })
-    observer.observe(el)
-    return () => observer.disconnect()
-  }, [])
 
   useEffect(() => {
     if (!playing) return
@@ -141,9 +128,7 @@ export function FeatureExplorer({ features }: { features: Feature[] }) {
 
   return (
     <div
-      ref={ref}
-      onPointerEnter={() => setHovered(true)}
-      onPointerLeave={() => setHovered(false)}
+      {...controls}
       className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,0.9fr)] lg:gap-10"
     >
       <div
@@ -153,6 +138,8 @@ export function FeatureExplorer({ features }: { features: Feature[] }) {
         <div
           ref={list}
           role="tablist"
+          tabIndex={-1}
+          onKeyDown={moveShowcaseFocus}
           aria-label={translate('features')}
           aria-orientation="vertical"
           className="relative flex flex-col gap-1 transition-transform duration-700 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none lg:translate-y-(--shift)"
@@ -172,7 +159,8 @@ export function FeatureExplorer({ features }: { features: Feature[] }) {
                   role="tab"
                   id={`feature-${f.id}`}
                   aria-selected={open}
-                  aria-controls="feature-preview"
+                  tabIndex={open ? 0 : -1}
+                  aria-controls="feature-panel"
                   onClick={() => setActive(i)}
                   onFocus={() => setActive(i)}
                   className="flex w-full items-center gap-3.5 rounded-2xl px-4 py-3 text-left outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
@@ -197,7 +185,13 @@ export function FeatureExplorer({ features }: { features: Feature[] }) {
                   </span>
                 </button>
                 {open && (
-                  <div className="px-4 pb-4 pl-[3.875rem]">
+                  <div
+                    id="feature-panel"
+                    role="tabpanel"
+                    tabIndex={0}
+                    aria-labelledby={`feature-${f.id}`}
+                    className="px-4 pb-4 pl-[3.875rem]"
+                  >
                     <p className="text-body text-pretty text-muted-foreground">{f.body}</p>
                     <div className="mt-3 h-0.5 overflow-hidden rounded-full bg-foreground/8">
                       {playing && (
@@ -217,14 +211,7 @@ export function FeatureExplorer({ features }: { features: Feature[] }) {
         </div>
       </div>
 
-      <div
-        id="feature-preview"
-        role="tabpanel"
-        aria-labelledby={`feature-${feature.id}`}
-        className="sticky top-24 hidden h-[28rem] lg:block"
-      >
-        {preview(feature)}
-      </div>
+      <div className="sticky top-24 hidden h-[28rem] lg:block">{preview(feature)}</div>
     </div>
   )
 }

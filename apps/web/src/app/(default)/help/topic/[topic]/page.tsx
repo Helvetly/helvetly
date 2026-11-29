@@ -110,7 +110,7 @@ export default async function HelpTopicPage({ params }: Props) {
                 <Icon aria-hidden className="size-5" />
               </span>
               <p className="mt-3 text-body-sm text-muted-foreground">
-                {topic.articles.length} {topic.articles.length === 1 ? 'article' : 'articles'}
+                {translate('helpArticleCount', { count: topic.articles.length })}
               </p>
             </div>
             <nav
