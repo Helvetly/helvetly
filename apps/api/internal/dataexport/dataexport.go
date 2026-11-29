@@ -1,18 +1,21 @@
-// Package dataexport serves the data exports nDSG and GDPR give people: a workspace owner downloads everything the
-// workspace holds (records and stored files, as a ZIP), and anyone downloads their own account data (JSON).
+// Package dataexport serves workspace business ZIPs for owners and personal account data for signed-in users.
 package dataexport
 
 import (
 	"archive/zip"
 	"context"
+	"encoding/csv"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
 	"log/slog"
 	"net/http"
+	"path"
+	"strconv"
 	"strings"
 	"time"
+	"unicode"
 
 	"helvetly.com/api/internal/auth"
 	"helvetly.com/api/internal/store"
@@ -134,24 +137,47 @@ func (s *Service) writeWorkspace(ctx context.Context, z *zip.Writer, ws store.Wo
 		}
 	}
 	if err == nil {
-		err = readme(z, ws, s.now(), len(files), missing, hr)
+		fileCount := 0
+		for _, f := range files {
+			if f.Key != "" {
+				fileCount++
+			}
+		}
+		err = readme(z, ws, s.now(), fileCount, missing, hr)
 	}
 	return err
 }
 
 // addFiles copies each stored object into the ZIP; an object that is gone is listed instead of failing the export.
 func (s *Service) addFiles(ctx context.Context, z *zip.Writer, folder string, files []store.ExportFile) (missing []string, err error) {
+	folders := map[string]string{}
+	taken := map[string]bool{}
 	for _, f := range files {
+		base, name, _ := strings.Cut(f.Path, "/")
+		dir := folder + safeSegment(base)
+		for i, id := range f.FolderIDs {
+			if folders[id] == "" {
+				folders[id] = uniquePath(dir+"/"+safeSegment(f.FolderNames[i]), taken)
+			}
+			dir = folders[id]
+		}
+		if f.Key == "" {
+			if _, err := z.Create(dir + "/"); err != nil {
+				return nil, err
+			}
+			continue
+		}
+		entryPath := uniquePath(dir+"/"+safeSegment(name), taken)
 		body, err := s.files.Open(ctx, f.Key)
 		if err != nil {
 			if ctx.Err() != nil {
 				return nil, ctx.Err()
 			}
-			s.log.WarnContext(ctx, "export: stored file not readable", "path", f.Path, "error", err)
-			missing = append(missing, folder+f.Path)
+			s.log.WarnContext(ctx, "export: stored file not readable", "path", entryPath, "error", err)
+			missing = append(missing, entryPath)
 			continue
 		}
-		entry, err := z.Create(folder + safePath(f.Path))
+		entry, err := z.Create(entryPath)
 		if err == nil {
 			_, err = io.Copy(entry, body)
 		}
@@ -159,21 +185,37 @@ func (s *Service) addFiles(ctx context.Context, z *zip.Writer, folder string, fi
 			err = cerr
 		}
 		if err != nil {
-			return nil, fmt.Errorf("export file %s: %w", f.Path, err)
+			return nil, fmt.Errorf("export file %s: %w", entryPath, err)
 		}
 	}
 	return missing, nil
 }
 
-// safePath keeps the folder the query chose and makes the rest one file name: a stored name cannot leave its folder.
-func safePath(p string) string {
-	folder, name, _ := strings.Cut(p, "/")
-	name = strings.NewReplacer("/", "_", "\\", "_").Replace(name)
-	name = strings.TrimLeft(name, ".")
+func safeSegment(name string) string {
+	name = strings.Map(func(r rune) rune {
+		if strings.ContainsRune(`/\:<>|"?*`, r) || unicode.IsControl(r) {
+			return '_'
+		}
+		return r
+	}, name)
+	name = strings.Trim(name, ". ")
 	if name == "" {
-		name = "file"
+		return "file"
 	}
-	return folder + "/" + name
+	return name
+}
+
+func uniquePath(p string, taken map[string]bool) string {
+	ext := path.Ext(p)
+	base := strings.TrimSuffix(p, ext)
+	for n, candidate := 2, p; ; n++ {
+		key := strings.ToLower(candidate)
+		if !taken[key] {
+			taken[key] = true
+			return candidate
+		}
+		candidate = base + " (" + strconv.Itoa(n) + ")" + ext
+	}
 }
 
 func readme(z *zip.Writer, ws store.Workspace, now time.Time, files int, missing []string, hr bool) error {
@@ -182,14 +224,15 @@ func readme(z *zip.Writer, ws store.Workspace, now time.Time, files int, missing
 		return err
 	}
 	text := fmt.Sprintf("Helvetly export of the workspace %q (%s), made %s UTC.\n\n"+
-		"data/  one JSON file per kind of record, every row including deleted and voided ones; amounts are in minor units.\n"+
-		"files/ the stored files: documents, receipts, issued invoice and sent quote PDFs, e-invoice XML, originals sent for signature, the logo.\n\n"+
-		"Not included: sign-in secrets, session tokens and each person's Heidi conversations (in their account export).\n"+
+		"data/  business records and settings as JSON, including clients and contacts, products and services, invoices, quotes, payments, expenses, engagements, time entries and scheduling. Amounts are in minor units.\n"+
+		"csv/   invoice, credit note and quote summaries. Amounts are in the currency shown on each row.\n"+
+		"files/ documents in their folder tree, receipts, stored invoice and quote PDFs, e-invoice XML, originals sent for signature and logos.\n\n"+
+		"Sign-in and processing data, software subscription records and each person's Heidi conversations are excluded.\n"+
 		"%d stored files listed.\n", ws.Name, ws.ID, now.UTC().Format(time.DateTime), files)
 	if hr {
 		text += "\nemployees/ the Employees module, exported because you are the owner:\n" +
 			"  data/   employment settings, employees, pay terms, employee documents (their records), payroll entries and their\n" +
-			"          components, payroll bookings, payroll imports. The bank account, tax id and social-security number are\n" +
+			"          components and payroll bookings. The bank account, tax id and social-security number are\n" +
 			"          included in plain text: keep this file as safe as your personnel files.\n" +
 			"  files/  the employees' documents, in a folder per employee id.\n" +
 			"Helvetly calculates no pay: the payroll figures are the ones recorded or imported.\n"
@@ -259,11 +302,30 @@ type zipTables struct {
 	prefix string // "data/" when empty
 	cur    io.Writer
 	first  bool
+	csv    *csv.Writer
 }
+
+var invoiceCSVHeader = []string{"id", "number", "kind", "status", "client_id", "client_name", "issue_date", "due_date",
+	"currency", "net_total", "vat_total", "total", "rounding_amount", "amount_paid", "reference", "credited_invoice_id"}
+
+var quoteCSVHeader = []string{"id", "number", "status", "client_id", "client_name", "issue_date", "valid_until", "currency",
+	"net_total", "vat_total", "total", "rounding_amount", "reference", "revision", "invoice_id"}
 
 func (t *zipTables) Table(name string) error {
 	if err := t.close(); err != nil {
 		return err
+	}
+	if strings.HasSuffix(name, ".csv") {
+		w, err := t.z.Create("csv/" + name)
+		if err != nil {
+			return err
+		}
+		t.csv = csv.NewWriter(w)
+		header := invoiceCSVHeader
+		if name == "quotes.csv" {
+			header = quoteCSVHeader
+		}
+		return t.csv.Write(header)
 	}
 	prefix := t.prefix
 	if prefix == "" {
@@ -279,6 +341,20 @@ func (t *zipTables) Table(name string) error {
 }
 
 func (t *zipTables) Row(v json.RawMessage) error {
+	if t.csv != nil {
+		var columns []string
+		if err := json.Unmarshal(v, &columns); err != nil {
+			return err
+		}
+		for i, column := range columns {
+			if column != "" && strings.ContainsRune("=+-@\t\r", rune(column[0])) {
+				if _, err := strconv.ParseFloat(column, 64); err != nil {
+					columns[i] = "'" + column
+				}
+			}
+		}
+		return t.csv.Write(columns)
+	}
 	sep := ",\n"
 	if t.first {
 		sep, t.first = "\n", false
@@ -288,6 +364,12 @@ func (t *zipTables) Row(v json.RawMessage) error {
 }
 
 func (t *zipTables) close() error {
+	if t.csv != nil {
+		t.csv.Flush()
+		err := t.csv.Error()
+		t.csv = nil
+		return err
+	}
 	if t.cur == nil {
 		return nil
 	}

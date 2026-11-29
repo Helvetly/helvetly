@@ -25,7 +25,7 @@ const (
 )
 
 // Revision dates of apps/web/content/legal/{terms,privacy-policy}.md.
-const onboardingTermsVersion = "terms:2026-11-18,privacy:2026-11-18"
+const onboardingTermsVersion = "terms:2026-11-29,privacy:2026-11-29"
 
 type newSession struct {
 	createdAccount bool
@@ -79,11 +79,16 @@ func (s *Service) SignedInMCP(next func(http.ResponseWriter, *http.Request, stor
 
 // CookieSession resolves the live membership for an ongoing session-only operation.
 func (s *Service) CookieSession(ctx context.Context, q store.Q, r *http.Request) (store.Session, error) {
+	return CookieSession(ctx, q, r, s.now())
+}
+
+// CookieSession resolves a browser session for handlers that also serve signed-out recipients.
+func CookieSession(ctx context.Context, q store.Q, r *http.Request, now time.Time) (store.Session, error) {
 	c, err := r.Cookie(sessionCookie)
 	if err != nil {
 		return store.Session{}, errUnauthenticated
 	}
-	sess, err := q.SessionByToken(ctx, hashSecret(c.Value), s.now())
+	sess, err := q.SessionByToken(ctx, hashSecret(c.Value), now)
 	if errors.Is(err, store.ErrNotFound) {
 		return store.Session{}, errUnauthenticated
 	}

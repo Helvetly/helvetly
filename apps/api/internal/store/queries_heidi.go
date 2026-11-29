@@ -201,6 +201,7 @@ func (q Q) SetAIConsent(ctx context.Context, workspaceID, userID string, granted
 func (q Q) HeidiNamedDocument(ctx context.Context, workspace, name string) (string, error) {
 	var id string
 	err := q.db.QueryRow(ctx, `SELECT CASE WHEN count(*)=1 THEN min(id) ELSE '' END FROM
-	 (SELECT id FROM documents WHERE workspace_id=$1 AND lower(name)=lower($2) AND NOT hr_private AND deleted_at IS NULL LIMIT 2) d`, workspace, name).Scan(&id)
+	 (SELECT id FROM documents d WHERE workspace_id=$1 AND lower(name)=lower($2) AND NOT hr_private AND deleted_at IS NULL`+
+		documentAccessSQL(ctx, workspace)+` LIMIT 2) d`, workspace, name).Scan(&id)
 	return id, err
 }

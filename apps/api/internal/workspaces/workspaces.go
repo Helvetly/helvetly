@@ -187,7 +187,7 @@ func (s *Service) update(w http.ResponseWriter, r *http.Request, sess store.Sess
 }
 
 // restoreWindow is how long whoever deleted a workspace can restore it.
-const restoreWindow = 30 * 24 * time.Hour
+const restoreWindow = store.WorkspaceRestoreWindow
 
 // delete needs the workspace's name typed as confirm. A live subscription is cancelled at once first (a Stripe
 // failure stops the deletion, so it can be retried). The session moves to another of the person's workspaces
@@ -270,8 +270,7 @@ func (s *Service) restore(w http.ResponseWriter, r *http.Request, sess store.Ses
 	var workspaceID string
 	err := s.db.Tx(r.Context(), func(q store.Q) error {
 		var err error
-		now := s.now()
-		workspaceID, err = q.RestoreWorkspace(r.Context(), r.PathValue("id"), sess.User.ID, now.Add(-restoreWindow), now)
+		workspaceID, err = q.RestoreWorkspace(r.Context(), r.PathValue("id"), sess.User.ID, s.now)
 		return err
 	})
 	if errors.Is(err, store.ErrNotFound) {

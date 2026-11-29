@@ -79,18 +79,13 @@ till myndigheter där det behövs.
 
 ## 9. Radering och återlämning
 
-Under avtalstiden kan Kunden när som helst exportera alla sina uppgifter (Inställningar →
-Arbetsyta → Exportera alla uppgifter). När en arbetsyta raderas kan ingen längre komma åt den,
-men dess poster och filer förblir lagrade; plattformen raderar dem ännu inte automatiskt och någon
-tidsfrist för radering har ännu inte fastställts. Det är Kundens skyldighet som personuppgiftsansvarig
-att bevara affärshandlingar under den lagstadgade tiden (i Schweiz 10 år, OR art. 958f, GeBüV).
-På Kundens begäran raderar Helvetly den borttagna arbetsytans uppgifter tidigare där lagen tillåter.
-Inom 30 dagar kan ägaren som raderade arbetsytan återställa den tillsammans med de medlemmar vars
-konton fortfarande finns kvar. Kort efter raderingen sparar ett bakgrundsjobb även en arkivkopia:
-en ZIP med arbetsytans poster och filer samt en anteckning om vem som raderade den, när och vilka
-medlemmarna var. Den visar arbetsytan som den är när jobbet körs och lagras som arbetsytans poster.
-Personal- och löneuppgifter ingår i arbetsytan: ägarens export och arkivkopian innehåller dem i en
-separat mapp, och vid radering behandlas de som andra poster.
+Innan arbetsytan raderas kan Kunden ladda ned affärsuppgifterna som en ZIP-fil via **Inställningar → Arbetsyta → Exportera alla uppgifter**. Arbetsytans ZIP-fil innehåller filer och mappar från Dokument, kunder och deras kontakter, produkter och tjänster, fakturor, offerter och kreditnotor (sparade PDF-filer och CSV), utgifter och kvitton, betalningar, uppdrag och tidposter, grundinställningar och eventuella personal- och löneuppgifter.
+
+Ägaren som raderade arbetsytan kan återställa den från sitt konto under 30-dagarsperioden. Medlemmarna får tillbaka sin åtkomst och abonnemanget förblir uppsagt. Helvetly kan behålla en intern återställningskopia under den perioden.
+
+Möjligheten att återställa upphör 30 dagar efter raderingen. Helvetly raderar då arbetsytans databasposter, filer med alla versioner och den tillfälliga kopian permanent. Om ett lagringslås eller ett rättsligt bevarandekrav hindrar radering av en fil, raderar Helvetly den när begränsningen upphör.
+
+Kunden ansvarar för att affärshandlingarna sparas under den tid lagen kräver. På begäran raderar Helvetly uppgifterna i en raderad arbetsyta tidigare när lagen tillåter det.
 
 ## 10. Personuppgiftsincidenter
 

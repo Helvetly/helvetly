@@ -17,4 +17,5 @@ Durch das Löschen eines Arbeitsbereichs wird der Zugriff für alle darin befind
 
 - Jeder verliert den Zugriff und ein kostenpflichtiger Plan endet sofort.
 - Wer den Arbeitsbereich als Inhaber gelöscht hat, kann ihn innerhalb von 30 Tagen unter **Kontoeinstellungen → Gelöschte Arbeitsbereiche** mit **Wiederherstellen** wiederherstellen. Mitglieder erhalten wieder Zugriff.
-- Rechnungen und Quittungen bleiben während der zehn Jahre, die das Schweizer Gesetz vorschreibt, archiviert.
+- 30 Tage nach der Löschung ist keine Wiederherstellung mehr möglich. Helvetly löscht dann die Datenbankeinträge des Arbeitsbereichs, seine Dateien und deren Versionen sowie die vorübergehende Sicherung endgültig. Verhindert eine Speichersperre oder gesetzliche Sperranordnung die Löschung einer Datei, löscht Helvetly sie nach Ablauf der Sperre.
+- Laden Sie die ZIP-Datei des Arbeitsbereichs vor der Löschung herunter. Die ZIP-Datei des Arbeitsbereichs enthält Dateien und Ordner aus Dokumente, Kunden und ihre Kontakte, Produkte und Dienstleistungen, Rechnungen, Offerten und Gutschriften (gespeicherte PDFs und CSV), Spesen und Belege, Zahlungen, Aufträge und Zeiteinträge, grundlegende Einstellungen sowie vorhandene Personal- und Lohndaten.

@@ -10,7 +10,6 @@ import (
 	"os"
 	"time"
 
-	"helvetly.com/api/internal/retention"
 	"helvetly.com/api/internal/store"
 )
 
@@ -18,7 +17,7 @@ import (
 const backupRetry = time.Hour
 
 // RunBackups stores, every minute, the archive of each workspace deleted since: the owner's whole export plus
-// deletion.json (who deleted it, when, and its members), kept for disputes under the records' retention.
+// deletion.json (who deleted it, when, and its members), kept until the workspace is purged.
 func (s *Service) RunBackups(ctx context.Context) {
 	tick := time.NewTicker(time.Minute)
 	defer tick.Stop()
@@ -34,7 +33,8 @@ func (s *Service) RunBackups(ctx context.Context) {
 
 // BackupDeleted archives the deletions waiting for it; a failure is recorded and tried again after backupRetry.
 func (s *Service) BackupDeleted(ctx context.Context) {
-	list, err := s.db.PendingBackups(ctx, s.now().Add(-backupRetry), 10)
+	now := s.now()
+	list, err := s.db.PendingBackups(ctx, now.Add(-backupRetry), now.Add(-store.WorkspaceRestoreWindow), 10)
 	if err != nil {
 		s.log.ErrorContext(ctx, "list pending workspace backups", "error", err)
 		return
@@ -86,9 +86,8 @@ func (s *Service) backup(ctx context.Context, d store.PendingBackup) error {
 		return err
 	}
 	key := BackupKey(d)
-	stored := false
-	err = s.db.Tx(ctx, func(q store.Q) error {
-		if err := q.LockPendingBackup(ctx, d); errors.Is(err, store.ErrNotFound) {
+	return s.db.Tx(ctx, func(q store.Q) error {
+		if err := q.LockPendingBackup(ctx, d, s.now().Add(-store.WorkspaceRestoreWindow)); errors.Is(err, store.ErrNotFound) {
 			return nil
 		} else if err != nil {
 			return err
@@ -97,18 +96,6 @@ func (s *Service) backup(ctx context.Context, d store.PendingBackup) error {
 			d.DeletedAt.UTC().Format(time.DateOnly)+".zip"); err != nil {
 			return err
 		}
-		if err := retention.Request(ctx, q, s.files, d.WorkspaceID, key, d.DeletedAt.UTC().Format(time.DateOnly), s.now()); err != nil {
-			return err
-		}
-		if err := q.BackupStored(ctx, d.ID, key, size, s.now()); err != nil {
-			return err
-		}
-		stored = true
-		return nil
+		return q.BackupStored(ctx, d.ID, key, size, s.now())
 	})
-	if err != nil || !stored {
-		return err
-	}
-	retention.Settle(ctx, s.db, s.files, s.log, key)
-	return nil
 }

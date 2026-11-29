@@ -704,7 +704,7 @@ func (q Q) createClientFile(ctx context.Context, workspaceID, clientID, uploader
 
 // ClientFiles: the client's live files, newest first.
 func (q Q) ClientFiles(ctx context.Context, clientID string) ([]ClientFile, error) {
-	rows, err := q.db.Query(ctx, `SELECT `+clientFileColumns+`, coalesce(f.locked_tags, '{}')`+clientFileFrom+` ORDER BY f.created_at DESC, f.id DESC`, clientID)
+	rows, err := q.db.Query(ctx, `SELECT `+clientFileColumns+`, coalesce(f.locked_tags, '{}')`+clientFileFrom+clientDocumentAccessSQL(ctx)+` ORDER BY f.created_at DESC, f.id DESC`, clientID)
 	if err != nil {
 		return nil, err
 	}
@@ -723,5 +723,13 @@ func (q Q) ClientFiles(ctx context.Context, clientID string) ([]ClientFile, erro
 }
 
 func (q Q) ClientFile(ctx context.Context, clientID, id string) (ClientFile, error) {
-	return scanClientFile(q.db.QueryRow(ctx, `SELECT `+clientFileColumns+clientFileFrom+` AND f.id = $2`, clientID, id))
+	return scanClientFile(q.db.QueryRow(ctx, `SELECT `+clientFileColumns+clientFileFrom+` AND f.id = $2`+clientDocumentAccessSQL(ctx), clientID, id))
+}
+
+func clientDocumentAccessSQL(ctx context.Context) string {
+	policy, _ := ctx.Value(documentRestrictionKey{}).(documentRestrictions)
+	if policy.denied == 0 {
+		return ""
+	}
+	return " AND EXISTS (SELECT 1 FROM documents d WHERE d.id = f.id" + documentAccessSQL(ctx, policy.workspaceID) + ")"
 }

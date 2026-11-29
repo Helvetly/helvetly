@@ -87,16 +87,31 @@ func (s *Service) AllowTokenRequest(r *http.Request, workspaceID string, write b
 	return nil
 }
 
-func (s *Service) lookupToken(r *http.Request, header string) (store.TokenSession, error) {
+// PublicTokenSession identifies a caller of a public route that also accepts signed-out recipients.
+// The route must enforce its own authorization and rate limit.
+func PublicTokenSession(r *http.Request, q store.Q, now time.Time) (*http.Request, store.Session, error) {
+	ts, err := findToken(r.Context(), q, r.Header.Get("Authorization"), now)
+	if err != nil {
+		return r, ts.Session, err
+	}
+	return r.WithContext(context.WithValue(r.Context(), bearerKey{}, ts)), ts.Session, nil
+}
+
+func findToken(ctx context.Context, q store.Q, header string, now time.Time) (store.TokenSession, error) {
 	secret, ok := strings.CutPrefix(header, "Bearer ")
 	if !ok || !strings.HasPrefix(secret, tokenPrefix) {
 		return store.TokenSession{}, errUnauthenticated
 	}
-	now := s.now()
-	ts, err := s.db.SessionByAPIToken(r.Context(), hashSecret(secret), now)
+	ts, err := q.SessionByAPIToken(ctx, hashSecret(secret), now)
 	if errors.Is(err, store.ErrNotFound) {
 		return ts, errUnauthenticated
 	}
+	return ts, err
+}
+
+func (s *Service) lookupToken(r *http.Request, header string) (store.TokenSession, error) {
+	now := s.now()
+	ts, err := findToken(r.Context(), s.db.Q, header, now)
 	if err != nil {
 		return ts, err
 	}

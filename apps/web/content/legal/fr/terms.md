@@ -68,7 +68,7 @@ en font partie. Vos propres conditions générales ne s’appliquent pas.
   Les abonnements souscrits à un ancien prix fixe par espace conservent ce prix et leur limite
   de membres jusqu’à un changement de formule ou de périodicité.
 - **Essai :** les nouveaux essais éligibles donnent accès à Pro pendant 14 jours, avec jusqu’à
-  2 personnes et les quotas de Pro pour une personne pour l’ensemble de l’essai, sans
+  2 personnes et les quotas partagés pour les 2 personnes incluses dans Pro pour l’ensemble de l’essai, sans
   réinitialisation ni augmentation selon le nombre de personnes. Une carte est nécessaire. Sans
   carte valide à la fin de l’essai, l’abonnement prend fin et l’espace passe sur Free. Chaque
   client ne bénéficie que d’un essai. Après conversion, le prix de la formule choisie s’applique.
@@ -113,6 +113,7 @@ en font partie. Vos propres conditions générales ne s’appliquent pas.
   Workspace → Export all data. Chacun peut télécharger ses données de compte en JSON.
 - Quelle que soit votre formule, lorsque vous mettez fin au contrat ou changez de fournisseur,
   nous vous remettons gratuitement, sur demande, l’export complet de votre espace.
+- **Exporter les données de gestion.** Le ZIP de l’espace de travail contient les fichiers et dossiers de Documents, les clients et leurs contacts, les produits et services, les factures, offres et avoirs (PDF conservés et CSV), les dépenses et justificatifs, les paiements, les mandats et relevés de temps, les paramètres de base et, s’il y en a, les données du personnel et de paie.
 
 ## 6. Fin du contrat et suppression
 
@@ -120,15 +121,8 @@ en font partie. Vos propres conditions générales ne s’appliquent pas.
   (propriétaire uniquement ; saisie du nom de l’espace pour confirmer). La suppression d’un espace
   résilie immédiatement son abonnement. Exportez d’abord vos données : après suppression,
   l’espace devient inaccessible à tous.
-- Dans les 30 jours, le propriétaire qui a supprimé un espace peut le restaurer depuis son compte, avec
-  ses membres ; son abonnement reste résilié. Peu après la suppression, nous conservons en outre
-  une copie d’archive (un ZIP de tous les enregistrements et fichiers, tels qu’ils sont au moment où
-  elle est créée).
-- Les données d’un espace supprimé et sa copie d’archive restent stockées, mais inaccessibles ;
-  elles ne sont pas encore effacées automatiquement. La conservation de vos
-  pièces de gestion pendant la durée légale (en Suisse, 10 ans, art. 958f CO, Olico) vous incombe ;
-  exportez-les avant la suppression. Le sort des données conservées après suppression est décrit
-  dans l’[accord de traitement des données](dpa.md), section 9.
+- Le propriétaire qui a supprimé l’espace peut le restaurer depuis son compte pendant le délai de 30 jours. Les membres retrouvent leur accès et l’abonnement reste résilié.
+- La restauration est possible jusqu’à 30 jours après la suppression. Helvetly efface alors définitivement les enregistrements de l’espace en base, ses fichiers et leurs versions, ainsi que la copie temporaire. Si un verrou de stockage ou une mesure légale empêche l’effacement d’un fichier, Helvetly l’efface dès la levée de la restriction. Vous êtes responsable de la conservation de vos pièces comptables pendant la durée légale (en Suisse, 10 ans selon l’art. 958f CO et l’Olico).
 - La suppression de votre compte personnel exige d’abord de transférer ou supprimer les espaces
   dont vous êtes le dernier propriétaire. Vos méthodes de connexion, sessions, appartenances et
   conversations avec Heidi sont ensuite retirées et votre profil anonymisé ; les données de gestion
@@ -247,4 +241,4 @@ date ; continuer à utiliser Helvetly après celle-ci vaut acceptation de la mod
 - Si une disposition est invalide, les autres restent en vigueur ; la disposition invalide est
   remplacée par celle qui se rapproche le plus de son objectif.
 
-Dernière modification : 18 novembre 2026.
+Dernière modification : 29 novembre 2026.

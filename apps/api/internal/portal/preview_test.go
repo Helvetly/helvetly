@@ -3,8 +3,11 @@ package portal
 import (
 	"context"
 	"net/http"
+	"slices"
 	"testing"
 	"time"
+
+	"helvetly.com/api/internal/store"
 )
 
 // previewLink stores a member's one-use link to cli_1 of workspace ws, good until expires.
@@ -197,5 +200,54 @@ func TestPreviewKeepsTheClientsSession(t *testing.T) {
 	}
 	if status, out := both("DELETE"); status != http.StatusNoContent || out["preview"] != nil || out["email"] != "ana@acme.ch" {
 		t.Fatalf("end: %d, own session %v", status, out)
+	}
+}
+
+func TestPreviewChecksSourcePermissionForExistingShare(t *testing.T) {
+	e := newEnv(t)
+	e.document("doc_access_quote", false)
+	e.document("doc_access_plain", false)
+	e.exec(`INSERT INTO document_shares (document_id, client_id, workspace_id, created_at) VALUES
+		('doc_access_quote', 'cli_1', 'wsp_a', now()), ('doc_access_plain', 'cli_1', 'wsp_a', now())`)
+	e.exec(`INSERT INTO quotes (id, workspace_id, client_id, status, issue_date, valid_until, currency, language,
+		vat_mode, lines, discount_percent, subtotal, discount_amount, net_total, vat_total, total, rounding_amount, vat_breakdown, pdf_key, created_at, updated_at)
+		SELECT 'quo_access', 'wsp_a', 'cli_1', 'draft', current_date, current_date, 'CHF', 'en', 'none',
+			'[]', 0, 0, 0, 0, 0, 0, 0, '[]', object_key, now(), now() FROM documents WHERE id = 'doc_access_quote'`)
+	client, _ := e.signIn("ana@acme.ch")
+	preview, _ := e.previewing()
+	e.exec(`UPDATE workspace_members SET role = 'member', scopes = ARRAY['read:clients', 'read:documents'] WHERE user_id = 'usr_owner' AND workspace_id = 'wsp_a'`)
+	for _, tc := range []struct {
+		cookie  *http.Cookie
+		visible bool
+	}{
+		{preview, false},
+		{client, true},
+	} {
+		res, out := e.do("GET", "/documents", nil, tc.cookie, "")
+		if res.StatusCode != http.StatusOK {
+			t.Fatalf("listing documents: %d %#v", res.StatusCode, out)
+		}
+		visible := out["data"].([]any)
+		has := func(id string) bool {
+			return slices.ContainsFunc(visible, func(d any) bool { return d.(map[string]any)["id"] == id })
+		}
+		if !has("doc_access_plain") || has("doc_access_quote") != tc.visible {
+			t.Fatalf("list visibility = %#v; quote visible %v", visible, tc.visible)
+		}
+		want := http.StatusNotFound
+		if tc.visible {
+			want = http.StatusFound
+		}
+		if res, _ := e.get(tc.cookie, "/documents/doc_access_quote/download"); res.StatusCode != want {
+			t.Fatalf("shared quote download: %d, want %d", res.StatusCode, want)
+		}
+	}
+	if err := e.store.CreateUser(t.Context(), store.User{ID: "usr_client_access", Email: "ana@acme.ch", Name: "Member"}, time.Now()); err != nil {
+		t.Fatal(err)
+	}
+	e.exec(`INSERT INTO workspace_members (workspace_id, user_id, role, scopes, created_at)
+		VALUES ('wsp_a', 'usr_client_access', 'member', ARRAY['read:clients', 'read:documents'], now())`)
+	if res, _ := e.get(client, "/documents/doc_access_quote/download"); res.StatusCode != http.StatusNotFound {
+		t.Fatalf("portal access after recipient became a restricted member: %d", res.StatusCode)
 	}
 }

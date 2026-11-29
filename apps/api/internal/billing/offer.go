@@ -231,6 +231,16 @@ func (o Offer) validateRecord(r OfferRecord, def store.LimitDef, fail func(strin
 	for _, plan := range offerPlans {
 		v := r.Values[plan]
 		inc, hasInc := r.PerAdditionalPaidSeat[plan]
+		switch r.Key {
+		case "ai_concurrency":
+			if v.State != StateLimited || v.Value == nil || *v.Value != 1 || inc != 0 {
+				fail("%s on %s: must allow one in-flight call per workspace and pool", r.Key, plan)
+			}
+		case "ai_import_batch_max_usd_micros":
+			if v.State != StateLimited || v.Value == nil || *v.Value != aimodel.ImportCaps.Group || inc != 0 {
+				fail("%s on %s: must match the enforced batch cap of %d micro-USD", r.Key, plan, aimodel.ImportCaps.Group)
+			}
+		}
 		for _, f := range r.RequiresFeatures {
 			fr, ok := o.record(f)
 			switch {

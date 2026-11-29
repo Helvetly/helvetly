@@ -63,8 +63,8 @@ ne fanno parte. Le tue condizioni generali non si applicano.
   una persona aggiunta oltre quelle incluse viene addebitata subito, proporzionalmente dal giorno della modifica,
   e una che esce non viene più fatturata dal rinnovo successivo (nulla viene accreditato). Gli abbonamenti sottoscritti in precedenza a prezzo fisso per spazio di lavoro
   mantengono prezzo e limite di membri fino al cambiamento del piano o della periodicità.
-- **Prova:** le nuove prove idonee includono Pro per 14 giorni, con un massimo di 2 persone e le
-  disponibilità di Pro per una persona per l’intera prova, che non si rinnovano né aumentano con il
+- **Prova:** le nuove prove idonee includono Pro per 14 giorni, con un massimo di 2 persone e i
+  limiti condivisi per le 2 persone incluse in Pro per l’intera prova, che non si rinnovano né aumentano con il
   numero di persone. È richiesta una carta. Senza una carta valida alla fine della prova,
   l’abbonamento termina e lo spazio di lavoro passa a Free. Ogni cliente ha diritto a una sola
   prova. Quando la prova si converte in abbonamento, si applica il prezzo del piano scelto.
@@ -108,6 +108,7 @@ ne fanno parte. Le tue condizioni generali non si applicano.
   dati del proprio account come JSON.
 - Indipendentemente dal piano, quando termini il contratto o cambi fornitore, su richiesta ti
   forniamo gratuitamente un’esportazione completa dello spazio di lavoro.
+- **Esportazione dei dati aziendali.** Lo ZIP dello spazio di lavoro contiene file e cartelle di Documenti, clienti e relativi contatti, prodotti e servizi, fatture, preventivi e note di credito (PDF salvati e CSV), spese e ricevute, pagamenti, incarichi e registrazioni delle ore, impostazioni di base e, se presenti, dati del personale e delle retribuzioni.
 
 ## 6. Fine del contratto ed eliminazione
 
@@ -115,14 +116,8 @@ ne fanno parte. Le tue condizioni generali non si applicano.
   il titolare può farlo e deve digitare il nome dello spazio per confermare). L’eliminazione di
   uno spazio annulla subito il relativo abbonamento. Esporta prima i dati: dopo l’eliminazione
   nessuno può più accedere allo spazio.
-- Entro 30 giorni il titolare che ha eliminato uno spazio può ripristinarlo dal proprio account, con
-  i suoi membri; il suo abbonamento resta annullato. Poco dopo l’eliminazione conserviamo inoltre
-  una copia d’archivio (uno ZIP di tutti i record e file, come sono nel momento in cui viene creata).
-- I dati di uno spazio eliminato e la sua copia d’archivio restano memorizzati ma inaccessibili; non
-  vengono ancora cancellati automaticamente. Conservare i documenti
-  aziendali per il periodo richiesto dalla legge (in Svizzera 10 anni, art. 958f CO, Olc) è un tuo
-  obbligo; esportali prima di eliminare lo spazio. Il trattamento successivo dei dati memorizzati
-  è descritto nell’[accordo sul trattamento dei dati](dpa.md), sezione 9.
+- Il titolare che ha eliminato lo spazio di lavoro può ripristinarlo dal proprio account durante il periodo di 30 giorni. I membri riottengono l’accesso e l’abbonamento resta annullato.
+- Il ripristino si chiude 30 giorni dopo l’eliminazione. Helvetly elimina quindi definitivamente i record dello spazio di lavoro dal database, i file e le loro versioni e la copia temporanea. Se un blocco dell’archiviazione o un vincolo legale impedisce di cancellare un file, Helvetly lo elimina quando il vincolo cessa. Spetta a te conservare i documenti aziendali per il periodo previsto dalla legge (in Svizzera 10 anni secondo l’art. 958f CO e l’Olc).
 - Prima di eliminare il tuo account personale devi trasferire la titolarità o eliminare gli spazi
   di cui sei l’ultimo titolare. Metodi di accesso, sessioni, appartenenze e conversazioni con Heidi
   vengono poi rimossi e il profilo anonimizzato; i dati aziendali degli spazi, compresi quelli che
@@ -240,4 +235,4 @@ data; continuare a usare Helvetly dopo tale data significa accettare la modifica
 - Se una disposizione è invalida, le altre restano in vigore e quella invalida è sostituita da
   una che si avvicini il più possibile al suo scopo.
 
-Ultima modifica: 18 novembre 2026.
+Ultima modifica: 29 novembre 2026.

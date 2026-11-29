@@ -29,7 +29,7 @@ vi.mock('next/navigation', () => ({
 
 let onboarded = false
 let finished = 0
-const termsVersion = 'terms:2026-11-18,privacy:2026-11-18'
+const termsVersion = 'terms:2026-11-29,privacy:2026-11-29'
 let acceptance: unknown
 let saved: SettingsInput[] = []
 let renamed: unknown[] = []

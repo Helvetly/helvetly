@@ -18,6 +18,7 @@ import (
 
 	"helvetly.com/api/internal/aimodel"
 	"helvetly.com/api/internal/auth"
+	"helvetly.com/api/internal/permissions"
 	"helvetly.com/api/internal/storage"
 	"helvetly.com/api/internal/store"
 	doctags "helvetly.com/api/internal/tags"
@@ -67,6 +68,7 @@ type handler func(http.ResponseWriter, *http.Request, store.Session) error
 func (s *Service) Register(mux *http.ServeMux) {
 	handle := func(pattern string, h handler) {
 		mux.HandleFunc(pattern, s.auth.SignedIn(func(w http.ResponseWriter, r *http.Request, sess store.Session) {
+			r = r.WithContext(permissions.DocumentContext(r.Context(), r, sess))
 			if err := h(w, r, sess); err != nil {
 				if errors.Is(err, store.ErrNotFound) {
 					err = auth.ErrNotFound
@@ -766,6 +768,10 @@ func (s *Service) link(w http.ResponseWriter, r *http.Request, sess store.Sessio
 	if body.Type != "client" && body.Type != "invoice" && body.Type != "expense" {
 		return validationFailed(map[string]string{"type": "Use client, invoice or expense."})
 	}
+	resource := body.Type + "s"
+	if !permissions.Allows(sess.Role, sess.Scopes, "read:"+resource) || !auth.TokenAllows(r, resource, false) {
+		return store.ErrNotFound
+	}
 	err := s.db.Tx(r.Context(), func(q store.Q) error {
 		var ok bool
 		var err error
@@ -1045,6 +1051,9 @@ func (s *Service) bulkFolder(ctx context.Context, sess store.Session, action, id
 func (s *Service) bulkFile(ctx context.Context, sess store.Session, action, id string) error {
 	ws := sess.Workspace.ID
 	if action == "delete" {
+		if err := s.db.CheckDocumentAccess(ctx, ws, id); err != nil {
+			return err
+		}
 		done, err := s.purgeChecked(ctx, sess, "file", id)
 		if err != nil || done {
 			return err

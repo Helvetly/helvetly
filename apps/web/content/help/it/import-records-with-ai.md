@@ -23,6 +23,6 @@ L’importazione con IA richiede **Pro** o **Business** e utilizza i token IA de
   fornitore IA. L’approvazione copre tutte le funzioni IA di quello spazio, solo per te. Se rifiuti
   o chiudi la finestra, non parte alcun caricamento o trattamento tramite IA e la bozza e i file
   restano disponibili.
-- Le importazioni utilizzano la disponibilità IA mensile.
+- Le importazioni usano il limite mensile di IA per le automazioni. Il costo del modello è limitato a 5 USD per lotto. Ogni spazio di lavoro può eseguire contemporaneamente una chiamata IA per le automazioni e una per Heidi.
 - Un’importazione accetta fino a 25 file da 25 MB ciascuno. Uno ZIP viene aperto di un livello e può contenere fino a 250 file; un’importazione legge al massimo 250 file in tutto.
 - Se il sistema precedente ha già dichiarato l’IVA per le fatture importate, chiudi prima quei mesi in **Contabilità → Chiusura**.

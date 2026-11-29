@@ -265,7 +265,7 @@ func Guard(a Auth, next http.Handler) http.Handler {
 					return
 				}
 			}
-			next.ServeHTTP(w, r)
+			next.ServeHTTP(w, r.WithContext(DocumentContext(r.Context(), r, sess)))
 		})(w, r)
 	})
 }

@@ -16,4 +16,5 @@ Smazání pracovního prostoru ukončí přístup všech jeho uživatelů. Prov�
 
 - Všichni ztratí přístup a placený tarif ihned skončí.
 - Vlastník, který pracovní prostor smazal, jej může do 30 dnů obnovit pomocí **Account settings → Deleted workspaces → Restore**. Členové znovu získají přístup.
-- Faktury a účtenky zůstávají archivované po deset let vyžadovaných švýcarským právem.
+- Možnost obnovy končí 30 dní po smazání. Helvetly potom trvale odstraní záznamy pracovního prostoru z databáze, soubory včetně jejich verzí i dočasnou kopii. Brání-li odstranění souboru zámek úložiště nebo právní omezení, Helvetly jej odstraní po skončení omezení.
+- Před smazáním pracovního prostoru si stáhněte jeho ZIP. ZIP pracovního prostoru obsahuje soubory a složky z Dokumentů, klienty a jejich kontakty, produkty a služby, faktury, nabídky a dobropisy (uložená PDF a CSV), výdaje a účtenky, platby, zakázky a časové záznamy, základní nastavení a případné zaměstnanecké a mzdové údaje.

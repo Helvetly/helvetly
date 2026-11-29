@@ -16,6 +16,22 @@ test('a deleted workspace is restored by its owner with its data and members', a
   await api.finishOnboarding()
   const client = await api.client()
 
+  await openPage(page, '/settings/workspace', 'Workspace')
+  const [download] = await Promise.all([
+    page.waitForEvent('download'),
+    page.getByRole('link', { name: 'Download export' }).click(),
+  ])
+  expect(download.suggestedFilename()).toMatch(/^helvetly-workspace-.*\.zip$/)
+  const archive = await download.createReadStream()
+  const chunks: Buffer[] = []
+  for await (const chunk of archive) chunks.push(Buffer.from(chunk))
+  const zip = Buffer.concat(chunks).toString('latin1')
+  expect(zip).toContain('data/clients.json')
+  expect(zip).toContain('csv/invoices.csv')
+  expect(zip).toContain('csv/credit-notes.csv')
+  expect(zip).toContain('csv/quotes.csv')
+  expect(zip).not.toContain('data/portal_sessions.json')
+
   const mate = `e2e-mate-${randomUUID()}@example.test`
   await api.save('/members/invitations', {
     email: mate,

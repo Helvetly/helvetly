@@ -25,7 +25,7 @@ Dina egna allmänna villkor gäller inte.
 - Priser visas och debiteras i **CHF** i Schweiz och Liechtenstein, i **EUR** i EU och i **USD** överallt annars, med samma belopp (Basic EUR 19 eller USD 19 per månad, och så vidare); din plats avgör valutan. Efter din betalning behåller Stripe den valutan för senare betalningar.
 - Priserna **inkluderar schweizisk moms** där vi tar ut den: visat pris är det du betalar. Om ditt företag finns utomlands och omvänd skattskyldighet gäller debiteras samma belopp utan moms och du redovisar skatten själv.
 - När personer ansluter eller lämnar följer antalet fakturerade personer med: en person som läggs till utöver de som ingår debiteras omedelbart, proportionerat från ändringsdagen, och en som lämnar debiteras inte längre från nästa förnyelse (inget krediteras). Äldre abonnemang med fast pris per arbetsyta behåller priset och medlemsgränsen tills abonnemang eller faktureringsintervall ändras.
-- **Provperiod:** nya berättigade provperioder omfattar Pro i 14 dagar, med upp till 2 personer och Pros kvoter för en person för hela provperioden, som varken nollställs eller växer med antalet personer. Kort krävs. Utan giltigt kort vid provperiodens slut upphör abonnemanget och arbetsytan går över till Free. Varje kund får endast en provperiod. När den övergår till betalabonnemang gäller det valda abonnemangets pris. Provperioder som redan beviljats enligt äldre erbjudanden behåller sina ursprungliga villkor.
+- **Provperiod:** nya berättigade provperioder omfattar Pro i 14 dagar, med upp till 2 personer och de gemensamma kvoterna för de 2 personer som ingår i Pro för hela provperioden, som varken nollställs eller växer med antalet personer. Kort krävs. Utan giltigt kort vid provperiodens slut upphör abonnemanget och arbetsytan går över till Free. Varje kund får endast en provperiod. När den övergår till betalabonnemang gäller det valda abonnemangets pris. Provperioder som redan beviljats enligt äldre erbjudanden behåller sina ursprungliga villkor.
 - Kampanjkoder gäller endast enligt villkoren som anges för koden.
 
 ## 4. Betalning, förnyelse, ändringar och uppsägning
@@ -44,12 +44,13 @@ Dina egna allmänna villkor gäller inte.
 - En arbetsyta utan aktivt abonnemang (avslutad provperiod, uppsagt abonnemang, avslut efter förlorad kortreklamation eller betalning fortfarande obetald tre dagar efter den betalda periodens slut) har **Free**: ingenting raderas och du kan fortfarande se och ladda ned allt, även poster utöver Frees kvoter, men nya tillägg måste rymmas inom Frees funktioner och kvoter tills du väljer en betald plan igen.
 - I alla planer kan du se och ladda ned varje befintlig post och dokument, till exempel en enskild faktura som PDF. Med Pro eller Business kan ägare även **ladda ned hela arbetsytan** (poster och filer som ZIP) och affärsexporter som kund- och produkt-CSV i Inställningar → Arbetsyta → Exportera alla uppgifter. Alla kan ladda ned sina egna kontouppgifter som JSON.
 - Oavsett abonnemang ger vi dig på begäran en fullständig export av arbetsytan utan kostnad när du avslutar avtalet eller byter leverantör.
+- **Export av affärsuppgifter.** Arbetsytans ZIP-fil innehåller filer och mappar från Dokument, kunder och deras kontakter, produkter och tjänster, fakturor, offerter och kreditnotor (sparade PDF-filer och CSV), utgifter och kvitton, betalningar, uppdrag och tidposter, grundinställningar och eventuella personal- och löneuppgifter.
 
 ## 6. Avtalets upphörande och radering
 
 - Du kan avsluta avtalet genom att säga upp alla abonnemang och radera dina arbetsytor (endast ägare; arbetsytans namn måste skrivas in som bekräftelse). Radering av en arbetsyta säger omedelbart upp dess abonnemang. Exportera dina uppgifter först: efter radering kan ingen längre komma åt arbetsytan.
-- Inom 30 dagar kan ägaren som raderade arbetsytan återställa den från sitt konto, med dess medlemmar; abonnemanget förblir uppsagt. Kort efter raderingen sparar vi även en arkivkopia (en ZIP med alla poster och filer som de är när kopian skapas).
-- En raderad arbetsytas poster och arkivkopia förblir lagrade men oåtkomliga; de raderas ännu inte automatiskt. Det är din skyldighet att bevara affärshandlingar under lagstadgad tid (i Schweiz 10 år, OR art. 958f, GeBüV); exportera dem före radering. Vad som händer med lagrade poster efter radering beskrivs i [personuppgiftsbiträdesavtalet](dpa.md), avsnitt 9.
+- Ägaren som raderade arbetsytan kan återställa den från sitt konto under 30-dagarsperioden. Medlemmarna får tillbaka sin åtkomst och abonnemanget förblir uppsagt.
+- Möjligheten att återställa upphör 30 dagar efter raderingen. Helvetly raderar då arbetsytans databasposter, filer med alla versioner och den tillfälliga kopian permanent. Om ett lagringslås eller ett rättsligt bevarandekrav hindrar radering av en fil, raderar Helvetly den när begränsningen upphör. Du ansvarar för att dina affärshandlingar sparas under den tid lagen kräver (i Schweiz 10 år enligt art. 958f OR och GeBüV).
 - För att radera ditt personliga konto måste du först överlåta eller radera arbetsytor där du är sista ägaren. Dina inloggningsmetoder, sessioner, medlemskap och Heidi-konversationer tas då bort och din profil anonymiseras; arbetsytornas affärshandlingar, även de du skapat, stannar i arbetsytan utan ditt namn eller din adress.
 - Kunder i EU kan byta leverantör enligt EU:s dataförordning (EU Data Act): exporten i avsnitt 5 ger alla poster och filer i vanliga format utan kostnad.
 - Vi får stänga av eller avsluta åtkomst omedelbart vid allvarligt brott mot dessa villkor, särskilt avsnitt 8. Annars avslutar vi tjänsten endast med 3 månaders uppsägningstid.
@@ -124,4 +125,4 @@ Helvetly efter datumet innebär att du godkänner ändringen.
 - Behörig domstol är domstolen på Helvetlys sätesort i Schweiz.
 - Om en bestämmelse är ogiltig gäller resten fortsatt och den ogiltiga bestämmelsen ersätts med det som ligger närmast dess syfte.
 
-Senast ändrad: 18 november 2026.
+Senast ändrad: 29 november 2026.

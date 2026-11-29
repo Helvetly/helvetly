@@ -8,7 +8,8 @@ import (
 	"github.com/jackc/pgx/v5"
 )
 
-// Deleted workspaces: restoring them within the window and their archive backups (internal/workspaces, dataexport).
+// WorkspaceRestoreWindow is how long a soft-deleted workspace can be restored.
+const WorkspaceRestoreWindow = 30 * 24 * time.Hour
 
 // WorkspaceDeletion is one deletion of a workspace the person can still restore.
 type WorkspaceDeletion struct {
@@ -18,13 +19,13 @@ type WorkspaceDeletion struct {
 	DeletedAt   time.Time `json:"deleted_at"`
 }
 
-// liveDeletion: the deletion that left the workspace deleted (not an older one before a restore), by $by, after $since.
+// liveDeletion is the current deletion by the specified user.
 const liveDeletion = `FROM workspace_deletions d JOIN workspaces w ON w.id = d.workspace_id
-	WHERE d.deleted_by = $1 AND d.restored_at IS NULL AND d.deleted_at > $2 AND w.deleted_at = d.deleted_at`
+	WHERE d.deleted_by = $1 AND d.restored_at IS NULL AND w.deleted_at = d.deleted_at`
 
 // DeletedWorkspaces: the workspaces userID deleted after since that are still deleted, newest first.
 func (s *Store) DeletedWorkspaces(ctx context.Context, userID string, since time.Time) ([]WorkspaceDeletion, error) {
-	rows, err := s.pool.Query(ctx, `SELECT d.id, d.workspace_id, w.name, d.deleted_at `+liveDeletion+`
+	rows, err := s.pool.Query(ctx, `SELECT d.id, d.workspace_id, w.name, d.deleted_at `+liveDeletion+` AND d.deleted_at > $2
 		ORDER BY d.deleted_at DESC`, userID, since)
 	if err != nil {
 		return nil, err
@@ -32,15 +33,20 @@ func (s *Store) DeletedWorkspaces(ctx context.Context, userID string, since time
 	return pgx.CollectRows(rows, pgx.RowToStructByPos[WorkspaceDeletion])
 }
 
-// RestoreWorkspace makes the workspace of userID's deletion id (made after since) live again with the members it had
+// RestoreWorkspace makes the workspace of userID's deletion id within WorkspaceRestoreWindow live again with the members it had
 // whose accounts still exist; ErrNotFound when there is no such deletion. It returns the workspace id.
-func (q Q) RestoreWorkspace(ctx context.Context, id, userID string, since, now time.Time) (string, error) {
+func (q Q) RestoreWorkspace(ctx context.Context, id, userID string, clock func() time.Time) (string, error) {
 	var workspaceID string
 	var members json.RawMessage
-	err := q.db.QueryRow(ctx, `SELECT d.workspace_id, d.members `+liveDeletion+` AND d.id = $3 FOR UPDATE OF d, w`,
-		userID, since, id).Scan(&workspaceID, &members)
+	var deletedAt time.Time
+	err := q.db.QueryRow(ctx, `SELECT d.workspace_id, d.members, d.deleted_at `+liveDeletion+` AND d.id = $2 FOR UPDATE OF d, w`,
+		userID, id).Scan(&workspaceID, &members, &deletedAt)
 	if err != nil {
 		return "", err
+	}
+	now := clock()
+	if !deletedAt.Add(WorkspaceRestoreWindow).After(now) {
+		return "", ErrNotFound
 	}
 	_, err = q.db.Exec(ctx, `WITH
 			w AS (UPDATE workspaces SET deleted_at = NULL WHERE id = $1),
@@ -62,12 +68,12 @@ type PendingBackup struct {
 }
 
 // PendingBackups: current deletions without a stored archive that were not tried since retryAfter, oldest first.
-func (s *Store) PendingBackups(ctx context.Context, retryAfter time.Time, limit int) ([]PendingBackup, error) {
+func (s *Store) PendingBackups(ctx context.Context, retryAfter, cutoff time.Time, limit int) ([]PendingBackup, error) {
 	rows, err := s.pool.Query(ctx, `SELECT d.id, d.workspace_id, w.name, d.members, d.deleted_by, d.deleted_at
 		FROM workspace_deletions d JOIN workspaces w ON w.id = d.workspace_id
 		WHERE d.restored_at IS NULL AND w.deleted_at = d.deleted_at AND d.backed_up_at IS NULL
-			AND (d.backup_tried_at IS NULL OR d.backup_tried_at < $1) ORDER BY d.deleted_at LIMIT $2`,
-		retryAfter, limit)
+			AND d.deleted_at > $2 AND (d.backup_tried_at IS NULL OR d.backup_tried_at < $1) ORDER BY d.deleted_at LIMIT $3`,
+		retryAfter, cutoff, limit)
 	if err != nil {
 		return nil, err
 	}
@@ -75,12 +81,12 @@ func (s *Store) PendingBackups(ctx context.Context, retryAfter time.Time, limit 
 }
 
 // LockPendingBackup rechecks a deletion before its archive leaves the process, serializing with a restore.
-func (q Q) LockPendingBackup(ctx context.Context, d PendingBackup) error {
+func (q Q) LockPendingBackup(ctx context.Context, d PendingBackup, cutoff time.Time) error {
 	var id string
 	return q.db.QueryRow(ctx, `SELECT d.id FROM workspace_deletions d JOIN workspaces w ON w.id = d.workspace_id
 		WHERE d.id = $1 AND d.workspace_id = $2 AND d.restored_at IS NULL
-			AND w.deleted_at = d.deleted_at AND d.backed_up_at IS NULL FOR UPDATE OF d, w`,
-		d.ID, d.WorkspaceID).Scan(&id)
+			AND w.deleted_at = d.deleted_at AND d.backed_up_at IS NULL AND d.deleted_at > $3 FOR UPDATE OF d, w`,
+		d.ID, d.WorkspaceID, cutoff).Scan(&id)
 }
 
 // BackupStored records the deletion's archive object.

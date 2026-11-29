@@ -19,6 +19,6 @@ AI-import vereist **Pro** of **Business** en gebruikt de AI-tokens van het abonn
 ## Goed om te weten
 
 - Voordat je voor het eerst AI gebruikt in elke werkruimte geef je toestemming om inhoud naar de AI-aanbieder te sturen. Die toestemming geldt daar voor alle AI-hulpmiddelen, alleen voor jou. Weigeren of het dialoogvenster sluiten start geen upload of AI-verwerking en behoudt je concept en bestanden.
-- Imports gebruiken het maandelijkse AI-tegoed.
+- Imports gebruiken het maandelijkse AI-tegoed voor automatisering. De modelkosten zijn begrensd op USD 5 per batch. Per werkruimte kan tegelijk één AI-aanroep voor automatisering en één voor Heidi lopen.
 - Eén import neemt tot 25 bestanden van elk 25 MB aan. Een ZIP wordt één niveau diep geopend en mag tot 250 bestanden bevatten; één import leest in totaal hoogstens 250 bestanden.
 - Als je oude systeem al btw over de geïmporteerde facturen heeft aangegeven, sluit die maanden dan eerst af via **Books → Closing**.

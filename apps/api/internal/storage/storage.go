@@ -1,6 +1,8 @@
 // Package storage keeps files in an S3-compatible bucket (MaxIOFS locally, any S3 in production).
 //
 // Required of the storage: PUT, GET (with Range), HEAD, DELETE, server-side COPY and presigned GET, on one bucket.
+// Workspace purging also reads bucket versioning, lists objects, versions and multipart uploads, and deletes explicit
+// versions or aborts unfinished uploads. Governance-protected versions require permission to bypass Governance retention.
 // Optional, used when present: object versioning (each write's VersionID is recorded and every later read names it)
 // and, only with S3_OBJECT_LOCK_DAYS > 0, standard S3 Object Lock on the bucket.
 package storage

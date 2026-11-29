@@ -77,7 +77,7 @@ func (q Q) QuoteContracts(ctx context.Context, workspaceID, quoteID string) ([]Q
 		FROM quote_contracts qc JOIN documents d ON d.id = qc.document_id AND d.workspace_id = qc.workspace_id
 		LEFT JOIN LATERAL (SELECT sr.id, sr.status FROM signature_requests sr
 			WHERE sr.workspace_id = qc.workspace_id AND sr.document_id = d.id ORDER BY sr.created_at DESC, sr.id DESC LIMIT 1) s ON true
-		WHERE qc.workspace_id = $1 AND qc.quote_id = $2 AND d.deleted_at IS NULL
+		WHERE qc.workspace_id = $1 AND qc.quote_id = $2 AND d.deleted_at IS NULL`+documentAccessSQL(ctx, workspaceID)+`
 		ORDER BY qc.created_at DESC, d.id DESC`, workspaceID, quoteID)
 	if err != nil {
 		return nil, err
@@ -102,7 +102,7 @@ func (q Q) QuoteContracts(ctx context.Context, workspaceID, quoteID string) ([]Q
 func (q Q) QuoteContractCounts(ctx context.Context, workspaceID string) (map[string]int, error) {
 	rows, err := q.db.Query(ctx, `SELECT qc.quote_id, count(*) FROM quote_contracts qc
 		JOIN documents d ON d.id = qc.document_id AND d.deleted_at IS NULL
-		WHERE qc.workspace_id = $1 GROUP BY qc.quote_id`, workspaceID)
+		WHERE qc.workspace_id = $1`+documentAccessSQL(ctx, workspaceID)+` GROUP BY qc.quote_id`, workspaceID)
 	if err != nil {
 		return nil, err
 	}
@@ -124,7 +124,7 @@ func (q Q) QuoteContractCounts(ctx context.Context, workspaceID string) (map[str
 func (q Q) QuoteContractFile(ctx context.Context, workspaceID, quoteID, documentID string) (number, key, name string, sections []byte, err error) {
 	err = q.db.QueryRow(ctx, `SELECT qc.number, d.object_key, d.name, qc.sections
 		FROM quote_contracts qc JOIN documents d ON d.id = qc.document_id AND d.workspace_id = qc.workspace_id
-		WHERE qc.workspace_id = $1 AND qc.quote_id = $2 AND qc.document_id = $3 AND d.deleted_at IS NULL`,
+		WHERE qc.workspace_id = $1 AND qc.quote_id = $2 AND qc.document_id = $3 AND d.deleted_at IS NULL`+documentAccessSQL(ctx, workspaceID),
 		workspaceID, quoteID, documentID).Scan(&number, &key, &name, &sections)
 	if errors.Is(err, pgx.ErrNoRows) {
 		err = ErrNotFound

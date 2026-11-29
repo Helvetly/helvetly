@@ -54,8 +54,7 @@ cookies nebo skriptů v prohlížeči tuto funkci vypne. Dokumentace neukládá 
 analytiku, reklamu ani sledování. Platforma (app.helvetly.com) používá Google Analytics 4 stejně,
 ale odesílá pouze adresu každé stránky bez dotazu či fragmentu, nikdy zadávaný obsah ani údaje
 pracovního prostoru. Po přihlášení přidává pseudonym účtu a pracovního prostoru (hash s klíčem,
-který Google nemůže přiřadit zpět k vám) a vaši roli, aby se návštěvy z více zařízení počítaly jako
-jedna osoba. Klientský portál analytiku nenačítá. Kromě volitelného měření reklam a cookies Google `_ga` platforma a klientský
+který Google nemůže přiřadit zpět k vám) a vaši roli. Pseudonymy umožňují počítat návštěvy z více zařízení jako jednu osobu. Platforma také odesílá tarif pracovního prostoru, je-li dostupný, včetně informace o zkušebním období. Klientský portál analytiku nenačítá. Kromě volitelného měření reklam a cookies Google `_ga` platforma a klientský
 portál ukládají pouze cookies nezbytné pro přihlašování:
 
 | Název                     | Nastavuje        | Účel                                              | Platnost                   |
@@ -127,19 +126,14 @@ proti zpracování či požádat o jeho omezení a získat údaje v běžném st
 povoluje). Většinu můžete udělat sami:
 
 - **Stažení vašich údajů:** Nastavení účtu → Vaše údaje poskytne soubor JSON s profilem, přihlašovacími metodami, přístupovými klíči, relacemi, API tokeny (bez samotných tokenů), pracovními prostory, zprávami pro Heidi a odeslanou zpětnou vazbou.
-- **Údaje pracovního prostoru:** vlastník stáhne vše, co pracovní prostor obsahuje (záznamy a soubory), jako ZIP v Nastavení → Pracovní prostor → Exportovat všechna data, včetně zaměstnaneckých a mzdových údajů v samostatné složce.
+- **Údaje pracovního prostoru:** Vlastník může ZIP pracovního prostoru stáhnout v **Settings → Workspace → Export all data**. ZIP pracovního prostoru obsahuje soubory a složky z Dokumentů, klienty a jejich kontakty, produkty a služby, faktury, nabídky a dobropisy (uložená PDF a CSV), výdaje a účtenky, platby, zakázky a časové záznamy, základní nastavení a případné zaměstnanecké a mzdové údaje.
 - **Smazání účtu:** Nastavení účtu → Smazat účet. Přihlašovací metody, relace a členství se smažou, konverzace s Heidi se smažou a profil se anonymizuje. Záznamy vytvořené v pracovním prostoru patří tomuto prostoru a zůstanou v něm bez vašeho jména či adresy; o odstranění požádejte jeho vlastníka nebo nás.
 
-Vlastník, který pracovní prostor smazal, jej může do 30 dní obnovit. Krátce po smazání úloha
-na pozadí také ukládá archivní kopii: ZIP záznamů a souborů pracovního prostoru včetně
-zaměstnaneckých a mzdových údajů se záznamem o tom, kdo a kdy jej smazal a kdo byl členem.
-Zachycuje pracovní prostor v podobě při běhu úlohy.
+Vlastník, který pracovní prostor smazal, ho může během 30denní lhůty obnovit ze svého účtu. Členům se obnoví přístup a předplatné zůstane zrušené. Helvetly může během této lhůty uchovávat interní kopii pro obnovu.
 
-Smazaný pracovní prostor již není nikomu dostupný, ale jeho záznamy, soubory a archivní kopie
-zůstávají uloženy; Helvetly je zatím automaticky nemaže a lhůta výmazu nebyla stanovena. Záznamy,
-které vyžadují účetní předpisy (faktury, účtenky, auditní protokol: 10 let, OR čl. 958f a GeBüV),
-se uchovávají alespoň po tuto dobu. Pro dřívější výmaz, pokud jej zákon dovoluje, nebo jiné
-záležitosti napište na [support@helvetly.com](mailto:support@helvetly.com); nejprve vás můžeme
+Možnost obnovy končí 30 dní po smazání. Helvetly potom trvale odstraní záznamy pracovního prostoru z databáze, soubory včetně jejich verzí i dočasnou kopii. Brání-li odstranění souboru zámek úložiště nebo právní omezení, Helvetly jej odstraní po skončení omezení. Před smazáním pracovního prostoru si stáhněte jeho ZIP.
+
+Ohledně dřívějšího výmazu nebo dalších záležitostí napište na [support@helvetly.com](mailto:support@helvetly.com); nejprve vás můžeme
 požádat o ověření totožnosti. Stížnost můžete podat švýcarskému spolkovému pověřenci pro ochranu
 údajů a informace (FDPIC, www.edoeb.admin.ch) nebo v EU svému národnímu dozorovému úřadu.
 
@@ -154,4 +148,4 @@ a pravidelně zálohované.
 
 ## 8. Změny
 
-Změny zveřejňujeme zde s datem. Poslední změna: 18. listopadu 2026.
+Změny zveřejňujeme zde s datem. Poslední změna: 29. listopadu 2026.

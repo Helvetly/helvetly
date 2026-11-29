@@ -204,7 +204,7 @@ func (s *Service) answer(ctx context.Context, q store.Q, sess store.Session, con
 		if err := need(sess, "read:documents"); err != nil {
 			return turn{}, err
 		}
-		list, total, err := q.ListDocuments(ctx, sess.Workspace.ID, store.DocumentFilter{Sort: "created_at", Desc: true}, 20, 0)
+		list, total, err := q.ListDocuments(permissions.DocumentContext(ctx, nil, sess), sess.Workspace.ID, store.DocumentFilter{Sort: "created_at", Desc: true}, 20, 0)
 		if err != nil {
 			return turn{}, err
 		}

@@ -58,8 +58,8 @@ data to Google, which uses the IP address only to derive an approximate location
 cookies or scripts in your browser turns it off. The documentation sets no cookies and uses no analytics,
 advertising or tracking. The platform (app.helvetly.com) uses Google Analytics 4 the same way, but sends only the
 address of each page without its query or fragment, never what you enter or the data in your workspace. When you are signed in, it adds a pseudonym of your account
-and of the workspace (a keyed hash Google cannot trace back to you) and your role, so visits from several devices
-count as one person. The client
+and of the workspace (a keyed hash Google cannot trace back to you) along with your role. The pseudonyms let us count visits from several devices as one person.
+It also sends the workspace’s plan when available, including whether it is on trial. The client
 portal loads no analytics. Apart from optional ad measurement and Google's `_ga` cookies, the platform and the client portal set only cookies
 that are strictly necessary for signing in:
 
@@ -143,24 +143,17 @@ you can do yourself:
 - **Download your data:** Account settings → Your data gives a JSON file with your profile,
   sign-in methods, passkeys, sessions, API tokens (without the tokens), workspaces, your Heidi
   messages and the feedback you sent.
-- **Workspace data:** an owner downloads everything a workspace holds (records and files) as a ZIP
-  in Settings → Workspace → Export all data, including employee and payroll data in a separate
-  folder.
+- **Workspace data:** An owner can download the workspace ZIP from **Settings → Workspace → Export all data**. The workspace ZIP includes Documents files and folders, clients and their contacts, products and services, invoices, quotes and credit notes (saved PDFs and CSV), expenses and receipts, payments, engagements and time entries, basic workspace settings, and employee and payroll records if present.
 - **Delete your account:** Account settings → Delete account. Your sign-in methods, sessions and
   memberships are deleted, your Heidi conversations are deleted and your profile anonymised. Records
   you created in a workspace belong to that workspace and stay there without your name or address;
   ask the workspace's owner, or us, if you want them removed.
 
-The owner who deleted a workspace can restore it within 30 days. Shortly after the deletion a
-background job also stores an archive copy: a ZIP of the workspace's records and files, including
-employee and payroll data, with a note of who deleted it, when, and its members. It shows the
-workspace as it is when the job runs.
+The owner who deleted the workspace can restore it from their account during the 30-day recovery period. Members regain access and the subscription stays cancelled. Helvetly may keep a private recovery copy during that period.
 
-A deleted workspace can no longer be reached by anyone, but its records, files and the archive copy
-stay stored; Helvetly does not yet erase them automatically, and no period for erasing them has been
-set yet. Records that accounting law requires to be kept (invoices, receipts, the audit log: 10
-years, OR Art. 958f and GeBüV) are kept at least for that period. Write to
-[support@helvetly.com](mailto:support@helvetly.com) to have data erased earlier where the law
+Restoration ends 30 days after deletion. Helvetly then permanently removes the workspace’s database records, stored files and their versions, and the temporary archive. If a storage lock or legal hold blocks removal of a file, Helvetly removes it once the restriction lifts. Download the workspace ZIP before deleting the workspace.
+
+Write to [support@helvetly.com](mailto:support@helvetly.com) to have data erased earlier where the law
 allows, or for anything else; we may
 ask you to confirm your identity first. You may complain to the Federal Data Protection and
 Information Commissioner (FDPIC, www.edoeb.admin.ch) or, in the EU, to your national data protection
@@ -176,4 +169,4 @@ data at rest is encrypted and backed up regularly.
 
 ## 8. Changes
 
-We publish changes here with their date. Last change: 18 November 2026.
+We publish changes here with their date. Last change: 29 November 2026.

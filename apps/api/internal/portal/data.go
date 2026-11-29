@@ -1,6 +1,7 @@
 package portal
 
 import (
+	"errors"
 	"mime"
 	"net/http"
 	"slices"
@@ -9,6 +10,7 @@ import (
 	"helvetly.com/api/internal/engagements"
 	"helvetly.com/api/internal/invoicecalc"
 	"helvetly.com/api/internal/notifications"
+	"helvetly.com/api/internal/permissions"
 	"helvetly.com/api/internal/storage"
 	"helvetly.com/api/internal/store"
 )
@@ -67,6 +69,11 @@ func (s *Service) invoices(w http.ResponseWriter, r *http.Request, sess store.Po
 }
 
 func (s *Service) invoicePDF(w http.ResponseWriter, r *http.Request, sess store.PortalSession) error {
+	r, err := s.memberDocumentRequest(r, sess, "read:invoices")
+	if err != nil {
+		return err
+	}
+
 	inv, err := s.db.Q.Invoice(r.Context(), sess.Workspace.ID, r.PathValue("id"), s.today(sess), false)
 	if err != nil {
 		return err
@@ -221,6 +228,15 @@ func (s *Service) engagementEntries(w http.ResponseWriter, r *http.Request, sess
 }
 
 func (s *Service) documents(w http.ResponseWriter, r *http.Request, sess store.PortalSession) error {
+	r, err := s.memberDocumentRequest(r, sess, "read:documents")
+	if errors.Is(err, store.ErrNotFound) {
+		auth.WriteJSON(w, http.StatusOK, data([]any{}))
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+
 	if sess.ParticipantID != "" {
 		docs, err := s.db.Q.ParticipantSharedDocuments(r.Context(), sess.Workspace.ID, sess.ClientID, sess.ParticipantID)
 		if err != nil {
@@ -238,6 +254,11 @@ func (s *Service) documents(w http.ResponseWriter, r *http.Request, sess store.P
 }
 
 func (s *Service) downloadDocument(w http.ResponseWriter, r *http.Request, sess store.PortalSession) error {
+	r, err := s.memberDocumentRequest(r, sess, "read:documents")
+	if err != nil {
+		return err
+	}
+
 	d, err := s.db.Q.SharedDocument(r.Context(), sess.Workspace.ID, sess.ClientID, r.PathValue("id"))
 	if sess.ParticipantID != "" {
 		d, err = s.db.Q.ParticipantSharedDocument(r.Context(), sess.Workspace.ID, sess.ClientID, sess.ParticipantID, r.PathValue("id"))
@@ -273,6 +294,15 @@ func (s *Service) downloadDocument(w http.ResponseWriter, r *http.Request, sess 
 }
 
 func (s *Service) signatures(w http.ResponseWriter, r *http.Request, sess store.PortalSession) error {
+	r, err := s.memberDocumentRequest(r, sess, "read:documents")
+	if errors.Is(err, store.ErrNotFound) {
+		auth.WriteJSON(w, http.StatusOK, data([]any{}))
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+
 	list, err := s.db.Q.PortalSignatures(r.Context(), sess.Workspace.ID, sess.ClientID, sess.Email, "", participantSigner(sess), s.now())
 	if err != nil {
 		return err
@@ -284,6 +314,11 @@ func (s *Service) signatures(w http.ResponseWriter, r *http.Request, sess store.
 // downloadSignature serves a completed request's signed PDF; 404 for another client's, an unfinished one or one
 // whose signed copy is trashed.
 func (s *Service) downloadSignature(w http.ResponseWriter, r *http.Request, sess store.PortalSession) error {
+	r, err := s.memberDocumentRequest(r, sess, "read:documents")
+	if err != nil {
+		return err
+	}
+
 	id := r.PathValue("id")
 	if id == "" {
 		return store.ErrNotFound
@@ -308,4 +343,28 @@ func participantSigner(sess store.PortalSession) string {
 		return ""
 	}
 	return sess.Email
+}
+
+// External recipients keep their portal access. A workspace member, including a staff preview,
+// must also hold the current workspace permissions for the shared file.
+func (s *Service) memberDocumentRequest(r *http.Request, sess store.PortalSession, need string) (*http.Request, error) {
+	ctx := r.Context()
+	var member store.Session
+	var err error
+	if sess.PreviewBy != "" {
+		member, err = s.db.DocumentMember(ctx, sess.Workspace.ID, sess.PreviewBy)
+	} else {
+		member, err = s.db.DocumentMemberByEmail(ctx, sess.Workspace.ID, sess.Email)
+		if errors.Is(err, store.ErrNotFound) {
+			return r, nil
+		}
+	}
+	if err != nil {
+		return r, err
+	}
+	if !permissions.Allows(member.Role, member.Scopes, "read:documents") ||
+		!permissions.Allows(member.Role, member.Scopes, need) {
+		return r, store.ErrNotFound
+	}
+	return r.WithContext(permissions.DocumentContext(ctx, nil, member)), nil
 }

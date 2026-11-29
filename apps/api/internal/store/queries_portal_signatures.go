@@ -49,21 +49,21 @@ const portalSignaturesSQL = `WITH RECURSIVE up AS (
 			AND lower(s.email) = lower($4) AND s.signed_at IS NULL AND s.declined_at IS NULL),
 		sd.id, sd.name, sd.size
 	FROM signature_requests r JOIN owner o ON o.id = r.id
-	LEFT JOIN documents src ON src.id = r.document_id
+	LEFT JOIN documents d ON d.id = r.document_id
 	LEFT JOIN documents sd ON sd.id = r.signed_document_id AND sd.workspace_id = $1 AND sd.deleted_at IS NULL
 		AND NOT sd.hr_private AND r.status = 'completed'
-	WHERE r.workspace_id = $1 AND NOT coalesce(src.hr_private, false)
+	WHERE r.workspace_id = $1 AND NOT coalesce(d.hr_private, false)
 		AND (o.client = $2 OR (o.client IS NULL AND EXISTS (SELECT 1 FROM signature_signers s JOIN clients c
 			ON c.id = $2 AND c.workspace_id = $1 AND c.deleted_at IS NULL
 			WHERE s.request_id = r.id AND lower(s.email) = ` + portalLogin + `)))
 		AND ($6 = '' OR EXISTS (SELECT 1 FROM signature_signers s WHERE s.request_id = r.id AND lower(s.email) = lower($6)))
-	ORDER BY r.created_at DESC, r.id`
+	`
 
 // PortalSignatures: the signature requests that belong to the client (see portalSignaturesSQL), for a portal session
 // signed in with email; id "" for all of them, else only that one.
 // signer "" lists every request of the client; else only those with a signer of that address (a participant's).
 func (q Q) PortalSignatures(ctx context.Context, workspaceID, clientID, email, id, signer string, now time.Time) ([]PortalSignature, error) {
-	rows, err := q.db.Query(ctx, portalSignaturesSQL, workspaceID, clientID, now, email, id, signer)
+	rows, err := q.db.Query(ctx, portalSignaturesSQL+documentAccessSQL(ctx, workspaceID)+` ORDER BY r.created_at DESC, r.id`, workspaceID, clientID, now, email, id, signer)
 	if err != nil {
 		return nil, err
 	}

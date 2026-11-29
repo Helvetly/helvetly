@@ -23,6 +23,6 @@ L’import par IA nécessite **Pro** ou **Business** et utilise le quota de toke
   contenu au fournisseur d’IA. Cette approbation couvre toutes les fonctions d’IA de cet espace,
   uniquement pour vous. Refuser ou fermer la boîte de dialogue ne lance aucun téléversement ni
   traitement par IA ; votre brouillon et vos fichiers sont conservés.
-- Les imports consomment le quota mensuel d’IA.
+- Les imports utilisent le quota mensuel d’IA réservé aux automatisations. Le coût du modèle est plafonné à 5 USD par lot. Chaque espace de travail peut traiter à la fois un appel d’IA pour les automatisations et un pour Heidi.
 - Un import accepte jusqu’à 25 fichiers de 25 Mo chacun. Un ZIP est ouvert sur un niveau et peut contenir jusqu’à 250 fichiers ; un import lit au plus 250 fichiers au total.
 - Si votre ancien système a déjà déclaré la TVA des factures importées, clôturez d’abord les mois concernés dans **Comptabilité → Clôture**.

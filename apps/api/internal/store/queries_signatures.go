@@ -140,7 +140,7 @@ func scanSignatureRequest(row pgx.Row) (SignatureRequest, error) {
 
 // SignatureRequest: one request of the workspace with its signers and fields.
 func (q Q) SignatureRequest(ctx context.Context, workspaceID, id string) (SignatureRequest, error) {
-	r, err := scanSignatureRequest(q.db.QueryRow(ctx, signatureSelect+`WHERE r.workspace_id = $1 AND r.id = $2`, workspaceID, id))
+	r, err := scanSignatureRequest(q.db.QueryRow(ctx, signatureSelect+`WHERE r.workspace_id = $1 AND r.id = $2`+documentAccessSQL(ctx, workspaceID), workspaceID, id))
 	if err != nil {
 		return r, err
 	}
@@ -155,7 +155,7 @@ func (q Q) SignatureRequests(ctx context.Context, workspaceID, documentID, statu
 			AND ($2 = '' OR r.document_id = $2 OR r.signed_document_id = $2)
 			AND ($3 = '' OR ($3 = 'expired' AND r.status = 'pending' AND r.expires_at <= $4)
 				OR ($3 = 'pending' AND r.status = 'pending' AND r.expires_at > $4) OR ($3 NOT IN ('expired', 'pending') AND r.status = $3))
-		ORDER BY r.created_at DESC, r.id LIMIT 500`, workspaceID, documentID, status, now)
+		`+documentAccessSQL(ctx, workspaceID)+` ORDER BY r.created_at DESC, r.id LIMIT 500`, workspaceID, documentID, status, now)
 	if err != nil {
 		return nil, err
 	}

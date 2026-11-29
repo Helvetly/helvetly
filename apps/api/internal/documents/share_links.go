@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"helvetly.com/api/internal/auth"
+	"helvetly.com/api/internal/permissions"
 	"helvetly.com/api/internal/store"
 )
 
@@ -65,6 +66,9 @@ func (s *Service) listShareLinks(w http.ResponseWriter, r *http.Request, sess st
 }
 
 func (s *Service) createShareLink(w http.ResponseWriter, r *http.Request, sess store.Session) error {
+	if err := s.db.CheckDocumentAccess(r.Context(), sess.Workspace.ID, r.PathValue("id")); err != nil {
+		return err
+	}
 	var body struct {
 		SingleUse        bool   `json:"single_use"`
 		ExpiresInSeconds *int64 `json:"expires_in_seconds"`
@@ -97,6 +101,9 @@ func (s *Service) createShareLink(w http.ResponseWriter, r *http.Request, sess s
 }
 
 func (s *Service) deleteShareLink(w http.ResponseWriter, r *http.Request, sess store.Session) error {
+	if err := s.db.CheckDocumentAccess(r.Context(), sess.Workspace.ID, r.PathValue("id")); err != nil {
+		return err
+	}
 	if err := s.db.DeleteDocumentShareLink(r.Context(), sess.Workspace.ID, r.PathValue("id"), r.URL.Query().Get("id")); err != nil {
 		return err
 	}
@@ -120,6 +127,9 @@ func (s *Service) downloadShareLink(w http.ResponseWriter, r *http.Request) erro
 	if err != nil {
 		return err
 	}
+	if err := s.checkMemberShare(r, d); err != nil {
+		return err
+	}
 	file, err := s.files.Open(ctx, d.ObjectKey)
 	if err != nil {
 		return err
@@ -137,4 +147,45 @@ func (s *Service) downloadShareLink(w http.ResponseWriter, r *http.Request) erro
 		s.log.WarnContext(ctx, "document share stream interrupted", "error", err)
 	}
 	return nil
+}
+
+// A public link still serves an external recipient. A live member of the workspace must use
+// the same access rights as anywhere else in Documents.
+func (s *Service) checkMemberShare(r *http.Request, d store.DocumentShareDownload) error {
+	ctx := r.Context()
+	bearer := r.Header.Get("Authorization") != ""
+	var sess store.Session
+	var err error
+	if bearer {
+		r, sess, err = auth.PublicTokenSession(r, s.db.Q, s.now())
+		ctx = r.Context()
+	} else {
+		sess, err = auth.CookieSession(ctx, s.db.Q, r, s.now())
+	}
+	if status, _, _, ok := auth.Describe(err); ok && status == http.StatusUnauthorized {
+		if bearer {
+			return store.ErrNotFound
+		}
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	if sess.Workspace.ID != d.WorkspaceID {
+		sess, err = s.db.DocumentMember(ctx, d.WorkspaceID, sess.User.ID)
+		if errors.Is(err, store.ErrNotFound) {
+			return nil
+		}
+		if err != nil {
+			return err
+		}
+		if bearer {
+			return store.ErrNotFound
+		}
+	}
+	if !permissions.Allows(sess.Role, sess.Scopes, "read:documents") ||
+		bearer && (!permissions.MayUseAPI(sess) || !auth.TokenAllows(r, "documents", false)) {
+		return store.ErrNotFound
+	}
+	return s.db.CheckDocumentAccess(permissions.DocumentContext(ctx, r, sess), d.WorkspaceID, d.ID)
 }

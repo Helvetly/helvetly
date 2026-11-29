@@ -13,7 +13,7 @@ import { storySession } from './screen-fixtures'
 const session: Session = {
   ...storySession,
   onboarded: false,
-  onboarding_terms_version: 'terms:2026-11-18,privacy:2026-11-18',
+  onboarding_terms_version: 'terms:2026-11-29,privacy:2026-11-29',
 }
 const settings = sampleSettings()
 const usage = (available: boolean, granted = false): HeidiUsage => ({

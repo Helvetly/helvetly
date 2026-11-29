@@ -44,9 +44,10 @@ func (q Q) DeleteDocumentShareLink(ctx context.Context, workspaceID, documentID,
 }
 
 type DocumentShareDownload struct {
-	ObjectKey string
-	Name      string
-	Size      int64
+	ID, WorkspaceID string
+	ObjectKey       string
+	Name            string
+	Size            int64
 }
 
 const liveShareLink = `l.token_hash = $1 AND l.used_at IS NULL AND (l.expires_at IS NULL OR l.expires_at > $2)
@@ -55,9 +56,9 @@ const liveShareLink = `l.token_hash = $1 AND l.used_at IS NULL AND (l.expires_at
 
 func (q Q) DocumentShareDownload(ctx context.Context, hash []byte, now time.Time) (DocumentShareDownload, error) {
 	var d DocumentShareDownload
-	err := q.db.QueryRow(ctx, `SELECT d.object_key, d.name, d.size
+	err := q.db.QueryRow(ctx, `SELECT d.id, d.workspace_id, d.object_key, d.name, d.size
 		FROM document_share_links l, documents d, workspaces w WHERE `+liveShareLink, hash, now).
-		Scan(&d.ObjectKey, &d.Name, &d.Size)
+		Scan(&d.ID, &d.WorkspaceID, &d.ObjectKey, &d.Name, &d.Size)
 	return d, err
 }
 
