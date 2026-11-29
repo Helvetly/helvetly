@@ -54,7 +54,12 @@ function firstPage(file: DocFile) {
       } finally {
         void task.destroy().catch(() => undefined)
       }
-    }).catch(() => null)
+    })
+      .catch(() => null)
+      .then((page) => {
+        if (!page) drawn.delete(key)
+        return page
+      })
     drawn.set(key, image)
   }
   return image
@@ -93,8 +98,8 @@ export function Thumbnail({ file, className }: { file: DocFile; className?: stri
     let live = true
     void firstPage(file).then((url) => {
       if (!live) return
-      if (url) setPdf(url)
-      else setFailed(true)
+      setPdf(url)
+      setFailed(!url)
     })
     return () => {
       live = false

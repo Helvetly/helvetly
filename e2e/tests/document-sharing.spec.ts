@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto'
 
+import { blankPdf } from '../../apps/platform/src/mocks/blank-pdf'
 import { expect, object, openPage, signIn, test, text } from './fixtures'
 
 test('a guest can download a one-time document link once', async ({
@@ -103,4 +104,30 @@ test('Documents only shows filed quotes to members with financial access', async
   } finally {
     await member.close()
   }
+})
+
+test('reopening the document grid retries a thumbnail after a temporary failure', async ({
+  api,
+  page,
+}) => {
+  const name = 'Thumbnail.pdf'
+  const upload = await api.request.post('/api/v1/documents', {
+    headers: { 'X-CSRF-Token': api.csrf },
+    multipart: { file: { name, mimeType: 'application/pdf', buffer: Buffer.from(blankPdf()) } },
+  })
+  await expect(upload).toBeOK()
+  const id = text(object(object(await upload.json()).data).id)
+  await page.route(`**/documents/${id}/content`, (route) => route.fulfill({ status: 503 }), {
+    times: 1,
+  })
+  await page.goto('/documents/?q=Thumbnail.pdf')
+  const card = page.locator(`[data-key="file:${id}"]`)
+  await expect(card.getByText('PDF', { exact: true })).toBeVisible()
+  await page.getByRole('button', { name: 'List', exact: true }).click()
+  await page.getByRole('button', { name: 'Grid', exact: true }).click()
+  const image = card.locator('img')
+  await expect(image).toBeVisible()
+  await expect
+    .poll(() => image.evaluate((el: HTMLImageElement) => el.naturalWidth))
+    .toBeGreaterThan(0)
 })
