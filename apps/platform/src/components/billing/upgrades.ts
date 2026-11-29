@@ -41,7 +41,7 @@ import {
 import type { FeatureKey } from '@/lib/billing'
 import { translate } from '@/lib/i18n'
 
-/** What a module the plan lacks gives: shown on its upgrade page and in the upgrade drawer. */
+/** What a module the plan lacks gives: shown on its upgrade page and in the upgrade modal. */
 export type Upgrade = {
   icon: LucideIcon
   title: string

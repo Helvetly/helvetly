@@ -295,6 +295,10 @@ export const quoteKeys = {
 }
 
 /** One page of quotes; the previous page stays on screen while the next loads. */
+/** The list as CSV with the list's filters (the server ignores the page). */
+export const exportUrl = (params: Partial<QuoteListParams>) =>
+  `/api/v1/quotes/export?${listQuery(params)}`
+
 export function useQuotes(params: Partial<QuoteListParams> = {}) {
   return useQuery({
     queryKey: quoteKeys.list(params),

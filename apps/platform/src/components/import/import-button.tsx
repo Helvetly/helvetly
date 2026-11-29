@@ -4,21 +4,29 @@ import type { Action } from '@helvetly/ui/components/action-menu'
 import { FileUp } from 'lucide-react'
 import { usePathname, useSearchParams } from 'next/navigation'
 
-import { lockedAction, useFeatureLock } from '@/components/billing/feature-lock'
+import { lockedAction, offerUpgrade, useFeatureLock } from '@/components/billing/feature-lock'
 import { useAI } from '@/lib/ai'
 import { setUrlQuery } from '@/lib/url-query'
 
-/** The drawer is open while the URL has `?import=1`, so Heidi and the "…" menu can open it too. */
-export function useImportDrawer() {
+/**
+ * The drawer is open while the URL has `?import=1`, so Heidi and the "…" menu can open it too. Every entry point
+ * of an AI import on a plan without it opens the upgrade offer instead (`aiImport` false: payroll's own import).
+ */
+export function useImportDrawer({ aiImport = true }: { aiImport?: boolean } = {}) {
   const pathname = usePathname()
   const query = useSearchParams()
+  const lock = useFeatureLock('ai_import')
   const go = (open: boolean) => {
     const next = new URLSearchParams(query)
     if (open) next.set('import', '1')
     else next.delete('import')
     setUrlQuery(pathname, next)
   }
-  return { isOpen: query.get('import') === '1', open: () => go(true), close: () => go(false) }
+  return {
+    isOpen: query.get('import') === '1',
+    open: () => (aiImport && lock ? offerUpgrade(lock) : go(true)),
+    close: () => go(false),
+  }
 }
 
 /**

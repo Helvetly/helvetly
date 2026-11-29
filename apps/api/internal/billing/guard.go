@@ -84,6 +84,7 @@ var gated = map[string]Feature{
 	"GET /api/v1/clients/export":                  store.FeatureDataExport,
 	"GET /api/v1/products/export":                 store.FeatureDataExport,
 	"GET /api/v1/invoices/export":                 store.FeatureDataExport,
+	"GET /api/v1/quotes/export":                   store.FeatureDataExport,
 	"GET /api/v1/expenses/export":                 store.FeatureDataExport,
 	"GET /api/v1/engagements/export":              store.FeatureDataExport,
 	"GET /api/v1/engagements/{id}/entries/export": store.FeatureDataExport,

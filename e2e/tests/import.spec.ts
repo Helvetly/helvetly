@@ -253,8 +253,8 @@ test('a quote PDF imported from the quotes page becomes a sent quote with its ow
   const number = uniqueName('OF-E2E').replaceAll(' ', '-')
 
   await openPage(page, '/quotes', 'Quotes')
-  await page.getByRole('button', { name: 'New quote options' }).click()
-  await page.getByRole('menuitem', { name: 'Import quotes' }).click()
+  await page.getByRole('button', { name: 'More', exact: true }).click()
+  await page.getByRole('menuitem', { name: 'Import' }).click()
   const drawer = page.getByRole('dialog', { name: 'Import quotes' })
   await drawer.getByLabel('Choose files to import').setInputFiles({
     name: `${number}.pdf`,

@@ -69,7 +69,7 @@ export function PayrollPage() {
   const tabs = useHrTabs('payroll')
   const entries = usePayrollEntries(month, superseded, !hr.blocked)
   const summary = usePayrollSummary(month, !hr.blocked)
-  const importDrawer = useImportDrawer()
+  const importDrawer = useImportDrawer({ aiImport: false })
   const empty = entries.data?.length === 0
 
   const go = (change: Record<string, string | null>, push = false) => {
