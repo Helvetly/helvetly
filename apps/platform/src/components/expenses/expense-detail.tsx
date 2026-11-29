@@ -528,7 +528,10 @@ function AmountCard({ expense }: { expense: Expense }) {
           muted
           value={
             [
-              RATE_SOURCES.find((source) => source.value === expense.exchange_rate_source)?.label,
+              expense.paid_base_total !== null
+                ? `${translate('fromAmountPaid')} ${formatMoney(expense.paid_base_total, expense.base.currency)}`
+                : RATE_SOURCES.find((source) => source.value === expense.exchange_rate_source)
+                    ?.label,
               expense.exchange_rate_date && formatDay(expense.exchange_rate_date),
             ]
               .filter(Boolean)

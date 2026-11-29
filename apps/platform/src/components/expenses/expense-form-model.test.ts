@@ -1,3 +1,5 @@
+import { expense as storyExpense } from '@/stories/pages/api'
+
 import {
   emptyValues,
   firstError,
@@ -9,7 +11,9 @@ import {
   toInput,
   validate,
   withCategoryRate,
+  valuesFromExpense,
   withEntryMode,
+  withRateMode,
   withSupplierCountry,
   type FormValues,
 } from './expense-form-model'
@@ -286,5 +290,94 @@ test('booking needs a name on every item and on each of several lines; one line 
   expect(Object.keys(validate(rates, TODAY, true))).toEqual(['lines.0.description'])
   expect(validate(filled({ description: ' ' }), TODAY, true)).toEqual({
     description: 'Say what it was for to book.',
+  })
+})
+
+const usd = (change: Partial<FormValues> = {}) =>
+  filled({ currency: 'USD', lines: [{ ...newLine('0'), amount: '152.00' }], ...change })
+
+describe('converting by the amount paid', () => {
+  test('sends the amount paid instead of a rate; the API sets the source', () => {
+    const input = toInput(
+      usd({
+        rate_mode: 'paid',
+        paid_base_total: '132,56',
+        exchange_rate: '0.9',
+        exchange_rate_source: 'bank',
+      }),
+      options,
+    )
+    expect(input).toMatchObject({ paid_base_total: '132.56', exchange_rate_source: null })
+    expect(input).not.toHaveProperty('exchange_rate')
+  })
+
+  test('rate mode sends the rate and clears an earlier amount paid', () => {
+    const input = toInput(
+      usd({ exchange_rate: '0.8721', exchange_rate_source: 'bank', paid_base_total: '132.56' }),
+      options,
+    )
+    expect(input).toMatchObject({
+      exchange_rate: '0.8721',
+      exchange_rate_source: 'bank',
+      paid_base_total: null,
+    })
+  })
+
+  test('the home currency sends neither', () => {
+    expect(toInput(filled({ rate_mode: 'paid', paid_base_total: '10' }), options)).toMatchObject({
+      paid_base_total: null,
+    })
+  })
+
+  test.each([
+    ['0', 'paid_base_total'],
+    ['-5', 'paid_base_total'],
+    ['abc', 'paid_base_total'],
+    ['132.56', undefined],
+  ])('amount paid %s', (paid, error) => {
+    expect(
+      Object.keys(validate(usd({ rate_mode: 'paid', paid_base_total: paid }), TODAY, false))[0],
+    ).toBe(error)
+  })
+
+  test('a rate is not checked while converting by the amount paid', () => {
+    expect(validate(usd({ rate_mode: 'paid', exchange_rate: 'x' }), TODAY, false)).toEqual({})
+  })
+
+  test('switching keeps both entries; the amount paid is dated by the payment, else the document', () => {
+    const paid = withRateMode(
+      usd({ exchange_rate: '0.87', paid: true, paid_on: '2026-11-04' }),
+      'paid',
+    )
+    expect(paid).toMatchObject({
+      rate_mode: 'paid',
+      exchange_rate: '0.87',
+      exchange_rate_date: '2026-11-04',
+    })
+    expect(withRateMode(usd(), 'paid').exchange_rate_date).toBe('2026-11-03')
+    expect(withRateMode(usd({ exchange_rate_date: '2026-10-31' }), 'paid').exchange_rate_date).toBe(
+      '2026-10-31',
+    )
+    const back = withRateMode(
+      { ...paid, paid_base_total: '132.56', exchange_rate_source: 'paid_amount' },
+      'rate',
+    )
+    expect(back).toMatchObject({
+      rate_mode: 'rate',
+      paid_base_total: '132.56',
+      exchange_rate_source: '',
+    })
+  })
+
+  test('an expense opens in the mode it was saved with', () => {
+    const paid = storyExpense({
+      currency: 'USD',
+      paid_base_total: '132.56',
+      exchange_rate_source: 'paid_amount',
+    })
+    expect(valuesFromExpense(paid)).toMatchObject({ rate_mode: 'paid', paid_base_total: '132.56' })
+    expect(
+      valuesFromExpense(storyExpense({ currency: 'USD', exchange_rate: '0.87' })).rate_mode,
+    ).toBe('rate')
   })
 })

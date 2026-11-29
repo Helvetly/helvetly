@@ -81,6 +81,12 @@ func TestExpensesKindCheck(t *testing.T) {
 		{"reverse charge unreadable", map[string]string{"amount": `"10.00"`, "reverse_charge": `"maybe"`}, []string{"reverse_charge"}},
 		{"supplier too long", map[string]string{"amount": `"10.00"`, "supplier_name": `"` + strings.Repeat("a", 201) + `"`}, []string{"supplier_name"}},
 		{"wrong type", map[string]string{"amount": `"10.00"`, "supplier_name": `{"x":1}`}, []string{"supplier_name"}},
+		{"charged in the workspace's currency", map[string]string{"amount": `"152.00"`, "supplier_country": `"US"`, "currency": `"USD"`,
+			"charged_amount": `"132.56"`, "charged_currency": `"chf"`}, nil},
+		{"unreadable charge", map[string]string{"amount": `"152.00"`, "supplier_country": `"US"`, "currency": `"USD"`,
+			"charged_amount": `"CHF 132,56"`, "charged_currency": `"CHF"`}, []string{"charged_amount"}},
+		{"a charge in a third currency is ignored", map[string]string{"amount": `"152.00"`, "supplier_country": `"US"`, "currency": `"USD"`,
+			"charged_amount": `"nonsense"`, "charged_currency": `"EUR"`}, nil},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -145,6 +151,22 @@ func TestExpensesKindCreate(t *testing.T) {
 			t.Fatal(err)
 		}
 		if e.Currency != "EUR" || e.ExchangeRateSource != nil || !slices.Contains(e.MissingFields, "exchange_rate") || e.DeductibleVAT != 0 {
+			t.Fatalf("expense %+v", e)
+		}
+	})
+
+	t.Run("a card's charge in the workspace's currency converts by what was paid", func(t *testing.T) {
+		id, err := create(rec(map[string]string{"supplier_name": `"GitHub"`, "document_date": `"2026-03-02"`, "amount": `"152.00"`,
+			"supplier_country": `"US"`, "currency": `"USD"`, "charged_amount": `"132.56"`, "charged_currency": `"CHF"`}))
+		if err != nil {
+			t.Fatal(err)
+		}
+		e, err := st.Expense(ctx, sess.Workspace.ID, id, today, false)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if e.Base.Total.String() != "132.56" || e.ExchangeRate.String() != "0.872105" || value(e.ExchangeRateSource) != "paid_amount" ||
+			value(e.ExchangeRateDate) != "2026-03-02" || slices.Contains(e.MissingFields, "exchange_rate") {
 			t.Fatalf("expense %+v", e)
 		}
 	})

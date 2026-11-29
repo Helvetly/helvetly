@@ -34,6 +34,7 @@ import {
 import { ExpenseCategoryField } from '@/components/expenses/expense-category-field'
 import { FormSection } from '@/components/form-section'
 import { FormSheetLoading, settled } from '@/components/form-sheet-loading'
+import { AmountInput } from '@/components/shared/amount-input'
 import { PercentInput } from '@/components/shared/percent-input'
 import { SwissScopeNotice } from '@/components/swiss-scope-notice'
 import { TextareaBox } from '@/components/textarea-box'
@@ -75,6 +76,7 @@ import {
   validate,
   valuesFromExpense,
   withCategoryRate,
+  withRateMode,
   withSupplierCountry,
   type FieldErrors,
   type FormValues,
@@ -228,6 +230,15 @@ function ExpenseFormBody({
   }, [inputKey])
   const preview = useExpensePreview(previewKey)
   const totals = booked ? expense : preview.data
+  // The rate the amount paid gives, as the server derived it; none until there is a total to divide by.
+  const derivedRate =
+    foreign && values.rate_mode === 'paid' && totals?.paid_base_total && Number(totals.total) > 0
+      ? translate('derivedRate', {
+          rate: totals.exchange_rate,
+          baseCurrency,
+          currency: totals.currency,
+        })
+      : null
 
   const latest = useRef(values)
   useEffect(() => {
@@ -285,6 +296,7 @@ function ExpenseFormBody({
       const result = applyRecognition(latest.current, initial, touched.current, suggestions, {
         registered,
         countrySaved,
+        baseCurrency,
         currencyOk: (code) => currencyOptions.some((option) => option.value === code),
       })
       setValues(result.values)
@@ -328,6 +340,17 @@ function ExpenseFormBody({
       setErrors((current) =>
         Object.fromEntries(Object.entries(current).filter(([key]) => key !== field)),
       )
+  }
+  const setRateMode = (mode: FormValues['rate_mode']) => {
+    touched.current.add('rate_mode')
+    setValues((current) => withRateMode(current, mode))
+    setErrors((current) =>
+      Object.fromEntries(
+        Object.entries(current).filter(
+          ([key]) => key !== 'exchange_rate' && key !== 'paid_base_total',
+        ),
+      ),
+    )
   }
   const setAmounts = (change: Partial<Pick<FormValues, 'lines' | 'entry_mode'>>) => {
     touched.current.add('lines')
@@ -897,6 +920,23 @@ function ExpenseFormBody({
                   />
                 </FormField>
                 {foreign && (
+                  <FormField field="rate_mode" label={translate('convertWith')} group>
+                    <Segmented
+                      label={translate('convertWith')}
+                      value={values.rate_mode}
+                      fill
+                      options={[
+                        { value: 'rate', label: translate('exchangeRate') },
+                        {
+                          value: 'paid',
+                          label: translate('amountPaidIn', { currency: baseCurrency }),
+                        },
+                      ]}
+                      onChange={setRateMode}
+                    />
+                  </FormField>
+                )}
+                {foreign && values.rate_mode === 'rate' && (
                   <>
                     <FormField
                       field="exchange_rate"
@@ -947,6 +987,38 @@ function ExpenseFormBody({
                         />
                       </FormField>
                     </div>
+                  </>
+                )}
+                {foreign && values.rate_mode === 'paid' && (
+                  <>
+                    <FormField
+                      field="paid_base_total"
+                      mark={mark('paid_base_total')}
+                      label={translate('paidIn', { currency: baseCurrency })}
+                      error={errors.paid_base_total}
+                      required
+                      tip={translate('paidInTip')}
+                      // Always a line, so the rate appearing never moves the form.
+                      status={derivedRate ?? '\u00a0'}
+                    >
+                      <AmountInput
+                        {...describe('paid_base_total')}
+                        currency={baseCurrency}
+                        value={values.paid_base_total}
+                        onValueChange={(value) => set('paid_base_total', value)}
+                        placeholder="0.00"
+                      />
+                    </FormField>
+                    <FormField field="exchange_rate_date" label={translate('rateDate')}>
+                      <input
+                        {...describe('exchange_rate_date')}
+                        type="date"
+                        value={values.exchange_rate_date}
+                        onChange={(event) => set('exchange_rate_date', event.target.value)}
+                        placeholder={translate('yyyyMMDD')}
+                        className={cn(inputClass, 'cursor-text px-2 tabular-nums')}
+                      />
+                    </FormField>
                   </>
                 )}
               </div>

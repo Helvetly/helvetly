@@ -45,6 +45,9 @@ type receiptReading struct {
 		Status string  `json:"status"`
 		Method *string `json:"method"`
 		PaidOn *string `json:"paid_on"`
+		// What the total was charged in another currency (a card's conversion); only kept beside the document's own.
+		ChargedAmount   *string `json:"charged_amount"`
+		ChargedCurrency *string `json:"charged_currency"`
 	} `json:"payment"`
 	ReverseCharge bool                 `json:"reverse_charge"`
 	Category      *receiptCategoryPick `json:"category"`
@@ -142,6 +145,11 @@ func checkReceipt(raw json.RawMessage, categories []receiptCategory) (receiptRea
 	}
 	if m := trimmed(r.Payment.Method); m == nil || !slices.Contains(receiptMethods, *m) {
 		r.Payment.Method = nil
+	}
+	r.Payment.ChargedCurrency = codeOf(r.Payment.ChargedCurrency, receiptCurrency)
+	if charged, ok := money(&r.Payment.ChargedAmount, "payment", low); !ok || charged <= 0 || r.Payment.ChargedCurrency == nil ||
+		r.Currency == nil || *r.Payment.ChargedCurrency == *r.Currency {
+		r.Payment.ChargedAmount, r.Payment.ChargedCurrency = nil, nil
 	}
 
 	// Totals: a gross the document leaves out is its net plus VAT (arithmetic, not a guess).

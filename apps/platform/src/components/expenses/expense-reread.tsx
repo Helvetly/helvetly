@@ -50,6 +50,7 @@ export function ExpenseReread({ expense, onDone }: { expense: Expense; onDone: (
   const started = useRef(false)
   const options = {
     registered,
+    baseCurrency: expense.base.currency,
     currencyOk: (code: string) => CURRENCY_OPTIONS.some((option) => option.value === code),
   }
 

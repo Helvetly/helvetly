@@ -194,6 +194,20 @@ func TestCheckReceiptCrossChecks(t *testing.T) {
 		}, "vat_breakdown", nil},
 		"a reverse charge": {func(r map[string]any) { r["reverse_charge"] = true }, "",
 			func(r receiptReading) bool { return r.Issues["reverse_charge"] != "" }},
+		"a card's charge in another currency": {func(r map[string]any) {
+			r["payment"].(map[string]any)["charged_amount"] = "290.10"
+			r["payment"].(map[string]any)["charged_currency"] = "eur"
+		}, "", func(r receiptReading) bool {
+			return value(r.Payment.ChargedAmount) == "290.10" && value(r.Payment.ChargedCurrency) == "EUR"
+		}},
+		"a charge in the document's own currency is no conversion": {func(r map[string]any) {
+			r["payment"].(map[string]any)["charged_amount"] = "314.50"
+			r["payment"].(map[string]any)["charged_currency"] = "CHF"
+		}, "", func(r receiptReading) bool { return r.Payment.ChargedAmount == nil && r.Payment.ChargedCurrency == nil }},
+		"an unreadable charge": {func(r map[string]any) {
+			r["payment"].(map[string]any)["charged_amount"] = "EUR 290,10"
+			r["payment"].(map[string]any)["charged_currency"] = "EUR"
+		}, "payment", func(r receiptReading) bool { return r.Payment.ChargedAmount == nil && r.Payment.ChargedCurrency == nil }},
 		"a confidence out of range": {func(r map[string]any) { r["category"].(map[string]any)["confidence"] = 7 }, "",
 			func(r receiptReading) bool { return r.Category.Confidence == 1 }},
 	} {

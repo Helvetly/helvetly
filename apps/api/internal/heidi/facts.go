@@ -41,7 +41,7 @@ min_notice_minutes minutes missing_fields mode month monthly months movements na
 net_rates net_total next next_cursor note notice_minutes notices notifications number occurrence occurrence_id
 offset_days open open_amount open_balances open_count open_instalments opening opening_balance origin
 original_start outcome outcome_at outcome_by outstanding overage overage_unit_price overdue overdue_count
-overdue_total page page_size paid paid_by_member paid_change paid_count paid_last_month paid_on paid_previous
+overdue_total page page_size paid paid_base_total paid_by_member paid_change paid_count paid_last_month paid_on paid_previous
 paid_seats paid_this_month parent_id party path paused payable_total payment payment_method payment_methods
 payment_reference payment_status payment_terms_days payments pdf_document pending_change_request pending_count
 performed_by period period_id periods phone plan policy_text portal_enabled portal_invited_at

@@ -1,6 +1,7 @@
 package expenses
 
 import (
+	"cmp"
 	"encoding/json"
 	"fmt"
 	"maps"
@@ -114,6 +115,9 @@ func parseRate(s string) (int64, bool) {
 	return int64(r), ok && r <= 1_000_000*invoicecalc.RateOne
 }
 
+// paidAmount: the rate source of an expense converted by the amount paid in the base currency (paid_base_total).
+const paidAmount = "paid_amount"
+
 const (
 	maxLines  = 20
 	maxAmount = 10_000_000_000                    // 100'000'000.00 per line
@@ -123,14 +127,14 @@ const (
 var (
 	inputKeys = []string{"supplier_name", "supplier_vat_number", "supplier_country", "reference", "description", "category_id", "document_date",
 		"due_date", "currency", "amount_mode", "lines", "input_tax", "deductible_percent", "exchange_rate", "exchange_rate_date",
-		"exchange_rate_source", "payment_status", "paid_on", "payment_method", "paid_by_member_id", "reimbursed_on", "note",
+		"exchange_rate_source", "paid_base_total", "payment_status", "paid_on", "payment_method", "paid_by_member_id", "reimbursed_on", "note",
 		"receipt_missing_reason", "reverse_charge", "input_tax_box", "entry_mode"}
 	// What a booked expense still takes; a void one takes only its note.
 	bookedKeys = []string{"payment_status", "paid_on", "payment_method", "paid_by_member_id", "reimbursed_on", "note"}
 	lineKeys   = []string{"description", "amount", "vat_rate", "category_id", "quantity", "unit_price"}
 
 	paymentMethods = []string{"bank_transfer", "cash", "card", "twint", "other"}
-	rateSources    = []string{"estv_monthly", "estv_daily", "bank", "manual"}
+	rateSources    = []string{"estv_monthly", "estv_daily", "bank", "manual", paidAmount}
 )
 
 // refs are the ids an input names, checked against the database by the caller.
@@ -236,6 +240,17 @@ func checkInput(e *store.Expense, body map[string]json.RawMessage, d store.Works
 			e.ExchangeRateDate = p.text(k, raw, 10, date)
 		case "exchange_rate_source":
 			e.ExchangeRateSource = p.text(k, raw, 20, oneOf(rateSources...))
+		case "paid_base_total":
+			e.PaidBaseTotal = nil
+			if !isNull(raw) {
+				if n, ok := p.decimal(k, raw, parseMoney, "Enter the amount paid, above 0 with at most two decimals."); ok {
+					if m := invoicecalc.Money(n); m > 0 && m <= maxTotal {
+						e.PaidBaseTotal = &m
+					} else {
+						p.fail(k, "Enter the amount paid, above 0 and up to 999'999'999.99.")
+					}
+				}
+			}
 		case "payment_status":
 			e.PaymentStatus = p.required(k, raw, 6, oneOf("unpaid", "paid"), "Choose unpaid or paid.")
 		case "paid_on":
@@ -352,7 +367,14 @@ func normalise(p *parser, e *store.Expense, body map[string]json.RawMessage, per
 	}
 
 	if e.Status == "draft" && e.Currency == d.Currency {
-		e.ExchangeRate, e.ExchangeRateDate, e.ExchangeRateSource = invoicecalc.RateOne, nil, nil
+		e.ExchangeRate, e.ExchangeRateDate, e.ExchangeRateSource, e.PaidBaseTotal = invoicecalc.RateOne, nil, nil, nil
+	}
+	if e.Status == "draft" && e.PaidBaseTotal != nil { // the rate comes from the payment, dated by it
+		source := paidAmount
+		e.ExchangeRateSource = &source
+		if e.ExchangeRateDate == nil {
+			e.ExchangeRateDate = cmp.Or(e.PaidOn, e.DocumentDate)
+		}
 	}
 }
 
@@ -446,10 +468,18 @@ func compute(e *store.Expense, baseCurrency string) {
 	}
 	e.NetTotal, e.VATTotal, e.Total = t.NetTotal, t.VATTotal, t.Total
 	e.Base.Currency = baseCurrency
-	e.Base.Total = invoicecalc.Convert(e.Total, e.ExchangeRate)
-	e.Base.VATTotal = invoicecalc.Convert(e.VATTotal, e.ExchangeRate)
+	if paid := e.PaidBaseTotal; paid != nil && e.Total > 0 {
+		// What was paid is the base total to the cent; the rate is only derived from it, for display and exports.
+		e.ExchangeRate = invoicecalc.RateFrom(*paid, e.Total)
+		e.Base.Total = *paid
+		e.Base.VATTotal = invoicecalc.Prorate(e.VATTotal, *paid, e.Total)
+		e.Base.DeductibleVAT = invoicecalc.Prorate(e.DeductibleVAT, *paid, e.Total)
+	} else {
+		e.Base.Total = invoicecalc.Convert(e.Total, e.ExchangeRate)
+		e.Base.VATTotal = invoicecalc.Convert(e.VATTotal, e.ExchangeRate)
+		e.Base.DeductibleVAT = invoicecalc.Convert(e.DeductibleVAT, e.ExchangeRate)
+	}
 	e.Base.NetTotal = e.Base.Total - e.Base.VATTotal
-	e.Base.DeductibleVAT = invoicecalc.Convert(e.DeductibleVAT, e.ExchangeRate)
 }
 
 // ForeignVAT: VAT charged outside Switzerland and Liechtenstein, which is not reclaimable as Swiss input tax

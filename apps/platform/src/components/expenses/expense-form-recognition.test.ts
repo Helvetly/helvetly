@@ -1,7 +1,7 @@
 import type { ReceiptSuggestions } from '@/lib/expenses'
 
 import { emptyValues } from './expense-form-model'
-import { applyRecognition } from './expense-form-recognition'
+import { applyRecognition, paidFrom } from './expense-form-recognition'
 
 type Flat = Partial<
   Record<
@@ -44,7 +44,13 @@ const suggest = (f: Flat, more: Partial<ReceiptSuggestions> = {}): ReceiptSugges
     .filter(([amount, rate]) => amount != null || rate != null)
     .map(([gross, rate]) => ({ rate: rate ?? null, net: null, vat: null, gross: gross ?? null })),
   items: [],
-  payment: { status: 'unknown', method: null, paid_on: null },
+  payment: {
+    status: 'unknown',
+    method: null,
+    paid_on: null,
+    charged_amount: null,
+    charged_currency: null,
+  },
   reverse_charge: false,
   category: null,
   confidence: {
@@ -61,6 +67,7 @@ const suggest = (f: Flat, more: Partial<ReceiptSuggestions> = {}): ReceiptSugges
 const options = {
   registered: true,
   countrySaved: false,
+  baseCurrency: 'CHF',
   currencyOk: (code: string) => ['CHF', 'EUR'].includes(code),
 }
 const blank = () => emptyValues('CHF', '8.1', true)
@@ -142,7 +149,13 @@ test('fills the payment of a paid receipt unless the person set it', () => {
     { document_date: '2026-03-01' },
     {
       document: { type: 'receipt', number: null, date: '2026-03-01', due_date: null },
-      payment: { status: 'paid', method: 'card', paid_on: null },
+      payment: {
+        status: 'paid',
+        method: 'card',
+        paid_on: null,
+        charged_amount: null,
+        charged_currency: null,
+      },
     },
   )
   const filled = run(blank(), new Set(), paid)
@@ -155,7 +168,18 @@ test('fills the payment of a paid receipt unless the person set it', () => {
   const undated = run(
     blank(),
     new Set(),
-    suggest({}, { payment: { status: 'paid', method: null, paid_on: null } }),
+    suggest(
+      {},
+      {
+        payment: {
+          status: 'paid',
+          method: null,
+          paid_on: null,
+          charged_amount: null,
+          charged_currency: null,
+        },
+      },
+    ),
   )
   expect(undated.applied).toEqual([])
 })
@@ -309,4 +333,49 @@ test('an expense report fills the items table when its items add up to the total
   expect(off.lines).toHaveLength(1)
   const single = run(blank(), new Set(), report([item('Hotel', '232.40')])).values
   expect(single.entry_mode).toBe('single')
+})
+
+// A card slip of a foreign receipt: EUR 290.10 at 8.1 %, charged CHF 272.37.
+const charged = (more: Partial<ReceiptSuggestions['payment']> = {}) =>
+  suggest(
+    { currency: 'EUR', amount: '290.10', vat_rate: '8.1' },
+    {
+      payment: {
+        status: 'paid',
+        method: 'card',
+        paid_on: '2026-11-03',
+        charged_amount: '272.37',
+        charged_currency: 'CHF',
+        ...more,
+      },
+    },
+  )
+
+test("a card's charge in the base currency fills the amount paid, dated by the payment", () => {
+  const { values, applied } = run(blank(), new Set(), charged())
+  expect(values).toMatchObject({
+    currency: 'EUR',
+    rate_mode: 'paid',
+    paid_base_total: '272.37',
+    exchange_rate_date: '2026-11-03',
+  })
+  expect(applied).toContain('paid_base_total')
+})
+
+test.each([
+  ['a charge in a third currency', charged({ charged_currency: 'USD' }), new Set<string>()],
+  ['no charge shown', charged({ charged_amount: null, charged_currency: null }), new Set<string>()],
+  ['a rate the person typed', charged(), new Set(['exchange_rate'])],
+])('%s keeps rate mode', (_, suggestions, touched) => {
+  const { values, applied } = run(blank(), touched, suggestions)
+  expect(values.rate_mode).toBe('rate')
+  expect(values.paid_base_total).toBe('')
+  expect(applied).not.toContain('paid_base_total')
+})
+
+test('paidFrom needs a foreign document and a positive charge in the base currency', () => {
+  expect(paidFrom(charged(), 'CHF')).toBe('272.37')
+  expect(paidFrom(charged({ charged_amount: '0' }), 'CHF')).toBeNull()
+  expect(paidFrom({ ...charged(), currency: 'CHF' }, 'CHF')).toBeNull()
+  expect(paidFrom(charged(), 'EUR')).toBeNull()
 })
