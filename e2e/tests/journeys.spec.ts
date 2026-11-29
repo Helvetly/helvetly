@@ -518,6 +518,9 @@ test('the sidebar switcher shows only the chosen workspace, without a reload', a
   api,
 }) => {
   const client = await api.client()
+  const draft = await api.draft(client)
+  await api.save(`/invoices/${text(draft.id)}/issue`)
+  await api.save(`/invoices/${text(draft.id)}/mark-paid`)
   const first = object(object(await (await api.request.get('/api/v1/session')).json()).workspace)
   const otherName = uniqueName('E2E Switch')
   const created = await api.write('/workspaces', { name: otherName, timezone: 'Europe/Zurich' })
@@ -533,13 +536,18 @@ test('the sidebar switcher shows only the chosen workspace, without a reload', a
   const switcher = page.getByRole('button', { name: new RegExp(text(first.name)) }).first()
   await switcher.click()
   await page.getByRole('menuitem', { name: new RegExp(otherName) }).click()
-  await expect(page).toHaveURL(/\/$/)
+  await expect(page).toHaveURL('/')
   await expect(page.getByRole('button', { name: new RegExp(otherName) }).first()).toBeVisible()
   await page.getByRole('link', { name: 'Clients', exact: true }).first().click()
   await expect(page).toHaveURL(/\/clients/)
+  await expect(page.getByText('No clients yet', { exact: true })).toBeVisible()
   await expect(page.getByText(text(client.name), { exact: true })).toHaveCount(0)
 
-  // Switching while already on the dashboard must also replace the old workspace's figures.
+  // The dashboard stays mounted on this switch and must fetch the first workspace's figures again.
+  await page.getByRole('link', { name: 'Dashboard', exact: true }).first().click()
+  const figures = page.getByRole('region', { name: 'Key figures' })
+  await expect(figures).toContainText('Paid this month')
+  await expect(figures).not.toContainText(/1.081/)
   await page
     .getByRole('button', { name: new RegExp(otherName) })
     .first()
@@ -548,6 +556,7 @@ test('the sidebar switcher shows only the chosen workspace, without a reload', a
   await expect(
     page.getByRole('button', { name: new RegExp(text(first.name)) }).first(),
   ).toBeVisible()
+  await expect(figures).toContainText(/1.081/)
   await page.getByRole('link', { name: 'Clients', exact: true }).first().click()
   await expect(page.getByText(text(client.name), { exact: true }).first()).toBeVisible()
 })

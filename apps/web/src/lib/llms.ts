@@ -14,7 +14,7 @@ import {
   TRIAL,
   YEARLY_DISCOUNT_PERCENT,
 } from '@/lib/plans'
-import { PLATFORM_URL } from '@/lib/site'
+import { PLATFORM_URL } from '@/lib/site-url'
 
 const DOCS_URL = process.env.NEXT_PUBLIC_DOCS_URL ?? 'https://docs.helvetly.com'
 

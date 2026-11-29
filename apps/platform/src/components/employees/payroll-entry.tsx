@@ -42,6 +42,7 @@ import {
   type PayrollEntry,
 } from '@/lib/payroll'
 import { useSession } from '@/lib/queries'
+import { todayIn } from '@/lib/timezone'
 
 import { DisabledTip, useHrAccess } from './hr-access'
 
@@ -128,8 +129,6 @@ function Figure({ label, value }: { label: string; value: string }) {
   )
 }
 
-const today = () => new Date().toISOString().slice(0, 10)
-
 function EntryView({
   entry,
   onClose,
@@ -151,7 +150,7 @@ function EntryView({
   const correct = useCorrectEntry()
   const remove = useDeleteEntry()
   const [stale, setStale] = useState(false)
-  const [paidOn, setPaidOn] = useState(entry.pay_date ?? today())
+  const [paidOn, setPaidOn] = useState(() => entry.pay_date ?? todayIn())
   const [deleting, setDeleting] = useState(false)
   const current = !entry.superseded_by
   const draft = entry.status === 'draft'

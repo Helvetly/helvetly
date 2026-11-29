@@ -25,6 +25,18 @@ describe('platform languages', () => {
   })
 
   it.each([
+    ['en', 'pending invitation', 'pending invitations'],
+    ['de', 'ausstehende Einladung', 'ausstehende Einladungen'],
+    ['fr', 'invitation en attente', 'invitations en attente'],
+    ['it', 'invito in sospeso', 'inviti in sospeso'],
+  ] as const)('localizes invitation counts in %s', async (language, one, many) => {
+    const { translateFor } = await import('./i18n')
+    const t = translateFor(language)
+    expect(t('pendingInvitationCount', { count: 1 })).toBe(`1 ${one}`)
+    expect(t('pendingInvitationCount', { count: 2 })).toBe(`2 ${many}`)
+  })
+
+  it.each([
     ['en', 'Settings', 'March 2026', 'Third reminder'],
     ['de', 'Einstellungen', 'März 2026', 'Dritte Erinnerung'],
     ['fr', 'Paramètres', 'mars 2026', 'Troisième rappel'],

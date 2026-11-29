@@ -1,8 +1,8 @@
 import { locale } from '@helvetly/i18n'
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
-import { useEffect, useState } from 'react'
 
 import { request } from '@/lib/api'
+import { useDebounced } from '@/lib/use-debounced'
 
 /** An address the API's internal/addresses suggests (Photon, OpenStreetMap data). */
 export type Address = {
@@ -30,18 +30,9 @@ const DEBOUNCE_MS = 250
 const STALE_MS = 10 * 60_000
 export const MIN_ADDRESS_CHARS = 3
 
-function useDebounced(value: string) {
-  const [debounced, setDebounced] = useState(value)
-  useEffect(() => {
-    const timer = setTimeout(() => setDebounced(value), DEBOUNCE_MS)
-    return () => clearTimeout(timer)
-  }, [value])
-  return debounced
-}
-
 /** Addresses matching what is typed, biased to the workspace's country; off below three characters. */
 export function useAddressSuggestions(term: string, country: string, enabled: boolean) {
-  const query = useDebounced(term.trim())
+  const query = useDebounced(term.trim(), DEBOUNCE_MS)
   return useQuery({
     queryKey: ['addresses', 'suggest', country, query.toLowerCase()],
     queryFn: async ({ signal }) => (await addressesApi.suggest(query, country, signal)).data,

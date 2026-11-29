@@ -231,7 +231,11 @@ export function ClientBlock({
             </button>
           )}
         </PopoverTrigger>
-        <PopoverContent align="start" className="w-[min(380px,calc(100vw-2rem))] p-0">
+        <PopoverContent
+          aria-label={translate('searchClients')}
+          align="start"
+          className="w-[min(380px,calc(100vw-2rem))] p-0"
+        >
           <ClientSearch
             selectedId={client?.id ?? null}
             onSelect={onPick}

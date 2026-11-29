@@ -280,6 +280,7 @@
   "heidiYourAIAssistant": "Heidi · your AI assistant",
   "help": "help?",
   "help2": "Help",
+  "helpArticleCount": "{count, plural, one {# article} other {# articles}}",
   "helpCenter": "Help center",
   "helpCenter2": "{name} · Help center",
   "helpQuickImport": "import",

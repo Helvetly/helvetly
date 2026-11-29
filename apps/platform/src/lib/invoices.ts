@@ -21,7 +21,7 @@ import { translate } from '@/lib/i18n'
 import type { Plan } from '@/lib/instalments'
 import { amountParam } from '@/lib/list-query'
 import { queryKeys } from '@/lib/queries'
-import { todayIn } from '@/lib/timezone'
+import { civilDate, todayIn } from '@/lib/timezone'
 
 export type Decimal = string
 export type InvoiceStatus = 'draft' | 'open' | 'paid' | 'void' | 'replaced'
@@ -1424,8 +1424,6 @@ const isSortField = (value: string): value is SortField =>
   (SORT_FIELDS as readonly string[]).includes(value)
 const isListStatus = (value: string): value is ListStatus =>
   (LIST_STATUSES as readonly string[]).includes(value)
-const isDate = (value: string | null): value is string =>
-  value !== null && /^\d{4}-\d{2}-\d{2}$/.test(value) && !Number.isNaN(Date.parse(value))
 
 /** The list's state from the page URL. Anything unknown or malformed falls back to the default. */
 export function parseListParams(query: URLSearchParams): ListParams {
@@ -1433,8 +1431,6 @@ export function parseListParams(query: URLSearchParams): ListParams {
   const sort = query.get('sort') ?? ''
   const field = sort.replace(/^-/, '')
   const kind = query.get('kind')
-  const from = query.get('from')
-  const to = query.get('to')
   return {
     page: Number.isInteger(page) && page > 0 ? page : 1,
     search: query.get('q') ?? '',
@@ -1442,8 +1438,8 @@ export function parseListParams(query: URLSearchParams): ListParams {
     kind: isInvoiceKind(kind) ? kind : 'invoice',
     client: query.get('client')?.trim() || null,
     credited: query.get('credited')?.trim() || null,
-    from: isDate(from) ? from : null,
-    to: isDate(to) ? to : null,
+    from: civilDate(query.get('from')),
+    to: civilDate(query.get('to')),
     totalMin: amountParam(query.get('min')),
     totalMax: amountParam(query.get('max')),
     sort: isSortField(field) ? field : DEFAULT_PARAMS.sort,

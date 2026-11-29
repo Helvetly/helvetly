@@ -38,7 +38,7 @@ import {
   type Person,
   type View,
 } from '@/lib/scheduling'
-import { getWorkspaceTimezone } from '@/lib/timezone'
+import { civilDate, getWorkspaceTimezone } from '@/lib/timezone'
 import { setUrlQuery } from '@/lib/url-query'
 
 import { useDayOffMove, useDaysOff } from './day-off'
@@ -102,10 +102,7 @@ export function SchedulingPage({ now: fixedNow }: { now?: Date }) {
       ? 'list'
       : 'calendar'
   })
-  const [date, setDate] = useState(() => {
-    const asked = params.get('date')
-    return asked && /^\d{4}-\d{2}-\d{2}$/.test(asked) ? asked : zoned(now, zone).date
-  })
+  const [date, setDate] = useState(() => civilDate(params.get('date')) ?? zoned(now, zone).date)
   const [hostMode, setHostMode] = useState<HostMode>('me')
   const [picked, setPicked] = useState<string[]>([])
   const [toMark, setToMark] = useState(false)

@@ -7,7 +7,7 @@ import { FormField } from '@helvetly/ui/components/form-field'
 import { Loader } from '@helvetly/ui/components/loader'
 import { Panel } from '@helvetly/ui/components/panel'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@helvetly/ui/components/tooltip'
-import { formatDate, formatFileSize } from '@helvetly/ui/lib/format'
+import { formatDate, formatSize } from '@helvetly/ui/lib/format'
 import { Download, Lock, LockOpen, Trash2, Upload } from 'lucide-react'
 import { useRef, useState, type ReactNode } from 'react'
 import { toast } from 'sonner'
@@ -103,7 +103,7 @@ export function EmployeeDocuments({ employee }: { employee: Employee }) {
                       {documentTypeLabel(doc.type)}
                       {doc.document_date &&
                         ` · ${translate('employeeDocDated', { date: formatDate(doc.document_date) })}`}{' '}
-                      · {formatFileSize(doc.size)}
+                      · {formatSize(doc.size)}
                     </span>
                   </div>
                   <div className="flex shrink-0 items-center">

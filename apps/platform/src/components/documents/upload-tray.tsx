@@ -43,7 +43,7 @@ import {
  * The upload queue: adds files, runs a few at a time, and refreshes the lists as files land. With `staging` the files of
  * one add go into a staging batch instead, for the person to choose where they go once all are up.
  */
-export function useUploads({ staging = false }: { staging?: boolean } = {}) {
+export function useUploads() {
   const queryClient = useQueryClient()
   const [uploads, dispatch] = useReducer(queueReducer, [])
   const controllers = useRef(new Map<string, AbortController>())
@@ -94,7 +94,7 @@ export function useUploads({ staging = false }: { staging?: boolean } = {}) {
     if (action.type === 'cancel') controllers.current.get(action.id)?.abort()
     dispatch(action)
   }
-  const add = (files: File[], folderId: string | null, folderName: string) =>
+  const add = (files: File[], folderId: string | null, folderName: string, staging: boolean) =>
     dispatch({
       type: 'add',
       uploads: newUploads(

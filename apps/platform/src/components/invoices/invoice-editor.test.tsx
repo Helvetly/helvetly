@@ -122,6 +122,40 @@ const pick = async (name: string) => {
   await userEvent.click(await screen.findByRole('option', { name: new RegExp(name) }))
 }
 
+test('the buyer picker retries a failed load and shows the returned client', async () => {
+  server.use(
+    http.get('/api/v1/clients', () => new HttpResponse(null, { status: 503 }), { once: true }),
+  )
+  renderEditor()
+  const error = await screen.findByRole('alert')
+  expect(error).toHaveTextContent('Clients')
+  expect(screen.queryByText('No client found.')).toBeNull()
+  await userEvent.click(within(error).getByRole('button', { name: 'Try again' }))
+  expect(await screen.findByRole('option', { name: /Alpenglow/ })).toBeVisible()
+})
+
+test('typing a buyer only searches the settled term and hides earlier selectable results', async () => {
+  const terms: string[] = []
+  const pending = Promise.withResolvers<Response>()
+  server.use(
+    http.get('/api/v1/clients', ({ request }) => {
+      const term = new URL(request.url).searchParams.get('search')
+      if (!term) return HttpResponse.json({ data: clients })
+      terms.push(term)
+      return pending.promise
+    }),
+  )
+  renderEditor()
+  const previous = await screen.findByRole('option', { name: /Alpenglow/ })
+  const input = screen.getByPlaceholderText(/search clients by name/i)
+  await userEvent.type(input, 'Weber')
+  expect(previous).not.toBeInTheDocument()
+  await waitFor(() => expect(terms).toEqual(['Weber']))
+  pending.resolve(HttpResponse.json({ data: [clients[1]] }))
+  expect(await screen.findByRole('option', { name: /Weber Design/ })).toBeVisible()
+  expect(screen.queryByRole('option', { name: /Alpenglow/ })).toBeNull()
+})
+
 test('picking a client starts a draft; typing autosaves it and totals come from the server', async () => {
   renderEditor()
   // The picker is open from the start: the client is the first thing an invoice needs.

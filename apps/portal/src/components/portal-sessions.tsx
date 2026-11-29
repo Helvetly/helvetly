@@ -81,7 +81,7 @@ import {
   SectionTitle,
   ViewAll,
 } from './portal-bits'
-import { PreviewLock, useIsPreview } from './portal-shell'
+import { PreviewLock, useIsPreview, usePortalParticipant } from './portal-shell'
 
 /** The API's limit on a request's note. */
 const NOTE_MAX = 500
@@ -828,14 +828,20 @@ function SessionList({
 export function PortalSessions() {
   const supplier = useSupplier()
   const [asking, setAsking] = useState<Asking | null>(null)
-  const booking = useQuery({ queryKey: sessionKeys.booking, queryFn: getBooking, retry: false })
+  const participant = usePortalParticipant()
+  const booking = useQuery({
+    queryKey: sessionKeys.booking,
+    queryFn: getBooking,
+    retry: false,
+    enabled: !participant,
+  })
   return (
     <div className="grid gap-6 sm:gap-8">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <PageHeader title={translate('sessions')}>
           {translate('sessionsIntro', { supplier })}
         </PageHeader>
-        {booking.data?.mode === 'clients' && (
+        {!participant && booking.data?.mode === 'clients' && (
           <Button asChild>
             <Link href={scoped('/book')}>
               <Plus aria-hidden />

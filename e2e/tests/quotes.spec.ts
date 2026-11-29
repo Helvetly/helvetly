@@ -37,6 +37,10 @@ test('a typed contract signature can be saved and removed from Documents setting
     .toBe(true)
   await signature.getByRole('button', { name: 'Remove', exact: true }).click()
   await expect(signature.getByRole('button', { name: 'Add signature' })).toBeVisible()
+  await page.reload()
+  await expect(signature.getByRole('button', { name: 'Add signature' })).toBeVisible()
+  await expect(signature.getByRole('img', { name: 'Your signature' })).toHaveCount(0)
+  expect(await api.read('/account/contract-signature')).toMatchObject({ has_image: false })
 })
 
 const line = {

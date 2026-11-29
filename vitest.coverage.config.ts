@@ -78,7 +78,14 @@ export default defineConfig({
         'packages/i18n/src/**/*.ts',
         'apps/web/src/**/*.{ts,tsx}',
       ],
-      exclude: ['**/*.test.*', '**/stories/**', '**/mocks/**', '**/test/**', '**/*.d.ts'],
+      exclude: [
+        '**/*.test.*',
+        '**/*.stories.*',
+        '**/stories/**',
+        '**/mocks/**',
+        '**/test/**',
+        '**/*.d.ts',
+      ],
     },
   },
 })

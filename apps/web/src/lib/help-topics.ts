@@ -14,7 +14,7 @@ import {
 } from 'lucide-react'
 
 import type { Article } from '@/lib/content'
-import { perLanguage } from '@/lib/i18n'
+import { perLanguage, type Translate } from '@/lib/i18n'
 import type { Tone } from '@/lib/tones'
 
 /** The help center's topics, in the order a new customer meets the product. `name` is the articles' category. */
@@ -96,8 +96,8 @@ export const POPULAR_HELP = [
 // Kept here, not imported from lib/legal, because the client help center imports this file.
 export const topicSlug = (name: string) => name.toLowerCase().replace(/[^a-z0-9]+/g, '-')
 
-export function helpTopic(name: string, language: Locale) {
-  return helpTopicsIn(language).find((topic) => topic.name === name)
+export function helpTopic(name: string, language: Locale, translate?: Translate) {
+  return helpTopicsIn(language, translate).find((topic) => topic.name === name)
 }
 
 /** Each topic with its articles; topics without any are left out. */

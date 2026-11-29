@@ -5,6 +5,7 @@ import { Loader } from '@helvetly/ui/components/loader'
 import { Meter } from '@helvetly/ui/components/meter'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@helvetly/ui/components/tabs'
 import { byDay, formatDay } from '@helvetly/ui/lib/days'
+import { fragmentId } from '@helvetly/ui/lib/fragment-id'
 import { cn } from '@helvetly/ui/lib/utils'
 import { useQuery } from '@tanstack/react-query'
 import {
@@ -135,7 +136,7 @@ function Days({ entries, unit }: { entries: Entry[]; unit: string | null }) {
  * a step back with the arrows, each headed with the engagement's name so the panel says whose it is.
  */
 function Activity({ engagement }: { engagement: PortalEngagement }) {
-  const [chosen, setChosen] = useState<number | null>(null)
+  const [chosen, setChosen] = useState<string | null>(null)
   const query = useQuery({
     queryKey: portalKeys.engagementHistory(engagement.id),
     queryFn: () => listPortalEngagementHistory(engagement.id),
@@ -149,12 +150,10 @@ function Activity({ engagement }: { engagement: PortalEngagement }) {
     )
   const periods = query.data.toSorted((a, b) => b.starts_on.localeCompare(a.starts_on))
   const running = isActive(engagement) ? engagement.current_period?.starts_on : undefined
-  const at =
-    chosen ??
-    Math.max(
-      0,
-      periods.findIndex((period) => period.starts_on === running),
-    )
+  const at = Math.max(
+    0,
+    periods.findIndex((period) => period.starts_on === (chosen ?? running)),
+  )
   const period = periods[at]!
   const label =
     period.starts_on === running
@@ -178,7 +177,7 @@ function Activity({ engagement }: { engagement: PortalEngagement }) {
               size="icon-sm"
               aria-label={translate('earlierPeriod')}
               disabled={at === periods.length - 1}
-              onClick={() => setChosen(at + 1)}
+              onClick={() => setChosen(periods[at + 1]!.starts_on)}
             >
               <ChevronLeft aria-hidden />
             </Button>
@@ -187,7 +186,7 @@ function Activity({ engagement }: { engagement: PortalEngagement }) {
               size="icon-sm"
               aria-label={translate('laterPeriod')}
               disabled={at === 0}
-              onClick={() => setChosen(at - 1)}
+              onClick={() => setChosen(periods[at - 1]!.starts_on)}
             >
               <ChevronRight aria-hidden />
             </Button>
@@ -318,12 +317,7 @@ const onHashChange = (change: () => void) => {
 }
 
 /** The engagement a link names (`/engagements#eng_1`); nothing while the page is prerendered. */
-const useLinkedId = () =>
-  useSyncExternalStore(
-    onHashChange,
-    () => decodeURIComponent(window.location.hash.slice(1)),
-    () => '',
-  )
+const useLinkedId = () => useSyncExternalStore(onHashChange, fragmentId, () => '')
 
 export function PortalEngagements() {
   const query = useQuery({ queryKey: portalKeys.engagements, queryFn: listPortalEngagements })

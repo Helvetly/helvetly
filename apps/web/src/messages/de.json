@@ -280,6 +280,7 @@
   "heidiYourAIAssistant": "Heidi · Ihr KI-Assistent",
   "help": "helfen?",
   "help2": "Hilfe",
+  "helpArticleCount": "{count, plural, one {# Artikel} other {# Artikel}}",
   "helpCenter": "Hilfecenter",
   "helpCenter2": "{name} · Hilfezentrum",
   "helvetly": "Helvetly",

@@ -5,6 +5,7 @@ import { type PlanCatalogue, planCards } from '@helvetly/ui/lib/plan-features'
 // show prices only while it confirms the same values, so a visitor never sees a price the API would not charge.
 import { useCallback, useEffect, useMemo, useState } from 'react'
 
+import type { Translate } from '@/lib/i18n'
 import {
   extraPersonOf,
   featurePlans,
@@ -19,7 +20,7 @@ import {
   UNLIMITED,
   USAGE_DETAILS,
 } from '@/lib/plans'
-import { PLATFORM_URL } from '@/lib/site'
+import { PLATFORM_URL } from '@/lib/site-url'
 
 export const OFFER_URL = `${PLATFORM_URL}/api/v1/public/offers/current`
 
@@ -205,8 +206,8 @@ export function useOffer(): Offer {
 }
 
 /** The offer as the shared plan cards and comparison read it, with the plan names in a language. */
-export function planCatalogue(language: Locale): PlanCatalogue {
-  return { ...projectPlans(), plans: plansIn(language).PLANS }
+export function planCatalogue(language: Locale, translate?: Translate): PlanCatalogue {
+  return { ...projectPlans(), plans: plansIn(language, translate).PLANS }
 }
 
 /** What each plan includes, as the pricing cards list it: the shared plan lines with this offer's numbers. */

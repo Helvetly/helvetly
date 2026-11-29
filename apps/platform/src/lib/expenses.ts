@@ -1,5 +1,7 @@
 'use client'
+
 // Expenses, typed by hand from docs/expenses-contract.md.
+
 import { STATUS_TONES } from '@helvetly/ui/lib/status-tones'
 import {
   keepPreviousData,
@@ -16,6 +18,7 @@ import { translate } from '@/lib/i18n'
 import type { Decimal, PaymentMethod } from '@/lib/invoices'
 import { amountParam } from '@/lib/list-query'
 import { queryKeys } from '@/lib/queries'
+import { civilDate } from '@/lib/timezone'
 import { MAX_FILE_BYTES, uploadInPacks } from '@/lib/upload-packs'
 
 export type ExpenseStatus = 'draft' | 'booked' | 'void'
@@ -237,8 +240,6 @@ export const DEFAULT_PARAMS: ListParams = {
 
 const oneOf = <T extends string>(list: readonly T[], value: string | null): value is T =>
   value !== null && (list as readonly string[]).includes(value)
-const isDate = (value: string | null): value is string =>
-  value !== null && /^\d{4}-\d{2}-\d{2}$/.test(value)
 
 /** The list's state from the page URL. Anything unknown or malformed falls back to the default. */
 export function parseListParams(query: URLSearchParams): ListParams {
@@ -246,16 +247,14 @@ export function parseListParams(query: URLSearchParams): ListParams {
   const sort = query.get('sort') ?? ''
   const field = sort.replace(/^-/, '')
   const view = query.get('view')
-  const from = query.get('from')
-  const to = query.get('to')
   const receipt = query.get('receipt')
   return {
     page: Number.isInteger(page) && page > 0 ? page : 1,
     search: query.get('q') ?? '',
     view: oneOf(VIEWS, view) ? view : 'all',
     categories: [...new Set(query.getAll('category').filter(Boolean))],
-    from: isDate(from) ? from : '',
-    to: isDate(to) ? to : '',
+    from: civilDate(query.get('from')) ?? '',
+    to: civilDate(query.get('to')) ?? '',
     currencies: [
       ...new Set(
         query

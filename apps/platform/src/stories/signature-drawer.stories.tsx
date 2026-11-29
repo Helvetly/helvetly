@@ -145,7 +145,8 @@ export const SignerDedupe: Story = {
   ),
   play: async () => {
     await userEvent.click(await search())
-    const option = await body().findByRole('option', { name: /Marco Steiner/ })
+    const picker = within(await body().findByRole('dialog', { name: 'Add signer' }))
+    const option = await picker.findByRole('option', { name: /Marco Steiner/ })
     await userEvent.click(option)
     await expect(signers().getByText('Marco Steiner')).toBeVisible()
     await expect(signers().getByText('Client · Alpenglow AG')).toBeVisible()

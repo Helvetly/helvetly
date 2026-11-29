@@ -66,3 +66,8 @@ test('formatPeriod names the year once', () => {
   expect(formatPeriod('2026-11-19', '2026-12-18')).toMatch(/^19 Nov\s–\s18 Dec 2026$/)
   expect(formatPeriod('2026-12-19', '2027-01-18')).toMatch(/^19 Dec 2026\s–\s18 Jan 2027$/)
 })
+
+test('relative sharing dates use the same local day as the reader', () => {
+  const shared = '2026-11-09T23:30:00-11:00'
+  expect(sharedText(shared, civilToday(new Date(shared)))).toBe('Shared today')
+})

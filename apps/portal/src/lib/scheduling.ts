@@ -125,7 +125,7 @@ export type BookInput = {
 const base = '/public/portal/scheduling'
 const id = encodeURIComponent
 const call = <T>(path: string, options: Parameters<typeof request>[1] = {}) =>
-  request<T>(base + path, { ...options, public: true })
+  request<T>(base + path, options)
 
 export const sessionKeys = {
   all: ['portal', 'sessions'] as const,
@@ -195,7 +195,8 @@ export const listSlots = async (typeId: string, hostId: string, from: Date, to: 
 export const book = async (input: BookInput) =>
   (await call<{ data: Booked }>('/booking', { method: 'POST', json: input })).data
 
-export const getLink = (token: string) => call<LinkInfo>(`/link?link=${id(token)}`)
+export const getLink = (token: string) =>
+  call<LinkInfo>(`/link?link=${id(token)}`, { public: true })
 
 export const listLinkSlots = async (
   token: string,
@@ -207,6 +208,7 @@ export const listLinkSlots = async (
   (
     await call<{ data: Slot[] }>(
       `/link/slots?link=${id(token)}&event_type_id=${id(typeId)}${hostId ? `&host_id=${id(hostId)}` : ''}&${range(from, to)}`,
+      { public: true },
     )
   ).data
 
@@ -214,8 +216,13 @@ export const bookWithLink = async (
   token: string,
   input: BookInput & { name: string; email: string },
 ) =>
-  (await call<{ data: Booked }>(`/link/book?link=${id(token)}`, { method: 'POST', json: input }))
-    .data
+  (
+    await call<{ data: Booked }>(`/link/book?link=${id(token)}`, {
+      public: true,
+      method: 'POST',
+      json: input,
+    })
+  ).data
 
 export const isSlotTaken = (error: unknown) =>
   error instanceof ApiError && error.code === 'slot_taken'
@@ -232,16 +239,33 @@ export const zoneName = (zone: string) => (zone.split('/').pop() ?? zone).replac
 /** The browser's zone, which the API keeps as the client's on the first sign-in. */
 export const browserZone = () => Intl.DateTimeFormat().resolvedOptions().timeZone
 
-const format = (iso: string, zone: string, options: Intl.DateTimeFormatOptions) =>
-  new Intl.DateTimeFormat(languageTag, { timeZone: zone, ...options }).format(new Date(iso))
+/** Reuse the formatter across all the slots in a week, including sessions shown in another zone. */
+function inZone(locale: string, options: Intl.DateTimeFormatOptions) {
+  const zones = new Map<string, Intl.DateTimeFormat>()
+  return (iso: string, zone: string) => {
+    let formatter = zones.get(zone)
+    if (!formatter) {
+      formatter = new Intl.DateTimeFormat(locale, { ...options, timeZone: zone })
+      zones.set(zone, formatter)
+    }
+    return formatter.format(new Date(iso))
+  }
+}
 
 /** "Tue, 1 Dec 2026" in zone. */
-export const formatDay = (iso: string, zone: string) =>
-  format(iso, zone, { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' })
+export const formatDay = inZone(languageTag, {
+  weekday: 'short',
+  day: 'numeric',
+  month: 'short',
+  year: 'numeric',
+})
 
 /** "09:00" in zone. */
-export const formatClock = (iso: string, zone: string) =>
-  format(iso, zone, { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
+export const formatClock = inZone(languageTag, {
+  hour: '2-digit',
+  minute: '2-digit',
+  hourCycle: 'h23',
+})
 
 /** "Tue, 1 Dec 2026 · 09:00–10:00". */
 export const formatSpan = (startsAt: string, endsAt: string, zone: string) =>
@@ -265,13 +289,7 @@ export const lateCounts = (session: ClientSession, kind: 'cancel' | 'reschedule'
   kind === 'cancel' ? session.late_cancel_counts : session.late_reschedule_counts
 
 /** The civil date ("2026-12-01") of an instant in zone. */
-export const civilDay = (iso: string, zone: string) =>
-  new Intl.DateTimeFormat('en-CA', {
-    timeZone: zone,
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-  }).format(new Date(iso))
+export const civilDay = inZone('en-CA', { year: 'numeric', month: '2-digit', day: '2-digit' })
 
 /** Slots by their day in zone, in order; each day's slots in order. */
 export function slotsByDay(slots: Slot[], zone: string) {
@@ -304,9 +322,14 @@ export const localToInstant = (value: string) => new Date(value).toISOString()
  * Whether the Sessions tab shows: the plan has Scheduling (the booking page answers) and the client has a
  * session or may book.
  */
-export function useSessionsVisible() {
-  const booking = useQuery({ queryKey: sessionKeys.booking, queryFn: getBooking, retry: false })
-  const needsList = booking.data?.mode === 'staff'
+export function useSessionsVisible(enabled: boolean) {
+  const booking = useQuery({
+    queryKey: sessionKeys.booking,
+    queryFn: getBooking,
+    retry: false,
+    enabled,
+  })
+  const needsList = enabled && booking.data?.mode === 'staff'
   const upcoming = useQuery({
     queryKey: sessionKeys.list('upcoming'),
     queryFn: () => listSessions('upcoming'),

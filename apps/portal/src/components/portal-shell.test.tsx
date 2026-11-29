@@ -1,31 +1,42 @@
 import { TooltipProvider } from '@helvetly/ui/components/tooltip'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { http, HttpResponse } from 'msw'
 import { setupServer } from 'msw/node'
 
-import { portalEngagementHistory, portalHandlers, portalSession } from '@/mocks/portal'
+import { portalKeys } from '@/lib/portal'
+import {
+  portalDocuments,
+  portalEngagementHistory,
+  portalEngagements,
+  portalHandlers,
+  portalSession,
+} from '@/mocks/portal'
 
+import { PortalDocuments } from './portal-documents'
 import { PortalEngagements } from './portal-engagements'
 import { PortalShell } from './portal-shell'
 
+let pathname = '/'
 const replace = vi.fn<(to: string) => void>()
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ replace, push: vi.fn<() => void>() }),
-  usePathname: () => '/',
+  usePathname: () => pathname,
 }))
 
 const server = setupServer(...portalHandlers)
 beforeAll(() => server.listen({ onUnhandledFrame: 'error' }))
 afterEach(() => {
+  pathname = '/'
+  window.history.replaceState(null, '', '/')
   server.resetHandlers()
   replace.mockClear()
 })
 afterAll(() => server.close())
 
-const show = (page = <p>Page</p>) =>
+const show = (page = <p>Page</p>, client = new QueryClient()) =>
   render(
-    <QueryClientProvider client={new QueryClient()}>
+    <QueryClientProvider client={client}>
       <TooltipProvider>
         <PortalShell>{page}</PortalShell>
       </TooltipProvider>
@@ -184,3 +195,76 @@ test('the header shows its shadow only while the page is scrolled', async () => 
   fireEvent.scroll(window)
   expect(header?.hasAttribute('data-scrolled')).toBe(false)
 })
+
+test('a company-mode participant sees shared documents without attempting signatures or booking', async () => {
+  const denied = vi.fn<() => Response>(() => HttpResponse.json({}, { status: 404 }))
+  server.use(
+    http.get('/api/v1/public/portal/session', () =>
+      HttpResponse.json({
+        ...portalSession,
+        participant: { id: 'p1', name: 'Pat', documents: false },
+      }),
+    ),
+    http.get('/api/v1/public/portal/signatures', denied),
+    http.get('/api/v1/public/portal/scheduling/booking', denied),
+  )
+  show(<PortalDocuments />)
+  expect(await screen.findByText('Contract.pdf')).toBeVisible()
+  expect(screen.queryByText(/couldn’t be loaded/)).toBeNull()
+  expect(denied).not.toHaveBeenCalled()
+})
+
+test('sharing fewer than seven documents leaves the remaining files visible when search disappears', async () => {
+  const client = new QueryClient()
+  const many = Array.from({ length: 7 }, (_, i) => ({
+    ...portalDocuments[0]!,
+    id: String(i),
+    name: 'File ' + i,
+  }))
+  server.use(http.get('/api/v1/public/portal/documents', () => HttpResponse.json({ data: many })))
+  show(<PortalDocuments />, client)
+  fireEvent.change(await screen.findByRole('searchbox'), { target: { value: 'File 6' } })
+  expect(screen.queryByText('File 0')).toBeNull()
+  act(() => {
+    client.setQueryData(portalKeys.documents, many.slice(0, 6))
+  })
+  expect(await screen.findByText('File 0')).toBeVisible()
+  expect(screen.queryByRole('searchbox')).toBeNull()
+})
+
+test('the history stays readable if the selected period loses its last entry', async () => {
+  const client = new QueryClient()
+  window.history.replaceState(null, '', '/engagements#%')
+  show(<PortalEngagements />, client)
+  fireEvent.click((await screen.findAllByRole('button', { name: 'Details' }))[0]!)
+  fireEvent.click(await screen.findByRole('button', { name: 'Earlier period' }))
+  expect(await screen.findByText('Onboarding of two new staff')).toBeVisible()
+  act(() => {
+    client.setQueryData(
+      portalKeys.engagementHistory(portalEngagements[0]!.id),
+      portalEngagementHistory.slice(0, 1),
+    )
+  })
+  expect(await screen.findByText('Server updates and backup check')).toBeVisible()
+  expect(screen.queryByRole('button', { name: 'Earlier period' })).toBeNull()
+})
+
+test.each(['/engagements', '/invoices', '/profile', '/book'])(
+  'a direct participant visit to %s never mounts the restricted view',
+  async (route) => {
+    pathname = route
+    server.use(
+      http.get('/api/v1/public/portal/session', () =>
+        HttpResponse.json({
+          ...portalSession,
+          participant: { id: 'p1', name: 'Pat', documents: false },
+        }),
+      ),
+    )
+    show()
+    expect(
+      await screen.findByRole('heading', { name: 'This portal address doesn’t exist' }),
+    ).toBeVisible()
+    expect(screen.queryByText('Page')).toBeNull()
+  },
+)

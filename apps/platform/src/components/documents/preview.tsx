@@ -47,6 +47,7 @@ import { toastError } from '@/components/billing/upgrade-prompt'
 import type { KnownTag } from '@/components/clients/fields'
 import { InlineTagsEditor } from '@/components/clients/inline-tags'
 import { PdfView } from '@/components/invoices/pdf-view'
+import { LookupStatus } from '@/components/load-error'
 import { LoadError } from '@/components/load-error'
 import { RecordLink, RecordPageButton, RecordPageContext } from '@/components/record-link'
 import { Person } from '@/components/user-avatar'
@@ -690,7 +691,11 @@ function AttachClient({ onPick }: { onPick: (clientId: string) => void }) {
           {translate('client3')}
         </Button>
       </PopoverTrigger>
-      <PopoverContent align="end" className="w-72 gap-1 p-1.5">
+      <PopoverContent
+        aria-label={translate('searchClients')}
+        align="end"
+        className="w-72 gap-1 p-1.5"
+      >
         {/* A menu's search: quiet, the menu is its box (field-surface.spec.ts). */}
         <label className="field-quiet flex h-8 items-center gap-2 rounded-md px-2 text-muted-foreground">
           <Search className="size-4 shrink-0" />
@@ -702,10 +707,11 @@ function AttachClient({ onPick }: { onPick: (clientId: string) => void }) {
             className="w-full bg-transparent text-sm text-foreground outline-none placeholder:text-placeholder"
           />
         </label>
+        <LookupStatus query={search} what={translate('clients')} />
         <div className="max-h-60 overflow-y-auto">
-          {clients.length === 0 ? (
+          {search.isSuccess && clients.length === 0 ? (
             <p className="px-2 py-3 text-center text-[13px] text-muted-foreground">
-              {search.isPending ? translate('searching') : translate('noClientsFound')}
+              {translate('noClientsFound')}
             </p>
           ) : (
             clients.map((client) => (

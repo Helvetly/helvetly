@@ -7,8 +7,8 @@ import { YEARLY_DISCOUNT_PERCENT } from '@helvetly/ui/lib/price'
 import { useState } from 'react'
 
 import { useOfferStatus } from '@/components/offer-provider'
+import { useWebTranslate } from '@/components/web-messages'
 import { cn } from '@/lib/cn'
-import { translatorFor } from '@/lib/i18n'
 import { type Interval, plansIn, RECOMMENDED } from '@/lib/plans'
 import { TEAM_SIZE, teamCost } from '@/lib/team-cost'
 import { PRO_TRIAL_DAYS } from '@/lib/team-pricing'
@@ -25,9 +25,9 @@ export type TheirPrices = {
 /** What Helvetly costs for a team of one to ten, monthly or yearly, beside what the other product charges for. */
 export function TeamCost({ them }: { them: TheirPrices }) {
   const language = useLanguage()
-  const translate = translatorFor(language)
+  const translate = useWebTranslate(language)
   const ui = useTranslate()
-  const PLANS = plansIn(language).PLANS.filter((plan) => plan.id !== 'free') // Free is for one person: no team cost
+  const PLANS = plansIn(language, translate).PLANS.filter((plan) => plan.id !== 'free') // Free is for one person: no team cost
   const unavailable = useOfferStatus().status === 'unavailable'
   const [people, setPeople] = useState(TEAM_SIZE.start)
   const [interval, setInterval] = useState<Interval>('year')

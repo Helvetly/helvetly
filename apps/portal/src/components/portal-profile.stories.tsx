@@ -1,6 +1,6 @@
 import { setCsrfToken } from '@helvetly/ui/lib/http'
 import type { Meta, StoryObj } from '@storybook/nextjs-vite'
-import { http, HttpResponse } from 'msw'
+import { delay, http, HttpResponse } from 'msw'
 import { expect, userEvent, waitFor, within } from 'storybook/test'
 
 import { portalHandlers, portalProfile, portalSession } from '@/mocks/portal'
@@ -26,6 +26,7 @@ export const SendsOnlyChangedFields: Story = {
         http.post(`${P}/requests`, async ({ request }) => {
           const body = await request.json()
           sent = body
+          await delay(300)
           return HttpResponse.json(
             { id: 'r1', fields: body, created_at: '2026-11-10T10:00:00Z' },
             { status: 201 },
@@ -42,7 +43,9 @@ export const SendsOnlyChangedFields: Story = {
     await userEvent.type(canvas.getByLabelText('City'), ' West')
     await expect(submit).toBeEnabled()
     await userEvent.click(submit)
-    await waitFor(() => expect(sent).toEqual({ city: 'Bern West' }))
+    await expect(canvas.getByLabelText('City')).toBeDisabled()
+    await waitFor(() => expect(canvas.getByLabelText('City')).toBeEnabled())
+    await expect(sent).toEqual({ city: 'Bern West' })
   },
 }
 

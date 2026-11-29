@@ -17,8 +17,9 @@ import {
   Sparkles,
   type LucideIcon,
 } from 'lucide-react'
-import { useId, useRef, useState } from 'react'
+import { useId, useRef, useState, type ReactNode } from 'react'
 
+import { LookupStatus } from '@/components/load-error'
 import { useClientSearch, type Client } from '@/lib/clients'
 import { translate } from '@/lib/i18n'
 import { FIELD_LABELS } from '@/lib/signatures'
@@ -54,6 +55,7 @@ function FillPicker({
   error,
   search,
   empty,
+  feedback,
 }: {
   label: string
   placeholder: string
@@ -63,7 +65,8 @@ function FillPicker({
   onPick: (id: string) => void
   error?: string
   search?: { label: string; term: string; setTerm: (term: string) => void }
-  empty: string
+  empty: string | null
+  feedback: ReactNode
 }) {
   const id = useId()
   const [open, setOpen] = useState(false)
@@ -126,8 +129,9 @@ function FillPicker({
                 onValueChange={search.setTerm}
               />
             )}
+            {feedback}
             <CommandList>
-              {options.length === 0 && (
+              {empty && options.length === 0 && (
                 <CommandItem
                   value="empty"
                   disabled
@@ -222,9 +226,10 @@ export function TemplatePicker({
           ? { label: translate('searchTemplates'), term, setTerm }
           : undefined
       }
+      feedback={<LookupStatus query={list} what={translate('templates')} />}
       empty={
-        list.isPending
-          ? translate('loading')
+        !list.isSuccess
+          ? null
           : term
             ? translate('noTemplateMatches')
             : translate('noTemplatesYetMakeOneInDocumentsTemplates')
@@ -263,7 +268,8 @@ export function ClientPicker({
       }}
       error={error}
       search={{ label: translate('searchClients'), term, setTerm }}
-      empty={search.isPending ? translate('searching') : translate('noClientMatches')}
+      feedback={<LookupStatus query={search} what={translate('clients')} />}
+      empty={search.isSuccess ? translate('noClientMatches') : null}
     />
   )
 }

@@ -3,7 +3,7 @@ import { Button, buttonVariants } from '@helvetly/ui/components/button'
 import { HeidiSparkle } from '@helvetly/ui/components/heidi-mark'
 import { Meter } from '@helvetly/ui/components/meter'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@helvetly/ui/components/tooltip'
-import { formatFileSize } from '@helvetly/ui/lib/format'
+import { formatSize } from '@helvetly/ui/lib/format'
 import { cn } from '@helvetly/ui/lib/utils'
 import {
   AlertCircle,
@@ -219,7 +219,7 @@ export function DropZone({
                     {kindOf(file.name).label()}
                   </td>
                   <td className="px-2 py-2 text-right whitespace-nowrap text-muted-foreground tabular-nums">
-                    {formatFileSize(file.size)}
+                    {formatSize(file.size)}
                   </td>
                   <td className="px-2 py-1.5">
                     <span className="flex justify-end">{removeButton(file)}</span>
@@ -386,7 +386,7 @@ export function FileLine({
         </span>
       </span>
       <span className="shrink-0 text-caption text-muted-foreground tabular-nums">
-        {formatFileSize(file.size)}
+        {formatSize(file.size)}
       </span>
     </>
   )

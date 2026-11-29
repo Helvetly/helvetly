@@ -1,16 +1,13 @@
-import { defaultLocale, languageHref } from '@helvetly/i18n'
 import { publicHref } from '@helvetly/i18n/public-href'
 
 import { compareIn } from '@/lib/compare'
 import { perLanguage } from '@/lib/i18n'
-
-export const PLATFORM_URL = process.env.NEXT_PUBLIC_PLATFORM_URL ?? 'http://localhost:8000'
-export const SUPPORT_EMAIL = 'support@helvetly.com'
+import { signInUrl } from '@/lib/site-url'
 
 /** The site's links and their labels in one language, every page link in that language. */
 export const siteIn = perLanguage((translate, language) => {
   // Sign-in is passwordless and makes the account on first use, so starting and signing in share a page.
-  const SIGN_IN_URL = `${PLATFORM_URL}${language === defaultLocale ? '/login/' : languageHref('/login/', language)}`
+  const SIGN_IN_URL = signInUrl(language)
   const localize = (links: { href: string; label: string }[]) =>
     links.map(({ href, label }) => ({ href: publicHref(href, language), label }))
 

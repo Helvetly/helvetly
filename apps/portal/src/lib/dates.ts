@@ -43,7 +43,7 @@ export const greeting = (hour: number) =>
 
 /** "Shared today", "Shared yesterday", "Shared 3 days ago", then the date. */
 export function sharedText(sharedAt: string, today: string) {
-  const ago = daysBetween(sharedAt.slice(0, 10), today)
+  const ago = daysBetween(civilToday(new Date(sharedAt)), today)
   if (ago <= 0) return translate('sharedToday')
   if (ago === 1) return translate('sharedYesterday')
   return ago < 7

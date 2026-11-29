@@ -20,8 +20,14 @@ export const queryKeys = {
   members: ['members'],
 } as const
 
+export const authConfigQuery = {
+  queryKey: queryKeys.authConfig,
+  queryFn: () => api.authConfig(),
+  staleTime: Infinity,
+}
+
 export function useAuthConfig() {
-  return useQuery({ queryKey: queryKeys.authConfig, queryFn: api.authConfig, staleTime: Infinity })
+  return useQuery(authConfigQuery)
 }
 
 /** Every read of the session goes through here: it also keeps the CSRF token and the workspace's time zone. */

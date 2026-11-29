@@ -27,6 +27,7 @@ import {
   rowClass,
   SectionTitle,
 } from './portal-bits'
+import { usePortalParticipant } from './portal-shell'
 import { SignatureList } from './portal-signatures'
 
 /** Above this many documents a search box helps. */
@@ -34,8 +35,13 @@ const SEARCH_FROM = 7
 
 export function PortalDocuments() {
   const query = useQuery({ queryKey: portalKeys.documents, queryFn: listPortalDocuments })
-  const signatures = useQuery({ queryKey: portalKeys.signatures, queryFn: listPortalSignatures })
-  const signed = signatures.data ?? []
+  const canSign = usePortalParticipant()?.documents !== false
+  const signatures = useQuery({
+    queryKey: portalKeys.signatures,
+    queryFn: listPortalSignatures,
+    enabled: canSign,
+  })
+  const signed = (canSign && signatures.data) || []
   const [search, setSearch] = useState('')
   const today = civilToday()
 
@@ -55,7 +61,7 @@ export function PortalDocuments() {
           </EmptyState>
         </div>
       )
-    const needle = search.trim().toLowerCase()
+    const needle = query.data.length >= SEARCH_FROM ? search.trim().toLowerCase() : ''
     const shown = query.data.filter((doc) => documentTitle(doc).toLowerCase().includes(needle))
     return (
       <>
@@ -119,7 +125,7 @@ export function PortalDocuments() {
     return signed.length > 0 && <SignatureList signatures={signed} />
   }
   // Two titled sections once there is something to sign; the files' own empty state only when there is neither.
-  const titled = signed.length > 0 || Boolean(signatures.error)
+  const titled = canSign && (signed.length > 0 || Boolean(signatures.error))
   const files = body()
 
   return (
@@ -127,7 +133,7 @@ export function PortalDocuments() {
       <PageHeader title={translate('documents')}>
         {translate('filesSharedWithYouAndDocumentsSentForSignature')}
       </PageHeader>
-      {signatures.isPending ? (
+      {canSign && signatures.isPending ? (
         <Loader className={cn(cardClass, 'min-h-28')} />
       ) : titled ? (
         <>

@@ -1,7 +1,7 @@
 'use client'
 import { useQuery } from '@tanstack/react-query'
 
-import { api, type AuthConfig } from '@/lib/api'
+import type { AuthConfig } from '@/lib/api'
 import {
   billingKeys,
   fetchBilling,
@@ -12,7 +12,7 @@ import {
   type UsageItem,
 } from '@/lib/billing'
 import { heidiApi, usageKey, type HeidiUsage } from '@/lib/heidi'
-import { queryKeys } from '@/lib/queries'
+import { authConfigQuery } from '@/lib/queries'
 
 /** Heidi's chat, or the automation pool of AI import, filing and contracts. */
 export type AIPool = 'heidi' | 'automation'
@@ -61,9 +61,7 @@ export function aiState(
  */
 export function useAI(pool: AIPool = 'automation'): AIState {
   const config = useQuery({
-    queryKey: queryKeys.authConfig,
-    queryFn: api.authConfig,
-    staleTime: Infinity,
+    ...authConfigQuery,
     enabled: false,
   }).data
   const usage = useQuery({ queryKey: usageKey, queryFn: heidiApi.usage, enabled: false })

@@ -87,6 +87,10 @@ export function usePortalSession(): PortalSession {
   return session
 }
 
+export function usePortalParticipant() {
+  return useContext(SessionContext)?.participant
+}
+
 /** True in a member's read-only preview of the client's portal (false outside a signed-in page). */
 export function useIsPreview() {
   return Boolean(useContext(SessionContext)?.preview)
@@ -264,8 +268,8 @@ function AccountMenu({
  * pill in the platform sidebar's active colours (on phones only the icon carries it), never an underline.
  */
 function PortalNav({ pathname }: { pathname: string }) {
-  const visible = useSessionsVisible()
-  const participant = useContext(SessionContext)?.participant
+  const participant = usePortalParticipant()
+  const visible = useSessionsVisible(!participant)
   const nav = participant
     ? participantNav(participant.documents)
     : visible
@@ -379,6 +383,13 @@ export function PortalShell({ children, logoUrl }: { children: ReactNode; logoUr
   if (!session && sessionError) return <PortalLoadError retry={() => void refetch()} />
   if (switchingClient || isPending || scope.isPending || !session)
     return <Loader size="page" className="min-h-svh" />
+
+  if (
+    session.participant &&
+    pathname !== '/sessions' &&
+    !participantNav(session.participant.documents).some((item) => item.href === pathname)
+  )
+    return <PortalNotFound />
 
   const switchClient = async (id: string) => {
     if (id === loginKey({ id: session.client.id, participant_id: session.participant?.id })) return

@@ -4,6 +4,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
 
 import { FeatureLockNotice, useFeatureLock } from '@/components/billing/feature-lock'
+import { LoadError } from '@/components/load-error'
 import { HelpTip } from '@/components/settings/help-tip'
 import {
   engagementSettingsKey,
@@ -43,6 +44,8 @@ export function DigestPreference() {
   if (!canManage) return null
   const on = settings.data?.digest ?? false
   const title = translate('dailyEMailDigest')
+  if (settings.error)
+    return <LoadError what={title} error={settings.error} onRetry={() => void settings.refetch()} />
   return (
     <div className="grid gap-2 rounded-lg border px-3.5 py-3">
       <div className="flex items-center gap-3">
@@ -56,7 +59,7 @@ export function DigestPreference() {
           aria-label={title}
           checked={on}
           // Switching off always works; only turning on needs the plan.
-          disabled={!settings.data || (Boolean(lock) && !on)}
+          disabled={!settings.data || toggle.isPending || (Boolean(lock) && !on)}
           onCheckedChange={(digest) => toggle.mutate({ digest })}
         />
       </div>

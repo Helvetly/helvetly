@@ -25,11 +25,12 @@ import {
 } from 'lucide-react'
 import { useTheme } from 'next-themes'
 import { useRouter } from 'next/navigation'
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { toast } from 'sonner'
 
 import { useBillingStatus } from '@/components/billing/feature-lock'
 import { useHeidi } from '@/components/heidi/heidi-provider'
+import { LookupStatus } from '@/components/load-error'
 import { useOpenNotificationPrefs } from '@/components/notifications/prefs-drawer'
 import { useOpenHref } from '@/components/record-link'
 import { ShortcutKeys } from '@/components/shortcuts/shortcut-keys'
@@ -60,17 +61,10 @@ export function CommandPalette({
   const { theme, setTheme } = useTheme()
   const heidi = useHeidi()
   const [term, setTerm] = useState('')
-  const [debounced, setDebounced] = useState('')
-  useEffect(() => {
-    const timer = setTimeout(() => setDebounced(term), 250)
-    return () => clearTimeout(timer)
-  }, [term])
   // Clients by name or number, searched on the server once something was typed.
-  const search = useClientSearch(
-    debounced,
-    open && effectiveSearch(debounced) !== '' && can(scopes, 'read:clients'),
-  )
-  const clients = effectiveSearch(debounced) ? (search.data?.data ?? []) : []
+  const searchClients = open && effectiveSearch(term) !== '' && can(scopes, 'read:clients')
+  const search = useClientSearch(term, searchClients)
+  const clients = searchClients ? (search.data?.data ?? []) : []
 
   const run = (action: () => void) => () => {
     onOpenChange(false)
@@ -90,8 +84,11 @@ export function CommandPalette({
           value={term}
           onValueChange={setTerm}
         />
+        {searchClients && <LookupStatus query={search} what={translate('clients')} />}
         <CommandList>
-          <CommandEmpty>{translate('nothingFound')}</CommandEmpty>
+          {(!searchClients || search.isSuccess) && (
+            <CommandEmpty>{translate('nothingFound')}</CommandEmpty>
+          )}
           {clients.length > 0 && (
             <>
               <CommandGroup heading={translate('clients')}>

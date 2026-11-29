@@ -6,7 +6,7 @@
 import type { Tone } from '@helvetly/ui/components/badge'
 
 import { translate } from '@/lib/i18n'
-import { todayIn } from '@/lib/timezone'
+import { civilDate, todayIn } from '@/lib/timezone'
 
 export type QueryFieldType = 'text' | 'enum' | 'tag' | 'date' | 'number'
 /** What a field filters by, for its chip's tint: one colour per kind, the same on every list. */
@@ -170,7 +170,7 @@ export function resolveValue<P>(field: QueryField<P>, raw: string): string | nul
     case 'enum':
       return known ?? null
     case 'date':
-      return /^\d{4}-\d{2}-\d{2}$/.test(value) && !Number.isNaN(Date.parse(value)) ? value : null
+      return civilDate(value)
     case 'number':
       return isAmount(value) ? value : null
     default:

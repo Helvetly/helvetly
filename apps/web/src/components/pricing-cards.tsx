@@ -11,12 +11,12 @@ import Link from 'next/link'
 
 import { Cta } from '@/components/cta'
 import { useOfferStatus, usePricingCurrency } from '@/components/offer-provider'
+import { useWebTranslate } from '@/components/web-messages'
 import { useBillingInterval } from '@/lib/billing-interval'
 import { cn } from '@/lib/cn'
-import { translatorFor } from '@/lib/i18n'
 import { planCatalogue, projectPlans } from '@/lib/offer'
 import { type PlanId, plansIn, RECOMMENDED, TRIAL, YEARLY_DISCOUNT_PERCENT } from '@/lib/plans'
-import { siteIn, SUPPORT_EMAIL } from '@/lib/site'
+import { signInUrl, SUPPORT_EMAIL } from '@/lib/site-url'
 import { type Tone, TONES } from '@/lib/tones'
 
 // Each plan on its own muted pastel, Free plain; Pro, the recommended plan, lilac as Heidi's band.
@@ -56,10 +56,10 @@ export function PlanCta({
   const language = useLanguage()
   const translate = useTranslate()
   const unavailable = useOfferStatus().status === 'unavailable'
-  const name = plansIn(language).planById(plan).name
+  const name = plansIn(language, useWebTranslate(language)).planById(plan).name
   return (
     <Cta
-      href={siteIn(language).START_URL}
+      href={signInUrl(language)}
       disabled={unavailable && plan !== 'free'}
       variant={plan === RECOMMENDED ? 'primary' : 'outline'}
       arrow={short ? false : arrow}
@@ -91,10 +91,10 @@ function Unavailable() {
 
 export function PricingCards() {
   const language = useLanguage()
-  const translate = translatorFor(language)
+  const translate = useWebTranslate(language)
   const ui = useTranslate()
-  const { planById } = plansIn(language)
-  const catalogue = planCatalogue(language)
+  const { planById } = plansIn(language, translate)
+  const catalogue = planCatalogue(language, translate)
   // Free is the small row under the paid plans, not a fourth card.
   const cards = planCards(catalogue, language).filter((card) => card.plan !== 'free')
   const free = publishedPrices('free')

@@ -1,4 +1,5 @@
 'use client'
+import type { Locale } from '@helvetly/i18n'
 import { publicHref } from '@helvetly/i18n/public-href'
 import { HeidiOrb } from '@helvetly/ui/components/heidi-mark'
 import { useLanguage } from '@helvetly/ui/components/language-provider'
@@ -6,10 +7,11 @@ import { ArrowRight, BookOpen, Search, X } from 'lucide-react'
 import Link from 'next/link'
 import { useState } from 'react'
 
+import { useWebTranslate } from '@/components/web-messages'
 import { categoryLabel } from '@/lib/categories'
 import { cn } from '@/lib/cn'
 import { helpTopic, helpTopicsIn, POPULAR_HELP, topicSlug } from '@/lib/help-topics'
-import { type MessageKey, translatorFor } from '@/lib/i18n'
+import type { MessageKey, Translate } from '@/lib/i18n'
 import { TONES } from '@/lib/tones'
 
 export type HelpEntry = { slug: string; title: string; description: string; category: string }
@@ -25,16 +27,23 @@ export const HELP_QUICK = [
 ] as const satisfies readonly MessageKey[]
 
 /** The articles whose title, description or category contain every word of the query. */
-export function matchingHelp(entries: HelpEntry[], query: string) {
+export function matchingHelp(
+  entries: HelpEntry[],
+  query: string,
+  language: Locale,
+  translate?: Translate,
+) {
   const words = query.toLowerCase().split(/\s+/).filter(Boolean)
-  return entries.filter((e) =>
-    words.every((w) => `${e.title} ${e.description} ${e.category}`.toLowerCase().includes(w)),
-  )
+  return entries.filter((entry) => {
+    const topic = categoryLabel(entry.category, language, translate)
+    const text = `${entry.title} ${entry.description} ${topic}`.toLowerCase()
+    return words.every((word) => text.includes(word))
+  })
 }
 
 function TopicIcon({ category, size = 'md' }: { category: string; size?: 'sm' | 'md' }) {
   const language = useLanguage()
-  const topic = helpTopic(category, language)
+  const topic = helpTopic(category, language, useWebTranslate(language))
   const Icon = topic?.icon ?? BookOpen
   return (
     <span
@@ -76,11 +85,10 @@ function ArticleRow({ entry }: { entry: HelpEntry }) {
 /** The help center below its title: one search box, then topics and popular articles, or the matches. */
 export function HelpCenter({ entries }: { entries: HelpEntry[] }) {
   const language = useLanguage()
-  const translate = translatorFor(language)
+  const translate = useWebTranslate(language)
   const QUICK = HELP_QUICK.map((key) => translate(key))
   const [query, setQuery] = useState('')
-  const words = query.toLowerCase().split(/\s+/).filter(Boolean)
-  const matches = matchingHelp(entries, query)
+  const matches = query.trim() ? matchingHelp(entries, query, language, translate) : null
 
   const popular = POPULAR_HELP.flatMap((slug) => entries.filter((e) => e.slug === slug))
 
@@ -123,7 +131,7 @@ export function HelpCenter({ entries }: { entries: HelpEntry[] }) {
         </div>
       </div>
 
-      {words.length > 0 ? (
+      {matches ? (
         <section aria-live="polite" className="mx-auto mt-14 max-w-3xl">
           <h2 className="text-body-sm text-muted-foreground">
             {matches.length === 0
@@ -149,7 +157,7 @@ export function HelpCenter({ entries }: { entries: HelpEntry[] }) {
               {translate('topics')}
             </h2>
             <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
-              {helpTopicsIn(language).map((topic) => {
+              {helpTopicsIn(language, translate).map((topic) => {
                 const count = entries.filter((e) => e.category === topic.name).length
                 if (count === 0) return null
                 return (
@@ -164,7 +172,7 @@ export function HelpCenter({ entries }: { entries: HelpEntry[] }) {
                   >
                     <TopicIcon category={topic.name} />
                     <span className="mt-4 text-title-sm font-semibold underline-offset-4 group-hover:underline">
-                      {categoryLabel(topic.name, language)}
+                      {categoryLabel(topic.name, language, translate)}
                     </span>
                     <span className="mt-1 flex-1 text-body-sm text-muted-foreground">
                       {topic.blurb}
@@ -175,7 +183,7 @@ export function HelpCenter({ entries }: { entries: HelpEntry[] }) {
                         TONES[topic.tone].ink,
                       )}
                     >
-                      {count} {count === 1 ? 'article' : 'articles'}
+                      {translate('helpArticleCount', { count })}
                       <ArrowRight
                         aria-hidden
                         className="size-3.5 transition-transform group-hover:translate-x-0.5"

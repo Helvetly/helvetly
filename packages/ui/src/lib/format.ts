@@ -5,6 +5,11 @@ const chf = new Intl.NumberFormat(numberLocale, {
   maximumFractionDigits: 2,
 })
 const whole = new Intl.NumberFormat(numberLocale, { maximumFractionDigits: 0 })
+const tenths = new Intl.NumberFormat(numberLocale, {
+  minimumFractionDigits: 1,
+  maximumFractionDigits: 1,
+})
+const decimal = chf.formatToParts(1.1).find((part) => part.type === 'decimal')?.value ?? '.'
 const dayOptions = { day: 'numeric', month: 'short', year: 'numeric' } as const
 const days = new Map<string, Intl.DateTimeFormat>()
 /** The IANA zone timestamps show their day in; undefined is the browser's. */
@@ -37,8 +42,6 @@ export const formatWhole = (amount: number) => whole.format(amount)
 export const formatDate = (iso: string) =>
   (/^\d{4}-\d{2}-\d{2}$/.test(iso) ? civilDay : dayIn()).format(new Date(iso))
 export const formatPercent = (share: number) => `${Math.round(share * 100)}%`
-export const formatFileSize = (bytes: number) =>
-  bytes < 1024 * 1024 ? `${Math.round(bytes / 1024)} KB` : `${(bytes / 1024 / 1024).toFixed(1)} MB`
 export const capitalize = (word: string) => word.charAt(0).toUpperCase() + word.slice(1)
 
 const relative = new Intl.RelativeTimeFormat(languageTag, { numeric: 'auto' })
@@ -66,9 +69,6 @@ export function formatAmount(value: string) {
   const negative = value.trim().startsWith('-') && /[1-9]/.test(value)
   const [integer = '0', fraction = ''] = value.trim().replace(/^-/, '').split('.')
   const grouped = whole.format(BigInt(integer || '0')).replaceAll("'", '’')
-  const decimal =
-    new Intl.NumberFormat(numberLocale).formatToParts(1.1).find((part) => part.type === 'decimal')
-      ?.value ?? '.'
   return `${negative ? '−' : ''}${grouped}${decimal}${fraction.padEnd(2, '0').slice(0, Math.max(2, fraction.length))}`
 }
 
@@ -91,8 +91,8 @@ export function formatSize(bytes: number, fractionDigits?: number) {
   const display =
     fractionDigits === undefined
       ? value < 10
-        ? value.toFixed(1)
-        : Math.round(value)
+        ? tenths.format(value)
+        : whole.format(value)
       : value.toLocaleString(numberLocale, { maximumFractionDigits: fractionDigits })
   return `${display} ${units[unit]}`
 }

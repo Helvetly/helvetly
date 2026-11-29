@@ -70,13 +70,28 @@ const commands: PreviewCommands = {
 }
 
 /** What the tags panel sent: PATCH bodies and DELETE …/filing calls, by story. */
-const sent: { tags: unknown[]; undone: string[] } = { tags: [], undone: [] }
+const sent: { tags: unknown[]; undone: string[]; clientReads: number } = {
+  tags: [],
+  undone: [],
+  clientReads: 0,
+}
 
 /** The details show the tags and that AI sorted the file; tags are edited in place, Undo puts it back. */
 export const TagsAndSortedByAI: Story = {
   parameters: {
     msw: {
       handlers: [
+        http.get('/api/v1/clients', () => {
+          sent.clientReads++
+          if (sent.clientReads === 1)
+            return HttpResponse.json(
+              { error: { code: 'invalid_request', message: 'Client search unavailable.' } },
+              { status: 400 },
+            )
+          return HttpResponse.json({
+            data: [{ id: 'client_a', name: 'Client from retry', number: 7 }],
+          })
+        }),
         http.get('/api/v1/documents/doc_a', () => HttpResponse.json({ data: filed('doc_a') })),
         http.patch('/api/v1/documents/doc_a', async ({ request }) => {
           sent.tags.push(await request.json())
@@ -107,9 +122,17 @@ export const TagsAndSortedByAI: Story = {
   play: async () => {
     sent.tags = []
     sent.undone = []
+    sent.clientReads = 0
     const body = within(document.body)
     await body.findByText('Sorted by AI into Invoices')
     await expect(body.getByText('acme')).toBeVisible()
+    await userEvent.click(body.getByRole('button', { name: 'Client' }))
+    const problem = await body.findByText('Client search unavailable.')
+    const alert = problem.closest('[role="alert"]')
+    if (!(alert instanceof HTMLElement)) throw new Error('Client search error must be announced')
+    await userEvent.click(within(alert).getByRole('button', { name: 'Try again' }))
+    await body.findByRole('button', { name: /Client from retry/ })
+    await userEvent.keyboard('{Escape}')
 
     await userEvent.click(body.getByRole('button', { name: 'Edit' }))
     const input = body.getByRole('textbox', { name: 'Tags' })

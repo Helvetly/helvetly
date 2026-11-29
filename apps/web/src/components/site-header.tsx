@@ -9,14 +9,14 @@ import { useEffect, useState } from 'react'
 
 import { Cta } from '@/components/cta'
 import { SiteLink } from '@/components/site-link'
+import { useWebTranslate } from '@/components/web-messages'
 import { cn } from '@/lib/cn'
-import { translatorFor } from '@/lib/i18n'
-import { siteIn } from '@/lib/site'
+import { signInUrl } from '@/lib/site-url'
 
-export function SiteHeader() {
+export function SiteHeader({ nav }: { nav: { href: string; label: string }[] }) {
   const language = useLanguage()
-  const translate = translatorFor(language)
-  const { NAV, SIGN_IN_URL, START_URL } = siteIn(language)
+  const translate = useWebTranslate(language)
+  const signIn = signInUrl(language)
   const [scrolled, setScrolled] = useState(false)
   const [open, setOpen] = useState(false)
   const pathname = usePathname()
@@ -56,7 +56,7 @@ export function SiteHeader() {
           aria-label={translate('main')}
           className="hidden flex-1 items-center justify-center gap-0.5 xl:flex"
         >
-          {NAV.map((item) => (
+          {nav.map((item) => (
             <SiteLink
               key={item.href}
               href={item.href}
@@ -70,12 +70,12 @@ export function SiteHeader() {
 
         <div className="ml-auto hidden shrink-0 items-center gap-2 xl:flex">
           <SiteLink
-            href={SIGN_IN_URL}
+            href={signIn}
             className="hover:bg-lilac/60 rounded-full px-3.5 py-1.5 text-body font-medium text-foreground/75 transition-colors hover:text-foreground"
           >
             {translate('signIn')}
           </SiteLink>
-          <Cta href={START_URL} className="min-h-9 px-4 py-1.5 text-body-sm">
+          <Cta href={signIn} className="min-h-9 px-4 py-1.5 text-body-sm">
             {translate('startFreeTrial')}
           </Cta>
         </div>
@@ -93,7 +93,7 @@ export function SiteHeader() {
               {translate('helvetly')}
             </SheetTitle>
             <nav aria-label={translate('mobile')} className="flex flex-col gap-1 p-3 pt-6">
-              {NAV.map((item) => (
+              {nav.map((item) => (
                 <SiteLink
                   key={item.href}
                   href={item.href}
@@ -105,8 +105,8 @@ export function SiteHeader() {
               ))}
             </nav>
             <div className="border-site-line mt-auto flex flex-col gap-2 border-t p-4">
-              <Cta href={START_URL}>{translate('startFreeTrial')}</Cta>
-              <Cta href={SIGN_IN_URL} variant="outline">
+              <Cta href={signIn}>{translate('startFreeTrial')}</Cta>
+              <Cta href={signIn} variant="outline">
                 {translate('signIn')}
               </Cta>
             </div>

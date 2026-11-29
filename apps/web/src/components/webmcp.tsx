@@ -6,7 +6,7 @@ import { useEffect } from 'react'
 
 import { confirms, OFFER_URL, projectPlans, type PublicOfferValues } from '@/lib/offer'
 import { SELF_SERVICE_SEATS, TRIAL } from '@/lib/plans'
-import { siteIn } from '@/lib/site'
+import { signInUrl } from '@/lib/site-url'
 
 /** A WebMCP tool (https://github.com/webmachinelearning/webmcp): what an AI agent in the browser can call here. */
 export type WebMcpTool = {
@@ -49,7 +49,7 @@ const PATHS: Record<Exclude<PageName, 'sign_up'>, string> = {
 
 export function pageUrl(page: PageName, lang: Locale): string {
   if (page === 'sign_up') {
-    return siteIn(lang).SIGN_IN_URL
+    return signInUrl(lang)
   }
   return publicHref(PATHS[page], lang)
 }

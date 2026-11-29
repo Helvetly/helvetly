@@ -2,27 +2,12 @@
 
 import { cn } from '@helvetly/ui/lib/utils'
 import Image from 'next/image'
-import type * as PdfJsModule from 'pdfjs-dist'
 import { useEffect, useRef, useState } from 'react'
 
 import { contentUrl, type DocFile } from '@/lib/documents'
+import { pdfLoader } from '@/lib/pdf-loader'
 
 import { extensionOf, KIND_STYLE } from './kind'
-
-type PdfJs = typeof PdfJsModule
-let library: Promise<PdfJs> | null = null
-
-/** pdf.js on first use, with its worker as a bundled module (works in the static export). */
-function pdfjs() {
-  library ??= import('pdfjs-dist').then((lib) => {
-    lib.GlobalWorkerOptions.workerPort = new Worker(
-      new URL('pdfjs-dist/build/pdf.worker.min.mjs', import.meta.url),
-      { type: 'module' },
-    )
-    return lib
-  })
-  return library
-}
 
 // First pages already drawn this session, by file id and checksum (a replaced file draws again).
 type Page = { url: string; ratio: number }
@@ -50,9 +35,10 @@ function firstPage(file: DocFile) {
     image = slot(async () => {
       const res = await fetch(contentUrl(file.id), { credentials: 'same-origin' })
       if (!res.ok) return null
-      const task = (await pdfjs()).getDocument({ data: new Uint8Array(await res.arrayBuffer()) })
-      const doc = await task.promise
+      const open = await pdfLoader()
+      const task = open(new Uint8Array(await res.arrayBuffer()))
       try {
+        const doc = await task.promise
         const page = await doc.getPage(1)
         const viewport = page.getViewport({
           scale: THUMB_WIDTH / page.getViewport({ scale: 1 }).width,
@@ -68,7 +54,12 @@ function firstPage(file: DocFile) {
       } finally {
         void task.destroy().catch(() => undefined)
       }
-    }).catch(() => null)
+    })
+      .catch(() => null)
+      .then((page) => {
+        if (!page) drawn.delete(key)
+        return page
+      })
     drawn.set(key, image)
   }
   return image
@@ -107,8 +98,8 @@ export function Thumbnail({ file, className }: { file: DocFile; className?: stri
     let live = true
     void firstPage(file).then((url) => {
       if (!live) return
-      if (url) setPdf(url)
-      else setFailed(true)
+      setPdf(url)
+      setFailed(!url)
     })
     return () => {
       live = false

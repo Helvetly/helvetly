@@ -10,7 +10,7 @@ import { isoDay, sinceDate } from '@/lib/list-query'
 import type { Sort, SortValue } from '@/lib/list-sort'
 import { queryKeys } from '@/lib/queries'
 import { folderLabel } from '@/lib/system-folders'
-import { todayIn } from '@/lib/timezone'
+import { civilDate, todayIn } from '@/lib/timezone'
 import { MAX_FILE_BYTES } from '@/lib/upload-packs'
 
 import { documentTagLabel } from './document-tags'
@@ -418,10 +418,6 @@ export function parseView(query: URLSearchParams): ViewParams {
   const section = query.get('view')
   const sort = (query.get('sort') ?? '').replace(/^-/, '')
   const date = query.get('date')
-  const boundary = (key: string) => {
-    const value = query.get(key) ?? ''
-    return /^\d{4}-\d{2}-\d{2}$/.test(value) ? value : ''
-  }
   return {
     section:
       section === 'recent' ||
@@ -439,8 +435,8 @@ export function parseView(query: URLSearchParams): ViewParams {
     kinds: [...new Set(query.getAll('kind').filter(isKind))],
     mine: query.get('mine') === '1',
     date: isDatePreset(date) ? date : null,
-    from: date === 'custom' ? boundary('from') : '',
-    to: date === 'custom' ? boundary('to') : '',
+    from: date === 'custom' ? (civilDate(query.get('from')) ?? '') : '',
+    to: date === 'custom' ? (civilDate(query.get('to')) ?? '') : '',
     sort: isSort(sort) ? sort : DEFAULT_VIEW.sort,
     desc: isSort(sort) ? (query.get('sort') ?? '').startsWith('-') : DEFAULT_VIEW.desc,
     layout: query.get('layout') === 'list' ? 'list' : 'grid',

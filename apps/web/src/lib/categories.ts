@@ -1,6 +1,6 @@
 import type { Locale } from '@helvetly/i18n'
 
-import { perLanguage } from '@/lib/i18n'
+import { perLanguage, type Translate } from '@/lib/i18n'
 
 const categoriesIn = perLanguage((translate): Record<string, string> => ({
   'Account and security': translate('category1'),
@@ -19,5 +19,5 @@ const categoriesIn = perLanguage((translate): Record<string, string> => ({
   'VAT and books': translate('category13'),
 }))
 
-export const categoryLabel = (category: string, language: Locale) =>
-  categoriesIn(language)[category] ?? category
+export const categoryLabel = (category: string, language: Locale, translate?: Translate) =>
+  categoriesIn(language, translate)[category] ?? category
