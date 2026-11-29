@@ -15,7 +15,7 @@ type WorkspaceObjects interface {
 }
 
 type WorkspaceDomains interface {
-	PurgeHostnames(ctx context.Context, ids []string) error
+	PurgeHostnames(ctx context.Context, q store.Q, ids []string) error
 }
 
 // RunPurge deletes expired database records and retries storage cleanup until all versions are gone.
@@ -55,7 +55,7 @@ func (s *Service) PurgeTick(ctx context.Context, files WorkspaceObjects, domains
 			}
 			err = files.PurgeWorkspace(purgeCtx, job.ID, job.ObjectKeys)
 			if len(job.CloudflareIDs) > 0 {
-				err = errors.Join(err, domains.PurgeHostnames(purgeCtx, job.CloudflareIDs))
+				err = errors.Join(err, domains.PurgeHostnames(purgeCtx, q, job.CloudflareIDs))
 			}
 			if err != nil {
 				s.log.ErrorContext(ctx, "erase expired workspace objects, will retry", "workspace", job.ID, "error", err)

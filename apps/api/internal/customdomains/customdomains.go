@@ -755,7 +755,7 @@ func (s *Service) Tick(ctx context.Context) {
 var errReplacementDomainPending = errors.New("replacement custom hostname is pending")
 
 // PurgeHostnames removes the provider resources left by a physically deleted workspace.
-func (s *Service) PurgeHostnames(ctx context.Context, ids []string) error {
+func (s *Service) PurgeHostnames(ctx context.Context, q store.Q, ids []string) error {
 	if s.cf == nil {
 		return errors.New("Cloudflare custom domain credentials are unavailable")
 	}
@@ -768,7 +768,7 @@ func (s *Service) PurgeHostnames(ctx context.Context, ids []string) error {
 		if err != nil {
 			return err
 		}
-		bound, reserved, err := s.db.CloudflareHostnameUse(ctx, id, h.Name)
+		bound, reserved, err := q.CloudflareHostnameUse(ctx, id, h.Name)
 		switch {
 		case err != nil:
 			return err

@@ -32,7 +32,7 @@ func (p *purgeStorage) PurgeWorkspace(_ context.Context, id string, keys []strin
 
 type purgeDomains struct{ ids []string }
 
-func (p *purgeDomains) PurgeHostnames(_ context.Context, ids []string) error {
+func (p *purgeDomains) PurgeHostnames(_ context.Context, _ store.Q, ids []string) error {
 	p.ids = append(p.ids, ids...)
 	return nil
 }

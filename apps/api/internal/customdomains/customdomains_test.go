@@ -996,7 +996,7 @@ func TestPendingWorkspacePurgeDoesNotDeleteAReplacementDomain(t *testing.T) {
 		t.Fatal(err)
 	}
 	// The replacement reserved the hostname, but its Cloudflare ID has not been stored yet.
-	if err := e.svc.PurgeHostnames(ctx, []string{oldID}); !errors.Is(err, errReplacementDomainPending) {
+	if err := e.svc.PurgeHostnames(ctx, e.st.Q, []string{oldID}); !errors.Is(err, errReplacementDomainPending) {
 		t.Fatal(err)
 	}
 	if existing := e.cf.hostname(host); existing.ID != oldID {
@@ -1009,7 +1009,7 @@ func TestPendingWorkspacePurgeDoesNotDeleteAReplacementDomain(t *testing.T) {
 	if newID == "" || newID == oldID {
 		t.Fatalf("a verified replacement adopted provider ID %q that is queued for deletion", newID)
 	}
-	if err := e.svc.PurgeHostnames(ctx, []string{oldID}); err != nil {
+	if err := e.svc.PurgeHostnames(ctx, e.st.Q, []string{oldID}); err != nil {
 		t.Fatal(err)
 	}
 	if existing := e.cf.hostname(host); existing.ID != newID {
