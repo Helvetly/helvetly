@@ -1138,10 +1138,11 @@ export function DocumentsPage() {
           listing && (
             <>
               {ai.available && (
-                <AIBudgetTip usedUp={ai.usedUp}>
+                // A plan without AI filing offers the upgrade, never "budget used up".
+                <AIBudgetTip usedUp={!aiLock && ai.usedUp}>
                   <Button
                     variant="ai"
-                    disabled={ai.usedUp}
+                    disabled={!aiLock && ai.usedUp}
                     onClick={() => (aiLock ? offerUpgrade(aiLock) : setOrganizing(true))}
                   >
                     <HeidiSparkle />

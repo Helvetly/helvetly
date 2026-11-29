@@ -3,7 +3,6 @@
 import type { Action } from '@helvetly/ui/components/action-menu'
 import { Button } from '@helvetly/ui/components/button'
 import { Callout } from '@helvetly/ui/components/callout'
-import { PlanBadge } from '@helvetly/ui/components/plan-badge'
 import { cn } from '@helvetly/ui/lib/utils'
 import { Download, Lock } from 'lucide-react'
 import Link from 'next/link'
@@ -71,7 +70,7 @@ export function useEmployeesHidden() {
 /** `featureLock` for the signed-in workspace. */
 export const useFeatureLock = (feature: FeatureKey) => featureLock(useBilling().data, feature)
 
-/** The plan a menu item needs, as a small tag beside its label ("🔒 Pro"); the item itself opens the offer. */
+/** A quiet lock beside a menu item the plan lacks; the item itself opens the offer, which names the plan. */
 export function PlanTag({
   lock,
   className,
@@ -80,19 +79,14 @@ export function PlanTag({
   className?: string
 }) {
   return (
-    <PlanBadge
-      plan={lock.plan?.id}
-      locked
-      data-slot="plan-tag"
-      className={cn('ml-auto', className)}
-    >
-      {lock.plan?.name ?? translate('upgrade')}
-      <span className="sr-only">: {lock.hint}</span>
-    </PlanBadge>
+    <span data-slot="plan-tag" className={cn('ml-auto text-muted-foreground', className)}>
+      <Lock className="size-3.5" aria-hidden />
+      <span className="sr-only">{lock.hint}</span>
+    </span>
   )
 }
 
-/** Opens the upgrade drawer for a feature the plan lacks: what it gives, then the way to the plans. */
+/** Opens the upgrade modal for a feature the plan lacks: what it gives, then the way to the plans. */
 export const offerUpgrade = (lock: NonNullable<FeatureLock>) => openUpgrade(lock.feature)
 
 /** Why a page's new work is off, in the page's content: what stays available and the way to the plans. */
@@ -140,12 +134,12 @@ export function FeatureLockNotice({
   )
 }
 
-/** The action while allowed; the upgrade drawer while locked. */
+/** The action while allowed; the upgrade modal while locked. */
 export const unlessLocked = (lock: FeatureLock, action: () => void) =>
   lock ? () => offerUpgrade(lock) : action
 
 /**
- * A plan lock on a menu action: the plan's tag beside it and, while locked, the upgrade drawer instead of the action.
+ * A plan lock on a menu action: a lock beside it and, while locked, the upgrade modal instead of the action.
  * Spread it after the action's own `onSelect`.
  */
 export const lockedAction = (lock: FeatureLock): Pick<Action, 'onSelect' | 'extra'> =>

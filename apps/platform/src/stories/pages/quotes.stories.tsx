@@ -92,14 +92,15 @@ export const Empty: Story = {
 export const EmptyDark = dark(Empty)
 export const EmptyPhone = phone(Empty)
 
-/** Import quotes sits in the split button beside New quote, as on the client's invoices. */
+/** Import and Export CSV sit in the page's "…" menu, as on clients. */
 export const ImportFromMenu: Story = {
   parameters: quotes({}, noQuotes),
   play: async ({ canvasElement }) => {
     const body = page(canvasElement)
     await body.findAllByText('No quotes yet', {}, wait)
-    await userEvent.click(body.getByRole('button', { name: 'New quote options' }))
-    await userEvent.click(await body.findByRole('menuitem', { name: 'Import quotes' }))
+    await userEvent.click(body.getByRole('button', { name: 'More' }))
+    await expect(await body.findByRole('menuitem', { name: /Export CSV/ })).toBeInTheDocument()
+    await userEvent.click(await body.findByRole('menuitem', { name: 'Import' }))
     await waitFor(() => expect(new URL(window.location.href).searchParams.get('import')).toBe('1'))
   },
 }

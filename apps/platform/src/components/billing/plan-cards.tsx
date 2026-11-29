@@ -16,6 +16,7 @@ import {
   type PlanPrices,
 } from '@helvetly/ui/components/plan-card'
 import { PlanComparison } from '@helvetly/ui/components/plan-comparison'
+import { Sheet, SheetContent, SheetTitle } from '@helvetly/ui/components/sheet'
 import { formatDate } from '@helvetly/ui/lib/format'
 import {
   freePlanFacts,
@@ -27,7 +28,7 @@ import {
 } from '@helvetly/ui/lib/plan-features'
 import { yearlyFreeMonths } from '@helvetly/ui/lib/price'
 import { useQueryClient } from '@tanstack/react-query'
-import { CalendarClock, Check, ChevronDown, Lock, Sparkles } from 'lucide-react'
+import { CalendarClock, Check, Lock, Sparkles } from 'lucide-react'
 import { useSearchParams } from 'next/navigation'
 import { useState } from 'react'
 import { toast } from 'sonner'
@@ -347,32 +348,37 @@ export function PlanCards({
         <Button
           variant="outline"
           size="sm"
-          aria-expanded={comparing}
-          aria-controls="plan-comparison"
-          onClick={() => setComparing((open) => !open)}
+          aria-haspopup="dialog"
+          onClick={() => setComparing(true)}
         >
           {ui('planCompareTitle')}
-          <ChevronDown
-            data-icon="inline-end"
-            aria-hidden
-            className={comparing ? 'rotate-180 transition-transform' : 'transition-transform'}
-          />
         </Button>
       </div>
 
-      {comparing && (
-        <div id="plan-comparison">
-          <PlanComparison
-            groups={groups}
-            featured={recommended}
-            plans={offer.plans.map((plan) => ({
-              id: plan.id,
-              name: plan.name,
-              head: <HeadPrice id={plan.id} billing={billing} offer={offer} interval={interval} />,
-            }))}
-          />
-        </div>
-      )}
+      <Sheet open={comparing} onOpenChange={setComparing}>
+        <SheetContent
+          side="bottom"
+          aria-describedby={undefined}
+          className="h-dvh gap-0 overflow-y-auto p-0"
+        >
+          <header className="sticky top-0 z-10 border-b bg-popover px-5 py-4 md:px-6">
+            <SheetTitle>{ui('planCompareTitle')}</SheetTitle>
+          </header>
+          <div className="mx-auto w-full max-w-6xl px-4 py-6 md:px-6">
+            <PlanComparison
+              groups={groups}
+              featured={recommended}
+              plans={offer.plans.map((plan) => ({
+                id: plan.id,
+                name: plan.name,
+                head: (
+                  <HeadPrice id={plan.id} billing={billing} offer={offer} interval={interval} />
+                ),
+              }))}
+            />
+          </div>
+        </SheetContent>
+      </Sheet>
 
       {confirm && (
         <ConfirmDialog

@@ -1,4 +1,5 @@
 'use client'
+import { localizedHref } from '@helvetly/i18n'
 import { Button } from '@helvetly/ui/components/button'
 import { Checkbox } from '@helvetly/ui/components/checkbox'
 import { ConfirmDialog } from '@helvetly/ui/components/confirm-dialog'
@@ -26,6 +27,7 @@ import { memo, useEffect, useMemo, useState, type ComponentProps, type ReactNode
 import { toast } from 'sonner'
 
 import { ApprovalInbox } from '@/components/approvals/approval-inbox'
+import { useExportAction } from '@/components/billing/feature-lock'
 import { activeFilters, ListFilters } from '@/components/data/list-filters'
 import { ListSearch, ListToolbar } from '@/components/data/list-toolbar'
 import {
@@ -61,6 +63,7 @@ import {
   quoteQuery,
   quotesApi,
   type QuoteFilters,
+  exportUrl,
   useQuotes,
   type Quote,
   type QuoteCommand,
@@ -299,7 +302,14 @@ export function QuotesPage() {
   const canImport = canWrite
   const dropping = useImportDrop('quotes', canImport && !creating && !openId)
   const importAction = useImportAction(translate('import'), importDrawer.open)
-  const items = [canWrite && importAction]
+  const filtered =
+    Boolean(term || clientName) ||
+    activeFilters(QUERY_FIELDS, { status, clientName, ...filters }) > 0
+  const exportAction = useExportAction(
+    `${translate('exportCSV')}${filtered ? ' (filtered)' : ''}`,
+    localizedHref(exportUrl({ search: term, status, clientName, ...filters, sort })),
+  )
+  const items = [canWrite && importAction, exportAction]
 
   const navigate = (change: Record<string, string | null>) => {
     const next = new URLSearchParams(query)
@@ -415,9 +425,7 @@ export function QuotesPage() {
         onSelect={(index) => navigate({ status: VIEWS[index]?.status ?? null })}
         primary={translate('newQuote2')}
         onPrimary={newQuote}
-        primaryMenu={[
-          canWrite && importAction && { ...importAction, label: translate('importQuotes') },
-        ]}
+        menu={items}
       />
       {importDrawer.isOpen && <ImportDrawer kind="quotes" onClose={importDrawer.close} />}
       {dropping && <DropOverlay title={translate('dropToReadTheseFilesIntoQuotes')} />}

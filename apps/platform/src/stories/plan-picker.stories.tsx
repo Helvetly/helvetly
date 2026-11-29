@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/nextjs-vite'
-import { expect, userEvent, within } from 'storybook/test'
+import { expect, userEvent, waitFor, within } from 'storybook/test'
 
 import { billingFixture, publicOfferFixture } from '@/components/billing/billing-fixture'
 import { PlanCards } from '@/components/billing/plan-cards'
@@ -60,7 +60,7 @@ export const IntervalByKeyboard: Story = {
   },
 }
 
-/** A paid workspace sees no Free strip; its own interval is chosen. Every feature opens in place under the cards. */
+/** A paid workspace sees no Free strip; its own interval is chosen. Every feature opens in a full-screen layer. */
 export const CompareInPlace: Story = {
   args: { billing: billingFixture({ plan: 'basic', status: 'active', interval: 'month' }) },
   play: async ({ canvasElement }) => {
@@ -72,9 +72,11 @@ export const CompareInPlace: Story = {
     ).toBeVisible()
     const compare = canvas.getByRole('button', { name: 'Compare every feature' })
     await userEvent.click(compare)
-    await expect(compare).toHaveAttribute('aria-expanded', 'true')
-    await expect(canvasElement.querySelector('[data-slot=plan-comparison]')).toBeInTheDocument()
-    await userEvent.click(compare)
-    await expect(canvasElement.querySelector('[data-slot=plan-comparison]')).toBeNull()
+    const layer = await within(document.body).findByRole('dialog', {
+      name: 'Compare every feature',
+    })
+    await expect(layer.querySelector('[data-slot=plan-comparison]')).toBeInTheDocument()
+    await userEvent.click(within(layer).getByRole('button', { name: 'Close' }))
+    await waitFor(() => expect(document.querySelector('[data-slot=plan-comparison]')).toBeNull())
   },
 }

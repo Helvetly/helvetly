@@ -1,8 +1,13 @@
 'use client'
 
 import { Button } from '@helvetly/ui/components/button'
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogTitle,
+} from '@helvetly/ui/components/dialog'
 import { PlanBadge } from '@helvetly/ui/components/plan-badge'
-import { Sheet, SheetContent, SheetDescription, SheetTitle } from '@helvetly/ui/components/sheet'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@helvetly/ui/components/tooltip'
 import { cn } from '@helvetly/ui/lib/utils'
 import { Sparkles } from 'lucide-react'
@@ -153,30 +158,28 @@ export function UpgradePage({ feature, className }: { feature: FeatureKey; class
   )
 }
 
-/** The upgrade card in a drawer over the current screen, opened by `openUpgrade` from any gated action. */
+/** The upgrade card in a modal over the current screen, opened by `openUpgrade` from any gated action. */
 export function UpgradeDrawer() {
   const feature = useOpenUpgrade()
   if (!feature) return null
   const { title, pitch } = UPGRADES[feature]
   return (
-    <Sheet open onOpenChange={(open) => !open && closeUpgrade()}>
-      <SheetContent
+    <Dialog open onOpenChange={(open) => !open && closeUpgrade()}>
+      <DialogContent
         data-slot="upgrade-drawer"
-        className="w-full gap-0 overflow-y-auto p-0 sm:max-w-lg"
+        className="max-h-[calc(100dvh-2rem)] w-[min(32rem,calc(100vw-2rem))] max-w-none! overflow-y-auto rounded-2xl p-6"
       >
-        <SheetTitle className="sr-only">{title}</SheetTitle>
-        <SheetDescription className="sr-only">{pitch}</SheetDescription>
-        <div className="p-4 pt-12 sm:p-6 sm:pt-12">
-          <UpgradeCard feature={feature} className="max-w-none" />
-        </div>
-      </SheetContent>
-    </Sheet>
+        <DialogTitle className="sr-only">{title}</DialogTitle>
+        <DialogDescription className="sr-only">{pitch}</DialogDescription>
+        <UpgradeCard feature={feature} className="max-w-none border-0 bg-transparent p-0 sm:p-0" />
+      </DialogContent>
+    </Dialog>
   )
 }
 
 /**
  * The plan beside an option inside a form that the plan lacks ("🔒 Pro"): it says why the option is off and, as a
- * button, opens the upgrade drawer.
+ * button, opens the upgrade modal.
  */
 export function PlanChip({
   feature,

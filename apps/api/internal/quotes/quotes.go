@@ -88,6 +88,7 @@ func (s *Service) Register(mux *http.ServeMux) {
 		}))
 	}
 	handle("GET /api/v1/quotes", s.list)
+	handle("GET /api/v1/quotes/export", s.export)
 	handle("POST /api/v1/quotes", s.create)
 	handle("GET /api/v1/quotes/{id}", s.get)
 	handle("PATCH /api/v1/quotes/{id}", s.update)

@@ -447,21 +447,20 @@ test('one footnote says whose allowances they are, and a percent has no space', 
   expect(document.body.textContent).not.toMatch(/\d %/)
 })
 
-test('every feature side by side opens in place under the cards', async () => {
+test('every feature side by side opens in a full-screen layer over the page', async () => {
   renderCards(billing())
   const compare = screen.getByRole('button', { name: 'Compare every feature' })
-  expect(compare).toHaveAttribute('aria-expanded', 'false')
   expect(screen.queryByRole('table')).toBeNull()
   await userEvent.click(compare)
-  expect(compare).toHaveAttribute('aria-expanded', 'true')
-  const table = screen.getByRole('table', { hidden: true })
+  const layer = screen.getByRole('dialog', { name: 'Compare every feature' })
+  const table = within(layer).getByRole('table')
   for (const name of ['Free', 'Basic', 'Pro', 'Business'])
     expect(
-      within(table).getByRole('columnheader', { name: new RegExp(`^${name}`), hidden: true }),
+      within(table).getByRole('columnheader', { name: new RegExp(`^${name}`) }),
     ).toBeInTheDocument()
   expect(table).toHaveTextContent('CHF 0')
-  await userEvent.click(compare)
-  expect(screen.queryByRole('table', { hidden: true })).toBeNull()
+  await userEvent.click(within(layer).getByRole('button', { name: 'Close' }))
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
 })
 
 const scheduledDowngrade = (over: Partial<Billing> = {}) =>
