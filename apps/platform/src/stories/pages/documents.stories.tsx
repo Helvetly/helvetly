@@ -511,9 +511,10 @@ export const CheckboxShiftRange: Story = {
       )
     const checked = () =>
       boxes().flatMap((box, index) => (box.getAttribute('aria-checked') === 'true' ? [index] : []))
-    const folders = doc.querySelectorAll('[data-key^="folder:"]').length
-    const end = folders + 1 // a folder to the second file
-    await expect(boxes().length).toBeGreaterThan(end + 1)
+    const folders = () => doc.querySelectorAll('[data-key^="folder:"]').length
+    // The folders can show before the files: wait until both are listed.
+    await waitFor(() => expect(boxes().length).toBeGreaterThan(folders() + 2))
+    const end = folders() + 1 // a folder to the second file
     const click = (index: number, modifiers: { shiftKey?: boolean; metaKey?: boolean } = {}) => {
       const box = boxes()[index]
       if (!box) throw new Error(`no checkbox ${index}`)
