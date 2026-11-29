@@ -73,6 +73,7 @@ import { parseSort, sortParam, type Sort } from '@/lib/list-sort'
 import { useCan } from '@/lib/permissions'
 import { queryKeys, usePrefetch, useSession } from '@/lib/queries'
 import { setUrlQuery } from '@/lib/url-query'
+import { useListPageBounds } from '@/lib/use-list-page-bounds'
 
 import {
   AttentionBadges,
@@ -535,6 +536,7 @@ export function EngagementsPage() {
     setPage(next)
     setSelected(new Set())
   }
+  useListPageBounds(page, list, turnPage)
   const sortBy = (field: (typeof SORTS)[number], desc: boolean) => {
     const next = new URLSearchParams(url)
     const value = sortParam({ field, desc }, DEFAULT_SORT)

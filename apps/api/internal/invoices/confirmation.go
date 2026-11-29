@@ -62,7 +62,7 @@ func (s *Service) RunPaymentConfirmations(ctx context.Context) {
 	}
 }
 
-// SendPaymentConfirmations sends what is queued, batch by batch. A send failing never touches the payment: it is
+// SendPaymentConfirmations sends the queued confirmations. A send failing never touches the payment: it is
 // tried again later (a refusal) or left unconfirmed (an unknown outcome), never sent twice.
 func (s *Service) SendPaymentConfirmations(ctx context.Context) error {
 	if s.mail == nil {
@@ -70,28 +70,29 @@ func (s *Service) SendPaymentConfirmations(ctx context.Context) error {
 	}
 	for {
 		now := s.now()
-		batch, err := s.db.ClaimPaymentConfirmations(ctx, 20, now)
-		if err != nil || len(batch) == 0 {
+		c, err := s.db.ClaimPaymentConfirmation(ctx, now)
+		if errors.Is(err, store.ErrNotFound) {
+			return nil
+		}
+		if err != nil {
 			return err
 		}
-		for _, c := range batch {
-			state, err := s.sendConfirmation(ctx, c)
-			done := context.WithoutCancel(ctx)
-			var retry *time.Time
-			switch {
-			case errors.Is(err, mail.ErrUncertain):
-				s.log.WarnContext(ctx, "payment confirmation may have been sent", "payment", c.PaymentID, "error", err)
-				continue // stays uncertain
-			case err != nil:
-				s.log.WarnContext(ctx, "payment confirmation not sent", "payment", c.PaymentID, "attempt", c.Attempts, "error", err)
-				state, retry = "pending", new(now.Add(time.Duration(c.Attempts*c.Attempts)*time.Minute)) // 1, 4, 9, 16 min
-				if c.Attempts >= confirmationAttempts {
-					state, retry = "failed", nil
-				}
+		state, err := s.sendConfirmation(ctx, c)
+		done := context.WithoutCancel(ctx)
+		var retry *time.Time
+		switch {
+		case errors.Is(err, mail.ErrUncertain):
+			s.log.WarnContext(ctx, "payment confirmation may have been sent", "payment", c.PaymentID, "error", err)
+			continue // stays uncertain
+		case err != nil:
+			s.log.WarnContext(ctx, "payment confirmation not sent", "payment", c.PaymentID, "attempt", c.Attempts, "error", err)
+			state, retry = "pending", new(now.Add(time.Duration(c.Attempts*c.Attempts)*time.Minute)) // 1, 4, 9, 16 min
+			if c.Attempts >= confirmationAttempts {
+				state, retry = "failed", nil
 			}
-			if err := s.db.FinishPaymentConfirmation(done, c.PaymentID, state, retry); err != nil {
-				return err
-			}
+		}
+		if err := s.db.FinishPaymentConfirmation(done, c.PaymentID, state, retry); err != nil {
+			return err
 		}
 	}
 }
@@ -103,7 +104,10 @@ func (s *Service) sendConfirmation(ctx context.Context, c store.PaymentConfirmat
 	if err != nil {
 		return "", err
 	}
-	_, _, to := s.recipients(ctx, c.WorkspaceID, inv, nil)
+	_, to, err := s.recipients(ctx, c.WorkspaceID, inv, nil)
+	if err != nil {
+		return "", err
+	}
 	if len(to) == 0 {
 		return "skipped", nil
 	}

@@ -187,6 +187,7 @@ jobs:
       GOFLAGS: -count=1
     defaults:
       run:
+        shell: bash
         working-directory: apps/api
     steps:
       - *checkout

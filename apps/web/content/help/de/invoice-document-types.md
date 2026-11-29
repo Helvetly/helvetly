@@ -4,7 +4,7 @@ description: Erstellen Sie Teil-, Vorauszahlungs-, Proforma- und Gutschriftsrech
 category: Invoices and getting paid
 categoryLabel: Rechnungen und Bezahlung
 order: 4
-updated: 2026-11-15
+updated: 2026-11-28
 ---
 
 Neben regulären Rechnungen verarbeitet Helvetly alle gängigen Rechnungsdokumenttypen.
@@ -20,4 +20,4 @@ Gutschriften, Lastschriften und korrigierte Rechnungen benötigen **Pro** oder *
 ## Gut zu wissen
 
 - Eine korrigierte Rechnung ersetzt das Original, sobald Sie sie ausgestellt haben, und alle Zahlungen werden übernommen.
-- Eine selbst in Rechnung gestellte Rechnung wird von Ihnen ausgezahlt. Sie können Selbstfakturierungsvereinbarungen auf der Registerkarte **Übersicht** des Kunden unter **Selbstfakturierungsvereinbarungen** erfassen.
+- Eine selbst in Rechnung gestellte Rechnung wird von Ihnen ausgezahlt. Sie können Selbstfakturierungsvereinbarungen auf der Registerkarte **Übersicht** des Kunden unter **Selbstfakturierungsvereinbarungen** erfassen. Eine Person mit Inhaber- oder Administratorrechten erfasst die Gültigkeitsdauer. Hat der Lieferant zugestimmt, geben Sie Datum und Ortszeit der tatsächlichen Zustimmung sowie den Namen seiner Vertretung an. Sie können die Vereinbarung auch ohne Bestätigung speichern. Fehlt der Annahmezeitpunkt in einem gespeicherten Eintrag, erfassen Sie die dokumentierte Zustimmung in einem neuen Eintrag. Die Vereinbarung muss am Rechnungsdatum gelten.

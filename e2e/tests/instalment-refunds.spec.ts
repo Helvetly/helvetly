@@ -2,7 +2,7 @@ import { join } from 'node:path'
 
 import type { Page } from '@playwright/test'
 
-import { expect, object, test, text, today, type FinancialAPI } from './fixtures'
+import { expect, object, recordPayment, test, text, today, type FinancialAPI } from './fixtures'
 
 // A course of 5 lessons at CHF 200, paid in full; the client took 2 and quit, so 3 (CHF 600) go back.
 
@@ -25,15 +25,6 @@ async function lessonsDraft(api: FinancialAPI, extra: Record<string, unknown> = 
   })
   expect(draft.payable_total).toBe('1000.00')
   return text(draft.id)
-}
-
-async function recordPayment(page: Page, amount: string) {
-  await page.getByRole('tab', { name: /Payments/ }).click()
-  await page.getByRole('button', { name: 'Record payment' }).click()
-  const dialog = page.getByRole('dialog', { name: 'Record a payment' })
-  await dialog.getByLabel('Amount').fill(amount)
-  await dialog.getByRole('button', { name: 'Record payment' }).click()
-  await expect(dialog).toBeHidden()
 }
 
 async function creditNoteFromMenu(page: Page) {
@@ -231,7 +222,7 @@ test('instalment plan: partials 3 to 5 credited in full are refunded, 1 and 2 st
   expect(
     await card
       .getByRole('link')
-      .evaluateAll((links) => links.map((link) => link.getAttribute('href'))),
+      .evaluateAll((links) => links.map((link) => link.getAttribute('href')?.replace('/?', '?'))),
   ).toEqual(partials.map((partial) => `/invoices?id=${partial.id}`))
   // A partial's link shows it in the same drawer, not one stacked on top; Back returns to the source.
   const source = page.url()
@@ -239,7 +230,10 @@ test('instalment plan: partials 3 to 5 credited in full are refunded, 1 and 2 st
   await expect(page).toHaveURL(new RegExp(`[?&]id=${partials[0]?.id}`))
   await expect(page.getByRole('dialog')).toHaveCount(1)
   await expect(
-    page.getByRole('dialog').getByText(partials[0]?.number ?? '', { exact: true }),
+    page
+      .getByRole('dialog')
+      .locator('header')
+      .getByText(partials[0]?.number ?? '', { exact: true }),
   ).toBeVisible()
   await page.goBack()
   await expect(page).toHaveURL(source)

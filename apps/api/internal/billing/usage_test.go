@@ -349,6 +349,34 @@ func TestBasicIssuesFifteenAMonthAndKeepsTheRefusedDraft(t *testing.T) {
 	}
 }
 
+func TestMonthlyAdmissionUsesTheOperationsMonth(t *testing.T) {
+	e := usageEnv(t)
+	ws := e.workspace().workspace
+	e.subscribe(ws, "price_bm")
+	after := store.UsagePeriodStart(time.Now())
+	before := after.Add(-time.Nanosecond)
+	charge := func(id string, n int64, at time.Time) error {
+		_, err := e.st.ConsumeUsage(t.Context(), ws, store.UsageOp{Resource: string(Quotes), ID: id, Amount: n}, at)
+		return err
+	}
+
+	e.svc.now = func() time.Time { return before }
+	if err := charge("last-five", 5, before); err != nil {
+		t.Fatal(err)
+	}
+	e.svc.now = func() time.Time { return after }
+	// A write that started before midnight acquired its admission lock afterwards.
+	if err := charge("sixth", 1, before); !denied(err) {
+		t.Fatalf("full previous month: %v", err)
+	}
+	if err := charge("first", 1, after); err != nil {
+		t.Fatal(err)
+	}
+	if previous, current := e.usedIn(ws, Quotes, before), e.usedIn(ws, Quotes, after); previous != 5 || current != 1 {
+		t.Fatalf("usage across midnight: %d and %d", previous, current)
+	}
+}
+
 // TestNothingRestartsTheMonth: a time zone, plan or seat change keeps what the month has used.
 func TestNothingRestartsTheMonth(t *testing.T) {
 	e := usageEnv(t)

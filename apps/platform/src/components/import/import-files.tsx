@@ -45,17 +45,26 @@ const IMPORT_TYPE_CHIPS = ['PDF', 'PNG', 'JPEG', 'WEBP', 'XLSX', 'DOCX', 'CSV', 
 const sameFile = (a: File, b: File) =>
   a.name === b.name && a.size === b.size && a.lastModified === b.lastModified
 
-/** Adds `picked` to `chosen`: no repeats, at most 10, none over 25 MB, 95 MB in all; says what it left out. */
+/** Keeps the files that fit the import limits and explains which ones were left out. */
 export function addFiles(chosen: File[], picked: File[]): { files: File[]; note: string | null } {
   const files = [...chosen]
   const notes: string[] = []
   for (const file of picked) {
     if (files.some((entry) => sameFile(entry, file))) continue
     const total = files.reduce((sum, entry) => sum + entry.size, file.size)
-    if (file.size > MAX_IMPORT_FILE_BYTES) notes.push(`${file.name} is over 25 MB.`)
-    else if (total > MAX_REQUEST_BYTES) notes.push(`${file.name} would take the upload over 95 MB.`)
+    if (file.size > MAX_IMPORT_FILE_BYTES)
+      notes.push(
+        translate('isLargerThanMB', { name: file.name, value2: MAX_IMPORT_FILE_BYTES / 1024 ** 2 }),
+      )
+    else if (total > MAX_REQUEST_BYTES)
+      notes.push(
+        translate('importFileExceedsBatchSize', {
+          name: file.name,
+          max: MAX_REQUEST_BYTES / 1024 ** 2,
+        }),
+      )
     else if (files.length >= MAX_IMPORT_FILES) {
-      notes.push(`Up to ${MAX_IMPORT_FILES} files at a time.`)
+      notes.push(translate('upToFilesAtOnce', { MAX_FILES: MAX_IMPORT_FILES }))
       break
     } else files.push(file)
   }

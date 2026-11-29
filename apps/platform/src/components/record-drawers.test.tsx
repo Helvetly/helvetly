@@ -290,6 +290,27 @@ describe('RecordDrawers', () => {
     expect(shown()).toEqual(['Signature sig_1'])
   })
 
+  it('restores modal drawers one above another with only the top one accessible', async () => {
+    pathname.current = '/scheduling'
+    window.history.replaceState(null, '', '/scheduling?drawer=session:occ_1&drawer=session:occ_2')
+    render(
+      <RecordDrawers>
+        <Sheet open>
+          <SheetContent>
+            <SheetTitle>Original session</SheetTitle>
+            <SheetDescription>Session</SheetDescription>
+          </SheetContent>
+        </Sheet>
+      </RecordDrawers>,
+    )
+    expect(await screen.findByRole('dialog', { name: 'Session occ_2' })).toBeVisible()
+    expect(screen.getAllByRole('dialog')).toHaveLength(1)
+    await userEvent.keyboard('{Escape}')
+    expect(await screen.findByRole('dialog', { name: 'Session occ_1' })).toBeVisible()
+    await userEvent.keyboard('{Escape}')
+    expect(await screen.findByRole('dialog', { name: 'Original session' })).toBeVisible()
+  })
+
   it('slides a drawer in on top and Escape closes only the top one', async () => {
     pathname.current = '/'
     render(

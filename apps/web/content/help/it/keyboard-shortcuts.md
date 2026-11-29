@@ -4,14 +4,14 @@ description: Lavora più velocemente con le scorciatoie per Quick Actions, Heidi
 category: Getting started
 categoryLabel: Primi passi
 order: 2
-updated: 2026-11-11
+updated: 2026-11-28
 ---
 
 Con pochi tasti puoi raggiungere quasi ogni funzione di Helvetly senza usare il mouse.
 
 1. Premi ? per vedere l’elenco delle scorciatoie oppure fai clic sul tuo nome in basso a sinistra e scegli **Scorciatoie da tastiera**.
-2. ⌘K o / apre Quick Actions, ⌘J apre o chiude Heidi e ⌘B mostra o nasconde la barra laterale. Su Windows e Linux, usa Ctrl al posto di ⌘.
-3. H apre Help & feedback e G seguito da N apre Notifications. D cambia il tema: chiaro, scuro, sistema. N crea un nuovo record, come il pulsante **New** della pagina.
+2. `⌘K` o `/` apre **Azioni rapide**. `⌘,` apre **Impostazioni** e `⌘B` mostra o nasconde la barra laterale. Se Heidi è disponibile, `⌘J` apre o chiude il suo pannello. Su Windows e Linux usa Ctrl al posto di ⌘.
+3. `H` apre **Aiuto e feedback**. Premi `G` e poi `N` per aprire **Notifiche**. `D` alterna i temi chiaro, scuro e di sistema. Nelle pagine in cui puoi creare un record, `N` apre il modulo per inserirlo.
 
 ## Da sapere
 

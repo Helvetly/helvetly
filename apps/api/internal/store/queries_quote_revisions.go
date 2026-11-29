@@ -80,6 +80,19 @@ func (q Q) QuoteRevision(ctx context.Context, workspaceID, quoteID string, revis
 	return r, err
 }
 
+// QuotePDFStored checks an upload after the sending transaction reported an error. Wait for that
+// transaction to finish in case only its commit acknowledgement was lost. Each attempt reserves a unique key.
+func (s *Store) QuotePDFStored(ctx context.Context, workspaceID, quoteID, key string) (bool, error) {
+	var stored bool
+	err := s.Tx(ctx, func(q Q) error {
+		if _, err := q.db.Exec(ctx, `SELECT id FROM quotes WHERE workspace_id=$1 AND id=$2 FOR UPDATE`, workspaceID, quoteID); err != nil {
+			return err
+		}
+		return q.db.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM stored_objects WHERE workspace_id=$1 AND object_key=$2)`, workspaceID, key).Scan(&stored)
+	})
+	return stored, err
+}
+
 // BackfillEarlierQuoteRevisions adds the revisions sent before quote_revisions existed, below each quote's current
 // one: the PDF of the send where its object is still stored (sent_at its reservation), no snapshot. Idempotent.
 func (q Q) BackfillEarlierQuoteRevisions(ctx context.Context, now time.Time) (int64, error) {

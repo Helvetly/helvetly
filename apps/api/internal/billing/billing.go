@@ -187,6 +187,12 @@ func (s *Service) overview(w http.ResponseWriter, r *http.Request, sess store.Se
 	if err != nil {
 		return err
 	}
+	if key := string(AITokens); bought > 0 && plan != "" && !rights.Trial {
+		if item := rights.Items[key]; item.State == StateLimited && item.Source != SourcePaymentOverdue {
+			item.Value += bought
+			rights.Items[key] = item
+		}
+	}
 	usage := make([]usageItem, 0, len(limitOrder))
 	for _, l := range limitOrder {
 		max := Unlimited // unresolved rights cap nothing here; the writes refuse
@@ -194,9 +200,6 @@ func (s *Service) overview(w http.ResponseWriter, r *http.Request, sess store.Se
 			if max, err = rights.capFor(l); err != nil {
 				return err
 			}
-		}
-		if l == AITokens && max != Unlimited && paid(plan) && !rights.Trial && rights.Items[string(AITokens)].Source != SourcePaymentOverdue {
-			max += bought // the packs bought this month count on top of the plan's allowance
 		}
 		usage = append(usage, usageItem{l, used(u, l), maxOf(max)})
 	}

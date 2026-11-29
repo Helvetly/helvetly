@@ -71,8 +71,9 @@ const STAGE_LABELS: Record<Stage, string> = {
 }
 
 /** The steps a way takes: a template hands over after the first, an example used as it is skips the review. */
-export function stagesFor(mode: ContractMode, asIs: boolean): Stage[] {
+export function stagesFor(mode: ContractMode, asIs: boolean, aiAvailable = true): Stage[] {
   if (mode === 'template') return ['way']
+  if (mode === 'example' && !aiAvailable) return ['way', 'send']
   return asIs ? ['way', 'instructions', 'send'] : ['way', 'instructions', 'review', 'send']
 }
 
@@ -191,12 +192,13 @@ export function ContractWriter({
   const session = useSession().data
   const law = useContractLaw(quote.id).data
   const signature = useContractSignature().data
-  const [mode, setMode] = useState<ContractMode>('ai')
+  const [selectedMode, setMode] = useState<ContractMode>('ai')
+  const mode = selectedMode === 'ai' && !ai.available ? 'template' : selectedMode
   const [template, setTemplate] = useState<Template | null>(null)
   const [example, setExample] = useState<{ id: string; name: string } | null>(null)
   const [chosenAsIs, setAsIs] = useState(false)
-  const asIs = mode === 'example' && (chosenAsIs || ai.usedUp)
-  const stages = stagesFor(mode, asIs)
+  const asIs = mode === 'example' && (!ai.available || chosenAsIs || ai.usedUp)
+  const stages = stagesFor(mode, asIs, ai.available)
   const [stage, setStage] = useState<Stage>('way')
   const step = Math.max(0, stages.indexOf(stage))
   const aiBlocked = mode === 'ai' && ai.usedUp
@@ -480,18 +482,20 @@ export function ContractWriter({
             })}
           />
           <div className="grid gap-2">
-            <Choice
-              icon={Sparkles}
-              label={translate('writeItWithAI')}
-              text={translate('writeItWithAIText')}
-              badge={translate('recommended')}
-              selected={mode === 'ai'}
-              onPick={() => setMode('ai')}
-            />
+            {ai.available && (
+              <Choice
+                icon={Sparkles}
+                label={translate('writeItWithAI')}
+                text={translate('writeItWithAIText')}
+                badge={translate('recommended')}
+                selected={mode === 'ai'}
+                onPick={() => setMode('ai')}
+              />
+            )}
             <Choice
               icon={FileText}
               label={translate('basedOnAnExampleDocument')}
-              text={translate('basedOnAnExampleText')}
+              text={translate(ai.available ? 'basedOnAnExampleText' : 'skipAIUseItAsItIsText')}
               selected={mode === 'example'}
               onPick={() => setMode('example')}
             />

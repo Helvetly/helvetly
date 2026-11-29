@@ -1,20 +1,20 @@
 ---
 title: Skicka betalningspåminnelser och krav
-description: Skicka automatiska påminnelser om förfallna fakturor i upp till tre nivåer, med avgifter, ränta och en QR-faktura för hela beloppet.
+description: Skicka betalningspåminnelser i upp till tio steg, med möjlighet att lägga till avgifter, ränta och en QR-faktura.
 category: Invoices and getting paid
 categoryLabel: Fakturor och betalningar
 order: 12
-updated: 2026-11-15
+updated: 2026-11-28
 ---
 
 Låt Helvetly följa upp förfallna fakturor åt dig, artigt och i tid.
 
 Automatiska påminnelser kräver **Pro** eller **Business**; varje skickad påminnelse använder en automatisk åtgärd.
 
-1. Gå till **Settings → Documents → Dunning** och aktivera **Send reminders automatically**.
-2. Ställ in upp till tre nivåer. Ange **Sent**, valfri **Fee** och **Own text** för varje nivå. Du kan också ange **Default interest**.
-3. Förfallna fakturor får varje nivå en gång, via mejl till kundens fakturamejladress, med en QR-faktura för hela beloppet.
-4. Öppna en faktura för att hantera just den. Påminnelsekortet låter dig välja **Send … now**, **Pause** eller **Resume**. Varje skickat brev kan öppnas som PDF.
+1. Öppna **Settings → Client emails** och aktivera **Reminders for overdue invoices**.
+2. Öppna **Reminder steps** för att ställa in upp till tio steg. Välj tidpunkt och text för varje steg och om en QR-faktura ska bifogas. Du kan också ange avgifter och ränta.
+3. I varje steg får fakturamottagaren ett mejl. En bifogad QR-faktura visar det återstående beloppet.
+4. Öppna en faktura för att skicka nästa påminnelse manuellt. Använd **Pause** eller **Resume** för att pausa eller återuppta automatiska påminnelser för fakturan. Varje skickad påminnelse kan öppnas som PDF.
 5. För att undanta en kund redigerar du kunden och stänger av **Payment reminders**.
 
 ## Bra att veta

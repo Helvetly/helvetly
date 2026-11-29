@@ -3,6 +3,7 @@ package store
 import (
 	"context"
 	"fmt"
+	"reflect"
 	"slices"
 	"testing"
 	"time"
@@ -150,6 +151,17 @@ func TestOverdueByInstalment(t *testing.T) {
 	}, 1, 0)
 	if err != nil || total != 2 || len(next) != 1 || next[0].ID != "inv_0" {
 		t.Fatalf("first invoice by next due date = %+v, total %d, error %v", next, total, err)
+	}
+	for _, sort := range []string{"created_at", "-next_due_date"} {
+		filter := InvoiceFilter{Statuses: []string{"overdue"}, Sort: sort}
+		all, _, err := q.ListInvoices(ctx, "wsp_a", today, filter, 0, 0)
+		if err != nil || len(all) < 2 {
+			t.Fatalf("all overdue invoices by %s: %v, %v", sort, all, err)
+		}
+		page, total, err := q.ListInvoices(ctx, "wsp_a", today, filter, 1, 1)
+		if err != nil || total != len(all) || len(page) != 1 || !reflect.DeepEqual(page[0], all[1]) {
+			t.Fatalf("page 2 by %s: %v, total %d, error %v", sort, page, total, err)
+		}
 	}
 	s, err := q.InvoiceSummary(ctx, "wsp_a", "CHF", today, "")
 	if err != nil || s.Overdue.Count != len(wantOverdue) || s.Overdue.Amount != 1401 {

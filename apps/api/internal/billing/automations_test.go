@@ -3,6 +3,7 @@ package billing
 import (
 	"context"
 	"fmt"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -59,6 +60,9 @@ func TestAutomationActionsAtTheCap(t *testing.T) {
 				}
 				if !want {
 					refusedWith(t, err, "limit_reached")
+					if _, _, msg, _ := auth.Describe(err); !strings.Contains(msg, fmt.Sprintf("%d automatic actions", tc.cap)) {
+						t.Fatalf("automation limit message: %q", msg)
+					}
 				}
 			}
 			if u := e.actionsIn(ws, store.UsagePeriod(now)); u.Total() != tc.cap {

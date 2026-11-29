@@ -4,7 +4,7 @@ description: Invitez vos collègues ou votre comptable par e-mail ou par lien et
 category: Team and workspace
 categoryLabel: Équipe et espace de travail
 order: 4
-updated: 2026-11-24
+updated: 2026-11-28
 ---
 
 Faites entrer vos collègues ou votre comptable dans votre espace de travail avec les accès dont ils ont besoin.
@@ -14,7 +14,7 @@ Free est prévu pour une seule personne : pour inviter quelqu’un, il faut une 
 1. Ouvrez **Membres** et cliquez sur **Inviter un membre**.
 2. Saisissez son **Email**.
 3. Sous **Comment inviter**, choisissez **Par email** ou **Par lien** (vous partagez alors le lien vous-même).
-4. Choisissez un **Rôle** : Owner, Admin ou Member. Pour un Member, définissez **Accès** : Full access, Read only, Accountant ou Custom par domaine.
+4. Choisissez **Admin** ou **Member**. Seule une personne ayant le rôle **Owner** peut inviter un autre **Owner**. Pour un membre, choisissez **Lecture seule**, **Accès complet** ou **Personnalisé** pour régler l’accès par domaine.
 5. Cliquez sur **Envoyer une invitation** ou **Créer un lien**. Les invitations en attente figurent dans l’onglet **Invité**, où vous pouvez les renvoyer ou les révoquer.
 
 ## Bon à savoir

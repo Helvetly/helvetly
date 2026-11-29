@@ -2,6 +2,7 @@
 import { useLanguage } from '@helvetly/ui/components/language-provider'
 import { createContext, type ReactNode, use } from 'react'
 
+import { type Currency, useCurrency } from '@/lib/currency'
 import { translatorFor } from '@/lib/i18n'
 import { type Offer, useOffer } from '@/lib/offer'
 
@@ -11,6 +12,22 @@ const OfferContext = createContext<Offer | null>(null)
 export function OfferProvider({ children }: { children: ReactNode }) {
   const offer = useOffer() // memoised: changes only with the status
   return <OfferContext value={offer}>{children}</OfferContext>
+}
+
+const CurrencyContext = createContext<Currency>('chf')
+
+/** Detect the visitor's currency once for the cards and both layouts of the comparison table. */
+export function PricingProvider({ children }: { children: ReactNode }) {
+  const currency = useCurrency()
+  return (
+    <CurrencyContext value={currency}>
+      <OfferProvider>{children}</OfferProvider>
+    </CurrencyContext>
+  )
+}
+
+export function usePricingCurrency(): Currency {
+  return use(CurrencyContext)
 }
 
 export function useOfferStatus(): Offer {

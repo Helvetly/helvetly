@@ -3,15 +3,15 @@ title: Invoice an engagement and send a service report
 description: Invoice an engagement period upfront or by usage, and download or email a service report of the work done.
 category: Engagements
 order: 3
-updated: 2026-11-11
+updated: 2026-11-28
 ---
 
 Turn an engagement period into an invoice and show your client the work behind it.
 
 1. Open the engagement and scroll to **Periods**.
-2. For Advance billing, click **Invoice upfront** on a period. For delivered work, click **Invoice usage**. The arrow next to it offers the other line style (one summary line or one line per entry).
-3. A draft invoice opens. Check it and issue it.
-4. To share the work done, click **Download report** or **Send report**. Fill in To, Cc, Subject and Message, then send.
+2. For a period billed in advance, choose **Invoice upfront**. For unbilled work, choose **Invoice usage**. To switch between a summary line and one line per entry, open the period’s **…** menu (**Period actions**) and choose the other usage option.
+3. Review the draft that opens. Creating the draft does not issue or email the invoice. Issue it when ready.
+4. To share the work log, open **Period actions** and choose **Download report** for a PDF, or **Send report…** to email it. Check the recipient, subject and message, add a Cc if needed, then send.
 
 ## Good to know
 

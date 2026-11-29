@@ -10,7 +10,7 @@ Sommige klanten en overheden hebben facturen als gestructureerde XML nodig. Zo e
 
 XML-export van e-facturen hoort bij **Business**. Helvetly maakt de bestanden; het verstuurt ze niet via Peppol, KSeF of het Roemeense netwerk.
 
-1. Vul eerst **Settings → Documents → E-invoices** in (registratienummer, adresschema voor e-facturen en elektronisch adres).
+1. Vul het registratienummer van je bedrijf in bij **Settings → Company**. Vul bij **Settings → Documents → E-invoices** het adresschema en het elektronische factuuradres in.
 2. Open een uitgegeven factuur en open het menu **…**.
 3. Kies onder **E-invoice XML** voor **XRechnung (UBL)**, **XRechnung (CII)**, **Peppol BIS 3.0** of **ZUGFeRD / Factur-X (PDF)**: de uitgegeven pdf als PDF/A-3 met de EN 16931-XML erin, één bestand voor mensen en software. Je ziet ook **e-Factura (CIUS-RO)** voor een Roemeense klant en **KSeF FA(3)** als je bedrijf Pools is.
 4. Upload het gedownloade bestand zelf in het ontvangende portaal, bijvoorbeeld SPV voor e-Factura of Aplikacja Podatnika voor KSeF.

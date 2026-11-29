@@ -103,7 +103,7 @@ test('session expiry clears protected pages and keeps a safe return path', async
   ).toBeVisible()
   await expect(await api.write('/session', undefined, 'DELETE')).toBeOK()
   await page.reload()
-  await expect(page).toHaveURL(/\/login\?next=/)
+  await expect(page).toHaveURL(/\/login\/?\?next=/)
   await expect(page.getByText('Private record before expiry', { exact: true })).toHaveCount(0)
   expect((await api.request.get('/api/v1/clients')).status()).toBe(401)
 })
@@ -136,8 +136,17 @@ test('a platform passkey registers, signs in and can be removed through the brow
       })
       .toBe(1)
     await expect(await api.write('/session', undefined, 'DELETE')).toBeOK()
+    // Keep conditional autofill waiting for a person until the explicit sign-in prompt is open.
+    await device.send('WebAuthn.setAutomaticPresenceSimulation', {
+      authenticatorId: authenticator.authenticatorId,
+      enabled: false,
+    })
     await page.goto('/login')
     await page.getByRole('button', { name: 'Continue with a passkey', exact: true }).click()
+    await device.send('WebAuthn.setAutomaticPresenceSimulation', {
+      authenticatorId: authenticator.authenticatorId,
+      enabled: true,
+    })
     await expect.poll(async () => (await api.request.get('/api/v1/session')).status()).toBe(200)
     await openPage(page, '/account', 'Account settings')
     await page.getByRole('button', { name: /^Remove / }).click()

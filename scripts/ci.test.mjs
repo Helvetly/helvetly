@@ -372,6 +372,12 @@ test('workflow keeps event transitions, shards, permissions and parallel browser
 
 const workflowDir = new URL('../.github/workflows/', import.meta.url)
 
+test('a failed Go package listing fails its CI test shard', () => {
+  const workflow = readFileSync(new URL('ci.yml', workflowDir), 'utf8')
+  const goJob = workflow.split('\n  go:\n')[1].split('\n  einvoice:\n')[0]
+  assert.match(goJob, /defaults:\n      run:\n        shell: bash\n/)
+})
+
 test('every action in every workflow is pinned by commit SHA, and checkouts drop the token', () => {
   for (const name of readdirSync(workflowDir)) {
     const workflow = readFileSync(new URL(name, workflowDir), 'utf8')

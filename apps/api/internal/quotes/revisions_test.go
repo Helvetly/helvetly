@@ -63,7 +63,11 @@ func TestRevisionsKeptAsSent(t *testing.T) {
 	}
 
 	status, location := e.pdfRedirect(b, q.ID, "1")
-	if status != http.StatusFound || location != "https://s3.test/quotes/"+b.workspace+"/"+q.ID+"-r1.pdf" {
+	stored, err := e.st.QuoteRevision(context.Background(), b.workspace, q.ID, 1)
+	if err != nil || stored.PDFKey == nil {
+		t.Fatalf("stored revision: %v %v", stored, err)
+	}
+	if status != http.StatusFound || location != "https://s3.test/"+*stored.PDFKey {
 		t.Fatalf("revision 1 pdf: %d %s", status, location)
 	}
 	for _, rev := range []string{"3", "0", "x"} {
@@ -125,6 +129,11 @@ func TestBackfillRevisions(t *testing.T) {
 	e.quote(b, "POST", "/api/v1/quotes/"+q.ID+"/send", map[string]any{"email": false}, http.StatusOK)
 	e.quote(b, "POST", "/api/v1/quotes/"+q.ID+"/decline", map[string]any{"note": "no"}, http.StatusOK)
 	ctx := context.Background()
+	// Before quote_revisions, sends always used this predictable key.
+	if _, err := e.pool.Exec(ctx, `UPDATE stored_objects SET object_key = 'quotes/' || $1 || '/' || $2 || '-r1.pdf'
+ WHERE object_key=(SELECT pdf_key FROM quote_revisions WHERE workspace_id=$1 AND quote_id=$2 AND revision=1)`, b.workspace, q.ID); err != nil {
+		t.Fatal(err)
+	}
 	// revision 2's PDF is gone from storage; the table did not exist yet
 	if _, err := e.pool.Exec(ctx, `DELETE FROM stored_objects WHERE object_key LIKE '%-r2.pdf'`); err != nil {
 		t.Fatal(err)

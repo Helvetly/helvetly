@@ -4,13 +4,13 @@ description: Sehen Sie sich jedes finanzielle Ereignis in Ihrem Arbeitsbereich d
 category: VAT and books
 categoryLabel: MwSt. und Bücher
 order: 3
-updated: 2026-11-11
+updated: 2026-11-28
 ---
 
 Das Prüfprotokoll ist eine vollständige, manipulationssichere Historie aller finanziellen Änderungen.
 
-1. Gehen Sie zu **Einstellungen → Audit-Protokoll**. Die Registerkarte wird nur Eigentümern und Administratoren angezeigt.
-2. Scrollen Sie durch alle Finanzereignisse der Reihe nach und geben Sie an, wer es getan hat. Für ältere Einträge klicken Sie auf **Mehr laden**.
+1. Gehen Sie zu **Einstellungen → Audit-Protokoll**. Eigentümer und Administratoren können das Protokoll öffnen. Mitglieder benötigen dafür Leserechte für das Audit-Protokoll.
+2. Bei jedem Finanzereignis sehen Sie, wer es ausgelöst hat. Klicken Sie auf **Mehr laden**, um ältere Einträge zu sehen.
 3. Eine Kontrolle oben bestätigt, dass die Kette intakt ist, oder zeigt an, wo sie gerissen ist.
 
 ## Gut zu wissen

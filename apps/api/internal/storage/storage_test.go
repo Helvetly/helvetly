@@ -150,6 +150,33 @@ func TestS3(t *testing.T) {
 	}
 }
 
+// The metadata probe can succeed just before another request deletes the object.
+func TestS3GetDeletedAfterStat(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.Method {
+		case http.MethodHead:
+			w.Header().Set("Content-Length", "12")
+			w.Header().Set("Last-Modified", "Wed, 15 Nov 2023 12:00:00 GMT")
+			w.Header().Set("ETag", `"test"`)
+		case http.MethodGet:
+			w.Header().Set("Content-Type", "application/xml")
+			w.WriteHeader(http.StatusNotFound)
+			_, _ = io.WriteString(w, "<Error><Code>NoSuchKey</Code></Error>")
+		default:
+			t.Errorf("unexpected S3 method %s", r.Method)
+		}
+	}))
+	defer server.Close()
+	db, _ := storetest.New(t)
+	s, err := New(config.S3{Endpoint: server.URL, Region: "us-east-1", Bucket: "records"}, db)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.Get(t.Context(), "signature.png"); !errors.Is(err, store.ErrNotFound) {
+		t.Fatalf("get after concurrent deletion: %v", err)
+	}
+}
+
 // Versioned storage: reads, links and copies keep naming the version the API wrote, whatever overwrites the key later.
 func TestS3PinsTheWrittenVersion(t *testing.T) {
 	cfg := testConfig(t)
@@ -208,6 +235,31 @@ func TestS3PinsTheWrittenVersion(t *testing.T) {
 	}
 	if _, err := s.Open(ctx, copyKey); err == nil {
 		t.Fatal("opened a version storage does not have")
+	}
+}
+
+// An acknowledged write records its version. Simulate a lost PUT acknowledgement by writing directly to S3.
+func TestDiscardUploadWithNoRecordedVersion(t *testing.T) {
+	cfg := testConfig(t)
+	cfg.Bucket = newBucket(t, cfg, false)
+	db, _ := storetest.New(t)
+	s, err := New(cfg, db)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx := t.Context()
+	key := randomKey("abandoned.pdf")
+	v, err := s.client.PutObject(ctx, cfg.Bucket, key, strings.NewReader("lost response"), 13, minio.PutObjectOptions{})
+	if err != nil || !pinned(v.VersionID) {
+		t.Fatalf("versioned PUT: %+v %v", v, err)
+	}
+	for range 2 {
+		if err := s.DiscardUpload(ctx, key); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for item := range s.client.ListObjects(ctx, cfg.Bucket, minio.ListObjectsOptions{Prefix: key, WithVersions: true}) {
+		t.Fatalf("expected no versions or delete markers after retry, got %+v", item)
 	}
 }
 

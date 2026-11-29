@@ -157,6 +157,13 @@ func (s *Service) create(w http.ResponseWriter, r *http.Request, sess store.Sess
 	if err != nil {
 		return err
 	}
+	if c.PortalEnabled {
+		s.invitePortal(r.Context(), sess, c)
+		c, err = s.db.Client(r.Context(), sess.Workspace.ID, id)
+		if err != nil {
+			return err
+		}
+	}
 	s.verifyUID(r.Context(), sess.Workspace.ID, &c)
 	auth.WriteJSON(w, http.StatusCreated, data(c))
 	return nil

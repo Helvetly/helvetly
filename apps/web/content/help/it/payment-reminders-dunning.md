@@ -1,20 +1,20 @@
 ---
 title: Inviare un sollecito di pagamento
-description: Invia solleciti automatici per fatture scadute, fino a tre livelli, con spese, interessi e una QR-fattura per il totale.
+description: Invia fino a dieci solleciti di pagamento, con spese, interessi e una QR-fattura facoltativi.
 category: Invoices and getting paid
 categoryLabel: Fatture e incassi
 order: 12
-updated: 2026-11-15
+updated: 2026-11-28
 ---
 
 Lascia che Helvetly solleciti le fatture scadute per te, con cortesia e puntualità.
 
 I solleciti automatici richiedono **Pro** o **Business**; ogni sollecito inviato utilizza un’azione automatica.
 
-1. Vai a **Impostazioni → Documenti → Sollecito** e attiva **Invia promemoria automaticamente**.
-2. Configura fino a tre livelli. Per ciascun livello, imposta quando viene **Inviato**, un’eventuale **Tariffa** e **Proprio testo**. Puoi impostare anche **Interessi di mora**.
-3. Le fatture scadute ricevono poi ogni livello una sola volta, via email all’indirizzo di fatturazione del cliente, con una QR-fattura per il totale.
-4. Per intervenire su una fattura, aprila. La scheda dei solleciti permette di scegliere **Send … now**, **Pausa** o **Riprendi**. Ogni lettera inviata si apre come PDF.
+1. In **Impostazioni → E-mail ai clienti**, attiva **Solleciti per fatture scadute**.
+2. Apri **Livelli di sollecito** per configurare fino a dieci passaggi. Per ciascuno scegli quando inviare il sollecito, il testo e se allegare una QR-fattura. Se necessario, imposta spese o interessi.
+3. Ogni passaggio invia un’e-mail al destinatario della fattura. Se alleghi una QR-fattura, l’importo corrisponde al saldo ancora dovuto.
+4. Apri una fattura per inviare manualmente il sollecito successivo. Usa **Pausa** o **Riprendi** per sospendere o riprendere i solleciti automatici della fattura. Puoi aprire in PDF ogni sollecito inviato.
 5. Per escludere un cliente, modificalo e disattiva **Solleciti di pagamento**.
 
 ## Da sapere

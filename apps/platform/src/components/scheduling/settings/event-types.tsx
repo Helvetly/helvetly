@@ -52,26 +52,30 @@ import { AddressInput } from '../address-input'
 import { GoogleMeetMark, TeamsMark } from './calendar-marks'
 import { DurationSelect } from './duration-select'
 
-const blank = (): EventTypeInput => ({
-  name: '',
-  description: null,
-  duration_minutes: 30,
-  mode: 'online',
-  meeting_provider: 'manual',
-  location: null,
-  product_id: null,
-  unit_price: null,
-  currency: null,
-  host_ids: [],
-  buffer_before: 0,
-  buffer_after: 0,
-  min_notice_minutes: 720,
-  max_horizon_days: 60,
-  slot_step_minutes: null,
-  bookable: true,
-  color: null,
-})
+/** The editor starts from writable fields; the list response also contains server-owned metadata. */
+export function eventTypeDraft(type: EventType | null): EventTypeInput {
+  return {
+    name: type?.name ?? '',
+    description: type?.description ?? null,
+    duration_minutes: type?.duration_minutes ?? 30,
+    mode: type?.mode ?? 'online',
+    meeting_provider: type ? type.meeting_provider : 'manual',
+    location: type?.location ?? null,
+    product_id: type?.product_id ?? null,
+    unit_price: type?.unit_price ?? null,
+    currency: type?.currency ?? null,
+    host_ids: type?.host_ids ?? [],
+    buffer_before: type?.buffer_before ?? 0,
+    buffer_after: type?.buffer_after ?? 0,
+    min_notice_minutes: type?.min_notice_minutes ?? 720,
+    max_horizon_days: type?.max_horizon_days ?? 60,
+    slot_step_minutes: type?.slot_step_minutes ?? null,
+    bookable: type?.bookable ?? true,
+    color: type?.color ?? null,
+  }
+}
 
+const EVENT_TYPE_TEXT_LIMITS = { name: 100, description: 2000 } as const
 const BUFFER_PRESETS = [0, 5, 10, 15, 30, 45, 60]
 const MIN_NOTICE_PRESETS = [0, 60, 120, 240, 720, 1440, 2880, 4320, 10080]
 
@@ -81,6 +85,12 @@ const inRange = (value: number, min: number, max: number) =>
 /** What the form can tell before asking the server. */
 export function eventTypeProblems(input: EventTypeInput): FieldErrors {
   const problems: FieldErrors = {}
+  // The API trims whitespace and counts Unicode code points.
+  for (const field of ['name', 'description'] as const) {
+    const max = EVENT_TYPE_TEXT_LIMITS[field]
+    if (Array.from(input[field]?.trim() ?? '').length > max)
+      problems[field] = translate('useAtMostCharacters', { max })
+  }
   if (!input.name.trim()) problems.name = translate('schedulingSettingsEnterAName')
   if (!inRange(input.duration_minutes, 5, 720))
     problems.duration_minutes = translate('schedulingSettingsDurationRange')
@@ -342,11 +352,7 @@ function DurationChips({
 
 /** One drawer to add or change an event type. */
 function EventTypeDrawer({ type, onClose }: { type: EventType | null; onClose: () => void }) {
-  const [draft, setDraft] = useState<EventTypeInput>(() => {
-    if (!type) return blank()
-    const { id: _id, archived_at: _archived, ...input } = type
-    return input
-  })
+  const [draft, setDraft] = useState(() => eventTypeDraft(type))
   const [errors, setErrors] = useState<FieldErrors>({})
   const members = useMembers()
   const create = useCreateEventType()
@@ -413,7 +419,6 @@ function EventTypeDrawer({ type, onClose }: { type: EventType | null; onClose: (
               >
                 <Input
                   {...describedBy('event-type-name', errors.name)}
-                  maxLength={120}
                   value={draft.name}
                   placeholder={translate('schedulingSettingsEventTypeNamePlaceholder')}
                   onChange={(event) => set({ name: event.target.value })}
@@ -423,11 +428,11 @@ function EventTypeDrawer({ type, onClose }: { type: EventType | null; onClose: (
                 id="event-type-description"
                 label={translate('schedulingSettingsDescription')}
                 tip={translate('schedulingEventTypeDescriptionTip')}
+                error={errors.description}
               >
                 <Textarea
-                  id="event-type-description"
+                  {...describedBy('event-type-description', errors.description)}
                   rows={2}
-                  maxLength={1000}
                   value={draft.description ?? ''}
                   onChange={(event) => set({ description: event.target.value || null })}
                 />

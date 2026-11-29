@@ -476,6 +476,8 @@ test('a debit note shows the invoice it adds to, read-only', async () => {
     'href',
     '/invoices?id=inv_1',
   )
+  expect(screen.getByRole('button', { name: /^Currency CHF/ })).toBeDisabled()
+  expect(screen.queryByRole('button', { name: /Alpenglow.*Change/ })).not.toBeInTheDocument()
   expect(screen.getByRole('heading', { name: 'Debit note' })).toBeInTheDocument()
 })
 

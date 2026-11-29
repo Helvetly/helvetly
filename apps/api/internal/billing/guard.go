@@ -262,7 +262,7 @@ func (s *Service) AllowResource(ctx context.Context, q store.Q, workspaceID, res
 	if max == Unlimited {
 		return nil
 	}
-	now := s.now()
+	now := q.AdmissionTime(s.now())
 	n, err := usedAt(ctx, q, ws, b, limit, now)
 	if err != nil {
 		return err
@@ -279,15 +279,15 @@ func (s *Service) AllowResource(ctx context.Context, q store.Q, workspaceID, res
 }
 
 // usedAt is the workspace's usage of limit: a monthly limit's recorded in usage_events from its first quota month
-// (quotaStart) through the month being admitted (AdmissionPeriod); a state limit's, what exists at now.
+// (quotaStart) through the month of the operation; a state limit counts what exists now.
 func usedAt(ctx context.Context, q store.Q, ws store.Workspace, b store.Billing, limit Limit, now time.Time) (int64, error) {
 	if limit == WorkspaceAudits {
-		month := q.AdmissionPeriod(now)
+		month := store.UsagePeriod(now)
 		u, err := q.UsageInPeriods(ctx, ws.ID, string(limit), month, month)
 		return u.Total(), err
 	}
 	if monthlyLimits[limit] && limit != AITokens { // AI tokens are reserved by aimodel.Budget in heidi_usage
-		u, err := q.UsageInPeriods(ctx, ws.ID, string(limit), store.UsagePeriod(quotaStart(b, now)), q.AdmissionPeriod(now))
+		u, err := q.UsageInPeriods(ctx, ws.ID, string(limit), store.UsagePeriod(quotaStart(b, now)), store.UsagePeriod(now))
 		return u.Total(), err
 	}
 	u, err := q.WorkspaceUsage(ctx, ws, store.UsagePeriod(quotaStart(b, now)), now)
@@ -378,6 +378,8 @@ func limitMessage(plan string, limit Limit, max int64) string {
 		return fmt.Sprintf("The %s plan includes %d AI tokens a month. Upgrade the workspace or add people to use more.", name, max)
 	case ScheduledEvents:
 		return fmt.Sprintf("The %s plan includes %d scheduled sessions a month. Upgrade the workspace to schedule more.", name, max)
+	case AutomationActions:
+		return fmt.Sprintf("The %s plan includes %d automatic actions a month. Upgrade the workspace or wait until the allowance resets.", name, max)
 	case WorkspaceAudits:
 		return fmt.Sprintf("The %s plan includes %d AI audits a month. Start a new audit next month.", name, max)
 	case Emails:

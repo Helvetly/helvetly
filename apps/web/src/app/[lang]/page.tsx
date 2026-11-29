@@ -9,7 +9,7 @@ import { Hero } from '@/components/home/hero'
 import { Standards } from '@/components/home/standards'
 import { Steps } from '@/components/home/steps'
 import { Trust } from '@/components/home/trust'
-import { OfferProvider } from '@/components/offer-provider'
+import { PricingProvider } from '@/components/offer-provider'
 import { PricingCards } from '@/components/pricing-cards'
 import { Container, SectionHeading } from '@/components/section'
 import { languageOf, translatorFor } from '@/lib/i18n'
@@ -115,9 +115,9 @@ export default async function HomePage({ params }: Props) {
             })}
           />
           <div className="mt-12">
-            <OfferProvider>
+            <PricingProvider>
               <PricingCards />
-            </OfferProvider>
+            </PricingProvider>
           </div>
         </Container>
       </section>

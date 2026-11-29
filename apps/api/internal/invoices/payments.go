@@ -7,6 +7,7 @@ import (
 	"mime"
 	"net/http"
 	"slices"
+	"strconv"
 
 	"helvetly.com/api/internal/auth"
 	"helvetly.com/api/internal/invoicecalc"
@@ -116,8 +117,14 @@ func (s *Service) addPayment(w http.ResponseWriter, r *http.Request, sess store.
 			if err != nil {
 				return err
 			}
-			hash := sha256.Sum256(params)
-			replay, conflict, err := q.ClaimPaymentRequest(ctx, id, requestID, hash[:])
+			// Older receipts hashed only these four fields, even for explicit notification choices.
+			legacyHash := sha256.Sum256(params)
+			notify := "default"
+			if body.Notify != nil {
+				notify = strconv.FormatBool(*body.Notify)
+			}
+			hash := sha256.Sum256(append(params, notify...))
+			replay, conflict, err := q.ClaimPaymentRequest(ctx, id, requestID, hash[:], legacyHash[:])
 			if err != nil || replay {
 				return err
 			}

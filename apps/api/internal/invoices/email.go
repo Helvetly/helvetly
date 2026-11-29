@@ -3,6 +3,7 @@ package invoices
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"slices"
 	"strings"
@@ -14,9 +15,12 @@ import (
 )
 
 // recipients resolves the client and the address list: the given one, else the addressee's email (the participant's
-// when the invoice is addressed to one, else the client's billing email), else the buyer's on the document. The client is missing for a deleted one (the error says so).
-func (s *Service) recipients(ctx context.Context, ws string, inv store.Invoice, given []string) (store.Client, error, []string) {
+// when the invoice is addressed to one, else the client's billing email), else the buyer's on the document. A deleted client leaves its buyer snapshot.
+func (s *Service) recipients(ctx context.Context, ws string, inv store.Invoice, given []string) (store.Client, []string, error) {
 	client, err := s.db.Client(ctx, ws, inv.ClientID)
+	if err != nil && !errors.Is(err, store.ErrNotFound) {
+		return client, nil, err
+	}
 	to := given
 	if len(to) == 0 {
 		if err == nil && addressee(client, inv).Email != nil {
@@ -25,7 +29,7 @@ func (s *Service) recipients(ctx context.Context, ws string, inv store.Invoice, 
 			to = []string{*inv.Buyer.Email}
 		}
 	}
-	return client, err, to
+	return client, to, nil
 }
 
 // draft is the subject and message of an invoice's email: the built-in text for its kind and language, with the
@@ -116,7 +120,10 @@ func (s *Service) emailDraft(w http.ResponseWriter, r *http.Request, sess store.
 	if err != nil {
 		return err
 	}
-	_, _, to := s.recipients(ctx, sess.Workspace.ID, inv, nil)
+	_, to, err := s.recipients(ctx, sess.Workspace.ID, inv, nil)
+	if err != nil {
+		return err
+	}
 	replyTo, err := s.ReplyTo(ctx, sess)
 	if err != nil {
 		return err

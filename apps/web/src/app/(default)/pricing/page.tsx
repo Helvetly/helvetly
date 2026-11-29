@@ -1,7 +1,7 @@
 import type { Metadata } from 'next'
 
 import { FaqSection } from '@/components/faq'
-import { OfferProvider } from '@/components/offer-provider'
+import { PricingProvider } from '@/components/offer-provider'
 import { PageHero } from '@/components/page-hero'
 import { PlanTable } from '@/components/plan-table'
 import { PricingCards } from '@/components/pricing-cards'
@@ -34,7 +34,7 @@ export default async function PricingPage({ params }: Props) {
         }
         lead={translate('everyTeamMemberIsBilledAtThePlanS')}
       />
-      <OfferProvider>
+      <PricingProvider>
         <section className="pb-8">
           <Container>
             <PricingCards />
@@ -52,7 +52,7 @@ export default async function PricingPage({ params }: Props) {
             </div>
           </Container>
         </section>
-      </OfferProvider>
+      </PricingProvider>
       <FaqSection
         lang={lang}
         eyebrow={translate('billingQuestions')}

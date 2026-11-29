@@ -12,7 +12,6 @@ import { useOpenHref } from '@/components/record-link'
 import { ContractSignDrawer } from '@/components/signatures/create-drawer'
 import { RequestBadge } from '@/components/signatures/parts'
 import { FillTemplateDrawer } from '@/components/templates/fill-drawer'
-import { useAI } from '@/lib/ai'
 import { useClient } from '@/lib/clients'
 import { translate } from '@/lib/i18n'
 import type { Quote } from '@/lib/quotes'
@@ -37,8 +36,6 @@ export function ContractFlow({
 }) {
   const openHref = useOpenHref()
   const client = useClient(quote.client.id).data ?? null
-  // Without AI on the installation "Create contract" fills a template.
-  const ai = useAI()
   const [template, setTemplate] = useState<Template | null>(null)
 
   const made = (data: Generated) => {
@@ -58,7 +55,7 @@ export function ContractFlow({
   }
 
   if (!client) return null
-  if (!template && ai.available)
+  if (!template)
     return (
       <ContractWriter
         quote={quote}
@@ -75,7 +72,7 @@ export function ContractFlow({
   return (
     <FillTemplateDrawer
       template={template}
-      start={template !== null}
+      start
       client={client}
       contract={{ quoteId: quote.id, quoteNumber: quote.number, onMade: made }}
       onClose={onClose}

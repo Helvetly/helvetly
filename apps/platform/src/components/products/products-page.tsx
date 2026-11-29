@@ -76,6 +76,7 @@ import {
 } from '@/lib/products'
 import { usePrefetch, useSession } from '@/lib/queries'
 import { setUrlQuery } from '@/lib/url-query'
+import { useListPageBounds } from '@/lib/use-list-page-bounds'
 import { useStableCallback } from '@/lib/use-stable-callback'
 
 import { ProductTypeBadge, unitLabel, unitShort, vatLabel } from './product-bits'
@@ -192,6 +193,7 @@ export function ProductsPage() {
   }
 
   const rows = list.data?.data ?? []
+  useListPageBounds(params.page, list, (page) => update({ page }))
   const meta = list.data?.meta
   const filtered = Boolean(params.search) || activeFilters(QUERY_FIELDS, params) > 0
   const viewIndex = VIEWS.findIndex(

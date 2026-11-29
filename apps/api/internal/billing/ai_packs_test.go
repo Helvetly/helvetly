@@ -51,17 +51,36 @@ func TestAITokenPacks(t *testing.T) {
 	if n := allowance(); n != 6_000_000 {
 		t.Fatalf("after a paid pack: %d", n)
 	}
-	_, body := e.do(owner, http.MethodGet, "/api/v1/billing", nil)
-	data := body["data"].(map[string]any)
-	if data["ai_tokens_bought"] != float64(5_000_000) || len(data["ai_packs"].([]any)) != 0 {
-		t.Fatalf("overview %v %v", data["ai_tokens_bought"], data["ai_packs"])
-	}
-	for _, u := range data["usage"].([]any) {
-		if u := u.(map[string]any); u["limit"] == string(AITokens) && u["max"] != float64(6_000_000) {
-			t.Fatalf("AI usage max %v", u["max"])
+	checkOverview := func(want float64) {
+		t.Helper()
+		_, body := e.do(owner, http.MethodGet, "/api/v1/billing", nil)
+		data := dataOf(body)
+		if data["ai_tokens_bought"] != float64(5_000_000) || len(data["ai_packs"].([]any)) != 0 {
+			t.Fatalf("overview %v %v", data["ai_tokens_bought"], data["ai_packs"])
+		}
+		for _, list := range []struct{ name, key, cap string }{{"usage", "limit", "max"}, {"entitlements", "key", "value"}} {
+			var cap any
+			for _, item := range data[list.name].([]any) {
+				row := item.(map[string]any)
+				if row[list.key] == string(AITokens) {
+					cap = row[list.cap]
+				}
+			}
+			if cap != want {
+				t.Fatalf("%s AI tokens %v, want %v", list.name, cap, want)
+			}
 		}
 	}
+	checkOverview(6_000_000)
 
+	// Paid tokens remain credited for the month on Free, without giving access to Heidi or its cost budget.
+	e.exec(`UPDATE workspace_billing SET status = 'canceled' WHERE workspace_id = $1`, owner.workspace)
+	checkOverview(5_000_000)
+	cost, err := e.svc.AICost(ctx, e.st.Q, owner.workspace)
+	if allowance() != 5_000_000 || cost != 0 || err != nil || mustRights(t, e, owner.workspace).Includes("heidi") {
+		t.Fatalf("Free with a pack: allowance %d, cost %d (%v)", allowance(), cost, err)
+	}
+	e.subscribe(owner.workspace, "price_pm")
 	// Last month's packs have lapsed.
 	e.exec(`UPDATE ai_token_packs SET period = '2001-01' WHERE workspace_id = $1`, owner.workspace)
 	if n := allowance(); n != 1_000_000 {

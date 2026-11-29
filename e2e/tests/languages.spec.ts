@@ -53,7 +53,11 @@ for (const app of [
         .click()
 
       await expect(page).toHaveURL(
-        `${app.origin}/login?next=%2Finvoices&lang=${language.code}#details`,
+        (url) =>
+          url.origin === app.origin &&
+          /^\/login\/?$/.test(url.pathname) &&
+          url.search === `?next=%2Finvoices&lang=${language.code}` &&
+          url.hash === '#details',
       )
       await expect(page.getByRole('heading', { name: title, exact: true })).toBeVisible()
       await expect(page.locator('html')).toHaveAttribute('lang', language.code)

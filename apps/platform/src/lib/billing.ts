@@ -460,8 +460,9 @@ const USAGE_LABELS: Record<string, string> = {
   emails_per_month: translate('emailRecipientsThisMonth'),
   quotes_per_month: translate('quotesSentThisMonth'),
   automation_actions_per_month: translate('automationActionsThisMonth'),
-  drafts: translate('drafts'),
-  retained_quotes: translate('keptQuotes'),
+  scheduled_events_per_month: translate('scheduledSessions'),
+  invoice_drafts: translate('drafts'),
+  quotes_retained: translate('keptQuotes'),
 }
 
 /** What an allowance counts, where its name alone does not say: shown in a help tip next to the name. */

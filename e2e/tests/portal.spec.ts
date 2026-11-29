@@ -11,6 +11,7 @@ import {
   portalAt,
   portalPath,
   portalURL,
+  recordPayment,
   test,
   text,
   uniqueName,
@@ -48,6 +49,7 @@ async function issuedInvoice(api: FinancialAPI, client: Record<string, unknown>)
 test('a partial payment changes the portal instructions and keeps the issued PDF', async ({
   api,
   browser,
+  page,
 }) => {
   await api.settings()
   const email = `portal-balance-${randomUUID()}@example.test`
@@ -69,15 +71,17 @@ test('a partial payment changes the portal instructions and keeps the issued PDF
     await portal.keyboard.press('Escape')
     await expect(dialog).toBeHidden()
 
-    await api.save(`/invoices/${text(invoice.id)}/payments`, {
-      amount: '10.00',
-      method: 'bank_transfer',
-    })
+    await page.goto(`/invoices?id=${text(invoice.id)}`)
+    await recordPayment(page, '10.00')
     await pay.click()
     await expect(dialog.getByText(/Use the current amount due shown here/)).toBeVisible()
     await expect(dialog.getByText('CHF 1’071.00')).toBeVisible()
     await expect(dialog.getByText(/scan the QR code/)).toHaveCount(0)
     await expect(dialog.getByRole('link', { name: 'Download PDF' })).toBeVisible()
+    await portal.reload()
+    await pay.click()
+    await expect(dialog.getByText('CHF 1’071.00')).toBeVisible()
+    await expect(dialog.getByText(/scan the QR code/)).toHaveCount(0)
     const afterPayment = await context.request.get(pdf)
     await expect(afterPayment).toBeOK()
     expect((await afterPayment.body()).equals(await original.body())).toBe(true)

@@ -4,13 +4,13 @@ description: Chiedi a Heidi come fare, segnala un problema o suggerisci un’ide
 category: Getting started
 categoryLabel: Primi passi
 order: 4
-updated: 2026-11-11
+updated: 2026-11-28
 ---
 
 Sei bloccato, hai trovato un errore o hai un’idea? Ecco come contattarci.
 
-1. Fai clic su **Aiuto e feedback** in fondo alla barra laterale oppure sceglilo nel menu del tuo nome o in Quick Actions.
-2. Per una domanda su come fare qualcosa, fai clic su **Ask Heidi** in alto: si apre il pannello di Heidi.
+1. Apri il menu con il tuo nome o **Azioni rapide** e scegli **Aiuto e feedback**. Puoi anche premere `H` quando non stai scrivendo.
+2. Se Heidi è disponibile nel tuo spazio di lavoro, scegli **Chiedi a Heidi** per chiederle come usare Helvetly.
 3. Per scrivere al team, scegli **Segnala un problema** o **Suggerisci un’idea**.
 4. Scrivi una **Descrizione**. Puoi aggiungere anche **Schermate** trascinandoli, incollandoli o scegliendoli dai file: fino a 5 immagini PNG, JPEG o WebP da 5 MB ciascuna.
 5. Fai clic su **Invia feedback**.

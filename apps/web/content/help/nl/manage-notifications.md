@@ -3,15 +3,15 @@ title: Meldingen beheren
 description: Lees meldingen via de bel, markeer ze als gelezen en kies welke gebeurtenissen je per e-mail of via de bel ontvangt.
 category: Account and security
 order: 5
-updated: 2026-11-11
+updated: 2026-11-28
 ---
 
 Bepaal waarover Helvetly je informeert en waar je dat ontvangt.
 
-1. Klik op **Notifications** in de zijbalk om de bel met de laatste meldingen te openen, of klik op **All notifications** voor de volledige pagina.
+1. Open **Notifications** in de zijbalk en kies **View all notifications** om de volledige lijst te zien.
 2. Klik op de Notifications-pagina op **Mark all as read**.
-3. Ga naar **Settings → Account settings → Notifications**, vink per gebeurtenis aan wat je per e-mail en via de bel wilt ontvangen en klik op **Save changes**.
+3. Kies op die pagina **Preferences**. Klap een groep uit, kies per gebeurtenis voor meldingen per e-mail of via de bel en klik op **Save**.
 
 ## Goed om te weten
 
-- Eigenaars en beheerders kunnen via het paginamenu van **Engagements** een **Daily e-mail digest** voor opdrachten inschakelen.
+- Eigenaars en beheerders met Pro of Business kunnen hier ook **Daily e-mail digest** inschakelen. Deze instelling voor de werkruimte wordt meteen opgeslagen.

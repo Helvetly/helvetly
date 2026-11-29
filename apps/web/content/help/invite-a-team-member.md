@@ -3,7 +3,7 @@ title: Invite a team member
 description: Invite colleagues or your accountant by email or link, and choose their role and access.
 category: Team and workspace
 order: 4
-updated: 2026-11-24
+updated: 2026-11-28
 ---
 
 Bring colleagues or your accountant into your workspace with just the access they need.
@@ -13,7 +13,7 @@ Free is for one person, so inviting someone needs a paid plan. Basic includes 1 
 1. Go to **Members** and click **Invite member**.
 2. Enter their **Email**.
 3. Under **How to invite**, choose **By email** or **By link** (you share the link yourself).
-4. Pick a **Role**: Owner, Admin or Member. For a Member, set their **Access**: Full access, Read only, Accountant or Custom per area.
+4. Choose **Admin** or **Member**. Only an owner can invite another **Owner**. For a member, choose **Read only**, **Full access** or **Custom** to set access by area.
 5. Click **Send invitation** or **Create link**. Open invitations are on the **Invited** tab, where you can resend or revoke them.
 
 ## Good to know

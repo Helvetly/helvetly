@@ -378,7 +378,7 @@ export const plansIn = perLanguage((translate, language) => {
     },
     {
       key: 'scheduling',
-      label: translate('schedulingBookingLinksAndCalendarSync'),
+      label: translate('schedulingAndBookingLinks'),
       limitKeys: ['scheduled_events_per_month'],
       features: ['scheduling'],
     },

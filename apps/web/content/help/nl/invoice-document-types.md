@@ -3,7 +3,7 @@ title: Creditnota's, proforma's, vooruitbetalingen en andere documenttypen
 description: Maak deel-, vooruitbetalings-, proforma- en self-billingfacturen, plus creditnota's, debetnota's en gecorrigeerde facturen.
 category: Invoices and getting paid
 order: 4
-updated: 2026-11-15
+updated: 2026-11-28
 ---
 
 Naast gewone facturen ondersteunt Helvetly alle gebruikelijke factuurdocumenttypen.
@@ -19,4 +19,4 @@ Creditnota's, debetnota's en gecorrigeerde facturen vereisen **Pro** of **Busine
 ## Goed om te weten
 
 - Een gecorrigeerde factuur vervangt het origineel zodra je deze uitgeeft; eventuele betalingen gaan mee over.
-- Een self-billingfactuur betaal jij uit. Je kunt self-billingovereenkomsten vastleggen op het tabblad **Overview** van de klant, onder **Self-billing agreements**.
+- Een self-billingfactuur betaal jij uit. Je kunt self-billingovereenkomsten vastleggen op het tabblad **Overview** van de klant, onder **Self-billing agreements**. Een eigenaar of beheerder legt de geldigheidsperiode vast. Vul na instemming door de leverancier de werkelijke datum en lokale tijd van de aanvaarding in, samen met de naam van de vertegenwoordiger. Je kunt een overeenkomst opslaan terwijl je op bevestiging wacht. Ontbreekt het tijdstip in een bestaande registratie, voeg dan vóór het uitgeven van de factuur een nieuwe registratie toe met de bevestigde gegevens. De overeenkomst moet geldig zijn op de factuurdatum.

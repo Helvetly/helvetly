@@ -57,7 +57,7 @@ type Config struct {
 	// DevSignIn exposes sign-in codes at /api/v1/auth/email/dev-code (development and tests only).
 	DevSignIn bool
 	Stripe    Stripe
-	// KSeFAPI: the Polish KSeF 2.0 API root (KSEF_API_URL), e.g. https://api-test.ksef.mf.gov.pl/v2; empty = off.
+	// KSeFAPI holds the reserved HTTPS endpoint (KSEF_API_URL). The server currently offers FA(3) file export.
 	KSeFAPI string
 	// UIDRegisterURL: the Swiss UID register's public SOAP service (UID_REGISTER_URL), for the client form's company
 	// lookup; the federal production endpoint by default, "off" = no lookups.

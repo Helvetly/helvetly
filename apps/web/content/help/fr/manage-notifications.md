@@ -4,15 +4,15 @@ description: Lisez les notifications dans la cloche, marquez-les comme lues et c
 category: Account and security
 categoryLabel: Compte et sécurité
 order: 5
-updated: 2026-11-11
+updated: 2026-11-28
 ---
 
 Choisissez ce que Helvetly vous signale et par quel canal.
 
-1. Cliquez sur **Notifications** dans la barre latérale pour ouvrir la cloche avec les derniers éléments, ou sur **All notifications** pour afficher la page complète.
+1. Ouvrez **Notifications** dans la barre latérale, puis **Voir toutes les notifications** pour afficher la liste complète.
 2. Sur la page Notifications, cliquez sur **Marquer tout comme lu**.
-3. Pour choisir les événements reçus par e-mail et dans la cloche, ouvrez **Paramètres → Paramètres du compte → Notifications**, cochez vos choix pour chaque événement et cliquez sur **Enregistrer les modifications**.
+3. Sur cette page, ouvrez **Préférences**. Dépliez une catégorie et choisissez, pour chaque événement, les notifications par e-mail ou dans la cloche. Cliquez sur **Enregistrer**.
 
 ## Bon à savoir
 
-- Les propriétaires et administrateurs peuvent activer **Résumé quotidien par courrier électronique** pour les mandats dans le menu de la page **Mandats**.
+- Avec Pro ou Business, les propriétaires et les administrateurs peuvent y activer **Résumé quotidien par courrier électronique**. Cette préférence de l’espace de travail est enregistrée immédiatement.

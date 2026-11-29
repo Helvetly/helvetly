@@ -8,6 +8,7 @@ import { PlanTable } from './plan-table'
 
 vi.mock('@/components/offer-provider', () => ({
   useOfferStatus: () => ({ status: 'current' }),
+  usePricingCurrency: () => 'chf',
 }))
 
 const cellsOf = (table: HTMLElement, name: string) =>

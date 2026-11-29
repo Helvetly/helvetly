@@ -193,6 +193,59 @@ func TestPaymentConfirmationOncePerPayment(t *testing.T) {
 	}
 }
 
+func TestConfirmationWriteFailureKeepsUnattemptedPaymentsQueued(t *testing.T) {
+	e := newEnv(t)
+	b, client := e.ready()
+	inv := e.issued(b, client, nil)
+	for _, amount := range []string{"10", "20"} {
+		e.invoice(b, "POST", path(inv.ID, "payments"), pay(amount), http.StatusCreated)
+	}
+
+	ctx := context.Background()
+	if _, err := e.raw.Exec(ctx, `ALTER TABLE payment_confirmations ADD CONSTRAINT fail_confirmation_finish CHECK (state <> 'sent') NOT VALID`); err != nil {
+		t.Fatal(err)
+	}
+	if err := e.svc.SendPaymentConfirmations(ctx); err == nil || len(e.mail.sent) != 1 {
+		t.Fatalf("first delivery: error %v, messages %d", err, len(e.mail.sent))
+	}
+	if _, err := e.raw.Exec(ctx, `ALTER TABLE payment_confirmations DROP CONSTRAINT fail_confirmation_finish`); err != nil {
+		t.Fatal(err)
+	}
+	if got := e.confirmations(b); len(got) != 1 || got[0].Text == e.mail.sent[0].Text {
+		t.Fatalf("expected the other payment to be confirmed, got %d messages", len(got))
+	}
+	if got := e.confirmations(b); len(got) != 0 {
+		t.Fatalf("retried an accepted delivery: %d messages", len(got))
+	}
+}
+
+func TestRecipientReadFailureRetriesBeforeConfirmingPayment(t *testing.T) {
+	e := newEnv(t)
+	b, client := e.ready()
+	inv := e.issued(b, client, nil)
+	e.invoice(b, "POST", path(inv.ID, "payments"), pay("20"), http.StatusCreated)
+	ctx := context.Background()
+	if _, err := e.raw.Exec(ctx, `UPDATE clients SET billing_email = 'new@example.test' WHERE id = $1`, client); err != nil {
+		t.Fatal(err)
+	}
+	// The invoice and its historical buyer still load while the live recipient lookup is unavailable.
+	if _, err := e.raw.Exec(ctx, `ALTER TABLE clients RENAME COLUMN website TO website_unavailable`); err != nil {
+		t.Fatal(err)
+	}
+	if got := e.confirmations(b); len(got) != 0 {
+		t.Fatalf("sent while the current recipient could not be read: %v", got[0].To)
+	}
+	e.do(b, "GET", path(inv.ID, "email"), nil, http.StatusInternalServerError, nil)
+	if _, err := e.raw.Exec(ctx, `ALTER TABLE clients RENAME COLUMN website_unavailable TO website`); err != nil {
+		t.Fatal(err)
+	}
+	now := e.svc.now()
+	e.svc.now = func() time.Time { return now.Add(2 * time.Minute) }
+	if got := e.confirmations(b); len(got) != 1 || len(got[0].To) != 1 || got[0].To[0] != "new@example.test" {
+		t.Fatalf("retried confirmation: %+v", got)
+	}
+}
+
 func TestPaymentConfirmationWorkspaceIsolation(t *testing.T) {
 	e := newEnv(t)
 	a, ca := e.ready()

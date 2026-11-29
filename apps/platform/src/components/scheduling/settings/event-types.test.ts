@@ -1,4 +1,4 @@
-import { eventTypeSummary } from './event-types'
+import { eventTypeDraft, eventTypeProblems, eventTypeSummary } from './event-types'
 
 const input = {
   name: 'Intro call',
@@ -40,4 +40,36 @@ test.each([
   [{ ...input, duration_minutes: NaN, max_horizon_days: NaN }, 'Online · Google Meet'],
 ])('an event type reads as one line', (draft, line) => {
   expect(eventTypeSummary(draft)).toBe(line)
+})
+
+test('editing an event type sends only writable fields from the API response', () => {
+  const fields = {
+    ...input,
+    name: 'Office visit',
+    mode: 'live' as const,
+    meeting_provider: null,
+    location: 'Bern',
+    host_ids: ['member-1'],
+    min_notice_minutes: 0,
+    bookable: false,
+  }
+  const response = {
+    ...fields,
+    id: 'type-1',
+    archived_at: null,
+    created_at: '2026-11-01T10:00:00Z',
+    updated_at: '2026-11-02T10:00:00Z',
+  }
+  expect(eventTypeDraft(response)).toEqual(fields)
+})
+
+test.each([
+  ['name', 100],
+  ['description', 2000],
+] as const)('%s uses the API character limit after trimming', (field, max) => {
+  const boundary = '🌍'.repeat(max)
+  expect(eventTypeProblems({ ...input, [field]: ` ${boundary} ` })).toEqual({})
+  expect(eventTypeProblems({ ...input, [field]: `${boundary}a` })).toEqual({
+    [field]: `Use at most ${max} characters.`,
+  })
 })

@@ -63,6 +63,39 @@ func TestMigrateFromDocumentRecordTags(t *testing.T) {
 	}
 }
 
+// Before version 105, only a non-null date without a rule was a manual choice.
+func TestMigrateEmployeeDocumentManualRetention(t *testing.T) {
+	ctx := t.Context()
+	p, pool := migrationProvider(t)
+	if _, err := p.UpTo(ctx, 104); err != nil {
+		t.Fatal(err)
+	}
+	_, err := pool.Exec(ctx, `INSERT INTO workspaces (id, name, created_at) VALUES ('w', 'Example', now());
+		INSERT INTO employees (id, workspace_id, first_name, last_name, employment_type, employment_start,
+			employing_entity, employer_country, work_country, created_at, updated_at)
+		VALUES ('emp', 'w', 'A', 'Example', 'permanent', '2024-01-01', 'Example', 'CH', 'CH', now(), now());
+		INSERT INTO documents (id, workspace_id, name, size, content_type, object_key, created_at, updated_at, employee_id, hr_private)
+		SELECT id, 'w', id, 1, 'application/pdf', id, now(), now(), 'emp', true FROM unnest(ARRAY['manual','rule','unknown']) id;
+		INSERT INTO employee_documents (document_id, workspace_id, employee_id, type, retain_until, retention_rule)
+		VALUES ('manual','w','emp','payroll_record','2036-01-31',NULL), ('rule','w','emp','payroll_record','2035-12-31','CH-RET-PAYROLL-001'),
+			('unknown','w','emp','other',NULL,NULL)`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := p.UpTo(ctx, 105); err != nil {
+		t.Fatal(err)
+	}
+	var retained, manual int
+	err = pool.QueryRow(ctx, `SELECT count(*), count(*) FILTER (WHERE manual_retain_until IS NOT NULL)
+		FROM employee_documents WHERE
+			(document_id = 'manual' AND manual_retain_until = '2036-01-31' AND retain_until = manual_retain_until AND retention_rule IS NULL)
+			OR (document_id = 'rule' AND retain_until = '2035-12-31' AND retention_rule = 'CH-RET-PAYROLL-001' AND manual_retain_until IS NULL)
+			OR (document_id = 'unknown' AND retain_until IS NULL AND manual_retain_until IS NULL)`).Scan(&retained, &manual)
+	if err != nil || retained != 3 || manual != 1 {
+		t.Fatalf("retention migration: %d preserved rows, %d manual choices, %v", retained, manual, err)
+	}
+}
+
 // TestConcurrentMigrateEmptySchema: the first deploy, where instances with their own pools (processes) all find an
 // empty schema, still comes up with every migration applied once.
 func TestConcurrentMigrateEmptySchema(t *testing.T) {

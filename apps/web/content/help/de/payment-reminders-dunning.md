@@ -1,23 +1,23 @@
 ---
 title: Zahlungserinnerungen und Mahnungen versenden
-description: Senden Sie automatische Erinnerungen für überfällige Rechnungen mit bis zu drei Stufen, Gebühren, Zinsen und einer QR-Rechnung über den Gesamtbetrag.
+description: Versenden Sie Zahlungserinnerungen in bis zu zehn Schritten, auf Wunsch mit Gebühren, Verzugszinsen und QR-Rechnung.
 category: Invoices and getting paid
 categoryLabel: Rechnungen und Bezahlung
 order: 12
-updated: 2026-11-15
+updated: 2026-11-28
 ---
 
 Lassen Sie Helvetly überfällige Rechnungen höflich und pünktlich für Sie erledigen.
 
 Automatische Erinnerungen erfordern **Pro** oder **Business**; jede gesendete Erinnerung verwendet eine automatisierte Aktion.
 
-1. Gehen Sie zu **Einstellungen → Dokumente → Mahnwesen** und aktivieren Sie **Erinnerungen automatisch versenden**.
-2. Richten Sie bis zu drei Ebenen ein. Stellen Sie für jede Ebene Folgendes ein: **Gesendet**, optional **Gebühr** und **Eigener Text**. Sie können auch **Verzugszinsen** festlegen.
-3. Überfällige Rechnungen erhalten dann jede Stufe einmal per E-Mail an die Rechnungsadresse des Kunden, mit einer QR-Rechnung über den Gesamtbetrag.
-4. Um eine Rechnung zu bearbeiten, öffnen Sie sie. Mit der Erinnerungskarte können Sie **Send … now**, **Pause** oder **Fortsetzen** verwenden. Jeder gesendete Brief wird als PDF geöffnet.
+1. Aktivieren Sie unter **Einstellungen → E-Mails an Kunden** die Option **Mahnungen für überfällige Rechnungen**.
+2. Öffnen Sie **Mahnstufen**, um bis zu zehn Schritte festzulegen. Legen Sie Zeitpunkt und Text je Schritt fest. Bei Bedarf können Sie eine QR-Rechnung beilegen sowie Gebühren und Verzugszinsen festlegen.
+3. Jeder Schritt sendet eine E-Mail an den Rechnungsempfänger. Die optionale QR-Rechnung weist den noch offenen Betrag aus.
+4. Öffnen Sie eine Rechnung, um die nächste Erinnerung manuell zu senden. Mit **Pause** oder **Fortsetzen** steuern Sie die automatischen Erinnerungen für diese Rechnung. Bereits versandte Erinnerungen können Sie als PDF öffnen.
 5. Um einen Client auszulassen, bearbeiten Sie den Client und deaktivieren Sie **Zahlungserinnerungen**.
 
 ## Gut zu wissen
 
-- Das Mahnrecht gilt nur für Rechnungen ohne Teilzahlungen.
+- Die Mahnfunktion gilt nur für Rechnungen ohne Ratenplan.
 - Sie können eine Erinnerung auch dann manuell senden, wenn das automatische Senden deaktiviert ist.

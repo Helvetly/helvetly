@@ -2,6 +2,7 @@ package invoices
 
 import (
 	"context"
+	"crypto/sha256"
 	"testing"
 )
 
@@ -47,6 +48,31 @@ func TestPaymentRequestRetriesAndIndependentPayments(t *testing.T) {
 	}
 	if ok, broken, err := e.st.VerifyChain(context.Background(), b.workspace); err != nil || !ok {
 		t.Fatalf("financial chain at %d: %v", broken, err)
+	}
+}
+
+func TestPaymentRequestRetainsNotificationChoice(t *testing.T) {
+	e := newEnv(t)
+	b, c := e.ready()
+	inv := e.issued(b, c, nil)
+	route := path(inv.ID, "payments")
+	body := pay("10", "request_id", "p1", "notify_client", false)
+	e.invoice(b, "POST", route, body, 201)
+	e.invoice(b, "POST", route, body, 201)
+	body["notify_client"] = true
+	e.fails(b, "POST", route, body, 409, "request_id_conflict")
+	delete(body, "notify_client")
+	e.fails(b, "POST", route, body, 409, "request_id_conflict")
+
+	// Earlier receipts recorded the money fields only, even if notify_client was explicitly set.
+	old := sha256.Sum256([]byte(`["10.00","","bank_transfer",null]`))
+	if _, err := e.raw.Exec(context.Background(), "UPDATE invoice_payment_requests SET params_hash=$1 WHERE invoice_id=$2", old[:], inv.ID); err != nil {
+		t.Fatal(err)
+	}
+	body["notify_client"] = false
+	after := e.invoice(b, "POST", route, body, 201)
+	if len(after.Payments) != 1 || after.AmountDue != "206.20" || len(e.confirmations(b)) != 0 {
+		t.Fatalf("legacy replay changed payment or notification: %+v", after)
 	}
 }
 

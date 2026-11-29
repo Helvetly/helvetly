@@ -4,7 +4,7 @@ description: Bjud in kollegor eller en redovisningskonsult via mejl eller länk 
 category: Team and workspace
 categoryLabel: Team och arbetsyta
 order: 4
-updated: 2026-11-24
+updated: 2026-11-28
 ---
 
 Bjud in kollegor eller din redovisningskonsult till arbetsytan med precis den åtkomst de behöver.
@@ -14,7 +14,7 @@ Free är för en person, så för att bjuda in någon behövs en betald plan. Ba
 1. Gå till **Members** och klicka på **Invite member**.
 2. Ange **Email**.
 3. Under **How to invite** väljer du **By email** eller **By link** (du delar länken själv).
-4. Välj en **Role**: Owner, Admin eller Member. För Member anger du **Access**: Full access, Read only, Accountant eller Custom per område.
+4. Välj **Admin** eller **Member**. Bara den som har rollen **Owner** kan bjuda in en annan **Owner**. För en medlem väljer du **Read only**, **Full access** eller **Custom** för att ställa in åtkomsten per område.
 5. Klicka på **Send invitation** eller **Create link**. Öppna inbjudningar finns på fliken **Invited**, där du kan skicka om eller återkalla dem.
 
 ## Bra att veta

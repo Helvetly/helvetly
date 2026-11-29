@@ -59,7 +59,7 @@ type Usage struct {
 	InvoiceDrafts, QuotesRetained                          int64
 	AutomationsThisMonth                                   int64 // automatic actions used and reserved
 	EmailsThisMonth                                        int64
-	WorkspaceAuditsThisMonth                               int64
+	ScheduledEventsThisMonth, WorkspaceAuditsThisMonth     int64
 }
 
 func (q Q) WorkspaceBilling(ctx context.Context, workspaceID string) (Billing, error) {
@@ -178,10 +178,11 @@ func (q Q) WorkspaceUsage(ctx context.Context, ws Workspace, from string, now ti
 			coalesce((SELECT n FROM monthly WHERE resource = 'automation_actions_per_month'), 0),
 			coalesce((SELECT n FROM monthly WHERE resource = 'emails_per_month'), 0),
 			coalesce((SELECT n FROM monthly WHERE resource = 'quotes_per_month'), 0),
+			coalesce((SELECT n FROM monthly WHERE resource = 'scheduled_events_per_month'), 0),
 		coalesce((SELECT n FROM monthly WHERE resource = 'workspace_audits_per_month'), 0)`,
 		ws.ID, from, ws.Today(now), UsagePeriod(now)).Scan(&u.Members, &u.Clients, &u.InvoicesThisMonth, &u.ExpensesThisMonth,
 		&u.Products, &u.Engagements, &u.SignaturesThisMonth, &u.StorageBytes, &u.AITokensThisMonth, &u.AIAutomationTokensThisMonth, &u.InvoiceDrafts, &u.QuotesRetained,
-		&u.AutomationsThisMonth, &u.EmailsThisMonth, &u.QuotesThisMonth, &u.WorkspaceAuditsThisMonth)
+		&u.AutomationsThisMonth, &u.EmailsThisMonth, &u.QuotesThisMonth, &u.ScheduledEventsThisMonth, &u.WorkspaceAuditsThisMonth)
 	return u, err
 }
 

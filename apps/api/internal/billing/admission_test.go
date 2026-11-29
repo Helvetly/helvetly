@@ -96,6 +96,10 @@ type admissionFiles struct {
 	objects map[string][]byte
 }
 
+func (f *admissionFiles) DiscardUpload(ctx context.Context, key string) error {
+	return f.Delete(ctx, key)
+}
+
 func (f *admissionFiles) Put(_ context.Context, key string, r io.Reader, _ int64, _, _ string) error {
 	b, err := io.ReadAll(r)
 	if err != nil {

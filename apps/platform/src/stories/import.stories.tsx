@@ -152,7 +152,7 @@ export const TooLarge: Story = {
       new File(['a,b'], 'clients.csv', { type: 'text/csv' }),
       new File([new Uint8Array(25 * 1024 * 1024 + 1)], 'scan.pdf', { type: 'application/pdf' }),
     ])
-    await expect(await body().findByText('scan.pdf is over 25 MB.')).toBeInTheDocument()
+    await expect(await body().findByText('scan.pdf is larger than 25 MB.')).toBeInTheDocument()
     const chosen = body().getByRole('table', { name: 'Chosen files' })
     await expect(within(chosen).getByText('clients.csv')).toBeVisible()
     await expect(within(chosen).queryByText('scan.pdf')).toBeNull()

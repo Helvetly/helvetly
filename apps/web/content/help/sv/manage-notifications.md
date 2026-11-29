@@ -4,15 +4,15 @@ description: Läs aviseringar i klockan, markera dem som lästa och välj vilka 
 category: Account and security
 categoryLabel: Konto och säkerhet
 order: 5
-updated: 2026-11-11
+updated: 2026-11-28
 ---
 
 Bestäm vad Helvetly ska meddela dig om och var.
 
-1. Klicka på **Notifications** i sidofältet för att öppna klockan med de senaste händelserna, eller klicka på **All notifications** för hela sidan.
+1. Öppna **Notifications** i sidofältet och välj **View all notifications** för att visa hela listan.
 2. Klicka på **Mark all as read** på sidan Notifications.
-3. Gå till **Settings → Account settings → Notifications** för att välja vad som når dig via mejl och i klockan. Markera per händelse och klicka på **Save changes**.
+3. Välj **Preferences** på sidan. Fäll ut en händelsegrupp, välj för varje händelse om du vill få mejl eller aviseringar i klockan och klicka på **Save**.
 
 ## Bra att veta
 
-- Ägare och administratörer kan aktivera **Daily e-mail digest** för uppdrag i sidmenyn på **Engagements**.
+- Med Pro eller Business kan ägare och administratörer även aktivera **Daily e-mail digest** här. Den inställningen gäller hela arbetsytan och sparas direkt.

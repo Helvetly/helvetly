@@ -386,7 +386,7 @@ var allStatuses = []string{"scheduled", "active", "ended", "cancelled"}
 
 // views reads the engagements matching f and all their periods in two queries.
 func (s *Service) views(ctx context.Context, ws string, f store.EngagementFilter) ([]EngagementView, error) {
-	var out []EngagementView
+	out := []EngagementView{}
 	err := s.db.Tx(ctx, func(q store.Q) error {
 		out = out[:0]
 		list, err := q.ListEngagements(ctx, ws, f)

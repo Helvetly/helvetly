@@ -4,15 +4,15 @@ description: Lesen Sie Benachrichtigungen in der Glocke, markieren Sie sie als g
 category: Account and security
 categoryLabel: Konto und Sicherheit
 order: 5
-updated: 2026-11-11
+updated: 2026-11-28
 ---
 
 Entscheiden Sie, was Helvetly Ihnen wo mitteilt.
 
-1. Klicken Sie in der Seitenleiste auf **Benachrichtigungen**, um die Glocke mit den neuesten Artikeln zu öffnen, oder klicken Sie auf **All notifications**, um die gesamte Seite anzuzeigen.
+1. Öffnen Sie **Benachrichtigungen** in der Seitenleiste. Mit **Alle Benachrichtigungen ansehen** gelangen Sie zur vollständigen Liste.
 2. Klicken Sie auf der Seite „Benachrichtigungen“ auf **Alle als gelesen markieren**.
-3. Um auszuwählen, was Sie per E-Mail und über die Glocke erreicht, gehen Sie zu **Einstellungen → Kontoeinstellungen → Benachrichtigungen**, kreuzen Sie die einzelnen Ereignisse an und klicken Sie auf **Änderungen speichern**.
+3. Wählen Sie auf dieser Seite **Präferenzen**. Klappen Sie eine Ereignisgruppe auf, wählen Sie für jedes Ereignis E-Mail oder Glocke und klicken Sie auf **Speichern**.
 
 ## Gut zu wissen
 
-- Besitzer und Administratoren können im **Tägliche E-Mail-Übersicht**-Seitenmenü einen **Aufträge** für Aufträge aktivieren.
+- Eigentümer und Administratoren mit Pro oder Business können hier auch **Tägliche E-Mail-Übersicht** aktivieren. Diese Einstellung für den Arbeitsbereich wird sofort gespeichert.

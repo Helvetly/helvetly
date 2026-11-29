@@ -7,6 +7,21 @@ import (
 	"testing"
 )
 
+// Empty pages use the same array contract as populated pages, including on a new workspace.
+func TestEmptyListIsArray(t *testing.T) {
+	e := newEnv(t)
+	b := e.workspace()
+	for _, query := range []string{"", "?sort=-created_at", "?attention=to_invoice"} {
+		var result struct {
+			Data []view `json:"data"`
+		}
+		e.do(b, "GET", "/api/v1/engagements"+query, nil, 200, &result)
+		if result.Data == nil || len(result.Data) != 0 {
+			t.Fatalf("empty engagements %q: want [], got %#v", query, result.Data)
+		}
+	}
+}
+
 // Pages served by SQL (stored-column sorts) join into the same list as one big page, and a listed engagement
 // whose due period is missing still gets it opened.
 func TestListSQLPagingMatchesOnePage(t *testing.T) {

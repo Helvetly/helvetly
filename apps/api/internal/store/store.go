@@ -39,7 +39,7 @@ type Q struct {
 	admission   Admission
 	features    FeatureGate
 	waits       AutomationWait
-	period      string // the quota month of the usage being admitted (AdmissionPeriod)
+	admissionAt time.Time
 }
 
 type dbtx interface {

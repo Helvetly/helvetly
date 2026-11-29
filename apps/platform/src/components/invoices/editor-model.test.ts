@@ -20,7 +20,6 @@ import {
   startInstalments,
   toInput,
   valuesFromInvoice,
-  withoutCreditLocks,
   type EditorLine,
 } from './editor-model'
 
@@ -271,7 +270,7 @@ test('moving, switching VAT off and locking credit notes', () => {
 
   expect(
     Object.keys(
-      withoutCreditLocks({
+      lockedInput('credit_note', {
         client_id: 'c',
         currency: 'CHF',
         vat_mode: 'none',
@@ -328,6 +327,17 @@ test('a final invoice sends its prepayment ids; other kinds never do', () => {
   expect(prepaidTotal(prepayments)).toBe('1250.55')
   expect(prepaidTotal([])).toBe('0.00')
 })
+
+test.each(['debit_note', 'corrected'] as const)(
+  '%s keeps the preceding client and currency while allowing changes to VAT and lines',
+  (kind) => {
+    const { input } = toInput({ ...emptyValues(settings), client_id: 'cli_1' })
+    const saved = lockedInput(kind, input)
+    expect(saved).not.toHaveProperty('client_id')
+    expect(saved).not.toHaveProperty('currency')
+    expect(saved).toMatchObject({ vat_mode: input.vat_mode, lines: input.lines })
+  },
+)
 
 test('proforma and self-billed send no payment methods; invoices keep theirs', () => {
   const { input } = toInput({ ...emptyValues(settings), client_id: 'cli_1' })

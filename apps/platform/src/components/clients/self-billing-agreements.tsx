@@ -1,4 +1,5 @@
 'use client'
+import { languageTag } from '@helvetly/i18n'
 import { Button } from '@helvetly/ui/components/button'
 import { FormField } from '@helvetly/ui/components/form-field'
 import { HelpPopover } from '@helvetly/ui/components/help-popover'
@@ -26,7 +27,11 @@ const HELP = [
   'selfBillingHelp5',
 ] as const
 
-const EMPTY = { starts_on: '', ends_on: '', accepted_by: '', note: '' }
+const EMPTY = { starts_on: '', ends_on: '', accepted_at: '', accepted_by: '', note: '' }
+const acceptedTime = new Intl.DateTimeFormat(languageTag, {
+  dateStyle: 'medium',
+  timeStyle: 'short',
+})
 
 /** The prior agreements a self-billed invoice for this client needs (EU VAT Directive Art. 224). */
 export function SelfBillingAgreements({ clientId }: { clientId: string }) {
@@ -46,7 +51,6 @@ export function SelfBillingAgreements({ clientId }: { clientId: string }) {
     mutationFn: (input: AgreementInput) => booksApi.createAgreement(clientId, input),
     onSuccess: async () => {
       setAdding(false)
-      setValues(EMPTY)
       toast.success(translate('agreementAdded'))
       await refresh()
     },
@@ -75,7 +79,13 @@ export function SelfBillingAgreements({ clientId }: { clientId: string }) {
   const submit = (event: FormEvent) => {
     event.preventDefault()
     if (!values.starts_on) return setErrors({ starts_on: translate('enterTheStartDate') })
+    const accepted = values.accepted_at ? new Date(values.accepted_at) : null
+    if (accepted && (!Number.isFinite(accepted.getTime()) || accepted.getTime() > Date.now()))
+      return setErrors({ accepted_at: translate('selfBillingPastAcceptance') })
+    if (accepted && !values.accepted_by.trim())
+      return setErrors({ accepted_by: translate('selfBillingRepresentativeRequired') })
     create.mutate({
+      accepted_at: accepted?.toISOString() ?? null,
       starts_on: values.starts_on,
       ends_on: values.ends_on || null,
       accepted_by: values.accepted_by.trim() || null,
@@ -117,7 +127,14 @@ export function SelfBillingAgreements({ clientId }: { clientId: string }) {
           </HelpPopover>
         </div>
         {manager && !adding && (
-          <Button variant="outline" onClick={() => setAdding(true)}>
+          <Button
+            variant="outline"
+            onClick={() => {
+              setValues(EMPTY)
+              setErrors({})
+              setAdding(true)
+            }}
+          >
             <Plus />
             {translate('addAgreement')}
           </Button>
@@ -144,7 +161,26 @@ export function SelfBillingAgreements({ clientId }: { clientId: string }) {
             </FormField>
           </div>
           <FormField
+            id="sba-accepted_at"
+            label={translate('selfBillingAcceptedAt')}
+            error={errors.accepted_at}
+          >
+            <Input
+              type="datetime-local"
+              {...field('accepted_at')}
+              aria-describedby={
+                errors.accepted_at
+                  ? 'sba-accepted_at-error sba-acceptance-help'
+                  : 'sba-acceptance-help'
+              }
+            />
+            <p id="sba-acceptance-help" className="text-body-sm text-muted-foreground">
+              {translate('selfBillingAcceptedAtHint')}
+            </p>
+          </FormField>
+          <FormField
             id="sba-accepted_by"
+            required={Boolean(values.accepted_at)}
             label={translate('acceptedBy')}
             error={errors.accepted_by}
           >
@@ -187,14 +223,23 @@ export function SelfBillingAgreements({ clientId }: { clientId: string }) {
               <span className="grid gap-0.5">
                 <span className="text-[14px]">
                   {formatDate(agreement.starts_on)} –{' '}
-                  {agreement.ends_on ? formatDate(agreement.ends_on) : 'open-ended'}
+                  {agreement.ends_on
+                    ? formatDate(agreement.ends_on)
+                    : translate('selfBillingOpenEnded')}
                 </span>
                 <span className="text-[12.5px] text-muted-foreground">
                   {[
-                    agreement.accepted_by && `Accepted by ${agreement.accepted_by}`,
+                    agreement.accepted_at
+                      ? translate('selfBillingAcceptanceRecorded', {
+                          when: acceptedTime.format(new Date(agreement.accepted_at)),
+                        })
+                      : translate('selfBillingAcceptancePending'),
+                    agreement.accepted_by,
                     agreement.note,
                     agreement.first_used_at &&
-                      `In use since ${formatDate(agreement.first_used_at)}`,
+                      translate('selfBillingUsedSince', {
+                        when: formatDate(agreement.first_used_at),
+                      }),
                   ]
                     .filter(Boolean)
                     .join(' · ')}

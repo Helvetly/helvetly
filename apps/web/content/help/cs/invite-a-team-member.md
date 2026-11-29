@@ -3,7 +3,7 @@ title: Pozvání člena týmu
 description: Pozvěte kolegy nebo účetního e-mailem či odkazem a zvolte jejich roli a přístup.
 category: Team and workspace
 order: 4
-updated: 2026-11-24
+updated: 2026-11-28
 ---
 
 Přizvěte kolegy nebo účetního do pracovního prostoru právě s tím přístupem, který potřebují.
@@ -13,7 +13,7 @@ Free je pro jednu osobu, takže pozvat někoho lze jen s placeným tarifem. Basi
 1. Přejděte do **Members** a klikněte na **Invite member**.
 2. Zadejte jejich **Email**.
 3. V **How to invite** zvolte **By email** nebo **By link** (odkaz sdílíte sami).
-4. Zvolte **Role**: Owner, Admin nebo Member. U Member nastavte **Access**: Full access, Read only, Accountant nebo Custom podle oblastí.
+4. Vyberte **Admin** nebo **Member**. Dalšího uživatele s rolí **Owner** může pozvat jen vlastník. Pro člena vyberte **Read only**, **Full access** nebo **Custom** pro nastavení přístupu k jednotlivým oblastem.
 5. Klikněte na **Send invitation** nebo **Create link**. Otevřené pozvánky jsou na kartě **Invited**, kde je lze znovu odeslat či odvolat.
 
 ## Co je dobré vědět

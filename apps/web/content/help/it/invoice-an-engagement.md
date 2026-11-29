@@ -4,15 +4,15 @@ description: Fattura un periodo di incarico in anticipo o in base all’utilizzo
 category: Engagements
 categoryLabel: Incarichi
 order: 3
-updated: 2026-11-11
+updated: 2026-11-28
 ---
 
 Trasforma un periodo di incarico in una fattura e mostra al cliente il lavoro che la giustifica.
 
 1. Apri l’incarico e scorri fino a **Periodi**.
-2. Per la fatturazione anticipata, fai clic su **Fattura in anticipo** su un periodo. Per il lavoro svolto, fai clic su **Utilizzo della fattura**. La freccia accanto propone l’altro stile di righe (una riga riepilogativa o una per ogni registrazione).
-3. Si apre una bozza di fattura. Controllala ed emettila.
-4. Per condividere il lavoro svolto, fai clic su **Scarica il rapporto** o **Send report**. Compila To, Cc, Subject e Message, poi invia.
+2. Per fatturare il periodo in anticipo scegli **Fattura in anticipo**. Per le prestazioni ancora da fatturare scegli **Utilizzo della fattura**. Per passare da una riga riepilogativa a una riga per registrazione o viceversa, apri il menu **…** del periodo (**Azioni del periodo**) e scegli l’altra opzione di fatturazione delle prestazioni.
+3. Controlla la bozza che si apre. La creazione della bozza non emette la fattura e non la invia per e-mail. Emettila quando è pronta.
+4. Apri **Azioni del periodo**. Scegli **Scarica il rapporto** per scaricare il PDF oppure **Invia il rapporto…** per inviarlo via e-mail. Verifica destinatario, oggetto e messaggio, aggiungi eventuali destinatari in copia e invia il rapporto.
 
 ## Da sapere
 

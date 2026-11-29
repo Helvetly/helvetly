@@ -75,9 +75,9 @@ func (s *Service) emailInvoice(ctx context.Context, sess store.Session, inv stor
 	if s.mail == nil {
 		return auth.Error(http.StatusServiceUnavailable, "mail_unavailable", "Email is not set up on this server.", nil)
 	}
-	client, clientErr, to := s.recipients(ctx, sess.Workspace.ID, inv, body.To)
-	if clientErr != nil && !errors.Is(clientErr, store.ErrNotFound) {
-		return clientErr
+	client, to, err := s.recipients(ctx, sess.Workspace.ID, inv, body.To)
+	if err != nil {
+		return err
 	}
 	p := newParser()
 	to = addresses(p, "to", to)
@@ -113,7 +113,7 @@ func (s *Service) emailInvoice(ctx context.Context, sess store.Session, inv stor
 	} else { // without a company email, the member who sends gets the answer
 		m.ReplyTo = sess.User.Email
 	}
-	if clientErr == nil && client.EInvoiceFormat != "" && client.EInvoiceFormat != "none" {
+	if client.EInvoiceFormat != "" && client.EInvoiceFormat != "none" {
 		// a client that asked for XML gets it or nothing: a PDF alone would not be the invoice it can process
 		if err := s.db.RequireFeature(ctx, sess.Workspace.ID, store.FeatureEInvoiceXML); err != nil {
 			return err

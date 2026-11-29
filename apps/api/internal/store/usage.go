@@ -21,13 +21,12 @@ func UsagePeriodStart(now time.Time) time.Time {
 	return time.Date(t.Year(), t.Month(), 1, 0, 0, 0, 0, time.UTC)
 }
 
-// AdmissionPeriod is the quota month an admission compares usage in: the month the operation being admitted is
-// recorded in (ConsumeUsage, ReserveUsage), or now's for any other check.
-func (q Q) AdmissionPeriod(now time.Time) string {
-	if q.period != "" {
-		return q.period
+// AdmissionTime is the time of the operation being counted, or now for an independent capacity check.
+func (q Q) AdmissionTime(now time.Time) time.Time {
+	if !q.admissionAt.IsZero() {
+		return q.admissionAt
 	}
-	return UsagePeriod(now)
+	return now
 }
 
 // UsageOp is one operation counted against a monthly limit.
@@ -82,7 +81,7 @@ func (q Q) recordUsage(ctx context.Context, workspaceID string, op UsageOp, now 
 		case !errors.Is(err, pgx.ErrNoRows):
 			return err
 		}
-		q.period = UsagePeriod(now)
+		q.admissionAt = now
 		if err := q.Admit(ctx, workspaceID, op.Resource, op.Amount); err != nil {
 			return err
 		}
@@ -92,7 +91,7 @@ func (q Q) recordUsage(ctx context.Context, workspaceID string, op UsageOp, now 
 		}
 		_, err = q.db.Exec(ctx, `INSERT INTO usage_events (workspace_id, resource, operation, params_hash, period, reserved, consumed,
 			created_at, settled_at) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
-			workspaceID, op.Resource, op.ID, hash, q.period, reserved, consumed, now, settled)
+			workspaceID, op.Resource, op.ID, hash, UsagePeriod(now), reserved, consumed, now, settled)
 		return err
 	})
 	return replay, err

@@ -279,6 +279,8 @@ func used(u store.Usage, l Limit) int64 {
 		return u.AutomationsThisMonth
 	case Emails:
 		return u.EmailsThisMonth
+	case ScheduledEvents:
+		return u.ScheduledEventsThisMonth
 	case WorkspaceAudits:
 		return u.WorkspaceAuditsThisMonth
 	}

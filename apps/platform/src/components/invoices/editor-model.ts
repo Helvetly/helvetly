@@ -473,26 +473,21 @@ export function reasonTarget(field: string | undefined): { field: string; line?:
   return null
 }
 
-/** A credit note keeps the invoice's client, currency, VAT mode and discount: never sent. */
-export function withoutCreditLocks(input: Partial<InvoiceInput>): Partial<InvoiceInput> {
-  const copy = { ...input }
-  delete copy.client_id
-  delete copy.currency
-  delete copy.vat_mode
-  delete copy.discount_percent
-  delete copy.payment_methods
-  return copy
-}
-
-/** Fields a kind never sends: a credit note's locks; proforma and self-billed have no payment methods. */
 export function lockedInput(
   kind: InvoiceKind,
   input: Partial<InvoiceInput>,
 ): Partial<InvoiceInput> {
-  if (kind === 'credit_note') return withoutCreditLocks(input)
-  if (kind !== 'proforma' && kind !== 'self_billed') return input
   const copy = { ...input }
-  delete copy.payment_methods
+  if (kind === 'credit_note' || kind === 'debit_note' || kind === 'corrected') {
+    delete copy.client_id
+    delete copy.currency
+  }
+  if (kind === 'credit_note') {
+    delete copy.vat_mode
+    delete copy.discount_percent
+  }
+  if (kind === 'credit_note' || kind === 'proforma' || kind === 'self_billed')
+    delete copy.payment_methods
   return copy
 }
 

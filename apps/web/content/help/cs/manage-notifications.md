@@ -3,15 +3,15 @@ title: Správa oznámení
 description: Čtěte oznámení pod zvonkem, označujte je jako přečtená a zvolte události pro e-mail i zvonek.
 category: Account and security
 order: 5
-updated: 2026-11-11
+updated: 2026-11-28
 ---
 
 Rozhodněte, na co vás Helvetly upozorní a kde.
 
-1. Klikněte na **Notifications** v postranním panelu pro zvonek s nejnovějšími položkami nebo na **All notifications** pro celou stránku.
+1. V postranním panelu otevřete **Notifications**. Úplný seznam zobrazíte pomocí **View all notifications**.
 2. Na stránce Notifications klikněte na **Mark all as read**.
-3. Události pro e-mail a zvonek vyberete v **Settings → Account settings → Notifications**. Zaškrtněte jednotlivé události a klikněte na **Save changes**.
+3. Na této stránce zvolte **Preferences**. Rozbalte skupinu událostí, u každé zvolte oznámení e-mailem nebo v aplikaci a klikněte na **Save**.
 
 ## Co je dobré vědět
 
-- Vlastníci a správci mohou v nabídce stránky **Engagements** zapnout **Daily e-mail digest** pro zakázky.
+- Vlastníci a správci s tarifem Pro nebo Business zde mohou zapnout **Daily e-mail digest**. Toto nastavení pracovního prostoru se uloží okamžitě.

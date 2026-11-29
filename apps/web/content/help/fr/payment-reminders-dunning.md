@@ -1,20 +1,20 @@
 ---
 title: Envoyer des rappels de paiement
-description: Envoyez des rappels automatiques pour les factures en retard avec jusqu’à trois niveaux, des frais, des intérêts et une QR-facture pour le total.
+description: Envoyez jusqu’à dix rappels de paiement, avec des frais, des intérêts et une QR-facture si nécessaire.
 category: Invoices and getting paid
 categoryLabel: Factures et encaissements
 order: 12
-updated: 2026-11-15
+updated: 2026-11-28
 ---
 
 Laissez Helvetly relancer les factures en retard avec courtoisie et au bon moment.
 
 Les rappels automatiques nécessitent **Pro** ou **Business** ; chaque rappel envoyé consomme une action automatisée.
 
-1. Ouvrez **Paramètres → Documents → Relance** et activez **Envoyer des rappels automatiquement**.
-2. Configurez jusqu’à trois niveaux. Pour chacun, définissez **Envoyé**, éventuellement **Frais** et **Texte propre**. Vous pouvez aussi définir **Intérêts moratoires**.
-3. Chaque niveau est ensuite envoyé une seule fois pour les factures en retard, par e-mail à l’adresse de facturation du client, avec une QR-facture pour le total.
-4. Pour agir sur une seule facture, ouvrez-la. La carte des rappels propose **Send … now**, **Pause** ou **CV**. Chaque courrier envoyé s’ouvre en PDF.
+1. Dans **Paramètres → E-mails aux clients**, activez **Rappels des factures échues**.
+2. Ouvrez **Niveaux de rappel** pour définir jusqu’à dix étapes. Choisissez le délai et le texte de chaque rappel. Vous pouvez joindre une QR-facture et prévoir des frais ou des intérêts.
+3. Chaque étape envoie un e-mail au destinataire de la facture. Si vous joignez une QR-facture, elle indique le montant restant dû.
+4. Ouvrez une facture pour envoyer manuellement le prochain rappel. Les boutons **Pause** et **Reprendre** permettent de suspendre et de reprendre les rappels automatiques de cette facture. Chaque rappel envoyé est disponible en PDF.
 5. Pour exclure un client, modifiez-le et désactivez **Rappels de paiement**.
 
 ## Bon à savoir

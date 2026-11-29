@@ -97,6 +97,8 @@ import { among, oneValue, type QueryField } from '@/lib/list-query'
 import { useCan } from '@/lib/permissions'
 import { usePrefetch, useSession } from '@/lib/queries'
 import { setUrlQuery } from '@/lib/url-query'
+import { useListPageBounds } from '@/lib/use-list-page-bounds'
+import { useSelectedRows } from '@/lib/use-selected-rows'
 import { useStableCallback } from '@/lib/use-stable-callback'
 
 import { composeQuery, isLegacyEditorPath, parseCompose } from './compose'
@@ -296,7 +298,6 @@ export function InvoicesPage() {
   const queryClient = useQueryClient()
 
   const [search, setSearch] = useState(params.search)
-  const [selected, setSelected] = useState<ReadonlySet<string>>(new Set())
   const [deleting, setDeleting] = useState<InvoiceListItem[] | null>(null)
   const [issuing, setIssuing] = useState<string[] | null>(null)
   const [deriving, setDeriving] = useState<DeriveFrom | null>(null)
@@ -350,6 +351,8 @@ export function InvoicesPage() {
   })
 
   const rows = list.data?.data ?? []
+  const { selected, selectedRows, setSelected, toggleRow } = useSelectedRows(rows)
+  useListPageBounds(params.page, list, (page) => update({ page }))
   const meta = list.data?.meta
   const filtered =
     Boolean(params.search) ||
@@ -361,17 +364,10 @@ export function InvoicesPage() {
     params.totalMin !== null ||
     params.totalMax !== null
   const allSelected = rows.length > 0 && rows.every((row) => selected.has(row.id))
-  const selectedRows = rows.filter((row) => selected.has(row.id))
   const selectedDrafts = selectedRows.filter((row) => row.status === 'draft')
   // Paying and issuing do not depend on the role (only voiding does).
   const payable = selectedRows.filter((row) => availableCommands(row, false).payment)
   const issuable = selectedRows.filter((row) => availableCommands(row, false).issue)
-  const toggleRow = (id: string) =>
-    setSelected((current) => {
-      const next = new Set(current)
-      if (!next.delete(id)) next.add(id)
-      return next
-    })
 
   const downloadPdfs = () => {
     // Each PDF is its own download; browsers ask once before allowing several.
@@ -505,7 +501,7 @@ export function InvoicesPage() {
         }}
         selectAll={
           rows.length && !allSelected
-            ? { onSelect: () => setSelected(new Set(rows.map((row) => row.id))) }
+            ? { onSelect: () => setSelected(new Set([...selected, ...rows.map((row) => row.id)])) }
             : undefined
         }
         onRefresh={() => void queryClient.invalidateQueries({ queryKey: ['invoices'] })}

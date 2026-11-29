@@ -18,7 +18,7 @@ test('dashboard audit compares originals and links the missing agreement to the 
   await drawer.getByText('Contract reference without a file link').click()
   await expect(drawer.getByRole('link', { name: text(issued.number) })).toHaveAttribute(
     'href',
-    `/invoices?id=${text(issued.id)}`,
+    new RegExp(`^/invoices/?\\?id=${text(issued.id)}$`),
   )
   await expect(drawer.getByText('1 of 1 originals read · 0 with limited coverage')).toBeVisible()
 })

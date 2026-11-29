@@ -4,14 +4,14 @@ description: Arbeta snabbare med kortkommandon för snabbåtgärder, Heidi, sido
 category: Getting started
 categoryLabel: Kom igång
 order: 2
-updated: 2026-11-11
+updated: 2026-11-28
 ---
 
 Med några tangenter når du nästan överallt i Helvetly utan att ta till musen.
 
 1. Tryck på `?` för att se alla kortkommandon, eller klicka på ditt namn nere till vänster och välj **Keyboard shortcuts**.
-2. ⌘K eller `/` öppnar snabbåtgärder, ⌘J öppnar eller stänger Heidi, och ⌘B visar eller döljer sidofältet. I Windows och Linux använder du Ctrl i stället för ⌘.
-3. `H` öppnar Help & feedback, och `G` följt av `N` går till Notifications. `D` växlar tema: ljust, mörkt och sedan system. `N` skapar en ny post, precis som sidans **New**-knapp.
+2. `⌘K` eller `/` öppnar **Quick Actions**. Med `⌘,` öppnar du **Settings** och med `⌘B` visar eller döljer du sidofältet. Om Heidi är tillgänglig kan du öppna eller stänga hennes panel med `⌘J`. I Windows och Linux använder du Ctrl i stället för ⌘.
+3. Med `H` öppnar du **Help & feedback**. Tryck på `G` och sedan på `N` för att öppna **Notifications**. Med `D` växlar du mellan ljust, mörkt och systemets tema. På sidor där du kan skapa en ny post öppnar `N` formuläret.
 
 ## Bra att veta
 

@@ -3,7 +3,7 @@ title: Credit notes, proformas, prepayments and other document types
 description: Create partial, prepayment, proforma and self-billed invoices, plus credit notes, debit notes and corrected invoices.
 category: Invoices and getting paid
 order: 4
-updated: 2026-11-15
+updated: 2026-11-28
 ---
 
 Besides regular invoices, Helvetly handles every common invoice document type.
@@ -19,4 +19,4 @@ Credit notes, debit notes and corrected invoices need **Pro** or **Business**; t
 ## Good to know
 
 - A corrected invoice replaces the original once you issue it, and any payments move over.
-- A self-billed invoice is paid out by you. You can record self-billing agreements on the client's **Overview** tab, under **Self-billing agreements**.
+- A self-billed invoice is paid out by you. You can record self-billing agreements on the client's **Overview** tab, under **Self-billing agreements**. An owner or admin records the dates the agreement covers. Once the supplier has accepted, enter the actual local date and time of acceptance and the representative’s name. You can save an agreement while confirmation is pending. If it was saved without an acceptance time, add a new record with the documented acceptance before issuing an invoice. The agreement must cover the invoice’s issue date.

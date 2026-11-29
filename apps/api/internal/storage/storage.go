@@ -257,7 +257,7 @@ func (s *S3) Get(ctx context.Context, key string) ([]byte, error) {
 	defer obj.Close()
 	b, err := io.ReadAll(obj)
 	if err != nil {
-		return nil, fmt.Errorf("storage get %s: %w", key, err)
+		return nil, fmt.Errorf("storage get %s: %w", key, classify(err))
 	}
 	return b, nil
 }
@@ -344,6 +344,16 @@ func (s *S3) Copy(ctx context.Context, src, dst string) error {
 // was recorded. A business record's object under retention is refused here, before storage is asked; storage's own
 // refusal (Object Lock) is an error too, never a success.
 func (s *S3) Delete(ctx context.Context, key string) error {
+	return s.deleteObject(ctx, key, false)
+}
+
+// DiscardUpload removes an abandoned PUT at a key unique to that attempt. If storage wrote the object but its
+// acknowledgement was lost, its version was never recorded. Resolve that version so a delete marker cannot hide it.
+func (s *S3) DiscardUpload(ctx context.Context, key string) error {
+	return s.deleteObject(ctx, key, true)
+}
+
+func (s *S3) deleteObject(ctx context.Context, key string, discard bool) error {
 	blocked, err := s.reg.DeleteBlocked(ctx, key, s.now())
 	if err != nil {
 		return fmt.Errorf("storage delete %s: %w", key, err)
@@ -354,6 +364,16 @@ func (s *S3) Delete(ctx context.Context, key string) error {
 	v, err := s.version(ctx, key)
 	if err != nil {
 		return err
+	}
+	if discard && v == "" {
+		info, err := s.client.StatObject(ctx, s.bucket, key, minio.StatObjectOptions{})
+		if err != nil {
+			if errors.Is(classify(err), store.ErrNotFound) {
+				return s.reg.ObjectDeleted(ctx, key)
+			}
+			return fmt.Errorf("storage stat abandoned upload %s: %w", key, classify(err))
+		}
+		v = info.VersionID
 	}
 	if err := s.client.RemoveObject(ctx, s.bucket, key, minio.RemoveObjectOptions{VersionID: v}); err != nil {
 		return fmt.Errorf("storage delete %s: %w", key, classify(err))
