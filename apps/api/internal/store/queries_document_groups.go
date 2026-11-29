@@ -200,7 +200,7 @@ func (q Q) DocumentGroups(ctx context.Context, workspaceID string, f DocumentFil
 		label = "coalesce(min(gc.name), '')"
 	}
 	rows, err := q.db.Query(ctx, strings.Replace(from, "%s", "SELECT "+col+", "+label+", count(*), coalesce(sum(d.size), 0)", 1)+
-		" GROUP BY 1 ORDER BY 1", args...)
+		documentAccessSQL(ctx, workspaceID)+" GROUP BY 1 ORDER BY 1", args...)
 	if err != nil {
 		return nil, err
 	}
@@ -229,7 +229,7 @@ func (q Q) GroupedFiles(ctx context.Context, workspaceID string, f DocumentFilte
 	from, args := groupedFrom(workspaceID, f)
 	args = append(args, limit)
 	rows, err := q.db.Query(ctx, strings.Replace(from, "%s", `SELECT d.id, d.name, d.object_key, d.content_type, d.size,
-		g.type, g.year, g.client, coalesce(gc.name, '')`, 1)+" ORDER BY d.created_at, d.id LIMIT $"+strconv.Itoa(len(args)), args...)
+		g.type, g.year, g.client, coalesce(gc.name, '')`, 1)+documentAccessSQL(ctx, workspaceID)+" ORDER BY d.created_at, d.id LIMIT $"+strconv.Itoa(len(args)), args...)
 	if err != nil {
 		return nil, err
 	}

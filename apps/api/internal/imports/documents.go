@@ -5,6 +5,7 @@ import (
 	"net/http"
 
 	"helvetly.com/api/internal/auth"
+	"helvetly.com/api/internal/permissions"
 	"helvetly.com/api/internal/store"
 	"helvetly.com/api/internal/uploads"
 )
@@ -29,7 +30,7 @@ func (s *Service) fromDocuments(w http.ResponseWriter, r *http.Request, sess sto
 			return err
 		}
 	}
-	ctx := r.Context()
+	ctx := permissions.DocumentContext(r.Context(), r, sess)
 	if err := s.gate(ctx, s.db.Q, sess.Workspace.ID, sess.User.ID); err != nil {
 		return err
 	}

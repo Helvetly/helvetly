@@ -85,20 +85,13 @@ export du compte. Helvetly l’assiste également, si nécessaire, pour les anal
 
 ## 9. Effacement et restitution
 
-Pendant le contrat, le Client peut exporter toutes ses données à tout moment (Settings → Workspace →
-Export all data). Lorsqu’un espace est supprimé, plus personne ne peut y accéder, mais ses données
-et fichiers restent stockés ; la plateforme ne les efface pas encore automatiquement et aucune
-durée d’effacement n’a encore été fixée. La conservation des pièces de gestion pendant la durée
-légale (en Suisse, 10 ans, art. 958f CO, Olico) incombe au Client en tant que responsable du
-traitement. Sur demande du Client, Helvetly efface plus tôt les données d’un espace supprimé si la
-loi le permet. Dans les 30 jours, le propriétaire qui a supprimé l’espace peut le restaurer, avec
-ceux de ses membres dont le compte existe encore. Peu après la suppression, une tâche en
-arrière-plan conserve en outre une copie d’archive : un ZIP des enregistrements et fichiers de
-l’espace, avec une note indiquant qui l’a supprimé, quand, et ses membres, qui reflète l’espace tel
-qu’il est au moment où la tâche s’exécute ; elle est stockée comme les données de l’espace. Les
-données des employés et des salaires font partie de l’espace : l’export du propriétaire et la copie
-d’archive les incluent dans un dossier distinct ; à la suppression, elles sont traitées comme les
-autres données de l’espace.
+Avant de supprimer l’espace, le Client peut en télécharger le ZIP de gestion depuis **Paramètres → Espace de travail → Exporter toutes les données**. Le ZIP de l’espace de travail contient les fichiers et dossiers de Documents, les clients et leurs contacts, les produits et services, les factures, offres et avoirs (PDF conservés et CSV), les dépenses et justificatifs, les paiements, les mandats et relevés de temps, les paramètres de base et, s’il y en a, les données du personnel et de paie.
+
+Le propriétaire qui a supprimé l’espace peut le restaurer depuis son compte pendant le délai de 30 jours. Les membres retrouvent leur accès et l’abonnement reste résilié. Helvetly peut conserver une copie de récupération interne pendant ce délai.
+
+La restauration est possible jusqu’à 30 jours après la suppression. Helvetly efface alors définitivement les enregistrements de l’espace en base, ses fichiers et leurs versions, ainsi que la copie temporaire. Si un verrou de stockage ou une mesure légale empêche l’effacement d’un fichier, Helvetly l’efface dès la levée de la restriction.
+
+Le Client est responsable de la conservation de ses pièces comptables pendant la durée légale. Sur demande, Helvetly efface plus tôt les données d’un espace supprimé lorsque la loi le permet.
 
 ## 10. Violations de données
 

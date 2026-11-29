@@ -95,6 +95,7 @@ func newEnv(t *testing.T) *env {
 type browser struct {
 	c    *http.Client
 	csrf string
+	user string
 }
 
 // workspace makes a workspace on plan with one person of role in it.
@@ -119,7 +120,7 @@ func (e *env) workspace(plan, role string) (*browser, string) {
 	jar, _ := cookiejar.New(nil)
 	base, _ := url.Parse(e.srv.URL)
 	jar.SetCookies(base, []*http.Cookie{{Name: "helvetly_session", Value: token, Path: "/"}})
-	return &browser{c: &http.Client{Jar: jar}, csrf: csrf}, ws
+	return &browser{c: &http.Client{Jar: jar}, csrf: csrf, user: u.ID}, ws
 }
 
 func (e *env) do(b *browser, method, path string, body any) (int, map[string]any) {
@@ -970,5 +971,48 @@ func TestOverride(t *testing.T) {
 	e.tick()
 	if status, problem := e.row(ws); status != "failed" || problem != ProblemPlan {
 		t.Fatalf("after the override was cleared: %s %s", status, problem)
+	}
+}
+
+func TestPendingWorkspacePurgeDoesNotDeleteAReplacementDomain(t *testing.T) {
+	e := newEnv(t)
+	ctx := t.Context()
+	const host = "portal.replacement.ch"
+	first, firstWS := e.workspace(billing.Business, "owner")
+	e.add(first, host)
+	oldID := e.cfID(firstWS)
+	cutoff := e.clock.Add(-store.WorkspaceRestoreWindow).Truncate(time.Microsecond)
+	if err := e.st.DeleteWorkspace(ctx, firstWS, "wdl_domain", first.user, cutoff); err != nil {
+		t.Fatal(err)
+	}
+	if err := e.st.PurgeWorkspace(ctx, firstWS, cutoff, e.clock); err != nil {
+		t.Fatal(err)
+	}
+
+	replacement, ws := e.workspace(billing.Business, "owner")
+	d := store.WorkspaceDomain{ID: auth.NewID("dom"), WorkspaceID: ws, Hostname: host, Status: store.DomainPending,
+		VerifiedAt: &e.clock, NextCheckAt: e.clock, StatusSince: e.clock, CreatedBy: replacement.user, CreatedAt: e.clock, UpdatedAt: e.clock}
+	if err := e.st.CreateWorkspaceDomain(ctx, d); err != nil {
+		t.Fatal(err)
+	}
+	// The replacement reserved the hostname, but its Cloudflare ID has not been stored yet.
+	if err := e.svc.PurgeHostnames(ctx, []string{oldID}); !errors.Is(err, errReplacementDomainPending) {
+		t.Fatal(err)
+	}
+	if existing := e.cf.hostname(host); existing.ID != oldID {
+		t.Fatalf("cleanup interfered while the replacement was being created: %+v", existing)
+	}
+	if err := e.svc.attach(ctx, &d, e.clock); err != nil {
+		t.Fatal(err)
+	}
+	newID := e.cfID(ws)
+	if newID == "" || newID == oldID {
+		t.Fatalf("a verified replacement adopted provider ID %q that is queued for deletion", newID)
+	}
+	if err := e.svc.PurgeHostnames(ctx, []string{oldID}); err != nil {
+		t.Fatal(err)
+	}
+	if existing := e.cf.hostname(host); existing.ID != newID {
+		t.Fatalf("cleanup deleted the replacement: %+v", existing)
 	}
 }

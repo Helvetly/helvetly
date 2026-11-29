@@ -227,7 +227,9 @@ point-in-time recovery and try a restore once.
 ### Object storage
 
 Any service with the S3 API: `PutObject`, `GetObject` (with `Range`), `HeadObject`, `DeleteObject`, `CopyObject` and
-presigned `GET` (SigV4) on one bucket, with credentials limited to that bucket. `S3_ADDRESSING` picks path-style
+presigned `GET` (SigV4) on one bucket, with credentials limited to that bucket. Workspace erasure also needs
+`GetBucketVersioning`, `ListBucket`, `ListBucketVersions`, `DeleteObjectVersion`, `ListBucketMultipartUploads`
+and `AbortMultipartUpload` where supported. Governance-mode retention also needs `BypassGovernanceRetention`. `S3_ADDRESSING` picks path-style
 (default) or virtual-hosted addressing. Downloads are 5-minute presigned URLs, or streamed through the API with
 `S3_PROXY_DOWNLOADS=true` when browsers cannot reach the bucket. Back the bucket up separately: database backups do
 not include the files.
@@ -237,6 +239,11 @@ Object Lock (`S3_OBJECT_LOCK_DAYS`), but only in a bucket created with Object Lo
 do not offer. Without it, anyone holding the bucket's credentials can delete or overwrite files, and
 `helvetly retention status` reports them as not protected. A legal retention duty (for example OR 958f and GeBüV in
 Switzerland) also needs backups, access control and a documented process, which this software alone does not provide.
+
+Workspace owners can download a business ZIP before deletion. A deleted workspace can be restored
+for 30 days. At the end of that period the app erases its database records and queues removal of
+stored files, their versions and the recovery archive. Storage locks and legal holds can delay file
+removal until they lift. Operators manage backup retention separately.
 
 ### Operator alerts on Telegram
 

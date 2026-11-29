@@ -13,7 +13,7 @@ type ZipExport struct {
 	ID          string     `json:"id"`
 	WorkspaceID string     `json:"-"`
 	UserID      string     `json:"-"`
-	Query       string     `json:"-"` // the view's filters, as the list's query string
+	Query       string     `json:"-"` // the view's query string until built, then the included document IDs as JSON
 	Zone        string     `json:"-"`
 	Name        string     `json:"name"`
 	Status      string     `json:"status"` // pending, ready, failed
@@ -85,14 +85,14 @@ func (q Q) ClaimZipExport(ctx context.Context, now time.Time, lease time.Duratio
 
 // FinishZipExport records a claimed export as ready (key set, until expires) or failed (key ""); false when it is
 // no longer pending (its workspace or member went away meanwhile).
-func (q Q) FinishZipExport(ctx context.Context, id, key string, files int, bytes int64, now, expires time.Time) (bool, error) {
+func (q Q) FinishZipExport(ctx context.Context, id, key, query string, files int, bytes int64, now, expires time.Time) (bool, error) {
 	status := "ready"
 	if key == "" {
 		status = "failed"
 	}
 	tag, err := q.db.Exec(ctx, `UPDATE document_zip_exports SET status = $2, object_key = nullif($3, ''), files = $4, bytes = $5,
-			finished_at = $6, expires_at = CASE WHEN $2 = 'ready' THEN $7::timestamptz END, claimed_until = NULL
-		WHERE id = $1 AND status = 'pending'`, id, status, key, files, bytes, now, expires)
+			query = $8, finished_at = $6, expires_at = CASE WHEN $2 = 'ready' THEN $7::timestamptz END, claimed_until = NULL
+		WHERE id = $1 AND status = 'pending'`, id, status, key, files, bytes, now, expires, query)
 	return tag.RowsAffected() == 1, err
 }
 

@@ -23,6 +23,6 @@ Der KI-Import benötigt **Pro** oder **Business** und funktioniert innerhalb der
   KI-Anbieter zu. Diese Zustimmung gilt nur für Sie und für alle KI-Funktionen in diesem
   Arbeitsbereich. Wenn Sie ablehnen oder den Dialog schliessen, startet weder ein Upload noch eine
   KI-Verarbeitung; Entwurf und Dateien bleiben erhalten.
-- Für Importe wird die monatliche KI-Zulage verwendet.
+- Importe nutzen das monatliche KI-Kontingent für Automatisierungen. Die Modellkosten sind auf USD 5 pro Import begrenzt. Pro Arbeitsbereich kann gleichzeitig ein KI-Aufruf für Automatisierungen und einer für Heidi laufen.
 - Ein Import nimmt bis zu 25 Dateien zu je 25 MB an. Ein ZIP wird eine Ebene tief geöffnet und darf bis zu 250 Dateien enthalten; ein Import liest insgesamt höchstens 250 Dateien.
 - Wenn Ihr altes System bereits Mehrwertsteuer für die importierten Rechnungen ausgewiesen hat, schliessen Sie diese Monate zunächst in **Buchhaltung → Abschluss**.

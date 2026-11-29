@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto'
 
-import { expect, object, test, text } from './fixtures'
+import { expect, object, openPage, signIn, test, text } from './fixtures'
 
 test('a guest can download a one-time document link once', async ({
   api,
@@ -58,4 +58,49 @@ test('a guest can download a one-time document link once', async ({
   expect(object(JSON.parse(response)).data).toEqual([
     expect.objectContaining({ single_use: true, used_at: expect.any(String) }),
   ])
+})
+
+test('Documents only shows filed quotes to members with financial access', async ({
+  api,
+  browser,
+  baseURL,
+  page,
+}) => {
+  const client = await api.client()
+  const draft = await api.save('/quotes', {
+    client_id: client.id,
+    lines: [{ description: 'Consulting', quantity: '1', unit_price: '150' }],
+  })
+  const quote = await api.save(`/quotes/${text(draft.id)}/send`, { email: false })
+  const response = await api.request.get(`/api/v1/documents?search=${text(quote.number)}`)
+  await expect(response).toBeOK()
+  const { data } = object(await response.json())
+  if (!Array.isArray(data) || data.length !== 1) throw new Error('Expected the filed quote PDF')
+  const pdf = object(data[0])
+  const folder = `/documents?folder=${text(pdf.folder_id)}`
+  const filename = text(pdf.name)
+
+  await openPage(page, folder, 'Documents')
+  await expect(page.getByText(filename, { exact: true })).toBeVisible()
+
+  const email = `documents-reader-${randomUUID()}@example.test`
+  await api.save('/members/invitations', {
+    email,
+    role: 'member',
+    scopes: ['read:documents'],
+    send_email: false,
+  })
+  const member = await browser.newContext({ baseURL })
+  try {
+    await signIn(member.request, email)
+    const memberPage = await member.newPage()
+    const list = memberPage.waitForResponse(
+      (res) => res.url().includes('/api/v1/documents?') && res.url().includes(text(pdf.folder_id)),
+    )
+    await openPage(memberPage, folder, 'Documents')
+    expect((await list).ok()).toBe(true)
+    await expect(memberPage.getByText(filename, { exact: true })).toHaveCount(0)
+  } finally {
+    await member.close()
+  }
 })

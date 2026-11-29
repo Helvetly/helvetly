@@ -21,6 +21,6 @@ The AI import needs **Pro** or **Business** and works within the plan's AI token
 - Before your first AI use in each workspace, you approve sending content to the AI provider.
   Approval covers all AI tools there, only for you. Declining or closing the dialog starts no upload
   or AI processing and keeps your draft and files.
-- Imports use the monthly AI allowance.
+- Imports use the monthly automation AI allowance. The model cost is capped at USD 5 per batch. Each workspace can run one AI call at a time in the automation pool and one in Heidi’s pool.
 - One import takes up to 25 files of 25 MB each. A ZIP is opened one level deep and may hold up to 250 files; one import reads at most 250 files in all.
 - If your old system already declared VAT for the imported invoices, close those months in **Books → Closing** first.

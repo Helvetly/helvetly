@@ -16,4 +16,5 @@ Deleting a workspace ends access for everyone in it. Only owners can do this.
 
 - Everyone loses access and a paid plan ends at once.
 - The owner who deleted the workspace can open **Account settings → Deleted workspaces** and choose **Restore** within 30 days. Members regain access to the restored workspace.
-- Invoices and receipts stay archived for the ten years Swiss law requires.
+- Restoration ends 30 days after deletion. Helvetly then permanently removes the workspace’s database records, stored files and their versions, and the temporary archive. If a storage lock or legal hold blocks removal of a file, Helvetly removes it once the restriction lifts.
+- Download the workspace ZIP before deleting the workspace. The workspace ZIP includes Documents files and folders, clients and their contacts, products and services, invoices, quotes and credit notes (saved PDFs and CSV), expenses and receipts, payments, engagements and time entries, basic workspace settings, and employee and payroll records if present.

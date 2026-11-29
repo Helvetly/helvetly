@@ -13,6 +13,7 @@ import (
 	"helvetly.com/api/internal/aimodel"
 	"helvetly.com/api/internal/auth"
 	"helvetly.com/api/internal/openapi"
+	"helvetly.com/api/internal/permissions"
 	"helvetly.com/api/internal/store"
 )
 
@@ -68,7 +69,7 @@ func (s *Service) planOperation(r *http.Request, sess store.Session, budget aimo
 			if name == "" || len(name) > 255 || !strings.Contains(strings.ToLower(original.Message), strings.ToLower(name)) {
 				continue
 			}
-			id, err := s.db.HeidiNamedDocument(r.Context(), sess.Workspace.ID, name)
+			id, err := s.db.HeidiNamedDocument(permissions.DocumentContext(r.Context(), r, sess), sess.Workspace.ID, name)
 			if err != nil {
 				return turn{}, err
 			}

@@ -79,7 +79,7 @@ const (
 	// one the plan turned off once it was proven: it comes back with the plan, for as long as the workspace exists.
 	releaseAfter = 14 * 24 * time.Hour
 	// restoreFor: a deleted workspace keeps its domain while it may be restored.
-	restoreFor   = 30 * 24 * time.Hour
+	restoreFor   = store.WorkspaceRestoreWindow
 	firstRecheck = time.Minute
 	maxRecheck   = time.Hour
 	daily        = 24 * time.Hour
@@ -351,14 +351,20 @@ func (s *Service) create(ctx context.Context, d store.WorkspaceDomain) (Hostname
 		return Hostname{}, errElsewhere
 	case err != nil:
 		return Hostname{}, err
-	case d.CloudflareID != nil && *d.CloudflareID == h.ID || d.VerifiedAt != nil:
+	case d.CloudflareID != nil && *d.CloudflareID == h.ID:
 		return h, nil
 	}
-	heldBefore, err := s.db.CloudflareHostnameHeldBefore(ctx, h.ID, d.ID)
-	if err != nil || !heldBefore {
-		return h, err
+	heldBefore, queued, err := s.db.CloudflareHostnameHistory(ctx, h.ID, d.ID)
+	if err != nil {
+		return Hostname{}, err
 	}
-	if err := s.cf.Delete(ctx, h.ID); err != nil {
+	if !queued && (!heldBefore || d.VerifiedAt != nil) {
+		// A purge can finish between Find and reading the hostname's history.
+		current, err := s.cf.Get(ctx, h.ID)
+		if !errors.Is(err, ErrNotFound) {
+			return current, err
+		}
+	} else if err := s.cf.Delete(ctx, h.ID); err != nil {
 		return Hostname{}, err
 	}
 	h, err = s.cf.Create(ctx, d.Hostname)
@@ -744,6 +750,38 @@ func (s *Service) Tick(ctx context.Context) {
 	if limited.Load() {
 		s.log.WarnContext(ctx, "cloudflare rate limit reached: custom domain checks paused")
 	}
+}
+
+var errReplacementDomainPending = errors.New("replacement custom hostname is pending")
+
+// PurgeHostnames removes the provider resources left by a physically deleted workspace.
+func (s *Service) PurgeHostnames(ctx context.Context, ids []string) error {
+	if s.cf == nil {
+		return errors.New("Cloudflare custom domain credentials are unavailable")
+	}
+	s.scopes.Forget()
+	for _, id := range ids {
+		h, err := s.cf.Get(ctx, id)
+		if errors.Is(err, ErrNotFound) {
+			continue
+		}
+		if err != nil {
+			return err
+		}
+		bound, reserved, err := s.db.CloudflareHostnameUse(ctx, id, h.Name)
+		switch {
+		case err != nil:
+			return err
+		case bound:
+			continue
+		case reserved:
+			return errReplacementDomainPending
+		}
+		if err := s.cf.Delete(ctx, id); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // Cleanup deletes the zone's custom hostnames the app made that no domain holds any more: a removed domain's whose

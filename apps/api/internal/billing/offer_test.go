@@ -8,6 +8,7 @@ import (
 	"strings"
 	"testing"
 
+	"helvetly.com/api/internal/aimodel"
 	"helvetly.com/api/internal/store"
 )
 
@@ -81,6 +82,48 @@ func TestSeededOffer(t *testing.T) {
 	}
 }
 
+func TestAIGuardMetadata(t *testing.T) {
+	e, current, defs := seeded(t)
+	ctx := context.Background()
+	for _, id := range []string{"helvetly-v1", current.ID} {
+		version, err := e.st.Offer(ctx, id)
+		if err != nil {
+			t.Fatal(err)
+		}
+		offer, err := LoadOffer(version)
+		if err != nil || version.Checksum != offer.Checksum() {
+			t.Fatalf("%s: incorrect published checksum: %v", id, err)
+		}
+		concurrency := recordOf(&offer, "ai_concurrency")
+		if concurrency.Scope != "workspace_pool" {
+			t.Errorf("%s: AI concurrency scope is %q", id, concurrency.Scope)
+		}
+		batch := recordOf(&offer, "ai_import_batch_max_usd_micros")
+		for _, plan := range offerPlans {
+			if v := batch.Values[plan].Value; v == nil || *v != aimodel.ImportCaps.Group {
+				t.Errorf("%s/%s: batch import metadata differs from enforcement", id, plan)
+			}
+			if v := concurrency.Values[plan].Value; v == nil || *v != 1 {
+				t.Errorf("%s/%s: expected one in-flight call per pool", id, plan)
+			}
+		}
+		limits, err := e.st.OfferPlanValues(ctx, id)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, limit := range limits {
+			if limit.Key == batch.Key && (limit.Value == nil || *limit.Value != aimodel.ImportCaps.Group) {
+				t.Errorf("%s/%s: stored batch limit differs from enforcement", id, limit.Plan)
+			}
+		}
+	}
+	for _, def := range defs {
+		if def.Key == "ai_concurrency" && def.Scope != "workspace_pool" {
+			t.Errorf("catalogue concurrency scope is %q", def.Scope)
+		}
+	}
+}
+
 func TestOfferValidation(t *testing.T) {
 	_, base, defs := seeded(t)
 	for _, tc := range []struct {
@@ -89,6 +132,12 @@ func TestOfferValidation(t *testing.T) {
 		want   string
 	}{
 		{"a missing key", func(o *Offer) { o.Records = o.Records[1:] }, "identity_security: missing"},
+		{"outdated import cap", func(o *Offer) {
+			recordOf(o, "ai_import_batch_max_usd_micros").Values[Pro] = OfferValue{State: StateLimited, Value: n64(1_000_000)}
+		}, "must match the enforced batch cap of 5000000 micro-USD"},
+		{"incorrect AI concurrency", func(o *Offer) {
+			recordOf(o, "ai_concurrency").Values[Pro] = OfferValue{State: StateLimited, Value: n64(2)}
+		}, "must allow one in-flight call per workspace and pool"},
 		{"an unknown key", func(o *Offer) {
 			r := *recordOf(o, "heidi")
 			r.Key = "teleport"

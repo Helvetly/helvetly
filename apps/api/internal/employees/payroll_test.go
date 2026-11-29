@@ -7,6 +7,9 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"time"
+
+	"helvetly.com/api/internal/store"
 )
 
 func october(id string, kv ...any) map[string]any {
@@ -309,19 +312,13 @@ func TestWorkspacePurgeRemovesHRData(t *testing.T) {
 		t.Fatalf("upload: %d %v", status, m)
 	}
 	ctx := context.Background()
-	tx, err := e.raw.Begin(ctx)
-	if err != nil {
+	now := time.Now().UTC().Truncate(time.Microsecond)
+	cutoff := now.Add(-store.WorkspaceRestoreWindow)
+	if err := e.st.DeleteWorkspace(ctx, owner.workspace, "wdl_payroll", owner.user, cutoff); err != nil {
 		t.Fatal(err)
 	}
-	defer tx.Rollback(ctx)
-	if _, err := tx.Exec(ctx, `SET LOCAL helvetly.purge = 'on'`); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := tx.Exec(ctx, `DELETE FROM workspaces WHERE id = $1`, owner.workspace); err != nil {
+	if err := e.st.PurgeWorkspace(ctx, owner.workspace, cutoff, now); err != nil {
 		t.Fatalf("purge: %v", err)
-	}
-	if err := tx.Commit(ctx); err != nil {
-		t.Fatal(err)
 	}
 	var left int
 	if err := e.raw.QueryRow(ctx, `SELECT (SELECT count(*) FROM employees) + (SELECT count(*) FROM payroll_entries)

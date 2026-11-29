@@ -37,12 +37,12 @@ func TestBackupDoesNotArchiveRestoredWorkspace(t *testing.T) {
 	if err := e.st.DeleteWorkspace(ctx, "ws_a", "wdl_a", "usr_a", now); err != nil {
 		t.Fatal(err)
 	}
-	pending, err := e.st.PendingBackups(ctx, now, 1)
+	pending, err := e.st.PendingBackups(ctx, now, now.Add(-store.WorkspaceRestoreWindow), 1)
 	if err != nil || len(pending) != 1 {
 		t.Fatalf("before restore: %+v, %v", pending, err)
 	}
 	if err := e.st.Tx(ctx, func(q store.Q) error {
-		_, err := q.RestoreWorkspace(ctx, "wdl_a", "usr_a", now.Add(-time.Hour), now)
+		_, err := q.RestoreWorkspace(ctx, "wdl_a", "usr_a", func() time.Time { return now })
 		return err
 	}); err != nil {
 		t.Fatal(err)
@@ -53,7 +53,7 @@ func TestBackupDoesNotArchiveRestoredWorkspace(t *testing.T) {
 	if _, found := files[BackupKey(pending[0])]; found {
 		t.Fatal("created an archive for a restored workspace")
 	}
-	pending, err = e.st.PendingBackups(ctx, now, 1)
+	pending, err = e.st.PendingBackups(ctx, now, now.Add(-store.WorkspaceRestoreWindow), 1)
 	if err != nil || len(pending) != 0 {
 		t.Fatalf("after restore: %+v, %v", pending, err)
 	}

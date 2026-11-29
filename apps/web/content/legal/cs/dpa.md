@@ -77,18 +77,13 @@ Helvetly také v případě potřeby poskytuje součinnost při posouzení vlivu
 
 ## 9. Výmaz a vrácení
 
-Za trvání smlouvy může Zákazník kdykoli exportovat všechna svá data (Nastavení → Pracovní prostor →
-Exportovat všechna data). Po smazání pracovního prostoru k němu již nikdo nemá přístup, ale jeho
-záznamy a soubory zůstávají uloženy; platforma je zatím automaticky nemaže a nebyla stanovena lhůta
-pro jejich výmaz. Uchovávání obchodních záznamů po zákonem stanovenou dobu (ve Švýcarsku 10 let,
-OR čl. 958f, GeBüV) je povinností Zákazníka jako správce. Na žádost Zákazníka Helvetly vymaže údaje
-smazaného pracovního prostoru dříve, pokud to zákon umožňuje. Do 30 dní může vlastník, který pracovní
-prostor smazal, prostor obnovit spolu s členy, jejichž účty dosud existují. Krátce po smazání úloha
-na pozadí také uloží archivní kopii: ZIP se záznamy a soubory pracovního prostoru a záznamem o tom,
-kdo a kdy jej smazal a kdo byl členem; zachycuje pracovní prostor v podobě při běhu úlohy a ukládá
-se stejně jako jeho záznamy. Zaměstnanecké a mzdové údaje jsou součástí pracovního prostoru:
-export vlastníka a archivní kopie je obsahují v samostatné složce a při smazání se s nimi zachází
-stejně jako s ostatními záznamy.
+Před smazáním pracovního prostoru může zákazník stáhnout ZIP obchodních údajů v **Settings → Workspace → Export all data**. ZIP pracovního prostoru obsahuje soubory a složky z Dokumentů, klienty a jejich kontakty, produkty a služby, faktury, nabídky a dobropisy (uložená PDF a CSV), výdaje a účtenky, platby, zakázky a časové záznamy, základní nastavení a případné zaměstnanecké a mzdové údaje.
+
+Vlastník, který pracovní prostor smazal, ho může během 30denní lhůty obnovit ze svého účtu. Členům se obnoví přístup a předplatné zůstane zrušené. Helvetly může během této lhůty uchovávat interní kopii pro obnovu.
+
+Možnost obnovy končí 30 dní po smazání. Helvetly potom trvale odstraní záznamy pracovního prostoru z databáze, soubory včetně jejich verzí i dočasnou kopii. Brání-li odstranění souboru zámek úložiště nebo právní omezení, Helvetly jej odstraní po skončení omezení.
+
+Za uchování obchodních záznamů po zákonem stanovenou dobu odpovídá zákazník. Na požádání Helvetly vymaže údaje smazaného pracovního prostoru dříve, dovoluje-li to zákon.
 
 ## 10. Porušení zabezpečení údajů
 

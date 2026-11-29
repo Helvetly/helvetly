@@ -216,7 +216,12 @@ are the reference.
   the token in a URL fragment. The recipient opens the download page and chooses Download, which submits the token
   in a POST body and streams the complete file without a separate storage URL. A one-time link is claimed atomically
   on that POST after opening the storage object. Expired, used, revoked and inaccessible links give the same result.
-  HR files cannot be shared. The workspace export omits public share credentials.
+  HR files cannot be shared. A member needs Documents access and read access to every source record of a filed
+  document (including paid invoices, archived originals, quote revisions and contracts, receipts and signed copies).
+  Quotes and invoices share the member's invoice permission; personal API tokens also need the corresponding source
+  scope. The checks cover document reads, lists, grouped archives and shares, including staff previews and
+  signed-in members redeeming existing links. Previously queued ZIPs without a file manifest must be regenerated.
+  External recipients keep their existing grants. The workspace export omits public share credentials.
 - **Documents grouped views** (`store/queries_document_groups.go`, `documents/groups.go`): Group by type, year or
   client is computed from each file, never stored, and moves nothing. Type: the record it belongs to (an invoice's or
   quote's PDF, an imported original, a receipt's expense, a signature's PDF), then its system folder (`Tax Documents`
@@ -279,10 +284,14 @@ are the reference.
   elsewhere (`IssueImported`). Steps go to the audit log (`approval.*`, configuration
   `approvals.*`), never as money events; `approval.requested|approved|rejected` notify. Approving is session-only:
   the operations are not public API operations or MCP tools, and an API token only reads `approval_state`.
-- **Workspace deletion** is soft: `workspaces.deleted_at`, members, sessions and open invitations end, and a
-  `workspace_deletions` row keeps the members so whoever deleted it can restore it for 30 days. A job
-  (`dataexport.RunBackups`) stores the owner's whole export plus `deletion.json` as a ZIP at
-  `workspaces/<id>/backups/<deletion>.zip`, under the records' retention; the records themselves stay.
+- **Workspace deletion and export**: deleting ends members' access, sessions and open invitations immediately.
+  The owner who deleted the workspace can restore it and its members for 30 days. `dataexport.RunBackups` makes a
+  private business ZIP plus `deletion.json` during that period. From the deadline, `workspaces.RunPurge` deletes the
+  workspace's database rows and queues its S3 objects (all versions and delete markers, including temporary
+  archives) and custom hostnames in `workspace_purges`. The job retries provider failures and locked objects.
+  The owner download uses the same business export: Documents with folder paths, clients and contacts, products,
+  invoices and credit notes, quotes, expenses and receipts, payments, engagements and time, basic settings and
+  HR records when present. It keeps saved PDFs and includes CSV for invoices, credit notes and quotes.
 - **Employees** (`internal/employees`, `internal/employment`): own staff, never users, on the Business plan (feature
   `employees`; after a downgrade the owner still reads and exports, nobody writes). Two HR areas, `employees` and
   `payroll` (read = View, write = Edit), never reached by a `*` resource; owners hold both, admins `permissions.AdminHR`
@@ -402,7 +411,8 @@ are the reference.
   (`internal/aimodel`, off without `OPENAI_API_KEY`, gated by each user's approval in each workspace
   and a monthly token budget per pool: Heidi's chat (`ai_tokens_per_month`) and the automation pool of AI import
   and document filing (`ai_automation_tokens_per_month`), never one for the other; each call reserves its tokens
-  and rate-card cost first, one call in flight per workspace and pool, see `ai_calls`; a call whose usage is never
+  and rate-card cost first. A workspace may have one call in flight in each pool at a time (`ai_calls`).
+  An import batch has a USD 5 model-cost cap (`aimodel.ImportCaps.Group`); a call whose usage is never
   reported (timeout, lost answer, a process that died) is charged its whole reservation and may be asked once more,
   never blocking the month). Without a model `ai_available` of `GET /api/v1/auth/config` is false and the platform hides
   every AI option (`useAI` in `lib/ai.ts`); AI endpoints refuse with 503 `ai_unavailable`.

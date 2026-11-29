@@ -17,4 +17,5 @@ La suppression d’un espace de travail met fin à l’accès de tous ses membre
 
 - Tout le monde perd l’accès et la formule payante prend fin immédiatement.
 - Le propriétaire qui a supprimé l’espace peut le restaurer sous 30 jours via **Paramètres du compte → Espaces de travail supprimés → Restaurer**. Les membres retrouvent alors leur accès.
-- Les factures et justificatifs restent archivés pendant les dix ans exigés par le droit suisse.
+- La restauration est possible jusqu’à 30 jours après la suppression. Helvetly efface alors définitivement les enregistrements de l’espace en base, ses fichiers et leurs versions, ainsi que la copie temporaire. Si un verrou de stockage ou une mesure légale empêche l’effacement d’un fichier, Helvetly l’efface dès la levée de la restriction.
+- Téléchargez le ZIP de l’espace de travail avant de le supprimer. Le ZIP de l’espace de travail contient les fichiers et dossiers de Documents, les clients et leurs contacts, les produits et services, les factures, offres et avoirs (PDF conservés et CSV), les dépenses et justificatifs, les paiements, les mandats et relevés de temps, les paramètres de base et, s’il y en a, les données du personnel et de paie.

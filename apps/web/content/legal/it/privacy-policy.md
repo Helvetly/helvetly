@@ -61,8 +61,7 @@ Bloccare cookie o script nel browser disattiva questa funzione. La documentazion
 e non usa analisi, pubblicità o tracciamento. La piattaforma (app.helvetly.com) usa Google Analytics 4
 allo stesso modo, ma invia solo l’indirizzo di ogni pagina senza query o frammento, mai ciò che
 inserisci o i dati dello spazio di lavoro. Dopo l’accesso aggiunge uno pseudonimo del tuo account e dello
-spazio di lavoro (un’impronta con chiave che Google non può ricondurre a te) e il tuo ruolo, così le visite da più
-dispositivi contano come una sola persona. Il portale clienti non carica strumenti di analisi.
+spazio di lavoro (un’impronta con chiave che Google non può ricondurre a te) e il tuo ruolo. Gli pseudonimi permettono di contare le visite da più dispositivi come una sola persona. La piattaforma invia anche il piano dello spazio di lavoro, se disponibile, compreso lo stato di prova. Il portale clienti non carica strumenti di analisi.
 A parte la misurazione pubblicitaria facoltativa e i cookie Google `_ga`, piattaforma e portale impostano solo i cookie strettamente necessari
 per l’accesso:
 
@@ -151,24 +150,16 @@ La maggior parte delle operazioni è disponibile direttamente:
 - **Scaricare i dati:** Account settings → Your data fornisce un file JSON con profilo, metodi di
   accesso, passkey, sessioni, token API (senza i token stessi), spazi di lavoro, messaggi Heidi e
   feedback inviati.
-- **Dati dello spazio di lavoro:** il titolare scarica tutto ciò che lo spazio contiene (record e
-  file) in uno ZIP in Settings → Workspace → Export all data, compresi dati dei dipendenti e dei
-  salari in una cartella separata.
+- **Dati dello spazio di lavoro:** Il titolare può scaricare lo ZIP dello spazio di lavoro da **Impostazioni → Spazio di lavoro → Esporta tutti i dati**. Lo ZIP dello spazio di lavoro contiene file e cartelle di Documenti, clienti e relativi contatti, prodotti e servizi, fatture, preventivi e note di credito (PDF salvati e CSV), spese e ricevute, pagamenti, incarichi e registrazioni delle ore, impostazioni di base e, se presenti, dati del personale e delle retribuzioni.
 - **Eliminare l’account:** Account settings → Delete account. Metodi di accesso, sessioni,
   appartenenze e conversazioni con Heidi vengono eliminati e il profilo anonimizzato. I record che
   hai creato in uno spazio di lavoro appartengono allo spazio e restano senza il tuo nome o
   indirizzo; chiedi al titolare dello spazio o a noi se vuoi che vengano rimossi.
 
-Il titolare che ha eliminato uno spazio di lavoro può ripristinarlo entro 30 giorni. Poco dopo
-l’eliminazione un processo in background conserva inoltre una copia d’archivio: uno ZIP dei record e
-dei file dello spazio, compresi i dati dei dipendenti e dei salari, con una nota su chi l’ha
-eliminato, quando, e sui suoi membri. Rispecchia lo spazio com’è nel momento in cui il processo viene
-eseguito.
+Il titolare che ha eliminato lo spazio di lavoro può ripristinarlo dal proprio account durante il periodo di 30 giorni. I membri riottengono l’accesso e l’abbonamento resta annullato. Helvetly può conservare una copia di ripristino interna durante questo periodo.
 
-Nessuno può più accedere a uno spazio di lavoro eliminato, ma i suoi dati, i file e la copia
-d’archivio restano memorizzati; Helvetly non li cancella ancora automaticamente e non è ancora stato
-fissato un termine di cancellazione. I dati che la normativa contabile impone di conservare (fatture,
-ricevute, registro di audit: 10 anni, art. 958f CO e Olc) vengono mantenuti almeno per quel periodo.
+Il ripristino si chiude 30 giorni dopo l’eliminazione. Helvetly elimina quindi definitivamente i record dello spazio di lavoro dal database, i file e le loro versioni e la copia temporanea. Se un blocco dell’archiviazione o un vincolo legale impedisce di cancellare un file, Helvetly lo elimina quando il vincolo cessa. Scarica lo ZIP dello spazio di lavoro prima di eliminarlo.
+
 Scrivi a [support@helvetly.com](mailto:support@helvetly.com) per far cancellare i dati prima, ove la
 legge lo consente, o per qualsiasi altra richiesta; potremmo
 prima chiederti di confermare l’identità. Puoi presentare un reclamo a noi, all’Incaricato federale

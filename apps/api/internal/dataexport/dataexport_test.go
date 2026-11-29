@@ -17,6 +17,7 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgxpool"
 	"helvetly.com/api/internal/auth"
 
 	"helvetly.com/api/internal/config"
@@ -60,6 +61,7 @@ func (f fakeFiles) Put(_ context.Context, key string, body io.Reader, _ int64, _
 type env struct {
 	t    *testing.T
 	st   *store.Store
+	raw  *pgxpool.Pool
 	sess *store.Session
 	mux  *http.ServeMux
 	svc  *Service
@@ -116,7 +118,7 @@ func newEnv(t *testing.T, files fakeFiles) *env {
 	mux := http.NewServeMux()
 	svc := New(st, fakeAuth{api, sess}, files, slog.New(slog.NewTextHandler(io.Discard, nil)))
 	svc.Register(mux)
-	return &env{t: t, st: st, sess: sess, mux: mux, svc: svc}
+	return &env{t: t, st: st, raw: raw, sess: sess, mux: mux, svc: svc}
 }
 
 func (e *env) get(path string) *httptest.ResponseRecorder {

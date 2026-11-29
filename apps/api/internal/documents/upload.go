@@ -42,6 +42,9 @@ func (s *Service) upload(w http.ResponseWriter, r *http.Request, sess store.Sess
 	}
 	clientID := formValue(form, "client_id")
 	if clientID != "" {
+		if !permissions.Allows(sess.Role, sess.Scopes, "read:clients") || !auth.TokenAllows(r, "clients", false) {
+			return store.ErrNotFound
+		}
 		ok, err := s.db.LinkTargetExists(r.Context(), sess.Workspace.ID, "client", clientID)
 		if err != nil {
 			return err

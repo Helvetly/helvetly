@@ -84,20 +84,13 @@ dei dati e nelle notifiche alle autorità, ove necessario.
 
 ## 9. Cancellazione e restituzione
 
-Durante il contratto, il Cliente può esportare tutti i dati in qualsiasi momento (Settings →
-Workspace → Export all data). Quando uno spazio di lavoro viene eliminato, nessuno può più
-accedervi, ma record e file restano memorizzati; la piattaforma non li cancella ancora
-automaticamente e non è ancora stato fissato un termine di cancellazione. Conservare i documenti
-aziendali per il periodo richiesto dalla legge (in Svizzera 10 anni, art. 958f CO, Olc) è un obbligo
-del Cliente in qualità di titolare del trattamento. Su richiesta del Cliente, Helvetly cancella prima
-i dati di uno spazio di lavoro eliminato, ove consentito dalla legge. Entro 30 giorni il titolare che
-ha eliminato lo spazio di lavoro può ripristinarlo, con quelli dei suoi membri il cui account esiste
-ancora. Poco dopo l’eliminazione un processo in background conserva inoltre una copia d’archivio: uno
-ZIP dei record e dei file dello spazio con una nota su chi l’ha eliminato, quando, e sui suoi membri,
-che rispecchia lo spazio com’è nel momento in cui il processo viene eseguito; è memorizzata come i
-dati dello spazio. I dati dei dipendenti e dei salari fanno parte dello spazio di lavoro:
-l’esportazione del titolare e la copia d’archivio li includono in una cartella separata e, in caso di
-eliminazione, vengono trattati come gli altri dati.
+Prima di eliminare lo spazio di lavoro, il Cliente può scaricare lo ZIP dei dati aziendali da **Impostazioni → Spazio di lavoro → Esporta tutti i dati**. Lo ZIP dello spazio di lavoro contiene file e cartelle di Documenti, clienti e relativi contatti, prodotti e servizi, fatture, preventivi e note di credito (PDF salvati e CSV), spese e ricevute, pagamenti, incarichi e registrazioni delle ore, impostazioni di base e, se presenti, dati del personale e delle retribuzioni.
+
+Il titolare che ha eliminato lo spazio di lavoro può ripristinarlo dal proprio account durante il periodo di 30 giorni. I membri riottengono l’accesso e l’abbonamento resta annullato. Helvetly può conservare una copia di ripristino interna durante questo periodo.
+
+Il ripristino si chiude 30 giorni dopo l’eliminazione. Helvetly elimina quindi definitivamente i record dello spazio di lavoro dal database, i file e le loro versioni e la copia temporanea. Se un blocco dell’archiviazione o un vincolo legale impedisce di cancellare un file, Helvetly lo elimina quando il vincolo cessa.
+
+Il Cliente è responsabile della conservazione dei documenti aziendali per il periodo previsto dalla legge. Su richiesta, Helvetly elimina in anticipo i dati di uno spazio eliminato quando la legge lo consente.
 
 ## 10. Violazioni dei dati
 

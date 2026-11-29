@@ -56,7 +56,7 @@ geen cookies en gebruikt geen analyse, reclame of tracking. Het platform (app.he
 gebruikt Google Analytics 4 op dezelfde manier, maar verstuurt uitsluitend het adres van elke
 pagina zonder query of fragment, nooit je invoer of gegevens uit je werkruimte. Na aanmelding
 voegt het een pseudoniem van je account en werkruimte toe (een hash met sleutel die Google niet
-naar je kan herleiden) en je rol, zodat bezoeken vanaf meerdere apparaten als één persoon tellen.
+naar je kan herleiden) en je rol. Met de pseudoniemen tellen bezoeken vanaf meerdere apparaten als één persoon. Het platform stuurt ook het abonnement van de werkruimte als die informatie beschikbaar is, inclusief een lopende proefperiode.
 Het klantenportaal laadt geen analyse. Naast optionele advertentiemeting en Googles `_ga`-cookies plaatsen platform en
 klantenportaal alleen cookies die strikt noodzakelijk zijn voor aanmelden:
 
@@ -133,19 +133,14 @@ formaat ontvangen (nDSG art. 28, GDPR art. 20). We antwoorden binnen 30 dagen (G
 verlengbaar waar de wet dit toestaat). Het meeste kun je zelf doen:
 
 - **Je gegevens downloaden:** Accountinstellingen → Je gegevens levert een JSON-bestand met je profiel, aanmeldmethoden, passkeys, sessies, API-tokens (zonder de tokens), werkruimten, je Heidi-berichten en verstuurde feedback.
-- **Werkruimtegegevens:** een eigenaar downloadt alles uit een werkruimte (gegevens en bestanden) als ZIP via Instellingen → Werkruimte → Alle gegevens exporteren, inclusief werknemers- en loongegevens in een aparte map.
+- **Werkruimtegegevens:** Een eigenaar kan het ZIP-bestand van de werkruimte downloaden via **Instellingen → Werkruimte → Alle gegevens exporteren**. Het ZIP-bestand van de werkruimte bevat bestanden en mappen uit Documenten, klanten met hun contactpersonen, producten en diensten, facturen, offertes en creditnota’s (opgeslagen pdf’s en CSV), kosten en bonnen, betalingen, opdrachten en tijdregistraties, basisinstellingen en eventuele personeels- en loongegevens.
 - **Je account verwijderen:** Accountinstellingen → Account verwijderen. Je aanmeldmethoden, sessies en lidmaatschappen worden verwijderd, Heidi-gesprekken worden verwijderd en je profiel geanonimiseerd. Gegevens die je in een werkruimte hebt aangemaakt behoren daartoe en blijven daar zonder je naam of adres; vraag de eigenaar of ons om verwijdering.
 
-De eigenaar die een werkruimte heeft verwijderd kan deze binnen 30 dagen herstellen. Kort daarna
-slaat een achtergrondtaak ook een archiefkopie op: een ZIP van gegevens en bestanden, inclusief
-werknemers- en loongegevens, met een notitie wie de werkruimte wanneer verwijderde en wie de leden
-waren. Deze geeft de werkruimte weer zoals die is wanneer de taak draait.
+De eigenaar die de werkruimte heeft verwijderd, kan deze tijdens de periode van 30 dagen vanuit het eigen account herstellen. Leden krijgen weer toegang en het abonnement blijft opgezegd. Helvetly kan in deze periode een interne herstelkopie bewaren.
 
-Niemand kan meer bij een verwijderde werkruimte, maar gegevens, bestanden en archiefkopie blijven
-opgeslagen; Helvetly wist deze nog niet automatisch en er is nog geen verwijdertermijn vastgesteld.
-Gegevens waarvoor een boekhoudkundige bewaarplicht geldt (facturen, bonnen, auditlog: 10 jaar, OR
-art. 958f en GeBüV) worden minstens die termijn bewaard. Schrijf naar
-[support@helvetly.com](mailto:support@helvetly.com) voor eerdere verwijdering waar de wet dit toestaat
+De herstelperiode eindigt 30 dagen na verwijdering. Helvetly verwijdert dan definitief de databasegegevens van de werkruimte, de bestanden met hun versies en de tijdelijke kopie. Als een opslagvergrendeling of wettelijke bewaarplicht het wissen van een bestand blokkeert, wist Helvetly het zodra de beperking vervalt. Download het ZIP-bestand van de werkruimte voordat je deze verwijdert.
+
+Schrijf naar [support@helvetly.com](mailto:support@helvetly.com) voor eerdere verwijdering waar de wet dit toestaat
 of voor andere vragen; we kunnen eerst om bevestiging van je identiteit vragen. Je kunt een klacht
 indienen bij de Zwitserse toezichthouder (FDPIC, www.edoeb.admin.ch) of, in de EU, je nationale
 gegevensbeschermingsautoriteit.

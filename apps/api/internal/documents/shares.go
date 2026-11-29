@@ -33,6 +33,9 @@ func (s *Service) listShares(w http.ResponseWriter, r *http.Request, sess store.
 }
 
 func (s *Service) share(w http.ResponseWriter, r *http.Request, sess store.Session) error {
+	if err := s.db.CheckDocumentAccess(r.Context(), sess.Workspace.ID, r.PathValue("id")); err != nil {
+		return err
+	}
 	var body struct {
 		ClientID         string `json:"client_id"`
 		ExpiresInSeconds *int64 `json:"expires_in_seconds"`
@@ -68,6 +71,9 @@ func (s *Service) share(w http.ResponseWriter, r *http.Request, sess store.Sessi
 }
 
 func (s *Service) unshare(w http.ResponseWriter, r *http.Request, sess store.Session) error {
+	if err := s.db.CheckDocumentAccess(r.Context(), sess.Workspace.ID, r.PathValue("id")); err != nil {
+		return err
+	}
 	if participant := r.URL.Query().Get("participant_id"); participant != "" {
 		if err := s.db.UnshareDocumentWithParticipant(r.Context(), sess.Workspace.ID, r.PathValue("id"), participant); err != nil {
 			return err

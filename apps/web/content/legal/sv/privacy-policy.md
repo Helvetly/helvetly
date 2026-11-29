@@ -56,8 +56,7 @@ sätter inga cookies och använder ingen analys, reklam eller spårning. Plattfo
 (app.helvetly.com) använder Google Analytics 4 på samma sätt men skickar enbart varje sidas adress
 utan frågesträng eller fragment, aldrig det du skriver in eller uppgifter i arbetsytan. När du
 är inloggad lägger den till en pseudonym för kontot och arbetsytan (en nycklad hash som Google
-inte kan spåra tillbaka till dig) och din roll, så att besök från flera enheter räknas som en
-person. Kundportalen laddar ingen analys. Utöver valfri annonsmätning och Googles `_ga`-cookies sätter plattformen och
+inte kan spåra tillbaka till dig) och din roll. Med pseudonymerna räknas besök från flera enheter som en person. Plattformen skickar också arbetsytans abonnemang om uppgiften finns, inklusive en pågående provperiod. Kundportalen laddar ingen analys. Utöver valfri annonsmätning och Googles `_ga`-cookies sätter plattformen och
 kundportalen bara cookies som är strikt nödvändiga för inloggning:
 
 | Namn                      | Sätts av     | Ändamål                                   | Livslängd                         |
@@ -131,19 +130,14 @@ raderade, invända mot eller begränsa behandling och få dem i ett vanligt mask
 tillåter). Det mesta kan du göra själv:
 
 - **Ladda ned dina uppgifter:** Kontoinställningar → Dina uppgifter ger en JSON-fil med profil, inloggningsmetoder, passkeys, sessioner, API-token (utan själva token), arbetsytor, dina Heidi-meddelanden och inskickad återkoppling.
-- **Arbetsytans uppgifter:** en ägare laddar ned allt i arbetsytan (poster och filer) som ZIP i Inställningar → Arbetsyta → Exportera alla uppgifter, inklusive personal- och löneuppgifter i en separat mapp.
+- **Arbetsytans uppgifter:** En ägare kan ladda ned arbetsytans ZIP-fil via **Inställningar → Arbetsyta → Exportera alla uppgifter**. Arbetsytans ZIP-fil innehåller filer och mappar från Dokument, kunder och deras kontakter, produkter och tjänster, fakturor, offerter och kreditnotor (sparade PDF-filer och CSV), utgifter och kvitton, betalningar, uppdrag och tidposter, grundinställningar och eventuella personal- och löneuppgifter.
 - **Radera ditt konto:** Kontoinställningar → Radera konto. Inloggningsmetoder, sessioner och medlemskap raderas, Heidi-konversationer raderas och profilen anonymiseras. Poster du skapat i en arbetsyta tillhör arbetsytan och stannar där utan ditt namn eller din adress; be arbetsytans ägare eller oss om du vill få dem borttagna.
 
-Ägaren som raderade en arbetsyta kan återställa den inom 30 dagar. Kort efter raderingen sparar
-ett bakgrundsjobb även en arkivkopia: en ZIP med arbetsytans poster och filer, inklusive personal-
-och löneuppgifter, och en anteckning om vem som raderade den, när och vilka medlemmarna var.
-Den visar arbetsytan som den är när jobbet körs.
+Ägaren som raderade arbetsytan kan återställa den från sitt konto under 30-dagarsperioden. Medlemmarna får tillbaka sin åtkomst och abonnemanget förblir uppsagt. Helvetly kan behålla en intern återställningskopia under den perioden.
 
-En raderad arbetsyta kan inte längre nås av någon, men poster, filer och arkivkopian förblir
-lagrade; Helvetly raderar dem ännu inte automatiskt och någon raderingsfrist har inte fastställts.
-Poster som måste bevaras enligt bokföringslagstiftningen (fakturor, kvitton, granskningslogg:
-10 år, OR art. 958f och GeBüV) sparas minst så länge. Skriv till
-[support@helvetly.com](mailto:support@helvetly.com) för tidigare radering där lagen tillåter det
+Möjligheten att återställa upphör 30 dagar efter raderingen. Helvetly raderar då arbetsytans databasposter, filer med alla versioner och den tillfälliga kopian permanent. Om ett lagringslås eller ett rättsligt bevarandekrav hindrar radering av en fil, raderar Helvetly den när begränsningen upphör. Ladda ned arbetsytans ZIP-fil innan du raderar den.
+
+Skriv till [support@helvetly.com](mailto:support@helvetly.com) för tidigare radering där lagen tillåter det
 eller i andra frågor; vi kan först be dig styrka din identitet. Du kan klaga hos den schweiziska
 federala dataskydds- och informationskommissionären (FDPIC, www.edoeb.admin.ch) eller i EU hos din
 nationella dataskyddsmyndighet.

@@ -57,7 +57,13 @@ Helvetly hilft dem Kunden, Anfragen von den betroffenen Personen (Zugriff, Korre
 
 ## 9. Löschung und Rückgabe
 
-Der Kunde kann während der Vertragslaufzeit jederzeit alle seine Daten exportieren (Einstellungen → Arbeitsbereich → Alle Daten exportieren). Wird ein Arbeitsbereich gelöscht, ist er für niemanden mehr zugänglich. Seine Datensätze und Dateien bleiben gespeichert. Eine automatische Löschung oder feste Löschfrist besteht noch nicht. Der Kunde ist als Verantwortlicher für die gesetzliche Aufbewahrung seiner Geschäftsbücher zuständig (in der Schweiz 10 Jahre, Art. 958f OR, GeBüV). Auf Wunsch des Kunden löscht Helvetly die Daten eines gelöschten Arbeitsbereichs früher, soweit gesetzlich zulässig. Der Inhaber, der den Arbeitsbereich gelöscht hat, kann ihn innerhalb von 30 Tagen mit den Mitgliedern wiederherstellen, deren Konten noch bestehen. Kurz nach der Löschung erstellt ein Hintergrundprozess zusätzlich eine ZIP-Archivkopie der zum Ausführungszeitpunkt vorhandenen Datensätze und Dateien. Sie hält fest, wer den Arbeitsbereich wann gelöscht hat und wer Mitglied war. Für die Archivkopie gilt dieselbe Aufbewahrung wie für die Datensätze. Personal- und Lohndaten sind im Export des Inhabers und in der Archivkopie in einem eigenen Ordner enthalten. Bei Löschung gelten dieselben Regeln wie für die übrigen Daten des Arbeitsbereichs.
+Vor der Löschung kann der Kunde die ZIP-Datei des Arbeitsbereichs hier herunterladen **Einstellungen → Arbeitsbereich → Alle Daten exportieren**. Die ZIP-Datei des Arbeitsbereichs enthält Dateien und Ordner aus Dokumente, Kunden und ihre Kontakte, Produkte und Dienstleistungen, Rechnungen, Offerten und Gutschriften (gespeicherte PDFs und CSV), Spesen und Belege, Zahlungen, Aufträge und Zeiteinträge, grundlegende Einstellungen sowie vorhandene Personal- und Lohndaten.
+
+Der Eigentümer, der den Arbeitsbereich gelöscht hat, kann ihn während der 30-tägigen Frist aus seinem Konto wiederherstellen. Mitglieder erhalten wieder Zugriff und das Abonnement bleibt gekündigt. Helvetly kann während dieser Frist eine interne Sicherung für die Wiederherstellung aufbewahren.
+
+30 Tage nach der Löschung ist keine Wiederherstellung mehr möglich. Helvetly löscht dann die Datenbankeinträge des Arbeitsbereichs, seine Dateien und deren Versionen sowie die vorübergehende Sicherung endgültig. Verhindert eine Speichersperre oder gesetzliche Sperranordnung die Löschung einer Datei, löscht Helvetly sie nach Ablauf der Sperre.
+
+Der Kunde ist für die gesetzliche Aufbewahrung seiner Geschäftsunterlagen verantwortlich. Auf Antrag löscht Helvetly die Daten eines gelöschten Arbeitsbereichs früher, soweit dies gesetzlich zulässig ist.
 
 ## 10. Verletzungen der Datensicherheit
 

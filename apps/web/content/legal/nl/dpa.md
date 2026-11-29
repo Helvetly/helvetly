@@ -80,20 +80,13 @@ helpt waar nodig ook bij gegevensbeschermingseffectbeoordelingen en meldingen aa
 
 ## 9. Verwijdering en teruggave
 
-Tijdens de overeenkomst kan de Klant op elk moment alle gegevens exporteren (Instellingen →
-Werkruimte → Alle gegevens exporteren). Wanneer een werkruimte wordt verwijderd, kan niemand er
-meer bij, maar blijven de gegevens en bestanden opgeslagen; het platform wist deze nog niet
-automatisch en er is nog geen termijn voor het wissen vastgesteld. Het bewaren van bedrijfsgegevens
-gedurende de wettelijk vereiste termijn (in Zwitserland 10 jaar, OR art. 958f, GeBüV) is de plicht van
-de Klant als verwerkingsverantwoordelijke. Op verzoek van de Klant wist Helvetly de gegevens van een
-verwijderde werkruimte eerder, voor zover wettelijk toegestaan. Binnen 30 dagen kan de eigenaar die
-de werkruimte heeft verwijderd deze herstellen, met de leden van wie de accounts nog bestaan.
-Kort na verwijdering maakt een achtergrondtaak ook een archiefkopie: een ZIP met de gegevens en
-bestanden van de werkruimte en een notitie wie deze wanneer heeft verwijderd en wie de leden waren,
-die de werkruimte weergeeft zoals deze is wanneer de taak wordt uitgevoerd; deze wordt bewaard zoals
-de gegevens van de werkruimte. Werknemers- en loongegevens horen bij de werkruimte: de export van
-de eigenaar en de archiefkopie bevatten deze in een aparte map, en bij verwijdering worden ze
-behandeld zoals andere gegevens.
+Voordat de Klant de werkruimte verwijdert, kan deze het zakelijke ZIP-bestand downloaden via **Instellingen → Werkruimte → Alle gegevens exporteren**. Het ZIP-bestand van de werkruimte bevat bestanden en mappen uit Documenten, klanten met hun contactpersonen, producten en diensten, facturen, offertes en creditnota’s (opgeslagen pdf’s en CSV), kosten en bonnen, betalingen, opdrachten en tijdregistraties, basisinstellingen en eventuele personeels- en loongegevens.
+
+De eigenaar die de werkruimte heeft verwijderd, kan deze tijdens de periode van 30 dagen vanuit het eigen account herstellen. Leden krijgen weer toegang en het abonnement blijft opgezegd. Helvetly kan in deze periode een interne herstelkopie bewaren.
+
+De herstelperiode eindigt 30 dagen na verwijdering. Helvetly verwijdert dan definitief de databasegegevens van de werkruimte, de bestanden met hun versies en de tijdelijke kopie. Als een opslagvergrendeling of wettelijke bewaarplicht het wissen van een bestand blokkeert, wist Helvetly het zodra de beperking vervalt.
+
+De Klant is verantwoordelijk voor de wettelijke bewaartermijn voor bedrijfsgegevens. Op verzoek wist Helvetly de gegevens van een verwijderde werkruimte eerder als de wet dit toestaat.
 
 ## 10. Datalekken
 

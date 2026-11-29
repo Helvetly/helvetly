@@ -124,8 +124,8 @@ func retainedSQL(today string) string {
 // LockLiveDocument serializes changes to the source before assigning or checking its record.
 func (q Q) LockLiveDocument(ctx context.Context, workspaceID, id string) error {
 	var found string
-	return q.db.QueryRow(ctx, `SELECT id FROM documents WHERE workspace_id = $1 AND id = $2
-		AND deleted_at IS NULL AND NOT hr_private FOR UPDATE`, workspaceID, id).Scan(&found)
+	return q.db.QueryRow(ctx, `SELECT d.id FROM documents d WHERE d.workspace_id = $1 AND d.id = $2
+		AND d.deleted_at IS NULL AND NOT d.hr_private`+documentAccessSQL(ctx, workspaceID)+` FOR UPDATE OF d`, workspaceID, id).Scan(&found)
 }
 
 // DocumentMoveLocked checks the current record after locking the file. Renaming in place is allowed.
@@ -153,8 +153,8 @@ func (q Q) DocumentFolders(ctx context.Context, workspaceID, userID string) ([]F
 			coalesce(s.n, 0), coalesce(s.size, 0), st.folder_id IS NOT NULL, f.system_kind
 		FROM document_folders f LEFT JOIN users u ON u.id = f.created_by
 		LEFT JOIN document_folder_stars st ON st.folder_id = f.id AND st.user_id = $2
-		LEFT JOIN (SELECT folder_id, count(*) AS n, sum(size) AS size FROM documents
-			WHERE workspace_id = $1 AND deleted_at IS NULL AND NOT hr_private GROUP BY folder_id) s ON s.folder_id = f.id
+		LEFT JOIN (SELECT folder_id, count(*) AS n, sum(size) AS size FROM documents d
+			WHERE workspace_id = $1 AND deleted_at IS NULL AND NOT hr_private`+documentAccessSQL(ctx, workspaceID)+` GROUP BY folder_id) s ON s.folder_id = f.id
 		WHERE f.workspace_id = $1 AND f.deleted_at IS NULL ORDER BY lower(f.name), f.id`, workspaceID, userID)
 	if err != nil {
 		return nil, err
@@ -473,7 +473,7 @@ func scanDocument(row interface{ Scan(...any) error }, extra ...any) (Document, 
 // Document: one file of the workspace, live or in the Trash, with its links. HR files (employee documents, payroll
 // import sources) are not documents here: every general reader, share, signature and link goes through this.
 func (q Q) Document(ctx context.Context, workspaceID, id string) (Document, error) {
-	d, err := scanDocument(q.db.QueryRow(ctx, documentSelect+`WHERE d.workspace_id = $1 AND d.id = $2 AND NOT d.hr_private`, workspaceID, id))
+	d, err := scanDocument(q.db.QueryRow(ctx, documentSelect+`WHERE d.workspace_id = $1 AND d.id = $2 AND NOT d.hr_private`+documentAccessSQL(ctx, workspaceID), workspaceID, id))
 	if err != nil {
 		return d, err
 	}
@@ -671,7 +671,7 @@ func (q Q) ListDocuments(ctx context.Context, workspaceID string, f DocumentFilt
 	if f.grouped() {
 		sel = classCTE + sel + classJoins(arg(zoneOr(f.Zone)))
 	}
-	sql := fmt.Sprintf(`%s WHERE %s ORDER BY %s, d.id LIMIT %s OFFSET %s`, sel, strings.Join(where, " AND "), order, arg(limit), arg(offset))
+	sql := fmt.Sprintf(`%s WHERE %s ORDER BY %s, d.id LIMIT %s OFFSET %s`, sel, strings.Join(where, " AND ")+documentAccessSQL(ctx, workspaceID), order, arg(limit), arg(offset))
 	rows, err := q.db.Query(ctx, sql, args...)
 	if err != nil {
 		return nil, 0, err
@@ -711,10 +711,10 @@ func (q Q) Trash(ctx context.Context, workspaceID string) ([]TrashItem, error) {
 			d.deleted_at, u.id, u.name, `+avatarColumn+`, f.system_kind
 		FROM documents d LEFT JOIN document_folders f ON f.id = d.folder_id AND f.deleted_at IS NULL
 		LEFT JOIN users u ON u.id = d.deleted_by
-		WHERE d.workspace_id = $1 AND d.deleted_at IS NOT NULL AND d.trashed_with IS NULL AND NOT d.hr_private
+		WHERE d.workspace_id = $1 AND d.deleted_at IS NOT NULL AND d.trashed_with IS NULL AND NOT d.hr_private`+documentAccessSQL(ctx, workspaceID)+`
 		UNION ALL
-		SELECT 'folder', g.id, g.name, NULL, coalesce((SELECT sum(size) FROM documents WHERE trashed_with = g.id), 0),
-			(SELECT count(*) FROM documents WHERE trashed_with = g.id) + (SELECT count(*) FROM document_folders WHERE trashed_with = g.id),
+		SELECT 'folder', g.id, g.name, NULL, coalesce((SELECT sum(size) FROM documents d WHERE trashed_with = g.id`+documentAccessSQL(ctx, workspaceID)+`), 0),
+			(SELECT count(*) FROM documents d WHERE trashed_with = g.id`+documentAccessSQL(ctx, workspaceID)+`) + (SELECT count(*) FROM document_folders WHERE trashed_with = g.id),
 			p.id, p.name, NULL, g.deleted_at, u.id, u.name, `+avatarColumn+`, p.system_kind
 		FROM document_folders g LEFT JOIN document_folders p ON p.id = g.parent_id AND p.deleted_at IS NULL
 		LEFT JOIN users u ON u.id = g.deleted_by
@@ -806,7 +806,7 @@ type UsageRow struct {
 // DocumentUsage: the workspace's files grouped by content type and whether they are in the Trash.
 func (q Q) DocumentUsage(ctx context.Context, workspaceID string) ([]UsageRow, error) {
 	rows, err := q.db.Query(ctx, `SELECT content_type, deleted_at IS NOT NULL, count(*), coalesce(sum(size), 0)
-		FROM documents WHERE workspace_id = $1 AND NOT hr_private GROUP BY 1, 2`, workspaceID)
+		FROM documents d WHERE workspace_id = $1 AND NOT hr_private`+documentAccessSQL(ctx, workspaceID)+` GROUP BY 1, 2`, workspaceID)
 	if err != nil {
 		return nil, err
 	}

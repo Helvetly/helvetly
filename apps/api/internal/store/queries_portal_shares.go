@@ -102,7 +102,7 @@ func (q Q) SharedDocuments(ctx context.Context, workspaceID, clientID string) ([
 			FROM document_shares WHERE workspace_id = $1 AND client_id = $2 AND (expires_at IS NULL OR expires_at > now())
 			UNION ALL `+sentQuotePDFs+`) x
 		JOIN documents d ON d.id = x.id
-		WHERE d.workspace_id = $1 AND d.deleted_at IS NULL AND NOT d.hr_private
+		WHERE d.workspace_id = $1 AND d.deleted_at IS NULL AND NOT d.hr_private`+documentAccessSQL(ctx, workspaceID)+`
 		ORDER BY d.id, x.revision IS NULL, x.at DESC) o
 		ORDER BY at DESC, id`, workspaceID, clientID)
 	if err != nil {
@@ -143,7 +143,7 @@ func (q Q) SharedDocument(ctx context.Context, workspaceID, clientID, documentID
 		LEFT JOIN document_shares s ON s.document_id = d.id AND s.workspace_id = $1 AND s.client_id = $2
 		  AND (s.expires_at IS NULL OR s.expires_at > now())
 		WHERE d.workspace_id = $1 AND d.id = $3 AND d.deleted_at IS NULL AND NOT d.hr_private
-		  AND (s.document_id IS NOT NULL OR EXISTS (SELECT 1 FROM sent_quote))`, workspaceID, clientID, documentID).
+		  AND (s.document_id IS NOT NULL OR EXISTS (SELECT 1 FROM sent_quote))`+documentAccessSQL(ctx, workspaceID), workspaceID, clientID, documentID).
 		Scan(&d.ID, &d.ObjectKey, &d.Name, &d.ContentType, &d.ExpiresAt)
 	return d, err
 }
@@ -272,7 +272,7 @@ func (q Q) ParticipantSharedDocuments(ctx context.Context, workspaceID, clientID
 	rows, err := q.db.Query(ctx, `SELECT d.id, d.name, d.size, d.content_type, s.created_at FROM document_participant_shares s
 		JOIN documents d ON d.id = s.document_id
 		WHERE s.workspace_id = $1 AND s.client_id = $2 AND s.contact_id = $3 AND d.workspace_id = $1 AND d.deleted_at IS NULL
-			AND NOT d.hr_private
+			AND NOT d.hr_private`+documentAccessSQL(ctx, workspaceID)+`
 		ORDER BY s.created_at DESC, d.id`, workspaceID, clientID, contactID)
 	if err != nil {
 		return nil, err
@@ -295,7 +295,7 @@ func (q Q) ParticipantSharedDocument(ctx context.Context, workspaceID, clientID,
 	err := q.db.QueryRow(ctx, `SELECT d.id, d.object_key, d.name, d.content_type FROM document_participant_shares s
 		JOIN documents d ON d.id = s.document_id
 		WHERE s.workspace_id = $1 AND s.client_id = $2 AND s.contact_id = $3 AND s.document_id = $4 AND d.workspace_id = $1
-			AND d.deleted_at IS NULL AND NOT d.hr_private`, workspaceID, clientID, contactID, documentID).
+			AND d.deleted_at IS NULL AND NOT d.hr_private`+documentAccessSQL(ctx, workspaceID), workspaceID, clientID, contactID, documentID).
 		Scan(&d.ID, &d.ObjectKey, &d.Name, &d.ContentType)
 	return d, err
 }

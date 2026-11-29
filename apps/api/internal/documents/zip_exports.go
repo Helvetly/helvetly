@@ -2,6 +2,7 @@ package documents
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"net/http"
 	"net/url"
@@ -10,6 +11,7 @@ import (
 
 	"helvetly.com/api/internal/auth"
 	"helvetly.com/api/internal/notifications"
+	"helvetly.com/api/internal/permissions"
 	"helvetly.com/api/internal/storage"
 	"helvetly.com/api/internal/store"
 )
@@ -83,6 +85,15 @@ func (s *Service) downloadZip(w http.ResponseWriter, r *http.Request, sess store
 	case e.Status != "ready" || e.ExpiresAt == nil || !s.now().Before(*e.ExpiresAt):
 		return refuse(http.StatusGone, "zip_expired", "This ZIP is no longer available. Download it again from Documents.", nil)
 	}
+	var ids []string
+	if err := json.Unmarshal([]byte(e.Query), &ids); err != nil || len(ids) != e.Files {
+		return refuse(http.StatusGone, "zip_expired", "This ZIP is no longer available. Download it again from Documents.", nil)
+	}
+	if err := s.db.CheckDocumentSetAccess(r.Context(), e.WorkspaceID, ids); errors.Is(err, store.ErrNotFound) {
+		return refuse(http.StatusGone, "zip_expired", "This ZIP is no longer available. Download it again from Documents.", nil)
+	} else if err != nil {
+		return err
+	}
 	return storage.Serve(w, r, s.files, e.WorkspaceID, e.ObjectKey, e.Name, "application/zip")
 }
 
@@ -121,7 +132,7 @@ func (s *Service) ZipExportsTick(ctx context.Context) {
 }
 
 func (s *Service) buildZipExport(ctx context.Context, e store.ZipExport) {
-	key, files, size, err := s.storeZip(ctx, e)
+	key, query, files, size, err := s.storeZip(ctx, e)
 	reason := ""
 	if err != nil {
 		if ctx.Err() != nil {
@@ -141,7 +152,7 @@ func (s *Service) buildZipExport(ctx context.Context, e store.ZipExport) {
 	finished := false
 	err = s.db.Tx(ctx, func(q store.Q) error {
 		var err error
-		if finished, err = q.FinishZipExport(ctx, e.ID, key, files, size, now, now.Add(zipKeep)); err != nil || !finished {
+		if finished, err = q.FinishZipExport(ctx, e.ID, key, query, files, size, now, now.Add(zipKeep)); err != nil || !finished {
 			return err
 		}
 		d := map[string]any{"export_id": e.ID, "name": e.Name, "files": files}
@@ -164,43 +175,59 @@ func (s *Service) buildZipExport(ctx context.Context, e store.ZipExport) {
 }
 
 // storeZip builds e's ZIP in a temporary file and stores it; a refusal (no files left, too many) is a *problem.
-func (s *Service) storeZip(ctx context.Context, e store.ZipExport) (string, int, int64, error) {
+func (s *Service) storeZip(ctx context.Context, e store.ZipExport) (string, string, int, int64, error) {
+	sess, err := s.db.DocumentMember(ctx, e.WorkspaceID, e.UserID)
+	if errors.Is(err, store.ErrNotFound) || err == nil && !permissions.Allows(sess.Role, sess.Scopes, "read:documents") {
+		return "", "", 0, 0, refuse(http.StatusForbidden, "forbidden", "This export is no longer available.", nil)
+	}
+	if err != nil {
+		return "", "", 0, 0, err
+	}
+	ctx = permissions.DocumentContext(ctx, nil, sess)
 	v, err := url.ParseQuery(e.Query)
 	if err != nil {
-		return "", 0, 0, err
+		return "", "", 0, 0, err
 	}
 	f, err := parseFilter(v, e.Zone)
 	if err != nil {
-		return "", 0, 0, err
+		return "", "", 0, 0, err
 	}
 	dims, err := groupDims(&http.Request{URL: &url.URL{RawQuery: e.Query}})
 	if err != nil {
-		return "", 0, 0, err
+		return "", "", 0, 0, err
 	}
 	files, total, err := s.zipFilesOf(ctx, e.WorkspaceID, f)
 	if err != nil {
-		return "", 0, 0, err
+		return "", "", 0, 0, err
+	}
+	ids := make([]string, len(files))
+	for i, file := range files {
+		ids[i] = file.ID
+	}
+	manifest, err := json.Marshal(ids)
+	if err != nil {
+		return "", "", 0, 0, err
 	}
 	tmp, err := os.CreateTemp("", "helvetly-zip-*.zip")
 	if err != nil {
-		return "", 0, 0, err
+		return "", "", 0, 0, err
 	}
 	defer func() { _ = tmp.Close(); _ = os.Remove(tmp.Name()) }()
 	if err := s.writeZip(ctx, tmp, files, dims, f); err != nil {
-		return "", 0, 0, err
+		return "", "", 0, 0, err
 	}
 	size, err := tmp.Seek(0, 1)
 	if err != nil {
-		return "", 0, 0, err
+		return "", "", 0, 0, err
 	}
 	if _, err := tmp.Seek(0, 0); err != nil {
-		return "", 0, 0, err
+		return "", "", 0, 0, err
 	}
 	key := zipExportKey(e)
 	if err := s.files.Put(ctx, key, tmp, size, "application/zip", e.Name); err != nil {
-		return "", 0, 0, err
+		return "", "", 0, 0, err
 	}
-	return key, len(files), total, nil
+	return key, string(manifest), len(files), total, nil
 }
 
 // deleteStaleZips deletes expired exports and those of deleted workspaces or former members: the object first, the

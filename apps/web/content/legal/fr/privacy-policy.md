@@ -66,8 +66,7 @@ désactive cette fonction. La documentation ne dépose aucun cookie et n’utili
 publicité, ni suivi. La plateforme (app.helvetly.com) utilise Google Analytics 4 de la même manière,
 mais transmet uniquement l’adresse de chaque page sans ses paramètres ni son fragment, jamais ce que
 vous saisissez ni les données de l’espace. Une fois connecté, elle y ajoute un pseudonyme de votre compte et
-de l’espace (une empreinte à clé que Google ne peut pas relier à vous) ainsi que votre rôle, afin que les visites
-depuis plusieurs appareils comptent comme une seule personne. Le portail client ne charge aucun outil d’analyse.
+de l’espace (une empreinte à clé que Google ne peut pas relier à vous) ainsi que votre rôle. Les pseudonymes permettent de compter les visites depuis plusieurs appareils comme une seule personne. La plateforme transmet aussi la formule de l’espace de travail lorsqu’elle est disponible, y compris si l’espace est en période d’essai. Le portail client ne charge aucun outil d’analyse.
 Hormis la mesure publicitaire facultative et les cookies Google `_ga`, la plateforme et le portail ne déposent que les cookies
 strictement nécessaires à la connexion :
 
@@ -159,25 +158,17 @@ mois, prolongeable dans les cas prévus par la loi). Vous pouvez effectuer vous-
 - **Télécharger vos données :** Account settings → Your data fournit un fichier JSON contenant
   votre profil, méthodes de connexion, clés d’accès, sessions, jetons d’API (sans les jetons
   eux-mêmes), espaces de travail, messages à Heidi et retours envoyés.
-- **Données de l’espace :** un propriétaire télécharge toutes les données et tous les fichiers de
-  l’espace au format ZIP dans Settings → Workspace → Export all data, y compris les données des
-  employés et des salaires dans un dossier distinct.
+- **Données de l’espace :** Un propriétaire peut télécharger le ZIP de l’espace depuis **Paramètres → Espace de travail → Exporter toutes les données**. Le ZIP de l’espace de travail contient les fichiers et dossiers de Documents, les clients et leurs contacts, les produits et services, les factures, offres et avoirs (PDF conservés et CSV), les dépenses et justificatifs, les paiements, les mandats et relevés de temps, les paramètres de base et, s’il y en a, les données du personnel et de paie.
 - **Supprimer votre compte :** Account settings → Delete account. Vos méthodes de connexion,
   sessions et appartenances ainsi que vos conversations avec Heidi sont supprimées et votre profil
   anonymisé. Les enregistrements que vous avez créés dans un espace appartiennent à cet espace et y
   restent sans vos nom et adresse ; demandez au propriétaire ou à nous de les retirer.
 
-Le propriétaire qui a supprimé un espace peut le restaurer dans les 30 jours. Peu après la
-suppression, une tâche en arrière-plan conserve en outre une copie d’archive : un ZIP des
-enregistrements et fichiers de l’espace, y compris les données des employés et des salaires, avec
-une note indiquant qui l’a supprimé, quand, et ses membres. Elle reflète l’espace tel qu’il est au
-moment où la tâche s’exécute.
+Le propriétaire qui a supprimé l’espace peut le restaurer depuis son compte pendant le délai de 30 jours. Les membres retrouvent leur accès et l’abonnement reste résilié. Helvetly peut conserver une copie de récupération interne pendant ce délai.
 
-Un espace supprimé devient inaccessible à tous, mais ses données, ses fichiers et la copie
-d’archive restent stockés ; Helvetly ne les efface pas encore automatiquement et aucune durée
-d’effacement n’a encore été fixée. Les pièces soumises à conservation comptable (factures,
-justificatifs, journal d’audit : 10 ans, art. 958f CO et Olico) sont conservées au moins pendant
-cette durée. Écrivez à [support@helvetly.com](mailto:support@helvetly.com) pour faire effacer des
+La restauration est possible jusqu’à 30 jours après la suppression. Helvetly efface alors définitivement les enregistrements de l’espace en base, ses fichiers et leurs versions, ainsi que la copie temporaire. Si un verrou de stockage ou une mesure légale empêche l’effacement d’un fichier, Helvetly l’efface dès la levée de la restriction. Téléchargez le ZIP de l’espace de travail avant de le supprimer.
+
+Écrivez à [support@helvetly.com](mailto:support@helvetly.com) pour faire effacer des
 données plus tôt lorsque la loi le permet. Pour toute autre
 demande, écrivez-nous à la même adresse ; nous pouvons d’abord vous
 demander de confirmer votre identité. Vous pouvez déposer une réclamation auprès du Préposé fédéral

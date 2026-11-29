@@ -106,8 +106,8 @@ func (q Q) UndoFiling(ctx context.Context, documentID string, now time.Time) err
 
 // DocumentTags: the workspace's tags in use on live files, most used first, at most limit.
 func (q Q) DocumentTags(ctx context.Context, workspaceID string, limit int) ([]string, error) {
-	rows, err := q.db.Query(ctx, `SELECT t FROM documents, unnest(tags) t WHERE workspace_id = $1 AND deleted_at IS NULL
-		AND NOT hr_private GROUP BY t ORDER BY count(*) DESC, t LIMIT $2`, workspaceID, limit)
+	rows, err := q.db.Query(ctx, `SELECT t FROM documents d, unnest(tags) t WHERE workspace_id = $1 AND deleted_at IS NULL
+		AND NOT hr_private`+documentAccessSQL(ctx, workspaceID)+` GROUP BY t ORDER BY count(*) DESC, t LIMIT $2`, workspaceID, limit)
 	if err != nil {
 		return nil, err
 	}
@@ -128,7 +128,7 @@ func (q Q) DeleteEmptyFiledFolder(ctx context.Context, workspaceID, id string) (
 // tags first, oldest first.
 func (q Q) OrganizeDocuments(ctx context.Context, workspaceID string, folderIDs []string, limit int, today string) ([]Document, error) {
 	rows, err := q.db.Query(ctx, documentSelect+`WHERE d.workspace_id = $1 AND d.deleted_at IS NULL AND NOT d.hr_private
-		AND NOT `+retainedSQL("$4")+` AND ($2::text[] IS NULL OR d.folder_id = ANY($2))
+		AND NOT `+retainedSQL("$4")+` AND ($2::text[] IS NULL OR d.folder_id = ANY($2))`+documentAccessSQL(ctx, workspaceID)+`
 		ORDER BY (d.folder_id IS NULL OR cardinality(d.tags) = 0) DESC, d.created_at, d.id LIMIT $3`, workspaceID, folderIDs, limit, today)
 	if err != nil {
 		return nil, err

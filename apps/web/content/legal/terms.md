@@ -100,20 +100,15 @@ confirms that they may bind it. The [data processing agreement](dpa.md) and the
   Settings → Workspace → Export all data. Everyone can download their own account data as JSON.
 - Whatever your plan, when you end the contract or switch provider we give you the complete export
   of your workspace on request, free of charge.
+- **Workspace business export.** The workspace ZIP includes Documents files and folders, clients and their contacts, products and services, invoices, quotes and credit notes (saved PDFs and CSV), expenses and receipts, payments, engagements and time entries, basic workspace settings, and employee and payroll records if present.
 
 ## 6. Ending the contract and deletion
 
 - You can end the contract by cancelling every subscription and deleting your workspaces (owner only;
   the workspace name must be typed to confirm). Deleting a workspace cancels its subscription at
   once. Export your data first: after deletion nobody can reach the workspace any more.
-- Within 30 days the owner who deleted a workspace can restore it from their account, with its
-  members; its subscription stays cancelled. Shortly after the deletion we also store an archive
-  copy (a ZIP of all records and files, as they are when it is made).
-- A deleted workspace's records and its archive copy stay stored but unreachable; they are not yet
-  erased automatically. Keeping your business records for the
-  period the law requires (in Switzerland 10 years, OR Art. 958f, GeBüV) is your obligation; export
-  them before you delete. What happens to stored records after deletion is described in the
-  [data processing agreement](dpa.md), section 9.
+- The owner who deleted the workspace can restore it from their account during the 30-day recovery period. Members regain access and the subscription stays cancelled.
+- Restoration ends 30 days after deletion. Helvetly then permanently removes the workspace’s database records, stored files and their versions, and the temporary archive. If a storage lock or legal hold blocks removal of a file, Helvetly removes it once the restriction lifts. You are responsible for keeping your business records for the period the law requires (in Switzerland, 10 years under OR Art. 958f and GeBüV).
 - Deleting your personal account requires handing over or deleting the workspaces you are the last
   owner of first. Your sign-in methods, sessions, memberships and Heidi conversations are then
   removed and your profile anonymised; the workspaces' business records, including those you

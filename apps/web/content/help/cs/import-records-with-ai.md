@@ -21,6 +21,6 @@ Import AI vyžaduje **Pro** nebo **Business** a využívá tokeny AI daného tar
 - Před prvním použitím AI v každém pracovním prostoru schvalujete odesílání obsahu poskytovateli AI.
   Souhlas zahrnuje všechny tamní nástroje AI pouze pro vás. Odmítnutí nebo zavření dialogu nespustí nahrávání
   ani zpracování AI a zachová návrh i soubory.
-- Importy využívají měsíční limit AI.
+- Importy využívají měsíční limit AI pro automatizaci. Náklady na model jsou omezeny na 5 USD na dávku. V každém pracovním prostoru může současně běžet jedno volání AI v automatizaci a jedno v Heidi.
 - Jeden import přijme až 25 souborů po 25 MB. ZIP se otevře o jednu úroveň a může obsahovat až 250 souborů; jeden import přečte celkem nejvýše 250 souborů.
 - Pokud váš starý systém již přiznal DPH za importované faktury, nejprve uzavřete příslušné měsíce v **Books → Closing**.

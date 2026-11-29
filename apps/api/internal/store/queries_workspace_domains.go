@@ -173,10 +173,19 @@ func (q Q) DomainHostnamesKnown(ctx context.Context, names []string) (known map[
 	return known, live, rows.Err()
 }
 
-// CloudflareHostnameHeldBefore reports whether a domain other than domainID (a removed one: a hostname has one domain
-// that is not removed) ever held the Cloudflare custom hostname id.
-func (q Q) CloudflareHostnameHeldBefore(ctx context.Context, id, domainID string) (bool, error) {
-	var held bool
-	err := q.db.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM workspace_domains WHERE cf_hostname_id = $1 AND id <> $2)`, id, domainID).Scan(&held)
-	return held, err
+// CloudflareHostnameHistory reports whether another domain previously held the provider ID, or whether a
+// deleted workspace is still waiting to erase it.
+func (q Q) CloudflareHostnameHistory(ctx context.Context, id, domainID string) (held, queued bool, err error) {
+	err = q.db.QueryRow(ctx, `SELECT
+		EXISTS (SELECT FROM workspace_domains WHERE cf_hostname_id = $1 AND id <> $2),
+		EXISTS (SELECT FROM workspace_purges WHERE $1 = ANY(cloudflare_ids))`, id, domainID).Scan(&held, &queued)
+	return held, queued, err
+}
+
+// CloudflareHostnameUse reports both a bound provider ID and a current reservation for its name.
+func (q Q) CloudflareHostnameUse(ctx context.Context, id, hostname string) (bound, reserved bool, err error) {
+	err = q.db.QueryRow(ctx, `SELECT
+		EXISTS (SELECT FROM workspace_domains WHERE cf_hostname_id = $1 AND status <> 'removed'),
+		EXISTS (SELECT FROM workspace_domains WHERE hostname = $2 AND status <> 'removed')`, id, hostname).Scan(&bound, &reserved)
+	return bound, reserved, err
 }
