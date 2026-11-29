@@ -133,9 +133,13 @@ export const TagsAndSortedByAI: Story = {
     await userEvent.click(within(alert).getByRole('button', { name: 'Try again' }))
     await body.findByRole('button', { name: /Client from retry/ })
     await userEvent.keyboard('{Escape}')
+    // The picker closes first: a click while it fades out lands on it, not on Edit.
+    await waitFor(() =>
+      expect(body.queryByRole('button', { name: /Client from retry/ })).toBeNull(),
+    )
 
     await userEvent.click(body.getByRole('button', { name: 'Edit' }))
-    const input = body.getByRole('textbox', { name: 'Tags' })
+    const input = await body.findByRole('textbox', { name: 'Tags' })
     await userEvent.type(input, 'pa')
     // suggested from the tags of the files around it
     await userEvent.click(await body.findByRole('button', { name: /paid/ }))
