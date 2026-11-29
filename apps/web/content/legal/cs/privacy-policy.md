@@ -148,4 +148,4 @@ a pravidelně zálohované.
 
 ## 8. Změny
 
-Změny zveřejňujeme zde s datem. Poslední změna: 18. listopadu 2026.
+Změny zveřejňujeme zde s datem. Poslední změna: 29. listopadu 2026.

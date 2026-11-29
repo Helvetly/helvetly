@@ -169,4 +169,4 @@ data at rest is encrypted and backed up regularly.
 
 ## 8. Changes
 
-We publish changes here with their date. Last change: 18 November 2026.
+We publish changes here with their date. Last change: 29 November 2026.

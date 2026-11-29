@@ -177,4 +177,4 @@ backup regolari.
 
 ## 8. Modifiche
 
-Pubblichiamo qui le modifiche con la relativa data. Ultima modifica: 18 novembre 2026.
+Pubblichiamo qui le modifiche con la relativa data. Ultima modifica: 29 novembre 2026.

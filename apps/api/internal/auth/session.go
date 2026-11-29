@@ -25,7 +25,7 @@ const (
 )
 
 // Revision dates of apps/web/content/legal/{terms,privacy-policy}.md.
-const onboardingTermsVersion = "terms:2026-11-18,privacy:2026-11-18"
+const onboardingTermsVersion = "terms:2026-11-29,privacy:2026-11-29"
 
 type newSession struct {
 	createdAccount bool

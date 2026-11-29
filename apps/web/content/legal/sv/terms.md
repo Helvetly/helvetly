@@ -125,4 +125,4 @@ Helvetly efter datumet innebär att du godkänner ändringen.
 - Behörig domstol är domstolen på Helvetlys sätesort i Schweiz.
 - Om en bestämmelse är ogiltig gäller resten fortsatt och den ogiltiga bestämmelsen ersätts med det som ligger närmast dess syfte.
 
-Senast ändrad: 18 november 2026.
+Senast ändrad: 29 november 2026.

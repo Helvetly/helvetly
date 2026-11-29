@@ -108,4 +108,4 @@ Wir können diese Bedingungen ändern. Wir senden den Eigentümern jedes Arbeits
 - Gerichtsstand ist der Sitz von Helvetly in der Schweiz.
 - Wenn eine Bestimmung ungültig ist, bleibt der Rest in Kraft und die ungültige wird durch das ersetzt, was dem Zweck am nächsten kommt.
 
-Letzte Änderung: 18. November 2026.
+Letzte Änderung: 29. November 2026.

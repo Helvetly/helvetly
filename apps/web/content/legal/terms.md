@@ -219,4 +219,4 @@ date means you accept the change.
 - If any provision is invalid, the rest remains in force and the invalid one is replaced by what
   comes closest to its purpose.
 
-Last change: 18 November 2026.
+Last change: 29 November 2026.

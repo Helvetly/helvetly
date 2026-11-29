@@ -156,4 +156,4 @@ regelmatig geback-upt.
 
 ## 8. Wijzigingen
 
-We publiceren wijzigingen hier met hun datum. Laatst gewijzigd: 18 november 2026.
+We publiceren wijzigingen hier met hun datum. Laatst gewijzigd: 29 november 2026.

@@ -152,4 +152,4 @@ kvitton mot radering (S3 Object Lock); lagrade uppgifter krypteras och säkerhet
 
 ## 8. Ändringar
 
-Vi publicerar ändringar här med datum. Senast ändrad: 18 november 2026.
+Vi publicerar ändringar här med datum. Senast ändrad: 29 november 2026.

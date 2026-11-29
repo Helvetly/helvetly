@@ -235,4 +235,4 @@ data; continuare a usare Helvetly dopo tale data significa accettare la modifica
 - Se una disposizione è invalida, le altre restano in vigore e quella invalida è sostituita da
   una che si avvicini il più possibile al suo scopo.
 
-Ultima modifica: 18 novembre 2026.
+Ultima modifica: 29 novembre 2026.

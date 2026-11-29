@@ -125,4 +125,4 @@ Helvetly po tomto datu znamená přijetí změny.
 - Místně příslušný je soud v sídle společnosti Helvetly ve Švýcarsku.
 - Je-li některé ustanovení neplatné, ostatní zůstávají v platnosti a neplatné ustanovení se nahradí tím, co se nejvíce blíží jeho účelu.
 
-Poslední změna: 18. listopadu 2026.
+Poslední změna: 29. listopadu 2026.

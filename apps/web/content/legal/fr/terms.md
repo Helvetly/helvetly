@@ -241,4 +241,4 @@ date ; continuer à utiliser Helvetly après celle-ci vaut acceptation de la mod
 - Si une disposition est invalide, les autres restent en vigueur ; la disposition invalide est
   remplacée par celle qui se rapproche le plus de son objectif.
 
-Dernière modification : 18 novembre 2026.
+Dernière modification : 29 novembre 2026.

@@ -186,4 +186,4 @@ Lock) ; données au repos chiffrées et sauvegardées régulièrement.
 
 ## 8. Modifications
 
-Nous publions ici les modifications avec leur date. Dernière modification : 18 novembre 2026.
+Nous publions ici les modifications avec leur date. Dernière modification : 29 novembre 2026.

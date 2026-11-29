@@ -125,4 +125,4 @@ opzeggen; verder gebruik van Helvetly na die datum betekent dat je de wijziging 
 - De bevoegde rechter is die van de statutaire zetel van Helvetly in Zwitserland.
 - Als een bepaling ongeldig is, blijven de overige van kracht en wordt de ongeldige bepaling vervangen door wat het dichtst bij haar doel komt.
 
-Laatst gewijzigd: 18 november 2026.
+Laatst gewijzigd: 29 november 2026.

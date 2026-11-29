@@ -88,4 +88,4 @@ Passwortloses Anmelden (Google, E-Mail-Codes, Passschlüssel) mit optionaler Zwe
 
 ## 8. Änderungen
 
-Wir veröffentlichen Änderungen hier mit ihrem Datum. Letzte Änderung: 18. November 2026.
+Wir veröffentlichen Änderungen hier mit ihrem Datum. Letzte Änderung: 29. November 2026.
