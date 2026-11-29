@@ -9,6 +9,7 @@ import { useRouter } from 'next/navigation'
 import { useEffect, useState, type ReactNode } from 'react'
 
 import { Analytics } from '@/components/analytics'
+import { BuyAITokensDrawer } from '@/components/billing/buy-ai-tokens'
 import { toastPlanRequired } from '@/components/billing/plan-required-toast'
 import { UpgradeDrawer } from '@/components/billing/upgrade'
 import { UpgradePrompt, promptUpgrade } from '@/components/billing/upgrade-prompt'
@@ -66,6 +67,7 @@ export function Providers({ children }: { children: ReactNode }) {
           <Toaster position="bottom-right" mobileOffset={{ bottom: 88 }} />
           <UpgradePrompt />
           <UpgradeDrawer />
+          <BuyAITokensDrawer />
           <ThemeShortcut />
           <Analytics />
         </TooltipProvider>

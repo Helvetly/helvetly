@@ -5,8 +5,6 @@ import (
 	"encoding/json"
 	"errors"
 	"time"
-
-	"github.com/jackc/pgx/v5"
 )
 
 // Workspaces and their billing (internal/workspaces, internal/billing).
@@ -249,40 +247,6 @@ func (q Q) DeleteWorkspace(ctx context.Context, workspaceID, deletionID, userID 
 			s AS (DELETE FROM sessions WHERE workspace_id IN (SELECT id FROM w))
 		DELETE FROM workspace_members WHERE workspace_id IN (SELECT id FROM w)`, workspaceID, now, deletionID, userID)
 	return err
-}
-
-// AddAITokenPack records a paid AI token pack for the workspace's month period; false when this Checkout Session was
-// recorded before (Stripe delivers at least once).
-func (q Q) AddAITokenPack(ctx context.Context, sessionID, workspaceID, period string, tokens int64, now time.Time) (bool, error) {
-	tag, err := q.db.Exec(ctx, `INSERT INTO ai_token_packs (checkout_session_id, workspace_id, period, tokens, created_at)
-		VALUES ($1, $2, $3, $4, $5) ON CONFLICT DO NOTHING`, sessionID, workspaceID, period, tokens, now)
-	return tag.RowsAffected() == 1, err
-}
-
-// AITokenPacks is the tokens the workspace bought for the month period (YYYY-MM), less those taken back.
-func (q Q) AITokenPacks(ctx context.Context, workspaceID, period string) (int64, error) {
-	var n int64
-	err := q.db.QueryRow(ctx, `SELECT coalesce(sum(tokens - revoked), 0) FROM ai_token_packs WHERE workspace_id = $1 AND period = $2`,
-		workspaceID, period).Scan(&n)
-	return n, err
-}
-
-// RevokeAITokenPack takes back up to want of a refunded or charged-back pack's tokens in total: what more than taken
-// before, at most max more when it counts for period, none more when it has lapsed; never less than before. A pack not
-// recorded yet is recorded with want taken back, so its late credit adds only the rest. revoked is the pack's total
-// taken back; ok is false when nothing changed (or the pack is another workspace's).
-func (q Q) RevokeAITokenPack(ctx context.Context, sessionID, workspaceID, period string, tokens, want, max int64, now time.Time) (revoked int64, ok bool, err error) {
-	err = q.db.QueryRow(ctx, `INSERT INTO ai_token_packs (checkout_session_id, workspace_id, period, tokens, revoked, revoked_at, created_at)
-		VALUES ($1, $2, $3, $4, $5, $7, $7)
-		ON CONFLICT (checkout_session_id) DO UPDATE SET revoked_at = $7,
-			revoked = least(EXCLUDED.revoked, ai_token_packs.revoked + greatest($6::bigint, 0))
-		WHERE ai_token_packs.workspace_id = EXCLUDED.workspace_id AND ai_token_packs.period = EXCLUDED.period
-			AND least(EXCLUDED.revoked, ai_token_packs.revoked + greatest($6::bigint, 0)) > ai_token_packs.revoked
-		RETURNING revoked`, sessionID, workspaceID, period, tokens, min(want, tokens), max, now).Scan(&revoked)
-	if errors.Is(err, pgx.ErrNoRows) {
-		return 0, false, nil
-	}
-	return revoked, err == nil, err
 }
 
 // SaveDispute records a dispute's latest status; fresh is true the first time the dispute is seen.

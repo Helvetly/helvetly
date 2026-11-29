@@ -414,7 +414,9 @@ are the reference.
   (`internal/aimodel`, off without `OPENAI_API_KEY`, gated by each user's approval in each workspace
   and a monthly token budget per pool: Heidi's chat (`ai_tokens_per_month`) and the automation pool of AI import
   and document filing (`ai_automation_tokens_per_month`), never one for the other; each call reserves its tokens
-  and rate-card cost first. A workspace may have one call in flight in each pool at a time (`ai_calls`).
+  and rate-card cost first. AI token packs (`billing.ai_packs` of the offer, `ai_token_packs`) top up one pool on Pro
+  and Business for 3 months: `store.SaveHeidiUsage` draws the month's usage beyond the plan's allowance
+  (`heidi_usage.plan_tokens`) from them for good, the soonest-expiring first, with the cost guard their tokens carry. A workspace may have one call in flight in each pool at a time (`ai_calls`).
   An import batch has a USD 5 model-cost cap (`aimodel.ImportCaps.Group`); a call whose usage is never
   reported (timeout, lost answer, a process that died) is charged its whole reservation and may be asked once more,
   never blocking the month). Without a model `ai_available` of `GET /api/v1/auth/config` is false and the platform hides

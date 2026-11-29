@@ -292,7 +292,7 @@ quotes, clients, products and engagements count what exists. Without billing, no
 Subscribe it to `checkout.session.completed`, `checkout.session.async_payment_succeeded`, `customer.subscription.*`,
 `charge.dispute.created`, `charge.dispute.updated`, `charge.dispute.closed` and `charge.refunded`. An opened dispute
 alerts the owners and admins; a lost one ends the subscription it paid at once, or takes back the AI token pack's
-tokens (as much as is left this month). A full refund takes back a pack's tokens; a refunded subscription payment
+tokens (those not spent yet). A full refund takes back a pack's unspent tokens, a partial one that share; a refunded subscription payment
 changes nothing, since you cancel the subscription yourself if you mean to. The endpoint's API version does not
 matter: billing reads only the event's id, type and object id, and reads the object again from Stripe with its pinned
 version, so a version change needs no new endpoint or secret. Only while rotating the signing secret, set
@@ -318,8 +318,13 @@ no overrides. The full allowance for Pro's 2 included seats is shared for the wh
 digests in `trial_claims`, and a trial started again with a known card is ended at once. All trials together spend
 at most USD 20 a day on the AI model.
 
-AI token packs (one-time prices of the product `helvetly_ai_tokens`) are no longer sold; a pack paid before still adds
-its tokens to the plan's monthly AI allowance for its month. With `STRIPE_MANAGED_PAYMENTS=true`, Checkout uses
+AI token packs are one-time prices of the product `helvetly_ai_tokens`, listed per AI pool in the offer
+(`billing.ai_packs`) and exported by `helvetly offer catalog` with their lookup keys (`<offer>_ai_<pool>_<pack>`). Owners
+and admins of a paid Pro or Business plan buy them from Plan & billing, not during the trial or while a payment is
+overdue; the Checkout records what it sells in `ai_pack_checkouts` first and the webhook credits it once. A pack feeds
+only its pool (Heidi's chat or the automation pool), lasts 3 months from payment, raises the pool's cost guard with
+its tokens and is spent only beyond the plan's monthly allowance of that pool, the soonest-expiring pack first, across
+months. With `STRIPE_MANAGED_PAYMENTS=true`, Checkout uses
 Stripe Managed Payments (Stripe is the merchant of record); the products then need an eligible tax code such as
 `txcd_10103001`.
 

@@ -1,20 +1,30 @@
 'use client'
+import { Button } from '@helvetly/ui/components/button'
 import { HelpTip } from '@helvetly/ui/components/form-field'
 import { Meter } from '@helvetly/ui/components/meter'
+import { formatDate } from '@helvetly/ui/lib/format'
 import { cn } from '@helvetly/ui/lib/utils'
 import { Sparkles } from 'lucide-react'
 
 import { SettingsSection } from '@/components/settings/layout'
-import { type Billing, formatTokens, meterState } from '@/lib/billing'
+import { type AIPoolUsage, type Billing, formatTokens, meterState } from '@/lib/billing'
 import { translate } from '@/lib/i18n'
 
+import { openBuyAITokens } from './ai-tokens-store'
+import { POOL_NAME, POOL_NOTE } from './buy-ai-tokens'
+
+/** A pool shows on a plan with its tokens, or while packs bought earlier still hold some. */
+const shown = (pool: AIPoolUsage) =>
+  pool.allowance !== null && (pool.allowance > 0 || pool.from_packs + pool.pack_balance > 0)
+
 /**
- * The month's AI tokens for Heidi (AI import and filing have their own), and how the allowance is made up, while tokens from packs bought
- * earlier still count this month. Packs are no longer sold, so nothing is offered here.
+ * The month's AI tokens of Heidi and of AI automation, each with its packs and, for owners and admins on Pro and
+ * Business, the way to buy more for that pool. Nothing on plans without AI tokens (their upgrade offers stay where
+ * they are).
  */
 export function AITokenPacks({ billing }: { billing: Billing }) {
-  const item = billing.usage.find((u) => u.limit === 'ai_tokens_per_month')
-  if (!item || billing.ai_tokens_bought <= 0) return null
+  const pools = billing.ai_pools.filter(shown)
+  if (pools.length === 0) return null
   return (
     <SettingsSection
       id="ai-tokens"
@@ -22,12 +32,16 @@ export function AITokenPacks({ billing }: { billing: Billing }) {
       title={translate('aiTokens')}
       description={
         <span className="inline-flex items-center gap-1.5">
-          {translate('usedByHeidi')}
-          <HelpTip label={translate('aiTokens')}>{translate('packTokensAddToThePlan')}</HelpTip>
+          {translate('aiTokensPerPool')}
+          <HelpTip label={translate('aiTokens')}>{translate('aiTokenPacksHelp')}</HelpTip>
         </span>
       }
     >
-      <TokenUsage item={item} bought={billing.ai_tokens_bought} />
+      <ul className="grid gap-5">
+        {pools.map((pool) => (
+          <PoolUsage key={pool.pool} pool={pool} />
+        ))}
+      </ul>
     </SettingsSection>
   )
 }
@@ -38,44 +52,64 @@ const NOTE = {
   off: { text: translate('notIncluded'), className: 'text-muted-foreground' },
 }
 
-/** "1.2M of 6M used this month" over the shared meter, and how the allowance is made up. */
-function TokenUsage({ item, bought }: { item: Billing['usage'][number]; bought: number }) {
-  const used = formatTokens(item.used)
-  const max = item.max === null ? null : formatTokens(item.max)
-  const state = meterState(item)
+/** "1.2M of 6M used this month" over the shared meter, where the tokens come from, and "Buy tokens". */
+function PoolUsage({ pool }: { pool: AIPoolUsage }) {
+  const plan = pool.allowance ?? 0
+  const packs = pool.from_packs + pool.pack_balance
+  const max = plan + packs
+  const state = meterState({ limit: pool.pool, used: pool.used, max })
   const note = state === 'ok' ? null : NOTE[state]
+  const name = POOL_NAME[pool.pool]()
   return (
-    <div className="grid gap-2" data-slot="ai-tokens-used" data-state={state}>
+    <li className="grid gap-2" data-slot="ai-pool" data-pool={pool.pool} data-state={state}>
+      <div className="flex flex-wrap items-start justify-between gap-x-3 gap-y-2">
+        <div className="grid min-w-0 gap-0.5">
+          <p className="text-body font-medium">{name}</p>
+          <p className="text-caption text-pretty text-muted-foreground">{POOL_NOTE[pool.pool]()}</p>
+        </div>
+        {pool.can_buy && pool.packs.length > 0 && (
+          <Button
+            size="sm"
+            variant="outline"
+            aria-label={translate('buyTokensFor', { pool: name })}
+            onClick={() => openBuyAITokens(pool.pool)}
+          >
+            {translate('buyTokens')}
+          </Button>
+        )}
+      </div>
       <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5">
         <p className="flex flex-wrap items-baseline gap-x-1.5 tabular-nums">
-          <span className="text-title font-semibold tracking-[-0.01em]">{used}</span>
+          <span className="text-title-sm font-semibold tracking-[-0.01em]">
+            {formatTokens(pool.used)}
+          </span>
           <span className="text-body-sm text-muted-foreground">
-            {translate('of')}
-            {max ?? 'unlimited'}
-            {translate('usedThisMonth')}
+            {translate('ofTokensUsedThisMonth', { max: formatTokens(max) })}
           </span>
         </p>
         {note && (
           <span className={cn('text-caption font-medium', note.className)}>{note.text}</span>
         )}
       </div>
-      {item.max === null ? (
-        <div aria-hidden className="h-1.5 rounded-full bg-muted" />
-      ) : (
-        <Meter
-          label={translate('aiTokensOfUsed', { used: used, max: max })}
-          value={item.used}
-          max={item.max}
-        />
-      )}
-      {bought > 0 && item.max !== null && (
-        <p className="text-caption text-muted-foreground tabular-nums">
-          {formatTokens(Math.max(item.max - bought, 0))}
-          {translate('fromThePlan')}
-          {formatTokens(bought)}
-          {translate('fromPacksBoughtThisMonth')}
-        </p>
-      )}
-    </div>
+      <Meter
+        label={translate('aiTokensOfUsed', {
+          used: formatTokens(pool.used),
+          max: formatTokens(max),
+        })}
+        value={pool.used}
+        max={max}
+      />
+      <p className="text-caption text-pretty text-muted-foreground tabular-nums">
+        {translate('tokensFromThePlan', { tokens: formatTokens(plan) })}
+        {pool.from_packs > 0 &&
+          ` · ${translate('tokensFromPacksThisMonth', { tokens: formatTokens(pool.from_packs) })}`}
+        {pool.pack_balance > 0 &&
+          pool.pack_expires_at &&
+          ` · ${translate('tokensLeftInPacks', {
+            tokens: formatTokens(pool.pack_balance),
+            date: formatDate(pool.pack_expires_at),
+          })}`}
+      </p>
+    </li>
   )
 }

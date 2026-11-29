@@ -39,7 +39,7 @@ func TestPricesByLookupKey(t *testing.T) {
 		t.Fatalf("prices read %d times, want 1 (cached)", n)
 	}
 	f := e.stripe.form("GET /v1/prices")
-	if got := len(f["lookup_keys[]"]); got != 6 || f.Get("active") != "true" {
+	if got := len(f["lookup_keys[]"]); got != 12 || f.Get("active") != "true" { // 3 plans by 2 intervals, 3 packs for each of 2 pools
 		t.Fatalf("prices form %v", f)
 	}
 	// A plan whose price is not deployed cannot be bought.

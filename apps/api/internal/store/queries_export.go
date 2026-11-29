@@ -273,6 +273,7 @@ var ExportExcluded = map[string]string{
 	"admin_bot_lease":            "which instance polls the operator's Telegram bot, not workspace data",
 	"operator_ai_usage":          "the operator bot's own daily model usage, not workspace data",
 	"billing_checkouts":          "what a plan Checkout was opened for, to settle its subscription; not business data",
+	"ai_pack_checkouts":          "what an AI token pack Checkout was opened for, to credit it; not business data",
 	"trial_claims":               "digests that recognise a customer's one trial, kept across workspaces for 24 months; not business data",
 	"usage_events":               "what the workspace used of its plan's monthly limits, not business data",
 	"calendar_connections":       "a member's sealed calendar tokens and account, not business data",

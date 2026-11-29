@@ -162,7 +162,7 @@ func TestWebhookAITokenPackOfAnyAPIVersion(t *testing.T) {
 	bought := func(payload func(cs map[string]any) map[string]any) int64 {
 		t.Helper()
 		b := e.workspace()
-		e.subscribe(b.workspace, "price_bm")
+		e.subscribe(b.workspace, "price_pm") // a plan with Heidi, whose packs count
 		before, err := e.svc.AITokens(ctx, e.st.Q, b.workspace)
 		if err != nil {
 			t.Fatal(err)

@@ -3,6 +3,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from '@helvetly/ui/components
 import Link from 'next/link'
 import type { ReactNode } from 'react'
 
+import { openBuyAITokens } from '@/components/billing/ai-tokens-store'
 import { PLANS_HREF } from '@/components/billing/feature-lock'
 import { isManager } from '@/components/settings/settings-tabs'
 import { planWithMoreAI, type AIPool } from '@/lib/ai'
@@ -11,19 +12,28 @@ import { translate } from '@/lib/i18n'
 import { useSession } from '@/lib/queries'
 
 /**
- * "AI budget used up this month · Buy more": the one message of every AI option whose pool is empty. AI token
- * packs are no longer sold, so "Buy more" opens the plans with the next plan that has more tokens chosen; only
- * owners and admins manage billing, everyone else is told whom to ask.
+ * "AI budget used up this month · Buy more": the one message of every AI option whose pool is empty. On Pro and
+ * Business "Buy more" opens the purchase of a token pack for that pool in place; elsewhere it opens the plans with the
+ * next plan that has more tokens chosen. Only owners and admins manage billing, everyone else is told whom to ask.
  */
 export function AIBudgetUsedUp({ pool = 'automation' }: { pool?: AIPool }) {
   const manager = isManager(useSession().data?.role)
   const billing = useBilling().data
   const plan = billing ? planWithMoreAI(billing, pool) : null
+  const packs = billing?.ai_pools?.find((entry) => entry.pool === pool)
   return (
     <span>
       {translate('aiBudgetUsedUp')}
       {' · '}
-      {manager ? (
+      {manager && packs?.can_buy && packs.packs.length > 0 ? (
+        <button
+          type="button"
+          className="underline underline-offset-2 hover:no-underline"
+          onClick={() => openBuyAITokens(pool)}
+        >
+          {translate('buyMore')}
+        </button>
+      ) : manager ? (
         <Link
           href={plan ? `${PLANS_HREF}?plan=${plan}` : PLANS_HREF}
           className="underline underline-offset-2"

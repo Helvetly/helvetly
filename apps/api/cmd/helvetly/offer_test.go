@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"testing"
 	"time"
@@ -60,6 +61,13 @@ func TestOfferCommand(t *testing.T) {
 	if tiers := c.Plans[1].Tiers["year"]; len(tiers) != 2 || tiers[0] != (billing.StripeTier{UpTo: "2", FlatAmount: 47100}) ||
 		tiers[1] != (billing.StripeTier{UpTo: "inf", UnitAmount: 14400}) {
 		t.Fatalf("catalog: %q %v", out, err)
+	}
+	// The AI token packs: three for each pool, with the lookup keys and metadata billing finds them by.
+	want := billing.StripeAIPack{Pool: "heidi", ID: "small", Name: "Heidi AI tokens: 5M", Product: billing.AITokensProduct,
+		Tokens: 5_000_000, Amount: 900, LookupKey: billing.PackLookupKey(cur.ID, "heidi", "small"),
+		Metadata: map[string]string{billing.AITokensKey: "5000000", billing.AIPoolKey: "heidi"}}
+	if len(c.AIPacks) != 6 || !reflect.DeepEqual(c.AIPacks[0], want) || c.AIPacks[5].Pool != "automation" || c.AIPacks[5].Amount != 5900 {
+		t.Fatalf("catalog packs: %+v", c.AIPacks)
 	}
 	if _, err := run("catalog", "-offer", "nope"); err == nil {
 		t.Fatal("catalog of an unknown offer")

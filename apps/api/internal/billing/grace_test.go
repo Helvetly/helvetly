@@ -295,8 +295,8 @@ func TestCheckoutSessionIsReadAgainFromStripe(t *testing.T) {
 	if code := e.eventSigned("evt_pack", "checkout.session.completed", map[string]any{"id": "cs_pack"}, whsec); code != http.StatusOK {
 		t.Fatalf("event: %d", code)
 	}
-	n, err := e.st.AITokenPacks(context.Background(), ws, time.Now().UTC().Format("2006-01"))
-	if err != nil || n != 1_000_000 {
-		t.Fatalf("packs %d, %v", n, err)
+	packs, err := e.st.AITokenPacks(context.Background(), ws)
+	if err != nil || len(packs) != 1 || packs[0].Tokens != 1_000_000 {
+		t.Fatalf("packs %+v, %v", packs, err)
 	}
 }

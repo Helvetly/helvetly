@@ -6,9 +6,12 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"helvetly.com/api/internal/aimodel"
+	"helvetly.com/api/internal/store"
 )
 
-// chargeback is one workspace on Basic (1M AI tokens a month) with an admin, a subscription invoice's charge
+// chargeback is one workspace on Pro with an admin, a subscription invoice's charge
 // (ch_sub) and a paid 5M-token pack's charge (ch_pack), as Stripe holds them.
 type chargeback struct {
 	e  *env
@@ -20,7 +23,7 @@ func newChargeback(t *testing.T) chargeback {
 	owner := e.workspace()
 	e.join(owner.workspace, "admin")
 	ws, cus := owner.workspace, "cus_"+owner.workspace
-	e.subscribe(ws, "price_bm")
+	e.subscribe(ws, "price_pm")
 	e.override(ws, AITokens, StateLimited, n64(1_000_000), nil) // the month's plan allowance the cases count from
 	e.stripe.mu.Lock()
 	e.stripe.charges["ch_sub"] = map[string]any{"id": "ch_sub", "customer": cus, "payment_intent": "pi_sub", "amount": 1900,
@@ -68,17 +71,44 @@ func (c chargeback) refund(eventID, charge string, amount int) {
 	}
 }
 
+// plan is Heidi's monthly allowance of the plan, without packs.
+func (c chargeback) plan() int64 {
+	c.e.t.Helper()
+	n, err := mustRights(c.e.t, c.e, c.ws).Cap(AITokens)
+	if err != nil {
+		c.e.t.Fatal(err)
+	}
+	return n
+}
+
+// use spends the plan's allowance of Heidi's pool and tokens more this month, as model calls do: those from the packs.
 func (c chargeback) use(tokens int64) {
-	c.e.exec(`INSERT INTO heidi_usage (workspace_id, pool, period, tokens_used, updated_at) VALUES ($1, 'heidi', $2, $3, now())`,
-		c.ws, time.Now().UTC().Format("2006-01"), tokens)
+	c.e.t.Helper()
+	ctx, now := context.Background(), time.Now()
+	period := store.UsagePeriod(now)
+	plan := c.plan()
+	err := c.e.st.Tx(ctx, func(q store.Q) error {
+		if _, err := c.e.svc.AITokens(ctx, q, c.ws); err != nil { // records the plan's allowance
+			return err
+		}
+		u, err := q.LockHeidiUsage(ctx, c.ws, aimodel.PoolHeidi, period, now)
+		if err != nil {
+			return err
+		}
+		u.TokensUsed += plan + tokens
+		return q.SaveHeidiUsage(ctx, c.ws, aimodel.PoolHeidi, period, u, now)
+	})
+	if err != nil {
+		c.e.t.Fatal(err)
+	}
 }
 
 type outcome struct {
 	plan      string // "" once the subscription has ended
 	disputed  bool
-	allowance int64
-	notified  int // billing.payment_disputed notifications (owner and admin: 2 per dispute)
-	cancels   int // DELETE calls on the subscription
+	allowance int64 // what packs add to Heidi's allowance this month
+	notified  int   // billing.payment_disputed notifications (owner and admin: 2 per dispute)
+	cancels   int   // DELETE calls on the subscription
 }
 
 func (c chargeback) outcome() outcome {
@@ -91,6 +121,9 @@ func (c chargeback) outcome() outcome {
 	allowance, err := c.e.svc.AITokens(ctx, c.e.st.Q, c.ws)
 	if err != nil {
 		c.e.t.Fatal(err)
+	}
+	if PlanOf(c.e.billing(c.ws), time.Now()) != "" {
+		allowance -= c.plan()
 	}
 	var notified int
 	if err := c.e.raw.QueryRow(ctx, `SELECT count(*) FROM notifications WHERE workspace_id = $1 AND event = 'billing.payment_disputed'`,
@@ -111,15 +144,15 @@ func TestChargebacksAndRefunds(t *testing.T) {
 			c.dispute("evt_1", created, "ch_sub", "needs_response")
 			c.dispute("evt_1", created, "ch_sub", "needs_response") // replay
 			c.dispute("evt_2", updated, "ch_sub", "under_review")
-		}, outcome{"basic", true, 0, 2, 0}},
+		}, outcome{"pro", true, 0, 2, 0}},
 		{"a won dispute clears the alert", func(c chargeback) {
 			c.dispute("evt_1", created, "ch_sub", "needs_response")
 			c.dispute("evt_2", closed, "ch_sub", "won")
-		}, outcome{"basic", false, 0, 2, 0}},
+		}, outcome{"pro", false, 0, 2, 0}},
 		{"a won dispute delivered before its opening stays closed", func(c chargeback) {
 			c.dispute("evt_2", closed, "ch_sub", "won")
 			c.dispute("evt_1", created, "ch_sub", "won")
-		}, outcome{"basic", false, 0, 0, 0}},
+		}, outcome{"pro", false, 0, 0, 0}},
 		{"a lost dispute on the subscription ends it now, once", func(c chargeback) {
 			c.dispute("evt_1", created, "ch_sub", "needs_response")
 			c.dispute("evt_2", closed, "ch_sub", "lost")
@@ -137,54 +170,54 @@ func TestChargebacksAndRefunds(t *testing.T) {
 			c.dispute("evt_2", closed, "ch_pack", "lost")
 			c.dispute("evt_2", closed, "ch_pack", "lost")
 			c.refund("evt_3", "ch_pack", 4000) // refunded as well: still taken back once
-		}, outcome{"basic", false, 0, 2, 0}},
+		}, outcome{"pro", false, 0, 2, 0}},
 		{"a lost pack dispute takes no more than is left this month", func(c chargeback) {
 			c.credit()
 			c.use(4_500_000) // of 5M: 500k left
 			c.dispute("evt_2", closed, "ch_pack", "lost")
-		}, outcome{"basic", false, 4_500_000, 0, 0}},
+		}, outcome{"pro", false, 4_500_000, 0, 0}},
 		{"nothing to take back when the month's tokens are spent", func(c chargeback) {
 			c.credit()
 			c.use(7_000_000)
 			c.dispute("evt_2", closed, "ch_pack", "lost")
-		}, outcome{"basic", false, 5_000_000, 0, 0}},
+		}, outcome{"pro", false, 5_000_000, 0, 0}},
 		{"a fully refunded pack loses its tokens, once", func(c chargeback) {
 			c.credit()
 			c.refund("evt_1", "ch_pack", 4000)
 			c.refund("evt_1", "ch_pack", 4000) // replay
 			c.refund("evt_2", "ch_pack", 4000) // another delivery of the same state
-		}, outcome{"basic", false, 0, 0, 0}},
+		}, outcome{"pro", false, 0, 0, 0}},
 		{"a refund delivered before the pack's credit leaves no tokens", func(c chargeback) {
 			c.refund("evt_1", "ch_pack", 4000)
 			c.credit()
-		}, outcome{"basic", false, 0, 0, 0}},
+		}, outcome{"pro", false, 0, 0, 0}},
 		{"a partly refunded pack loses that share of its tokens", func(c chargeback) {
 			c.credit()
 			c.refund("evt_1", "ch_pack", 1000) // a quarter of 5M
-		}, outcome{"basic", false, 3_750_000, 0, 0}},
+		}, outcome{"pro", false, 3_750_000, 0, 0}},
 		{"a second partial refund takes the difference", func(c chargeback) {
 			c.credit()
 			c.refund("evt_1", "ch_pack", 1000)
 			c.refund("evt_2", "ch_pack", 3000) // three quarters in all
 			c.refund("evt_2", "ch_pack", 3000) // replay
-		}, outcome{"basic", false, 1_250_000, 0, 0}},
+		}, outcome{"pro", false, 1_250_000, 0, 0}},
 		{"a partial refund rounds in the customer's favour", func(c chargeback) {
 			c.credit()
 			c.refund("evt_1", "ch_pack", 3) // 5M * 3 / 4000 = 3750
-		}, outcome{"basic", false, 4_996_250, 0, 0}},
+		}, outcome{"pro", false, 4_996_250, 0, 0}},
 		{"a partial refund takes no more than is left, and a later one never less", func(c chargeback) {
 			c.credit()
 			c.use(4_500_000)                   // of 5M: 500k left
 			c.refund("evt_1", "ch_pack", 2000) // half: 2.5M wanted, 500k taken
 			c.refund("evt_2", "ch_pack", 4000) // all: nothing left to take
-		}, outcome{"basic", false, 4_500_000, 0, 0}},
+		}, outcome{"pro", false, 4_500_000, 0, 0}},
 		{"a partial refund delivered before the pack's credit leaves the rest", func(c chargeback) {
 			c.refund("evt_1", "ch_pack", 2000)
 			c.credit()
-		}, outcome{"basic", false, 2_500_000, 0, 0}},
+		}, outcome{"pro", false, 2_500_000, 0, 0}},
 		{"a refunded subscription payment is the operator's call: nothing ends", func(c chargeback) {
 			c.refund("evt_1", "ch_sub", 1900)
-		}, outcome{"basic", false, 0, 0, 0}},
+		}, outcome{"pro", false, 0, 0, 0}},
 		{"a lost dispute delivered before the subscription is recorded still ends it", func(c chargeback) {
 			c.e.exec(`DELETE FROM workspace_billing WHERE workspace_id = $1`, c.ws)
 			c.dispute("evt_1", created, "ch_sub", "needs_response")
@@ -198,11 +231,11 @@ func TestChargebacksAndRefunds(t *testing.T) {
 			c.e.stripe.mu.Unlock()
 			c.dispute("evt_1", created, "ch_sub", "needs_response")
 			c.dispute("evt_2", closed, "ch_sub", "lost")
-		}, outcome{"basic", false, 0, 0, 0}},
+		}, outcome{"pro", false, 0, 0, 0}},
 		{"another customer's charge changes nothing", func(c chargeback) {
 			c.dispute("evt_1", created, "ch_other", "needs_response")
 			c.dispute("evt_2", closed, "ch_other", "lost")
-		}, outcome{"basic", false, 0, 0, 0}},
+		}, outcome{"pro", false, 0, 0, 0}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			c := newChargeback(t)

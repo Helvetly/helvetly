@@ -168,7 +168,12 @@ func TestCatalogueWithoutCurrencyOptionsSellsOnlyInFrancs(t *testing.T) {
 	code, body := e.do(owner, http.MethodGet, "/api/v1/billing", nil)
 	data, _ := body["data"].(map[string]any)
 	pro, _ := data["plans"].([]any)[1].(map[string]any)["prices"].(map[string]any)
-	if packs, _ := data["ai_packs"].([]any); code != http.StatusOK || data["currency"] != "eur" || pro["month"] != nil || len(packs) != 0 {
+	pools, _ := data["ai_pools"].([]any)
+	if len(pools) != 2 {
+		t.Fatalf("overview pools: %v", data["ai_pools"])
+	}
+	// A pack priced only in francs is not offered in euros.
+	if packs, _ := pools[0].(map[string]any)["packs"].([]any); code != http.StatusOK || data["currency"] != "eur" || pro["month"] != nil || len(packs) != 0 {
 		t.Fatalf("overview: %d %v", code, body)
 	}
 	code, body = e.do(owner, http.MethodPost, "/api/v1/billing/checkout", map[string]string{"plan": Pro, "interval": "month"})

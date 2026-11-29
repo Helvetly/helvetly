@@ -159,42 +159,23 @@ func (s *Service) AllowStorage(ctx context.Context, q store.Q, sess store.Sessio
 	return s.AllowResource(ctx, q, sess.Workspace.ID, string(Storage), add)
 }
 
-// AITokens is Heidi's monthly model token allowance (an aimodel.Allowance of aimodel.PoolHeidi): its plan's plus the
-// AI token packs bought this quota month (UTC), none without a plan, and unlimited (-1) when billing is off.
+// AITokens is Heidi's monthly model token allowance (an aimodel.Allowance of aimodel.PoolHeidi): its plan's
+// ai_tokens_per_month, pooled by paid seats (the trial's), plus what Heidi's AI token packs give this month; none
+// without a plan, unlimited (-1) when billing is off.
 func (s *Service) AITokens(ctx context.Context, q store.Q, workspaceID string) (int64, error) {
-	r, err := s.Entitlements(ctx, q, workspaceID)
-	if err != nil || r.SelfHosted {
-		return Unlimited, err
-	}
-	if r.Plan == "" {
-		return 0, nil
-	}
-	monthly, err := r.Cap(AITokens)
-	if err != nil || monthly == Unlimited {
-		return monthly, err
-	}
-	if r.Trial {
-		return s.trialAI(ctx, q, workspaceID, aimodel.PoolHeidi, monthly, false)
-	}
-	if r.Items[string(AITokens)].Source == SourcePaymentOverdue {
-		return 0, nil // packs bought before wait with the rest until the payment is made
-	}
-	bought, err := q.AITokenPacks(ctx, workspaceID, store.UsagePeriod(s.now()))
-	return monthly + bought, err
+	return s.poolAllowance(ctx, q, workspaceID, AITokens, aimodel.PoolHeidi)
 }
 
 // AICost is Heidi's monthly model cost guard in micro-USD (an aimodel.Allowance of aimodel.PoolHeidi): its offer's
-// ai_cost_usd_micros, pooled by paid seats (the trial's, within the day's trial budget); none without a plan or while a
-// payment is overdue, unlimited (-1) when billing is off. AI token packs
-// add tokens, not cost: a pack's tokens are spent only while this budget lasts.
+// ai_cost_usd_micros, pooled by paid seats (the trial's, within the day's trial budget), plus the cost guard its packs'
+// tokens carry; none without a plan or while a payment is overdue, unlimited (-1) when billing is off.
 func (s *Service) AICost(ctx context.Context, q store.Q, workspaceID string) (int64, error) {
 	return s.poolAllowance(ctx, q, workspaceID, AICost, aimodel.PoolHeidi)
 }
 
 // AIAutomationTokens is the automation pool's monthly token allowance (an aimodel.Allowance of
-// aimodel.PoolAutomation, for AI import and automatic filing): its offer's ai_automation_tokens_per_month, pooled by
-// paid seats (the trial's), none without a plan or while a payment is overdue, unlimited (-1) when billing is off.
-// Heidi's allowance and token packs never count here.
+// aimodel.PoolAutomation, for AI import and automatic filing), as AITokens is Heidi's: its own plan value and packs,
+// never Heidi's.
 func (s *Service) AIAutomationTokens(ctx context.Context, q store.Q, workspaceID string) (int64, error) {
 	return s.poolAllowance(ctx, q, workspaceID, AIAutomationTokens, aimodel.PoolAutomation)
 }
@@ -205,7 +186,8 @@ func (s *Service) AIAutomationCost(ctx context.Context, q store.Q, workspaceID s
 	return s.poolAllowance(ctx, q, workspaceID, AIAutomationCost, aimodel.PoolAutomation)
 }
 
-// poolAllowance is limit's monthly value for pool, without token packs: the trial's within what the trial used.
+// poolAllowance is limit's monthly value for pool: the trial's within what the trial used; on a plan, its value plus
+// the pool's packs (packCredit) when they count (packsCount).
 func (s *Service) poolAllowance(ctx context.Context, q store.Q, workspaceID string, limit Limit, pool string) (int64, error) {
 	r, err := s.Entitlements(ctx, q, workspaceID)
 	if err != nil || r.SelfHosted {
@@ -215,10 +197,40 @@ func (s *Service) poolAllowance(ctx context.Context, q store.Q, workspaceID stri
 		return 0, nil
 	}
 	n, err := r.Cap(limit)
-	if err != nil || !r.Trial || n == Unlimited {
+	if err != nil || n == Unlimited {
 		return n, err
 	}
-	return s.trialAI(ctx, q, workspaceID, pool, n, limit == AICost || limit == AIAutomationCost)
+	if r.Trial {
+		return s.trialAI(ctx, q, workspaceID, pool, n, limit == AICost || limit == AIAutomationCost)
+	}
+	if !packsCount(r, limit, pool) {
+		return n, nil
+	}
+	credit, err := s.packCredit(ctx, q, workspaceID, pool, limit, n)
+	return n + credit, err
+}
+
+// packCredit is what the pool's AI token packs add to its allowance this month: what they gave the month already and
+// what they still hold, in tokens for a token limit or the cost guard they carry for a cost one. A token limit also
+// records plan, the plan's allowance, beyond which the month's usage is drawn from the packs (store.SaveHeidiUsage).
+func (s *Service) packCredit(ctx context.Context, q store.Q, workspaceID, pool string, limit Limit, plan int64) (int64, error) {
+	now := s.now()
+	period := store.UsagePeriod(now)
+	cost := limit == AICost || limit == AIAutomationCost
+	if !cost {
+		if err := q.SetAIPlanTokens(ctx, workspaceID, pool, period, plan, now); err != nil {
+			return 0, err
+		}
+	}
+	u, err := q.HeidiUsage(ctx, workspaceID, pool, period)
+	if err != nil {
+		return 0, err
+	}
+	b, err := q.AIPackBalance(ctx, workspaceID, pool, now)
+	if cost {
+		return u.PackMicros + b.Micros, err
+	}
+	return u.PackTokens + b.Tokens, err
 }
 
 // AllowResource is injected into Store's canonical writes before requests and jobs start.

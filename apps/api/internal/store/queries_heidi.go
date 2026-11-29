@@ -134,12 +134,15 @@ type HeidiUsage struct {
 	// Uncertain was set by earlier releases on an unknown outcome; such months are settled at startup
 	// (aimodel.SettleUncertain) and nothing sets it any more.
 	Uncertain bool
+	// PackTokens and PackMicros are what AI token packs gave the month: tokens and the cost guard they carried. Only
+	// SaveHeidiUsage's draw changes them.
+	PackTokens, PackMicros int64
 }
 
-const heidiUsageColumns = `tokens_used,tokens_reserved,cost_micros,cost_reserved_micros,uncertain`
+const heidiUsageColumns = `tokens_used,tokens_reserved,cost_micros,cost_reserved_micros,uncertain,pack_tokens,pack_micros`
 
 func (u *HeidiUsage) fields() []any {
-	return []any{&u.TokensUsed, &u.TokensReserved, &u.CostMicros, &u.CostReserved, &u.Uncertain}
+	return []any{&u.TokensUsed, &u.TokensReserved, &u.CostMicros, &u.CostReserved, &u.Uncertain, &u.PackTokens, &u.PackMicros}
 }
 
 func (q Q) HeidiUsage(ctx context.Context, workspace, pool, period string) (HeidiUsage, error) {
@@ -160,10 +163,15 @@ func (q Q) LockHeidiUsage(ctx context.Context, workspace, pool, period string, n
 	err := q.db.QueryRow(ctx, `SELECT `+heidiUsageColumns+` FROM heidi_usage WHERE workspace_id=$1 AND period=$2 AND pool=$3 FOR UPDATE`, workspace, period, pool).Scan(u.fields()...)
 	return u, err
 }
+
+// SaveHeidiUsage writes the month's usage of the pool (its row locked by LockHeidiUsage), then draws what it used beyond
+// the plan's allowance from the pool's AI token packs (drawAIPacks).
 func (q Q) SaveHeidiUsage(ctx context.Context, workspace, pool, period string, u HeidiUsage, now time.Time) error {
-	_, err := q.db.Exec(ctx, `UPDATE heidi_usage SET tokens_used=$3,tokens_reserved=$4,cost_micros=$5,cost_reserved_micros=$6,uncertain=$7,updated_at=$8 WHERE workspace_id=$1 AND period=$2 AND pool=$9`,
-		workspace, period, u.TokensUsed, u.TokensReserved, u.CostMicros, u.CostReserved, u.Uncertain, now, pool)
-	return err
+	if _, err := q.db.Exec(ctx, `UPDATE heidi_usage SET tokens_used=$3,tokens_reserved=$4,cost_micros=$5,cost_reserved_micros=$6,uncertain=$7,updated_at=$8 WHERE workspace_id=$1 AND period=$2 AND pool=$9`,
+		workspace, period, u.TokensUsed, u.TokensReserved, u.CostMicros, u.CostReserved, u.Uncertain, now, pool); err != nil {
+		return err
+	}
+	return q.drawAIPacks(ctx, workspace, pool, period, now)
 }
 
 // AIConsent: one member's current approval of the AI model in a workspace (their latest own row); ChangedAt is nil

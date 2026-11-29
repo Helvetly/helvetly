@@ -1,7 +1,15 @@
 import { PLAN_IDS, type PlanId as CatalogueId } from '@helvetly/ui/lib/plan-features'
 import { yearOf } from '@helvetly/ui/lib/price'
 
-import type { Billing, Entitlement, FeatureKey, LimitKey, PlanId, PublicOffer } from '@/lib/billing'
+import type {
+  AIPoolUsage,
+  Billing,
+  Entitlement,
+  FeatureKey,
+  LimitKey,
+  PlanId,
+  PublicOffer,
+} from '@/lib/billing'
 
 import publicOffer from './public-offer.fixture.json'
 
@@ -108,6 +116,39 @@ const prices = (month: number, included: number, extra: number, currency: string
  * `GET /api/v1/billing` for a workspace on Free (no paid plan); paid plans priced as offer helvetly-v2. With billing
  * off (`enabled: false`) as a self-hosted installation answers: no plan and every feature.
  */
+/** The packs of offer helvetly-v2 (migration 00109) in francs: the same for both pools. */
+export const aiPacksFixture = [
+  { id: 'small', tokens: 5_000_000, amount: 900, currency: 'chf' },
+  { id: 'medium', tokens: 15_000_000, amount: 2400, currency: 'chf' },
+  { id: 'large', tokens: 40_000_000, amount: 5900, currency: 'chf' },
+]
+
+/** Pro's two pools for an owner: Heidi past its plan and drawing on a pack, the automation pool within its plan. */
+export const aiPoolsFixture = (over: Partial<AIPoolUsage> = {}): AIPoolUsage[] => [
+  {
+    pool: 'heidi',
+    allowance: 10_000_000,
+    used: 11_000_000,
+    from_packs: 1_000_000,
+    pack_balance: 4_000_000,
+    pack_expires_at: '2027-02-20T10:00:00Z',
+    can_buy: true,
+    packs: aiPacksFixture,
+    ...over,
+  },
+  {
+    pool: 'automation',
+    allowance: 10_000_000,
+    used: 1_200_000,
+    from_packs: 0,
+    pack_balance: 0,
+    pack_expires_at: null,
+    can_buy: true,
+    packs: aiPacksFixture,
+    ...over,
+  },
+]
+
 export const billingFixture = (over: Partial<Billing> = {}): Billing => ({
   currency: 'chf',
   enabled: true,
@@ -135,7 +176,7 @@ export const billingFixture = (over: Partial<Billing> = {}): Billing => ({
   discount: null,
   usage: [],
   features: over.enabled === false ? features.business : features[over.plan || 'free'],
-  ai_tokens_bought: 0,
+  ai_pools: [],
   disputed: false,
   payment_overdue: false,
   plans: [
