@@ -6546,5 +6546,11 @@
   "aiPackValidity": "Valables 3 mois à compter du paiement, utilisés une fois les jetons mensuels du plan épuisés.",
   "continueToPayment": "Continuer vers le paiement",
   "noAIPacksOnSale": "Aucun pack de jetons IA ne peut être acheté ici pour le moment.",
-  "aiTokensPaymentReceived": "Paiement reçu : les jetons IA sont ajoutés dans un instant."
+  "aiTokensPaymentReceived": "Paiement reçu : les jetons IA sont ajoutés dans un instant.",
+  "automaticBrowser": "Automatique (navigateur)",
+  "chooseARegion": "Choisir une région",
+  "chooseARegionFromTheList": "Choisissez une région dans la liste.",
+  "numberAndDateFormat": "Format des nombres et des dates",
+  "howAmountsAndDatesAreWrittenForEveryone": "La façon dont les montants et les dates s’écrivent pour tout l’espace de travail : séparateurs, position de la devise et ordre de la date. Automatique suit le navigateur de chaque personne. La langue de l’interface reste celle de chacun ; les PDF et les e-mails gardent leur format.",
+  "onlyAnOwnerOrAdminCanChangeTheFormat": "Seul un propriétaire ou un administrateur peut modifier le format."
 }

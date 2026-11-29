@@ -1,5 +1,5 @@
 'use client'
-import { languageTag, localizedHref } from '@helvetly/i18n'
+import { dateLocale, localizedHref } from '@helvetly/i18n'
 import { ActionMenuContent } from '@helvetly/ui/components/action-menu'
 import { Badge } from '@helvetly/ui/components/badge'
 import type { Tone } from '@helvetly/ui/components/badge'
@@ -400,7 +400,7 @@ function RequestBanner({ session }: { session: ClientSession }) {
 /** A month and day tile ("NOV / 24") in the session's zone: the card's date at a glance. */
 export function DateTile({ iso, zone, muted }: { iso: string; zone: string; muted?: boolean }) {
   const part = (options: Intl.DateTimeFormatOptions) =>
-    new Intl.DateTimeFormat(languageTag, { timeZone: zone, ...options }).format(new Date(iso))
+    new Intl.DateTimeFormat(dateLocale, { timeZone: zone, ...options }).format(new Date(iso))
   return (
     <span
       aria-hidden

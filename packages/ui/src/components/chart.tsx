@@ -1,4 +1,5 @@
 'use client'
+import { numberLocale } from '@helvetly/i18n'
 import { translate } from '@helvetly/ui/lib/i18n'
 import { cn } from 'cn'
 import * as React from 'react'
@@ -232,7 +233,7 @@ function ChartTooltipContent({
                       {item.value != null && (
                         <span className="font-mono font-medium text-foreground tabular-nums">
                           {typeof item.value === 'number'
-                            ? item.value.toLocaleString()
+                            ? item.value.toLocaleString(numberLocale)
                             : String(item.value)}
                         </span>
                       )}

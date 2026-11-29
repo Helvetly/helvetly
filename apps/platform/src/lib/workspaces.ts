@@ -10,8 +10,11 @@ import { translate } from '@/lib/i18n'
 import { queryKeys } from '@/lib/queries'
 import { useDebounced } from '@/lib/use-debounced'
 
-/** Only the fields sent change: the name (owner only) and the IANA time zone (owner or admin). */
-export type WorkspaceUpdate = { name?: string; timezone?: string }
+/**
+ * Only the fields sent change: the name (owner only), the IANA time zone and the number and date format (a BCP 47
+ * tag, null: each browser's region; owner or admin).
+ */
+export type WorkspaceUpdate = { name?: string; timezone?: string; number_format?: string | null }
 export type Workspace = { id: string; name: string; timezone: string; logo_url?: string | null }
 
 export function useUpdateWorkspace() {

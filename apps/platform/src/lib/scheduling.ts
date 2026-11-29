@@ -2,7 +2,7 @@
 // Scheduling: sessions with clients, series, attendance and the portal's requests.
 // Typed by hand from docs/architecture/contracts/scheduling-contract.md; served by Go, the handlers in
 // src/mocks/scheduling.ts are a test-only fake.
-import { languageTag } from '@helvetly/i18n'
+import { dateLocale, languageTag } from '@helvetly/i18n'
 import { apiUrl } from '@helvetly/ui/lib/http'
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 
@@ -562,13 +562,13 @@ export const minutesOf = (hhmm: string) => {
 }
 
 export const timeLabel = (instant: string, zone: string) =>
-  new Intl.DateTimeFormat(languageTag, {
+  new Intl.DateTimeFormat(dateLocale, {
     timeZone: zone,
     hour: '2-digit',
     minute: '2-digit',
   }).format(new Date(instant))
 const civil = (date: string, options: Intl.DateTimeFormatOptions) =>
-  new Intl.DateTimeFormat(languageTag, { timeZone: 'UTC', ...options }).format(
+  new Intl.DateTimeFormat(dateLocale, { timeZone: 'UTC', ...options }).format(
     new Date(`${date}T12:00:00Z`),
   )
 /** "Tue, 1 Dec" */

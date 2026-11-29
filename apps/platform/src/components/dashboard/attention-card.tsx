@@ -1,5 +1,5 @@
 'use client'
-import { languageTag } from '@helvetly/i18n'
+import { dateLocale } from '@helvetly/i18n'
 import { Badge, TONES as BADGE_TONES, type Tone as BadgeTone } from '@helvetly/ui/components/badge'
 import { Button } from '@helvetly/ui/components/button'
 import { EmptyState } from '@helvetly/ui/components/empty-state'
@@ -52,7 +52,7 @@ const ATTENTION = {
   pageSize: 200,
 }
 
-const monthYear = new Intl.DateTimeFormat(languageTag, {
+const monthYear = new Intl.DateTimeFormat(dateLocale, {
   month: 'long',
   year: 'numeric',
   timeZone: 'UTC',

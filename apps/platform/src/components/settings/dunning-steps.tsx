@@ -1,5 +1,5 @@
 'use client'
-import { languageTag } from '@helvetly/i18n'
+import { dateLocale } from '@helvetly/i18n'
 import { Button } from '@helvetly/ui/components/button'
 import { ConfirmDialog } from '@helvetly/ui/components/confirm-dialog'
 import {
@@ -324,7 +324,7 @@ const timingLabel = (timing: DunningTiming, count: number) =>
 // Only day and month are shown, so any year keeps the example the same.
 const EXAMPLE_DUE = new Date(2000, 11, 10)
 const dayMonth = (date: Date) =>
-  date.toLocaleDateString(languageTag, { day: 'numeric', month: 'short' })
+  date.toLocaleDateString(dateLocale, { day: 'numeric', month: 'short' })
 
 /** "E.g. invoice due on 10 Dec → sent on 20 Dec.", from the step's planned day around the due date. */
 export function sendExample(daysFromDue: number): string {

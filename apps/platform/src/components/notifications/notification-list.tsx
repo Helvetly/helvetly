@@ -1,4 +1,4 @@
-import { languageTag } from '@helvetly/i18n'
+import { numberLocale } from '@helvetly/i18n'
 import { IconTile } from '@helvetly/ui/components/icon-tile'
 import { formatRelative } from '@helvetly/ui/lib/format'
 import { cn } from '@helvetly/ui/lib/utils'
@@ -35,7 +35,7 @@ export function NotificationMeta({ n, className }: { n: Notification; className?
       )}
       <time
         dateTime={n.created_at}
-        title={new Date(n.created_at).toLocaleString(languageTag)}
+        title={new Date(n.created_at).toLocaleString(numberLocale)}
         className="shrink-0"
       >
         {formatRelative(n.created_at)}
@@ -170,7 +170,7 @@ export function NotificationList({
             <span className="grid justify-items-end gap-1 pt-0.5">
               <time
                 dateTime={shown.created_at}
-                title={new Date(shown.created_at).toLocaleString(languageTag)}
+                title={new Date(shown.created_at).toLocaleString(numberLocale)}
                 className="text-xs whitespace-nowrap text-muted-foreground tabular-nums"
               >
                 {shortTime(shown.created_at)}

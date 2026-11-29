@@ -1,5 +1,5 @@
 'use client'
-import { languageTag, localizedHref } from '@helvetly/i18n'
+import { dateLocale, localizedHref } from '@helvetly/i18n'
 import { ActionMenuContent } from '@helvetly/ui/components/action-menu'
 import { Badge } from '@helvetly/ui/components/badge'
 import { Button } from '@helvetly/ui/components/button'
@@ -78,7 +78,7 @@ const QUARTERS = [1, 2, 3, 4].map((q) => ({
 }))
 const MONTHS = Array.from({ length: 12 }, (_, i) => ({
   value: String(i + 1).padStart(2, '0'),
-  label: new Date(Date.UTC(2000, i, 1)).toLocaleString(languageTag, {
+  label: new Date(Date.UTC(2000, i, 1)).toLocaleString(dateLocale, {
     month: 'long',
     timeZone: 'UTC',
   }),

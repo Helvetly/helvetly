@@ -1,7 +1,7 @@
 'use client'
 // Scheduling settings, holidays, event types, host hours, calendar connections and the iCal feed, typed by hand from
 // the scheduling contract. Go serves them; the handlers in src/mocks/scheduling-settings.ts are a test-only fake.
-import { languageTag } from '@helvetly/i18n'
+import { dateLocale, languageTag } from '@helvetly/i18n'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 
 import { request } from '@/lib/api'
@@ -249,7 +249,7 @@ export const MAX_NOTICE_MINUTES = 20160
 /** A weekday (1 = Monday) in the interface language: "Mon". */
 export function weekdayName(day: number, width: 'short' | 'long' = 'short'): string {
   // 2024-01-01 was a Monday.
-  return new Intl.DateTimeFormat(languageTag, { weekday: width, timeZone: 'UTC' }).format(
+  return new Intl.DateTimeFormat(dateLocale, { weekday: width, timeZone: 'UTC' }).format(
     new Date(Date.UTC(2024, 0, day)),
   )
 }
@@ -402,5 +402,5 @@ export function syncedAgo(at: string, now = new Date()): string {
   if (ago < 3600) return words.format(-Math.floor(ago / 60), 'minute')
   if (ago < 86400) return words.format(-Math.floor(ago / 3600), 'hour')
   if (ago < 7 * 86400) return words.format(-Math.floor(ago / 86400), 'day')
-  return new Intl.DateTimeFormat(languageTag, { dateStyle: 'medium' }).format(new Date(at))
+  return new Intl.DateTimeFormat(dateLocale, { dateStyle: 'medium' }).format(new Date(at))
 }

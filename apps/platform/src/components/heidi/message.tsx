@@ -1,5 +1,5 @@
 'use client'
-import { languageTag } from '@helvetly/i18n'
+import { dateLocale } from '@helvetly/i18n'
 import { Button } from '@helvetly/ui/components/button'
 import { ConfirmDialog } from '@helvetly/ui/components/confirm-dialog'
 import { HeidiSparkle } from '@helvetly/ui/components/heidi-mark'
@@ -164,14 +164,14 @@ function CopyButton({ text }: { text: string }) {
   )
 }
 
-const clock = new Intl.DateTimeFormat(languageTag, { hour: '2-digit', minute: '2-digit' })
-const dayAndClock = new Intl.DateTimeFormat(languageTag, {
+const clock = new Intl.DateTimeFormat(dateLocale, { hour: '2-digit', minute: '2-digit' })
+const dayAndClock = new Intl.DateTimeFormat(dateLocale, {
   day: 'numeric',
   month: 'short',
   hour: '2-digit',
   minute: '2-digit',
 })
-const fullDate = new Intl.DateTimeFormat(languageTag, { dateStyle: 'full', timeStyle: 'short' })
+const fullDate = new Intl.DateTimeFormat(dateLocale, { dateStyle: 'full', timeStyle: 'short' })
 
 /** "08:31" today, "10 Nov, 08:31" on another day. */
 export function messageTime(at: Date, now = new Date()) {
