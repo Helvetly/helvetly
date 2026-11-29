@@ -1,5 +1,5 @@
 'use client'
-import { languageTag } from '@helvetly/i18n'
+import { numberLocale } from '@helvetly/i18n'
 import { Button } from '@helvetly/ui/components/button'
 import { ConfirmDialog } from '@helvetly/ui/components/confirm-dialog'
 import { FormField as SharedField } from '@helvetly/ui/components/form-field'
@@ -89,7 +89,7 @@ import { recognizedLabel } from './expense-reread-model'
 import { ExpenseReading, ExpenseStart, READ_MAX_PAGES, useReceiptAIBlock } from './expense-start'
 
 const twoDecimals = (code: string) =>
-  new Intl.NumberFormat(languageTag, { style: 'currency', currency: code }).resolvedOptions()
+  new Intl.NumberFormat(numberLocale, { style: 'currency', currency: code }).resolvedOptions()
     .maximumFractionDigits === 2
 
 const fieldId = (field: string) => `expense-${field}`

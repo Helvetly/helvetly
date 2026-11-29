@@ -31,7 +31,11 @@ export default defineConfig({
     browser: {
       enabled: true,
       headless: true,
-      provider: playwright({ launchOptions: { channel: 'chromium' } }),
+      provider: playwright({
+        launchOptions: { channel: 'chromium' },
+        // A language without a region: numbers and dates keep the app's default format, not the browser's region.
+        contextOptions: { locale: 'en' },
+      }),
       instances: [{ browser: 'chromium' }],
     },
     testTimeout: 20000,

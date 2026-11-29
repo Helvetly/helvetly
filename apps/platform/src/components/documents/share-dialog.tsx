@@ -1,5 +1,5 @@
 'use client'
-import { languageTag } from '@helvetly/i18n'
+import { dateLocale } from '@helvetly/i18n'
 import { Button } from '@helvetly/ui/components/button'
 import { Combobox } from '@helvetly/ui/components/combobox'
 import {
@@ -55,7 +55,7 @@ import { KindIcon } from './kind'
 const units = { minutes: 60, hours: 3600, days: 86400 } as const
 type ExpiryUnit = keyof typeof units
 
-const expiryDate = new Intl.DateTimeFormat(languageTag, { dateStyle: 'medium', timeStyle: 'short' })
+const expiryDate = new Intl.DateTimeFormat(dateLocale, { dateStyle: 'medium', timeStyle: 'short' })
 const expires = (at: string) =>
   translate('documentShareExpiresAt', { date: expiryDate.format(new Date(at)) })
 

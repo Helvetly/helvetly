@@ -6546,5 +6546,11 @@
   "aiPackValidity": "3 Monate ab Zahlung gültig, verwendet, sobald die monatlichen Token des Plans aufgebraucht sind.",
   "continueToPayment": "Weiter zur Zahlung",
   "noAIPacksOnSale": "Hier können derzeit keine KI-Token-Pakete gekauft werden.",
-  "aiTokensPaymentReceived": "Zahlung erhalten: Die KI-Token werden gleich gutgeschrieben."
+  "aiTokensPaymentReceived": "Zahlung erhalten: Die KI-Token werden gleich gutgeschrieben.",
+  "automaticBrowser": "Automatisch (Browser)",
+  "chooseARegion": "Wählen Sie eine Region",
+  "chooseARegionFromTheList": "Wählen Sie eine Region aus der Liste.",
+  "numberAndDateFormat": "Zahlen- und Datumsformat",
+  "howAmountsAndDatesAreWrittenForEveryone": "Wie Beträge und Daten für alle in diesem Workspace geschrieben werden: Trennzeichen, Position der Währung und Reihenfolge im Datum. Automatisch folgt dem Browser jeder Person. Die Sprache der Oberfläche bleibt die eigene; PDFs und E-Mails behalten ihr Format.",
+  "onlyAnOwnerOrAdminCanChangeTheFormat": "Nur ein Owner oder Admin kann das Format ändern."
 }

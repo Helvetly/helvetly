@@ -1,5 +1,5 @@
 'use client'
-import { languageTag, locale, numberLocale } from '@helvetly/i18n'
+import { dateLocale, locale, numberLocale } from '@helvetly/i18n'
 // Plans, usage and Stripe billing, typed by hand from docs/billing-contract.md.
 import { meterTone } from '@helvetly/ui/components/meter'
 import type { PlanPrices } from '@helvetly/ui/components/plan-card'
@@ -556,7 +556,7 @@ export function usageItems(billing: Billing): UsageItem[] {
 
 /** When a monthly allowance starts again, in UTC: "1 Dec, 00:00 UTC". */
 export function formatReset(iso: string): string {
-  const at = new Intl.DateTimeFormat(languageTag, {
+  const at = new Intl.DateTimeFormat(dateLocale, {
     day: 'numeric',
     month: 'short',
     hour: '2-digit',

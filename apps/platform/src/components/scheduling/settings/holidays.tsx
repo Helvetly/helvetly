@@ -1,5 +1,5 @@
 'use client'
-import { languageTag } from '@helvetly/i18n'
+import { dateLocale } from '@helvetly/i18n'
 import { Badge } from '@helvetly/ui/components/badge'
 import { Button } from '@helvetly/ui/components/button'
 import { Combobox } from '@helvetly/ui/components/combobox'
@@ -30,7 +30,7 @@ export function mergeHolidays(days: Holiday[], extra: Holiday[]): Holiday[] {
 }
 
 const dateText = (date: string) =>
-  new Intl.DateTimeFormat(languageTag, {
+  new Intl.DateTimeFormat(dateLocale, {
     weekday: 'short',
     day: 'numeric',
     month: 'short',

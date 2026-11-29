@@ -206,7 +206,7 @@ export function ServiceField({
   const label = !start
     ? null
     : end
-      ? `${formatDay(start).replace(/ \d{4}$/, start.slice(0, 4) === end.slice(0, 4) ? '' : '$&')} – ${formatDay(end)}`
+      ? `${formatDay(start).replace(/,? \d{4}$/, start.slice(0, 4) === end.slice(0, 4) ? '' : '$&')} – ${formatDay(end)}`
       : formatDay(start)
   return (
     <Popover open={open} onOpenChange={setOpen}>

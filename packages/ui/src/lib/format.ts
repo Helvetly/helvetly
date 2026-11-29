@@ -1,4 +1,4 @@
-import { languageTag, numberLocale } from '@helvetly/i18n'
+import { dateLocale, languageTag, numberLocale } from '@helvetly/i18n'
 import { translate } from '@helvetly/ui/lib/i18n'
 const chf = new Intl.NumberFormat(numberLocale, {
   minimumFractionDigits: 2,
@@ -22,12 +22,12 @@ function dayIn(zone = displayZone) {
   const key = zone ?? ''
   let format = days.get(key)
   if (!format) {
-    format = new Intl.DateTimeFormat(languageTag, { ...dayOptions, timeZone: zone })
+    format = new Intl.DateTimeFormat(dateLocale, { ...dayOptions, timeZone: zone })
     days.set(key, format)
   }
   return format
 }
-const civilDay = new Intl.DateTimeFormat(languageTag, {
+const civilDay = new Intl.DateTimeFormat(dateLocale, {
   day: 'numeric',
   month: 'short',
   year: 'numeric',

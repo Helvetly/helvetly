@@ -1,5 +1,5 @@
 // Sessions and booking in the portal, typed by hand from "Portal" in docs/architecture/contracts/scheduling-contract.md.
-import { languageTag } from '@helvetly/i18n'
+import { dateLocale, languageTag } from '@helvetly/i18n'
 import { ApiError, apiUrl, request } from '@helvetly/ui/lib/http'
 import { useQuery } from '@tanstack/react-query'
 
@@ -378,7 +378,7 @@ const DAY_CODES = ['SU', 'MO', 'TU', 'WE', 'TH', 'FR', 'SA']
 
 /** "Tuesday" for "TU" in the reader's language (5 Jan 2025 is a Sunday). */
 const weekdayName = (code: string) =>
-  new Intl.DateTimeFormat(languageTag, { weekday: 'long', timeZone: 'UTC' }).format(
+  new Intl.DateTimeFormat(dateLocale, { weekday: 'long', timeZone: 'UTC' }).format(
     Date.UTC(2025, 0, 5 + DAY_CODES.indexOf(code)),
   )
 

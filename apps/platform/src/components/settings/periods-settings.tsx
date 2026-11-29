@@ -1,5 +1,5 @@
 'use client'
-import { languageTag } from '@helvetly/i18n'
+import { dateLocale, languageTag } from '@helvetly/i18n'
 import { ActionMenuContent } from '@helvetly/ui/components/action-menu'
 import { Badge } from '@helvetly/ui/components/badge'
 import { Button } from '@helvetly/ui/components/button'
@@ -51,15 +51,15 @@ export const ACTIVITY_KEY = ['books', 'activity'] as const
 const MAX_ACTIVITY_MONTHS = 36
 
 const utc = (month: string) => new Date(`${month}-01T00:00:00Z`)
-const monthName = new Intl.DateTimeFormat(languageTag, {
+const monthName = new Intl.DateTimeFormat(dateLocale, {
   month: 'long',
   year: 'numeric',
   timeZone: 'UTC',
 })
 export const monthLabel = (month: string) => monthName.format(utc(month))
-const longName = new Intl.DateTimeFormat(languageTag, { month: 'long', timeZone: 'UTC' })
-const shortName = new Intl.DateTimeFormat(languageTag, { month: 'short', timeZone: 'UTC' })
-const closedOn = new Intl.DateTimeFormat(languageTag, { day: 'numeric', month: 'short' })
+const longName = new Intl.DateTimeFormat(dateLocale, { month: 'long', timeZone: 'UTC' })
+const shortName = new Intl.DateTimeFormat(dateLocale, { month: 'short', timeZone: 'UTC' })
+const closedOn = new Intl.DateTimeFormat(dateLocale, { day: 'numeric', month: 'short' })
 const yearList = new Intl.ListFormat(languageTag, { type: 'conjunction' })
 
 /** The open, ended months up to and including `through`, oldest first: what "Close through" closes. */

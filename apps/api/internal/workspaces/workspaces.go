@@ -4,6 +4,7 @@ package workspaces
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -13,6 +14,8 @@ import (
 	"time"
 	"unicode"
 	"unicode/utf8"
+
+	"golang.org/x/text/language"
 
 	"helvetly.com/api/internal/aimodel"
 	"helvetly.com/api/internal/auth"
@@ -150,11 +153,22 @@ func (s *Service) update(w http.ResponseWriter, r *http.Request, sess store.Sess
 	var in struct {
 		Name     *string `json:"name"`
 		Timezone *string `json:"timezone"`
+		// absent: unchanged; null or "": each browser's region
+		NumberFormat json.RawMessage `json:"number_format"`
 	}
 	if !s.auth.Decode(w, r, &in) {
 		return
 	}
 	ws := sess.Workspace
+	if len(in.NumberFormat) > 0 {
+		tag, ok := numberFormat(in.NumberFormat)
+		if !ok {
+			s.auth.WriteError(w, r, auth.Error(http.StatusUnprocessableEntity, "validation_failed", "Choose a region from the list.",
+				map[string]any{"fields": map[string]string{"number_format": "invalid"}}))
+			return
+		}
+		ws.NumberFormat = tag
+	}
 	if in.Name != nil {
 		// Saving the name already stored (a longer one from before the limit) is not a change to refuse.
 		if name := strings.TrimSpace(*in.Name); name != sess.Workspace.Name {
@@ -179,11 +193,41 @@ func (s *Service) update(w http.ResponseWriter, r *http.Request, sess store.Sess
 		s.auth.WriteError(w, r, errAdminOnly)
 		return
 	}
-	if err := s.db.UpdateWorkspace(r.Context(), ws); err != nil {
+	if err := s.db.Tx(r.Context(), func(q store.Q) error {
+		if err := q.UpdateWorkspace(r.Context(), ws); err != nil {
+			return err
+		}
+		return q.SetWorkspaceNumberFormat(r.Context(), ws.ID, ws.NumberFormat)
+	}); err != nil {
 		s.auth.WriteError(w, r, err)
 		return
 	}
-	auth.WriteJSON(w, http.StatusOK, map[string]any{"data": map[string]string{"id": ws.ID, "name": ws.Name, "timezone": ws.Timezone}})
+	auth.WriteJSON(w, http.StatusOK, map[string]any{"data": map[string]any{"id": ws.ID, "name": ws.Name, "timezone": ws.Timezone,
+		"number_format": ws.NumberFormat}})
+}
+
+// numberFormat: null or blank clears it (nil); otherwise a well-formed BCP 47 tag naming a region, canonicalised
+// ("en-us" is "en-US"), or ok false.
+func numberFormat(raw json.RawMessage) (*string, bool) {
+	var v *string
+	if err := json.Unmarshal(raw, &v); err != nil {
+		return nil, false
+	}
+	if v == nil || strings.TrimSpace(*v) == "" {
+		return nil, true
+	}
+	tag, err := language.Parse(strings.TrimSpace(*v))
+	if err != nil {
+		return nil, false
+	}
+	if _, confidence := tag.Region(); confidence != language.Exact {
+		return nil, false
+	}
+	canonical := tag.String()
+	if len(canonical) > 35 {
+		return nil, false
+	}
+	return &canonical, true
 }
 
 // restoreWindow is how long whoever deleted a workspace can restore it.

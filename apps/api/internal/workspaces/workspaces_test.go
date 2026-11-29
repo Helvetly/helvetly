@@ -416,3 +416,45 @@ func TestRestore(t *testing.T) {
 		t.Fatalf("after deleting again: %v", list)
 	}
 }
+
+func TestNumberFormat(t *testing.T) {
+	e := newEnv(t)
+	owner, ws := e.person("Acme", "owner")
+	admin := e.join(ws, "admin")
+	member := e.join(ws, "member")
+	format := func() any { _, s := e.session(owner); return s["workspace"].(map[string]any)["number_format"] }
+	if got := format(); got != nil {
+		t.Fatalf("default %v", got)
+	}
+	for _, c := range []struct {
+		name string
+		who  *browser
+		body map[string]any
+		code int
+		want any
+	}{
+		{"admin chooses a region", admin, map[string]any{"number_format": "en-US"}, http.StatusOK, "en-US"},
+		{"canonical form", owner, map[string]any{"number_format": " de-ch "}, http.StatusOK, "de-CH"},
+		{"absent keeps it", owner, map[string]any{"timezone": "UTC"}, http.StatusOK, "de-CH"},
+		{"no region", owner, map[string]any{"number_format": "en"}, http.StatusUnprocessableEntity, "de-CH"},
+		{"not a tag", owner, map[string]any{"number_format": "en_US!"}, http.StatusUnprocessableEntity, "de-CH"},
+		{"not a string", owner, map[string]any{"number_format": 7}, http.StatusUnprocessableEntity, "de-CH"},
+		{"member", member, map[string]any{"number_format": "pl-PL"}, http.StatusForbidden, "de-CH"},
+		{"script and region", owner, map[string]any{"number_format": "sr-Latn-RS"}, http.StatusOK, "sr-Latn-RS"},
+		{"null is automatic", owner, map[string]any{"number_format": nil}, http.StatusOK, nil},
+	} {
+		code, body := e.do(c.who, http.MethodPatch, "/api/v1/workspace", c.body)
+		if code != c.code {
+			t.Fatalf("%s: %d %v", c.name, code, body)
+		}
+		if code == http.StatusUnprocessableEntity && body["error"].(map[string]any)["details"].(map[string]any)["fields"].(map[string]any)["number_format"] == nil {
+			t.Fatalf("%s: field %v", c.name, body)
+		}
+		if code == http.StatusOK && body["data"].(map[string]any)["number_format"] != c.want {
+			t.Fatalf("%s: answer %v", c.name, body)
+		}
+		if got := format(); got != c.want {
+			t.Fatalf("%s: stored %v, want %v", c.name, got, c.want)
+		}
+	}
+}

@@ -6546,5 +6546,11 @@
   "aiPackValidity": "Valid for 3 months from payment, used once the plan's monthly tokens run out.",
   "continueToPayment": "Continue to payment",
   "noAIPacksOnSale": "No AI token packs can be bought here right now.",
-  "aiTokensPaymentReceived": "Payment received: the AI tokens are added in a moment."
+  "aiTokensPaymentReceived": "Payment received: the AI tokens are added in a moment.",
+  "automaticBrowser": "Automatic (browser)",
+  "chooseARegion": "Choose a region",
+  "chooseARegionFromTheList": "Choose a region from the list.",
+  "numberAndDateFormat": "Number and date format",
+  "howAmountsAndDatesAreWrittenForEveryone": "How amounts and dates are written for everyone in this workspace: separators, currency position and date order. Automatic follows each person’s browser. The interface language stays each person’s own; PDFs and emails keep their format.",
+  "onlyAnOwnerOrAdminCanChangeTheFormat": "Only an owner or admin can change the format."
 }

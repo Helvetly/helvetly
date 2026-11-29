@@ -1,6 +1,6 @@
-import { languageTag } from '@helvetly/i18n'
+import { dateLocale } from '@helvetly/i18n'
 
-const weekdayDay = new Intl.DateTimeFormat(languageTag, {
+const weekdayDay = new Intl.DateTimeFormat(dateLocale, {
   weekday: 'short',
   day: 'numeric',
   month: 'short',

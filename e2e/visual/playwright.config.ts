@@ -24,7 +24,8 @@ export default defineConfig({
     },
   },
   use: {
-    locale: 'en-GB',
+    // A language without a region: numbers and dates keep the app's default format (de-CH), not the browser's region.
+    locale: 'en',
     timezoneId: 'Europe/Zurich',
     reducedMotion: 'reduce',
     deviceScaleFactor: 1,

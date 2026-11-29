@@ -146,6 +146,47 @@ test.each([
   expect(parseDecimalInput(typed, scale, pad)).toBe(expected)
 })
 
+test.each([
+  ['en-US', '1,234.50', '1234.5'],
+  ['en-US', '1,234', '1234'],
+  ['en-US', '12,5', '12.5'],
+  ['en-US', '1,234,567', '1234567'],
+  ['de-CH', '1’234.50', '1234.5'],
+  ['de-CH', '1,234', '1.234'],
+  ['de-DE', '1.234,50', '1234.5'],
+  ['de-DE', '1.234.567,5', '1234567.5'],
+  ['de-DE', '12.50', '12.5'],
+  ['fr-FR', '1\u202f234,50', '1234.5'],
+  ['pl-PL', '-1\u00a0234,5', '-1234.5'],
+  ['en-IN', '12,34,567.89', '1234567.89'],
+])('parses what %s shows: %j', (locale, typed, expected) => {
+  expect(parseDecimalInput(typed, 3, false, locale)).toBe(expected)
+})
+
+test('parses every format it shows back to the same amount', () => {
+  for (const locale of [
+    'en-US',
+    'en-GB',
+    'de-CH',
+    'de-DE',
+    'fr-CH',
+    'fr-FR',
+    'it-IT',
+    'nl-NL',
+    'pl-PL',
+    'sv-SE',
+    'es-ES',
+    'pt-BR',
+    'ja-JP',
+  ]) {
+    const shown = new Intl.NumberFormat(locale, { minimumFractionDigits: 2 }).format(-1234567.5)
+    expect(
+      parseDecimalInput(shown.replace('\u2212', '-'), 2, true, locale),
+      `${locale} ${shown}`,
+    ).toBe('-1234567.50')
+  }
+})
+
 test('formats decimal strings without turning them into floats', () => {
   expect(formatAmount('1234567.5')).toBe('1’234’567.50')
   expect(formatAmount('-0.05')).toBe('−0.05')

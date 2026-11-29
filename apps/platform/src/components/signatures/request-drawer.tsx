@@ -1,5 +1,5 @@
 'use client'
-import { languageTag, localizedHref } from '@helvetly/i18n'
+import { dateLocale, localizedHref } from '@helvetly/i18n'
 import { Button } from '@helvetly/ui/components/button'
 import { ConfirmDialog } from '@helvetly/ui/components/confirm-dialog'
 import { Loader } from '@helvetly/ui/components/loader'
@@ -72,7 +72,7 @@ const SIGNER_VERBS: Record<Signer['status'], string> = {
   declined: translate('declined'),
 }
 
-const time = new Intl.DateTimeFormat(languageTag, {
+const time = new Intl.DateTimeFormat(dateLocale, {
   day: 'numeric',
   month: 'short',
   year: 'numeric',
