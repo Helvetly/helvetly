@@ -57,9 +57,8 @@ func offerTrial(ctx context.Context, q store.Q, offerID string) (OfferTrial, err
 	return o.Trial, nil
 }
 
-// trialRights grants the plan’s included-seat allowances as one shared pool for the trial. The offer
-// overrides as limits, and its seats as the most people the workspace may have. They replace an operator's values:
-// the trial's limits apply after them.
+// trialRights grants the plan's included-seat allowances as one shared pool for the trial.
+// The trial's overrides and seat limit take precedence over an operator's workspace limits.
 func (s *Service) trialRights(ctx context.Context, q store.Q, workspaceID, offer string) (Rights, error) {
 	t, err := offerTrial(ctx, q, offer)
 	if err != nil {
