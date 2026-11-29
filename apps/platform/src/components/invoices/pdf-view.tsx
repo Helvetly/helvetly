@@ -4,26 +4,11 @@ import { Button } from '@helvetly/ui/components/button'
 import { Loader } from '@helvetly/ui/components/loader'
 import { cn } from '@helvetly/ui/lib/utils'
 import { Download, FileWarning, RotateCw } from 'lucide-react'
-import type { PDFDocumentLoadingTask, PDFDocumentProxy, PDFPageProxy } from 'pdfjs-dist'
-import type * as PdfJsModule from 'pdfjs-dist'
+import type { PDFDocumentProxy, PDFPageProxy } from 'pdfjs-dist'
 import { useEffect, useEffectEvent, useRef, useState, type ReactNode } from 'react'
 
 import { translate } from '@/lib/i18n'
-
-type PdfJs = typeof PdfJsModule
-let library: Promise<PdfJs> | null = null
-
-/** pdf.js on first use, with its worker as a bundled module (works in the static export). */
-function pdfjs() {
-  library ??= import('pdfjs-dist').then((lib) => {
-    lib.GlobalWorkerOptions.workerPort = new Worker(
-      new URL('pdfjs-dist/build/pdf.worker.min.mjs', import.meta.url),
-      { type: 'module' },
-    )
-    return lib
-  })
-  return library
-}
+import { pdfLoader } from '@/lib/pdf-loader'
 
 type Problem = { title: string; text: string; retry: boolean }
 type State = { doc: PDFDocumentProxy } | { problem: Problem } | null
@@ -100,7 +85,6 @@ export function PdfView({
 
   useEffect(() => {
     const controller = new AbortController()
-    const opened: PDFDocumentLoadingTask[] = []
     // A retry skips the browser cache, which may hold the failed answer.
     fetch(src, {
       credentials: 'same-origin',
@@ -110,8 +94,16 @@ export function PdfView({
       .then(async (res) => {
         if (!res.ok) throw new HttpError(res.status)
         const data = new Uint8Array(await res.arrayBuffer())
-        const task = (await pdfjs()).getDocument({ data })
-        opened.push(task)
+        const open = await pdfLoader()
+        if (controller.signal.aborted) return
+        const task = open(data)
+        controller.signal.addEventListener(
+          'abort',
+          () => void task.destroy().catch(() => undefined),
+          {
+            once: true,
+          },
+        )
         const doc = await task.promise
         if (controller.signal.aborted) return
         setState({ doc })
@@ -122,10 +114,7 @@ export function PdfView({
         setState({ problem: pdfProblem(error) })
         announce(0)
       })
-    return () => {
-      controller.abort()
-      for (const task of opened) void task.destroy().catch(() => undefined)
-    }
+    return () => controller.abort()
   }, [src, attempt])
 
   // Pages follow the frame's width (the sheet resizes with the window).

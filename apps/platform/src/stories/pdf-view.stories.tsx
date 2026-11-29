@@ -30,9 +30,11 @@ export const OnDrawerSurface: Story = {
     )
   },
   play: async ({ canvasElement, canvas }) => {
-    await waitFor(() =>
-      expect(canvasElement.querySelector('canvas[data-pdf-page="1"]')).toBeTruthy(),
-    )
+    await waitFor(() => {
+      const page = canvasElement.querySelector<HTMLCanvasElement>('canvas[data-pdf-page="1"]')
+      expect(page).toBeVisible()
+      expect(page?.getContext('2d')?.getImageData(2, 2, 1, 1).data[3]).toBe(255)
+    })
     const drawer = canvas.getByTestId('drawer')
     const viewer = canvas.getByRole('document')
     await expect(getComputedStyle(viewer).backgroundColor).toBe(
