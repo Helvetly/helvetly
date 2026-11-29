@@ -695,7 +695,7 @@ export const Paginates: Story = {
     await userEvent.click(pages.getByRole('button', { name: '25 / page' }))
     await userEvent.click(await screen.findByRole('menuitemradio', { name: '100' }))
     await expect(pages.getByText('1–100 of 312')).toBeVisible()
-    await expect(numbers()).toEqual(['1', '2', '3', '4'])
+    await waitFor(() => expect(numbers()).toEqual(['1', '2', '3', '4']))
     await expect(canvas.getAllByRole('row')).toHaveLength(101)
   },
 }
