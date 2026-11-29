@@ -920,11 +920,15 @@ function ExpenseFormBody({
                   />
                 </FormField>
                 {foreign && (
-                  <FormField field="rate_mode" label={translate('convertWith')} group>
+                  // One quiet line under the currency: how the expense is converted.
+                  <div className="-mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 sm:col-span-2">
+                    <span aria-hidden className="text-body-sm text-muted-foreground">
+                      {translate('convertWith')}
+                    </span>
                     <Segmented
                       label={translate('convertWith')}
                       value={values.rate_mode}
-                      fill
+                      size="sm"
                       options={[
                         { value: 'rate', label: translate('exchangeRate') },
                         {
@@ -934,7 +938,7 @@ function ExpenseFormBody({
                       ]}
                       onChange={setRateMode}
                     />
-                  </FormField>
+                  </div>
                 )}
                 {foreign && values.rate_mode === 'rate' && (
                   <>
