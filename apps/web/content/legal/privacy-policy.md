@@ -159,7 +159,45 @@ ask you to confirm your identity first. You may complain to the Federal Data Pro
 Information Commissioner (FDPIC, www.edoeb.admin.ch) or, in the EU, to your national data protection
 authority.
 
-## 7. Security
+## 7. California residents (CCPA)
+
+If you live in California, the California Consumer Privacy Act, as amended by the California Privacy
+Rights Act (CCPA), gives you the rights below for the personal information Helvetly handles as a
+business (the controller data in section 3).
+
+**What we collect, from where and why.** In the CCPA's categories: identifiers (name, email address,
+IP address, account and workspace pseudonyms), commercial information (plan, seats and billing
+records), internet or other electronic network activity (sessions, pages visited on our website and
+platform, error logs), approximate location derived from the IP address, and the content of feedback
+you send us. We collect it from you, from your browser and, if you sign in with Google, from Google.
+We use it for the purposes listed in section 3 and keep it for the periods listed there.
+
+**Sale and sharing.** We do not sell personal information and do not share it for cross-context
+behavioural advertising. The only exception would be the optional ad measurement described in section
+3, which runs only after you agree to it and which you can turn off at any time under “Ad measurement”
+in the website footer. We do not use or disclose sensitive personal information for any purpose that
+would give you a right to limit it, and we do not knowingly collect personal information of anyone
+under 16.
+
+**Disclosures.** We disclose personal information for business purposes only to the service providers
+listed in [subprocessors.md](subprocessors.md), under contracts that restrict its use to providing
+their service to us.
+
+**Customer data.** For the business data our customers keep in their workspaces (section 2), Helvetly
+acts as a service provider of that customer. If you are a customer's client, contact, signer or
+employee, please send your request to that customer; we will help them answer it.
+
+**Your rights.** You can ask us to tell you what personal information we have collected about you,
+from which sources, for what purposes and to whom we disclosed it; to give you a copy of it; to delete
+it; and to correct it. You can also opt out of any sale or sharing. Write to
+[support@helvetly.com](mailto:support@helvetly.com), or use the self-service options in section 6.
+We will confirm your request within 10 business days and answer within 45 days (extendable once by
+another 45 days, with notice). We verify your identity by asking you to confirm the request from the
+email address of your Helvetly account. An authorised agent can make a request for you with your
+signed permission; we may ask you to confirm your identity with us directly. We will not discriminate
+against you for exercising any of these rights.
+
+## 8. Security
 
 Passwordless sign-in (Google, email codes, passkeys) with optional two-factor authentication;
 session and API tokens stored only as SHA-256 hashes; encrypted connections; every workspace's data
@@ -167,6 +205,6 @@ is separated in every query; financial records in an append-only, hash-chained l
 configured for it, issued invoices and booked receipts are locked against deletion (S3 Object Lock);
 data at rest is encrypted and backed up regularly.
 
-## 8. Changes
+## 9. Changes
 
-We publish changes here with their date. Last change: 29 November 2026.
+We publish changes here with their date. Last change: 30 November 2026.

@@ -137,7 +137,21 @@ Ohledně dřívějšího výmazu nebo dalších záležitostí napište na [supp
 požádat o ověření totožnosti. Stížnost můžete podat švýcarskému spolkovému pověřenci pro ochranu
 údajů a informace (FDPIC, www.edoeb.admin.ch) nebo v EU svému národnímu dozorovému úřadu.
 
-## 7. Zabezpečení
+## 7. Obyvatelé Kalifornie (CCPA)
+
+Pokud žijete v Kalifornii, zákon California Consumer Privacy Act ve znění California Privacy Rights Act (CCPA) vám dává níže uvedená práva k osobním údajům, které Helvetly zpracovává jako podnik (business), tedy k údajům zpracovávaným jako správce (oddíl 3).
+
+**Co shromažďujeme, od koho a proč.** Podle kategorií CCPA: identifikátory (jméno, e-mailová adresa, IP adresa, pseudonymy účtu a pracovního prostoru), obchodní informace (tarif, místa a fakturační údaje), aktivita na internetu nebo jiné elektronické síti (relace, navštívené stránky našeho webu a platformy, chybové protokoly), přibližná poloha odvozená z IP adresy a obsah zpětné vazby, kterou nám pošlete. Shromažďujeme je od vás, z vašeho prohlížeče a, přihlásíte-li se přes Google, od Googlu. Používáme je k účelům uvedeným v oddíle 3 a uchováváme po tam uvedené doby.
+
+**Prodej a sdílení.** Osobní údaje neprodáváme a nesdílíme je pro behaviorální reklamu napříč kontexty. Jedinou výjimkou by bylo volitelné měření reklam popsané v oddíle 3, které běží jen po vašem souhlasu a které můžete kdykoli vypnout v části „Měření reklam“ v zápatí webu. Citlivé osobní údaje nepoužíváme ani nesdělujeme k žádnému účelu, který by vám dával právo na jejich omezení, a vědomě neshromažďujeme osobní údaje osob mladších 16 let.
+
+**Sdělování.** Osobní údaje pro obchodní účely sdělujeme pouze poskytovatelům služeb uvedeným v [subprocessors.md](subprocessors.md), na základě smluv, které jejich použití omezují na poskytování jejich služby nám.
+
+**Údaje zákazníků.** U obchodních údajů, které naši zákazníci uchovávají ve svých pracovních prostorech (oddíl 2), jedná Helvetly jako poskytovatel služeb (service provider) tohoto zákazníka. Jste-li klient, kontakt, podepisující osoba nebo zaměstnanec zákazníka, zašlete žádost tomuto zákazníkovi; pomůžeme mu ji vyřídit.
+
+**Vaše práva.** Můžete nás požádat, abychom vám sdělili, jaké osobní údaje jsme o vás shromáždili, z jakých zdrojů, k jakým účelům a komu jsme je sdělili; abychom vám poskytli jejich kopii; abychom je smazali; a abychom je opravili. Můžete také odmítnout jakýkoli prodej nebo sdílení (opt-out). Napište na [support@helvetly.com](mailto:support@helvetly.com) nebo využijte možnosti samoobsluhy v oddíle 6. Žádost potvrdíme do 10 pracovních dnů a odpovíme do 45 dnů (lze jednou prodloužit o dalších 45 dnů s oznámením). Vaši totožnost ověřujeme tím, že vás požádáme o potvrzení žádosti z e-mailové adresy vašeho účtu Helvetly. Zmocněný zástupce může podat žádost za vás s vaším podepsaným souhlasem; můžeme vás požádat, abyste svou totožnost potvrdili přímo u nás. Za uplatnění kteréhokoli z těchto práv vás nebudeme diskriminovat.
+
+## 8. Zabezpečení
 
 Přihlašování bez hesla (Google, e-mailové kódy, přístupové klíče) s volitelným dvoufaktorovým
 ověřováním; tokeny relací a API ukládané pouze jako hashe SHA-256; šifrovaná připojení; oddělení
@@ -146,6 +160,6 @@ do kterého lze pouze přidávat; při příslušném nastavení úložiště js
 a zaúčtované účtenky chráněny před smazáním (S3 Object Lock); uložené údaje jsou šifrované
 a pravidelně zálohované.
 
-## 8. Změny
+## 9. Změny
 
-Změny zveřejňujeme zde s datem. Poslední změna: 29. listopadu 2026.
+Změny zveřejňujeme zde s datem. Poslední změna: 30. listopadu 2026.

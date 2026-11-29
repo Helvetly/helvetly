@@ -82,10 +82,24 @@ Der Eigentümer, der den Arbeitsbereich gelöscht hat, kann ihn während der 30-
 
 Schreiben Sie an [support@helvetly.com](mailto:support@helvetly.com), um Daten früher zu löschen, wo das Gesetz dies zulässt, oder für alles andere; wir können Sie bitten, Ihre Identität zunächst zu bestätigen. Sie können sich an den Bundesdatenschutzbeauftragten (FDPIC, www.edoeb.admin.ch) oder in der EU an Ihre nationale Datenschutzbehörde wenden.
 
-## 7. Sicherheit
+## 7. Kalifornische Einwohner (CCPA)
+
+Wenn Sie in Kalifornien leben, gibt Ihnen der California Consumer Privacy Act in der Fassung des California Privacy Rights Act (CCPA) die nachstehenden Rechte für die personenbezogenen Informationen, die Helvetly als Unternehmen (business) verarbeitet (die Daten des Verantwortlichen in Abschnitt 3).
+
+**Was wir erheben, von wem und warum.** In den Kategorien des CCPA: Kennungen (Name, E-Mail-Adresse, IP-Adresse, Pseudonyme für Konto und Arbeitsbereich), kommerzielle Informationen (Tarif, Plätze und Abrechnungsdaten), Internet- oder sonstige elektronische Netzwerkaktivitäten (Sitzungen, besuchte Seiten auf unserer Website und Plattform, Fehlerprotokolle), aus der IP-Adresse abgeleiteter ungefährer Standort sowie der Inhalt von Rückmeldungen, die Sie uns senden. Wir erheben sie von Ihnen, aus Ihrem Browser und, wenn Sie sich mit Google anmelden, von Google. Wir verwenden sie für die in Abschnitt 3 aufgeführten Zwecke und bewahren sie für die dort genannten Fristen auf.
+
+**Verkauf und Weitergabe.** Wir verkaufen keine personenbezogenen Informationen und geben sie nicht für kontextübergreifende verhaltensbasierte Werbung weiter. Die einzige Ausnahme wäre die in Abschnitt 3 beschriebene optionale Werbemessung, die nur nach Ihrer Einwilligung läuft und die Sie jederzeit unter «Werbemessung» in der Fusszeile der Website ausschalten können. Wir verwenden oder offenbaren sensible personenbezogene Informationen nicht für Zwecke, die Ihnen ein Recht auf Einschränkung geben würden, und wir erheben wissentlich keine personenbezogenen Informationen von Personen unter 16 Jahren.
+
+**Offenlegungen.** Wir offenbaren personenbezogene Informationen für geschäftliche Zwecke nur gegenüber den in [subprocessors.md](subprocessors.md) aufgeführten Dienstleistern, im Rahmen von Verträgen, die deren Nutzung auf die Erbringung ihres Dienstes für uns beschränken.
+
+**Kundendaten.** Für die Geschäftsdaten, die unsere Kunden in ihren Arbeitsbereichen führen (Abschnitt 2), handelt Helvetly als Dienstleister (service provider) dieses Kunden. Wenn Sie Kundin oder Kunde, Kontakt, Unterzeichner oder Mitarbeitende eines Kunden sind, richten Sie Ihre Anfrage bitte an diesen Kunden; wir helfen ihm bei der Beantwortung.
+
+**Ihre Rechte.** Sie können von uns verlangen, Ihnen mitzuteilen, welche personenbezogenen Informationen wir über Sie erhoben haben, aus welchen Quellen, zu welchen Zwecken und an wen wir sie offenbart haben; Ihnen eine Kopie davon zu geben; sie zu löschen und sie zu berichtigen. Sie können auch jedem Verkauf oder jeder Weitergabe widersprechen (Opt-out). Schreiben Sie an [support@helvetly.com](mailto:support@helvetly.com) oder nutzen Sie die Selbstbedienungsoptionen in Abschnitt 6. Wir bestätigen Ihre Anfrage innerhalb von 10 Werktagen und beantworten sie innerhalb von 45 Tagen (einmal um weitere 45 Tage verlängerbar, mit Mitteilung). Wir prüfen Ihre Identität, indem wir Sie bitten, die Anfrage von der E-Mail-Adresse Ihres Helvetly-Kontos aus zu bestätigen. Eine bevollmächtigte Vertretung kann mit Ihrer unterschriebenen Erlaubnis eine Anfrage für Sie stellen; wir können Sie bitten, Ihre Identität direkt bei uns zu bestätigen. Wir benachteiligen Sie nicht, weil Sie eines dieser Rechte ausüben.
+
+## 8. Sicherheit
 
 Passwortloses Anmelden (Google, E-Mail-Codes, Passschlüssel) mit optionaler Zwei-Faktor-Authentifizierung; Sitzungs- und API-Token werden nur als SHA-256-Hashes gespeichert; verschlüsselte Verbindungen; die Daten jedes Arbeitsbereichs werden in jeder Abfrage getrennt; Finanzunterlagen werden in einem nur appendbasierten, hash-verknüpften Log gespeichert; wo der Speicher dafür konfiguriert ist, werden Rechnungen und gebuchte Quittungen gegen Löschung gesichert (S3 Object Lock); Daten im Ruhezustand werden verschlüsselt und regelmässig gesichert.
 
-## 8. Änderungen
+## 9. Änderungen
 
-Wir veröffentlichen Änderungen hier mit ihrem Datum. Letzte Änderung: 29. November 2026.
+Wir veröffentlichen Änderungen hier mit ihrem Datum. Letzte Änderung: 30. November 2026.
