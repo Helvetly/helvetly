@@ -112,3 +112,22 @@ test('every sitemap URL is a final static page with reciprocal, localized metada
     )
   }
 })
+
+test('the English home hydrates without downloading the six translated web catalogs', () => {
+  const html = read('index.html')
+  const scripts = [...html.matchAll(/<script\b[^>]*\bsrc="(\/_next\/[^"]+\.js)"/g)].map(
+    ([, path]) => read(path!.slice(1)),
+  )
+  assert.ok(scripts.length > 0, 'the exported home has hydration scripts')
+  for (const language of Object.keys(config.locales).filter(
+    (code) => code !== config.defaultLocale,
+  )) {
+    const catalog = JSON.parse(
+      readFileSync(new URL(`../src/messages/${language}.json`, import.meta.url), 'utf8'),
+    )
+    assert.ok(
+      !scripts.some((script) => script.includes(catalog.metaHomeDescription)),
+      `the English page downloaded the ${language} catalog`,
+    )
+  }
+})

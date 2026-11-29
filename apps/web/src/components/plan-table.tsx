@@ -7,6 +7,7 @@ import { planComparison, planFootnote } from '@helvetly/ui/lib/plan-features'
 
 import { useOfferStatus, usePricingCurrency } from '@/components/offer-provider'
 import { PlanCta, publishedPrices } from '@/components/pricing-cards'
+import { useWebTranslate } from '@/components/web-messages'
 import { useBillingInterval } from '@/lib/billing-interval'
 import { planCatalogue } from '@/lib/offer'
 import { type PlanId, plansIn, RECOMMENDED } from '@/lib/plans'
@@ -26,12 +27,13 @@ function HeadPrice({ plan }: { plan: PlanId }) {
 /** Every feature and allowance of the plans side by side, from the same rows as the cards. */
 export function PlanTable() {
   const language = useLanguage()
-  const { PLANS, planById } = plansIn(language)
+  const translate = useWebTranslate(language)
+  const { PLANS, planById } = plansIn(language, translate)
   return (
     <div className="flex flex-col gap-6">
       <PlanComparison
         groups={planComparison(
-          planCatalogue(language),
+          planCatalogue(language, translate),
           language,
           (id) => planById(id).includedPeople,
         )}

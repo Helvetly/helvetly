@@ -11,9 +11,12 @@ import { Analytics } from '@/components/analytics'
 import { RevealObserver } from '@/components/reveal-observer'
 import { SiteFooter } from '@/components/site-footer'
 import { SiteHeader } from '@/components/site-header'
+import { WebMessages } from '@/components/web-messages'
 import { WebMcp } from '@/components/webmcp'
+import { catalogs } from '@/lib/catalogs'
 import { translatorFor } from '@/lib/i18n'
 import { pageMetadata, SITE_URL, TITLE_TEMPLATE } from '@/lib/metadata'
+import { siteIn } from '@/lib/site'
 
 /** The home page's metadata, which every page without its own inherits, and the title template. */
 export function siteMetadata(lang: Locale): Metadata {
@@ -35,12 +38,14 @@ export function SiteShell({ lang, children }: { lang: Locale; children: ReactNod
         <TranslatorSafeDom />
         <ThemeProvider>
           <LanguageProvider language={lang}>
-            <SiteHeader />
-            {children}
-            <SiteFooter lang={lang} />
-            <RevealObserver />
-            <Analytics />
-            <WebMcp lang={lang} />
+            <WebMessages language={lang} messages={lang === 'en' ? undefined : catalogs[lang]}>
+              <SiteHeader nav={siteIn(lang).NAV} />
+              {children}
+              <SiteFooter lang={lang} />
+              <RevealObserver />
+              <Analytics />
+              <WebMcp lang={lang} />
+            </WebMessages>
           </LanguageProvider>
         </ThemeProvider>
       </body>

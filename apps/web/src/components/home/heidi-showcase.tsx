@@ -5,8 +5,9 @@ import { ArrowUp, Check, Mail } from 'lucide-react'
 import { type ReactNode, useEffect, useState } from 'react'
 
 import { moveShowcaseFocus, useShowcasePlayback } from '@/components/home/showcase-playback'
+import { useWebTranslate } from '@/components/web-messages'
 import { cn } from '@/lib/cn'
-import { type MessageKey, translatorFor } from '@/lib/i18n'
+import type { MessageKey } from '@/lib/i18n'
 
 // Heidi's console: an example question types itself, she thinks, and her answer appears as the UI she
 // really returns. Each example is something the real Heidi does (docs/heidi-contract.md). The figures
@@ -23,7 +24,7 @@ function Row({ children, d }: { children: ReactNode; d: number }) {
 }
 
 function Overdue() {
-  const translate = translatorFor(useLanguage())
+  const translate = useWebTranslate(useLanguage())
   const rows = [
     [
       'RC',
@@ -122,7 +123,7 @@ function Ring({ used, total }: { used: number; total: number }) {
 }
 
 function Hours() {
-  const translate = translatorFor(useLanguage())
+  const translate = useWebTranslate(useLanguage())
   return (
     <div className="flex flex-col items-center gap-5 sm:flex-row sm:items-center">
       <Row d={0}>
@@ -159,7 +160,7 @@ function Hours() {
 }
 
 function Vat() {
-  const translate = translatorFor(useLanguage())
+  const translate = useWebTranslate(useLanguage())
   const tiles = [
     [translate('expensesRecorded'), translate('chf1248040'), 'from-sky-solid/30'],
     [translate('inputVATBooked'), translate('chf84615'), 'from-mint-solid/30'],
@@ -190,7 +191,7 @@ function Vat() {
 }
 
 function Log({ done }: { done: boolean }) {
-  const translate = translatorFor(useLanguage())
+  const translate = useWebTranslate(useLanguage())
   return (
     <Row d={0}>
       <div className="rounded-xl border border-white/10 bg-white/[0.04] p-4">
@@ -226,7 +227,7 @@ function Log({ done }: { done: boolean }) {
 }
 
 function Draft() {
-  const translate = translatorFor(useLanguage())
+  const translate = useWebTranslate(useLanguage())
   return (
     <Row d={0}>
       <div className="overflow-hidden rounded-xl border border-white/10 bg-white/[0.04]">
@@ -287,7 +288,7 @@ const EXAMPLES: Example[] = [
 type Phase = 'typing' | 'thinking' | 'answer'
 
 export function HeidiShowcase() {
-  const translate = translatorFor(useLanguage())
+  const translate = useWebTranslate(useLanguage())
   const [active, setActive] = useState(0)
   const [typed, setTyped] = useState(translate(EXAMPLES[0]!.ask).length)
   const [phase, setPhase] = useState<Phase>('answer')

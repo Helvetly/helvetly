@@ -7,7 +7,7 @@ import { adClick, measureAds } from '@helvetly/ui/lib/ads-measurement'
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { createPortal } from 'react-dom'
 
-import { translatorFor } from '@/lib/i18n'
+import { useWebTranslate } from '@/components/web-messages'
 
 function currentChoice() {
   if (!['www.helvetly.com', 'helvetly.com'].includes(location.hostname)) return null
@@ -26,7 +26,7 @@ const serverChoice = () => null
 
 export function AdsPreferences() {
   const language = useLanguage()
-  const t = translatorFor(language)
+  const t = useWebTranslate(language)
   const choice = useSyncExternalStore(subscribe, currentChoice, serverChoice)
   const click = choice === null ? '' : adClick(location.search)
   const [open, setOpen] = useState<boolean>()

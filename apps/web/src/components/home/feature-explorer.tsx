@@ -4,8 +4,8 @@ import { Check } from 'lucide-react'
 import { type ReactNode, useEffect, useLayoutEffect, useRef, useState } from 'react'
 
 import { moveShowcaseFocus, useShowcasePlayback } from '@/components/home/showcase-playback'
+import { useWebTranslate } from '@/components/web-messages'
 import { cn } from '@/lib/cn'
-import { translatorFor } from '@/lib/i18n'
 import { type Tone, TONES } from '@/lib/tones'
 
 export type Feature = {
@@ -29,7 +29,7 @@ const HOLD_MS = 6000
  * its middle. On small screens the preview sits inside the open entry.
  */
 export function FeatureExplorer({ features }: { features: Feature[] }) {
-  const translate = translatorFor(useLanguage())
+  const translate = useWebTranslate(useLanguage())
   const viewport = useRef<HTMLDivElement>(null)
   const list = useRef<HTMLDivElement>(null)
   const [active, setActive] = useState(0)

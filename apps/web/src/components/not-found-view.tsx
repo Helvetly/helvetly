@@ -5,12 +5,12 @@ import { useLanguage } from '@helvetly/ui/components/language-provider'
 import { LogoMark } from '@helvetly/ui/components/logo'
 
 import { Cta } from '@/components/cta'
-import { translatorFor } from '@/lib/i18n'
+import { useWebTranslate } from '@/components/web-messages'
 
 /** The 404 page's content, in the language of the layout around it. */
 export function NotFoundView() {
   const language = useLanguage()
-  const translate = translatorFor(language)
+  const translate = useWebTranslate(language)
   return (
     <main className="relative flex min-h-[80svh] flex-col items-center justify-center overflow-hidden px-4 pt-28 text-center">
       <div aria-hidden className="dot-field absolute inset-0 -z-10" />

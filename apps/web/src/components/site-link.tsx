@@ -1,7 +1,7 @@
 import Link from 'next/link'
 import type { ComponentProps } from 'react'
 
-import { PLATFORM_URL } from '@/lib/site'
+import { PLATFORM_URL } from '@/lib/site-url'
 
 export function SiteLink({ children, href, ...props }: ComponentProps<'a'> & { href: string }) {
   // Next's Link strips the slash from language homes, which the static host serves as /<lang>/.
