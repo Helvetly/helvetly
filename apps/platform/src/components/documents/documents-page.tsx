@@ -148,10 +148,11 @@ import {
   type TrashItem,
   type ViewParams,
 } from '@/lib/documents'
+import { heidiApi, usageKey } from '@/lib/heidi'
 import { translate } from '@/lib/i18n'
 import { among, oneValue, type QueryField, type QueryOption } from '@/lib/list-query'
 import { useCan } from '@/lib/permissions'
-import { useSession } from '@/lib/queries'
+import { authConfigQuery, useSession } from '@/lib/queries'
 import { folderLabel, isSystemFolder, withoutEmptySystem } from '@/lib/system-folders'
 import { useTemplates, type Template } from '@/lib/templates'
 import { setUrlQuery } from '@/lib/url-query'
@@ -338,8 +339,7 @@ export function DocumentsPage() {
     { template: Template | null; document: DocFile | null } | undefined
   >(undefined)
   const [filling, setFilling] = useState<Template | null | undefined>(undefined)
-  // With AI approved, uploads are staged first and the person picks "Just upload" or AI smart grouping.
-  const uploads = useUploads({ staging: ai.available && ai.consented })
+  const uploads = useUploads()
   useAIFilingToast(uploads.uploads, uploads.clear)
   const importDrawer = useImportDrawer()
   const picker$ = useRef<HTMLInputElement>(null)
@@ -620,9 +620,19 @@ export function DocumentsPage() {
     }
   }
 
-  const upload = (picked: File[], target: string | null) => {
+  const upload = async (picked: File[], target: string | null) => {
     if (!canWrite || picked.length === 0) return
-    uploads.add(picked, target, folderName(target))
+    try {
+      // The first upload also needs the person’s choice when Heidi has never been opened.
+      const config = await queryClient.fetchQuery(authConfigQuery)
+      const aiUsage =
+        config.ai_available === false
+          ? undefined
+          : await queryClient.fetchQuery({ queryKey: usageKey, queryFn: heidiApi.usage })
+      uploads.add(picked, target, folderName(target), aiUsage?.consent?.granted === true)
+    } catch (error) {
+      docError(error)
+    }
   }
 
   const rename = async (key: ItemKey, name: string) => {
