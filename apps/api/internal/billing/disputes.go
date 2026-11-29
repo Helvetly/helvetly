@@ -5,9 +5,7 @@ import (
 	"errors"
 	"net/http"
 	"net/url"
-	"strconv"
 
-	"helvetly.com/api/internal/aimodel"
 	"helvetly.com/api/internal/notifications"
 	"helvetly.com/api/internal/store"
 )
@@ -239,44 +237,16 @@ func (s *Service) refund(ctx context.Context, ev event, chargeID string) error {
 }
 
 // revokePack takes back share/of of a pack's tokens (rounded down, in the customer's favour) in total, on top of
-// what was taken before and never less: never more than the workspace has left this month, never below 0.
+// what was taken before and never less: never tokens already spent, never below 0.
 func (s *Service) revokePack(ctx context.Context, q store.Q, ws string, pack checkoutSession, share, of int64) error {
-	tokens, err := strconv.ParseInt(pack.Metadata[AITokensKey], 10, 64)
-	if err != nil || tokens <= 0 {
-		return nil
-	}
-	want := tokens * share / of
-	now := s.now()
-	period := store.UsagePeriod(now)
-	b, err := q.WorkspaceBilling(ctx, ws)
-	if err != nil {
+	co, ok, err := packOf(ctx, q, pack)
+	if err != nil || !ok || co.WorkspaceID != ws {
 		return err
 	}
-	var monthly int64 // without a plan only the packs are left to take from
-	if PlanOf(b, s.now()) != "" {
-		r, err := s.entitlementsOf(ctx, q, ws, b)
-		if err != nil {
-			return err
-		}
-		if monthly, err = r.Cap(AITokens); err != nil {
-			return err
-		}
-	}
-	left := tokens
-	if monthly != Unlimited {
-		bought, err := q.AITokenPacks(ctx, ws, period)
-		if err != nil {
-			return err
-		}
-		used, err := q.LockHeidiUsage(ctx, ws, aimodel.PoolHeidi, period, now) // packs add to Heidi's pool; no AI spend in between
-		if err != nil {
-			return err
-		}
-		left = monthly + bought - used.TokensUsed
-	}
-	revoked, ok, err := q.RevokeAITokenPack(ctx, pack.ID, ws, period, tokens, want, left, now)
-	if ok {
-		s.log.InfoContext(ctx, "AI token pack taken back", "workspace", ws, "session", pack.ID, "revoked", revoked, "of", tokens)
+	now := s.now()
+	revoked, changed, err := q.RevokeAITokenPack(ctx, packRow(pack.ID, co, now), co.Tokens*share/of, now)
+	if changed {
+		s.log.InfoContext(ctx, "AI token pack taken back", "workspace", ws, "session", pack.ID, "revoked", revoked, "of", co.Tokens)
 	}
 	return err
 }

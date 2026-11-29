@@ -159,13 +159,31 @@ export type Billing = {
   /** What the workspace pays in: `chf` in Switzerland and Liechtenstein, `eur` in the EU, `usd` elsewhere; an
    * existing Stripe customer keeps its own. Plan prices are in it. */
   currency: string
-  /** AI tokens from packs bought this month (packs are no longer sold); they add to the plan's allowance. */
-  ai_tokens_bought: number
+  /** Heidi's and the automation pool, each with its AI token packs. */
+  ai_pools: AIPoolUsage[]
   /** A payment of the workspace is in a chargeback that is not closed yet. */
   disputed: boolean
   /** The renewal stayed unpaid past the grace (three days after the paid period): on Free until it is paid. */
   payment_overdue: boolean
 }
+/** One AI token pack on sale, in the workspace's currency (minor units, tax included). */
+export type AIPackOffer = { id: string; tokens: number; amount: number; currency: string }
+/**
+ * One AI pool this month: the plan's allowance (null = unlimited), what was used, what packs gave the month and still
+ * hold (they last 3 months, used after the plan's tokens, the soonest-expiring first), whether the person may buy
+ * packs now and the packs on sale.
+ */
+export type AIPoolUsage = {
+  pool: 'heidi' | 'automation'
+  allowance: number | null
+  used: number
+  from_packs: number
+  pack_balance: number
+  pack_expires_at: string | null
+  can_buy: boolean
+  packs: AIPackOffer[]
+}
+
 export type BillingInvoice = {
   id: string
   number: string
@@ -312,6 +330,17 @@ export function planRefusal(
     feature: typeof feature === 'string' ? feature : null,
     requiredPlan: isPlanId(required_plan) ? required_plan : null,
   }
+}
+
+/** Opens Stripe's Checkout for one AI token pack of a pool, in the panel's language. */
+export function useBuyAITokens() {
+  return useMutation<{ url: string }, ApiError, { pool: AIPoolUsage['pool']; pack: string }>({
+    mutationFn: (input) =>
+      request(withZone('/billing/ai-tokens'), {
+        method: 'POST',
+        json: { ...input, language: locale },
+      }),
+  })
 }
 
 export function usePortal() {

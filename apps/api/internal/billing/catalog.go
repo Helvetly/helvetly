@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"strconv"
 
+	"helvetly.com/api/internal/aimodel"
 	"helvetly.com/api/internal/store"
 )
 
@@ -23,7 +24,25 @@ type StripeCatalog struct {
 	BillingScheme   string       `json:"billing_scheme"` // tiered
 	TiersMode       string       `json:"tiers_mode"`     // graduated
 	Plans           []StripePlan `json:"plans"`
+	// AIPacks are the one-time prices of the AI token packs, one per pool and pack, of the product AITokensProduct.
+	AIPacks []StripeAIPack `json:"ai_packs"`
 }
+
+// StripeAIPack is one AI token pack's one-time price in minor units (VAT included, the same figure in every currency),
+// with its lookup key and the price metadata billing reads (the tokens and the pool).
+type StripeAIPack struct {
+	Pool      string            `json:"pool"`
+	ID        string            `json:"id"`
+	Name      string            `json:"name"`
+	Product   string            `json:"product"`
+	Tokens    int64             `json:"tokens"`
+	Amount    int64             `json:"amount"`
+	LookupKey string            `json:"lookup_key"`
+	Metadata  map[string]string `json:"metadata"`
+}
+
+// poolNames name a pack's pool on its price.
+var poolNames = map[string]string{aimodel.PoolHeidi: "Heidi", aimodel.PoolAutomation: "AI automation"}
 
 // StripePlan is one plan's prices in minor units (VAT included), by interval, with their lookup keys.
 type StripePlan struct {
@@ -66,6 +85,15 @@ func ExportCatalog(v store.OfferVersion) (StripeCatalog, error) {
 			Tiers: map[string][]StripeTier{"month": tiers(p.MonthMinor, p.ExtraPersonMonthMinor),
 				"year": tiers(p.YearMinor, p.ExtraPersonYearMinor)},
 			LookupKeys: map[string]string{"month": LookupKey(v.ID, id, "month"), "year": LookupKey(v.ID, id, "year")}})
+	}
+	c.AIPacks = []StripeAIPack{}
+	for _, pool := range packPools {
+		for _, p := range o.Billing.AIPacks[pool] {
+			c.AIPacks = append(c.AIPacks, StripeAIPack{Pool: pool, ID: p.ID, Product: AITokensProduct, Tokens: p.Tokens,
+				Amount: p.AmountMinor, LookupKey: PackLookupKey(v.ID, pool, p.ID),
+				Name:     fmt.Sprintf("%s AI tokens: %s", poolNames[pool], strconv.FormatInt(p.Tokens/1_000_000, 10)+"M"),
+				Metadata: map[string]string{AITokensKey: strconv.FormatInt(p.Tokens, 10), AIPoolKey: pool}})
+		}
 	}
 	return c, nil
 }

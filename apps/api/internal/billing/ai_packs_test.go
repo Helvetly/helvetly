@@ -4,87 +4,124 @@ import (
 	"context"
 	"net/http"
 	"testing"
+	"time"
+
+	"helvetly.com/api/internal/store"
 )
 
 func TestAITokenPacks(t *testing.T) {
 	ctx := context.Background()
 	e := newEnv(t, true)
 	owner := e.workspace()
-	allowance := func() int64 {
+	ws := owner.workspace
+	allowance := func(f func(context.Context, store.Q, string) (int64, error)) int64 {
 		t.Helper()
-		n, err := e.svc.AITokens(ctx, e.st.Q, owner.workspace)
+		n, err := f(ctx, e.st.Q, ws)
 		if err != nil {
 			t.Fatal(err)
 		}
 		return n
 	}
+	buy := func(b *browser, pool, pack string) (int, string) {
+		t.Helper()
+		code, body := e.do(b, http.MethodPost, "/api/v1/billing/ai-tokens", map[string]any{"pool": pool, "pack": pack})
+		errBody, _ := body["error"].(map[string]any)
+		code2, _ := errBody["code"].(string)
+		return code, code2
+	}
 
-	// Packs are no longer sold (the offer has no top-ups), with a plan or without.
-	for _, subscribed := range []bool{false, true} {
-		if subscribed {
-			e.subscribe(owner.workspace, "price_pm")
-			e.override(owner.workspace, AITokens, StateLimited, n64(1_000_000), nil) // the plan allowance packs add to
+	// Free has no AI features: the usual upgrade answer, and no Checkout.
+	if code, reason := buy(owner, "heidi", "small"); code != http.StatusForbidden || reason != "feature_not_in_plan" {
+		t.Fatalf("Free buys: %d %s", code, reason)
+	}
+	// The trial's tokens are its own: packs wait for the paid plan.
+	e.stripe.put("sub_"+ws, ws, "cus_"+ws, "trialing", "price_pm")
+	e.event("evt_trial", "customer.subscription.updated", map[string]any{"id": "sub_" + ws})
+	if code, reason := buy(owner, "heidi", "small"); code != http.StatusConflict || reason != "ai_pack_trial" {
+		t.Fatalf("trial buys: %d %s", code, reason)
+	}
+	e.subscribe(ws, "price_pm")
+	e.override(ws, AITokens, StateLimited, n64(1_000_000), nil)
+	e.override(ws, AICost, StateLimited, n64(600_000), nil)
+	for _, tc := range []struct {
+		pool, pack string
+		code       int
+		reason     string
+	}{
+		{"chat", "small", http.StatusBadRequest, "invalid_request"},
+		{"heidi", "huge", http.StatusUnprocessableEntity, "ai_pack_unavailable"},
+	} {
+		if code, reason := buy(owner, tc.pool, tc.pack); code != tc.code || reason != tc.reason {
+			t.Fatalf("buy %s/%s: %d %s", tc.pool, tc.pack, code, reason)
 		}
-		code, body := e.do(owner, http.MethodPost, "/api/v1/billing/ai-tokens", map[string]any{"tokens": 5_000_000})
-		if errBody, _ := body["error"].(map[string]any); code != http.StatusGone || errBody["code"] != "ai_pack_unavailable" {
-			t.Fatalf("buy (subscribed %v): %d %v", subscribed, code, body)
-		}
+	}
+	if code, _ := buy(e.join(ws, "member"), "heidi", "small"); code != http.StatusForbidden {
+		t.Fatalf("a member buys: %d", code)
 	}
 	if n := e.stripe.called("POST /v1/checkout/sessions"); n != 0 {
-		t.Fatalf("pack Checkouts opened: %d", n)
+		t.Fatalf("refused buys opened %d Checkouts", n)
 	}
 
-	// A pack paid in a Checkout opened before is honoured.
+	// Pro buys: what is sold is recorded first, and the Checkout carries it.
+	if code, reason := buy(owner, "heidi", "small"); code != http.StatusOK {
+		t.Fatalf("Pro buys: %d %s", code, reason)
+	}
+	form := e.stripe.form("POST /v1/checkout/sessions")
+	id := form.Get("metadata[" + aiPackCheckoutKey + "]")
+	co, err := e.st.AIPackCheckout(ctx, id)
+	if err != nil || co.WorkspaceID != ws || co.Pool != "heidi" || co.Tokens != 5_000_000 || co.CostMicros != 3_000_000 ||
+		form.Get("mode") != "payment" || form.Get("line_items[0][price]") != "price_helvetly-v2_ai_heidi_small" {
+		t.Fatalf("checkout %+v %v, form %v", co, err, form)
+	}
+
 	session := func(id, customer, status string) map[string]any {
 		return map[string]any{"id": id, "mode": "payment", "customer": customer, "payment_status": status,
-			"metadata": map[string]string{"workspace_id": owner.workspace, AITokensKey: "5000000"}}
+			"metadata": map[string]string{"workspace_id": ws, AITokensKey: "5000000", AIPoolKey: "heidi", aiPackCheckoutKey: co.ID}}
 	}
 	// Unpaid (an async method still pending) and another customer's session add nothing.
-	for i, s := range []map[string]any{session("cs_1", "cus_"+owner.workspace, "unpaid"), session("cs_2", "cus_other", "paid")} {
-		if code := e.event("evt_ai_"+string(rune('a'+i)), "checkout.session.completed", s); code != http.StatusOK || allowance() != 1_000_000 {
-			t.Fatalf("session %d: %d, allowance %d", i, code, allowance())
+	for i, s := range []map[string]any{session("cs_1", "cus_"+ws, "unpaid"), session("cs_2", "cus_other", "paid")} {
+		if code := e.event("evt_ai_"+string(rune('a'+i)), "checkout.session.completed", s); code != http.StatusOK || allowance(e.svc.AITokens) != 1_000_000 {
+			t.Fatalf("session %d: %d, allowance %d", i, code, allowance(e.svc.AITokens))
 		}
 	}
-	// Paid: the tokens add to the plan's allowance, once, even when Stripe delivers again or the async success follows.
-	e.event("evt_ai_paid", "checkout.session.completed", session("cs_3", "cus_"+owner.workspace, "paid"))
-	e.event("evt_ai_again", "checkout.session.async_payment_succeeded", session("cs_3", "cus_"+owner.workspace, "paid"))
-	if n := allowance(); n != 6_000_000 {
-		t.Fatalf("after a paid pack: %d", n)
+	// Paid: the tokens and their cost guard add to Heidi's pool only, once, even when Stripe delivers again.
+	before := allowance(e.svc.AIAutomationTokens)
+	e.event("evt_ai_paid", "checkout.session.completed", session("cs_3", "cus_"+ws, "paid"))
+	e.event("evt_ai_again", "checkout.session.async_payment_succeeded", session("cs_3", "cus_"+ws, "paid"))
+	if n, c, a := allowance(e.svc.AITokens), allowance(e.svc.AICost), allowance(e.svc.AIAutomationTokens); n != 6_000_000 || c != 3_600_000 || a != before {
+		t.Fatalf("after a paid pack: tokens %d, cost %d, automation %d (was %d)", n, c, a, before)
 	}
-	checkOverview := func(want float64) {
-		t.Helper()
-		_, body := e.do(owner, http.MethodGet, "/api/v1/billing", nil)
-		data := dataOf(body)
-		if data["ai_tokens_bought"] != float64(5_000_000) || len(data["ai_packs"].([]any)) != 0 {
-			t.Fatalf("overview %v %v", data["ai_tokens_bought"], data["ai_packs"])
-		}
-		for _, list := range []struct{ name, key, cap string }{{"usage", "limit", "max"}, {"entitlements", "key", "value"}} {
-			var cap any
-			for _, item := range data[list.name].([]any) {
-				row := item.(map[string]any)
-				if row[list.key] == string(AITokens) {
-					cap = row[list.cap]
-				}
-			}
-			if cap != want {
-				t.Fatalf("%s AI tokens %v, want %v", list.name, cap, want)
-			}
-		}
+	packs, err := e.st.AITokenPacks(ctx, ws)
+	if err != nil || len(packs) != 1 || packs[0].ExpiresAt.Sub(time.Now().AddDate(0, packMonths, 0)).Abs() > time.Minute {
+		t.Fatalf("packs %+v %v, want one lasting %d months", packs, err, packMonths)
 	}
-	checkOverview(6_000_000)
 
-	// Paid tokens remain credited for the month on Free, without giving access to Heidi or its cost budget.
-	e.exec(`UPDATE workspace_billing SET status = 'canceled' WHERE workspace_id = $1`, owner.workspace)
-	checkOverview(5_000_000)
-	cost, err := e.svc.AICost(ctx, e.st.Q, owner.workspace)
-	if allowance() != 5_000_000 || cost != 0 || err != nil || mustRights(t, e, owner.workspace).Includes("heidi") {
-		t.Fatalf("Free with a pack: allowance %d, cost %d (%v)", allowance(), cost, err)
+	_, body := e.do(owner, http.MethodGet, "/api/v1/billing", nil)
+	data := dataOf(body)
+	pools, _ := data["ai_pools"].([]any)
+	heidi, _ := pools[0].(map[string]any)
+	if heidi["pool"] != "heidi" || heidi["allowance"] != float64(1_000_000) || heidi["pack_balance"] != float64(5_000_000) ||
+		heidi["can_buy"] != true || len(heidi["packs"].([]any)) != 3 || heidi["pack_expires_at"] == nil {
+		t.Fatalf("Heidi's pool %v", heidi)
 	}
-	e.subscribe(owner.workspace, "price_pm")
-	// Last month's packs have lapsed.
-	e.exec(`UPDATE ai_token_packs SET period = '2001-01' WHERE workspace_id = $1`, owner.workspace)
-	if n := allowance(); n != 1_000_000 {
-		t.Fatalf("a lapsed pack still counts: %d", n)
+	for _, item := range data["entitlements"].([]any) {
+		if row := item.(map[string]any); row["key"] == string(AITokens) && row["value"] != float64(6_000_000) {
+			t.Fatalf("entitlement %v, want the plan's and the pack's", row)
+		}
+	}
+
+	// A pack paid before checkouts were recorded is honoured for Heidi's pool.
+	legacy := map[string]any{"id": "cs_old", "mode": "payment", "customer": "cus_" + ws, "payment_status": "paid",
+		"metadata": map[string]string{"workspace_id": ws, AITokensKey: "1000000"}}
+	e.event("evt_ai_old", "checkout.session.completed", legacy)
+	if n := allowance(e.svc.AITokens); n != 7_000_000 {
+		t.Fatalf("after a legacy pack: %d", n)
+	}
+
+	// Overdue: the packs wait with the plan, and none is sold.
+	e.exec(`UPDATE workspace_billing SET status = 'past_due' WHERE workspace_id = $1`, ws)
+	if code, reason := buy(owner, "automation", "small"); code != http.StatusPaymentRequired || reason != "payment_overdue" || allowance(e.svc.AITokens) != 0 {
+		t.Fatalf("overdue buys: %d %s", code, reason)
 	}
 }
 

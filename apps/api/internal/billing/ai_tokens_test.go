@@ -33,7 +33,7 @@ func TestAITokensFollowThePlan(t *testing.T) {
 	}
 	// The month's model usage is what the limit counts.
 	e.exec(`INSERT INTO heidi_usage (workspace_id, pool, period, tokens_used, updated_at) VALUES ($1, 'heidi', to_char(now() AT TIME ZONE 'UTC', 'YYYY-MM'), 1234, now()),
-		($1, 'heidi', '2001-01', 99, now())`, b.workspace)
+		($1, 'heidi', '2001-01', 99, now()) ON CONFLICT (workspace_id, period, pool) DO UPDATE SET tokens_used = EXCLUDED.tokens_used`, b.workspace)
 	now := time.Now()
 	u, err := e.st.WorkspaceUsage(ctx, store.Workspace{ID: b.workspace, Timezone: "UTC"}, store.UsagePeriod(now), now)
 	if err != nil || used(u, AITokens) != 1234 {

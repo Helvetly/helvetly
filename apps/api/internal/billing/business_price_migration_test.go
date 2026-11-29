@@ -44,8 +44,9 @@ func TestBusinessEntryPriceOffer(t *testing.T) {
 	p.MonthMinor, p.YearMinor = 9900, 95100
 	old.ID = next.ID
 	old.Billing.Plans[Business] = p
+	old.Billing.AIPacks = next.Billing.AIPacks // migration 00109 puts the AI token packs on sale
 	if !reflect.DeepEqual(old, next) {
-		t.Fatal("published terms differ beyond the Business base prices")
+		t.Fatal("published terms differ beyond the Business base prices and the AI token packs")
 	}
 	oldLimits, err := e.st.OfferPlanValues(ctx, oldVersion.ID)
 	if err != nil {

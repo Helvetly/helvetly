@@ -119,7 +119,7 @@ func (s *Service) handleEvent(ctx context.Context, ev event) error {
 			return err
 		}
 		if cs.Mode == "payment" { // an AI token pack
-			return s.creditAITokens(ctx, ev, cs.ID, cs.Customer, cs.Metadata["workspace_id"], cs.Metadata[AITokensKey], cs.PaymentStatus)
+			return s.creditAITokens(ctx, ev, cs)
 		}
 		if cs.Mode == "subscription" {
 			subID = cs.Subscription

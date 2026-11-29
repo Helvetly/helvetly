@@ -1,31 +1,50 @@
 import { TooltipProvider } from '@helvetly/ui/components/tooltip'
-import { render as renderPlain, screen } from '@testing-library/react'
+import { render as renderPlain, screen, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import type { ReactElement } from 'react'
 
 import { AITokenPacks } from './ai-token-packs'
-import { billingFixture } from './billing-fixture'
+import { useOpenBuyAITokens } from './ai-tokens-store'
+import { aiPoolsFixture, billingFixture } from './billing-fixture'
 
-const withPacks = billingFixture({
-  plan: 'basic',
-  status: 'active',
-  usage: [{ limit: 'ai_tokens_per_month', used: 1_200_000, max: 6_000_000 }],
-  ai_tokens_bought: 5_000_000,
-})
+const pro = billingFixture({ plan: 'pro', status: 'active', ai_pools: aiPoolsFixture() })
 
 const render = (ui: ReactElement) => renderPlain(<TooltipProvider>{ui}</TooltipProvider>)
 
-test('shows the month’s AI tokens and how the allowance is made up, with nothing to buy', () => {
-  render(<AITokenPacks billing={withPacks} />)
-  expect(screen.getByText(/used this month/).closest('p')).toHaveTextContent(
-    '1.2Mof 6M used this month',
+function OpenPool() {
+  return <output aria-label="open pool">{useOpenBuyAITokens() ?? 'none'}</output>
+}
+
+test('shows each pool’s tokens, where they come from, and opens the purchase for that pool', async () => {
+  render(
+    <>
+      <AITokenPacks billing={pro} />
+      <OpenPool />
+    </>,
   )
-  expect(screen.getByLabelText('AI tokens: 1.2M of 6M used')).toBeInTheDocument()
-  expect(screen.getByText('1M from the plan + 5M from packs bought this month')).toBeVisible()
-  expect(screen.queryByRole('radio')).toBeNull()
-  expect(screen.queryByRole('button', { name: /Buy/ })).toBeNull()
+  const heidi = within(screen.getByText('Heidi').closest('li') ?? document.body)
+  expect(heidi.getByLabelText('AI tokens: 11M of 15M used')).toBeInTheDocument()
+  expect(
+    heidi.getByText(
+      '10M from the plan · 1M from packs this month · 4M left in packs, the first expires on 20 Feb 2027',
+    ),
+  ).toBeVisible()
+  const automation = within(screen.getByText('AI automation').closest('li') ?? document.body)
+  expect(automation.getByText('10M from the plan')).toBeVisible()
+
+  await userEvent.click(screen.getByRole('button', { name: 'Buy tokens for AI automation' }))
+  expect(screen.getByLabelText('open pool')).toHaveTextContent('automation')
 })
 
-test('nothing is shown without tokens from packs bought this month', () => {
-  const { container } = render(<AITokenPacks billing={{ ...withPacks, ai_tokens_bought: 0 }} />)
+test('no Buy button for those who cannot buy, and nothing on a plan without AI tokens', () => {
+  const member = billingFixture({ plan: 'pro', ai_pools: aiPoolsFixture({ can_buy: false }) })
+  render(<AITokenPacks billing={member} />)
+  expect(screen.queryByRole('button', { name: /Buy tokens/ })).toBeNull()
+
+  const basic = billingFixture({
+    plan: 'basic',
+    ai_pools: aiPoolsFixture({ allowance: 0, from_packs: 0, pack_balance: 0, can_buy: false }),
+  })
+  const { container } = renderPlain(<AITokenPacks billing={basic} />)
   expect(container).toBeEmptyDOMElement()
 })

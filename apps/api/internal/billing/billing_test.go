@@ -248,12 +248,9 @@ func (f *fakeStripe) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 					p["lookup_key"] = k
 					data = append(data, expanded(r, p))
 				}
-			}
-		}
-		if r.Form.Get("product") == AITokensProduct && r.Form.Get("type") == "one_time" {
-			for tokens, amount := range map[string]int64{"1000000": 1000, "5000000": 4000} {
-				data = append(data, expanded(r, map[string]any{"id": "price_ai_" + tokens, "currency": "chf", "unit_amount": amount,
-					"product": AITokensProduct, "metadata": map[string]string{AITokensKey: tokens}, "currency_options": options(amount)}))
+			} else if strings.Contains(k, "_ai_") { // an AI token pack: every one at 9.00
+				data = append(data, expanded(r, map[string]any{"id": "price_" + k, "lookup_key": k, "currency": "chf",
+					"unit_amount": 900, "product": AITokensProduct, "currency_options": options(900)}))
 			}
 		}
 		if f.noOptions {

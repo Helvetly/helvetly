@@ -6,6 +6,7 @@ import { Loader } from '@helvetly/ui/components/loader'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@helvetly/ui/components/tooltip'
 import { capitalize, formatDate } from '@helvetly/ui/lib/format'
 import { STATUS_TONES } from '@helvetly/ui/lib/status-tones'
+import { useQueryClient } from '@tanstack/react-query'
 import { CreditCard, Download, Receipt } from 'lucide-react'
 import { usePathname, useRouter, useSearchParams } from 'next/navigation'
 import { useEffect, useRef } from 'react'
@@ -23,6 +24,7 @@ import { SettingsHeader } from '@/components/settings/settings-tabs'
 import { useAI } from '@/lib/ai'
 import { errorMessage } from '@/lib/api'
 import {
+  billingKeys,
   formatPrice,
   taxNoteLong,
   useBilling,
@@ -93,7 +95,6 @@ export function BillingSettings() {
             )}
             {/* Without a plan there are no limits to measure against ("0 of unlimited" misleads). */}
             {data.plan !== '' && data.usage.length > 0 && <UsageOverview billing={data} />}
-            {/* Only while packs bought earlier still count this month. */}
             {ai && <AITokenPacks billing={data} />}
             {payments && <Invoices />}
           </>
@@ -110,6 +111,7 @@ function useCheckoutReturn() {
   const router = useRouter()
   const pathname = usePathname()
   const sync = useSyncBilling()
+  const queryClient = useQueryClient()
   const handled = useRef(false)
   const outcome = params.get('checkout')
 
@@ -121,6 +123,12 @@ function useCheckoutReturn() {
       toast(translate('checkoutCancelledNothingWasCharged'))
       return
     }
+    if (outcome === 'ai_tokens') {
+      // The webhook credits the pack; the page reads the billing again once it has.
+      toast.success(translate('aiTokensPaymentReceived'))
+      void queryClient.invalidateQueries({ queryKey: billingKeys.overview })
+      return
+    }
     sync.mutate(undefined, {
       onSuccess: (billing) =>
         toast.success(
@@ -130,7 +138,7 @@ function useCheckoutReturn() {
         ),
       onError: toastError,
     })
-  }, [outcome, pathname, router, sync])
+  }, [outcome, pathname, queryClient, router, sync])
 }
 
 /** The card Stripe charges as one row, and the way to change it in Stripe's portal. */

@@ -156,10 +156,6 @@ func (s *Service) overview(w http.ResponseWriter, r *http.Request, sess store.Se
 		return err
 	}
 	plan := PlanOf(b, s.now())
-	bought, err := s.db.AITokenPacks(r.Context(), sess.Workspace.ID, store.UsagePeriod(now))
-	if err != nil {
-		return err
-	}
 	disputed, err := s.db.Disputed(r.Context(), sess.Workspace.ID)
 	if err != nil {
 		return err
@@ -187,11 +183,15 @@ func (s *Service) overview(w http.ResponseWriter, r *http.Request, sess store.Se
 	if err != nil {
 		return err
 	}
-	if key := string(AITokens); bought > 0 && plan != "" && !rights.Trial {
-		if item := rights.Items[key]; item.State == StateLimited && item.Source != SourcePaymentOverdue {
-			item.Value += bought
-			rights.Items[key] = item
-		}
+	prices := s.planPrices(r.Context())
+	cur, err := s.requestCurrency(r, sess, b.CustomerID)
+	if err != nil {
+		s.log.WarnContext(r.Context(), "reading the Stripe customer's currency failed", "error", err)
+		cur = CurrencyOf(auth.Country(r), sess.Workspace.Timezone, pageZone(r))
+	}
+	pools, err := s.aiPools(r.Context(), sess, &rights, u, cur, members.CanManage(sess.Role))
+	if err != nil {
+		return err
 	}
 	usage := make([]usageItem, 0, len(limitOrder))
 	for _, l := range limitOrder {
@@ -215,12 +215,6 @@ func (s *Service) overview(w http.ResponseWriter, r *http.Request, sess store.Se
 		if hasEmployees, err = s.db.HasEmployees(r.Context(), sess.Workspace.ID); err != nil {
 			return err
 		}
-	}
-	prices := s.planPrices(r.Context())
-	cur, err := s.requestCurrency(r, sess, b.CustomerID)
-	if err != nil {
-		s.log.WarnContext(r.Context(), "reading the Stripe customer's currency failed", "error", err)
-		cur = CurrencyOf(auth.Country(r), sess.Workspace.Timezone, pageZone(r))
 	}
 	// With a live subscription a plan is changed to in place, on the workspace's own offer (Business: businessOffer)
 	// and its overrides, so its cards show those terms; a Checkout sells the offer on sale.
@@ -280,7 +274,8 @@ func (s *Service) overview(w http.ResponseWriter, r *http.Request, sess store.Se
 		"can_manage": members.CanManage(sess.Role), "period_start": start.Format(time.DateOnly),
 		"usage": usage, "features": features, "offer_id": nil, "entitlements": nil, "plans": list, "currency": cur, "discount": nil,
 		"pricing": "", "seats": seats, "paid_seats": nil, "pending_plan": nil, "pending_interval": nil, "pending_at": nil,
-		"ai_tokens_bought": bought, "ai_packs": []struct{}{}, "disputed": disputed, "has_employees": hasEmployees, // packs are no longer sold
+		"ai_pools": pools, "disputed": disputed, "has_employees": hasEmployees,
+		"ai_tokens_bought": 0, "ai_packs": []struct{}{}, // for platform builds before ai_pools; remove in a later release
 		"payment_overdue": s.enabled && lapsed(b, now), "plan_expires_at": b.PlanExpiresAt,
 	}
 	if plan != "" {
@@ -330,6 +325,16 @@ func (s *Service) planPrices(ctx context.Context) map[string]price {
 			form.Add("lookup_keys[]", LookupKey(offer.ID, plan, interval))
 		}
 	}
+	packs := map[string]string{} // lookup key: planPrices key
+	if o, err := LoadOffer(offer); err == nil {
+		for pool, list := range o.Billing.AIPacks {
+			for _, p := range list {
+				key := PackLookupKey(offer.ID, pool, p.ID)
+				packs[key] = packPriceKey(pool, p.ID)
+				form.Add("lookup_keys[]", key)
+			}
+		}
+	}
 	var found list[price]
 	if err := s.stripe.Call(ctx, http.MethodGet, "/v1/prices", form, "", &found); err != nil {
 		s.log.WarnContext(ctx, "reading the Stripe prices failed", "error", err)
@@ -339,6 +344,8 @@ func (s *Service) planPrices(ctx context.Context) map[string]price {
 	for _, p := range found.Data {
 		if plan, interval := planOfKey(p.LookupKey); plan != "" {
 			out[plan+"_"+interval] = p
+		} else if key, ok := packs[p.LookupKey]; ok {
+			out[key] = p
 		}
 	}
 	s.prices, s.pricedAt = out, s.now()

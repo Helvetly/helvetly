@@ -33,10 +33,31 @@ type Offer struct {
 	PublicPricing PublicPricing `json:"public_pricing"`
 }
 
-// OfferBilling is the paid plans' prices, the same figures in every currency; Free has none.
+// OfferBilling is the paid plans' prices, the same figures in every currency; Free has none. AIPacks are the one-time
+// AI token packs on sale, by AI pool (aimodel.PoolHeidi, PoolAutomation); an offer without them sells none.
 type OfferBilling struct {
 	Currencies []string             `json:"currencies"`
 	Plans      map[string]PlanPrice `json:"plans"`
+	AIPacks    map[string][]AIPack  `json:"ai_packs,omitempty"`
+}
+
+// AIPack is one AI token pack of a pool: Tokens for AmountMinor (minor units, VAT included, the same figure in every
+// currency), raising the pool's cost guard by CostUSDMicros, so its tokens are as usable as the plan's.
+type AIPack struct {
+	ID            string `json:"id"`
+	Tokens        int64  `json:"tokens"`
+	CostUSDMicros int64  `json:"cost_usd_micros"`
+	AmountMinor   int64  `json:"amount_minor"`
+}
+
+// aiPack is the pool's pack id of the offer.
+func (o Offer) aiPack(pool, id string) (AIPack, bool) {
+	packs := o.Billing.AIPacks[pool]
+	i := slices.IndexFunc(packs, func(p AIPack) bool { return p.ID == id })
+	if i < 0 {
+		return AIPack{}, false
+	}
+	return packs[i], true
 }
 
 // PlanPrice is a plan's tiered price in minor units, VAT included: MonthMinor and YearMinor pay for up to
@@ -149,6 +170,7 @@ func (o Offer) Validate(defs []store.LimitDef) error {
 		fail("offer_id %q must be lower-case letters, digits, dots and dashes, at most 64", o.ID)
 	}
 	o.validatePrices(fail)
+	o.validateAIPacks(fail)
 	byKey := map[string]store.LimitDef{}
 	for _, d := range defs {
 		byKey[d.Key] = d
@@ -212,6 +234,33 @@ func (o Offer) validatePrices(fail func(string, ...any)) {
 	}
 	if slices.Sort(cur); !slices.Equal(cur, saleCurrencies) {
 		fail("billing.currencies must be %v, got %v", saleCurrencies, o.Billing.Currencies)
+	}
+}
+
+var packID = regexp.MustCompile(`^[a-z]{1,16}$`)
+
+// validateAIPacks: packs only of the known pools, each with its own id, tokens, a price and a cost guard that funds its
+// tokens on the model the pools are sold on (as validateAIFunding checks the plans').
+func (o Offer) validateAIPacks(fail func(string, ...any)) {
+	card := aimodel.Cards[aimodel.DefaultModel]
+	for pool, packs := range o.Billing.AIPacks {
+		if pool != aimodel.PoolHeidi && pool != aimodel.PoolAutomation {
+			fail("billing.ai_packs.%s: not an AI pool", pool)
+		}
+		seen := map[string]bool{}
+		for _, p := range packs {
+			where := "billing.ai_packs." + pool + "." + p.ID
+			if !packID.MatchString(p.ID) || seen[p.ID] {
+				fail("%s: a pack needs its own id of lower-case letters", where)
+			}
+			seen[p.ID] = true
+			if p.Tokens <= 0 || p.AmountMinor <= 0 {
+				fail("%s: tokens and amount_minor must be positive", where)
+			}
+			if err := card.Funds(p.Tokens, p.CostUSDMicros); err != nil {
+				fail("%s: %v", where, err)
+			}
+		}
 	}
 }
 
@@ -412,6 +461,11 @@ func (o Offer) flat() map[string]string {
 	for plan, p := range o.Billing.Plans {
 		out["price."+plan] = fmt.Sprintf("%d/month %d/year for %d, +%d/month %d/year each further", p.MonthMinor,
 			p.YearMinor, p.IncludedPeople, p.ExtraPersonMonthMinor, p.ExtraPersonYearMinor)
+	}
+	for pool, packs := range o.Billing.AIPacks {
+		for _, p := range packs {
+			out["ai_pack."+pool+"."+p.ID] = fmt.Sprintf("%d tokens for %d, cost guard %d", p.Tokens, p.AmountMinor, p.CostUSDMicros)
+		}
 	}
 	for _, r := range o.Records {
 		for plan, v := range r.Values {
