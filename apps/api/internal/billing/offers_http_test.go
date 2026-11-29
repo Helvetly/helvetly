@@ -59,11 +59,11 @@ func TestPublicCurrentOffer(t *testing.T) {
 	rows, _ := d["comparison"].([]any)
 	details, _ := d["usage_details"].([]any)
 	limits, _ := d["limits"].(map[string]any)
-	if len(rows) != 16 || len(details) != 12 {
+	if len(rows) != 17 || len(details) != 12 {
 		t.Fatalf("%d rows, %d allowances", len(rows), len(details))
 	}
 	raw, _ := json.Marshal(d)
-	for _, hidden := range []string{"identity_security", "workspace_roles", "api_access", "ai_cost_usd_micros", "max_upload_bytes", "period_closing_audit", "rationale"} {
+	for _, hidden := range []string{"identity_security", "workspace_roles", "ai_cost_usd_micros", "max_upload_bytes", "period_closing_audit", "rationale"} {
 		if strings.Contains(string(raw), hidden) {
 			t.Errorf("the public offer shows %s", hidden)
 		}
@@ -78,7 +78,7 @@ func TestPublicCurrentOffer(t *testing.T) {
 		want      bool
 	}{
 		{"invoicing", Basic, true}, {"swiss_qr", Basic, true}, {"revolut", Basic, true}, {"expenses", Free, true}, {"expenses", Basic, true},
-		{"ai_import", Basic, false}, {"ai_import", Pro, true}, {"scheduling", Free, true}, {"remove_branding", Basic, false},
+		{"ai_import", Basic, false}, {"ai_import", Pro, true}, {"api_access", Free, false}, {"api_access", Basic, true}, {"scheduling", Free, true}, {"remove_branding", Basic, false},
 		{"remove_branding", Pro, true}, {"heidi", Free, false},
 		{"expenses", Pro, true}, {"heidi", Basic, false}, {"heidi", Pro, true}, {"client_portal", Pro, false},
 		{"client_portal", Business, true}, {"einvoice_xml", Pro, false}, {"ledger_exports", Pro, true}, {"automations", Basic, false},

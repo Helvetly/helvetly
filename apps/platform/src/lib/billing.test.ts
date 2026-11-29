@@ -349,17 +349,17 @@ test('billing requests carry the browser time zone', () => {
 
 describe('lockedFeature', () => {
   it('names the cheapest plan with the feature when the workspace lacks it', () => {
-    expect(lockedFeature(billingFixture({ plan: 'basic' }), 'api_access')?.plan?.id).toBe('pro')
+    expect(lockedFeature(billingFixture({ plan: 'free' }), 'api_access')?.plan?.id).toBe('basic')
   })
   it('is null when the plan includes it, without billing, or before billing answers', () => {
-    expect(lockedFeature(billingFixture({ plan: 'pro' }), 'api_access')).toBeNull()
+    expect(lockedFeature(billingFixture({ plan: 'basic' }), 'api_access')).toBeNull()
     expect(
       lockedFeature(billingFixture({ enabled: false, features: ['api_access'] }), 'api_access'),
     ).toBeNull()
     expect(lockedFeature(undefined, 'api_access')).toBeNull()
   })
   it('stays locked without an upgrade path when no plan has it', () => {
-    const billing = billingFixture({ plan: 'basic' })
+    const billing = billingFixture({ plan: 'free' })
     const plans = billing.plans.map((each) => ({ ...each, features: [] }))
     expect(lockedFeature({ ...billing, plans }, 'api_access')).toEqual({ plan: null })
   })

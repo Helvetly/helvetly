@@ -292,7 +292,7 @@ const ROWS: RowDef[] = [
     group: 'automate_ai',
     label: 'planRowAPI',
     hint: 'planHintAPI',
-    internal: { feature: 'api_access', from: 'pro' },
+    features: ['api_access'],
   },
 
   // Team & compliance

@@ -27,6 +27,7 @@ ne fanno parte. Le tue condizioni generali non si applicano.
   modelli, firme, correzioni di fatture, rendiconti IVA, registro contabile, esportazioni dei dati e
   automazioni richiedono Pro o Business; portale clienti ed esportazioni XML delle fatture
   elettroniche richiedono Business.
+- Basic, Pro e Business consentono di creare token API personali per l’API REST e MCP. Nel piano Free i token attivi già creati continuano a funzionare con le autorizzazioni attuali.
 - **Free** non costa nulla, non richiede una carta e non ha scadenza. È per una persona e ha le
   disponibilità più ridotte. Uno spazio di lavoro senza piano a pagamento è su Free.
 - Con Free e Basic, le email inviate ai tuoi clienti e i PDF che crei riportano una breve riga

@@ -48,6 +48,7 @@ const CHEAPEST: Partial<Record<string, PlanId>> = {
   data_export: 'pro',
   remove_branding: 'pro',
   calendar_sync: 'basic',
+  api_access: 'basic',
   client_portal: 'business',
   custom_portal_domain: 'business',
   einvoice_xml: 'business',
@@ -246,7 +247,7 @@ export const Comparison: Story = {
     ])
     await expect(row('Developer API & MCP')).toEqual([
       'Not included',
-      'Not included',
+      'Included',
       'Included',
       'Included',
     ])

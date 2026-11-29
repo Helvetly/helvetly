@@ -47,7 +47,9 @@ Each item below is implemented and covered by tests in this repository:
   records, reads attachments and documents on request, and proposes actions for confirmation. Each member can
   manage their learned topics in Account settings. Off without an API key.
 - **Public API and MCP**: personal API tokens for a documented subset of the API (OpenAPI 3.1 at
-  `/api/v1/openapi.json`) and a Model Context Protocol endpoint over the same operations.
+  `/api/v1/openapi.json`) and a Model Context Protocol endpoint over the same operations. With billing enabled,
+  Basic, Pro and Business can create tokens. Valid tokens continue working if a workspace moves to Free,
+  subject to the current workspace permissions and plan limits.
 
 Helvetly holds no certification. The legal texts in `apps/web/content/legal` are drafts under review.
 

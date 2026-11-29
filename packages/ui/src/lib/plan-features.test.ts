@@ -63,7 +63,7 @@ const offer: PlanCatalogue = {
           ? 'business'
           : PRO.has(key)
             ? 'pro'
-            : key === 'calendar_sync'
+            : key === 'calendar_sync' || key === 'api_access'
               ? 'basic'
               : 'free',
       ),
@@ -168,9 +168,23 @@ describe('planComparison', () => {
     expect(row('clients')?.cells.pro).toEqual({ kind: 'amount', amount: '300' })
     expect(row('signatures')?.cells.basic).toEqual({ kind: 'no' })
     expect(row('portal')?.cells.business).toEqual({ kind: 'yes' })
-    expect(row('api')?.cells.basic).toEqual({ kind: 'no' })
+    expect(row('api')?.cells).toEqual({
+      free: { kind: 'no' },
+      basic: { kind: 'yes' },
+      pro: { kind: 'yes' },
+      business: { kind: 'yes' },
+    })
     expect(row('languages')?.cells.free).toEqual({ kind: 'yes' })
     expect(JSON.stringify(table)).not.toContain('∞')
+  })
+
+  it('reads API eligibility from the offer', () => {
+    const restricted = { ...offer, features: { ...offer.features, api_access: from('pro') } }
+    const groups = planComparison(restricted, 'en', (id) => includedPeople[id])
+    const api = groups.flatMap((group) => group.rows).find((row) => row.key === 'api')
+
+    expect(api?.cells.basic).toEqual({ kind: 'no' })
+    expect(api?.cells.pro).toEqual({ kind: 'yes' })
   })
 
   it('explains a row in its (?) where it has one', () => {

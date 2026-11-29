@@ -25,6 +25,7 @@ confirms that they may bind it. The [data processing agreement](dpa.md) and the
   [pricing page](/pricing) before you buy and in Settings → Billing. Heidi, AI import,
   templates, signatures, invoice corrections, VAT returns, the ledger, data exports and
   automations need Pro or Business; the client portal and e-invoice XML exports need Business.
+- Basic, Pro and Business let you create personal API tokens for the REST API and MCP. On Free, existing active tokens keep working with their current permissions.
 - **Free** costs nothing, needs no card and has no end date. It is for one person and has the
   smallest allowances. A workspace without a paid plan is on Free.
 - On Free and Basic, emails sent to your clients and the PDFs you create carry a short "Sent with
