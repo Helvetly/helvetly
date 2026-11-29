@@ -62,7 +62,7 @@ test('a deleted workspace is restored by its owner with its data and members', a
     await expect(section.getByText(/can be restored until/)).toBeVisible()
     await section.getByRole('button', { name: 'Restore' }).click()
 
-    await expect(page).toHaveURL(/\/$/)
+    await expect(page).toHaveURL('/')
     await openPage(page, '/clients', 'Clients')
     await expect(page.getByText(text(client.name), { exact: true }).first()).toBeVisible()
     const again = await browser.newContext({ baseURL })

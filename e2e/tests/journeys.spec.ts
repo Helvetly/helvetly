@@ -536,7 +536,7 @@ test('the sidebar switcher shows only the chosen workspace, without a reload', a
   const switcher = page.getByRole('button', { name: new RegExp(text(first.name)) }).first()
   await switcher.click()
   await page.getByRole('menuitem', { name: new RegExp(otherName) }).click()
-  await expect(page).toHaveURL(/\/$/)
+  await expect(page).toHaveURL('/')
   await expect(page.getByRole('button', { name: new RegExp(otherName) }).first()).toBeVisible()
   await page.getByRole('link', { name: 'Clients', exact: true }).first().click()
   await expect(page).toHaveURL(/\/clients/)
