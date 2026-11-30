@@ -49,15 +49,8 @@ func answerLabel(files []upload) string {
 func (s *Service) modelAnswer(r *http.Request, sess store.Session, id, message, path, ui string, files []upload, known bool, progress func(label string)) (turn, error) {
 	ctx := r.Context()
 	request := ProviderRequest{Instructions: instructions, Message: message}
-	here := screen(path)
+	here := screenContext(path, r.PostFormValue("search"))
 	if here != "" {
-		search := r.PostFormValue("search")
-		if kind, id := openRecord(path, search); kind != "" {
-			here += " The user has the " + kind + " " + id + " open on it: \"this\", \"it\" and \"this " + kind + "\" mean that record."
-		}
-		if filters := screenFilters(search); filters != "" {
-			here += " The list on it is filtered by " + filters + "; \"these\" means the records that filter shows."
-		}
 		request.Instructions += "\n\n# Current screen\n\n" + here
 	}
 	history, err := s.db.HeidiMessages(ctx, sess.Workspace.ID, sess.User.ID, id)

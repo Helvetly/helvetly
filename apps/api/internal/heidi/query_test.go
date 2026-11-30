@@ -58,3 +58,11 @@ func TestFlattenKeepsOnlyBusinessFields(t *testing.T) {
 		t.Fatal(row)
 	}
 }
+
+func TestNoMatchShowsTheValuesPresent(t *testing.T) {
+	rows := []map[string]string{{"name": "Wisła Craft", "country": "PL"}, {"name": "Alpenrose", "country": "CH"}}
+	raw, err := runQuery(recordQuery{Source: "clients", Where: []queryCondition{{"country", "eq", "Poland"}}}, rows)
+	if err != nil || !strings.Contains(string(raw), `"values_present":{"country":["CH","PL"]}`) {
+		t.Fatal(string(raw), err)
+	}
+}

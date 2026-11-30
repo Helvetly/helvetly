@@ -51,6 +51,8 @@ var queryOperation = openapi.Operation{
 	Summary: "Search, filter, count, sort and total any records across the whole workspace",
 	Description: "Reads every record of the source, not one page. Use it for questions with conditions or calculations: numbers or names starting with or containing something, ranges of numbers, amounts or dates, top or bottom N, counts, sums and averages per client, currency, status or month, records without something. " +
 		"Call it once per source; for invoices and quotes together call it for each. Field * with contains matches a word in any field (a supplier, description, file or client name). " +
+		"Never add amounts of different currencies: total or average per currency (group_by currency). Countries are ISO codes (PL, CH, DE). " +
+		"When nothing matched, values_present shows what the filtered fields hold; query again with those values. " +
 		"Invoices and quotes mean issued ones (status ne draft) unless the user asks about drafts or all of them; unpaid or due means status in open,overdue; first, last, newest and oldest go by issue_date (expenses by document_date). " +
 		"To combine sources (invoices of clients in a country), query the clients first, then the invoices with client.name in those names. Fields per source:" + queryFieldGuide(),
 }
@@ -74,7 +76,20 @@ var sourceFields = func() map[string][]string {
 				key = prefix + "." + name
 			}
 			child, _ := props[name].(map[string]any)
-			switch child["type"] {
+			// A nullable or composed object (anyOf, oneOf, allOf, type ["object","null"]) is still an object.
+			for _, key := range []string{"anyOf", "oneOf", "allOf"} {
+				options, _ := child[key].([]any)
+				for _, o := range options {
+					if m, _ := o.(map[string]any); m["properties"] != nil {
+						child = m
+					}
+				}
+			}
+			kind := child["type"]
+			if child["properties"] != nil {
+				kind = "object"
+			}
+			switch kind {
 			case "object":
 				if depth < 2 {
 					walk(key, child, depth+1, into)
@@ -146,18 +161,39 @@ func (s *Service) queryRecords(r *http.Request, sess store.Session, body json.Ra
 	if !canOperate(sess, workspaceOps[list]) {
 		return nil, auth.Error(403, "forbidden", "This needs permission to read "+q.Source+".", nil)
 	}
-	rows, err := s.readAll(r, sess, list)
+	rows, err := s.readAll(r, sess, list, nil)
 	if err != nil {
 		return nil, err
 	}
 	return runQuery(q, rows)
 }
 
+// listAll answers a list read with every record its filters match, not its first page.
+func (s *Service) listAll(r *http.Request, sess store.Session, c workspaceCommand) (json.RawMessage, error) {
+	rows, err := s.readAll(r, sess, c.Operation, c.Params)
+	if err != nil {
+		return nil, err
+	}
+	for source, id := range querySources {
+		if id == c.Operation {
+			return runQuery(recordQuery{Source: source, Limit: queryMaxRows}, rows)
+		}
+	}
+	return nil, fmt.Errorf("list %s has no source", c.Operation)
+}
+
 // readAll pages through a list operation; each row is flattened to the business fields Heidi may see.
-func (s *Service) readAll(r *http.Request, sess store.Session, list string) ([]map[string]string, error) {
+func (s *Service) readAll(r *http.Request, sess store.Session, list string, filters map[string]string) ([]map[string]string, error) {
 	var rows []map[string]string
 	for page := 1; page <= queryMaxPages; page++ {
-		raw, err := s.execute(r, sess, workspaceCommand{Operation: list, all: true, Params: map[string]string{"page": strconv.Itoa(page), "page_size": strconv.Itoa(queryPageSize)}})
+		params := map[string]string{}
+		for k, v := range filters {
+			if k != "page" && k != "page_size" && k != "limit" {
+				params[k] = v
+			}
+		}
+		params["page"], params["page_size"] = strconv.Itoa(page), strconv.Itoa(queryPageSize)
+		raw, err := s.execute(r, sess, workspaceCommand{Operation: list, all: true, Params: params})
 		if err != nil {
 			return nil, err
 		}
@@ -343,6 +379,23 @@ func runQuery(q recordQuery, rows []map[string]string) (json.RawMessage, error) 
 		})
 	}
 	result := map[string]any{"source": q.Source, "scanned": len(rows), "matched": len(matched), "fields": known}
+	if len(matched) == 0 && len(q.Where) > 0 {
+		// Nothing matched: show what the filtered fields hold (PL, not Poland; the exact product name), to try again.
+		values := map[string][]string{}
+		for _, c := range q.Where {
+			if c.Field == "*" || values[c.Field] != nil {
+				continue
+			}
+			seen := map[string]bool{}
+			for _, row := range rows {
+				if v := row[c.Field]; v != "" && len(v) <= 80 && !seen[v] && len(seen) < 40 {
+					seen[v] = true
+				}
+			}
+			values[c.Field] = slices.Sorted(maps.Keys(seen))
+		}
+		result["values_present"] = values
+	}
 	if q.Aggregate != "" || q.GroupBy != "" {
 		agg := q.Aggregate
 		if agg == "" {

@@ -56,7 +56,7 @@ func readInput(w http.ResponseWriter, r *http.Request) (input, error) {
 	f := r.MultipartForm
 	bad := func(message string) (input, error) { return input{}, invalid(message) }
 	for k, v := range f.Value {
-		if !slices.Contains([]string{"message", "conversation_id", "page", "path", "import_id", "lang", "controls"}, k) || len(v) != 1 {
+		if !slices.Contains([]string{"message", "conversation_id", "page", "path", "import_id", "lang", "controls", "search"}, k) || len(v) != 1 {
 			return bad("The message contains repeated or unknown fields.")
 		}
 	}
@@ -70,6 +70,9 @@ func readInput(w http.ResponseWriter, r *http.Request) (input, error) {
 			return list[0]
 		}
 		return ""
+	}
+	if len(value("search")) > 2048 {
+		return bad("The screen address is too long.")
 	}
 	if _, ok := offeredControls(value("controls")); !ok {
 		return bad("Invalid screen controls.")

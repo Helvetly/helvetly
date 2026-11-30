@@ -1,11 +1,13 @@
 package heidi
 
 import (
+	"bytes"
 	"context"
 	"crypto/sha256"
 	"encoding/json"
 	"fmt"
 	"log/slog"
+	"mime/multipart"
 	"net/http"
 	"net/http/httptest"
 	"slices"
@@ -686,5 +688,41 @@ func TestOpenRecordAndFiltersFromTheScreen(t *testing.T) {
 	}
 	if got := screenFilters("?status=open&q=Lumen&evil=x"); got != "q=Lumen, status=open" {
 		t.Error(got)
+	}
+}
+
+func TestTheOpenRecordReachesThePlannerFromTheChatForm(t *testing.T) {
+	s, mux, p, _ := modelFixture(t)
+	s.SetAPI(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/api/v1/invoices/inv_open" {
+			auth.WriteJSON(w, 200, map[string]any{"data": map[string]string{"id": "inv_open", "number": "2026-006", "status": "open"}})
+			return
+		}
+		auth.WriteJSON(w, 200, map[string]any{"data": []any{}})
+	}))
+	p.scope = func(r ProviderRequest) (ProviderReply, error) {
+		if !strings.Contains(r.Message, "invoice inv_open open") {
+			t.Error("the classifier does not know the open invoice")
+		}
+		return structured(map[string]any{"in_scope": true, "operation": "get_invoice"})
+	}
+	p.answer = func(_ context.Context, r ProviderRequest) (ProviderReply, error) {
+		if r.Schema.Name == "heidi_arguments" {
+			if !strings.Contains(r.Message, "2026-006") {
+				t.Error("the open invoice was not read before the first planner call")
+			}
+			return structured(map[string]string{"question": "It is 2026-006, open."})
+		}
+		return structured(map[string]string{"operation": "none", "answer": "?"})
+	}
+	var b bytes.Buffer
+	form := multipart.NewWriter(&b)
+	for k, v := range map[string]string{"conversation_id": "open-record", "message": "is this paid?", "path": "/invoices", "search": "?id=inv_open"} {
+		_ = form.WriteField(k, v)
+	}
+	_ = form.Close()
+	w := call(mux, "POST", "/api/v1/heidi/chat", b.String(), form.FormDataContentType())
+	if w.Code != 200 || !strings.Contains(w.Body.String(), "It is 2026-006, open.") {
+		t.Fatalf("%d %s", w.Code, w.Body)
 	}
 }

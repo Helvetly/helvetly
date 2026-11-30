@@ -60,6 +60,8 @@ var workspaceOps = func() map[string]openapi.Operation {
 		{"list_notifications", "/api/v1/notifications", "Read my business notifications", []string{"limit", "before", "unread", "category"}},
 		{"list_signature_requests", "/api/v1/signatures", "List signature request statuses", []string{"status", "document_id"}},
 		{"latest_issued_invoice", "/api/v1/invoices", "Read the latest issued sales invoice by issue date", nil},
+		// Its CSV and XML formats keep it out of the JSON catalogue above; Heidi reads only its JSON.
+		{"get_vat_return", "/api/v1/vat-return", "Read the Swiss VAT return of a period: what is owed or reclaimed, per form line (Ziffer); period is a year (2026), half (2026-H1), quarter (2026-Q4) or month (2026-11)", []string{"period"}},
 	} {
 		op := openapi.Operation{ID: read.id, Path: read.path, Summary: read.summary, Method: http.MethodGet, JSONOnly: true}
 		if strings.Contains(op.Path, "{id}") {
@@ -103,6 +105,15 @@ func canOperate(sess store.Session, op openapi.Operation) bool {
 	}
 	return true
 }
+
+// pagedLists are the list reads Heidi always reads whole, every page, with the model's filters.
+var pagedLists = func() map[string]bool {
+	m := map[string]bool{}
+	for _, id := range querySources {
+		m[id] = true
+	}
+	return m
+}()
 
 func operationNames(sess store.Session) []string {
 	var ids []string

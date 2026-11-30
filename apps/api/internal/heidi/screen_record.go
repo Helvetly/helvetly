@@ -32,6 +32,21 @@ func openRecord(path, search string) (kind, id string) {
 	return kind, id
 }
 
+// screenContext describes the screen the question comes from: the page, the record open on it and the list's filters.
+func screenContext(path, search string) string {
+	here := screen(path)
+	if here == "" {
+		return ""
+	}
+	if kind, id := openRecord(path, search); kind != "" {
+		here += " The user has the " + kind + " " + id + " open on it: \"this\", \"it\" and \"this " + kind + "\" mean that record."
+	}
+	if filters := screenFilters(search); filters != "" {
+		here += " The list on it is filtered by " + filters + "; \"these\" means the records that filter shows."
+	}
+	return here
+}
+
 // recordReads is the read that loads an open record of each kind.
 var recordReads = map[string]string{
 	"invoice": "get_invoice", "quote": "get_quote", "client": "get_client", "engagement": "get_engagement",
