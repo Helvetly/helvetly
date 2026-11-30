@@ -272,3 +272,24 @@ export const LinkGone: Story = {
     ).toBeVisible()
   },
 }
+
+/** The public page in dark: the portal's canvas and the supplier's brand above the flow. */
+export const LinkDark: Story = {
+  ...Link,
+  parameters: { ...meta.parameters, dark: true },
+}
+
+/** The public page on a phone: brand, title and slots fit without pushing the page sideways. */
+export const LinkPhone: Story = {
+  render: () => <LinkBooking token="tok_1" />,
+  parameters: meta.parameters,
+  globals: { viewport: { value: 'phone' } },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement)
+    await expect(await canvas.findByText('Muster GmbH')).toBeVisible()
+    await canvas.findAllByRole('button', { name: /^Book / })
+    await waitFor(() =>
+      expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(window.innerWidth),
+    )
+  },
+}

@@ -20,12 +20,14 @@ const withInvoices = (handler: Parameters<typeof http.get>[1]) => ({
 })
 const year = new Date().getFullYear()
 
-/** Summary from the list, counts per filter, and filtering to overdue and paid. */
+/** Key figures in the header, counts per filter, and filtering to overdue and paid. */
 export const Filled: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement)
-    const open = await canvas.findByText('Open', { selector: 'dt' })
-    await expect(open.nextElementSibling).toHaveTextContent('CHF 4’800.00')
+    const due = await canvas.findByText('Amount due', { selector: 'dt' })
+    const summary = canvasElement.querySelector('dl[aria-label="Summary"]')
+    await expect(summary?.querySelectorAll('[data-figure]')).toHaveLength(3)
+    await expect(due.nextElementSibling).toHaveTextContent('CHF 4’800.00')
     await expect(
       canvas.getByText('Overdue', { selector: 'dt' }).nextElementSibling,
     ).toHaveTextContent('CHF 860.00')
@@ -55,6 +57,44 @@ export const Filled: Story = {
 
 export const FilledDark: Story = { ...Filled, parameters: { ...meta.parameters, dark: true } }
 
+const phone = {
+  viewport: { options: { phone: { name: 'Phone', styles: { width: '390px', height: '844px' } } } },
+}
+/** A phone: figures wrap under the title, rows keep their amount and PDF in reach, nothing wider than the screen. */
+export const FilledPhone: Story = {
+  parameters: { ...meta.parameters, ...phone },
+  globals: { viewport: { value: 'phone' } },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement)
+    await expect(await canvas.findByText('Amount due', { selector: 'dt' })).toBeVisible()
+    await expect(
+      canvas.getByRole('link', { name: `Download PDF of invoice ${year}-014` }),
+    ).toBeVisible()
+    await waitFor(() =>
+      expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(window.innerWidth),
+    )
+  },
+}
+
+/** A kind other than a plain invoice is named after the number. */
+export const InvoiceKinds: Story = {
+  parameters: withInvoices(() =>
+    HttpResponse.json({
+      data: [
+        portalInvoices[0],
+        { ...portalInvoices[3]!, id: 'inv_cn', kind: 'credit_note', number: `${year}-CN-001` },
+      ],
+    }),
+  ),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement)
+    const note = (await canvas.findByText(`${year}-CN-001`)).closest('li')!
+    await expect(note).toHaveTextContent('· Credit note')
+    const plain = canvas.getByText(`${year}-014`).closest('li')!
+    await expect(plain.textContent).not.toContain(' · ')
+  },
+}
+
 export const FilteredEmpty: Story = {
   parameters: withInvoices(() =>
     HttpResponse.json({ data: portalInvoices.filter((i) => !i.is_overdue) }),
@@ -62,6 +102,8 @@ export const FilteredEmpty: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement)
     await userEvent.click(await canvas.findByRole('tab', { name: 'Overdue 0' }))
+    // Nothing overdue: no Overdue figure in the header.
+    await expect(canvas.queryByText('Overdue', { selector: 'dt' })).toBeNull()
     await expect(canvas.getByText('No overdue invoices')).toBeVisible()
   },
 }

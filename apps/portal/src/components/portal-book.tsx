@@ -50,7 +50,16 @@ import {
 } from '@/lib/scheduling'
 import { scoped } from '@/lib/scope'
 
-import { cardClass, EmptyState, PageHeader, RetryAlert } from './portal-bits'
+import {
+  cardClass,
+  containerClass,
+  EmptyState,
+  labelClass,
+  PageHeader,
+  PortalCanvas,
+  RetryAlert,
+  WorkspaceMark,
+} from './portal-bits'
 import { PreviewLock } from './portal-shell'
 
 /** Where the flow books: the signed-in client's portal, or a public booking link (name and email asked). */
@@ -67,10 +76,10 @@ function TypeCard({ type, onPick }: { type: BookableType; onPick: () => void }) 
         onClick={onPick}
         className={cn(
           cardClass,
-          'grid w-full gap-1.5 p-4 text-left transition-colors outline-none hover:bg-muted/50 focus-visible:ring-3 focus-visible:ring-ring/50 sm:p-5',
+          'grid h-full w-full content-start gap-2 p-5 text-left transition-colors outline-none hover:bg-muted/50 focus-visible:ring-3 focus-visible:ring-ring/50 sm:p-6',
         )}
       >
-        <span className="text-body font-medium">{type.name}</span>
+        <span className="text-title-sm font-medium">{type.name}</span>
         {type.description && (
           <span className="text-body-sm text-pretty text-muted-foreground">{type.description}</span>
         )}
@@ -159,14 +168,14 @@ function WeekSlots({
       ) : query.error ? (
         <InlineError>{errorMessage(query.error)}</InlineError>
       ) : days.length === 0 ? (
-        <p className={cn(cardClass, 'p-4 text-body-sm text-muted-foreground sm:p-6')}>
+        <p className={cn(cardClass, 'p-5 text-body-sm text-muted-foreground sm:p-6')}>
           {translate('bookNoSlots')}
         </p>
       ) : (
         <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {days.map(({ day, slots }) => (
-            <li key={day} className={cn(cardClass, 'grid gap-2 p-4')}>
-              <h3 className="text-body-sm font-medium">{formatDay(slots[0]!.starts_at, zone)}</h3>
+            <li key={day} className={cn(cardClass, 'grid content-start gap-3 p-5')}>
+              <h3 className={labelClass}>{formatDay(slots[0]!.starts_at, zone)}</h3>
               <div className="flex flex-wrap gap-2">
                 {slots.map((slot) => (
                   <Button
@@ -245,7 +254,7 @@ function Confirm({
   })
   return (
     <form
-      className={cn(cardClass, 'grid max-w-xl gap-4 p-4 sm:p-6')}
+      className={cn(cardClass, 'grid max-w-xl gap-4 p-5 sm:p-6')}
       aria-labelledby="book-confirm"
       onSubmit={(event) => {
         event.preventDefault()
@@ -349,7 +358,7 @@ function Done({
     supplier,
   }
   return (
-    <output className={cn(cardClass, 'grid max-w-xl gap-3 p-4 sm:p-6')}>
+    <output className={cn(cardClass, 'grid max-w-xl gap-3 p-5 sm:p-6')}>
       <h2 className="text-title-sm font-medium">
         {waiting ? translate('bookWaiting') : translate('bookDone')}
       </h2>
@@ -401,12 +410,7 @@ export function BookingFlow({
     setBooked(null)
   }
 
-  if (types.length === 0)
-    return (
-      <div className={cardClass}>
-        <EmptyState icon={CalendarDays} title={translate('bookNoTypes')} />
-      </div>
-    )
+  if (types.length === 0) return <EmptyState icon={CalendarDays} title={translate('bookNoTypes')} />
   if (booked)
     return (
       <Done booked={booked} supplier={supplier} zone={zone} target={target} onAgain={restart} />
@@ -457,7 +461,7 @@ export function BookingFlow({
             {translate('bookBack')}
           </Button>
         )}
-        <span className="text-body font-medium">{type.name}</span>
+        <span className="text-title-sm font-medium">{type.name}</span>
         {manual && (
           <span className="text-body-sm text-muted-foreground">
             {translate('bookManualHint', { supplier })}
@@ -508,17 +512,15 @@ export function PortalBook() {
     if (query.isPending) return <Loader label={translate('bookLoading')} className="min-h-72" />
     if (query.error)
       return (
-        <div className={cn(cardClass, 'p-4 sm:p-6')}>
+        <div className={cn(cardClass, 'p-5 sm:p-6')}>
           <RetryAlert what={translate('bookWhat')} onRetry={() => void query.refetch()} />
         </div>
       )
     if (!query.data || query.data.mode !== 'clients')
       return (
-        <div className={cardClass}>
-          <EmptyState icon={CalendarDays} title={translate('bookOff')}>
-            {translate('bookOffText', { supplier })}
-          </EmptyState>
-        </div>
+        <EmptyState icon={CalendarDays} title={translate('bookOff')}>
+          {translate('bookOffText', { supplier })}
+        </EmptyState>
       )
     return (
       <BookingFlow
@@ -551,16 +553,14 @@ export function LinkBooking({ token }: { token: string }) {
   const body = () => {
     if (gone)
       return (
-        <div className={cardClass}>
-          <EmptyState icon={CalendarDays} title={translate('bookLinkGone')}>
-            {translate('bookLinkGoneText')}
-          </EmptyState>
-        </div>
+        <EmptyState icon={CalendarDays} title={translate('bookLinkGone')}>
+          {translate('bookLinkGoneText')}
+        </EmptyState>
       )
     if (query.isPending) return <Loader label={translate('bookLoading')} className="min-h-72" />
     if (query.error)
       return (
-        <div className={cn(cardClass, 'p-4 sm:p-6')}>
+        <div className={cn(cardClass, 'p-5 sm:p-6')}>
           <RetryAlert what={translate('bookWhat')} onRetry={() => void query.refetch()} />
         </div>
       )
@@ -574,17 +574,28 @@ export function LinkBooking({ token }: { token: string }) {
     )
   }
   return (
-    <div className="mx-auto grid max-w-4xl gap-6 px-4 py-8 sm:gap-8 sm:px-6 sm:py-12">
-      <PageHeader
-        title={
-          query.data
-            ? translate('bookWith', { supplier: query.data.workspace })
-            : translate('bookTitle')
-        }
-      >
-        {query.data?.policy_text}
-      </PageHeader>
-      {body()}
-    </div>
+    <PortalCanvas>
+      {/* Its height is kept while loading, so the page does not jump when the brand arrives. */}
+      <header className={cn(containerClass, 'flex h-16 items-center gap-3')}>
+        {query.data && (
+          <>
+            <WorkspaceMark name={query.data.workspace} />
+            <span className="truncate text-body font-medium">{query.data.workspace}</span>
+          </>
+        )}
+      </header>
+      <div className={cn(containerClass, 'grid gap-6 py-8 sm:gap-8 sm:py-12')}>
+        <PageHeader
+          title={
+            query.data
+              ? translate('bookWith', { supplier: query.data.workspace })
+              : translate('bookTitle')
+          }
+        >
+          {query.data?.policy_text}
+        </PageHeader>
+        {body()}
+      </div>
+    </PortalCanvas>
   )
 }

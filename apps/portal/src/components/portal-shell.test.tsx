@@ -53,12 +53,14 @@ test('without a session it goes to the portal sign-in', async () => {
   await waitFor(() => expect(replace).toHaveBeenCalledWith('/login'))
 })
 
-test('names the supplier once in the header, and the account button shows no email', async () => {
+test('names the supplier once in the header, and the account button the login with its address', async () => {
   show()
   const header = (await screen.findByRole('navigation', { name: 'Portal' })).closest('header')
   expect(header?.textContent?.split(portalSession.workspace.name)).toHaveLength(2)
   const account = screen.getByRole('button', { name: /^Account menu/ })
-  expect(account.textContent).not.toContain(portalSession.email)
+  // The name and, as its muted second line, the address it signed in with (shown from lg up).
+  expect(account.textContent).toContain(portalSession.client.name)
+  expect(account.textContent).toContain(portalSession.email)
 })
 
 const openAccountMenu = async () => {

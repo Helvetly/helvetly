@@ -58,7 +58,7 @@ const longWorkspace = 'John Doe Consulting und Treuhand GmbH with a long registe
 const shortWorkspace = 'John Doe Consult…'
 const longEmail = 'anna.mueller-bernasconi.accounting@muster-beratung-treuhand.ch'
 
-/** Desktop: the client's name by its avatar on one pill that opens the account menu; the email is in the menu. */
+/** Desktop: the client's name and, muted under it, the address by its avatar on one pill that opens the account menu. */
 export const Desktop: Story = {
   render: page(<PortalOverview />),
   parameters: {
@@ -88,13 +88,13 @@ export const Desktop: Story = {
       'page',
     )
     const account = canvas.getByRole('button', { name: /^Account menu/ })
-    // A long name is cut short on the button, whole in its title; no email on the button.
+    // A long name is cut short on the button, whole in its title; the address is its muted second line.
     const name = within(account).getByText(longClient)
     await expect(name).toBeVisible()
     await expect(name).toHaveAttribute('title', longClient)
     await expect(name.scrollWidth).toBeGreaterThan(name.clientWidth)
-    await expect(account).not.toHaveTextContent(longEmail)
-    await expect(account.getBoundingClientRect().width).toBeLessThanOrEqual(240)
+    await expect(within(account).getByText(longEmail)).toBeVisible()
+    await expect(account.getBoundingClientRect().width).toBeLessThanOrEqual(256)
     await expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(window.innerWidth)
     const atRest = getComputedStyle(account).boxShadow
 
@@ -226,7 +226,7 @@ export const OverviewPhone: Story = {
     await fitsThePhone(canvasElement, longDocument)
     const account = within(canvasElement).getByRole('button', { name: /^Account menu/ })
     await expect(within(account).getByText(longClient)).not.toBeVisible()
-    await expect(account.getBoundingClientRect().width).toBe(40)
+    await expect(account.getBoundingClientRect().width).toBe(44)
   },
 }
 export const OverviewPhoneDark = dark(OverviewPhone)
@@ -251,11 +251,11 @@ export const LongNamesPhone: Story = {
     },
   },
   play: async ({ canvasElement }) => {
-    await fitsThePhone(canvasElement, 'Needs your attention')
+    await fitsThePhone(canvasElement, 'Amount due')
     const name = within(canvasElement).getByLabelText(longWorkspace)
     await expect(name).toHaveTextContent(shortWorkspace)
     const account = within(canvasElement).getByRole('button', { name: /^Account menu/ })
-    await expect(account.getBoundingClientRect().width).toBe(40)
+    await expect(account.getBoundingClientRect().width).toBe(44)
     await expect(name.getBoundingClientRect().right).toBeLessThan(
       account.getBoundingClientRect().left,
     )
@@ -327,8 +327,9 @@ export const LongWorkspaceNameDark: Story = {
 }
 
 /**
- * A wide screen: the header spans the whole width, the supplier at the far left and the tabs beside the
- * account menu at the far right. A click on a tab leaves no focus box; the keyboard still gets the ring.
+ * A wide screen: the header has the pages' width, centred: the supplier at its left, the pills in its middle and the
+ * account menu at its right, lined up with the page below. A click on a tab leaves no focus box; the keyboard still
+ * gets the ring.
  */
 export const WideScreen: Story = {
   render: page(<PortalOverview />),
@@ -340,15 +341,20 @@ export const WideScreen: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement)
     const overview = await canvas.findByRole('link', { name: 'Overview' })
-    // The test browser is 1200 px wide: still wider than the page's centred column.
-    const row = canvasElement.querySelector('header > div')
-    const header = row?.getBoundingClientRect() ?? new DOMRect()
-    const brand = row?.firstElementChild?.getBoundingClientRect()
-    const avatar = canvas.getByRole('button', { name: /^Account menu/ }).getBoundingClientRect()
+    const row = canvasElement.querySelector('header > div')!.getBoundingClientRect()
+    const main = canvasElement.querySelector('main')!.getBoundingClientRect()
     const nav = canvas.getByRole('navigation', { name: 'Portal' }).getBoundingClientRect()
-    await expect((brand?.left ?? 0) - header.left).toBeLessThanOrEqual(32)
-    await expect(header.right - avatar.right).toBeLessThanOrEqual(32)
-    await expect(avatar.left - nav.right).toBeLessThan(40)
+    // The header row and every page share one centred frame.
+    await expect(row.left).toBe(main.left)
+    await expect(row.width).toBe(main.width)
+    await expect(Math.abs(row.left - (window.innerWidth - row.right))).toBeLessThanOrEqual(1)
+    // The pills sit in the middle of it.
+    await expect(
+      Math.abs((nav.left + nav.right) / 2 - (row.left + row.right) / 2),
+    ).toBeLessThanOrEqual(1)
+    // The active page is a filled pill with its label; the others are round icon buttons named by their label.
+    await expect(overview).toHaveTextContent('Overview')
+    await expect(getComputedStyle(overview).backgroundColor).not.toBe('rgba(0, 0, 0, 0)')
 
     await userEvent.click(overview)
     await expect(overview).not.toHaveFocus()
@@ -360,34 +366,37 @@ export const WideScreen: Story = {
     await expect(getComputedStyle(invoices).boxShadow).toMatch(/inset/)
   },
 }
-export const WideScreenDark = dark(WideScreen)
+export const WideScreenDark: Story = {
+  ...WideScreen,
+  parameters: { ...WideScreen.parameters, dark: true },
+}
 
 /**
- * The header is a bar of its own: the card surface and a hairline at the top of the page, and a soft shadow once
- * the page passes under it.
+ * The header stands on the page's own background with no line at the top, and gets a hairline once the page passes
+ * under it; it stays at the top.
  */
 export const ScrolledHeader: Story = {
   render: page(<PortalOverview />),
   parameters: Desktop.parameters,
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement)
-    await canvas.findByText('Needs your attention')
+    await canvas.findByRole('region', { name: 'Amount due' })
     // Every section loaded, so the page has its full height before it scrolls.
     await canvas.findByText('Engagement usage')
     await within(await canvas.findByRole('region', { name: 'Recently shared' })).findAllByRole(
       'listitem',
     )
-    const header = canvasElement.querySelector('header')
+    const header = canvasElement.querySelector('header')!
     await expect(header).not.toHaveAttribute('data-scrolled')
-    const style = getComputedStyle(header ?? document.body)
-    await expect(style.backgroundColor).not.toBe(getComputedStyle(document.body).backgroundColor)
-    await expect(style.borderBottomWidth).toBe('1px')
+    await expect(getComputedStyle(header).borderBottomColor).toBe('rgba(0, 0, 0, 0)')
     // Well short of the end of the page, so every renderer stops at the same place.
     window.scrollTo(0, 120)
     await waitFor(() => expect(header).toHaveAttribute('data-scrolled'))
-    await expect(getComputedStyle(header ?? document.body).boxShadow).not.toBe('none')
+    await waitFor(() =>
+      expect(getComputedStyle(header).borderBottomColor).not.toBe('rgba(0, 0, 0, 0)'),
+    )
     // The content goes under the header, which stays at the top.
-    await expect(header?.getBoundingClientRect().top).toBe(0)
+    await expect(header.getBoundingClientRect().top).toBe(0)
   },
 }
 export const ScrolledHeaderDark: Story = {

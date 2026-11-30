@@ -23,6 +23,7 @@ import {
   cardClass,
   EmptyState,
   InvoiceStatus,
+  type KeyFigure,
   invoiceStatusLabel,
   PageHeader,
   PdfLink,
@@ -41,56 +42,70 @@ const isFilter = (value: string): value is Filter => value in FILTERS
 
 /** One line per currency, never broken inside an amount. */
 const money = (sums: [string, string][]) =>
-  sums.length === 0 ? (
-    <span className="font-normal text-muted-foreground">—</span>
-  ) : (
-    sums.map(([c, total]) => (
-      <span key={c} className="block whitespace-nowrap">
-        {formatMoney(total, c)}
-      </span>
-    ))
-  )
+  sums.length === 0
+    ? '—'
+    : sums.map(([c, total]) => (
+        <span key={c} className="block">
+          {formatMoney(total, c)}
+        </span>
+      ))
 
-function Summary({ data: invoices, paid_in: paid }: PortalInvoiceList) {
-  const open = invoices.filter(isOpen)
+/** The page header's key figures: what is due, what is overdue (only when something is), what was paid this year. */
+function figures({ data: invoices, paid_in: paid }: PortalInvoiceList): KeyFigure[] {
   const overdue = invoices.filter((i) => i.is_overdue)
-  const stats = [
-    [translate('open'), money(sumByCurrency(open, (i) => i.amount_due)), false],
-    [translate('overdue'), money(sumByCurrency(overdue, (i) => i.amount_due)), overdue.length > 0],
-  ] as const
-  const paidStat =
-    paid &&
-    ([translate('paidIn', { year: paid.year }), money(Object.entries(paid.totals)), false] as const)
-  return (
-    // Phones: Open and Overdue side by side, Paid on its own row below.
-    <dl
-      className={cn(
-        cardClass,
-        'grid grid-cols-2 sm:grid-cols-3 [&>*:nth-child(2)]:border-l [&>*:nth-child(3)]:max-sm:col-span-2 [&>*:nth-child(3)]:max-sm:border-t sm:[&>*:nth-child(3)]:border-l',
-      )}
-    >
-      {(paidStat ? [...stats, paidStat] : stats).map(([label, value, alert]) => (
-        <div key={label} className="grid min-w-0 content-start gap-1 px-4 py-4 sm:px-6 sm:py-5">
-          <dt className="text-body-sm text-muted-foreground">{label}</dt>
-          <dd
-            // Not cn(): tailwind-merge would drop the type-scale size for the colour.
-            className={`text-title font-semibold tracking-tight tabular-nums sm:text-page ${alert ? 'text-destructive' : ''}`}
-          >
-            {value}
-          </dd>
-        </div>
-      ))}
-    </dl>
-  )
+  return [
+    {
+      key: 'due',
+      label: translate('amountDue'),
+      value: money(sumByCurrency(invoices.filter(isOpen), (i) => i.amount_due)),
+    },
+    ...(overdue.length > 0
+      ? [
+          {
+            key: 'overdue',
+            label: translate('overdue'),
+            value: (
+              <span className="text-destructive">
+                {money(sumByCurrency(overdue, (i) => i.amount_due))}
+              </span>
+            ),
+          },
+        ]
+      : []),
+    ...(paid
+      ? [
+          {
+            key: 'paid',
+            label: translate('paidIn', { year: paid.year }),
+            value: money(Object.entries(paid.totals)),
+          },
+        ]
+      : []),
+  ]
+}
+
+/** The kinds a client should tell apart from a plain invoice; a plain one names none. */
+const KINDS: Record<string, string> = {
+  partial: translate('listsKindPartial'),
+  prepayment: translate('listsKindPrepayment'),
+  corrected: translate('listsKindCorrected'),
+  proforma: translate('listsKindProforma'),
+  self_billed: translate('listsKindSelfBilled'),
+  credit_note: translate('listsKindCreditNote'),
+  debit_note: translate('listsKindDebitNote'),
 }
 
 function InvoiceRow({ invoice, today }: { invoice: PortalInvoice; today: string }) {
   const open = isOpen(invoice)
+  const kind = KINDS[invoice.kind]
   return (
     <li className={rowClass}>
       <IconTile icon={FileText} variant="row" size="lg" className="max-sm:hidden" />
-      <span className="grid min-w-0 flex-1 gap-0.5 leading-tight">
-        <span className="font-code truncate font-medium">{invoice.number}</span>
+      <span className="grid min-w-0 flex-1 gap-1 leading-tight">
+        <span className="truncate text-body">
+          <span className="font-code font-medium">{invoice.number}</span>
+          {kind && <span className="text-muted-foreground"> · {kind}</span>}
+        </span>
         <span
           // Not cn(): tailwind-merge would drop the type-scale size for the colour.
           className={`truncate text-body-sm ${invoice.is_overdue ? 'text-destructive' : 'text-muted-foreground'}`}
@@ -99,7 +114,7 @@ function InvoiceRow({ invoice, today }: { invoice: PortalInvoice; today: string 
             dueText(invoice.due_date, today)
           ) : (
             <>
-              {/* Below sm the badge is hidden: "Paid · 2 Jan 2026" instead of "Issued 2 Jan 2026". */}
+              {/* Below sm the status column is hidden: "Paid · 2 Jan 2026" instead of "Issued 2 Jan 2026". */}
               <span className="sm:hidden">{invoiceStatusLabel(invoice)} · </span>
               <span className="max-sm:hidden">{translate('issued')}</span>
               {formatDate(invoice.issue_date)}
@@ -107,14 +122,12 @@ function InvoiceRow({ invoice, today }: { invoice: PortalInvoice; today: string 
           )}
         </span>
       </span>
-      {/* A column of its own, so badges and amounts line up from row to row. */}
-      <span className="w-24 shrink-0 max-sm:hidden">
+      {/* A column of its own, so statuses and amounts line up from row to row. */}
+      <span className="w-28 shrink-0 max-sm:hidden">
         <InvoiceStatus invoice={invoice} />
       </span>
-      <span className="grid shrink-0 text-right leading-tight tabular-nums sm:min-w-32">
-        <span className="text-body font-medium">
-          {formatMoney(invoice.total, invoice.currency)}
-        </span>
+      <span className="grid shrink-0 gap-1 text-right leading-tight tabular-nums sm:min-w-36">
+        <span className="text-title-sm">{formatMoney(invoice.total, invoice.currency)}</span>
         {open && invoice.amount_due !== invoice.total && (
           <span className="text-body-sm text-muted-foreground">
             {formatMoney(invoice.amount_due, invoice.currency)}
@@ -136,67 +149,63 @@ export function PortalInvoices() {
     if (query.isPending) return <Loader label={translate('loadingInvoices')} className="min-h-72" />
     if (query.error)
       return (
-        <div className={cn(cardClass, 'p-4 sm:p-6')}>
+        <div className={cn(cardClass, 'p-5 sm:p-6')}>
           <RetryAlert what={translate('yourInvoices')} onRetry={() => void query.refetch()} />
         </div>
       )
     const invoices = query.data.data
     if (invoices.length === 0)
       return (
-        <div className={cardClass}>
-          <EmptyState icon={FileText} title={translate('noInvoicesYet')}>
-            {translate('invoicesAppearHereAsSoonAsTheyAreIssued')}
-          </EmptyState>
-        </div>
+        <EmptyState icon={FileText} title={translate('noInvoicesYet')}>
+          {translate('invoicesAppearHereAsSoonAsTheyAreIssued')}
+        </EmptyState>
       )
     const shown = invoices.filter(FILTERS[filter].test)
     return (
-      <>
-        <Summary {...query.data} />
-        <Tabs
-          value={filter}
-          onValueChange={(value) => isFilter(value) && setFilter(value)}
-          className="gap-4"
-        >
-          <TabsList aria-label={translate('show')} className="max-w-full overflow-x-auto">
-            {Object.entries(FILTERS).map(([key, { label, test }]) => (
-              <TabsTrigger key={key} value={key}>
-                {label}
-                <span className="text-xs font-normal text-muted-foreground tabular-nums">
-                  {invoices.filter(test).length}
-                </span>
-              </TabsTrigger>
-            ))}
-          </TabsList>
-          <TabsContent value={filter} className="grid gap-4">
-            {shown.length === 0 ? (
-              <div className={cardClass}>
-                <EmptyState
-                  icon={SearchX}
-                  title={translate('noInvoices', { value1: FILTERS[filter].label.toLowerCase() })}
-                >
-                  {translate('chooseAllToSeeEveryInvoice')}
-                </EmptyState>
-              </div>
-            ) : (
-              <ul className={cn(cardClass, 'grid divide-y overflow-hidden')}>
-                {shown.map((invoice) => (
-                  <InvoiceRow key={invoice.id} invoice={invoice} today={today} />
-                ))}
-              </ul>
-            )}
-            <Callout tone="neutral" icon={FileText} className="bg-transparent">
-              {translate('paymentDetailsInInvoicePdf')}
-            </Callout>
-          </TabsContent>
-        </Tabs>
-      </>
+      <Tabs
+        value={filter}
+        onValueChange={(value) => isFilter(value) && setFilter(value)}
+        className="gap-4"
+      >
+        <TabsList aria-label={translate('show')} className="max-w-full overflow-x-auto">
+          {Object.entries(FILTERS).map(([key, { label, test }]) => (
+            <TabsTrigger key={key} value={key}>
+              {label}
+              <span className="text-xs font-normal text-muted-foreground tabular-nums">
+                {invoices.filter(test).length}
+              </span>
+            </TabsTrigger>
+          ))}
+        </TabsList>
+        <TabsContent value={filter} className="grid gap-4">
+          {shown.length === 0 ? (
+            <EmptyState
+              icon={SearchX}
+              title={translate('noInvoices', { value1: FILTERS[filter].label.toLowerCase() })}
+            >
+              {translate('chooseAllToSeeEveryInvoice')}
+            </EmptyState>
+          ) : (
+            <ul className={cn(cardClass, 'grid divide-y overflow-hidden')}>
+              {shown.map((invoice) => (
+                <InvoiceRow key={invoice.id} invoice={invoice} today={today} />
+              ))}
+            </ul>
+          )}
+          <Callout tone="neutral" icon={FileText} className="bg-transparent">
+            {translate('paymentDetailsInInvoicePdf')}
+          </Callout>
+        </TabsContent>
+      </Tabs>
     )
   }
 
   return (
     <div className="grid gap-6 sm:gap-8">
-      <PageHeader title={translate('invoices')}>
+      <PageHeader
+        title={translate('invoices')}
+        figures={query.data && query.data.data.length > 0 ? figures(query.data) : []}
+      >
         {translate('everyInvoiceIssuedToYouEachWithItsPDF')}
       </PageHeader>
       {body()}

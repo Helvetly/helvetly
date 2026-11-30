@@ -22,6 +22,7 @@ import {
   DownloadLink,
   EmptyState,
   FileTile,
+  metaClass,
   PageHeader,
   RetryAlert,
   rowClass,
@@ -49,17 +50,15 @@ export function PortalDocuments() {
     if (query.isPending) return <Loader className={cn(cardClass, 'min-h-28')} />
     if (query.error)
       return (
-        <div className={cn(cardClass, 'p-4 sm:p-6')}>
+        <div className={cn(cardClass, 'p-5 sm:p-6')}>
           <RetryAlert what={translate('yourDocuments')} onRetry={() => void query.refetch()} />
         </div>
       )
     if (query.data.length === 0)
       return signed.length > 0 ? null : (
-        <div className={cardClass}>
-          <EmptyState icon={FolderOpen} title={translate('nothingHasBeenSharedWithYouYet')}>
-            {translate('contractsReportsAndOtherFilesAppearHereWhenThey')}
-          </EmptyState>
-        </div>
+        <EmptyState icon={FolderOpen} title={translate('nothingHasBeenSharedWithYouYet')}>
+          {translate('contractsReportsAndOtherFilesAppearHereWhenThey')}
+        </EmptyState>
       )
     const needle = query.data.length >= SEARCH_FROM ? search.trim().toLowerCase() : ''
     const shown = query.data.filter((doc) => documentTitle(doc).toLowerCase().includes(needle))
@@ -82,19 +81,17 @@ export function PortalDocuments() {
           </div>
         )}
         {shown.length === 0 ? (
-          <div className={cardClass}>
-            <EmptyState icon={SearchX} title={translate('noMatchingDocuments')}>
-              {translate('tryAnotherName')}
-            </EmptyState>
-          </div>
+          <EmptyState icon={SearchX} title={translate('noMatchingDocuments')}>
+            {translate('tryAnotherName')}
+          </EmptyState>
         ) : (
           <ul className={cn(cardClass, 'grid divide-y overflow-hidden')}>
             {shown.map((doc) => (
               <li key={doc.id} className={rowClass}>
                 <FileTile contentType={doc.content_type} />
-                <span className="grid min-w-0 flex-1 gap-0.5 leading-tight">
+                <span className="grid min-w-0 flex-1 gap-1 leading-tight">
                   <span className="truncate text-body font-medium">{documentTitle(doc)}</span>
-                  <span className="truncate text-body-sm text-muted-foreground">
+                  <span className={cn(metaClass, 'truncate')}>
                     <span className="max-sm:hidden">{formatSize(doc.size)} · </span>
                     {sharedText(doc.shared_at, today)}
                   </span>
@@ -115,7 +112,7 @@ export function PortalDocuments() {
   const signatureSection = () => {
     if (signatures.error)
       return (
-        <div className={cn(cardClass, 'p-4 sm:p-6')}>
+        <div className={cn(cardClass, 'p-5 sm:p-6')}>
           <RetryAlert
             what={translate('yourSignatures')}
             onRetry={() => void signatures.refetch()}

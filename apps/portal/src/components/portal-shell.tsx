@@ -16,6 +16,7 @@ import { Loader } from '@helvetly/ui/components/loader'
 import { ThemeToggle } from '@helvetly/ui/components/theme-toggle'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@helvetly/ui/components/tooltip'
 import { errorMessage } from '@helvetly/ui/lib/http'
+import { cn } from '@helvetly/ui/lib/utils'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import {
   CalendarDays,
@@ -57,7 +58,13 @@ import { useSessionsVisible } from '@/lib/scheduling'
 import { scoped, unscoped } from '@/lib/scope'
 import { shorten } from '@/lib/text'
 
-import { LoginAvatar, PortalLoadError, WorkspaceMark } from './portal-bits'
+import {
+  containerClass,
+  LoginAvatar,
+  PortalCanvas,
+  PortalLoadError,
+  WorkspaceMark,
+} from './portal-bits'
 import { PortalNotFound } from './portal-not-found'
 
 const NAV = [
@@ -158,24 +165,27 @@ function AccountMenu({
       <Tooltip>
         <TooltipTrigger asChild>
           <DropdownMenuTrigger asChild>
-            {/* The avatar alone on narrow screens; from lg up a pill with the client's name beside it. */}
+            {/* The avatar alone on narrow screens; from lg up the name and a muted second line beside it. */}
             <Button
               ref={triggerRef}
               variant="ghost"
               onPointerDown={() => (openedByPointer.current = true)}
               onKeyDown={() => (openedByPointer.current = false)}
-              className="h-10 min-w-10 gap-2 rounded-full p-0 lg:max-w-60 lg:justify-start lg:pr-4 lg:pl-1"
+              className="h-11 min-w-11 gap-2.5 rounded-full p-0 lg:max-w-64 lg:justify-start lg:pr-4 lg:pl-1"
             >
               <span className="sr-only">
                 {translate('accountMenu')}, {who}
               </span>
               <LoginAvatar name={who} src={session.avatar_url} />
-              <span
-                aria-hidden
-                className="hidden truncate text-body font-medium text-foreground lg:block"
-                title={who}
-              >
-                {who}
+              <span aria-hidden className="hidden min-w-0 text-left leading-tight lg:grid">
+                <span className="truncate text-body font-medium text-foreground" title={who}>
+                  {who}
+                </span>
+                <span className="truncate text-caption font-normal text-muted-foreground">
+                  {session.participant
+                    ? session.client.name
+                    : session.email || translate('clientPortal')}
+                </span>
               </span>
             </Button>
           </DropdownMenuTrigger>
@@ -264,8 +274,9 @@ function AccountMenu({
 }
 
 /**
- * Tabs in the header from `md` up; below, a fixed bottom tab bar with icons and labels. The active tab is a soft
- * pill in the platform sidebar's active colours (on phones only the icon carries it), never an underline.
+ * From `md` up a centred row of round pills: the active page a filled pill with its icon and label, the others
+ * round icon buttons with a tooltip (their labels show again from `xl`). Below `md` a fixed bottom bar with icons
+ * and labels, the active icon on a filled pill.
  */
 function PortalNav({ pathname }: { pathname: string }) {
   const participant = usePortalParticipant()
@@ -278,29 +289,38 @@ function PortalNav({ pathname }: { pathname: string }) {
   return (
     <nav
       aria-label={translate('portal')}
-      className="fixed inset-x-0 bottom-0 z-30 border-t bg-card pb-[env(safe-area-inset-bottom)] md:static md:shrink-0 md:border-0 md:bg-transparent md:pb-0"
+      className="fixed inset-x-0 bottom-0 z-30 border-t bg-card pb-[env(safe-area-inset-bottom)] md:static md:justify-self-center md:rounded-full md:border md:p-1 md:pb-1"
     >
-      <ul className="grid auto-cols-fr grid-flow-col md:flex md:h-16 md:items-center md:gap-1">
+      <ul className="grid auto-cols-fr grid-flow-col md:flex md:items-center md:gap-1">
         {nav.map(({ href, label, icon: Icon }) => {
           const active = href === '/' ? pathname === href : pathname.startsWith(href)
           return (
             <li key={href} className="md:flex">
-              <Link
-                href={scoped(href)}
-                aria-current={active ? 'page' : undefined}
-                data-active={active || undefined}
-                // A pointer press does not take focus, so no browser can draw the keyboard ring after a
-                // click; the pill marks the active tab, and Tab still reaches every link.
-                onMouseDown={(event) => event.preventDefault()}
-                // Not cn(): tailwind-merge would drop the type-scale size for the colour.
-                className="group/tab flex flex-col items-center gap-0.5 rounded-md pt-1.5 pb-1.5 text-caption font-medium text-muted-foreground transition-colors outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:ring-inset md:h-9 md:flex-row md:gap-2 md:px-3 md:py-0 md:text-body md:hover:bg-sidebar-accent/60 data-active:text-brand md:data-active:bg-brand-surface"
-              >
-                {/* On phones the pill sits behind the icon only; from md up the whole tab is the pill. */}
-                <span className="grid h-7 w-12 place-items-center rounded-full transition-colors group-hover/tab:bg-sidebar-accent/60 group-data-active/tab:bg-brand-surface md:contents">
-                  <Icon aria-hidden className="size-5 stroke-[1.75] md:size-4 md:max-lg:hidden" />
-                </span>
-                {label}
-              </Link>
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <Link
+                    href={scoped(href)}
+                    aria-current={active ? 'page' : undefined}
+                    data-active={active || undefined}
+                    // A pointer press does not take focus, so no browser can draw the keyboard ring after a
+                    // click; the pill marks the active tab, and Tab still reaches every link.
+                    onMouseDown={(event) => event.preventDefault()}
+                    // Not cn(): tailwind-merge would drop the type-scale size for the colour.
+                    className="group/tab flex flex-col items-center gap-0.5 pt-1.5 pb-1.5 text-caption font-medium text-muted-foreground transition-colors outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:ring-inset md:h-9 md:min-w-9 md:flex-row md:justify-center md:gap-2 md:rounded-full md:px-2.5 md:py-0 md:text-body md:hover:bg-muted xl:px-4 data-active:text-foreground md:data-active:bg-foreground md:data-active:px-4 md:data-active:text-background md:data-active:hover:bg-foreground"
+                  >
+                    {/* On phones the pill sits behind the icon only; from md up the whole link is the pill. */}
+                    <span className="grid h-7 w-12 place-items-center rounded-full transition-colors group-hover/tab:bg-muted group-data-active/tab:bg-foreground group-data-active/tab:text-background md:contents">
+                      <Icon aria-hidden className="size-5 stroke-[1.75] md:size-4" />
+                    </span>
+                    <span className="md:max-xl:sr-only md:max-xl:group-data-active/tab:not-sr-only">
+                      {label}
+                    </span>
+                  </Link>
+                </TooltipTrigger>
+                {!active && (
+                  <TooltipContent className="max-md:hidden xl:hidden">{label}</TooltipContent>
+                )}
+              </Tooltip>
             </li>
           )
         })}
@@ -320,7 +340,7 @@ function WorkspaceBrand({ name, logoUrl }: { name: string; logoUrl?: string }) {
     </span>
   )
   return (
-    <div className="flex min-w-0 flex-1 items-center gap-3">
+    <div className="flex min-w-0 items-center gap-3">
       <WorkspaceMark name={name} logoUrl={logoUrl} />
       <span className="grid min-w-0 leading-tight">
         {short === name ? (
@@ -340,7 +360,7 @@ function WorkspaceBrand({ name, logoUrl }: { name: string; logoUrl?: string }) {
 }
 
 /**
- * Marks the header scrolled while the page is scrolled away from the top, so its shadow shows only once content
+ * Marks the header scrolled while the page is scrolled away from the top, so its background and hairline show only once content
  * passes under it. Set on the node, not in state: a scroll must not re-render the page.
  */
 function markScrolled(header: HTMLElement | null) {
@@ -419,20 +439,25 @@ export function PortalShell({ children, logoUrl }: { children: ReactNode; logoUr
 
   return (
     <SessionContext.Provider value={session}>
-      <div className="min-h-svh bg-background pb-[calc(4rem+env(safe-area-inset-bottom))] md:pb-0">
+      <PortalCanvas className="pb-[calc(4.5rem+env(safe-area-inset-bottom))] md:pb-0">
         <header
           ref={markScrolled}
-          className="sticky top-0 z-30 border-b bg-card transition-shadow duration-150 ease-out data-scrolled:shadow-(--sticky-shadow)"
+          className="sticky top-0 z-30 border-b border-transparent transition-colors duration-150 ease-out data-scrolled:border-border data-scrolled:bg-[color-mix(in_oklch,var(--card)_55%,var(--background))] dark:data-scrolled:bg-background"
         >
           <PreviewBanner session={session} onEnd={() => void signOut()} />
-          {/* Full width: the brand sits at the far left, the tabs and account menu at the far right. */}
-          <div className="flex h-16 items-center gap-4 px-4 sm:px-6 md:gap-6 lg:px-8">
+          {/* Brand left, the pills centred, the account right; the same width as every page below. */}
+          <div
+            className={cn(
+              containerClass,
+              'grid h-18 grid-cols-[minmax(0,1fr)_auto] items-center gap-4 md:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] md:gap-6',
+            )}
+          >
             <WorkspaceBrand
               name={session.workspace.name}
               logoUrl={logoUrl ?? (scope.isSuccess ? scope.data?.logo_url : null) ?? undefined}
             />
             <PortalNav pathname={pathname} />
-            <div className="shrink-0">
+            <div className="shrink-0 justify-self-end">
               <AccountMenu
                 session={session}
                 onSwitch={(id) => void switchClient(id)}
@@ -449,10 +474,8 @@ export function PortalShell({ children, logoUrl }: { children: ReactNode; logoUr
             </div>
           </div>
         </header>
-        <main className="mx-auto max-w-6xl px-4 pt-6 pb-10 sm:px-6 sm:pt-10 sm:pb-16 lg:px-8">
-          {children}
-        </main>
-      </div>
+        <main className={cn(containerClass, 'pt-6 pb-12 sm:pt-10 sm:pb-16')}>{children}</main>
+      </PortalCanvas>
     </SessionContext.Provider>
   )
 }

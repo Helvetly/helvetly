@@ -19,16 +19,7 @@ import {
 } from '@helvetly/ui/lib/phone'
 import { cn } from '@helvetly/ui/lib/utils'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import {
-  Building2,
-  CircleX,
-  Clock,
-  Landmark,
-  Mail,
-  MapPin,
-  UserRound,
-  type LucideIcon,
-} from 'lucide-react'
+import { CircleX, Clock } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
 import { toast } from 'sonner'
 
@@ -42,6 +33,7 @@ import {
 
 import { cardClass, PageHeader, RetryAlert } from './portal-bits'
 import { PortalPhoto } from './portal-photo'
+import { SettingsRow } from './portal-settings-row'
 import { PreviewLock } from './portal-shell'
 
 type Key = keyof ProfileFields
@@ -98,28 +90,30 @@ function fieldErrors(error: unknown): Record<string, string> {
 const recent = (decidedAt: string | null) =>
   decidedAt !== null && Date.now() - Date.parse(decidedAt) < 30 * 86_400_000
 
-/** A titled card of fields, its icon tile as in the platform's forms. */
+/** A settings row whose card is the section's fieldset, named by the row's title. */
 function Section({
+  id,
   title,
-  icon: Icon,
+  help,
   disabled,
   children,
 }: {
+  id: string
   title: string
-  icon: LucideIcon
+  help: string
   disabled: boolean
   children: ReactNode
 }) {
   return (
-    <fieldset disabled={disabled} className={cn(cardClass, 'grid min-w-0 gap-5 p-4 sm:p-6')}>
-      <legend className="float-left flex items-center gap-2 text-title-sm font-medium">
-        <span className="flex size-7 items-center justify-center rounded-lg bg-section-icon-surface text-section-icon">
-          <Icon className="size-4" aria-hidden />
-        </span>
-        {title}
-      </legend>
-      {children}
-    </fieldset>
+    <SettingsRow id={id} title={title} help={help}>
+      <fieldset
+        aria-labelledby={id}
+        disabled={disabled}
+        className={cn(cardClass, 'grid min-w-0 gap-5 p-5 sm:p-6')}
+      >
+        {children}
+      </fieldset>
+    </SettingsRow>
   )
 }
 
@@ -182,6 +176,11 @@ export function PortalProfile() {
     setDraft((d) => ({ ...d, [key]: next }))
     setErrors(({ [key]: _cleared, ...rest }) => rest)
   }
+  const discard = () => {
+    setDraft({})
+    setPhone(null)
+    setErrors({})
+  }
   const send = () => {
     const found: Record<string, string> = validate(values, changed, company)
     if (phone?.phone.trim() && !toE164(phone.phone, phone.country)) found.phone = PHONE_ERROR
@@ -237,7 +236,6 @@ export function PortalProfile() {
   return (
     <div className="grid gap-6 sm:gap-8">
       {header}
-      <PortalPhoto />
       {pending && (
         <section aria-label={translate('pendingChangeRequest')}>
           <Callout tone="warning" icon={Clock} title={translate('waitingForApproval')}>
@@ -285,18 +283,20 @@ export function PortalProfile() {
           </Callout>
         </section>
       )}
+      <PortalPhoto />
       <form
         noValidate
-        className="grid gap-4"
+        className="grid gap-8 sm:gap-10"
         onSubmit={(event) => {
           event.preventDefault()
           send()
         }}
       >
         <Section
+          id="profile-identity"
           disabled={submit.isPending}
           title={company ? translate('company') : translate('name')}
-          icon={company ? Building2 : UserRound}
+          help={translate('profileIdentityHelp')}
         >
           <div className="grid gap-4 sm:grid-cols-2">
             {field('name', {
@@ -308,7 +308,12 @@ export function PortalProfile() {
             {field('website', { type: 'url', placeholder: 'example.ch' })}
           </div>
         </Section>
-        <Section disabled={submit.isPending} title={translate('contact')} icon={Mail}>
+        <Section
+          id="profile-contact"
+          disabled={submit.isPending}
+          title={translate('contact')}
+          help={translate('profileContactHelp')}
+        >
           <div className="grid gap-4 sm:grid-cols-2">
             {field('preferred_name', {
               label: company ? translate('contactPerson') : translate('preferredName'),
@@ -350,7 +355,12 @@ export function PortalProfile() {
             </FormField>
           </div>
         </Section>
-        <Section disabled={submit.isPending} title={translate('address')} icon={MapPin}>
+        <Section
+          id="profile-address"
+          disabled={submit.isPending}
+          title={translate('address')}
+          help={translate('profileAddressHelp')}
+        >
           {/* The platform's address rows: street wide, number and apartment narrow; then ZIP narrow, city, country. */}
           <div
             data-testid="address-line-1"
@@ -390,7 +400,12 @@ export function PortalProfile() {
             </FormField>
           </div>
         </Section>
-        <Section disabled={submit.isPending} title={translate('taxIDs')} icon={Landmark}>
+        <Section
+          id="profile-tax"
+          disabled={submit.isPending}
+          title={translate('taxIDs')}
+          help={translate('profileTaxHelp')}
+        >
           <div className="grid gap-4 sm:grid-cols-2">
             {field('vat_number', {
               tip: translate('swissUIDLikeCHE123456789MWSTOr'),
@@ -404,24 +419,30 @@ export function PortalProfile() {
             })}
           </div>
         </Section>
-        {/* With a change typed, it stays in reach while scrolling (above the phone's bottom tab bar). */}
-        <div
-          className={cn(
-            cardClass,
-            'flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3 sm:px-6',
-            changed.length > 0 &&
-              'sticky bottom-[calc(4.75rem+env(safe-area-inset-bottom))] z-10 md:bottom-4',
-          )}
-        >
-          <PreviewLock>
-            <Button type="submit" disabled={changed.length === 0 || submit.isPending}>
-              {translate('requestChange')}
-            </Button>
-          </PreviewLock>
-          <p className="text-body-sm text-muted-foreground">
-            {translate('changesAreAppliedAfterApproval')}
-          </p>
-        </div>
+        {/* Only with a change typed: it follows the scroll, above the phone's bottom tab bar. */}
+        {(changed.length > 0 || submit.isPending) && (
+          <div
+            data-testid="profile-actions"
+            className={cn(
+              cardClass,
+              'sticky bottom-[calc(4.75rem+env(safe-area-inset-bottom))] z-10 flex flex-wrap items-center gap-x-4 gap-y-3 px-5 py-3 sm:px-6 md:bottom-4',
+            )}
+          >
+            <p className="min-w-0 flex-1 basis-48 text-body-sm text-muted-foreground">
+              {translate('changesAreAppliedAfterApproval')}
+            </p>
+            <div className="flex flex-wrap gap-2">
+              <Button type="button" variant="outline" disabled={submit.isPending} onClick={discard}>
+                {translate('profileDiscard')}
+              </Button>
+              <PreviewLock>
+                <Button type="submit" disabled={submit.isPending}>
+                  {translate('requestChange')}
+                </Button>
+              </PreviewLock>
+            </div>
+          </div>
+        )}
       </form>
     </div>
   )

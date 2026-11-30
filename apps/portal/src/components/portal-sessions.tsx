@@ -1,7 +1,6 @@
 'use client'
 import { dateLocale, localizedHref } from '@helvetly/i18n'
 import { ActionMenuContent } from '@helvetly/ui/components/action-menu'
-import { Badge } from '@helvetly/ui/components/badge'
 import type { Tone } from '@helvetly/ui/components/badge'
 import { Button } from '@helvetly/ui/components/button'
 import {
@@ -76,10 +75,12 @@ import {
   cardClass,
   DownloadLink,
   EmptyState,
+  metaClass,
   PageHeader,
   RetryAlert,
   SectionTitle,
-  ViewAll,
+  StatusDot,
+  type KeyFigure,
 } from './portal-bits'
 import { PreviewLock, useIsPreview, usePortalParticipant } from './portal-shell'
 
@@ -88,7 +89,7 @@ const NOTE_MAX = 500
 
 const STATUS: Record<SessionStatus, { label: string; tone: Tone }> = {
   requested: { label: translate('sessionsStatusRequested'), tone: 'amber' },
-  scheduled: { label: translate('sessionsStatusScheduled'), tone: 'green' },
+  scheduled: { label: translate('sessionsStatusScheduled'), tone: 'blue' },
   rescheduled: { label: translate('sessionsStatusRescheduled'), tone: 'blue' },
   attended: { label: translate('sessionsStatusAttended'), tone: 'green' },
   no_show: { label: translate('sessionsStatusNoShow'), tone: 'red' },
@@ -97,11 +98,11 @@ const STATUS: Record<SessionStatus, { label: string; tone: Tone }> = {
   declined: { label: translate('sessionsStatusDeclined'), tone: 'neutral' },
 }
 
-export const SessionStatusBadge = ({ status }: { status: SessionStatus }) => (
-  <Badge tone={STATUS[status].tone}>{STATUS[status].label}</Badge>
+const SessionState = ({ status }: { status: SessionStatus }) => (
+  <StatusDot tone={STATUS[status].tone}>{STATUS[status].label}</StatusDot>
 )
 
-const when = (session: ClientSession) =>
+export const when = (session: ClientSession) =>
   formatSpan(session.starts_at, session.ends_at, session.time_zone)
 
 function useSupplier() {
@@ -359,7 +360,7 @@ function RequestBanner({ session }: { session: ClientSession }) {
         ? translate('sessionsRequestPendingCancel', { supplier })
         : translate('sessionsRequestPendingReschedule', { supplier })
   return (
-    <output className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-lg bg-warning-surface px-3 py-2 text-body-sm">
+    <output className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-xl bg-warning-surface px-4 py-3 text-body-sm">
       <p className="flex-1 text-pretty">{text}</p>
       {proposal ? (
         <div className="flex gap-2">
@@ -397,20 +398,40 @@ function RequestBanner({ session }: { session: ClientSession }) {
   )
 }
 
-/** A month and day tile ("NOV / 24") in the session's zone: the card's date at a glance. */
-export function DateTile({ iso, zone, muted }: { iso: string; zone: string; muted?: boolean }) {
+/** A month and day tile ("NOV / 24") in the session's zone: the card's date at a glance; `compact` for past rows. */
+export function DateTile({
+  iso,
+  zone,
+  muted,
+  compact,
+}: {
+  iso: string
+  zone: string
+  muted?: boolean
+  compact?: boolean
+}) {
   const part = (options: Intl.DateTimeFormatOptions) =>
     new Intl.DateTimeFormat(dateLocale, { timeZone: zone, ...options }).format(new Date(iso))
   return (
     <span
       aria-hidden
       className={cn(
-        'flex size-12 shrink-0 flex-col items-center justify-center rounded-lg leading-none',
+        'flex shrink-0 flex-col items-center justify-center gap-0.5',
+        compact ? 'size-11 rounded-xl' : 'size-14 rounded-2xl',
         muted ? 'bg-muted text-muted-foreground' : 'bg-brand-surface text-brand',
       )}
     >
-      <span className="text-caption font-medium uppercase">{part({ month: 'short' })}</span>
-      <span className="text-title-sm font-semibold tabular-nums">{part({ day: 'numeric' })}</span>
+      <span className="text-caption leading-none font-medium tracking-wider uppercase">
+        {part({ month: 'short' })}
+      </span>
+      <span
+        className={cn(
+          'leading-none font-medium tabular-nums',
+          compact ? 'text-title-sm' : 'text-title',
+        )}
+      >
+        {part({ day: 'numeric' })}
+      </span>
     </span>
   )
 }
@@ -419,7 +440,7 @@ const mapsUrl = (location: string) =>
   `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(location)}`
 
 /** Where it happens: the address as a maps link, or online. */
-function Place({ session }: { session: ClientSession }) {
+export function Place({ session }: { session: ClientSession }) {
   if (session.mode === 'online')
     return (
       <span className="inline-flex items-center gap-1.5 text-muted-foreground">
@@ -430,7 +451,7 @@ function Place({ session }: { session: ClientSession }) {
   if (!session.location) return null
   return (
     <a
-      className="inline-flex min-w-0 items-center gap-1.5 underline underline-offset-2"
+      className="inline-flex min-w-0 items-center gap-1.5 text-link underline underline-offset-2 hover:no-underline"
       href={mapsUrl(session.location)}
       target="_blank"
       rel="noreferrer"
@@ -444,10 +465,10 @@ function Place({ session }: { session: ClientSession }) {
 const zoneTime = (session: ClientSession) =>
   translate('sessionsZoneTime', { zone: zoneName(session.time_zone) })
 
-function JoinButton({ session }: { session: ClientSession }) {
+export function JoinButton({ session, size }: { session: ClientSession; size?: 'sm' }) {
   if (!session.meeting_url) return null
   return (
-    <Button asChild>
+    <Button asChild size={size}>
       <a
         href={session.meeting_url}
         target="_blank"
@@ -461,81 +482,165 @@ function JoinButton({ session }: { session: ClientSession }) {
   )
 }
 
-const cardBody = 'grid min-w-0 flex-1 gap-3'
+/** A menu item whose visible word is short and whose accessible name says which session. */
+const named = (text: string, label: string) => (
+  <>
+    <span className="sr-only">{label}</span>
+    <span aria-hidden>{text}</span>
+  </>
+)
 
-/** A one-off session: its date tile, time, place, deadline and note, its request, and what the client can do. */
+/**
+ * A session's own "…" menu: Reschedule and Cancel (off with the reason in a preview), and for a series' date its own
+ * calendar file. A one-off card names the session in each item, as its buttons did.
+ */
+function SessionMenu({
+  session,
+  onAsk,
+  inSeries,
+}: {
+  session: ClientSession
+  onAsk: (asking: Asking) => void
+  inSeries?: boolean
+}) {
+  const preview = useIsPreview()
+  const label = { title: session.title, when: when(session) }
+  const locked = preview ? translate('readOnlyPreview') : undefined
+  const more = translate('sessionsMoreFor', { when: when(session) })
+  return (
+    <DropdownMenu>
+      <Tooltip>
+        <TooltipTrigger asChild>
+          <DropdownMenuTrigger asChild>
+            <Button
+              variant={inSeries ? 'ghost' : 'outline'}
+              size={inSeries ? 'icon-sm' : 'icon'}
+              aria-label={more}
+            >
+              <Ellipsis aria-hidden />
+            </Button>
+          </DropdownMenuTrigger>
+        </TooltipTrigger>
+        <TooltipContent>{more}</TooltipContent>
+      </Tooltip>
+      <ActionMenuContent
+        kind="dropdown"
+        menu={{
+          header: when(session),
+          actions: [
+            inSeries && {
+              id: 'ics',
+              group: 'view',
+              label: translate('sessionsAddThisDate'),
+              icon: <Download aria-hidden />,
+              href: localizedHref(sessionIcsUrl(session.id)),
+              download: true,
+            },
+            session.can_reschedule && {
+              id: 'reschedule',
+              group: 'edit',
+              label: inSeries
+                ? translate('sessionsReschedule')
+                : named(
+                    translate('sessionsReschedule'),
+                    translate('sessionsRescheduleLabel', label),
+                  ),
+              icon: <CalendarClock aria-hidden />,
+              onSelect: () => onAsk({ session, kind: 'reschedule' }),
+              disabled: preview,
+              disabledReason: locked,
+            },
+            session.can_cancel && {
+              id: 'cancel',
+              group: 'status',
+              tone: 'destructive',
+              label: inSeries
+                ? translate('sessionsCancelThis')
+                : named(
+                    translate('sessionsCancelSession'),
+                    translate('sessionsCancelLabel', label),
+                  ),
+              icon: <CalendarX aria-hidden />,
+              onSelect: () => onAsk({ session, kind: 'cancel' }),
+              disabled: preview,
+              disabledReason: locked,
+            },
+          ],
+        }}
+      />
+    </DropdownMenu>
+  )
+}
+
+/** A one-off upcoming session: its date tile, time, place, deadline and note, its request, and what the client can do. */
 function SessionCard({
   session,
   onAsk,
 }: {
   session: ClientSession
-  onAsk?: (asking: Asking) => void
+  onAsk: (asking: Asking) => void
 }) {
-  const label = { title: session.title, when: when(session) }
   const deadline = deadlineText(session)
   return (
-    <li className={cn(cardClass, 'flex gap-3 p-4 sm:gap-4 sm:p-5')}>
-      <DateTile iso={session.starts_at} zone={session.time_zone} muted={!onAsk} />
-      <div className={cardBody}>
-        <div className="flex flex-wrap items-start gap-x-4 gap-y-2">
-          <div className="grid min-w-0 flex-1 gap-0.5 leading-tight">
-            <span className="text-body font-medium">{session.title}</span>
-            <span className="text-body-sm text-muted-foreground tabular-nums">
+    <li className={cn(cardClass, 'flex gap-4 p-5 sm:gap-5 sm:p-6')}>
+      <DateTile iso={session.starts_at} zone={session.time_zone} />
+      <div className="grid min-w-0 flex-1 gap-4">
+        <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-1">
+          <div className="grid min-w-0 gap-1">
+            <span className="text-title-sm font-medium">{session.title}</span>
+            <span className={cn(metaClass, 'tabular-nums')}>
               {when(session)} · {zoneTime(session)}
             </span>
-            {session.host_name && (
-              <span className="text-body-sm text-muted-foreground">
-                {translate('sessionsWith', { host: session.host_name })}
-              </span>
-            )}
           </div>
-          <SessionStatusBadge status={session.status} />
+          <SessionState status={session.status} />
         </div>
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-body-sm">
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-body">
+          {session.host_name && (
+            <span className="text-muted-foreground">
+              {translate('sessionsWith', { host: session.host_name })}
+            </span>
+          )}
           <Place session={session} />
-          {deadline && <span className="text-muted-foreground">{deadline}</span>}
         </div>
+        {deadline && <p className="text-body-sm text-muted-foreground">{deadline}</p>}
         {session.client_note && (
           <p className="text-body-sm text-pretty break-words text-muted-foreground">
             {session.client_note}
           </p>
         )}
         {session.request && <RequestBanner session={session} />}
-        {onAsk && (
-          <div className="flex flex-wrap gap-2">
-            <JoinButton session={session} />
-            <DownloadLink
-              href={sessionIcsUrl(session.id)}
-              label={translate('sessionsAddToCalendarLabel', label)}
-              text={translate('sessionsAddToCalendar')}
-            />
-            {session.can_reschedule && (
-              <PreviewLock>
-                <Button
-                  variant="outline"
-                  aria-label={translate('sessionsRescheduleLabel', label)}
-                  onClick={() => onAsk({ session, kind: 'reschedule' })}
-                >
-                  <CalendarClock aria-hidden />
-                  {translate('sessionsReschedule')}
-                </Button>
-              </PreviewLock>
-            )}
-            {session.can_cancel && (
-              <PreviewLock>
-                <Button
-                  variant="outline"
-                  aria-label={translate('sessionsCancelLabel', label)}
-                  onClick={() => onAsk({ session, kind: 'cancel' })}
-                >
-                  <CalendarX aria-hidden />
-                  {translate('sessionsCancelSession')}
-                </Button>
-              </PreviewLock>
-            )}
-          </div>
-        )}
+        <div className="flex flex-wrap items-center gap-2">
+          <JoinButton session={session} />
+          <DownloadLink
+            href={sessionIcsUrl(session.id)}
+            label={translate('sessionsAddToCalendarLabel', {
+              title: session.title,
+              when: when(session),
+            })}
+            text={translate('sessionsAddToCalendar')}
+          />
+          {(session.can_reschedule || session.can_cancel) && (
+            <SessionMenu session={session} onAsk={onAsk} />
+          )}
+        </div>
       </div>
+    </li>
+  )
+}
+
+/** A past one-off session: a compact row with a muted tile, its time and how it went. */
+function PastRow({ session }: { session: ClientSession }) {
+  return (
+    <li className="flex items-center gap-3 px-5 py-4 sm:gap-4 sm:px-6">
+      <DateTile iso={session.starts_at} zone={session.time_zone} muted compact />
+      <div className="grid min-w-0 flex-1 gap-0.5">
+        <span className="truncate text-body font-medium">{session.title}</span>
+        <span className="text-body-sm text-muted-foreground tabular-nums">
+          {when(session)}
+          {session.host_name && ` · ${translate('sessionsWith', { host: session.host_name })}`}
+        </span>
+      </div>
+      <SessionState status={session.status} />
     </li>
   )
 }
@@ -547,107 +652,36 @@ const isCancelled = (session: ClientSession) =>
 
 /** One date of a series: its day and time, what is special about it, and its own actions in a "…" menu. */
 function DateRow({ session, onAsk }: { session: ClientSession; onAsk?: (asking: Asking) => void }) {
-  const preview = useIsPreview()
-  const label = { title: session.title, when: when(session) }
   const cancelled = isCancelled(session)
   const moved = session.original_starts_at
-  const locked = preview ? translate('readOnlyPreview') : undefined
   return (
     <li
       data-exception={cancelled ? 'cancelled' : moved ? 'moved' : undefined}
-      className={cn(
-        'grid gap-2 rounded-lg px-3 py-2.5',
-        moved && !cancelled && 'bg-warning-surface/60',
-        cancelled && 'bg-muted/50',
-      )}
+      className="grid gap-2 rounded-xl px-3 py-2.5 transition-colors hover:bg-muted/50"
     >
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-        <span className="grid min-w-0 flex-1 leading-tight">
+        <span className="grid min-w-0 flex-1 gap-0.5">
           <span
             className={cn(
-              'text-body-sm font-medium tabular-nums',
+              'text-body tabular-nums',
               cancelled && 'text-muted-foreground line-through',
             )}
           >
             {when(session)}
           </span>
           {moved && (
-            <span className="text-caption text-muted-foreground tabular-nums">
+            <span className="text-body-sm text-muted-foreground tabular-nums">
               {translate('sessionsMovedFrom', {
                 when: `${formatDay(moved, session.time_zone)}, ${formatClock(moved, session.time_zone)}`,
               })}
             </span>
           )}
         </span>
-        {session.status !== 'scheduled' && <SessionStatusBadge status={session.status} />}
+        {session.status !== 'scheduled' && <SessionState status={session.status} />}
         {onAsk && !cancelled && (
           <span className="flex shrink-0 items-center gap-1.5">
-            {session.meeting_url && (
-              <Button asChild size="sm">
-                <a
-                  href={session.meeting_url}
-                  target="_blank"
-                  rel="noreferrer"
-                  aria-label={translate('sessionsJoinLabel', label)}
-                >
-                  <Video aria-hidden />
-                  {translate('sessionsJoin')}
-                </a>
-              </Button>
-            )}
-            <DropdownMenu>
-              <Tooltip>
-                <TooltipTrigger asChild>
-                  <DropdownMenuTrigger asChild>
-                    <Button
-                      variant="ghost"
-                      size="icon-sm"
-                      aria-label={translate('sessionsMoreFor', { when: when(session) })}
-                    >
-                      <Ellipsis aria-hidden />
-                    </Button>
-                  </DropdownMenuTrigger>
-                </TooltipTrigger>
-                <TooltipContent>
-                  {translate('sessionsMoreFor', { when: when(session) })}
-                </TooltipContent>
-              </Tooltip>
-              <ActionMenuContent
-                kind="dropdown"
-                menu={{
-                  header: when(session),
-                  actions: [
-                    {
-                      id: 'ics',
-                      group: 'view',
-                      label: translate('sessionsAddThisDate'),
-                      icon: <Download aria-hidden />,
-                      href: localizedHref(sessionIcsUrl(session.id)),
-                      download: true,
-                    },
-                    session.can_reschedule && {
-                      id: 'reschedule',
-                      group: 'edit',
-                      label: translate('sessionsReschedule'),
-                      icon: <CalendarClock aria-hidden />,
-                      onSelect: () => onAsk({ session, kind: 'reschedule' }),
-                      disabled: preview,
-                      disabledReason: locked,
-                    },
-                    session.can_cancel && {
-                      id: 'cancel',
-                      group: 'status',
-                      tone: 'destructive',
-                      label: translate('sessionsCancelThis'),
-                      icon: <CalendarX aria-hidden />,
-                      onSelect: () => onAsk({ session, kind: 'cancel' }),
-                      disabled: preview,
-                      disabledReason: locked,
-                    },
-                  ],
-                }}
-              />
-            </DropdownMenu>
+            <JoinButton session={session} size="sm" />
+            <SessionMenu session={session} onAsk={onAsk} inSeries />
           </span>
         )}
       </div>
@@ -661,7 +695,8 @@ const DATES_SHOWN = 5
 
 /**
  * A series as one card: the rule in words, its span and counts, host, place and cancellation rule, the whole series
- * for the calendar, and its dates (closed until asked) with each date's own state and actions.
+ * for the calendar, and its dates (closed until asked) with each date's own state and actions. A past series is a
+ * row of the past card.
  */
 function SeriesCard({
   series,
@@ -680,21 +715,31 @@ function SeriesCard({
   const cancelRule = next ? cancelRuleText(next) : ''
   const shown = all ? sessions : sessions.slice(0, DATES_SHOWN)
   return (
-    <li data-series-card={series.id} className={cn(cardClass, 'flex gap-3 p-4 sm:gap-4 sm:p-5')}>
+    <li
+      data-series-card={series.id}
+      className={cn(
+        'flex',
+        onAsk ? cn(cardClass, 'gap-4 p-5 sm:gap-5 sm:p-6') : 'gap-3 px-5 py-4 sm:gap-4 sm:px-6',
+      )}
+    >
       <span
         aria-hidden
         className={cn(
-          'flex size-12 shrink-0 items-center justify-center rounded-lg',
-          onAsk ? 'bg-brand-surface text-brand' : 'bg-muted text-muted-foreground',
+          'flex shrink-0 items-center justify-center',
+          onAsk
+            ? 'size-14 rounded-2xl bg-brand-surface text-brand'
+            : 'size-11 rounded-xl bg-muted text-muted-foreground',
         )}
       >
         <Repeat className="size-5" />
       </span>
-      <div className={cardBody}>
-        <div className="flex flex-wrap items-start gap-x-4 gap-y-2">
-          <div className="grid min-w-0 flex-1 gap-0.5 leading-tight">
-            <span className="text-body font-medium">{first.title}</span>
-            <span className="text-body-sm tabular-nums">
+      <div className="grid min-w-0 flex-1 gap-4">
+        <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-1">
+          <div className="grid min-w-0 gap-1">
+            <span className={onAsk ? 'text-title-sm font-medium' : 'text-body font-medium'}>
+              {first.title}
+            </span>
+            <span className={cn(metaClass, 'tabular-nums')}>
               {ruleText(series, first)} · {zoneTime(first)}
             </span>
             <span className="text-body-sm text-muted-foreground tabular-nums">
@@ -704,18 +749,20 @@ function SeriesCard({
                 left: series.left,
               })}
             </span>
+          </div>
+          <StatusDot tone={onAsk ? 'blue' : 'neutral'}>{translate('sessionsSeries')}</StatusDot>
+        </div>
+        {onAsk && (
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-body">
             {first.host_name && (
-              <span className="text-body-sm text-muted-foreground">
+              <span className="text-muted-foreground">
                 {translate('sessionsWith', { host: first.host_name })}
               </span>
             )}
+            <Place session={first} />
           </div>
-          <Badge tone="blue">{translate('sessionsSeries')}</Badge>
-        </div>
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-body-sm">
-          <Place session={first} />
-          {cancelRule && <span className="text-muted-foreground">{cancelRule}</span>}
-        </div>
+        )}
+        {cancelRule && <p className="text-body-sm text-muted-foreground">{cancelRule}</p>}
         {first.client_note && (
           <p className="text-body-sm text-pretty break-words text-muted-foreground">
             {first.client_note}
@@ -738,13 +785,13 @@ function SeriesCard({
             )}
           </div>
         )}
-        <div className="grid gap-1 border-t border-border/60 pt-2">
+        <div className="grid gap-1 border-t pt-3">
           <button
             type="button"
             aria-expanded={open}
             aria-controls={id}
             onClick={() => setOpen(!open)}
-            className="-mx-2 flex items-center gap-2 rounded-md px-2 py-1.5 text-left text-body-sm font-medium transition-colors hover:bg-muted/60 focus-visible:outline-2 focus-visible:outline-ring"
+            className="-mx-2 flex items-center gap-2 rounded-lg px-2 py-1.5 text-left text-body font-medium transition-colors hover:bg-muted/50 focus-visible:outline-2 focus-visible:outline-ring"
           >
             <ChevronDown
               aria-hidden
@@ -758,7 +805,7 @@ function SeriesCard({
           </button>
           {open && (
             <div id={id} className="grid gap-1">
-              <ul aria-label={first.title} className="-mx-3 grid gap-1">
+              <ul aria-label={first.title} className="-mx-3 grid gap-0.5">
                 {shown.map((session) => (
                   <DateRow key={session.id} session={session} onAsk={onAsk} />
                 ))}
@@ -778,6 +825,12 @@ function SeriesCard({
   )
 }
 
+const listQuery = (which: 'upcoming' | 'past') => ({
+  queryKey: sessionKeys.list(which),
+  queryFn: () => listSessions(which),
+})
+
+/** Upcoming sessions as cards, each with its actions; past ones (no `onAsk`) as compact rows in one card. */
 function SessionList({
   when: which,
   onAsk,
@@ -785,31 +838,38 @@ function SessionList({
   when: 'upcoming' | 'past'
   onAsk?: (asking: Asking) => void
 }) {
-  const query = useQuery({ queryKey: sessionKeys.list(which), queryFn: () => listSessions(which) })
+  const query = useQuery(listQuery(which))
   if (query.isPending) return <Loader label={translate('sessionsLoading')} className="min-h-40" />
   if (query.error)
     return (
-      <div className={cn(cardClass, 'p-4 sm:p-6')}>
+      <div className={cn(cardClass, 'p-5 sm:p-6')}>
         <RetryAlert what={translate('sessionsYour')} onRetry={() => void query.refetch()} />
       </div>
     )
   if (query.data.length === 0)
+    return onAsk ? (
+      <EmptyState icon={CalendarDays} title={translate('sessionsNoneUpcoming')}>
+        {translate('sessionsNoneUpcomingText')}
+      </EmptyState>
+    ) : (
+      <p className={cn(cardClass, metaClass, 'p-5 sm:p-6')}>{translate('sessionsNonePast')}</p>
+    )
+  const groups = groupSessions(query.data)
+  if (!onAsk)
     return (
-      <div className={cardClass}>
-        {which === 'upcoming' ? (
-          <EmptyState icon={CalendarDays} title={translate('sessionsNoneUpcoming')}>
-            {translate('sessionsNoneUpcomingText')}
-          </EmptyState>
-        ) : (
-          <p className="p-4 text-body-sm text-muted-foreground sm:p-6">
-            {translate('sessionsNonePast')}
-          </p>
+      <ul className={cn(cardClass, 'divide-y overflow-hidden')}>
+        {groups.map((group) =>
+          group.kind === 'series' ? (
+            <SeriesCard key={group.series.id} series={group.series} sessions={group.sessions} />
+          ) : (
+            <PastRow key={group.session.id} session={group.session} />
+          ),
         )}
-      </div>
+      </ul>
     )
   return (
-    <ul className="grid gap-3">
-      {groupSessions(query.data).map((group) =>
+    <ul className="grid gap-4">
+      {groups.map((group) =>
         group.kind === 'series' ? (
           <SeriesCard
             key={group.series.id}
@@ -825,10 +885,27 @@ function SessionList({
   )
 }
 
+/** The header's figures: how many sessions are ahead and when the next is; none while there are none. */
+function upcomingFigures(sessions: ClientSession[] = []): KeyFigure[] {
+  const open = sessions.filter(isOpen)
+  const next = open[0]
+  if (!next) return []
+  return [
+    { key: 'upcoming', label: translate('sessionsUpcoming'), value: open.length },
+    {
+      key: 'next',
+      label: translate('sessionsNext'),
+      value: relativeDay(next.starts_at, next.time_zone),
+      caption: formatClock(next.starts_at, next.time_zone),
+    },
+  ]
+}
+
 export function PortalSessions() {
   const supplier = useSupplier()
   const [asking, setAsking] = useState<Asking | null>(null)
   const participant = usePortalParticipant()
+  const upcoming = useQuery(listQuery('upcoming'))
   const booking = useQuery({
     queryKey: sessionKeys.booking,
     queryFn: getBooking,
@@ -836,30 +913,30 @@ export function PortalSessions() {
     enabled: !participant,
   })
   return (
-    <div className="grid gap-6 sm:gap-8">
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <PageHeader title={translate('sessions')}>
-          {translate('sessionsIntro', { supplier })}
-        </PageHeader>
-        {!participant && booking.data?.mode === 'clients' && (
-          <Button asChild>
-            <Link href={scoped('/book')}>
-              <Plus aria-hidden />
-              {translate('sessionsBook')}
-            </Link>
-          </Button>
-        )}
-      </div>
+    <div className="grid gap-8 sm:gap-10">
+      <PageHeader
+        title={translate('sessions')}
+        figures={upcomingFigures(upcoming.data)}
+        action={
+          !participant &&
+          booking.data?.mode === 'clients' && (
+            <Button asChild>
+              <Link href={scoped('/book')}>
+                <Plus aria-hidden />
+                {translate('sessionsBook')}
+              </Link>
+            </Button>
+          )
+        }
+      >
+        {translate('sessionsIntro', { supplier })}
+      </PageHeader>
       <section aria-labelledby="sessions-upcoming" className="grid gap-3">
-        <h2 id="sessions-upcoming" className="text-title-sm font-medium">
-          {translate('sessionsUpcoming')}
-        </h2>
+        <SectionTitle id="sessions-upcoming">{translate('sessionsUpcoming')}</SectionTitle>
         <SessionList when="upcoming" onAsk={setAsking} />
       </section>
       <section aria-labelledby="sessions-past" className="grid gap-3">
-        <h2 id="sessions-past" className="text-title-sm font-medium">
-          {translate('sessionsPast')}
-        </h2>
+        <SectionTitle id="sessions-past">{translate('sessionsPast')}</SectionTitle>
         <SessionList when="past" />
       </section>
       {asking?.kind === 'cancel' && (
@@ -879,47 +956,3 @@ export const useUpcomingSessions = () =>
     queryFn: () => listSessions('upcoming'),
     retry: false,
   })
-
-/** The overview's "Next session" card: the first session still to come, or nothing. */
-export function NextSessionCard() {
-  const query = useUpcomingSessions()
-  const next = query.data?.find(isOpen)
-  if (!next) return null
-  const day = relativeDay(next.starts_at, next.time_zone)
-  return (
-    <section aria-labelledby="next-session" className={cn(cardClass, 'grid gap-4 p-4 sm:p-6')}>
-      <SectionTitle
-        id="next-session"
-        action={<ViewAll href="/sessions" label={translate('sessionsSeeAll')} />}
-      >
-        {translate('sessionsNext')}
-      </SectionTitle>
-      <div className="flex gap-3">
-        <DateTile iso={next.starts_at} zone={next.time_zone} />
-        <div className="grid min-w-0 flex-1 content-start gap-0.5 leading-tight">
-          <span className="truncate text-body font-medium">{next.title}</span>
-          <span className="text-body-sm text-muted-foreground tabular-nums">
-            {day}, {formatClock(next.starts_at, next.time_zone)}–
-            {formatClock(next.ends_at, next.time_zone)} · {zoneName(next.time_zone)}
-          </span>
-          {next.host_name && (
-            <span className="truncate text-body-sm text-muted-foreground">
-              {translate('sessionsWith', { host: next.host_name })}
-            </span>
-          )}
-        </div>
-      </div>
-      <div className="grid gap-3 text-body-sm">
-        <Place session={next} />
-        <div className="flex flex-wrap gap-2">
-          <JoinButton session={next} />
-          <DownloadLink
-            href={sessionIcsUrl(next.id)}
-            label={translate('sessionsAddToCalendarLabel', { title: next.title, when: when(next) })}
-            text={translate('sessionsAddToCalendar')}
-          />
-        </div>
-      </div>
-    </section>
-  )
-}

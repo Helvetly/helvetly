@@ -20,7 +20,7 @@ import {
 } from '@/lib/portal'
 import { scoped, scopePrefix } from '@/lib/scope'
 
-import { PortalLoadError, WorkspaceMark } from './portal-bits'
+import { PortalCanvas, PortalLoadError, WorkspaceMark } from './portal-bits'
 import { PortalLinksRequest } from './portal-links-request'
 import { PortalNotFound } from './portal-not-found'
 
@@ -80,7 +80,7 @@ export function PortalLogin(props: { workspace?: { name: string; logoUrl?: strin
   )
 
   return (
-    <div className="flex min-h-svh items-center justify-center bg-background bg-[radial-gradient(80rem_36rem_at_50%_-8rem,var(--brand-surface),transparent_70%)] px-4 py-10">
+    <PortalCanvas className="flex items-center justify-center px-4 py-10">
       <div className="grid w-full max-w-[27rem] gap-5">
         {previewExpired && (
           <Callout
@@ -93,7 +93,7 @@ export function PortalLogin(props: { workspace?: { name: string; logoUrl?: strin
           </Callout>
         )}
         {/* A card from sm up; a phone keeps the full width for the six code boxes. */}
-        <div className="sm:rounded-2xl sm:bg-card sm:p-10 sm:shadow-elevation-soft">
+        <div className="sm:rounded-3xl sm:border sm:bg-card sm:p-10">
           {shared ? (
             <PortalLinksRequest />
           ) : step ? (
@@ -139,6 +139,6 @@ export function PortalLogin(props: { workspace?: { name: string; logoUrl?: strin
           <LanguageDialogButton />
         </div>
       </div>
-    </div>
+    </PortalCanvas>
   )
 }
