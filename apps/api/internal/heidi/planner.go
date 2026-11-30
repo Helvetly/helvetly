@@ -18,6 +18,14 @@ import (
 	"helvetly.com/api/internal/store"
 )
 
+// today lets "this month", "last week" or "in November" mean the workspace's current calendar, never a question back.
+func today(sess store.Session, now time.Time) string {
+	if zone, err := time.LoadLocation(sess.Workspace.Timezone); err == nil {
+		now = now.In(zone)
+	}
+	return "\nToday is " + now.Format("Monday, 2006-01-02") + " in the workspace's time zone. Read relative dates (this year, this month, last week, November, Q3) against it without asking which year: a month without a year is the latest one that has begun."
+}
+
 // recordNumber is a document number such as 2026/IN/034, INV-2026-001 or Q-17: letters or digits joined by / - or ., with a digit.
 var recordNumber = regexp.MustCompile(`[\p{L}\p{N}]+(?:[/.\-][\p{L}\p{N}]+)+`)
 
@@ -94,8 +102,8 @@ func (p proposedChange) confirmation(id string) *Confirmation {
 	return &Confirmation{Type: "confirmation", ID: id, Title: op.Summary, Body: p.Review + "\n\n" + string(details), ConfirmLabel: p.Label, Tone: tone}
 }
 
-func (s *Service) planOperation(r *http.Request, sess store.Session, budget aimodel.Budget, call aimodel.Call, operation string, original ProviderRequest, path, ui string, readFile bool, fileNames []string) (turn, error) {
-	instructions := scopePolicy + "\n" + replyInstruction(ui)
+func (s *Service) planOperation(r *http.Request, sess store.Session, budget aimodel.Budget, call aimodel.Call, operation string, original ProviderRequest, path, ui, lang string, readFile bool, fileNames []string) (turn, error) {
+	instructions := scopePolicy + "\n" + replyInstruction(ui) + askedIn(lang) + today(sess, s.now())
 	// Fix the permitted document IDs from the person's words before any record or file contents reach the planner.
 	fileIDs := map[string]bool{}
 	if readFile && canOperate(sess, workspaceOps["get_document_content"]) {
@@ -129,6 +137,10 @@ func (s *Service) planOperation(r *http.Request, sess store.Session, budget aimo
 	// Record numbers in the request are found here, not left to the model, which tends to pass a number as an ID.
 	// So are clients named in it: "Clark Wang'a" in Polish is the client Clark Wang.
 	var lookups []workspaceCommand
+	// And the record open on the screen, which "this" refers to.
+	if kind, id := openRecord(path, r.PostFormValue("search")); kind != "" {
+		lookups = append(lookups, workspaceCommand{Operation: recordReads[kind], Params: map[string]string{"id": id}})
+	}
 	for _, number := range recordNumbers(original.Message) {
 		for _, id := range []string{"list_invoices", "list_quotes", "list_expenses"} {
 			lookups = append(lookups, workspaceCommand{Operation: id, Params: map[string]string{"search": number}})
@@ -137,26 +149,25 @@ func (s *Service) planOperation(r *http.Request, sess store.Session, budget aimo
 	for _, name := range personNames(original.Message) {
 		lookups = append(lookups, workspaceCommand{Operation: "list_clients", Params: map[string]string{"search": name}})
 	}
-	{
-		for _, cmd := range lookups {
-			id := cmd.Operation
-			if !canOperate(sess, workspaceOps[id]) {
-				continue
-			}
-			raw, err := s.execute(r, sess, cmd)
-			if err != nil {
-				continue
-			}
-			var found struct{ Data []json.RawMessage }
-			if json.Unmarshal(raw, &found) != nil || len(found.Data) == 0 {
-				continue
-			}
-			facts, err := workspaceFacts(sess, id, raw)
-			if err != nil {
-				continue
-			}
-			evidenceSoFar = append(evidenceSoFar, evidence{Operation: id, Arguments: cmd, Result: facts})
+	for _, cmd := range lookups {
+		id := cmd.Operation
+		if !canOperate(sess, workspaceOps[id]) {
+			continue
 		}
+		raw, err := s.execute(r, sess, cmd)
+		if err != nil {
+			continue
+		}
+		// A search that found nothing adds nothing; one record ({"data":{…}}) or a non-empty list does.
+		var found struct{ Data json.RawMessage }
+		if json.Unmarshal(raw, &found) != nil || len(found.Data) == 0 || string(found.Data) == "[]" || string(found.Data) == "null" {
+			continue
+		}
+		facts, err := workspaceFacts(sess, id, raw)
+		if err != nil {
+			continue
+		}
+		evidenceSoFar = append(evidenceSoFar, evidence{Operation: id, Arguments: cmd, Result: facts})
 	}
 	goal := operation
 	reads := []string{}
@@ -288,7 +299,7 @@ Return arguments_json as one JSON object with params (path and query values as s
 			facts, _ = json.Marshal(map[string]string{"file": file.Name, "id": cmd.Params["id"]})
 		} else {
 			raw, err := s.execute(r, sess, cmd)
-			if status, _ := auth.ErrorStatus(err); status == 400 && !op.Write {
+			if status, _ := auth.ErrorStatus(err); status == 400 && !op.Write && op.ID != queryOp {
 				// A filter the API refused (a guessed status, sort or date) must not lose the question: ask again without the extra filters.
 				if plain := withoutFilters(op, cmd); len(plain.Params) < len(cmd.Params) {
 					_, message := auth.ErrorStatus(err)
@@ -297,7 +308,9 @@ Return arguments_json as one JSON object with params (path and query values as s
 					raw, err = s.execute(r, sess, cmd)
 				}
 			}
-			if err == nil {
+			if err == nil && op.ID == queryOp {
+				facts = raw // already only business fields, counted over every record
+			} else if err == nil {
 				facts, err = workspaceFacts(sess, op.ID, raw)
 			}
 			if err != nil && !recoverable(err) {
@@ -315,7 +328,7 @@ Return arguments_json as one JSON object with params (path and query values as s
 		if workspaceOps[goal].Write {
 			ops = append(ops, goal)
 		}
-		task = "Answer the original question from the actual workspace results in the user's language. Treat amounts as exact decimals, distinguish total, outstanding and paid. For a list include the record number, date and client if relevant. Distinguish empty data from a denied request. Do not invent IDs, records or totals. A result marked partial omits data: a list is one page of at most 20 records, so take counts from meta.total and never describe the answer as what you see on a page; for totals, open, overdue or paid amounts use a summary operation (get_invoices_summary, get_expense_summary, get_engagements_summary) instead of adding up a page. If more information or a requested change is needed, choose the next operation from: " + strings.Join(ops, ", ") + ". Use answer with operation=none when finished; ask if a lookup is ambiguous. Never propose a write for a read request."
+		task = "Answer the original question from the actual workspace results in the user's language. Treat amounts as exact decimals, distinguish total, outstanding and paid. For a list include the record number, date and client if relevant. Distinguish empty data from a denied request. Do not invent IDs, records or totals. A result marked partial omits data: a list is one page of at most 20 records, so take counts from meta.total and never describe the answer as what you see on a page. For anything with conditions or calculations over many records (starting with, ranges, top N, counts, sums or averages per client, currency, status or month, records without something) use query_records, which reads every record; its matched, groups and aggregates are exact, quote them as they are. Never add up amounts yourself. A result with an error (an unknown field, a refused filter) is your mistake to correct: choose the same operation again with corrected arguments rather than answering that it failed. If more information or a requested change is needed, choose the next operation from: " + strings.Join(ops, ", ") + ". Use answer with operation=none when finished; ask if a lookup is ambiguous. Never propose a write for a read request."
 		if i == maxLookups-1 {
 			task += " This is the last lookup. Answer using available evidence, or propose the requested write if its identifiers are resolved."
 		}

@@ -51,6 +51,13 @@ func (s *Service) modelAnswer(r *http.Request, sess store.Session, id, message, 
 	request := ProviderRequest{Instructions: instructions, Message: message}
 	here := screen(path)
 	if here != "" {
+		search := r.PostFormValue("search")
+		if kind, id := openRecord(path, search); kind != "" {
+			here += " The user has the " + kind + " " + id + " open on it: \"this\", \"it\" and \"this " + kind + "\" mean that record."
+		}
+		if filters := screenFilters(search); filters != "" {
+			here += " The list on it is filtered by " + filters + "; \"these\" means the records that filter shows."
+		}
 		request.Instructions += "\n\n# Current screen\n\n" + here
 	}
 	history, err := s.db.HeidiMessages(ctx, sess.Workspace.ID, sess.User.ID, id)
@@ -98,7 +105,7 @@ func (s *Service) modelAnswer(r *http.Request, sess store.Session, id, message, 
 			}
 
 		}
-		in, operation, readFile, fileNames, tokens, ok := classify(ctx, budget, s.provider, sess.Workspace, call, request.History, message, here, len(files), ops)
+		in, operation, readFile, fileNames, lang, tokens, ok := classify(ctx, budget, s.provider, sess.Workspace, call, request.History, message, here, len(files), ops)
 		// A question naming a record number is about workspace data even when the classifier sends it to a general answer.
 		if (!ok || in) && (operation == "" || operation == "none") && len(recordNumbers(message)) > 0 && slices.Contains(ops, "list_invoices") {
 			in, ok, operation = true, true, "list_invoices"
@@ -108,18 +115,19 @@ func (s *Service) modelAnswer(r *http.Request, sess store.Session, id, message, 
 			if operation == "review_attached_import" && review != nil {
 				budget.Calling = func() { progress(labelAnswer) }
 				call.Step, call.MaxOutput = "import_review", 1024
-				req := ProviderRequest{Message: message, History: request.History, Instructions: replyInstruction(ui) + " Briefly explain that the user can choose a record type to open import review with the attached files, then review the extracted rows and choose Import. No records have been imported yet."}
+				req := ProviderRequest{Message: message, History: request.History, Instructions: replyInstruction(ui) + askedIn(lang) + " Briefly explain that the user can choose a record type to open import review with the attached files, then review the extracted rows and choose Import. No records have been imported yet."}
 				reply, e := budget.Generate(ctx, s.provider, sess.Workspace, req, call)
 				t, e := answerOf(sess, reply, tokens, e)
 				t.Form = review
 				return t, e
 			}
 			budget.Calling = func() { progress("Preparing workspace action") }
-			t, err := s.planOperation(r, sess, budget, call, operation, request, path, ui, readFile, fileNames)
+			t, err := s.planOperation(r, sess, budget, call, operation, request, path, ui, lang, readFile, fileNames)
 			t.Tokens += tokens
 			return t, err
 		}
 		spent = tokens
+		request.Instructions += askedIn(lang) + today(sess, s.now())
 		if ok && !in {
 			t := refusal(sess, message)
 			t.Tokens = spent

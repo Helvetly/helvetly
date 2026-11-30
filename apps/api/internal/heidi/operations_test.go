@@ -670,3 +670,21 @@ func TestARefusedFilterIsDroppedAndTheReadAskedAgain(t *testing.T) {
 		t.Fatalf("%d %s queries=%v", w.Code, w.Body, queries)
 	}
 }
+
+func TestOpenRecordAndFiltersFromTheScreen(t *testing.T) {
+	for _, tc := range []struct{ path, search, kind, id string }{
+		{"/invoices", "?id=inv_1", "invoice", "inv_1"},
+		{"/clients", "?drawer=client:cli_1&drawer=invoice:inv_2", "invoice", "inv_2"},
+		{"/documents", "?file=doc_9", "document", "doc_9"},
+		{"/invoices", "?id=../../members", "", ""},
+		{"/invoices", "?drawer=invoice:new", "", ""},
+		{"/members", "?id=usr_1", "", ""},
+	} {
+		if kind, id := openRecord(tc.path, tc.search); kind != tc.kind || id != tc.id {
+			t.Errorf("%s%s: %s %s", tc.path, tc.search, kind, id)
+		}
+	}
+	if got := screenFilters("?status=open&q=Lumen&evil=x"); got != "q=Lumen, status=open" {
+		t.Error(got)
+	}
+}

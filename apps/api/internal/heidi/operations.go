@@ -70,6 +70,7 @@ var workspaceOps = func() map[string]openapi.Operation {
 		}
 		ops[op.ID] = op
 	}
+	ops[queryOp] = queryOperation
 	return ops
 }()
 
@@ -92,6 +93,9 @@ func (s *Service) requireCurrentAccess(ctx context.Context, q store.Q, r *http.R
 }
 
 func canOperate(sess store.Session, op openapi.Operation) bool {
+	if op.ID == queryOp {
+		return queryAllowed(sess)
+	}
 	for _, scope := range permissions.Required(op.Method, op.Path) {
 		if !permissions.AllowsAny(sess.Role, sess.Scopes, scope) {
 			return false
@@ -116,6 +120,7 @@ type workspaceCommand struct {
 	Operation string            `json:"operation"`
 	Params    map[string]string `json:"params,omitempty"`
 	Body      json.RawMessage   `json:"body,omitempty"`
+	all       bool              // query_records reading every page; never set by a model
 }
 
 // body is the JSON body to send. Models fill the field even when there is none: null, "" or {} for an operation
@@ -170,7 +175,7 @@ func (c workspaceCommand) target(op openapi.Operation) (string, error) {
 	for _, p := range op.Params {
 		if p.In == "query" && (p.Name == "page_size" || p.Name == "limit") {
 			n, err := strconv.Atoi(query.Get(p.Name))
-			if err != nil || n < 1 || n > 20 {
+			if !c.all && (err != nil || n < 1 || n > 20) {
 				query.Set(p.Name, "20")
 			}
 		}
@@ -249,6 +254,9 @@ func (s *Service) dispatch(r *http.Request, sess store.Session, c workspaceComma
 
 func (s *Service) execute(r *http.Request, sess store.Session, c workspaceCommand) (json.RawMessage, error) {
 	op := workspaceOps[c.Operation]
+	if op.ID == queryOp {
+		return s.queryRecords(r, sess, c.body(op))
+	}
 	if op.ID == "latest_issued_invoice" {
 		if err := s.requireCurrentAccess(r.Context(), s.db.Q, r, sess); err != nil {
 			return nil, err
