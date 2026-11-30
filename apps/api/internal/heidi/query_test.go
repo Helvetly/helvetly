@@ -66,3 +66,11 @@ func TestNoMatchShowsTheValuesPresent(t *testing.T) {
 		t.Fatal(string(raw), err)
 	}
 }
+
+func TestGroupByMonthOfADate(t *testing.T) {
+	rows := []map[string]string{{"issue_date": "2026-01-05", "total": "10.00", "currency": "CHF"}, {"issue_date": "2026-01-20", "total": "5.50", "currency": "CHF"}, {"issue_date": "2026-03-01", "total": "1.00", "currency": "CHF"}}
+	raw, err := runQuery(recordQuery{Source: "invoices", GroupBy: "issue_date:month", Aggregate: "sum", Of: "total"}, rows)
+	if err != nil || !strings.Contains(string(raw), `"issue_date:month":"2026-01","sum_total":"15.50"`) {
+		t.Fatal(string(raw), err)
+	}
+}

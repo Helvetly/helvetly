@@ -12,6 +12,7 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"time"
 
 	"helvetly.com/api/internal/auth"
 	"helvetly.com/api/internal/openapi"
@@ -42,7 +43,7 @@ var queryBody = json.RawMessage(`{"type":"object","required":["source"],"propert
 "sort":{"type":"string","description":"Field to sort by."},
 "desc":{"type":"boolean"},
 "limit":{"type":"integer","description":"Rows to return, at most 200; matched counts every record."},
-"group_by":{"type":"string","description":"Field to group by, such as currency, status or client.name."},
+"group_by":{"type":"string","description":"Field to group by, such as currency, status or client.name; a date field with :month, :year or :weekday groups by that part, such as issue_date:month."},
 "aggregate":{"type":"string","enum":["count","sum","avg","min","max"]},
 "of":{"type":"string","description":"Numeric field to aggregate, such as total or amount_due."}}}`)
 
@@ -54,6 +55,7 @@ var queryOperation = openapi.Operation{
 		"Never add amounts of different currencies: total or average per currency (group_by currency). Countries are ISO codes (PL, CH, DE). " +
 		"When nothing matched, values_present shows what the filtered fields hold; query again with those values. " +
 		"Invoices and quotes mean issued ones (status ne draft) unless the user asks about drafts or all of them; unpaid or due means status in open,overdue; first, last, newest and oldest go by issue_date (expenses by document_date). " +
+		"Agreements, contracts and other files are documents (name, kind, tags). Names may be written in another language than the user's (warsztat strategii marki is Brand strategy workshop): when a name matches nothing, read the source without that condition and choose by meaning. " +
 		"To combine sources (invoices of clients in a country), query the clients first, then the invoices with client.name in those names. Fields per source:" + queryFieldGuide(),
 }
 
@@ -342,7 +344,8 @@ func runQuery(q recordQuery, rows []map[string]string) (json.RawMessage, error) 
 		}
 		return invalid(fmt.Sprintf("query_records: %s has no field %q; fields: %s", q.Source, f, strings.Join(known, ", ")))
 	}
-	for _, f := range append([]string{q.Sort, q.GroupBy, q.Of}, func() (fs []string) {
+	groupField, _, _ := strings.Cut(q.GroupBy, ":")
+	for _, f := range append([]string{q.Sort, groupField, q.Of}, func() (fs []string) {
 		for _, c := range q.Where {
 			fs = append(fs, c.Field)
 		}
@@ -409,7 +412,7 @@ func runQuery(q recordQuery, rows []map[string]string) (json.RawMessage, error) 
 		for _, row := range matched {
 			key := ""
 			if q.GroupBy != "" {
-				key = row[q.GroupBy]
+				key = groupKey(row, q.GroupBy)
 			}
 			if _, seen := groups[key]; !seen {
 				order = append(order, key)
@@ -449,6 +452,23 @@ func runQuery(q recordQuery, rows []map[string]string) (json.RawMessage, error) 
 		raw, err = json.Marshal(map[string]any{"data": result, "partial": false})
 	}
 	return raw, err
+}
+
+// groupKey is a row's group: a field's value, or a part of a date field (issue_date:month is 2026-11).
+func groupKey(row map[string]string, by string) string {
+	field, part, _ := strings.Cut(by, ":")
+	v := row[field]
+	day, err := time.Parse(time.DateOnly, v[:min(10, len(v))])
+	if part == "" || err != nil {
+		return v
+	}
+	switch part {
+	case "year":
+		return day.Format("2006")
+	case "weekday":
+		return day.Format("Monday")
+	}
+	return day.Format("2006-01")
 }
 
 func aggregate(kind, field string, rows []map[string]string) string {
