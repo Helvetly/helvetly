@@ -6578,5 +6578,13 @@
   "chooseARegionFromTheList": "Scegli una regione dall’elenco.",
   "numberAndDateFormat": "Formato di numeri e date",
   "howAmountsAndDatesAreWrittenForEveryone": "Come importi e date vengono scritti per tutti in questo workspace: separatori, posizione della valuta e ordine della data. Automatico segue il browser di ogni persona. La lingua dell’interfaccia resta quella di ciascuno; PDF ed e-mail mantengono il loro formato.",
-  "onlyAnOwnerOrAdminCanChangeTheFormat": "Solo un proprietario o un amministratore può modificare il formato."
+  "onlyAnOwnerOrAdminCanChangeTheFormat": "Solo un proprietario o un amministratore può modificare il formato.",
+  "quickbooksInvoices": "QuickBooks: fatture",
+  "quickbooksBills": "QuickBooks: spese come fatture fornitori",
+  "form1099Summary": "Riepilogo 1099 {year}",
+  "aboutUsExports": "Informazioni su QuickBooks e 1099",
+  "quickbooksExportHint": "I file QuickBooks usano le colonne dell’importazione di fatture e fatture fornitori di QuickBooks Online, con date nel formato MM/GG/AAAA. Le note di credito sono escluse: l’importazione fatture non accetta credit memo. QuickBooks disattiva l’importazione fatture quando la sales tax è configurata nell’azienda; il tuo commercialista potrebbe aver bisogno di un’app di importazione per la colonna della sales tax.",
+  "form1099Hint": "Il riepilogo 1099 somma le spese pagate nell’anno per fornitore e segnala quelle pari o superiori alla soglia 1099-NEC dell’IRS. Helvetly non sa se un fornitore è una corporation, in genere esente, quindi sono elencati tutti i fornitori: decide il tuo commercialista chi riceve un modulo. Non è una dichiarazione all’IRS.",
+  "auditLedgerExported": "Contabilità esportata",
+  "auditSentenceLedgerExported": "{format, select, quickbooks_invoices {File fatture QuickBooks scaricato} quickbooks_expenses {File fatture fornitori QuickBooks scaricato} other {Riepilogo 1099 scaricato}}"
 }

@@ -43,6 +43,8 @@ func (s *Service) Register(mux *http.ServeMux) {
 	handle("GET /api/v1/ledger/journal", s.journal)
 	handle("GET /api/v1/ledger/accounts/{code}", s.statement)
 	handle("GET /api/v1/ledger/export", s.export)
+	handle("GET /api/v1/ledger/quickbooks", s.quickbooks)
+	handle("GET /api/v1/ledger/1099", s.form1099)
 	handle("GET /api/v1/ledger/settings", s.settings)
 	handle("PUT /api/v1/ledger/settings", s.saveSettings)
 }

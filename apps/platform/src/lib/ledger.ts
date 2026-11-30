@@ -82,3 +82,10 @@ export const ledgerExportUrl = (
   from: string,
   to: string,
 ) => `/api/v1/ledger/export?${range(from, to)}&format=${format}`
+
+/** US sellers only: a QuickBooks Online import file of the period's invoices or expenses (as bills). */
+export const quickbooksExportUrl = (kind: 'invoices' | 'expenses', from: string, to: string) =>
+  `/api/v1/ledger/quickbooks?${range(from, to)}&kind=${kind}`
+
+/** US sellers only: the payees of a tax year, flagged at the 1099-NEC threshold. */
+export const form1099Url = (year: number) => `/api/v1/ledger/1099?year=${year}`

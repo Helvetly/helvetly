@@ -6578,5 +6578,13 @@
   "chooseARegionFromTheList": "Choisissez une région dans la liste.",
   "numberAndDateFormat": "Format des nombres et des dates",
   "howAmountsAndDatesAreWrittenForEveryone": "La façon dont les montants et les dates s’écrivent pour tout l’espace de travail : séparateurs, position de la devise et ordre de la date. Automatique suit le navigateur de chaque personne. La langue de l’interface reste celle de chacun ; les PDF et les e-mails gardent leur format.",
-  "onlyAnOwnerOrAdminCanChangeTheFormat": "Seul un propriétaire ou un administrateur peut modifier le format."
+  "onlyAnOwnerOrAdminCanChangeTheFormat": "Seul un propriétaire ou un administrateur peut modifier le format.",
+  "quickbooksInvoices": "QuickBooks : factures",
+  "quickbooksBills": "QuickBooks : dépenses en factures fournisseurs",
+  "form1099Summary": "Récapitulatif 1099 {year}",
+  "aboutUsExports": "À propos de QuickBooks et du 1099",
+  "quickbooksExportHint": "Les fichiers QuickBooks reprennent les colonnes de l’import de factures et de factures fournisseurs de QuickBooks Online, dates au format MM/JJ/AAAA. Les notes de crédit sont exclues : l’import de factures n’accepte pas les credit memos. QuickBooks désactive l’import de factures dès que la sales tax est configurée dans le dossier ; votre comptable aura peut-être besoin d’une application d’import pour la colonne de sales tax.",
+  "form1099Hint": "Le récapitulatif 1099 additionne les dépenses payées dans l’année par fournisseur et signale celles qui atteignent le seuil 1099-NEC de l’IRS. Helvetly ne sait pas si un fournisseur est une corporation, en général exemptée : tous les fournisseurs sont donc listés et votre comptable décide qui reçoit un formulaire. Ce n’est pas une déclaration à l’IRS.",
+  "auditLedgerExported": "Comptabilité exportée",
+  "auditSentenceLedgerExported": "{format, select, quickbooks_invoices {Fichier de factures QuickBooks téléchargé} quickbooks_expenses {Fichier de factures fournisseurs QuickBooks téléchargé} other {Récapitulatif 1099 téléchargé}}"
 }

@@ -8,6 +8,7 @@ import { ConfirmDialog } from '@helvetly/ui/components/confirm-dialog'
 import { DropdownMenu, DropdownMenuTrigger } from '@helvetly/ui/components/dropdown-menu'
 import { EmptyState } from '@helvetly/ui/components/empty-state'
 import { FormField } from '@helvetly/ui/components/form-field'
+import { HelpPopover } from '@helvetly/ui/components/help-popover'
 import { Loader } from '@helvetly/ui/components/loader'
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from '@helvetly/ui/components/sheet'
 import { formatDate } from '@helvetly/ui/lib/format'
@@ -40,14 +41,16 @@ import { FormSection } from '@/components/form-section'
 import { apiFieldErrors, type FieldErrors } from '@/components/section-form'
 import { errorMessage } from '@/lib/api'
 import { translate } from '@/lib/i18n'
-import { formatAmount, PAYMENT_METHODS, today } from '@/lib/invoices'
+import { formatAmount, PAYMENT_METHODS, today, useInvoiceSettings } from '@/lib/invoices'
 import {
   balanceSortValue,
   DEFAULT_SORT,
   fetchLedger,
   fetchLedgerSettings,
   fetchStatement,
+  form1099Url,
   ledgerExportUrl,
+  quickbooksExportUrl,
   saveLedgerSettings,
   SORT_FIELDS,
   type LedgerAccounts,
@@ -161,6 +164,8 @@ export function LedgerPage() {
   const [accounts, setAccounts] = useState(false)
   const { from, to } = rangeOf(year, part)
   const lock = useFeatureLock('ledger_exports')
+  // QuickBooks and 1099 are for a seller in the United States; nobody else sees them.
+  const us = useInvoiceSettings().data?.seller.country === 'US'
   const report = useQuery({
     queryKey: ['ledger', from, to],
     queryFn: () => fetchLedger(from, to),
@@ -226,17 +231,49 @@ export function LedgerPage() {
               kind="dropdown"
               className="min-w-0"
               menu={{
-                actions: FORMATS.map(([format, label]) => ({
-                  id: format,
-                  group: 'view',
-                  icon: <FileDown />,
-                  label,
-                  href: localizedHref(ledgerExportUrl(format, from, to)),
-                  download: true,
-                })),
+                actions: [
+                  ...FORMATS.map(([format, label]) => ({
+                    id: format,
+                    group: 'view' as const,
+                    icon: <FileDown />,
+                    label,
+                    href: localizedHref(ledgerExportUrl(format, from, to)),
+                    download: true,
+                  })),
+                  us && {
+                    id: 'quickbooks-invoices',
+                    group: 'view',
+                    icon: <FileDown />,
+                    label: translate('quickbooksInvoices'),
+                    href: localizedHref(quickbooksExportUrl('invoices', from, to)),
+                    download: true,
+                  },
+                  us && {
+                    id: 'quickbooks-expenses',
+                    group: 'view',
+                    icon: <FileDown />,
+                    label: translate('quickbooksBills'),
+                    href: localizedHref(quickbooksExportUrl('expenses', from, to)),
+                    download: true,
+                  },
+                  us && {
+                    id: 'form-1099',
+                    group: 'view',
+                    icon: <FileDown />,
+                    label: translate('form1099Summary', { year }),
+                    href: localizedHref(form1099Url(year)),
+                    download: true,
+                  },
+                ],
               }}
             />
           </DropdownMenu>
+          {us && (
+            <HelpPopover label={translate('aboutUsExports')} title={translate('aboutUsExports')}>
+              <p>{translate('quickbooksExportHint')}</p>
+              <p>{translate('form1099Hint')}</p>
+            </HelpPopover>
+          )}
           <Button variant="outline" size="lg" onClick={() => setAccounts(true)}>
             <ListTree />
             {translate('accounts2')}

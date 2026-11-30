@@ -78,6 +78,8 @@ var gated = map[string]Feature{
 	"GET /api/v1/ledger/journal":         store.FeatureLedgerExports,
 	"GET /api/v1/ledger/accounts/{code}": store.FeatureLedgerExports,
 	"GET /api/v1/ledger/export":          store.FeatureLedgerExports,
+	"GET /api/v1/ledger/quickbooks":      store.FeatureLedgerExports,
+	"GET /api/v1/ledger/1099":            store.FeatureLedgerExports,
 	"PUT /api/v1/ledger/settings":        store.FeatureLedgerExports,
 
 	"GET /api/v1/workspace/export":                store.FeatureDataExport,
