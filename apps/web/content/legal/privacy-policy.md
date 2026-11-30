@@ -122,7 +122,31 @@ suggestions can be wrong and are suggestions for you to check.
 
 Helvetly keeps topic counts for completed lookups and actions to personalise suggestions across your chats in this workspace. In Account settings you can view and clear these counts and your reply style, or turn memory off. The counts stay in Helvetly.
 
-## 5. Recipients and transfers abroad
+## 5. Calendar and Zoom connections
+
+Any member can connect their own Google Calendar, Microsoft 365 or Outlook calendar, or Zoom account under
+Scheduling. Each connection is optional, made by that member only, and can be disconnected at any time in
+Helvetly or in the provider's account settings.
+
+- **Google Calendar** asks for two permissions: `calendar.events`, to create, update and delete the events of the
+  member's Helvetly sessions and to read events in the calendars the member chooses, so they show as busy times;
+  and `calendar.calendarlist.readonly`, to list the member's calendars so the member can choose them. Microsoft is
+  asked for the equivalent permissions. **Zoom** is used only to create, change and delete meetings for online
+  sessions in the member's own Zoom account.
+- Helvetly stores the access tokens and, for each imported event, its time and details (title, location,
+  description, link), encrypted. The details are shown to the member who connected the calendar, and to other
+  members of the workspace only if that member shares them for that calendar; everyone else sees "Busy".
+- The data is used only to show availability, prevent double bookings and keep sessions in sync with the member's
+  calendar. It is not sold, not used for advertising, not shared with anyone else unless the law requires it, not
+  included in the workspace export, and never sent to OpenAI, Heidi or any other AI model.
+- Disconnecting deletes the tokens and the imported events. Events that have ended are deleted automatically.
+  Leaving or deleting a workspace revokes the connection.
+
+Helvetly's use and transfer to any other app of information received from Google APIs will adhere to the
+[Google API Services User Data Policy](https://developers.google.com/terms/api-services-user-data-policy), including the Limited Use requirements. Data received from Google Workspace APIs is not used to develop,
+improve or train generalised or non-personalised AI or machine-learning models.
+
+## 6. Recipients and transfers abroad
 
 The services that process data for us are listed in [subprocessors.md](subprocessors.md). Some are
 in the USA (Stripe, Google, OpenAI, Cloudflare). We disclose data abroad only where nDSG Art. 16–17
@@ -133,7 +157,7 @@ or under the standard contractual clauses recognised by the FDPIC and the Europe
 Helvetly sends nothing to tax authorities or e-invoicing networks: customers download VAT returns
 and e-invoice files and submit them themselves.
 
-## 6. Your rights
+## 7. Your rights
 
 You can ask for access to your data (nDSG Art. 25, GDPR Art. 15), have it corrected or deleted, object
 to or restrict processing, and receive it in a common machine-readable format (nDSG Art. 28, GDPR
@@ -159,7 +183,7 @@ ask you to confirm your identity first. You may complain to the Federal Data Pro
 Information Commissioner (FDPIC, www.edoeb.admin.ch) or, in the EU, to your national data protection
 authority.
 
-## 7. California residents (CCPA)
+## 8. California residents (CCPA)
 
 If you live in California, the California Consumer Privacy Act, as amended by the California Privacy
 Rights Act (CCPA), gives you the rights below for the personal information Helvetly handles as a
@@ -197,7 +221,7 @@ email address of your Helvetly account. An authorised agent can make a request f
 signed permission; we may ask you to confirm your identity with us directly. We will not discriminate
 against you for exercising any of these rights.
 
-## 8. Security
+## 9. Security
 
 Passwordless sign-in (Google, email codes, passkeys) with optional two-factor authentication;
 session and API tokens stored only as SHA-256 hashes; encrypted connections; every workspace's data
@@ -205,6 +229,6 @@ is separated in every query; financial records in an append-only, hash-chained l
 configured for it, issued invoices and booked receipts are locked against deletion (S3 Object Lock);
 data at rest is encrypted and backed up regularly.
 
-## 9. Changes
+## 10. Changes
 
 We publish changes here with their date. Last change: 30 November 2026.

@@ -113,7 +113,32 @@ geïmporteerde gegevens en ordeningsvoorstellen kunnen onjuist zijn en zijn sugg
 
 Helvetly telt per onderwerp afgeronde zoekopdrachten en acties om vragen voor te stellen in volgende gesprekken in deze werkruimte. In je accountinstellingen kun je de tellingen en je antwoordstijl bekijken en wissen, of het geheugen uitschakelen. De tellingen blijven in Helvetly.
 
-## 5. Ontvangers en doorgifte naar het buitenland
+## 5. Agenda- en Zoom-koppelingen
+
+Elk lid kan onder Planning zijn eigen Google-agenda, Microsoft 365- of Outlook-agenda of Zoom-account koppelen. Elke
+koppeling is optioneel, wordt alleen door dat lid gemaakt en kan altijd worden verbroken in Helvetly of in de
+accountinstellingen van de aanbieder.
+
+- **Google Agenda** vraagt twee machtigingen: `calendar.events`, om de afspraken van de Helvetly-sessies van het lid
+  te maken, te wijzigen en te verwijderen en afspraken in de agenda's die het lid kiest als bezette tijden te lezen; en
+  `calendar.calendarlist.readonly`, om de agenda's van het lid op te sommen zodat het ze kan kiezen. Aan Microsoft
+  worden de overeenkomstige machtigingen gevraagd. **Zoom** wordt alleen gebruikt om vergaderingen voor online sessies
+  in het eigen Zoom-account van het lid te maken, te wijzigen en te verwijderen.
+- Helvetly bewaart de toegangstokens en, per geïmporteerde afspraak, de tijd en details (titel, locatie, beschrijving,
+  link) versleuteld. De details ziet het lid dat de agenda koppelde, en andere leden van de werkruimte alleen als het
+  lid ze voor die agenda deelt; anderen zien „Bezet”.
+- De gegevens dienen alleen om beschikbaarheid te tonen, dubbele boekingen te voorkomen en sessies met de agenda van
+  het lid te synchroniseren. Ze worden niet verkocht, niet voor reclame gebruikt, met niemand gedeeld tenzij de wet dat
+  eist, niet opgenomen in de export van de werkruimte en nooit naar OpenAI, Heidi of een ander AI-model gestuurd.
+- Ontkoppelen verwijdert de tokens en de geïmporteerde afspraken. Afgelopen afspraken worden automatisch verwijderd.
+  Een werkruimte verlaten of verwijderen trekt de koppeling in.
+
+Helvetly's use and transfer to any other app of information received from Google APIs will adhere to the
+[Google API Services User Data Policy](https://developers.google.com/terms/api-services-user-data-policy), including the Limited Use requirements. (Het gebruik en de doorgifte door Helvetly van informatie uit Google-API's
+volgen dit beleid, inclusief de Limited Use-vereisten.) Gegevens uit Google Workspace-API's worden niet gebruikt om
+algemene of niet-gepersonaliseerde AI- of machine-learningmodellen te ontwikkelen, te verbeteren of te trainen.
+
+## 6. Ontvangers en doorgifte naar het buitenland
 
 De diensten die voor ons gegevens verwerken staan in [subprocessors.md](subprocessors.md).
 Sommige bevinden zich in de VS (Stripe, Google, OpenAI, Cloudflare). We verstrekken gegevens alleen
@@ -125,7 +150,7 @@ erkende standaardcontractbepalingen.
 Helvetly verstuurt niets naar belastingautoriteiten of e-facturatienetwerken: klanten downloaden
 btw-aangiften en e-factuurbestanden en dienen deze zelf in.
 
-## 6. Je rechten
+## 7. Je rechten
 
 Je kunt inzage vragen (nDSG art. 25, GDPR art. 15), gegevens laten corrigeren of verwijderen,
 bezwaar maken tegen verwerking of deze beperken, en gegevens in een gangbaar machineleesbaar
@@ -145,7 +170,7 @@ of voor andere vragen; we kunnen eerst om bevestiging van je identiteit vragen. 
 indienen bij de Zwitserse toezichthouder (FDPIC, www.edoeb.admin.ch) of, in de EU, je nationale
 gegevensbeschermingsautoriteit.
 
-## 7. Inwoners van Californië (CCPA)
+## 8. Inwoners van Californië (CCPA)
 
 Als je in Californië woont, geeft de California Consumer Privacy Act, zoals gewijzigd door de California Privacy Rights Act (CCPA), je de onderstaande rechten voor de persoonlijke informatie die Helvetly als onderneming (business) verwerkt (de gegevens als verwerkingsverantwoordelijke in sectie 3).
 
@@ -159,7 +184,7 @@ Als je in Californië woont, geeft de California Consumer Privacy Act, zoals gew
 
 **Je rechten.** Je kunt ons vragen je te vertellen welke persoonlijke informatie wij over je hebben verzameld, uit welke bronnen, voor welke doeleinden en aan wie wij die hebben verstrekt; je een kopie te geven; die te verwijderen; en die te corrigeren. Je kunt je ook verzetten tegen elke verkoop of elk delen (opt-out). Schrijf naar [support@helvetly.com](mailto:support@helvetly.com) of gebruik de zelfbedieningsopties in sectie 6. Wij bevestigen je verzoek binnen 10 werkdagen en beantwoorden het binnen 45 dagen (eenmalig te verlengen met nog eens 45 dagen, met bericht). Wij verifiëren je identiteit door je te vragen het verzoek te bevestigen vanaf het e-mailadres van je Helvetly-account. Een gemachtigde kan met je ondertekende toestemming een verzoek namens jou doen; wij kunnen je vragen je identiteit rechtstreeks bij ons te bevestigen. Wij zullen je niet benadelen omdat je een van deze rechten uitoefent.
 
-## 8. Beveiliging
+## 9. Beveiliging
 
 Aanmelden zonder wachtwoord (Google, e-mailcodes, passkeys) met optionele tweefactorauthenticatie;
 sessie- en API-tokens uitsluitend als SHA-256-hashes opgeslagen; versleutelde verbindingen;
@@ -168,6 +193,6 @@ via hashes gekoppeld log; waar de opslag ervoor is ingesteld zijn uitgegeven fac
 bonnen tegen verwijdering vergrendeld (S3 Object Lock); opgeslagen gegevens worden versleuteld en
 regelmatig geback-upt.
 
-## 9. Wijzigingen
+## 10. Wijzigingen
 
 We publiceren wijzigingen hier met hun datum. Laatst gewijzigd: 30 november 2026.

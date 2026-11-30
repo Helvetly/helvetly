@@ -136,7 +136,34 @@ classement peuvent être erronées et sont des propositions à vérifier.
 
 Helvetly compte les consultations et les actions réalisées par sujet pour vous suggérer des questions lors de vos prochaines conversations dans cet espace. Dans les paramètres du compte, vous pouvez consulter et effacer ces compteurs et votre style de réponse, ou désactiver la mémoire. Les compteurs restent dans Helvetly.
 
-## 5. Destinataires et transferts à l’étranger
+## 5. Connexions d’agenda et Zoom
+
+Chaque membre peut connecter, sous Planification, son propre agenda Google, Microsoft 365 ou Outlook, ou son compte
+Zoom. Chaque connexion est facultative, établie par ce seul membre, et peut être déconnectée à tout moment dans
+Helvetly ou dans les paramètres du compte du fournisseur.
+
+- **Google Agenda** demande deux autorisations : `calendar.events`, pour créer, modifier et supprimer les événements
+  des séances Helvetly du membre et lire les événements des agendas qu’il choisit, affichés comme plages occupées ; et
+  `calendar.calendarlist.readonly`, pour lister ses agendas afin qu’il les choisisse. Microsoft reçoit une demande
+  d’autorisations équivalentes. **Zoom** sert uniquement à créer, modifier et supprimer les réunions des séances en
+  ligne dans le compte Zoom du membre.
+- Helvetly stocke, chiffrés, les jetons d’accès et, pour chaque événement importé, son horaire et ses détails (titre,
+  lieu, description, lien). Les détails sont visibles par le membre qui a connecté l’agenda, et par les autres membres
+  de l’espace de travail seulement s’il les partage pour cet agenda ; les autres voient « Occupé ».
+- Ces données servent uniquement à afficher les disponibilités, éviter les doubles réservations et synchroniser les
+  séances avec l’agenda du membre. Elles ne sont ni vendues, ni utilisées à des fins publicitaires, ni communiquées à
+  des tiers sauf obligation légale, ni incluses dans l’export de l’espace de travail, et jamais envoyées à OpenAI, à
+  Heidi ni à un autre modèle d’IA.
+- La déconnexion supprime les jetons et les événements importés. Les événements passés sont supprimés automatiquement.
+  Quitter ou supprimer un espace de travail révoque la connexion.
+
+Helvetly's use and transfer to any other app of information received from Google APIs will adhere to the
+[Google API Services User Data Policy](https://developers.google.com/terms/api-services-user-data-policy), including the Limited Use requirements. (L’utilisation et le transfert par Helvetly des informations reçues des
+API Google respectent cette politique, y compris les exigences de Limited Use.) Les données reçues des API Google
+Workspace ne servent pas à développer, améliorer ou entraîner des modèles d’IA ou d’apprentissage automatique
+généralisés ou non personnalisés.
+
+## 6. Destinataires et transferts à l’étranger
 
 Les services traitant des données pour nous figurent dans la [liste des sous-traitants](subprocessors.md).
 Certains se trouvent aux États-Unis (Stripe, Google, OpenAI, Cloudflare). Nous ne communiquons des
@@ -148,7 +175,7 @@ sur la base des clauses contractuelles types reconnues par le PFPDT et la Commis
 Helvetly n’envoie rien aux autorités fiscales ni aux réseaux de facturation électronique : les
 clients téléchargent les décomptes TVA et fichiers de facturation électronique et les transmettent eux-mêmes.
 
-## 6. Vos droits
+## 7. Vos droits
 
 Vous pouvez demander l’accès à vos données (art. 25 nLPD, art. 15 RGPD), leur rectification ou
 suppression, vous opposer au traitement ou en demander la limitation, et les recevoir dans un format
@@ -175,7 +202,7 @@ demander de confirmer votre identité. Vous pouvez déposer une réclamation aup
 à la protection des données et à la transparence (PFPDT, www.edoeb.admin.ch) ou, dans l’UE, auprès de
 votre autorité nationale de protection des données.
 
-## 7. Résidents de Californie (CCPA)
+## 8. Résidents de Californie (CCPA)
 
 Si vous résidez en Californie, le California Consumer Privacy Act, tel que modifié par le California Privacy Rights Act (CCPA), vous donne les droits ci-dessous sur les informations personnelles que Helvetly traite en tant qu’entreprise (business), c’est-à-dire les données traitées comme responsable (rubrique 3).
 
@@ -189,7 +216,7 @@ Si vous résidez en Californie, le California Consumer Privacy Act, tel que modi
 
 **Vos droits.** Vous pouvez nous demander de vous indiquer quelles informations personnelles nous avons collectées à votre sujet, auprès de quelles sources, pour quelles finalités et à qui nous les avons communiquées ; de vous en remettre une copie ; de les supprimer ; et de les corriger. Vous pouvez aussi vous opposer à toute vente ou à tout partage (opt-out). Écrivez à [support@helvetly.com](mailto:support@helvetly.com) ou utilisez les options en libre-service de la rubrique 6. Nous accusons réception de votre demande sous 10 jours ouvrables et y répondons sous 45 jours (prolongeable une fois de 45 jours supplémentaires, avec notification). Nous vérifions votre identité en vous demandant de confirmer la demande depuis l’adresse e-mail de votre compte Helvetly. Un mandataire autorisé peut présenter une demande pour vous avec votre autorisation signée ; nous pouvons vous demander de confirmer votre identité directement auprès de nous. Nous ne vous traiterons pas de manière discriminatoire parce que vous exercez l’un de ces droits.
 
-## 8. Sécurité
+## 9. Sécurité
 
 Connexion sans mot de passe (Google, codes par e-mail, clés d’accès) avec double authentification
 facultative ; jetons de session et d’API conservés uniquement sous forme d’empreintes SHA-256 ;
@@ -198,6 +225,6 @@ financières dans un journal chaîné par hachage en ajout uniquement ; si le st
 cet effet, factures émises et justificatifs comptabilisés protégés contre la suppression (S3 Object
 Lock) ; données au repos chiffrées et sauvegardées régulièrement.
 
-## 9. Modifications
+## 10. Modifications
 
 Nous publions ici les modifications avec leur date. Dernière modification : 30 novembre 2026.
