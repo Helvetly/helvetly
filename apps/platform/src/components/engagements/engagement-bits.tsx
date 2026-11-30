@@ -16,15 +16,16 @@ const ATTENTION: Record<Attention, string> = {
   ending_soon: translate('endingSoon'),
 }
 
-const STATUS: Record<Engagement['status'], string> = {
+export const STATUS_LABELS: Record<Engagement['status'], string> = {
   scheduled: translate('scheduled'),
   active: translate('active'),
   ended: translate('ended'),
   cancelled: translate('cancelled'),
+  done: translate('done'),
 }
 
 export function EngagementStatusBadge({ status }: { status: Engagement['status'] }) {
-  return <Badge tone={STATUS_TONES.engagement[status]}>{STATUS[status]}</Badge>
+  return <Badge tone={STATUS_TONES.engagement[status]}>{STATUS_LABELS[status]}</Badge>
 }
 
 export function AttentionBadges({ attention }: { attention: Engagement['attention'] }) {
@@ -93,7 +94,7 @@ export function Tip({ label, children }: { label: string; children: ReactNode })
 /** The most the overage segment may take of the bar, so a wild overrun cannot crush the rest. */
 const MAX_OVER_SHARE = 0.5
 
-/** Used against committed, a tick where the use should be by now, and the overage in a danger tone. */
+/** Used against committed (green once all is used), a tick where the use should be by now, the overage in warning. */
 export function ProgressBar({
   period,
   unit,
@@ -130,6 +131,7 @@ export function ProgressBar({
         value={Math.min(used, available * (1 + MAX_OVER_SHARE))}
         max={available}
         marker={showTick ? expected : undefined}
+        tone="progress"
         markerLabel={
           nested
             ? undefined

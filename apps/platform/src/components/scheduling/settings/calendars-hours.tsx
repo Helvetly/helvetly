@@ -1,12 +1,8 @@
 'use client'
-import { dateLocale } from '@helvetly/i18n'
-import { Button } from '@helvetly/ui/components/button'
 import { FormField } from '@helvetly/ui/components/form-field'
-import { Input } from '@helvetly/ui/components/input'
 import { Loader } from '@helvetly/ui/components/loader'
 import { SwitchRow } from '@helvetly/ui/components/switch-row'
-import { Clock, Plus, Trash2 } from 'lucide-react'
-import { useState } from 'react'
+import { Clock } from 'lucide-react'
 
 import { apiFieldErrors, useSectionForm } from '@/components/section-form'
 import { SettingsSection } from '@/components/settings/layout'
@@ -19,13 +15,11 @@ import {
   useSaveHours,
   windowProblem,
   type HostHours,
-  type Override,
 } from '@/lib/scheduling-settings'
 import { defaultWeek } from '@/lib/weekly-schedule'
 
-import { ClockSelect, WeeklySchedule } from './weekly-schedule'
-
-const NEW_WINDOW = { start: '09:00', end: '17:00' } as const
+import { ExceptionList, overrideProblem } from './exceptions'
+import { WeeklySchedule } from './weekly-schedule'
 
 const intro = () => ({
   id: 'availability',
@@ -50,24 +44,6 @@ export function WeeklyHours({ userId }: { userId: string }) {
   )
 }
 
-/** A date override: a day off, or other hours for that day. */
-export function overrideProblem(overrides: readonly Override[]): string | null {
-  const dates = new Set<string>()
-  for (const one of overrides) {
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(one.date)) return translate('schedulingSettingsHolidayDate')
-    if (dates.has(one.date)) return translate('schedulingSettingsOverrideTwice')
-    dates.add(one.date)
-    if ((one.start || one.end) && (!one.start || !one.end || one.start >= one.end))
-      return translate('schedulingSettingsWindowOrder')
-  }
-  return null
-}
-
-const dateText = (date: string) =>
-  new Intl.DateTimeFormat(dateLocale, { dateStyle: 'medium', timeZone: 'UTC' }).format(
-    new Date(`${date}T00:00:00Z`),
-  )
-
 function HoursForm({ userId, saved }: { userId: string; saved: HostHours }) {
   const save = useSaveHours(userId)
   const form = useSectionForm<HostHours, 'hours'>({
@@ -89,22 +65,6 @@ function HoursForm({ userId, saved }: { userId: string; saved: HostHours }) {
   const v = form.values
   // No zone of my own follows the workspace's; it is shown until I pick one.
   const zone = v.time_zone ?? workspaceZone ?? 'UTC'
-  const [date, setDate] = useState('')
-  const addOverride = () => {
-    if (!date || v.overrides.some((one) => one.date === date)) return
-    form.set(
-      'overrides',
-      [...v.overrides, { date, start: null, end: null }].toSorted((a, b) =>
-        a.date.localeCompare(b.date),
-      ),
-    )
-    setDate('')
-  }
-  const setOverride = (on: string, change: Partial<Override>) =>
-    form.set(
-      'overrides',
-      v.overrides.map((one) => (one.date === on ? { ...one, ...change } : one)),
-    )
   const section = form.section('hours')
   return (
     <SettingsSection {...intro()} section={section}>
@@ -142,94 +102,10 @@ function HoursForm({ userId, saved }: { userId: string; saved: HostHours }) {
           <p className="text-body-sm text-muted-foreground">
             {translate('schedulingSettingsOverridesHint')}
           </p>
-          {v.overrides.length > 0 && (
-            <ul className="grid divide-y rounded-lg border">
-              {v.overrides.map((one) => {
-                const off = !one.start && !one.end
-                return (
-                  <li
-                    key={one.date}
-                    className="flex flex-wrap items-center gap-x-3 gap-y-2 px-3 py-2"
-                  >
-                    <span className="min-w-28 text-body-sm font-medium">{dateText(one.date)}</span>
-                    <Button
-                      type="button"
-                      size="sm"
-                      variant="outline"
-                      aria-pressed={off}
-                      onClick={() =>
-                        setOverride(
-                          one.date,
-                          off
-                            ? { start: NEW_WINDOW.start, end: NEW_WINDOW.end }
-                            : { start: null, end: null },
-                        )
-                      }
-                    >
-                      {off
-                        ? translate('schedulingSettingsDayOff')
-                        : translate('schedulingSettingsOtherHours')}
-                    </Button>
-                    {!off && (
-                      <>
-                        <ClockSelect
-                          label={translate('schedulingSettingsFrom', { day: dateText(one.date) })}
-                          value={one.start ?? NEW_WINDOW.start}
-                          invalid={!!one.start && !!one.end && one.start >= one.end}
-                          onChange={(start) => setOverride(one.date, { start })}
-                        />
-                        <span aria-hidden className="text-muted-foreground">
-                          –
-                        </span>
-                        <ClockSelect
-                          label={translate('schedulingSettingsTo', { day: dateText(one.date) })}
-                          value={one.end ?? NEW_WINDOW.end}
-                          invalid={!!one.start && !!one.end && one.start >= one.end}
-                          onChange={(end) => setOverride(one.date, { end })}
-                        />
-                      </>
-                    )}
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="icon-sm"
-                      className="ml-auto text-muted-foreground"
-                      aria-label={translate('schedulingSettingsRemoveOverride', {
-                        date: dateText(one.date),
-                      })}
-                      onClick={() =>
-                        form.set(
-                          'overrides',
-                          v.overrides.filter((other) => other.date !== one.date),
-                        )
-                      }
-                    >
-                      <Trash2 />
-                    </Button>
-                  </li>
-                )
-              })}
-            </ul>
-          )}
-          <div className="flex flex-wrap items-center gap-2">
-            <Input
-              type="date"
-              className="w-40"
-              aria-label={translate('schedulingSettingsOverrideDate')}
-              value={date}
-              onChange={(event) => setDate(event.target.value)}
-            />
-            <Button
-              type="button"
-              size="sm"
-              variant="outline"
-              disabled={!date}
-              onClick={addOverride}
-            >
-              <Plus />
-              {translate('schedulingSettingsAddOverride')}
-            </Button>
-          </div>
+          <ExceptionList
+            value={v.overrides}
+            onChange={(overrides) => form.set('overrides', overrides)}
+          />
           {form.errors.overrides && (
             <p role="alert" className="text-body-sm text-destructive">
               {form.errors.overrides}

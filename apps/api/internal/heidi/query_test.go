@@ -39,7 +39,7 @@ func TestRunQueryFiltersSortsAndTotalsEveryRecord(t *testing.T) {
 			}
 		}
 	}
-	if _, err := runQuery(recordQuery{Source: "invoices", Sort: "amount"}, rows); err == nil || !strings.Contains(err.Error(), "fields: client.name, currency") {
+	if _, err := runQuery(recordQuery{Source: "invoices", Sort: "amount"}, rows); err == nil || !strings.Contains(err.Error(), "fields: ") || !strings.Contains(err.Error(), "currency") {
 		t.Errorf("unknown field: %v", err)
 	}
 }

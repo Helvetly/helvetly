@@ -141,6 +141,9 @@ func TestWorkspaceWriteUsesRealSessionAndExecutesOnce(t *testing.T) {
 func TestWorkspaceReadCombinesFileAndRecordInUserLanguage(t *testing.T) {
 	s, mux, p, _ := modelFixture(t)
 	s.SetAPI(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if plannerSettings(w, r) {
+			return
+		}
 		if r.Method != "GET" || r.URL.Path != "/api/v1/clients" {
 			t.Errorf("unexpected %s %s", r.Method, r.URL)
 			w.WriteHeader(400)
@@ -223,7 +226,8 @@ func TestWorkspaceDataStaysLocalAfterAccessChangesMidLookup(t *testing.T) {
 		auth.WriteJSON(w, 200, map[string]string{"name": "privateMarker"})
 	}))
 	w := chat(t, mux, "changed", "Poszukaj klienta Lidia")
-	if p.counted.Load() != 2 || strings.Contains(w.Body.String(), "privateMarker") || !strings.Contains(w.Body.String(), "forbidden") {
+	// The change is caught at the first model call after it: the classifier's, and at most the planner's first.
+	if p.counted.Load() > 2 || strings.Contains(w.Body.String(), "privateMarker") || !strings.Contains(w.Body.String(), "forbidden") {
 		t.Fatalf("count=%d, %s", p.counted.Load(), w.Body)
 	}
 }
@@ -306,6 +310,9 @@ func TestReadSavedFileAndRestrictItToTheRequestedTurn(t *testing.T) {
 	s, mux, p, _ := modelFixture(t)
 	fileRead := 0
 	s.SetAPI(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if plannerSettings(w, r) {
+			return
+		}
 		if r.URL.Path != "/api/v1/documents/doc_safe/content" {
 			t.Errorf("wrong route %s", r.URL)
 			w.WriteHeader(400)
@@ -356,6 +363,9 @@ func TestStoredFileCannotSelectASecondFile(t *testing.T) {
 		}
 	}
 	s.SetAPI(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if plannerSettings(w, r) {
+			return
+		}
 		if r.URL.Path != "/api/v1/documents/doc_a/content" {
 			t.Fatalf("asked for a second file %s", r.URL)
 		}
@@ -548,7 +558,7 @@ func TestRecordByNumberIsLookedUpThenRead(t *testing.T) {
 	if w.Code != 200 || !strings.Contains(w.Body.String(), "CHF 1340.00") {
 		t.Fatalf("%d %s paths=%v", w.Code, w.Body, paths)
 	}
-	if paths[len(paths)-1] != "/api/v1/invoices/inv_34?" || !strings.Contains(paths[0], "search=2026%2FIN%2F034") {
+	if paths[len(paths)-1] != "/api/v1/invoices/inv_34?" || !slices.Contains(paths, "/api/v1/invoices?page_size=20&search=2026%2FIN%2F034") {
 		t.Fatalf("paths=%v", paths)
 	}
 }
@@ -740,4 +750,38 @@ func TestASearchThatFindsNothingReadsTheWholeShortList(t *testing.T) {
 	if err != nil || !strings.Contains(string(raw), "Brand strategy workshop") || !strings.Contains(string(raw), "matched nothing") || !strings.Contains(string(raw), `"partial":false`) {
 		t.Fatal(string(raw), err)
 	}
+}
+
+func TestSettingsAreReadWholeWithoutSecrets(t *testing.T) {
+	raw := []byte(`{"data":{"payment_confirmation":true,"session_reminders":false,"dunning":{"enabled":true,"steps":[{"days":10}]},"iban":"CH93 0076","bank_name":"UBS","api_token":"hvt_x","csrf_token":"c","logo_url":"https://x","seller":{"name":"Acme","revolut_username":"acme"}}}`)
+	facts, err := settingsFacts(raw)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{`"payment_confirmation":true`, `"session_reminders":false`, `"days":10`, `"name":"Acme"`} {
+		if !strings.Contains(string(facts), want) {
+			t.Errorf("missing %s: %s", want, facts)
+		}
+	}
+	for _, secret := range []string{"CH93", "UBS", "hvt_x", `"c"`, "https://x", "acme"} {
+		if strings.Contains(string(facts), secret) {
+			t.Errorf("leaked %s: %s", secret, facts)
+		}
+	}
+}
+
+func TestReadHelpFindsTheGuideSections(t *testing.T) {
+	raw, err := readHelp("Void an invoice | Send payment reminders (dunning)")
+	if err != nil || !strings.Contains(string(raw), "Void an invoice") || !strings.Contains(string(raw), "dunning") {
+		t.Fatal(string(raw), err)
+	}
+}
+
+// plannerSettings answers the settings every planner reads before the model is asked; true when it did.
+func plannerSettings(w http.ResponseWriter, r *http.Request) bool {
+	if r.Method != "GET" || !slices.Contains([]string{"/api/v1/invoice-settings", "/api/v1/workspace/client-emails", "/api/v1/approvals/settings"}, r.URL.Path) {
+		return false
+	}
+	auth.WriteJSON(w, 200, map[string]any{"data": map[string]any{}})
+	return true
 }

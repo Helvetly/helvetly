@@ -499,7 +499,15 @@ export const RowMenu: Story = {
       within(menu)
         .getAllByRole('menuitem')
         .map((item) => item.textContent?.trim()),
-    ).toEqual(['Open details', 'Cancel engagement', 'Edit', 'Log delivery', 'Renew', 'Delete'])
+    ).toEqual([
+      'Open details',
+      'Mark as done',
+      'Cancel engagement',
+      'Edit',
+      'Log delivery',
+      'Renew',
+      'Delete',
+    ])
     await userEvent.keyboard('{Escape}')
     // The open menu hides the rest of the page from the accessibility tree until it has closed.
     await waitFor(() => expect(body.queryByRole('menu')).toBeNull())

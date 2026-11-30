@@ -110,6 +110,8 @@ const engagement = (patch: Partial<Engagement> = {}): Engagement => ({
   document_id: null,
   status: 'active',
   cancelled_on: null,
+  done_on: null,
+  next_period: null,
   current_period: period(),
   attention: ['overage', 'to_invoice'],
   created_at: '2026-11-01T00:00:00Z',
@@ -196,7 +198,7 @@ test('lists engagements with client, period and billing', async () => {
   expect(screen.getByText('1.–30. Nov 2026')).toBeInTheDocument()
   expect(screen.getByText('Advance')).toBeInTheDocument()
   expect(lib.listEngagements).toHaveBeenCalledWith(
-    expect.objectContaining({ status: 'scheduled,active,ended,cancelled', page: 1 }),
+    expect.objectContaining({ status: 'scheduled,active,ended,cancelled,done', page: 1 }),
   )
 })
 

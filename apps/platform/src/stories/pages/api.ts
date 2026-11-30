@@ -288,7 +288,7 @@ const categories: ExpenseCategory[] = [
   },
 ]
 
-const period = (change: Partial<Period> = {}): Period => ({
+export const period = (change: Partial<Period> = {}): Period => ({
   id: 'epr_1',
   index: 11,
   starts_on: '2026-11-01',
@@ -312,7 +312,7 @@ const period = (change: Partial<Period> = {}): Period => ({
   invoices: [],
   ...change,
 })
-const engagement = (change: Partial<Engagement> = {}): Engagement => ({
+export const engagement = (change: Partial<Engagement> = {}): Engagement => ({
   id: 'eng_1',
   number: 1,
   client: ref(0),
@@ -341,6 +341,8 @@ const engagement = (change: Partial<Engagement> = {}): Engagement => ({
   document_id: null,
   status: 'active',
   cancelled_on: null,
+  done_on: null,
+  next_period: null,
   current_period: period(),
   attention: [],
   created_at: '2026-01-01T09:00:00Z',

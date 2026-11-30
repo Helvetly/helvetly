@@ -16,11 +16,11 @@ func TestIncrementalOverage(t *testing.T) {
 	root := "/api/v1/engagements/" + eng.ID
 	emit := root + "/periods/" + eng.CurrentPeriod.ID + "/invoice"
 	for _, v := range []struct{ q, d string }{{"20", "2026-11-02"}, {"15", "2026-11-05"}} {
-		e.do(b, "POST", root+"/entries", map[string]any{"quantity": v.q, "date": v.d}, 201, nil)
+		e.do(b, "POST", root+"/entries", map[string]any{"quantity": v.q, "date": v.d, "allow_overage": true}, 201, nil)
 	}
 	var first invoiceOut
 	e.do(b, "POST", emit, map[string]any{"kind": "usage"}, 201, &first)
-	e.do(b, "POST", root+"/entries", map[string]any{"quantity": "4", "date": "2026-11-06"}, 201, nil)
+	e.do(b, "POST", root+"/entries", map[string]any{"quantity": "4", "date": "2026-11-06", "allow_overage": true}, 201, nil)
 	var second invoiceOut
 	e.do(b, "POST", emit, map[string]any{"kind": "usage", "detail": "per_entry"}, 201, &second)
 	if first.Data.Period.InvoicedQuantity != "5" || second.Data.Period.InvoicedQuantity != "9" || !strings.Contains(e.lines(second.Data.InvoiceID)[0], "|4000|") {

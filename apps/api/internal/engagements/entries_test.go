@@ -162,7 +162,7 @@ func TestUsageInvoiceOverageSplitAndRelease(t *testing.T) {
 	path := "/api/v1/engagements/" + eng.ID
 	var old, newest entryOut
 	e.do(b, "POST", path+"/entries", map[string]any{"quantity": "20", "date": "2026-11-02"}, 201, &old)
-	e.do(b, "POST", path+"/entries", map[string]any{"quantity": "15", "date": "2026-11-05"}, 201, &newest)
+	e.do(b, "POST", path+"/entries", map[string]any{"quantity": "15", "date": "2026-11-05", "allow_overage": true}, 201, &newest)
 	period := eng.CurrentPeriod.ID
 
 	e.fails(b, "POST", path+"/periods/"+period+"/invoice", map[string]any{"kind": "other"}, 422, "validation_failed", "kind")
