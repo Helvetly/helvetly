@@ -132,7 +132,11 @@ func (s *Service) create(w http.ResponseWriter, r *http.Request, sess store.Sess
 	if !s.auth.Decode(w, r, &body) {
 		return nil
 	}
-	fields, err := parseFields(body, clientFields, true)
+	parsers, err := s.fieldsFor(r.Context(), sess.Workspace.ID, body, func() (*string, error) { return nil, nil })
+	if err != nil {
+		return err
+	}
+	fields, err := parseFields(body, parsers, true)
 	if err != nil {
 		return err
 	}
@@ -183,11 +187,18 @@ func (s *Service) update(w http.ResponseWriter, r *http.Request, sess store.Sess
 	if !s.auth.Decode(w, r, &body) {
 		return nil
 	}
-	fields, err := parseFields(body, clientFields, false)
+	id := r.PathValue("id")
+	parsers, err := s.fieldsFor(r.Context(), sess.Workspace.ID, body, func() (*string, error) {
+		c, err := s.db.Client(r.Context(), sess.Workspace.ID, id)
+		return c.Country, err
+	})
 	if err != nil {
 		return err
 	}
-	id := r.PathValue("id")
+	fields, err := parseFields(body, parsers, false)
+	if err != nil {
+		return err
+	}
 	var before, after store.Client
 	err = s.inClient(r.Context(), sess, id, func(q store.Q) error {
 		if before, err = q.Client(r.Context(), sess.Workspace.ID, id); err != nil {

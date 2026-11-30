@@ -6,6 +6,7 @@ import (
 
 	"helvetly.com/api/internal/auth"
 	"helvetly.com/api/internal/emailtemplate"
+	"helvetly.com/api/internal/invoicepdf"
 	"helvetly.com/api/internal/store"
 )
 
@@ -16,7 +17,7 @@ func (s *Service) draftText(ctx context.Context, q store.Q, workspaceID string, 
 	if err != nil {
 		return emailtemplate.Template{}, err
 	}
-	tpl := emailtemplate.Default("quote", t.Language)
+	tpl, f := emailtemplate.Default("quote", t.Language), invoicepdf.FormatOf(seller.Country)
 	number := ""
 	if t.Number != nil {
 		number = *t.Number
@@ -25,9 +26,9 @@ func (s *Service) draftText(ctx context.Context, q store.Q, workspaceID string, 
 		"document":    titles[t.Language],
 		"number":      number,
 		"client":      t.Client.Name,
-		"amount":      t.Currency + " " + t.PayableTotal.Swiss("'"),
+		"amount":      f.Amount(t.Currency, t.PayableTotal),
 		"company":     seller.Name,
-		"valid_until": swissDate(t.ValidUntil),
+		"valid_until": f.Date(t.ValidUntil),
 	}), nil
 }
 

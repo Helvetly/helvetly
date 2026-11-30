@@ -147,8 +147,8 @@ func RenderReminder(d Document, n Notice) ([]byte, error) {
 	pdf, cur := r.pdf, inv.Currency
 	pdf.AddPage()
 	r.letterhead(d.Seller, d.Buyer, d.Phone)
-	details := [][2]string{{w.Date, swissDate(n.SentOn)}, {w.Invoice, number(inv)}, {w.InvoiceDate, swissDate(inv.IssueDate)},
-		{w.DueDate, swissDate(inv.DueDate)}}
+	details := [][2]string{{w.Date, r.f.Date(n.SentOn)}, {w.Invoice, number(inv)}, {w.InvoiceDate, r.f.Date(inv.IssueDate)},
+		{w.DueDate, r.f.Date(inv.DueDate)}}
 	if no, ok := clientNumber(inv); ok {
 		details = append(details, [2]string{r.l.ClientNumber, no})
 	}
@@ -158,7 +158,7 @@ func RenderReminder(d Document, n Notice) ([]byte, error) {
 	r.set("B", 16)
 	r.cell(left, y, contentW, 8, n.Title, "L")
 	y += 12
-	sentence := fmt.Sprintf(w.Sentence, number(inv), swissDate(inv.IssueDate), swissDate(inv.DueDate))
+	sentence := fmt.Sprintf(w.Sentence, number(inv), r.f.Date(inv.IssueDate), r.f.Date(inv.DueDate))
 	r.set("", 9.5)
 	y = r.lines(left, y, contentW, 4.6, r.wrap(w.Greeting+"\n\n"+sentence, contentW), "L") + 6
 
@@ -171,13 +171,13 @@ func RenderReminder(d Document, n Notice) ([]byte, error) {
 		rows = append(rows, row{w.Fee, n.Amounts.Fee})
 	}
 	if n.Amounts.Interest != 0 {
-		rows = append(rows, row{fmt.Sprintf(w.Interest, n.Rate, swissDate(n.InterestFrom), swissDate(n.SentOn), n.Amounts.Days),
+		rows = append(rows, row{fmt.Sprintf(w.Interest, n.Rate, r.f.Date(n.InterestFrom), r.f.Date(n.SentOn), n.Amounts.Days),
 			n.Amounts.Interest})
 	}
 	r.set("", 9)
 	for _, rw := range rows {
 		r.cell(left, y, 140, 5, rw.label, "L")
-		r.cell(160, y, 30, 5, cur+" "+rw.value.Swiss("'"), "R")
+		r.cell(160, y, 30, 5, r.f.Amount(cur, rw.value), "R")
 		y += 5
 	}
 	pdf.SetLineWidth(0.3)
@@ -185,7 +185,7 @@ func RenderReminder(d Document, n Notice) ([]byte, error) {
 	y += 0.8
 	r.set("B", 9.5)
 	r.cell(left, y, 140, 5.5, w.Total, "L")
-	r.cell(160, y, 30, 5.5, cur+" "+n.Amounts.Total.Swiss("'"), "R")
+	r.cell(160, y, 30, 5.5, r.f.Amount(cur, n.Amounts.Total), "R")
 	y += 12
 
 	r.set("", 9.5)

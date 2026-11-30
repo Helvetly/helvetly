@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	"helvetly.com/api/internal/invoicepdf"
 	"helvetly.com/api/internal/mail"
 	"helvetly.com/api/internal/store"
 )
@@ -92,7 +93,7 @@ func TestPaymentConfirmationNextInstalment(t *testing.T) {
 	if len(got) != 1 {
 		t.Fatalf("got %d", len(got))
 	}
-	for _, want := range []string{"Nächste Rate: CHF " + second.Amount.Swiss("'"), "Zahlbar bis: " + swissDate(second.DueDate)} {
+	for _, want := range []string{"Nächste Rate: CHF " + second.Amount.Swiss("'"), "Zahlbar bis: " + invoicepdf.SwissDate(second.DueDate)} {
 		if !strings.Contains(got[0].Text, want) {
 			t.Errorf("no %q in %s", want, got[0].Text)
 		}

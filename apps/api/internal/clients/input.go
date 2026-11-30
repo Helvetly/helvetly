@@ -1,6 +1,7 @@
 package clients
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"maps"
@@ -164,6 +165,32 @@ func personRoles(raw json.RawMessage) (any, string) {
 	return out, ""
 }
 
+// fieldsFor: the client fields of a write; a US client of a US business gives an EIN as its tax number. stored is
+// the client's saved country (nil on create), read only when the write sets the tax number but not the country.
+func (s *Service) fieldsFor(ctx context.Context, workspaceID string, body map[string]json.RawMessage,
+	stored func() (*string, error)) (map[string]fieldParser, error) {
+	if _, ok := body["vat_number"]; !ok {
+		return clientFields, nil
+	}
+	var country string
+	if raw, ok := body["country"]; ok {
+		_ = json.Unmarshal(raw, &country) // an invalid country fails its own field
+	} else if c, err := stored(); err != nil {
+		return nil, err
+	} else if c != nil {
+		country = *c
+	}
+	if strings.ToUpper(strings.TrimSpace(country)) != "US" {
+		return clientFields, nil
+	}
+	if seller, err := s.db.SellerCountry(ctx, workspaceID); err != nil || seller != "US" {
+		return clientFields, err
+	}
+	parsers := maps.Clone(clientFields)
+	parsers["vat_number"] = text(30, ein)
+	return parsers, nil
+}
+
 // parseFields validates a JSON object against parsers. `name` must be given on create and is never cleared.
 func parseFields(body map[string]json.RawMessage, parsers map[string]fieldParser, create bool) (map[string]any, error) {
 	keys := slices.Sorted(maps.Keys(body))
@@ -206,7 +233,17 @@ var (
 	NormaliseCountry   = country
 	NormaliseCurrency  = currency
 	NormaliseVATNumber = vatNumber
+	NormaliseEIN       = ein
 )
+
+// ein: a US Employer Identification Number, with or without its dash, as NN-NNNNNNN.
+func ein(v string) (string, string) {
+	d := strings.ReplaceAll(v, "-", "")
+	if len(d) != 9 || strings.Trim(d, "0123456789") != "" {
+		return "", "Enter the EIN as 12-3456789."
+	}
+	return d[:2] + "-" + d[2:], ""
+}
 
 func validationFailed(fields map[string]string) error {
 	return auth.Error(http.StatusUnprocessableEntity, "validation_failed", "Check the highlighted fields.",

@@ -294,7 +294,9 @@ export function toSettingsInput(values: Values): FormInput {
       zip: values.zip.trim(),
       city: values.city.trim(),
       country: values.country,
-      vat_number: values.vat_registered ? orNull(values.vat_number) : null,
+      // A US business gives its EIN whether or not it charges VAT.
+      vat_number:
+        values.vat_registered || values.country === 'US' ? orNull(values.vat_number) : null,
       email: orNull(values.email),
       // An invalid number goes as typed, for the API to refuse (the form shows the error first).
       phone: toE164(values.phone, values.phone_country) ?? orNull(values.phone),
@@ -1247,24 +1249,44 @@ function SettingsForm({
                   onCheckedChange={(on) => set('vat_registered', on)}
                 />
                 {!values.vat_registered && <VatOffNote />}
+                {values.country === 'US' && (
+                  <FormField
+                    id={inputId('vat_number')}
+                    label={translate('ein')}
+                    width="md"
+                    error={shown.vat_number}
+                    tip={translate('einTip')}
+                  >
+                    <input
+                      {...describe('vat_number')}
+                      value={values.vat_number}
+                      maxLength={10}
+                      onChange={(e) => set('vat_number', e.target.value)}
+                      placeholder={translate('einPlaceholder')}
+                      className={cn(bigInput, 'font-code text-body')}
+                    />
+                  </FormField>
+                )}
                 {values.vat_registered && (
                   <>
-                    <FormField
-                      id={inputId('vat_number')}
-                      label={translate('vatNumber')}
-                      width="md"
-                      required
-                      error={shown.vat_number}
-                      tip={translate('yourUIDWithTheMWSTSuffixEGCHE')}
-                    >
-                      <input
-                        {...describe('vat_number')}
-                        value={values.vat_number}
-                        onChange={(e) => set('vat_number', formatUid(e.target.value))}
-                        placeholder={translate('eGCHE123456789MWST')}
-                        className={cn(bigInput, 'font-code text-body')}
-                      />
-                    </FormField>
+                    {values.country !== 'US' && (
+                      <FormField
+                        id={inputId('vat_number')}
+                        label={translate('vatNumber')}
+                        width="md"
+                        required
+                        error={shown.vat_number}
+                        tip={translate('yourUIDWithTheMWSTSuffixEGCHE')}
+                      >
+                        <input
+                          {...describe('vat_number')}
+                          value={values.vat_number}
+                          onChange={(e) => set('vat_number', formatUid(e.target.value))}
+                          placeholder={translate('eGCHE123456789MWST')}
+                          className={cn(bigInput, 'font-code text-body')}
+                        />
+                      </FormField>
+                    )}
                     <>
                       <FormField
                         id={inputId('default_vat_mode')}

@@ -7,8 +7,8 @@ import (
 )
 
 // withLetter makes m (its Text the message: the template, or what the sender wrote) a quote's email: the message,
-// then the quote's summary as on its PDF (a revision's number with it) and the attached files.
-func withLetter(m mail.Message, t store.Quote) mail.Message {
+// then the quote's summary in the seller's format f as on its PDF (a revision's number with it) and the attached files.
+func withLetter(m mail.Message, t store.Quote, f invoicepdf.Format) mail.Message {
 	w, number := invoicepdf.EmailWordsFor(t.Language), ""
 	if n := asInvoice(t).Number; n != nil {
 		number = *n
@@ -17,7 +17,7 @@ func withLetter(m mail.Message, t store.Quote) mail.Message {
 	for i, a := range m.Attachments {
 		names[i] = a.Name
 	}
-	total, validUntil := t.Currency+" "+t.PayableTotal.Swiss("'"), swissDate(t.ValidUntil)
+	total, validUntil := f.Amount(t.Currency, t.PayableTotal), f.Date(t.ValidUntil)
 	l := mail.NewLetter(t.Language).DocumentMessage(m.Text, number, total, validUntil).Summary(
 		mail.Row{Label: invoicepdf.Title(t.Language, "quote"), Value: number},
 		mail.Row{Label: w.Total, Value: total},

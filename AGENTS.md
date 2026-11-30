@@ -424,6 +424,9 @@ are the reference.
   recorded in the company's Stripe Tax reports: a tax transaction from the calculation, a credit note's (or a void's)
   reversal of its invoice's (in full, or its share by net amount). Corrections and prepayment deductions are refused.
   A draft's estimate is `POST /api/v1/invoices/{id}/sales-tax`. The PDF prints a row per jurisdiction instead of VAT.
+  A US seller's invoice, quote and reminder PDFs are on US Letter, and they and its client emails write dates and
+  amounts en-US (`invoicepdf.Format`: 11/30/2026, $1,234.56); every other seller's stay exactly as before. Its own and
+  its US clients' tax number (`vat_number`) is an EIN, checked and stored as NN-NNNNNNN and printed after "EIN".
   The ledger's Export menu adds, for a US seller only (else 404), QuickBooks Online import files
   (`GET /api/v1/ledger/quickbooks?kind=invoices|expenses`: invoice lines with their stored sales tax and the invoice's
   total, credit notes left out and counted in `X-Skipped-Rows`; booked expenses as bills) and a 1099 summary

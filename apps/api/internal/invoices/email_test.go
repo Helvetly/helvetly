@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"helvetly.com/api/internal/emailtemplate"
+	"helvetly.com/api/internal/invoicepdf"
 	"helvetly.com/api/internal/store"
 )
 
@@ -42,7 +43,7 @@ func TestDraftDefaultsMatchTheBuiltInTexts(t *testing.T) {
 	seller := en.Seller.Name
 	number := *en.Number
 	if !slices.Equal(got.To, []string{"ap@kunde.ch"}) || got.Subject != "Invoice "+number+" from "+seller ||
-		got.Message != "Hello\n\nPlease find attached our invoice "+number+" for CHF 216.20, payable by "+swissDate(en.DueDate)+
+		got.Message != "Hello\n\nPlease find attached our invoice "+number+" for CHF 216.20, payable by "+invoicepdf.SwissDate(en.DueDate)+
 			".\n\nThe PDF includes the payment details. If you have a question about the invoice, reply to this email.\n\nKind regards\n"+seller {
 		t.Fatalf("draft %+v", got)
 	}

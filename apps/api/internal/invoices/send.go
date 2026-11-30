@@ -8,7 +8,6 @@ import (
 	"net/http"
 	"slices"
 	"strings"
-	"time"
 
 	"helvetly.com/api/internal/auth"
 	"helvetly.com/api/internal/clients"
@@ -226,12 +225,4 @@ func addresses(p *parser, key string, in []string) []string {
 		}
 	}
 	return out
-}
-
-func swissDate(d string) string {
-	t, err := time.Parse(time.DateOnly, d)
-	if err != nil {
-		return d
-	}
-	return t.Format("02.01.2006")
 }

@@ -12,8 +12,7 @@ import (
 // page's footer (the issuer's contact line and the page number). pageH is the page's height in mm (A4 or Letter):
 // the footer keeps its distance from the bottom edge.
 type Frame struct {
-	r      *renderer
-	offset float64
+	r *renderer
 	// SentWith ends each page's footer with "Created with Helvetly" (Free and Basic).
 	SentWith bool
 }
@@ -26,7 +25,7 @@ func NewFrame(pdf *fpdf.Fpdf, txt *pdffont.Text, lang string, logo []byte, pageH
 	}
 	d := Document{Logo: logo}
 	d.Invoice.Language = lang
-	return &Frame{r: &renderer{pdf: pdf, txt: txt, l: l, d: d, bottom: pageBottom}, offset: 297 - pageH}
+	return &Frame{r: &renderer{pdf: pdf, txt: txt, l: l, d: d, bottom: pageBottom, offset: 297 - pageH}}
 }
 
 // Header draws the logo and, right-aligned, the title and its label: value pairs; it returns the y below them.
@@ -43,9 +42,9 @@ func (f *Frame) Footer(contact, page string) {
 	r.set("", 8)
 	r.pdf.SetTextColor(110, 110, 110)
 	if contact != "" {
-		r.cell(left, contactY-f.offset, contentW, 4, contact, "C")
+		r.cell(left, contactY-r.offset, contentW, 4, contact, "C")
 	}
-	r.cell(left, pageNoY-f.offset, contentW, 4, withHelvetly(page, r.l, f.SentWith), "C")
+	r.cell(left, pageNoY-r.offset, contentW, 4, withHelvetly(page, r.l, f.SentWith), "C")
 	r.pdf.SetTextColor(0, 0, 0)
 }
 
