@@ -35,6 +35,11 @@ const YEARS = [
 type YearToken = (typeof YEARS)[number]['token']
 const isYearToken = (value: string): value is YearToken => YEARS.some((y) => y.token === value)
 
+/** The running number's width: {N} prints 7, {NNNN} 0007; the API takes {N} to {NNNNNN}. */
+const RUNNING = ['{N}', '{NN}', '{NNN}', '{NNNN}', '{NNNNN}', '{NNNNNN}']
+const RUNNING_TOKEN = /\{N{1,6}\}/
+const runningSample = (token: string) => '7'.padStart(token.length - 2, '0')
+
 /** A placeholder's button: its name, the placeholder itself on hover. */
 function TokenButton({
   token,
@@ -77,6 +82,7 @@ export function NumberFormatField({
   const [year, setYear] = useState<YearToken>(
     value.includes('{YY}') && !value.includes('{YYYY}') ? '{YY}' : '{YYYY}',
   )
+  const running = value.match(RUNNING_TOKEN)?.[0] ?? '{NNN}'
   const presets = numberFormatsFor(country)
   const custom = customChosen || !presets.includes(value)
   const input = useRef<HTMLInputElement>(null)
@@ -91,52 +97,56 @@ export function NumberFormatField({
     })
   }
   // The select and the custom format share one width: each row keeps an icon column of the same size.
-  const iconColumn = Boolean(aside) || custom
   return (
-    <div className="grid gap-2">
-      <div className="flex items-start gap-2">
-        <div className="min-w-0 flex-1">
-          <Combobox
-            id={id}
-            value={custom ? CUSTOM : value}
-            options={[
-              ...presets.map((format, index) => ({
-                value: format,
-                label: exampleNumber(format, date, 1, 'invoice', codes),
-                hint: format,
-                adornment: index === 0 && country && hasCountryNumberFormats(country) && (
-                  <span className="shrink-0 rounded-full bg-muted px-1.5 py-px text-micro text-muted-foreground">
-                    {translate('numberFormatUsualIn', { country })}
+    <div className="@container grid gap-2">
+      <div className="grid gap-2 @2xl:grid-cols-2">
+        <div className="flex items-start gap-2">
+          <div className="min-w-0 flex-1">
+            <Combobox
+              id={id}
+              value={custom ? CUSTOM : value}
+              options={[
+                ...presets.map((format, index) => ({
+                  value: format,
+                  label: exampleNumber(format, date, 1, 'invoice', codes),
+                  hint: format,
+                  adornment: index === 0 && country && hasCountryNumberFormats(country) && (
+                    <span className="shrink-0 rounded-full bg-muted px-1.5 py-px text-micro text-muted-foreground">
+                      {translate('numberFormatUsualIn', { country })}
+                    </span>
+                  ),
+                })),
+                { value: CUSTOM, label: translate('customNumberFormat') },
+              ]}
+              renderValue={(option) => (
+                <span className="flex min-w-0 items-baseline gap-2">
+                  <span className={cn('shrink-0', option.value !== CUSTOM && 'font-code')}>
+                    {option.label}
                   </span>
-                ),
-              })),
-              { value: CUSTOM, label: translate('customNumberFormat') },
-            ]}
-            renderValue={(option) => (
-              <span className="flex min-w-0 items-baseline gap-2">
-                <span className={cn('shrink-0', option.value !== CUSTOM && 'font-code')}>
-                  {option.label}
+                  {option.hint && (
+                    <span className="min-w-0 truncate text-body-sm text-muted-foreground">
+                      {option.hint}
+                    </span>
+                  )}
                 </span>
-                {option.hint && (
-                  <span className="min-w-0 truncate text-body-sm text-muted-foreground">
-                    {option.hint}
-                  </span>
-                )}
-              </span>
-            )}
-            placeholder={translate('chooseAFormat')}
-            onChange={(format) => {
-              setCustomChosen(format === CUSTOM)
-              if (format !== CUSTOM) onChange(format)
-            }}
-          />
+              )}
+              placeholder={translate('chooseAFormat')}
+              onChange={(format) => {
+                setCustomChosen(format === CUSTOM)
+                if (format !== CUSTOM) onChange(format)
+              }}
+            />
+          </div>
+          {/* (i) and, in settings, a preset's cog: the codes change without a format of one's own. The welcome
+              has neither, so its select keeps the other fields' width until a custom format needs the column. */}
+          {(aside || custom) && (
+            <span className="flex h-9 w-12 shrink-0 items-center gap-1.5">
+              {aside}
+              {aside && !custom && <TypeCodesEditor format={value} saved={codes} />}
+            </span>
+          )}
         </div>
-        {iconColumn && (
-          <span className="flex h-9 w-5 shrink-0 items-center justify-center">{aside}</span>
-        )}
-      </div>
-      {custom && (
-        <>
+        {custom && (
           <div className="flex items-start gap-2">
             <input
               ref={input}
@@ -149,68 +159,117 @@ export function NumberFormatField({
               autoComplete="off"
               onChange={(event) => onChange(event.target.value)}
             />
-            <span className="flex h-9 w-5 shrink-0 items-center justify-center">
+            <span className="flex h-9 w-12 shrink-0 items-center">
               <HelpTip label={translate('customNumberFormat')}>
                 {translate('numberFormatHelp')}
               </HelpTip>
             </span>
           </div>
-          <fieldset
-            aria-label={translate('insertAPlaceholder')}
-            className="flex min-w-0 flex-wrap gap-1.5"
-          >
-            <ButtonGroup>
-              <TokenButton
-                token={year}
-                label={
-                  <>
-                    {translate('numberTokenYear')}{' '}
-                    <span className="font-code text-muted-foreground">
-                      {year === '{YY}' ? date.slice(2, 4) : date.slice(0, 4)}
-                    </span>
-                  </>
-                }
-                onInsert={insert}
-              />
-              <DropdownMenu>
-                <DropdownMenuTrigger asChild>
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="icon-xs"
-                    aria-label={translate('yearFormat')}
-                  >
-                    <ChevronDown />
-                  </Button>
-                </DropdownMenuTrigger>
-                <DropdownMenuContent align="start">
-                  <DropdownMenuRadioGroup
-                    value={year}
-                    onValueChange={(token) => {
-                      if (isYearToken(token)) setYear(token)
-                    }}
-                  >
-                    {YEARS.map(({ token, label }) => (
-                      <DropdownMenuRadioItem key={token} value={token}>
-                        <span className="font-code">
-                          {token === '{YY}' ? date.slice(2, 4) : date.slice(0, 4)}
-                        </span>
-                        <span className="text-muted-foreground">{label}</span>
-                      </DropdownMenuRadioItem>
-                    ))}
-                  </DropdownMenuRadioGroup>
-                </DropdownMenuContent>
-              </DropdownMenu>
-            </ButtonGroup>
-            <TokenButton token="{MM}" label={translate('numberTokenMonth')} onInsert={insert} />
-            <TokenButton token="{DD}" label={translate('numberTokenDay')} onInsert={insert} />
-            <ButtonGroup>
-              <TokenButton token="{TYPE}" label={translate('numberTokenType')} onInsert={insert} />
-              <TypeCodesEditor format={value} saved={codes} />
-            </ButtonGroup>
-            <TokenButton token="{NNN}" label={translate('numberTokenRunning')} onInsert={insert} />
-          </fieldset>
-        </>
+        )}
+      </div>
+      {custom && (
+        <fieldset
+          aria-label={translate('insertAPlaceholder')}
+          className="flex min-w-0 flex-wrap gap-1.5"
+        >
+          <ButtonGroup>
+            <TokenButton
+              token={year}
+              label={
+                <>
+                  {translate('numberTokenYear')}{' '}
+                  <span className="font-code text-muted-foreground">
+                    {year === '{YY}' ? date.slice(2, 4) : date.slice(0, 4)}
+                  </span>
+                </>
+              }
+              onInsert={insert}
+            />
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="icon-xs"
+                  aria-label={translate('yearFormat')}
+                >
+                  <ChevronDown />
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="start">
+                <DropdownMenuRadioGroup
+                  value={year}
+                  onValueChange={(token) => {
+                    if (isYearToken(token)) setYear(token)
+                  }}
+                >
+                  {YEARS.map(({ token, label }) => (
+                    <DropdownMenuRadioItem key={token} value={token}>
+                      <span className="font-code">
+                        {token === '{YY}' ? date.slice(2, 4) : date.slice(0, 4)}
+                      </span>
+                      <span className="text-muted-foreground">{label}</span>
+                    </DropdownMenuRadioItem>
+                  ))}
+                </DropdownMenuRadioGroup>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          </ButtonGroup>
+          <TokenButton token="{MM}" label={translate('numberTokenMonth')} onInsert={insert} />
+          <TokenButton token="{DD}" label={translate('numberTokenDay')} onInsert={insert} />
+          <ButtonGroup>
+            <TokenButton token="{TYPE}" label={translate('numberTokenType')} onInsert={insert} />
+            <TypeCodesEditor format={value} saved={codes} />
+          </ButtonGroup>
+          <ButtonGroup>
+            {/* The running number goes in once: a second press, or another width, replaces it. */}
+            <TokenButton
+              token={running}
+              label={
+                <>
+                  {translate('numberTokenRunning')}{' '}
+                  <span className="font-code text-muted-foreground">{runningSample(running)}</span>
+                </>
+              }
+              onInsert={(token) =>
+                RUNNING_TOKEN.test(value)
+                  ? onChange(value.replace(RUNNING_TOKEN, token))
+                  : insert(token)
+              }
+            />
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="icon-xs"
+                  aria-label={translate('runningNumberWidth')}
+                >
+                  <ChevronDown />
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="start">
+                <DropdownMenuRadioGroup
+                  value={running}
+                  onValueChange={(token) =>
+                    onChange(
+                      RUNNING_TOKEN.test(value)
+                        ? value.replace(RUNNING_TOKEN, token)
+                        : value + token,
+                    )
+                  }
+                >
+                  {RUNNING.map((token) => (
+                    <DropdownMenuRadioItem key={token} value={token}>
+                      <span className="font-code">{runningSample(token)}</span>
+                      <span className="font-code text-muted-foreground">{token}</span>
+                    </DropdownMenuRadioItem>
+                  ))}
+                </DropdownMenuRadioGroup>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          </ButtonGroup>
+        </fieldset>
       )}
     </div>
   )

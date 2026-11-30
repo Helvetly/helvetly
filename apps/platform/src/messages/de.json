@@ -4408,6 +4408,8 @@
   "numberTokenRunning": "Laufende Nummer",
   "numberFormatHelp": "Datumsangaben stammen aus dem Rechnungsdatum. Mit einem Jahr im Format beginnt die laufende Nummer jedes Jahr neu, ohne Jahr läuft sie immer weiter. NNN füllt sie auf drei Stellen auf, N nicht. Der Dokumenttyp druckt die Typenkürzel des Arbeitsbereichs (INV, CN, DN, PF, Q und C, sofern nicht über das Zahnrad daneben geändert); damit folgen auch Gutschriften (und Offerten, wenn das Format ein Jahr enthält) Ihrem Format.",
   "typeCodes": "Kürzel der Dokumentarten",
+  "typeCodesSaved": "Dokumenttyp-Kürzel gespeichert",
+  "runningNumberWidth": "Stellen der laufenden Nummer",
   "typeCodesHelp": "Was die Dokumentart in neuen Nummern druckt. Bereits vergebene Nummern bleiben, und die laufende Nummer jeder Art läuft weiter.",
   "typeCodeInvalid": "Verwenden Sie 1 bis 6 Buchstaben oder Ziffern.",
   "typeCodeTaken": "Bereits das Kürzel von {kind}.",

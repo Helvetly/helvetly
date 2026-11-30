@@ -4408,6 +4408,8 @@
   "numberTokenRunning": "Numéro courant",
   "numberFormatHelp": "Les dates proviennent de la date d’émission. Avec une année dans le format, le numéro courant recommence chaque année ; sans année, il ne recommence jamais. NNN le complète à trois chiffres, N non. Le type de document imprime les codes de type de l’espace de travail (INV, CN, DN, PF, Q et C, sauf modification via la roue dentée à côté) ; avec lui, les notes de crédit (et les offres, si le format contient une année) suivent aussi votre format.",
   "typeCodes": "Codes des types de document",
+  "typeCodesSaved": "Codes des types de document enregistrés",
+  "runningNumberWidth": "Nombre de chiffres du numéro",
   "typeCodesHelp": "Ce que le type de document imprime dans les nouveaux numéros. Les numéros déjà attribués restent les mêmes, et le numéro courant de chaque type continue.",
   "typeCodeInvalid": "Utilisez 1 à 6 lettres ou chiffres.",
   "typeCodeTaken": "Déjà le code de {kind}.",

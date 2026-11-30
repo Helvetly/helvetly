@@ -253,7 +253,7 @@ export const CustomNumberFormat: Story = {
     await userEvent.type(field, '-')
     await userEvent.click(placeholders.getByRole('button', { name: /^Year \d/ }))
     await userEvent.type(field, '-')
-    await userEvent.click(placeholders.getByRole('button', { name: 'Running number' }))
+    await userEvent.click(placeholders.getByRole('button', { name: /^Running number \d/ }))
     const year = new Date().getFullYear()
     await openNextNumbers(numbering)
     const preview = await within(document.body).findByRole('dialog')
@@ -316,8 +316,16 @@ export const NumberFormatPlaceholders: Story = {
     await userEvent.click(placeholders.getByRole('button', { name: 'Month' }))
     await userEvent.click(placeholders.getByRole('button', { name: 'Day' }))
     await userEvent.click(placeholders.getByRole('button', { name: 'Document type' }))
-    await userEvent.click(placeholders.getByRole('button', { name: 'Running number' }))
+    await userEvent.click(placeholders.getByRole('button', { name: /^Running number \d/ }))
     await expect(field).toHaveValue('{YYYY}-{YY}{MM}{DD}{TYPE}{NNN}')
+    // The running number goes in once: another width replaces it.
+    await userEvent.click(placeholders.getByRole('button', { name: 'Running number width' }))
+    await userEvent.click(
+      await within(document.body).findByRole('menuitemradio', { name: /^0007/ }),
+    )
+    await expect(field).toHaveValue('{YYYY}-{YY}{MM}{DD}{TYPE}{NNNN}')
+    await userEvent.click(placeholders.getByRole('button', { name: /^Running number 0007/ }))
+    await expect(field).toHaveValue('{YYYY}-{YY}{MM}{DD}{TYPE}{NNNN}')
   },
 }
 

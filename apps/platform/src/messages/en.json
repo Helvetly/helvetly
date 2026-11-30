@@ -4408,6 +4408,8 @@
   "numberTokenRunning": "Running number",
   "numberFormatHelp": "Dates come from the issue date. With a year in the format the running number starts again each year; without one it never restarts. NNN pads it to three digits, N does not. The document type prints the workspace's type codes (INV, CN, DN, PF, Q and C unless changed with the cog beside it); with it, credit notes (and quotes, when the format has a year) follow your format too.",
   "typeCodes": "Document type codes",
+  "typeCodesSaved": "Document type codes saved",
+  "runningNumberWidth": "Running number width",
   "typeCodesHelp": "What the document type prints in new numbers. Numbers already issued keep theirs, and each type's running number goes on.",
   "typeCodeInvalid": "Use 1 to 6 letters or digits.",
   "typeCodeTaken": "Already the code of {kind}.",

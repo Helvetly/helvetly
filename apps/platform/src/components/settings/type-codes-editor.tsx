@@ -14,6 +14,7 @@ import {
 import { Tooltip, TooltipContent, TooltipTrigger } from '@helvetly/ui/components/tooltip'
 import { Settings2 } from 'lucide-react'
 import { useState } from 'react'
+import { toast } from 'sonner'
 
 import { apiFieldErrors } from '@/components/section-form'
 import { errorMessage } from '@/lib/api'
@@ -55,7 +56,10 @@ export function TypeCodesEditor({ format, saved }: { format: NumberFormat; saved
     save.mutate(
       { type_codes: codes },
       {
-        onSuccess: () => setOpen(false),
+        onSuccess: () => {
+          setOpen(false)
+          toast.success(translate('typeCodesSaved'))
+        },
         onError: (error) => {
           const fields = apiFieldErrors(error)
           const byKind = Object.fromEntries(
