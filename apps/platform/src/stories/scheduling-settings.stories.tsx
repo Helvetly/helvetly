@@ -990,6 +990,78 @@ export const WeeklyHoursValidation: Story = {
   },
 }
 
+/** Every clock in 12-hour form ("11:45 PM"), the widest a field shows in any interface language. */
+const twelveHourClocks = Array.from({ length: 96 }, (_, i) =>
+  new Intl.DateTimeFormat('en-US', {
+    hour: '2-digit',
+    minute: '2-digit',
+    timeZone: 'UTC',
+  }).format(new Date(Date.UTC(2024, 0, 1, Math.floor(i / 4), (i % 4) * 15))),
+)
+
+/** The widest of `texts` in the field's own font, tabular figures included. */
+function widestText(field: HTMLElement, texts: string[]) {
+  const style = getComputedStyle(field)
+  const probe = document.createElement('span')
+  Object.assign(probe.style, {
+    position: 'absolute',
+    visibility: 'hidden',
+    whiteSpace: 'pre',
+    font: style.font,
+    fontVariantNumeric: style.fontVariantNumeric,
+    letterSpacing: style.letterSpacing,
+  })
+  document.body.append(probe)
+  const widths = texts.map((text) => {
+    probe.textContent = text
+    return probe.getBoundingClientRect().width
+  })
+  probe.remove()
+  return Math.max(...widths)
+}
+
+/** The width a field's text has inside its padding. */
+function textRoom(field: HTMLElement) {
+  const style = getComputedStyle(field)
+  return field.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight)
+}
+
+const right = (element: Element) => Math.round(element.getBoundingClientRect().right)
+
+/**
+ * The time fields hold a 12-hour clock whole ("09:00 AM", never "09:00 AN"), and a row's icons (remove, add, copy)
+ * keep to its right edge, at desktop and phone width.
+ */
+export const WeeklyHoursFitTheClock: Story = {
+  parameters: page('owner'),
+  beforeEach: () => resetSchedulingSettings({ providers: [] }),
+  render: () => (
+    <Shell>
+      <Calendars userId="usr_story" />
+    </Shell>
+  ),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement)
+    await canvas.findByLabelText('From, Tuesday')
+    const cut = canvas
+      .getAllByLabelText(/^(From|To), \w+day$/)
+      .filter((field) => textRoom(field) < widestText(field, twelveHourClocks))
+    await expect(cut).toEqual([])
+    const tuesday = canvas.getByRole('switch', { name: 'Tuesday' }).closest('li')
+    if (!tuesday) throw new Error('No row for Tuesday')
+    const copy = canvas.getByRole('button', { name: /^Copy Tuesday.s hours to other days$/ })
+    await expect(right(tuesday) - right(copy)).toBe(
+      Math.round(parseFloat(getComputedStyle(tuesday).paddingRight)),
+    )
+    const removes = canvas.getAllByRole('button', { name: /^Remove a time range on / })
+    await expect(new Set(removes.map(right)).size).toBe(1)
+  },
+}
+export const WeeklyHoursFitTheClockPhone: Story = {
+  ...WeeklyHoursFitTheClock,
+  globals: { viewport: { value: 'phone' } },
+}
+
 /**
  * Exceptions cover a day or a range: a range next to the saved 24 Dec off joins it in one row, an overlapping pick
  * is refused, a single date gets two time ranges of its own, another is removed, and the save sends a row per day.

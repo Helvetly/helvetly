@@ -100,7 +100,7 @@ function ExceptionRow({
   const next = nextRange(ranges)
   const setRanges = (list: Range[]) => onChange({ ...exception, ranges: list })
   return (
-    <li className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-x-3 gap-y-2 px-3 py-2.5 sm:grid-cols-[11rem_auto_minmax(0,1fr)_auto]">
+    <li className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-x-3 gap-y-2 px-3 py-2.5 sm:grid-cols-[11rem_minmax(0,1fr)_auto]">
       <span className="flex min-h-9 items-center text-body-sm font-medium">{dates}</span>
       <div className="col-span-full row-start-2 flex sm:col-span-1 sm:col-start-2 sm:row-start-1">
         <Segmented
@@ -114,29 +114,32 @@ function ExceptionRow({
         />
       </div>
       {ranges.length > 0 && (
-        <div className="col-span-full row-start-3 grid gap-2 sm:col-span-1 sm:col-start-3 sm:row-start-1">
+        // Under the choice, not beside it: two whole 12-hour clocks need the row's width.
+        <div className="col-span-full row-start-3 grid min-w-0 gap-2 sm:col-span-1 sm:col-start-2 sm:row-start-2">
           {ranges.map((range, index) => (
             // Ranges have no id; the index keeps a native select mounted while its value changes.
             <div key={index} className="flex items-center gap-2">
-              <ClockSelect
-                label={translate('schedulingSettingsFrom', { day: dates })}
-                value={range.start}
-                invalid={problems.has(index)}
-                onChange={(start) =>
-                  setRanges(ranges.map((one, i) => (i === index ? { ...one, start } : one)))
-                }
-              />
-              <span aria-hidden className="text-muted-foreground">
-                –
+              <span className="flex min-w-0 flex-1 items-center gap-1.5">
+                <ClockSelect
+                  label={translate('schedulingSettingsFrom', { day: dates })}
+                  value={range.start}
+                  invalid={problems.has(index)}
+                  onChange={(start) =>
+                    setRanges(ranges.map((one, i) => (i === index ? { ...one, start } : one)))
+                  }
+                />
+                <span aria-hidden className="text-muted-foreground">
+                  –
+                </span>
+                <ClockSelect
+                  label={translate('schedulingSettingsTo', { day: dates })}
+                  value={range.end}
+                  invalid={problems.has(index)}
+                  onChange={(end) =>
+                    setRanges(ranges.map((one, i) => (i === index ? { ...one, end } : one)))
+                  }
+                />
               </span>
-              <ClockSelect
-                label={translate('schedulingSettingsTo', { day: dates })}
-                value={range.end}
-                invalid={problems.has(index)}
-                onChange={(end) =>
-                  setRanges(ranges.map((one, i) => (i === index ? { ...one, end } : one)))
-                }
-              />
               {index === 0 ? (
                 <IconAction
                   label={translate('schedulingSettingsAddWindow', { day: dates })}
@@ -159,7 +162,7 @@ function ExceptionRow({
           ))}
         </div>
       )}
-      <div className="col-start-2 row-start-1 sm:col-start-4">
+      <div className="col-start-2 row-start-1 sm:col-start-3">
         <IconAction
           label={translate('schedulingSettingsRemoveOverride', { date: dates })}
           tip={translate('schedulingSettingsRemoveException')}
