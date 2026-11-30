@@ -54,7 +54,11 @@ are the reference.
   (`Authorization: Bearer hvt_…`) reach only the operations in `internal/openapi/openapi.json` and `POST /api/mcp`.
   With billing enabled, `api_access` allows creating tokens on Basic, Pro and Business. Free cannot create new
   tokens. A move to Free does not revoke valid tokens, and the workspace's current permissions and plan limits
-  still apply to requests.
+  still apply to requests. An operator signs a person in through a one-use login link (`login_links`, only the token's hash
+  stored), made only on the server's command line (`helvetly login-link`), never through the app or an API token: the
+  platform's `/signin/link#<token>` posts it to `POST /api/v1/auth/login-link` (rate limited per client address), which
+  opens a normal session in the link's workspace while the person is still a member, skips the two-factor step and is
+  audited as `auth.login_link_used`; an unknown, used or expired link answers 410 `link_invalid`.
 - **Optional Google Ads measurement**: on the hosted marketing site, a Google ad click offers a choice in the
   page footer (`helvetly_ads`, 180 days). Only after consent, an isolated frame on the API origin handles attribution
   and the first successful email or Google registration. Its short-lived host-only marker carries a random conversion
@@ -614,6 +618,9 @@ artifact. A step added to `check` goes into a CI job too. Rules:
 - `GET /api/health` answers while the process runs; `GET /api/ready` also pings the database (503 when down).
 - Background loops run under a supervisor in `cmd/helvetly/jobs.go` (a panic restarts the loop after a minute);
   SIGTERM drains requests, then waits for ticks in flight within the 15 s budget.
+- Login link for support or an OAuth reviewer: `docker exec helvetly-<slot> helvetly login-link -email ADDRESS
+  [-workspace wsp_…] [-ttl 24h] [-note TEXT]` (TTL 1m to 7 days; the workspace defaults to the person's first and must
+  be one they belong to) prints `<PUBLIC_URL>/signin/link#<token>`, usable once until it expires.
 - Self-hosting: README, "Self-hosting" (image contract, settings, releases, PostgreSQL, object storage).
 - Operator bot (`internal/admintelegram`, with `TELEGRAM_BOT_TOKEN`/`TELEGRAM_ADMIN_CHAT_ID`): besides the queued
   alerts (`admin_alerts`), `Bot` long-polls `getUpdates` while its instance holds `admin_bot_lease` (one poller across
