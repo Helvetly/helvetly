@@ -218,5 +218,5 @@ export function workspaceNameError(name: string) {
 
 export type StepId = 'welcome' | 'company' | 'logo' | 'preferences' | 'done'
 
-/** The welcome's steps in order. Importing documents is no step of it: the dashboard offers it (import-card.tsx). */
+/** The welcome's steps in order. Importing documents is no step of it: Documents and each list offer it. */
 export const STEPS: readonly StepId[] = ['welcome', 'company', 'logo', 'preferences', 'done']

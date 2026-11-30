@@ -55,7 +55,7 @@ test('email sign-in validates input, rejects a wrong code, accepts once and logs
   await page.getByRole('button', { name: 'Skip', exact: true }).click()
   await expect(page.getByText('Step 4 of 5')).toBeVisible()
   // Five steps, with no import step even though the installation can import (E2E fakes the import model):
-  // the dashboard offers importing instead.
+  // Documents and each list offer importing instead.
   await page.getByRole('button', { name: 'Skip', exact: true }).click()
   await expect(page.getByRole('heading', { name: 'Bring your data' })).toHaveCount(0)
   await expect(page.getByRole('heading', { name: 'One last step' })).toBeVisible()

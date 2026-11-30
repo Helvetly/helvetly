@@ -29,7 +29,6 @@ import {
   type CardSpan,
   type DashboardLayout,
 } from './dashboard-layout'
-import { ImportCard } from './import-card'
 import { SpendingCard } from './spending-card'
 
 export type DashboardCardEntry = {
@@ -62,13 +61,6 @@ const SPANS: Record<number, string> = {
 
 /** Every card below the key figures, in its default order. A new card joins saved layouts at its place here. */
 export const DASHBOARD_CARDS: readonly DashboardCardEntry[] = [
-  {
-    id: 'import',
-    label: translate('dashboardImportTitle'),
-    Component: ImportCard,
-    span: LIST,
-    requiresAny: ['write:documents'],
-  },
   {
     id: 'cash-flow',
     label: translate('cashFlow'),
