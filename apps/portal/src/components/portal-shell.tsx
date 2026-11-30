@@ -119,22 +119,22 @@ export function PreviewLock({ children }: { children: ReactElement<{ disabled?: 
   )
 }
 
-/** Says, on every page of a preview, whose portal this is, that it is read-only and who opened it. */
+/** A solid violet bar, so staff never mistake the preview for their own app. Says, on every page of a preview, whose portal this is, that it is read-only and who opened it. */
 function PreviewBanner({ session, onEnd }: { session: PortalSession; onEnd: () => void }) {
   if (!session.preview) return null
   return (
     <output
       aria-label={translate('readOnlyPreview')}
-      className="flex min-h-10 items-center gap-3 border-b bg-brand-surface px-4 py-1.5 text-body-sm text-foreground sm:px-6 lg:px-8"
+      className="flex min-h-11 items-center gap-3 bg-[color-mix(in_oklch,var(--brand-solid),black_18%)] px-4 py-1.5 text-body-sm font-medium text-white sm:px-6 lg:px-8 dark:bg-[color-mix(in_oklch,var(--brand-solid),black_42%)]"
     >
-      <Eye aria-hidden className="size-4 shrink-0 stroke-[1.75] text-brand" />
+      <Eye aria-hidden className="size-4 shrink-0 stroke-[1.75]" />
       <span className="min-w-0 flex-1">
         {translate('previewBanner', {
           client: session.client.name,
           member: session.preview.started_by,
         })}
       </span>
-      <Button variant="outline" size="sm" className="shrink-0" onClick={onEnd}>
+      <Button variant="outline" size="sm" className="shrink-0 text-foreground" onClick={onEnd}>
         {translate('endPreview')}
       </Button>
     </output>
@@ -443,7 +443,7 @@ export function PortalShell({ children, logoUrl }: { children: ReactNode; logoUr
       <PortalCanvas className="pb-[calc(4.5rem+env(safe-area-inset-bottom))] md:pb-0">
         <header
           ref={markScrolled}
-          className="sticky top-0 z-30 border-b border-transparent transition-colors duration-150 ease-out data-scrolled:border-border data-scrolled:bg-card dark:data-scrolled:bg-background"
+          className="sticky top-0 z-30 border-b border-transparent transition-colors duration-150 ease-out data-scrolled:border-border/60 data-scrolled:bg-card/60 data-scrolled:backdrop-blur-xl data-scrolled:backdrop-saturate-150 dark:data-scrolled:bg-background/60"
         >
           <PreviewBanner session={session} onEnd={() => void signOut()} />
           {/* The whole width: brand left, account right, the pills in the viewport's centre (two equal sides). */}
@@ -476,7 +476,7 @@ export function PortalShell({ children, logoUrl }: { children: ReactNode; logoUr
             </div>
           </div>
         </header>
-        <main className={cn(containerClass, 'pt-6 pb-12 sm:pt-8 sm:pb-16')}>{children}</main>
+        <main className={cn(containerClass, 'pt-10 pb-12 sm:pt-14 sm:pb-16')}>{children}</main>
       </PortalCanvas>
     </SessionContext.Provider>
   )
