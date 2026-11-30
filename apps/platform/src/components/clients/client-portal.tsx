@@ -18,12 +18,13 @@ import {
   type LucideIcon,
 } from 'lucide-react'
 import Link from 'next/link'
-import type { ReactElement, ReactNode } from 'react'
+import { useState, type ReactElement, type ReactNode } from 'react'
 import { toast } from 'sonner'
 
 import { useFeatureLock } from '@/components/billing/feature-lock'
 import { toastError } from '@/components/billing/upgrade-prompt'
-import { useResendPortalInvite, useStartPortalPreview, type Client } from '@/lib/clients'
+import { errorMessage } from '@/lib/api'
+import { useSendPortalInvite, useStartPortalPreview, type Client } from '@/lib/clients'
 import { translate } from '@/lib/i18n'
 import { portalLinkOf, usePortalAddress } from '@/lib/workspaces'
 
@@ -32,7 +33,7 @@ export function portalLogin(client: { email: string | null; billing_email: strin
   return (client.email?.trim() || client.billing_email?.trim() || '').toLowerCase()
 }
 
-export type InvitationStatus = { label: string; tone: Tone; action: 'Send invitation' | 'Resend' }
+export type InvitationStatus = { label: string; tone: Tone; action: 'send' | 'resend' }
 
 /** Where the invitation stands: signed in beats sent beats not sent. */
 export function invitationStatus(
@@ -42,18 +43,18 @@ export function invitationStatus(
     return {
       label: translate('signedIn2', { value1: formatDate(client.portal_signed_in_at) }),
       tone: STATUS_TONES.invitation.signed_in,
-      action: 'Resend',
+      action: 'resend',
     }
   if (client.portal_invited_at)
     return {
       label: translate('sent', { value1: formatDate(client.portal_invited_at) }),
       tone: STATUS_TONES.invitation.sent,
-      action: 'Resend',
+      action: 'resend',
     }
   return {
     label: translate('notSent'),
     tone: STATUS_TONES.invitation.not_sent,
-    action: 'Send invitation',
+    action: 'send',
   }
 }
 
@@ -70,6 +71,45 @@ function Tip({ label, children }: { label: string; children: ReactElement }) {
       <TooltipTrigger asChild>{children}</TooltipTrigger>
       <TooltipContent>{label}</TooltipContent>
     </Tooltip>
+  )
+}
+
+/**
+ * The portal invitation's button: "Send invitation", or "Resend invitation" once one went out. `blocked` says why it
+ * cannot send (the button is then off, its reason still in the tooltip); a failure shows under it via `onError`.
+ */
+export function SendInvitationButton({
+  sent,
+  pending,
+  blocked,
+  hint,
+  onSend,
+}: {
+  sent: boolean
+  pending: boolean
+  blocked?: string
+  /** The tooltip while it can send. */
+  hint: string
+  onSend: () => void
+}) {
+  // Focusable only while blocked, so the reason also shows to the keyboard (as DisabledTip does).
+  const focus = blocked ? 0 : undefined
+  return (
+    <Tip label={blocked ?? hint}>
+      {/* A disabled button gets no pointer events, so its wrapper keeps the tooltip. */}
+      <span className="inline-flex" tabIndex={focus}>
+        <Button variant="outline" size="sm" disabled={pending || Boolean(blocked)} onClick={onSend}>
+          <Send />
+          <span className="max-sm:sr-only">
+            {pending
+              ? translate('sending')
+              : sent
+                ? translate('resendInvitation')
+                : translate('sendInvitation')}
+          </span>
+        </Button>
+      </span>
+    </Tip>
   )
 }
 
@@ -114,7 +154,8 @@ export function PortalAccess({
   /** Opens the client's details to add an email. */
   onAddEmail: () => void
 }) {
-  const resend = useResendPortalInvite()
+  const send = useSendPortalInvite()
+  const [sendError, setSendError] = useState('')
   const portalLock = useFeatureLock('client_portal')
   const on = Boolean(client.portal_enabled)
   const login = portalLogin(client)
@@ -162,55 +203,54 @@ export function PortalAccess({
           {translate('seesItsInvoicesEngagementsAndSharedDocuments')}
         </span>
       </StatusRow>
-      {login ? (
-        <>
-          <StatusRow icon={AtSign} label={translate('signsInWith2')}>
-            <span className="truncate">{login}</span>
-            {!client.email && (
-              <span className="text-body-sm text-muted-foreground">
-                {translate('billingEmail2')}
-              </span>
-            )}
-          </StatusRow>
-          <StatusRow
-            icon={Send}
-            label={translate('invitation')}
-            action={
-              canWrite && (
-                <Tip
-                  label={
-                    portalLock
-                      ? `${portalLock.hint}.`
-                      : invitation.action === 'Resend'
-                        ? translate('emailThePortalLinkAgain', { login: login })
-                        : translate('emailThePortalLink', { login: login })
-                  }
-                >
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    disabled={resend.isPending || Boolean(portalLock) || workspaceOff}
-                    onClick={() =>
-                      resend.mutate(client.id, {
-                        onSuccess: () =>
-                          toast.success(translate('invitationSentTo', { login: login })),
-                        onError: toastError,
-                      })
-                    }
-                  >
-                    <Send />
-                    <span className="max-sm:sr-only">
-                      {resend.isPending ? 'Sending…' : invitation.action}
-                    </span>
-                  </Button>
-                </Tip>
-              )
-            }
-          >
-            <Badge tone={invitation.tone}>{invitation.label}</Badge>
-          </StatusRow>
-        </>
-      ) : (
+      {login && (
+        <StatusRow icon={AtSign} label={translate('signsInWith2')}>
+          <span className="truncate">{login}</span>
+          {!client.email && (
+            <span className="text-body-sm text-muted-foreground">{translate('billingEmail2')}</span>
+          )}
+        </StatusRow>
+      )}
+      <StatusRow
+        icon={Send}
+        label={translate('invitation')}
+        action={
+          canWrite && (
+            <SendInvitationButton
+              sent={invitation.action === 'resend'}
+              pending={send.isPending}
+              blocked={
+                portalLock
+                  ? `${portalLock.hint}.`
+                  : workspaceOff
+                    ? translate('portalOffForWorkspace')
+                    : !login
+                      ? translate('invitationNeedsEmail')
+                      : undefined
+              }
+              hint={translate(
+                invitation.action === 'resend' ? 'emailThePortalLinkAgain' : 'emailThePortalLink',
+                { login },
+              )}
+              onSend={() => {
+                setSendError('')
+                send.mutate(client.id, {
+                  onSuccess: () => toast.success(translate('invitationSentTo', { login })),
+                  onError: (error) => setSendError(errorMessage(error)),
+                })
+              }}
+            />
+          )
+        }
+      >
+        <Badge tone={invitation.tone}>{invitation.label}</Badge>
+      </StatusRow>
+      {sendError && (
+        <p role="alert" className="pb-2 text-body-sm text-destructive">
+          {sendError}
+        </p>
+      )}
+      {!login && (
         <div className="pt-1 pb-2">
           <NoAddressWarning onAddEmail={onAddEmail} />
         </div>

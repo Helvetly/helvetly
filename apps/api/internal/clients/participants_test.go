@@ -3,7 +3,6 @@ package clients
 import (
 	"context"
 	"slices"
-	"strings"
 	"testing"
 
 	"helvetly.com/api/internal/store"
@@ -107,35 +106,34 @@ func TestPeopleWorkspaceIsolation(t *testing.T) {
 	e.fails(other, "PATCH", "/api/v1/clients/"+theirs.ID+"/contacts/"+p.Data.ID, map[string]any{"name": "Hijack"}, 404, "not_found")
 }
 
+// A participant is invited only by hand, once their own access, the client's portal and the workspace's are on; the
+// invitation comes in the client's language and records when.
 func TestParticipantInvitation(t *testing.T) {
 	e, mails := newPortalEnv(t)
 	b := e.workspace()
 	company := e.create(b, map[string]any{"name": "EuroChem Group AG", "is_company": true, "email": "office@eurochem.ch", "language": "de"})
 	base := "/api/v1/clients/" + company.ID + "/contacts"
-	var p struct{ Data store.Contact }
+	var p, liam, contact struct{ Data store.Contact }
 	e.do(b, "POST", base, map[string]any{"name": "Lorenzo Percic", "email": "lorenzo@eurochem.ch", "roles": []string{"participant"},
 		"portal_enabled": true}, 201, &p)
-	// The client's portal is off: no invitation yet. Turning it on (one or in bulk) invites the client and Lorenzo.
-	if mails.count() != 0 {
-		t.Fatalf("invited before the client's portal: %d", mails.count())
-	}
+	e.do(b, "POST", base, map[string]any{"name": "Liam", "email": "liam@eurochem.ch", "roles": []string{"participant"}}, 201, &liam)
+	e.do(b, "POST", base, map[string]any{"name": "Ana", "email": "ana@eurochem.ch", "roles": []string{"contact"}}, 201, &contact)
+	invite := base + "/" + p.Data.ID + "/portal-invitation"
+	e.fails(b, "POST", invite, nil, 409, "portal_off") // the client's portal is off
 	e.do(b, "POST", "/api/v1/clients/bulk", map[string]any{"ids": []string{company.ID}, "action": "enable_portal"}, 200, nil)
-	var toLorenzo []string
-	for _, m := range mails.sent {
-		if slices.Contains(m.To, "lorenzo@eurochem.ch") {
-			toLorenzo = append(toLorenzo, m.Language+":"+m.Subject)
-		}
+	if mails.count() != 0 {
+		t.Fatalf("turning the portal on sent %d mails", mails.count())
 	}
-	if len(toLorenzo) != 1 || !strings.HasPrefix(toLorenzo[0], "de:") {
-		t.Fatalf("participant invitation: %v", toLorenzo)
+	e.fails(b, "POST", base+"/"+liam.Data.ID+"/portal-invitation", nil, 409, "portal_off") // their own access is off
+	e.fails(b, "POST", base+"/"+contact.Data.ID+"/portal-invitation", nil, 404, "not_found")
+	e.fails(b, "POST", base+"/con_missing/portal-invitation", nil, 404, "not_found")
+	e.fails(e.workspace(), "POST", invite, nil, 404, "not_found")
+	var out struct{ Data store.Contact }
+	e.do(b, "POST", invite, nil, 200, &out)
+	if mails.count() != 1 || mails.sent[0].To[0] != "lorenzo@eurochem.ch" || mails.sent[0].Language != "de" || out.Data.PortalInvitedAt == nil {
+		t.Fatalf("participant invitation: %+v, invited %v", mails.sent, out.Data.PortalInvitedAt)
 	}
-	// With portal invitations off (Settings → Client emails) none goes out.
-	if _, err := e.raw.Exec(t.Context(), `UPDATE workspaces SET portal_invitations = false WHERE id = $1`, b.workspace); err != nil {
-		t.Fatal(err)
-	}
-	before := mails.count()
-	e.do(b, "POST", base, map[string]any{"name": "Liam", "email": "liam@eurochem.ch", "roles": []string{"participant"}, "portal_enabled": true}, 201, nil)
-	if mails.count() != before {
-		t.Fatalf("invitation with the switch off")
+	if got := e.client(b, company.ID).Participant(&p.Data.ID); got == nil || got.PortalInvitedAt == nil {
+		t.Fatal("invitation time not on the client's people")
 	}
 }

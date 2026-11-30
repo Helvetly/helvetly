@@ -260,8 +260,6 @@ export function useSetReplyTo() {
 export type ClientEmails = {
   /** Plain text under every branded client email, after the company details; '' for none. */
   email_footer: string
-  /** Email a client the portal link when its portal is turned on or its address changes. */
-  portal_invitations: boolean
   /** Remind clients of their sessions at the times of the scheduling settings. */
   session_reminders: boolean
 }

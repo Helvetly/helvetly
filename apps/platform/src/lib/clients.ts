@@ -127,6 +127,8 @@ export type Contact = {
   roles?: PersonRole[]
   /** A participant's own portal switch. */
   portal_enabled?: boolean
+  /** When the participant's portal invitation last went out. */
+  portal_invited_at?: string | null
   street?: string | null
   street_number?: string | null
   zip?: string | null
@@ -402,6 +404,16 @@ export type BulkClientAction =
   | 'delete'
   | 'enable_portal'
   | 'disable_portal'
+  | 'invite_portal'
+
+/** A bulk action's answer: `updated` for the changes, `sent` and the rest for `invite_portal`. */
+export type BulkClientResult = {
+  updated?: number
+  missing_email?: number
+  sent?: number
+  portal_off?: number
+  failed?: number
+}
 
 const path = (id: string) => `/clients/${encodeURIComponent(id)}`
 
@@ -419,14 +431,19 @@ export const clientsApi = {
   remove: (id: string) => request<void>(path(id), { method: 'DELETE' }),
   setArchived: (id: string, action: ClientArchiveAction) =>
     request<{ data: Client }>(`${path(id)}/${action}`, { method: 'POST' }),
-  resendPortalInvite: (id: string) =>
+  sendPortalInvite: (id: string) =>
     request<{ data: Client }>(`${path(id)}/portal-invitation`, { method: 'POST' }),
+  sendParticipantInvite: (id: string, contactId: string) =>
+    request<{ data: Contact }>(
+      `${path(id)}/contacts/${encodeURIComponent(contactId)}/portal-invitation`,
+      { method: 'POST' },
+    ),
   startPortalPreview: (id: string) =>
     request<{ data: { url: string; expires_at: string } }>(`${path(id)}/portal-preview`, {
       method: 'POST',
     }),
   bulk: (ids: string[], action: BulkClientAction) =>
-    request<{ data: { updated: number; missing_email?: number } }>('/clients/bulk', {
+    request<{ data: BulkClientResult }>('/clients/bulk', {
       method: 'POST',
       json: { ids, action },
     }),
@@ -519,6 +536,10 @@ export function useContactMutations(id: string) {
     }),
     remove: useMutation({
       mutationFn: (contactId: string) => clientsApi.deleteContact(id, contactId),
+      onSuccess,
+    }),
+    invite: useMutation<Contact, ApiError, string>({
+      mutationFn: async (contactId) => (await clientsApi.sendParticipantInvite(id, contactId)).data,
       onSuccess,
     }),
   }
@@ -621,11 +642,11 @@ export function useSaveClient() {
   })
 }
 
-/** Sends the portal invitation again; the client comes back with the new `portal_invited_at`. */
-export function useResendPortalInvite() {
+/** Sends the portal invitation (only ever by hand); the client comes back with the new `portal_invited_at`. */
+export function useSendPortalInvite() {
   const queryClient = useQueryClient()
   return useMutation<Client, ApiError, string>({
-    mutationFn: async (id) => (await clientsApi.resendPortalInvite(id)).data,
+    mutationFn: async (id) => (await clientsApi.sendPortalInvite(id)).data,
     onSuccess: (client) => refresh(queryClient, client),
   })
 }

@@ -19,6 +19,7 @@ import { Panel } from '@helvetly/ui/components/panel'
 import { PhoneInput } from '@helvetly/ui/components/phone-input'
 import { Segmented } from '@helvetly/ui/components/segmented'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@helvetly/ui/components/tooltip'
+import { formatDate } from '@helvetly/ui/lib/format'
 import {
   displayPhone,
   PHONE_ERROR,
@@ -62,7 +63,9 @@ import {
 } from '@/lib/clients'
 import { translate } from '@/lib/i18n'
 import { useCan } from '@/lib/permissions'
+import { usePortalAddress } from '@/lib/workspaces'
 
+import { SendInvitationButton } from './client-portal'
 import {
   contactActions,
   nextRoles,
@@ -292,6 +295,10 @@ const actionLabel = (action: PersonAction) =>
     delete: translate('delete'),
   })[action]
 
+/** A participant with their own portal access on. */
+const hasPortal = (contact: Contact) =>
+  rolesOf(contact).includes('participant') && Boolean(contact.portal_enabled)
+
 const actionGroup = (action: PersonAction) =>
   action === 'edit' ? 'edit' : action === 'delete' ? 'danger' : 'status'
 
@@ -301,7 +308,10 @@ const actionGroup = (action: PersonAction) =>
  */
 export function ClientContacts({ client }: { client: Client }) {
   const queryClient = useQueryClient()
-  const { save, remove } = useContactMutations(client.id)
+  const { save, remove, invite } = useContactMutations(client.id)
+  const [inviteErrors, setInviteErrors] = useState<Record<string, string>>({})
+  const workspacePortalOff = usePortalAddress().data?.enabled === false
+  const canInvite = useCan('write:clients')
   const [editing, setEditing] = useState<{ id: string | 'new'; roles: PersonRole[] } | null>(null)
   const [deleting, setDeleting] = useState<Contact | null>(null)
   const people = sortContacts(client.contacts)
@@ -364,6 +374,16 @@ export function ClientContacts({ client }: { client: Client }) {
     )
   }
 
+  const sendInvite = (contact: Contact) => {
+    setInviteErrors((current) => ({ ...current, [contact.id]: '' }))
+    invite.mutate(contact.id, {
+      onSuccess: () =>
+        toast.success(translate('invitationSentTo', { login: contact.email ?? contact.name })),
+      onError: (error) =>
+        setInviteErrors((current) => ({ ...current, [contact.id]: errorMessage(error) })),
+    })
+  }
+
   const link =
     'min-w-0 truncate underline decoration-foreground/25 underline-offset-2 hover:decoration-foreground'
   const row = (contact: Contact) => (
@@ -377,7 +397,7 @@ export function ClientContacts({ client }: { client: Client }) {
               {translate('primary')}
             </Badge>
           )}
-          {rolesOf(contact).includes('participant') && contact.portal_enabled && (
+          {hasPortal(contact) && (
             <Badge tone="blue" size="sm">
               <UserCheck />
               {translate('portalAccess')}
@@ -401,7 +421,37 @@ export function ClientContacts({ client }: { client: Client }) {
             )}
           </div>
         )}
+        {hasPortal(contact) && contact.portal_invited_at && (
+          <span className="text-xs text-muted-foreground">
+            {translate('invitedOn', { date: formatDate(contact.portal_invited_at) })}
+          </span>
+        )}
+        {inviteErrors[contact.id] && (
+          <span role="alert" className="text-xs text-destructive">
+            {inviteErrors[contact.id]}
+          </span>
+        )}
       </div>
+      {hasPortal(contact) && canInvite && (
+        <SendInvitationButton
+          sent={Boolean(contact.portal_invited_at)}
+          pending={invite.isPending && invite.variables === contact.id}
+          blocked={
+            workspacePortalOff
+              ? translate('portalOffForWorkspace')
+              : !client.portal_enabled
+                ? translate('participantInviteNeedsClientPortal')
+                : !contact.email
+                  ? translate('invitationNeedsEmail')
+                  : undefined
+          }
+          hint={translate(
+            contact.portal_invited_at ? 'emailThePortalLinkAgain' : 'emailThePortalLink',
+            { login: contact.email ?? '' },
+          )}
+          onSend={() => sendInvite(contact)}
+        />
+      )}
       <DropdownMenu>
         <Tooltip>
           <TooltipTrigger asChild>

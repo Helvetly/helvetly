@@ -88,20 +88,21 @@ func (c Client) GreetingName() string {
 
 // Contact is one person of a client: a contact (billing and correspondence), a participant (takes the service) or both.
 type Contact struct {
-	ID            string   `json:"id"`
-	Name          string   `json:"name"`
-	Role          *string  `json:"role"` // the person's job title
-	Email         *string  `json:"email"`
-	Phone         *string  `json:"phone"`
-	IsPrimary     bool     `json:"is_primary"`
-	Roles         []string `json:"roles"`
-	PortalEnabled bool     `json:"portal_enabled"` // a participant's own portal switch
-	Street        *string  `json:"street"`
-	StreetNumber  *string  `json:"street_number"`
-	Zip           *string  `json:"zip"`
-	City          *string  `json:"city"`
-	Country       *string  `json:"country"`
-	VATNumber     *string  `json:"vat_number"`
+	ID              string     `json:"id"`
+	Name            string     `json:"name"`
+	Role            *string    `json:"role"` // the person's job title
+	Email           *string    `json:"email"`
+	Phone           *string    `json:"phone"`
+	IsPrimary       bool       `json:"is_primary"`
+	Roles           []string   `json:"roles"`
+	PortalEnabled   bool       `json:"portal_enabled"`    // a participant's own portal switch
+	PortalInvitedAt *time.Time `json:"portal_invited_at"` // when their portal invitation last went out
+	Street          *string    `json:"street"`
+	StreetNumber    *string    `json:"street_number"`
+	Zip             *string    `json:"zip"`
+	City            *string    `json:"city"`
+	Country         *string    `json:"country"`
+	VATNumber       *string    `json:"vat_number"`
 }
 
 const (
@@ -190,7 +191,7 @@ const clientColumns = `c.id, c.number, c.name, c.preferred_name, c.is_company, c
 		WHERE l.target_type = 'client' AND l.target_id = c.id),
 	EXISTS (SELECT 1 FROM client_change_requests r WHERE r.client_id = c.id AND r.status = 'pending'),
 	COALESCE((SELECT json_agg(json_build_object('id', k.id, 'name', k.name, 'role', k.role, 'email', k.email, 'phone', k.phone,
-		'is_primary', k.is_primary, 'roles', k.roles, 'portal_enabled', k.portal_enabled, 'street', k.street,
+		'is_primary', k.is_primary, 'roles', k.roles, 'portal_enabled', k.portal_enabled, 'portal_invited_at', k.portal_invited_at, 'street', k.street,
 		'street_number', k.street_number, 'zip', k.zip, 'city', k.city, 'country', k.country, 'vat_number', k.vat_number) ORDER BY k.is_primary DESC, k.created_at, k.id) FROM client_contacts k WHERE k.client_id = c.id), '[]')`
 
 func scanClient(row interface{ Scan(...any) error }) (Client, error) {
@@ -532,11 +533,11 @@ func (q Q) ClientTags(ctx context.Context, workspaceID string) ([]TagCount, erro
 
 // ---- contacts (call inside a transaction holding LockClient, so the one-primary rule holds) ----
 
-const contactColumns = `id, name, role, email, phone, is_primary, roles, portal_enabled, street, street_number, zip, city, country, vat_number`
+const contactColumns = `id, name, role, email, phone, is_primary, roles, portal_enabled, portal_invited_at, street, street_number, zip, city, country, vat_number`
 
 func scanContact(row interface{ Scan(...any) error }) (Contact, error) {
 	var c Contact
-	err := row.Scan(&c.ID, &c.Name, &c.Role, &c.Email, &c.Phone, &c.IsPrimary, &c.Roles, &c.PortalEnabled, &c.Street, &c.StreetNumber,
+	err := row.Scan(&c.ID, &c.Name, &c.Role, &c.Email, &c.Phone, &c.IsPrimary, &c.Roles, &c.PortalEnabled, &c.PortalInvitedAt, &c.Street, &c.StreetNumber,
 		&c.Zip, &c.City, &c.Country, &c.VATNumber)
 	return c, err
 }

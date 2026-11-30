@@ -390,7 +390,7 @@ func TestNoClientRemindersWhenOff(t *testing.T) {
 	if err := e.st.SaveSchedulingSettings(ctx, b.workspace, set, b.user, fixedNow); err != nil {
 		t.Fatal(err)
 	}
-	if err := e.st.SetWorkspaceClientEmails(ctx, b.workspace, store.ClientEmails{PortalInvitations: true}); err != nil {
+	if err := e.st.SetWorkspaceClientEmails(ctx, b.workspace, store.ClientEmails{}); err != nil {
 		t.Fatal(err)
 	}
 	c := e.clientIn(b, "anna@mueller.example", "en")

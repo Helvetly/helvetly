@@ -102,9 +102,10 @@ var gated = map[string]Feature{
 	"POST /api/v1/invoices/{id}/transmissions/{tid}/retry": store.FeatureEInvoiceXML,
 	"PUT /api/v1/transmission-channels/{name}/credentials": store.FeatureEInvoiceXML,
 
-	"POST /api/v1/clients/{id}/portal-invitation": store.FeatureClientPortal,
-	"POST /api/v1/documents/{id}/shares":          store.FeatureClientPortal, // a share shows the document in the portal
-	"PUT /api/v1/workspace/portal/domain":         store.FeatureCustomPortalDomain,
+	"POST /api/v1/clients/{id}/portal-invitation":                       store.FeatureClientPortal,
+	"POST /api/v1/clients/{id}/contacts/{contact_id}/portal-invitation": store.FeatureClientPortal,
+	"POST /api/v1/documents/{id}/shares":                                store.FeatureClientPortal, // a share shows the document in the portal
+	"PUT /api/v1/workspace/portal/domain":                               store.FeatureCustomPortalDomain,
 }
 
 // Guard gives an early answer for writes that exceed a plan (Free's without a paid one) or need a feature it lacks. Transactional canonical-write admission also covers jobs and races.
