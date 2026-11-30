@@ -417,6 +417,9 @@ func (s *Service) turn(w http.ResponseWriter, r *http.Request, sess store.Sessio
 	if len(files) > 0 {
 		result.Statuses = append(result.Statuses, "Saved documents")
 	}
+	if result.Confirmation != nil && result.Pending != nil {
+		result.Confirmation.Digest = digest(*result.Pending)
+	}
 	_ = writeEvents(st, result)
 	return nil
 }

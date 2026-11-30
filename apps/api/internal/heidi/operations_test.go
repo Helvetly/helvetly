@@ -77,8 +77,9 @@ func TestWorkspaceWriteUsesRealSessionAndExecutesOnce(t *testing.T) {
 		return structured(map[string]string{"arguments_json": string(body), "review": "Utwórz klienta " + name, "confirm_label": "Utwórz klienta"})
 	}
 	s.provider = p
+	digests := map[string]string{}
 	confirm := func(conversation, id string, approved bool) *httptest.ResponseRecorder {
-		return call(browser, http.MethodPost, "/api/v1/heidi/chat/confirm", fmt.Sprintf(`{"conversation_id":%q,"confirmation_id":%q,"approved":%t}`, conversation, id, approved), "application/json")
+		return call(browser, http.MethodPost, "/api/v1/heidi/chat/confirm", fmt.Sprintf(`{"conversation_id":%q,"confirmation_id":%q,"approved":%t,"digest":%q}`, conversation, id, approved, digests[id]), "application/json")
 	}
 	count := func() int {
 		var n int
@@ -87,7 +88,11 @@ func TestWorkspaceWriteUsesRealSessionAndExecutesOnce(t *testing.T) {
 		}
 		return n
 	}
-	propose := func(id string) string { return findConfirmation(t, chat(t, browser, id, "Dodaj klienta "+name)).ID }
+	propose := func(id string) string {
+		c := findConfirmation(t, chat(t, browser, id, "Dodaj klienta "+name))
+		digests[c.ID] = c.Digest
+		return c.ID
+	}
 	id := propose("write")
 	if n := count(); n != 0 {
 		t.Fatalf("already created %d", n)

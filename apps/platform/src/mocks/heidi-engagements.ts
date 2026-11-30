@@ -154,7 +154,7 @@ function confirmLog(
   const confirmation: HeidiConfirmation = {
     type: 'confirmation',
     id: `cnf_${Date.now()}`,
-    title: `Log ${show(request.quantity, engagement.unit)} for ${engagement.client.name}?`,
+    title: `Log ${show(request.quantity, engagement.unit)} for ${engagement.client.name}`,
     body: `This adds ${show(request.quantity, engagement.unit)} dated today to “${engagement.title}”${request.note ? `: ${request.note}` : ''}.`,
     confirm_label: 'Log it',
     tone: 'default',

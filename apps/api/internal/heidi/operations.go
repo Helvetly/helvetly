@@ -250,6 +250,10 @@ func (s *Service) dispatch(r *http.Request, sess store.Session, c workspaceComma
 	if !ok || !canOperate(sess, op) || s.api == nil {
 		return nil, auth.Error(403, "forbidden", "This operation is unavailable.", nil)
 	}
+	// Every write runs only from the confirm endpoint, after the member approved exactly this command.
+	if (op.Write || op.Method != http.MethodGet) && !isConfirmed(r.Context()) {
+		return nil, auth.Error(403, "confirmation_required", "Heidi changes data only after you confirm.", nil)
+	}
 	if err := s.requireCurrentAccess(r.Context(), s.db.Q, r, sess); err != nil {
 		return nil, err
 	}

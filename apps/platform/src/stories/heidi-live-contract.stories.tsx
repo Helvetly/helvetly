@@ -216,17 +216,18 @@ export const ReloadedConfirmation: Story = {
                 confirmation: {
                   type: 'confirmation',
                   id: 'cnf_story',
-                  title: 'Log 2 hours for Müller?',
+                  title: 'Log 2 hours for Müller',
                   body: 'Record two hours on Lessons, dated today.',
                   confirm_label: 'Log it',
                   tone: 'default',
+                  digest: 'dgst_story',
                 },
               },
             ],
           }),
         ),
-        http.post('/api/v1/heidi/chat/confirm', () => {
-          confirmed()
+        http.post('/api/v1/heidi/chat/confirm', async ({ request }) => {
+          confirmed(await request.json())
           return new HttpResponse(
             'data: {"type":"status","label":"Recorded engagement entry"}\n\ndata: {"type":"text","value":"Recorded 2 hours."}\n\ndata: {"type":"done","usage":{"tokens":0}}\n\n',
             { headers: { 'Content-Type': 'text/event-stream' } },
@@ -241,12 +242,20 @@ export const ReloadedConfirmation: Story = {
     const canvas = within(canvasElement)
     await userEvent.click(canvas.getByRole('button', { name: 'Open assistant' }))
     const body = within(document.body)
-    const dialog = await body.findByRole('dialog', { name: 'Log 2 hours for Müller?' })
+    const dialog = await body.findByRole('dialog', { name: 'Heidi will: Log 2 hours for Müller' })
     await userEvent.click(within(dialog).getByRole('button', { name: 'Log it' }))
     await waitFor(() => expect(confirmed).toHaveBeenCalledOnce())
+    // The approval names exactly the confirmation shown.
+    await expect(confirmed).toHaveBeenCalledWith(
+      expect.objectContaining({
+        confirmation_id: 'cnf_story',
+        approved: true,
+        digest: 'dgst_story',
+      }),
+    )
     await waitFor(() => expect(canvas.getByText(/Recorded 2 hours\./)).toBeVisible())
     await expect(
-      body.queryByRole('dialog', { name: 'Log 2 hours for Müller?' }),
+      body.queryByRole('dialog', { name: 'Heidi will: Log 2 hours for Müller' }),
     ).not.toBeInTheDocument()
   },
 }

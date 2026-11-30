@@ -1,6 +1,5 @@
 'use client'
 import { Button } from '@helvetly/ui/components/button'
-import { ConfirmDialog } from '@helvetly/ui/components/confirm-dialog'
 import { HeidiSparkle } from '@helvetly/ui/components/heidi-mark'
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from '@helvetly/ui/components/sheet'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@helvetly/ui/components/tooltip'
@@ -27,6 +26,7 @@ import { translate } from '@/lib/i18n'
 
 import { ChatHistory } from './chat-history'
 import { Composer } from './composer'
+import { HeidiConfirmCard } from './confirm-card'
 import { EmptyState } from './empty-state'
 import { MIN_WIDTH, useHeidi } from './heidi-provider'
 import { LockedBody } from './locked-body'
@@ -517,12 +517,9 @@ function PanelBody() {
       )}
 
       {heidi.open && chat.confirmation && (
-        <ConfirmDialog
+        <HeidiConfirmCard
           key={chat.confirmation.id}
-          title={chat.confirmation.title}
-          body={chat.confirmation.body}
-          confirmLabel={chat.confirmation.confirm_label}
-          tone={chat.confirmation.tone}
+          confirmation={chat.confirmation}
           onDecide={(approved) => void chat.decide(approved)}
         />
       )}
