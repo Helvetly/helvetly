@@ -169,13 +169,14 @@ func TestScopeEndpoint(t *testing.T) {
 	e.files.objects[store.WorkspaceLogoKey("wsp_a", "logo1")] = []byte("png")
 	res, out := e.doAt("/w/studio-old", "GET", "/scope", nil, nil, "")
 	if res.StatusCode != 200 || out["name"] != "Studio" || out["slug"] != "studio" ||
-		out["logo_url"] != "/w/studio/api/v1/public/portal/scope/logo?v=logo1" || out["url"] != e.srv.URL+"/w/studio/" {
+		out["logo_url"] != "/w/studio/api/v1/public/portal/scope/logo?v=logo1" ||
+		out["icon_url"] != "/w/studio/api/v1/public/portal/scope/icon?v=logo1" || out["url"] != e.srv.URL+"/w/studio/" {
 		t.Fatalf("scope: %d %v", res.StatusCode, out)
 	}
-	if len(out) != 4 {
+	if len(out) != 5 {
 		t.Fatalf("more than the minimum: %v", out)
 	}
-	if res, out = e.doAt("/w/other", "GET", "/scope", nil, nil, ""); res.StatusCode != 200 || out["logo_url"] != nil {
+	if res, out = e.doAt("/w/other", "GET", "/scope", nil, nil, ""); res.StatusCode != 200 || out["logo_url"] != nil || out["icon_url"] != nil {
 		t.Fatalf("no logo: %d %v", res.StatusCode, out)
 	}
 	if res, _ = e.doAt("", "GET", "/scope", nil, nil, ""); res.StatusCode != 404 {
@@ -186,6 +187,9 @@ func TestScopeEndpoint(t *testing.T) {
 	}
 	if res, _ = e.doAt("/w/other", "GET", "/scope/logo", nil, nil, ""); res.StatusCode != 404 {
 		t.Fatalf("logo of a workspace without one: %d", res.StatusCode)
+	}
+	if res, _ = e.doAt("/w/other", "GET", "/scope/icon", nil, nil, ""); res.StatusCode != 404 {
+		t.Fatalf("icon of a workspace without one: %d", res.StatusCode)
 	}
 	e.exec(`UPDATE workspaces SET deleted_at = now() WHERE id = 'wsp_b'`)
 	if res, _ = e.doAt("/w/other", "GET", "/scope", nil, nil, ""); res.StatusCode != 404 {
@@ -293,10 +297,15 @@ func TestScopeLogoStaysOnPortalOrigin(t *testing.T) {
 				w.Header().Get("Cache-Control") != "private, no-store" || !bytes.Equal(w.Body.Bytes(), logo) {
 				t.Fatalf("logo: %d %v", w.Code, w.Header())
 			}
+			w = get(scopePath + "/icon?v=logo1")
+			if w.Code != http.StatusOK || w.Header().Get("Content-Type") != "image/png" ||
+				w.Header().Get("Cache-Control") != "private, max-age=3600" {
+				t.Fatalf("icon: %d %v", w.Code, w.Header())
+			}
 
 			e.exec(`UPDATE workspaces SET portal_off = true WHERE id = 'wsp_a'`)
 			defer e.exec(`UPDATE workspaces SET portal_off = false WHERE id = 'wsp_a'`)
-			for _, path := range []string{scopePath, scopePath + "/logo?v=logo1"} {
+			for _, path := range []string{scopePath, scopePath + "/logo?v=logo1", scopePath + "/icon?v=logo1"} {
 				w := get(path)
 				if w.Code != http.StatusNotFound || w.Header().Get("Cache-Control") != "no-store" ||
 					!strings.Contains(w.Body.String(), "portal_closed") ||

@@ -50,10 +50,11 @@ func (s *Service) getScope(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, r, err)
 		return
 	}
-	var logo *string
+	var logo, icon *string
 	if scope.LogoFileID != nil {
-		u := portalscope.PathPrefix(scope) + "/api/v1/public/portal/scope/logo?v=" + *scope.LogoFileID
-		logo = &u
+		api := portalscope.PathPrefix(scope) + "/api/v1/public/portal/scope/"
+		l, i := api+"logo?v="+*scope.LogoFileID, api+"icon?v="+*scope.LogoFileID
+		logo, icon = &l, &i
 	}
 	address, err := s.scopes.URLOf(r.Context(), scope)
 	if err != nil {
@@ -64,6 +65,7 @@ func (s *Service) getScope(w http.ResponseWriter, r *http.Request) {
 		"name":     scope.Name,
 		"slug":     scope.Slug,
 		"logo_url": logo,
+		"icon_url": icon,
 		"url":      address,
 	})
 }
