@@ -135,7 +135,10 @@ function InvoiceRow({ invoice, today }: { invoice: PortalInvoice; today: string 
           </span>
         )}
       </span>
-      {invoice.has_pdf !== false && <PdfLink invoice={invoice} />}
+      {/* The PDF column stays when a row has none, so statuses and amounts line up. */}
+      <span className="flex w-20 shrink-0 justify-end">
+        {invoice.has_pdf !== false && <PdfLink invoice={invoice} />}
+      </span>
     </li>
   )
 }
