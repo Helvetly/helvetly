@@ -115,6 +115,9 @@ export const AUDIT_KINDS = [
   'scheduling.event_type_changed',
   'scheduling.calendar_connected',
   'scheduling.calendar_disconnected',
+  'scheduling.zoom_connected',
+  'scheduling.zoom_disconnected',
+  'scheduling.zoom_deauthorized',
   'scheduling.feed_rotated',
 ] as const
 

@@ -77,7 +77,24 @@ type Config struct {
 	CustomDomains CustomDomains
 	// Calendars: members' Google and Microsoft calendar sync (Scheduling); each provider off without its client.
 	Calendars Calendars
+	// Zoom: members' own Zoom accounts make the meetings of online sessions; off without its client.
+	Zoom Zoom
 }
+
+// Zoom is the OAuth client of a Zoom Marketplace general app (user-managed). Secrets are never logged.
+type Zoom struct {
+	ClientID     string // ZOOM_CLIENT_ID
+	ClientSecret string // ZOOM_CLIENT_SECRET
+	// OAuthURL and APIURL replace https://zoom.us/oauth and https://api.zoom.us/v2: tests only (ZOOM_OAUTH_URL,
+	// ZOOM_API_URL). HELVETLY_E2E_FAKE_CALENDARS serves a fake Zoom too.
+	OAuthURL string
+	APIURL   string
+	// WebhookSecret (ZOOM_WEBHOOK_SECRET) is the app's Secret Token, which signs its deauthorization notices; without
+	// it that endpoint answers 404.
+	WebhookSecret string
+}
+
+func (z Zoom) Enabled() bool { return z.ClientID != "" }
 
 // Calendars are the OAuth clients of calendar sync. Google's is its own Google Cloud client, never the sign-in one
 // (calendar scopes need Google's verification, which must not touch sign-in). Secrets are never logged.
@@ -533,6 +550,23 @@ func Load() (Config, error) {
 		fail("MICROSOFT_TENANT must be common, organizations, consumers, a tenant id or a domain, got %q", c.Calendars.MicrosoftTenant)
 	}
 	for key, v := range map[string]string{"GOOGLE_CALENDAR_API_URL": c.Calendars.GoogleAPIURL, "MICROSOFT_GRAPH_URL": c.Calendars.MicrosoftGraphURL} {
+		if u, err := url.Parse(v); v != "" && (err != nil || u.Host == "" || (u.Scheme != "https" && (u.Scheme != "http" || !localHost(u.Hostname())))) {
+			fail("%s must be an https URL (http only on a local host), got %q", key, v)
+		}
+	}
+	c.Zoom = Zoom{ClientID: env("ZOOM_CLIENT_ID", ""), ClientSecret: env("ZOOM_CLIENT_SECRET", ""),
+		OAuthURL: strings.TrimSuffix(env("ZOOM_OAUTH_URL", ""), "/"), APIURL: strings.TrimSuffix(env("ZOOM_API_URL", ""), "/"),
+		WebhookSecret: env("ZOOM_WEBHOOK_SECRET", "")}
+	if (c.Zoom.ClientID == "") != (c.Zoom.ClientSecret == "") {
+		fail("ZOOM_CLIENT_ID and ZOOM_CLIENT_SECRET: set both or neither")
+	}
+	switch zs := c.Zoom.WebhookSecret; {
+	case zs != "" && c.Zoom.ClientID == "":
+		fail("ZOOM_WEBHOOK_SECRET needs ZOOM_CLIENT_ID and ZOOM_CLIENT_SECRET")
+	case strings.ContainsAny(zs, " \t\r\n"):
+		fail("ZOOM_WEBHOOK_SECRET must not contain whitespace")
+	}
+	for key, v := range map[string]string{"ZOOM_OAUTH_URL": c.Zoom.OAuthURL, "ZOOM_API_URL": c.Zoom.APIURL} {
 		if u, err := url.Parse(v); v != "" && (err != nil || u.Host == "" || (u.Scheme != "https" && (u.Scheme != "http" || !localHost(u.Hostname())))) {
 			fail("%s must be an https URL (http only on a local host), got %q", key, v)
 		}

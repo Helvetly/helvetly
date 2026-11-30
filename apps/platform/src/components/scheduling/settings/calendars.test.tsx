@@ -54,7 +54,10 @@ test('on Free one callout covers calendar sync and the feed, with the plan name 
   )
   expect(screen.getAllByText(/come with the/)).toHaveLength(1)
   expect(await screen.findByRole('button', { name: 'Create feed' })).toBeDisabled()
-  expect(screen.getByRole('button', { name: 'Connect' })).toBeDisabled()
+  // Google Calendar and Zoom
+  const connects = screen.getAllByRole('button', { name: 'Connect' })
+  expect(connects).toHaveLength(2)
+  for (const connect of connects) expect(connect).toBeDisabled()
 })
 
 test('on Free an existing feed can be removed, not copied or rotated', async () => {

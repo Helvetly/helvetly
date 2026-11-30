@@ -45,9 +45,12 @@ type Service struct {
 	publicURL    string
 	cookieSecure bool
 	mover        Mover
-	fake         *Fake // HELVETLY_E2E_FAKE_CALENDARS: the fake providers this binary serves
-	log          *slog.Logger
-	now          func() time.Time
+	fake         *Fake // HELVETLY_E2E_FAKE_CALENDARS: the fake providers (and Zoom) this binary serves
+	zoom         *zoom // nil when Zoom is not offered
+	// zoomHookSecret verifies Zoom's deauthorization notices; empty = that endpoint answers 404.
+	zoomHookSecret string
+	log            *slog.Logger
+	now            func() time.Time
 	// async runs work that outlives a request (removing a disconnected calendar's events); tests run it inline.
 	async     func(func())
 	syncLimit *auth.RateLimiter
@@ -77,6 +80,12 @@ func New(db *store.Store, a Auth, cfg config.Config, log *slog.Logger) *Service 
 		root := cfg.PublicURL + fakePath
 		c.GoogleClientID, c.GoogleClientSecret, c.GoogleAPIURL = cmpOr(c.GoogleClientID, "fake-google"), cmpOr(c.GoogleClientSecret, "x"), root+"/google"
 		c.MicrosoftClientID, c.MicrosoftSecret, c.MicrosoftGraphURL = cmpOr(c.MicrosoftClientID, "fake-microsoft"), cmpOr(c.MicrosoftSecret, "x"), root+"/microsoft"
+		cfg.Zoom.ClientID, cfg.Zoom.ClientSecret = cmpOr(cfg.Zoom.ClientID, "fake-zoom"), cmpOr(cfg.Zoom.ClientSecret, "x")
+		cfg.Zoom.OAuthURL, cfg.Zoom.APIURL = root+"/zoom/oauth", root+"/zoom/v2"
+	}
+	if cfg.Zoom.Enabled() {
+		s.zoomHookSecret = cfg.Zoom.WebhookSecret
+		s.zoom = newZoom(cfg.Zoom.ClientID, cfg.Zoom.ClientSecret, cfg.PublicURL+zoomPath+"/callback", cfg.Zoom.OAuthURL, cfg.Zoom.APIURL)
 	}
 	webhook := ""
 	if u, err := url.Parse(cfg.PublicURL); err == nil && u.Scheme == "https" && !local(u.Hostname()) {
@@ -117,10 +126,14 @@ func (s *Service) Register(mux *http.ServeMux) {
 	handle("PATCH /api/v1/scheduling/calendars/{id}", s.patch)
 	handle("POST /api/v1/scheduling/calendars/{id}/sync", s.syncNow)
 	handle("DELETE /api/v1/scheduling/calendars/{id}", s.disconnect)
+	handle("GET "+zoomPath+"/connect", s.zoomConnect)
+	handle("GET "+zoomPath+"/callback", s.zoomCallback)
+	handle("DELETE "+zoomPath, s.zoomDisconnect)
 	handle("GET /api/v1/scheduling/feed", s.feedGet)
 	handle("POST /api/v1/scheduling/feed", s.feedRotate)
 	handle("DELETE /api/v1/scheduling/feed", s.feedDelete)
 	mux.HandleFunc("GET /api/v1/public/calendar/{file}", s.feed)
+	mux.HandleFunc("POST "+zoomPath+"/deauthorize", s.zoomDeauthorize)
 	mux.HandleFunc("POST /api/webhooks/google-calendar", s.googleHook)
 	mux.HandleFunc("POST /api/webhooks/microsoft-graph", s.graphHook)
 	mux.HandleFunc("POST /api/webhooks/microsoft-graph/lifecycle", s.graphLifecycle)
@@ -220,7 +233,11 @@ func (s *Service) list(w http.ResponseWriter, r *http.Request, sess store.Sessio
 		}
 		out = append(out, v)
 	}
-	auth.WriteJSON(w, http.StatusOK, map[string]any{"providers": s.configured(), "data": out})
+	zoom, err := s.zoomState(r.Context(), sess)
+	if err != nil {
+		return err
+	}
+	auth.WriteJSON(w, http.StatusOK, map[string]any{"providers": s.configured(), "data": out, "zoom": zoom})
 	return nil
 }
 
@@ -542,5 +559,5 @@ func (s *Service) audit(ctx context.Context, q store.Q, workspaceID string, acto
 		ActorID: actor, At: s.now(), Payload: raw})
 }
 
-// Enabled reports whether any calendar provider is offered (the sync jobs have nothing to do otherwise).
+// Enabled reports whether any calendar provider is offered (the sync jobs have nothing to do otherwise; Zoom has none).
 func (s *Service) Enabled() bool { return len(s.providers) > 0 }

@@ -276,8 +276,8 @@ export type SchedulingState = {
   requests: RequestItem[]
   settings: Settings
   eventTypes: EventType[]
-  /** Providers the host has connected (`GET /scheduling/calendars`). */
-  connected: ('google' | 'microsoft')[]
+  /** Providers the host has connected (`GET /scheduling/calendars`), Zoom among them. */
+  connected: ('google' | 'microsoft' | 'zoom')[]
   /** The workspace's days off (`GET /scheduling/holidays`). */
   holidays?: { date: string; name: string }[]
 }
@@ -655,11 +655,14 @@ export function schedulingHandlers(state: SchedulingState = sampleState(), now =
     http.get('/api/v1/scheduling/calendars', () =>
       HttpResponse.json({
         providers: ['google', 'microsoft'],
-        data: state.connected.map((provider, index) => ({
-          id: `cal_${index}`,
-          provider,
-          status: 'active',
-        })),
+        data: state.connected
+          .filter((provider) => provider !== 'zoom')
+          .map((provider, index) => ({ id: `cal_${index}`, provider, status: 'active' })),
+        zoom: {
+          connection: state.connected.includes('zoom')
+            ? { account_email: 'anna@zoom.example', status: 'active' }
+            : null,
+        },
       }),
     ),
   ]

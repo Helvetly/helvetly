@@ -78,6 +78,7 @@ const queryFields = (occurrences: Occurrence[]): QueryField<Filter>[] => [
 const MEETING_LABEL: Record<Meeting['provider'], string> = {
   google_meet: 'Google Meet',
   teams: 'Microsoft Teams',
+  zoom: 'Zoom',
   manual: translate('schedMeetingLink'),
 }
 

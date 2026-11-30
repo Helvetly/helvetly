@@ -201,7 +201,7 @@ func (s *Service) makeMeeting(ctx context.Context, q store.Q, e *store.SchedEven
 	}
 	mctx, cancel := context.WithTimeout(ctx, 10*time.Second)
 	defer cancel()
-	u, ref, err := s.cal.CreateMeeting(mctx, e.WorkspaceID, *e.HostUserID, *e.MeetingProvider, first)
+	u, ref, err := s.cal.CreateMeeting(mctx, *e, first)
 	if err != nil {
 		return err
 	}

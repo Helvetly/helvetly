@@ -65,7 +65,13 @@ type env struct {
 func calendarConfig(fakeURL string) config.Config {
 	return config.Config{PublicURL: publicURL, SecretKey: bytes.Repeat([]byte{7}, 32), SessionTTL: time.Hour,
 		Calendars: config.Calendars{GoogleClientID: "gid", GoogleClientSecret: "gs", MicrosoftClientID: "mid", MicrosoftSecret: "ms",
-			MicrosoftTenant: "common", GoogleAPIURL: fakeURL + "/google", MicrosoftGraphURL: fakeURL + "/microsoft"}}
+			MicrosoftTenant: "common", GoogleAPIURL: fakeURL + "/google", MicrosoftGraphURL: fakeURL + "/microsoft"},
+		Zoom: config.Zoom{ClientID: "zid", ClientSecret: "zs", OAuthURL: fakeURL + "/zoom/oauth", APIURL: fakeURL + "/zoom/v2"}}
+}
+
+// meetingOf is an event of b's workspace hosted by b with a meeting of provider, as scheduling hands it over.
+func meetingOf(b *browser, provider string) store.SchedEvent {
+	return store.SchedEvent{WorkspaceID: b.ws, HostUserID: &b.userID, MeetingProvider: &provider, Title: "Coaching", TimeZone: "Europe/Zurich"}
 }
 
 func newEnv(t *testing.T) *env {
@@ -91,6 +97,9 @@ func newEnvWith(t *testing.T, edit func(*config.Config)) *env {
 		t.Fatal(err)
 	}
 	svc := New(st, a, cfg, discard)
+	if svc.zoom != nil {
+		svc.zoom.gap = 0
+	}
 	for _, p := range svc.providers { // no spacing between calls in tests
 		switch v := p.(type) {
 		case *google:

@@ -4,7 +4,7 @@ import type { Meta, StoryObj } from '@storybook/nextjs-vite'
 import { getRouter } from '@storybook/nextjs-vite/navigation.mock'
 import { http, HttpResponse } from 'msw'
 import type { ReactNode } from 'react'
-import { expect, userEvent, waitFor, within } from 'storybook/test'
+import { expect, fn, userEvent, waitFor, within } from 'storybook/test'
 
 import { billingFixture } from '@/components/billing/billing-fixture'
 import { Calendars } from '@/components/scheduling/settings/calendars'
@@ -193,6 +193,133 @@ export const CalendarConnectedToast: Story = {
   play: async ({ canvasElement }) => {
     await expect(await body(canvasElement).findByText('Calendar connected.')).toBeInTheDocument()
     await expect(new URLSearchParams(window.location.search).get('calendar')).toBeNull()
+  },
+}
+
+/** Zoom offered, not connected: Connect opens Zoom in a window of its own. */
+export const ZoomNotConnected: Story = {
+  parameters: page('owner'),
+  beforeEach: () => resetSchedulingSettings({ providers: ['google'] }),
+  render: () => (
+    <Shell>
+      <SchedulingSettingsPage />
+    </Shell>
+  ),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement)
+    const row = (await canvas.findByText('Zoom')).closest('li')
+    if (!row) throw new Error('No Zoom row')
+    await expect(within(row).getByText('Not connected')).toBeVisible()
+    const original = window.open
+    const open = fn(() => window)
+    window.open = open
+    try {
+      await userEvent.click(within(row).getByRole('button', { name: 'Connect' }))
+      await expect(open).toHaveBeenCalledWith(
+        '/api/v1/scheduling/zoom/connect?popup=1',
+        'helvetly-zoom',
+        expect.stringContaining('popup'),
+      )
+    } finally {
+      window.open = original
+    }
+  },
+}
+
+/** Zoom connected: the account is shown, and Disconnect forgets it at once. */
+export const ZoomConnected: Story = {
+  parameters: page('owner'),
+  beforeEach: () =>
+    resetSchedulingSettings({
+      providers: ['google'],
+      zoom: { connection: { account_email: 'anna@zoom.example', status: 'active' } },
+    }),
+  render: () => (
+    <Shell>
+      <SchedulingSettingsPage />
+      <Toaster />
+    </Shell>
+  ),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement)
+    const row = (await canvas.findByText('anna@zoom.example')).closest('li')
+    if (!row) throw new Error('No Zoom row')
+    await userEvent.click(within(row).getByRole('button', { name: 'Disconnect' }))
+    await expect(
+      await body(canvasElement).findByText(
+        'Zoom disconnected. Meetings already made keep working.',
+      ),
+    ).toBeInTheDocument()
+    await expect(schedulingCalls()).toContain('DELETE /scheduling/zoom')
+    await expect(await within(row).findByRole('button', { name: 'Connect' })).toBeVisible()
+  },
+}
+
+export const ZoomConnectedDark: Story = {
+  ...ZoomConnected,
+  parameters: { ...page('owner'), dark: true },
+}
+
+/** Zoom withdrew access: the row says so and offers to reconnect. */
+export const ZoomRevoked: Story = {
+  parameters: page('owner'),
+  beforeEach: () =>
+    resetSchedulingSettings({
+      providers: ['google'],
+      zoom: { connection: { account_email: 'anna@zoom.example', status: 'revoked' } },
+    }),
+  render: () => (
+    <Shell>
+      <SchedulingSettingsPage />
+    </Shell>
+  ),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement)
+    await expect(
+      await canvas.findByText('Access was withdrawn. Reconnect to make Zoom meetings.'),
+    ).toBeVisible()
+    await expect(canvas.getAllByRole('button', { name: 'Reconnect' }).length).toBeGreaterThan(0)
+  },
+}
+
+/** Zoom's redirect lands here (`?zoom_error=already_connected`): the reason shows as a toast. */
+export const ZoomOtherAccountToast: Story = {
+  parameters: page('owner'),
+  beforeEach: () => {
+    resetSchedulingSettings({ providers: ['google'] })
+    const url = new URL(window.location.href)
+    url.searchParams.set('zoom_error', 'already_connected')
+    window.history.replaceState(null, '', url)
+  },
+  render: () => (
+    <Shell>
+      <SchedulingSettingsPage />
+      <Toaster />
+    </Shell>
+  ),
+  play: async ({ canvasElement }) => {
+    await expect(
+      await body(canvasElement).findByText(
+        'Another Zoom account is connected. Disconnect it first.',
+      ),
+    ).toBeInTheDocument()
+    await expect(new URLSearchParams(window.location.search).get('zoom_error')).toBeNull()
+  },
+}
+
+/** An installation without Zoom keys: no Zoom row. */
+export const ZoomHiddenWhenNotConfigured: Story = {
+  parameters: page('owner'),
+  beforeEach: () => resetSchedulingSettings({ providers: ['google'], zoom: null }),
+  render: () => (
+    <Shell>
+      <SchedulingSettingsPage />
+    </Shell>
+  ),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement)
+    await expect(await canvas.findByText('Google Calendar')).toBeVisible()
+    await expect(canvas.queryByText('Zoom')).not.toBeInTheDocument()
   },
 }
 
@@ -490,7 +617,9 @@ export const CalendarSyncNotOnFree: Story = {
       'href',
       '/settings/billing/plans/',
     )
-    await expect(canvas.getByRole('button', { name: 'Connect' })).toBeDisabled()
+    // Google Calendar and Zoom: both come with the plan.
+    const connects = canvas.getAllByRole('button', { name: 'Connect' })
+    await expect(connects.map((connect) => connect.hasAttribute('disabled'))).toEqual([true, true])
     await expect(canvas.queryByRole('link', { name: 'Connect' })).toBeNull()
   },
 }

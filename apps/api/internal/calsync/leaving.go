@@ -6,8 +6,8 @@ import (
 	"helvetly.com/api/internal/store"
 )
 
-// Leaving reads the calendar connections of a member leaving the workspace (userID), or of every member when the
-// workspace is deleted (userID ""), before their rows go with the membership. The returned func, run once the
+// Leaving reads the calendar and Zoom connections of a member leaving the workspace (userID), or of every member when
+// the workspace is deleted (userID ""), before their rows go with the membership. The returned func, run once the
 // removal committed, removes their pushed events and watches at the provider and revokes the grants.
 func (s *Service) Leaving(ctx context.Context, workspaceID, userID string) (func(), error) {
 	var conns []store.CalendarConnection
@@ -41,10 +41,17 @@ func (s *Service) Leaving(ctx context.Context, workspaceID, userID string) (func
 		}
 		all = append(all, g)
 	}
+	zooms, err := s.zoomLeaving(ctx, workspaceID, userID)
+	if err != nil {
+		return nil, err
+	}
 	return func() {
 		ctx := context.WithoutCancel(ctx)
 		for _, g := range all {
 			s.async(func() { s.cleanUp(ctx, g.p, g.c, g.links, g.watches) })
+		}
+		for _, z := range zooms {
+			s.async(func() { s.revokeZoom(ctx, z) })
 		}
 	}, nil
 }

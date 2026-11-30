@@ -37,7 +37,7 @@ var AuditKinds = []string{
 	"scheduling.request_decided", "scheduling.booking_link_created", "scheduling.booking_link_revoked",
 	"scheduling.booking_link_used", "scheduling.settings_changed", "scheduling.holidays_changed",
 	"scheduling.event_type_changed", "scheduling.calendar_connected", "scheduling.calendar_disconnected",
-	"scheduling.feed_rotated",
+	"scheduling.zoom_connected", "scheduling.zoom_disconnected", "scheduling.zoom_deauthorized", "scheduling.feed_rotated",
 }
 
 // checkAuditKind fails a test that writes a kind missing from AuditKinds; production never refuses an entry.

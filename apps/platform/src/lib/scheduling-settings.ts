@@ -41,7 +41,7 @@ type SchedulingSettingsResponse = SchedulingSettings & { policy_text?: string }
 export type Holiday = { date: string; name: string }
 
 export type Mode = 'online' | 'live'
-export type MeetingProvider = 'manual' | 'google_meet' | 'teams'
+export type MeetingProvider = 'manual' | 'google_meet' | 'teams' | 'zoom'
 
 export type EventType = {
   id: string
@@ -94,7 +94,14 @@ export type Connection = {
   last_synced_at: string | null
   error: string | null
 }
-export type Connections = { providers: Provider[]; data: Connection[] }
+/** The member's own Zoom account, which makes the meetings of their Zoom sessions. */
+export type ZoomConnection = { account_email: string; status: 'active' | 'revoked' }
+export type Connections = {
+  providers: Provider[]
+  data: Connection[]
+  /** Null when this installation does not offer Zoom. */
+  zoom: { connection: ZoomConnection | null } | null
+}
 export type Feed = { url: string; created_at: string; last_fetched_at: string | null }
 
 export const schedulingKeys = {
@@ -167,6 +174,7 @@ export const schedulingApi = {
     request<void>(`${calendarPath(id)}${keepEvents ? '?keep_events=true' : ''}`, {
       method: 'DELETE',
     }),
+  disconnectZoom: () => request<void>('/scheduling/zoom', { method: 'DELETE' }),
   feed: async () => (await request<One<Feed | null>>('/scheduling/feed')).data,
   makeFeed: async () => (await request<One<Feed>>('/scheduling/feed', { method: 'POST' })).data,
   removeFeed: () => request<void>('/scheduling/feed', { method: 'DELETE' }),
@@ -216,6 +224,35 @@ export const usePatchCalendar = () =>
 export const useSyncCalendar = () => useWrite(schedulingApi.syncCalendar, schedulingKeys.calendars)
 export const useDisconnectCalendar = () =>
   useWrite(schedulingApi.disconnect, schedulingKeys.calendars)
+export const useDisconnectZoom = () =>
+  useWrite(schedulingApi.disconnectZoom, schedulingKeys.calendars)
+
+/**
+ * Connects the member's Zoom in a window of its own, so the page (and a half-filled session form) stays as it is; the
+ * connections are read again once that window closes. A blocked window falls back to a full page load.
+ */
+export function useConnectZoom() {
+  const queryClient = useQueryClient()
+  return () => {
+    const popup = window.open(
+      `${ZOOM_CONNECT}?popup=1`,
+      'helvetly-zoom',
+      'popup,width=560,height=720',
+    )
+    if (!popup) {
+      window.location.assign(ZOOM_CONNECT)
+      return
+    }
+    const timer = window.setInterval(() => {
+      if (!popup.closed) return
+      window.clearInterval(timer)
+      void queryClient.invalidateQueries({ queryKey: schedulingKeys.calendars })
+    }, 500)
+  }
+}
+
+const ZOOM_CONNECT = '/api/v1/scheduling/zoom/connect'
+
 export const useMakeFeed = () => useWrite(schedulingApi.makeFeed, schedulingKeys.feed, (f) => f)
 export const useRemoveFeed = () =>
   useWrite(schedulingApi.removeFeed, schedulingKeys.feed, () => null)

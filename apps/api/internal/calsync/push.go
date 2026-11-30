@@ -40,9 +40,14 @@ var (
 // meetingProviders maps an event's meeting provider to the calendar provider that makes its link.
 var meetingProviders = map[string]string{"google_meet": "google", "google": "google", "teams": "microsoft", "microsoft": "microsoft"}
 
-// CreateMeeting makes a Meet or Teams link through the host's connection, as the first occurrence's external event,
-// within 10 s. ref names that event: the first push of the series adopts it instead of making another.
-func (s *Service) CreateMeeting(ctx context.Context, workspaceID, hostUserID, provider string, first store.SchedOccurrence) (string, string, error) {
+// CreateMeeting makes the event's meeting link through its host's connection within 10 s. Meet and Teams: as the first
+// occurrence's external event, which ref names, so the first push of the series adopts it instead of making another.
+// Zoom: a meeting in the host's Zoom account, ref its meeting id.
+func (s *Service) CreateMeeting(ctx context.Context, e store.SchedEvent, first store.SchedOccurrence) (string, string, error) {
+	workspaceID, hostUserID, provider := e.WorkspaceID, deref(e.HostUserID), deref(e.MeetingProvider)
+	if provider == "zoom" {
+		return s.createZoomMeeting(ctx, e, first)
+	}
 	name := meetingProviders[provider]
 	p := s.providers[name]
 	if p == nil {

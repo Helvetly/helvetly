@@ -246,6 +246,7 @@ const MEETING_NAME = {
   manual: () => translate('schedulingSettingsMeetingManual'),
   google_meet: () => translate('schedulingSettingsMeetingGoogle'),
   teams: () => translate('schedulingSettingsMeetingTeams'),
+  zoom: () => translate('schedulingSettingsMeetingZoom'),
 }
 
 /** "30 min · Online · Google Meet · bookable 12 h–60 days ahead": the event type in one line, as typed. */
@@ -488,7 +489,9 @@ function EventTypeDrawer({ type, onClose }: { type: EventType | null; onClose: (
                     onChange={(value) =>
                       set({
                         meeting_provider:
-                          value === 'google_meet' || value === 'teams' ? value : 'manual',
+                          value === 'google_meet' || value === 'teams' || value === 'zoom'
+                            ? value
+                            : 'manual',
                       })
                     }
                     options={[
@@ -506,6 +509,12 @@ function EventTypeDrawer({ type, onClose }: { type: EventType | null; onClose: (
                         value: 'teams',
                         label: MEETING_NAME.teams(),
                         icon: <ProviderLogo mark={<TeamsMark />} />,
+                      },
+                      {
+                        value: 'zoom',
+                        label: MEETING_NAME.zoom(),
+                        // No Zoom mark in the brand assets yet: a neutral camera.
+                        icon: <Video className="size-4 text-muted-foreground" />,
                       },
                     ]}
                   />
