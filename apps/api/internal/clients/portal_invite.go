@@ -2,6 +2,7 @@ package clients
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"net/http"
 	"slices"
@@ -23,7 +24,7 @@ type PortalURLs interface {
 	CanonicalURL(ctx context.Context, ws store.Workspace) (string, error)
 }
 
-// SetMailer turns portal invitations on; without one, turning the portal on sends nothing.
+// SetMailer lets members send portal invitations; without one, sending answers mail_unavailable.
 func (s *Service) SetMailer(m Mailer, urls PortalURLs) { s.mail, s.portalURLs = m, urls }
 
 // PortalLogin is the address a client signs in to the portal with: its email, else its billing email ("" for none).
@@ -41,9 +42,9 @@ type bulkPortalResult struct {
 	MissingEmail int `json:"missing_email"`
 }
 
+// bulkPortal turns the selected clients' portal on or off; turning it on sends nobody an invitation (bulkInvite does).
 func (s *Service) bulkPortal(ctx context.Context, sess store.Session, ids []string, enable bool) (bulkPortalResult, error) {
 	var result bulkPortalResult
-	var invitations []store.Client
 	err := s.db.Tx(ctx, func(q store.Q) error {
 		if enable {
 			if err := q.RequireFeature(ctx, sess.Workspace.ID, store.FeatureClientPortal); err != nil {
@@ -63,12 +64,9 @@ func (s *Service) bulkPortal(ctx context.Context, sess store.Session, ids []stri
 		}
 		changed := make([]string, 0, len(clients))
 		for _, client := range clients {
-			if enable {
-				if PortalLogin(client) == "" {
-					result.MissingEmail++
-					continue
-				}
-				invitations = append(invitations, client)
+			if enable && PortalLogin(client) == "" {
+				result.MissingEmail++
+				continue
 			}
 			changed = append(changed, client.ID)
 		}
@@ -81,19 +79,60 @@ func (s *Service) bulkPortal(ctx context.Context, sess store.Session, ids []stri
 	if err != nil {
 		return bulkPortalResult{}, err
 	}
-	// A committed grant needs its invitation even if the browser disconnects. Bound simultaneous mail deliveries.
+	return result, nil
+}
+
+type bulkInviteResult struct {
+	Sent         int `json:"sent"`
+	MissingEmail int `json:"missing_email"`
+	PortalOff    int `json:"portal_off"` // selected clients whose portal is off
+	Failed       int `json:"failed"`
+}
+
+// bulkInvite sends the portal invitation to each selected client whose portal is on and who has a login email.
+func (s *Service) bulkInvite(ctx context.Context, sess store.Session, ids []string) (bulkInviteResult, error) {
+	var result bulkInviteResult
+	if err := s.db.RequireFeature(ctx, sess.Workspace.ID, store.FeatureClientPortal); err != nil {
+		return result, err
+	}
+	if err := s.canInvite(ctx, sess); err != nil {
+		return result, err
+	}
+	var invitations []store.Client
+	for _, id := range slices.Compact(slices.Sorted(slices.Values(ids))) {
+		c, err := s.db.Q.Client(ctx, sess.Workspace.ID, id)
+		switch {
+		case errors.Is(err, store.ErrNotFound):
+			continue
+		case err != nil:
+			return result, err
+		case !c.PortalEnabled:
+			result.PortalOff++
+		case PortalLogin(c) == "":
+			result.MissingEmail++
+		default:
+			invitations = append(invitations, c)
+		}
+	}
+	// Invitations being sent go out even if the browser disconnects. Bound simultaneous mail deliveries.
 	ctx = context.WithoutCancel(ctx)
+	var mu sync.Mutex
 	var workers sync.WaitGroup
 	jobs := make(chan store.Client)
 	for range min(4, len(invitations)) {
 		workers.Go(func() {
 			for c := range jobs {
-				s.invitePortal(ctx, sess, c)
-				// Its participants with their own access on get theirs: their switch follows the client's.
-				c.PortalEnabled = true
-				for _, p := range c.Contacts {
-					s.inviteParticipant(ctx, sess, c, store.Contact{}, p)
+				err := s.sendPortalInvite(ctx, sess, c)
+				if err != nil {
+					s.log.WarnContext(ctx, "portal invitation not sent", "client", c.ID, "error", err)
 				}
+				mu.Lock()
+				if err != nil {
+					result.Failed++
+				} else {
+					result.Sent++
+				}
+				mu.Unlock()
 			}
 		})
 	}
@@ -105,31 +144,18 @@ func (s *Service) bulkPortal(ctx context.Context, sess store.Session, ids []stri
 	return result, nil
 }
 
-// invitePortal mails the client the portal link after the change is saved and records when, unless the workspace
-// turned these invitations off (Settings → Client emails; a resend by hand still goes). A failure is logged, never
-// returned.
-func (s *Service) invitePortal(ctx context.Context, sess store.Session, c store.Client) {
-	if s.mail == nil || PortalLogin(c) == "" {
-		return
+// canInvite refuses an invitation while the whole portal is off or email is not set up.
+func (s *Service) canInvite(ctx context.Context, sess store.Session) error {
+	off, err := s.db.Q.PortalOff(ctx, sess.Workspace.ID)
+	switch {
+	case err != nil:
+		return err
+	case off:
+		return errPortalClosed
+	case s.mail == nil:
+		return errNoMailer
 	}
-	if emails, err := s.db.Q.WorkspaceClientEmails(ctx, sess.Workspace.ID); err != nil || !emails.PortalInvitations {
-		if err != nil {
-			s.log.WarnContext(ctx, "check portal invitation", "client", c.ID, "error", err)
-		}
-		return
-	}
-	// A queued invitation may have been revoked or its recipient changed since commit.
-	access, err := s.db.Q.PortalAccessByEmail(ctx, PortalLogin(c), sess.Workspace.ID)
-	if err != nil {
-		s.log.WarnContext(ctx, "check portal invitation", "client", c.ID, "error", err)
-		return
-	}
-	if !slices.ContainsFunc(access, func(a store.PortalAccess) bool { return a.ClientID == c.ID }) {
-		return // a workspace with its whole portal off sends no invitations
-	}
-	if err := s.sendPortalInvite(ctx, sess, c); err != nil {
-		s.log.WarnContext(ctx, "portal invitation not sent", "client", c.ID, "error", err)
-	}
+	return nil
 }
 
 var (
@@ -140,26 +166,20 @@ var (
 	errInviteFailed  = auth.Error(http.StatusBadGateway, "mail_failed", "The invitation could not be sent. Try again in a moment.", nil)
 )
 
-// resendPortalInvite sends the portal invitation again on request (POST /clients/{id}/portal-invitation).
-func (s *Service) resendPortalInvite(w http.ResponseWriter, r *http.Request, sess store.Session) error {
+// sendPortalInvitation sends the client the portal invitation on request (POST /clients/{id}/portal-invitation).
+func (s *Service) sendPortalInvitation(w http.ResponseWriter, r *http.Request, sess store.Session) error {
 	c, err := s.db.Q.Client(r.Context(), sess.Workspace.ID, r.PathValue("id"))
 	if err != nil {
 		return err
 	}
-	switch {
-	case !c.PortalEnabled:
+	if !c.PortalEnabled {
 		return errPortalOff
 	}
-	off, err := s.db.Q.PortalOff(r.Context(), sess.Workspace.ID)
-	switch {
-	case err != nil:
+	if err := s.canInvite(r.Context(), sess); err != nil {
 		return err
-	case off:
-		return errPortalClosed
-	case PortalLogin(c) == "":
+	}
+	if PortalLogin(c) == "" {
 		return errNoPortalLogin
-	case s.mail == nil:
-		return errNoMailer
 	}
 	if err := s.sendPortalInvite(r.Context(), sess, c); err != nil {
 		s.log.WarnContext(r.Context(), "portal invitation not sent", "client", c.ID, "error", err)
@@ -194,34 +214,43 @@ func portalInvite(ws store.Workspace, c store.Client, to, link string) mailer.Me
 		Text: l.Text(), HTML: mailer.Title("Your client portal at "+ws.Name) + l.HTML()}
 }
 
-// inviteParticipant mails a participant the portal link once their access starts (or their address changes) and the
-// client's portal and the workspace's are open, unless portal invitations are off. A failure is logged, never returned.
-func (s *Service) inviteParticipant(ctx context.Context, sess store.Session, c store.Client, before, after store.Contact) {
-	if s.mail == nil || !participantPortal(after) || !c.PortalEnabled || participantPortal(before) && *before.Email == *after.Email {
-		return
-	}
-	// The workspace's switch for portal invitations (Settings → Client emails) covers participants too.
-	if emails, err := s.db.Q.WorkspaceClientEmails(ctx, sess.Workspace.ID); err != nil || !emails.PortalInvitations {
-		if err != nil {
-			s.log.WarnContext(ctx, "check participant invitation", "client", c.ID, "error", err)
-		}
-		return
-	}
-	access, err := s.db.Q.PortalAccessByEmail(ctx, *after.Email, sess.Workspace.ID)
+// sendParticipantInvitation sends a participant the portal invitation on request
+// (POST /clients/{id}/contacts/{contact_id}/portal-invitation): their own access, the client's and the workspace's on.
+func (s *Service) sendParticipantInvitation(w http.ResponseWriter, r *http.Request, sess store.Session) error {
+	c, err := s.db.Q.Client(r.Context(), sess.Workspace.ID, r.PathValue("id"))
 	if err != nil {
-		s.log.WarnContext(ctx, "check participant invitation", "client", c.ID, "error", err)
-		return
+		return err
 	}
-	if !slices.ContainsFunc(access, func(a store.PortalAccess) bool { return a.ParticipantID == after.ID }) {
-		return
+	p := c.Participant(new(r.PathValue("contact_id")))
+	switch {
+	case p == nil:
+		return store.ErrNotFound
+	case !c.PortalEnabled || !p.PortalEnabled:
+		return errPortalOff
 	}
-	link, err := s.portalURLs.CanonicalURL(ctx, sess.Workspace)
+	if err := s.canInvite(r.Context(), sess); err != nil {
+		return err
+	}
+	if p.Email == nil || *p.Email == "" {
+		return errNoPortalLogin
+	}
+	link, err := s.portalURLs.CanonicalURL(r.Context(), sess.Workspace)
 	if err == nil {
-		err = s.mail.Send(context.WithoutCancel(ctx), participantInvite(sess.Workspace, c, after, link))
+		err = s.mail.Send(context.WithoutCancel(r.Context()), participantInvite(sess.Workspace, c, *p, link))
+	}
+	if err == nil {
+		err = s.db.Q.MarkParticipantInvited(r.Context(), p.ID, s.now())
 	}
 	if err != nil {
-		s.log.WarnContext(ctx, "participant invitation not sent", "client", c.ID, "error", err)
+		s.log.WarnContext(r.Context(), "participant invitation not sent", "client", c.ID, "error", err)
+		return errInviteFailed
 	}
+	out, err := s.db.Q.Contact(r.Context(), c.ID, p.ID)
+	if err != nil {
+		return err
+	}
+	auth.WriteJSON(w, http.StatusOK, data(out))
+	return nil
 }
 
 // participantWords: the participant's invitation in the client's language.

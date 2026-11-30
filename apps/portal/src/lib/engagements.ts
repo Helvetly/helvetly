@@ -19,3 +19,18 @@ export const mostRelevant = (engagements: PortalEngagement[]) =>
         usedShare(b) - usedShare(a) ||
         (a.current_period?.ends_on ?? '').localeCompare(b.current_period?.ends_on ?? ''),
     )[0]
+
+/**
+ * The colour of an engagement's use: warning past the agreed amount, success once it is reached, the brand accent
+ * while there is room, and neutral for a past one that ended with room left.
+ */
+export const usageTone = (engagement: PortalEngagement) => {
+  const share = usedShare(engagement)
+  if (share > 1) return 'warning'
+  if (share === 1) return 'success'
+  return isActive(engagement) ? 'brand' : 'neutral'
+}
+
+/** How many deliveries were logged across every period of an engagement's history. */
+export const entryCount = (periods: { entries: unknown[] }[]) =>
+  periods.reduce((count, period) => count + period.entries.length, 0)

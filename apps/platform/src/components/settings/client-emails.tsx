@@ -140,12 +140,6 @@ function AutomaticEmails({ manager }: { manager: boolean }) {
       ...workspaceRow('session_reminders'),
       link: { href: '/settings/scheduling', label: translate('clientEmailsReminderTimes') },
     },
-    {
-      id: 'portal-invitations',
-      label: translate('clientEmailsPortalInvitations'),
-      description: translate('clientEmailsPortalInvitationsHelp'),
-      ...workspaceRow('portal_invitations'),
-    },
   ]
   const busy = saveInvoices.isPending || setEmails.isPending
   return (

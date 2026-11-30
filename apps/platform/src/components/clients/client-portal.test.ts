@@ -10,19 +10,19 @@ test.each([
 })
 
 test.each([
-  [{}, { label: 'Not sent', tone: 'neutral', action: 'Send invitation' }],
+  [{}, { label: 'Not sent', tone: 'neutral', action: 'send' }],
   [
     { portal_invited_at: '2026-11-10T12:00:00Z', portal_signed_in_at: null },
-    { label: 'Sent 10 Nov 2026', tone: 'blue', action: 'Resend' },
+    { label: 'Sent 10 Nov 2026', tone: 'blue', action: 'resend' },
   ],
   [
     { portal_invited_at: '2026-11-10T12:00:00Z', portal_signed_in_at: '2026-11-12T08:00:00Z' },
-    { label: 'Signed in 12 Nov 2026', tone: 'green', action: 'Resend' },
+    { label: 'Signed in 12 Nov 2026', tone: 'green', action: 'resend' },
   ],
   // Signed in before the invitation was recorded (an older client): signed in still wins.
   [
     { portal_invited_at: null, portal_signed_in_at: '2026-10-01T08:00:00Z' },
-    { label: 'Signed in 1 Oct 2026', tone: 'green', action: 'Resend' },
+    { label: 'Signed in 1 Oct 2026', tone: 'green', action: 'resend' },
   ],
 ])('the invitation status of %o', (client, status) => {
   expect(invitationStatus(client)).toEqual(status)

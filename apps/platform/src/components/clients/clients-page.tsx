@@ -25,6 +25,7 @@ import {
   FilePen,
   KeyRound,
   LockKeyhole,
+  Send,
   PanelRightOpen,
   PauseCircle,
   Pencil,
@@ -134,6 +135,7 @@ export function ClientsPage() {
   const rows = list.data?.data ?? []
   const { selected, selectedRows, setSelected, toggleRow } = useSelectedRows(rows)
   const [portalChange, setPortalChange] = useState<{ enabled: boolean; ids: string[] } | null>(null)
+  const [inviting, setInviting] = useState<string[] | null>(null)
   const portal = usePortalAddress(canWrite && selected.size > 0).data
   const [form, setForm] = useState<{ client?: Client; focus?: 'address' } | null>(null)
   const [deleting, setDeleting] = useState<Client[] | null>(null)
@@ -265,6 +267,7 @@ export function ClientsPage() {
         canWrite && portal?.enabled && portal.feature_available
           ? {
               change: (enabled: boolean) => setPortalChange({ enabled, ids: [...selected] }),
+              invite: () => setInviting([...selected]),
               disabled: bulk.isPending ? translate('loading') : undefined,
             }
           : undefined,
@@ -560,7 +563,7 @@ export function ClientsPage() {
                 onSuccess: ({ data }) => {
                   toast.success(
                     translate(enabled ? 'bulkPortalEnabled' : 'bulkPortalDisabled', {
-                      count: data.updated,
+                      count: data.updated ?? 0,
                     }),
                     {
                       description: data.missing_email
@@ -572,6 +575,36 @@ export function ClientsPage() {
                     const remaining = new Set(current)
                     for (const id of ids) remaining.delete(id)
                     return remaining
+                  })
+                },
+                onError: toastError,
+              },
+            )
+          }}
+        />
+      )}
+      {inviting && (
+        <ConfirmDialog
+          tone="default"
+          title={translate('sendPortalInvitation')}
+          body={translate('bulkInvitePortalBody', { count: inviting.length })}
+          confirmLabel={translate('sendPortalInvitation')}
+          onDecide={(approved) => {
+            const ids = inviting
+            setInviting(null)
+            if (!approved) return
+            bulk.mutate(
+              { ids, action: 'invite_portal' },
+              {
+                onSuccess: ({ data }) => {
+                  const skipped = (data.missing_email ?? 0) + (data.portal_off ?? 0)
+                  const notes = [
+                    skipped ? translate('bulkInviteSkipped', { count: skipped }) : '',
+                    data.failed ? translate('bulkInviteFailed', { count: data.failed }) : '',
+                  ].filter(Boolean)
+                  const show = data.failed ? toast.warning : toast.success
+                  show(translate('bulkInviteSent', { count: data.sent ?? 0 }), {
+                    description: notes.length ? notes.join(' ') : undefined,
                   })
                 },
                 onError: toastError,
@@ -621,7 +654,7 @@ export function bulkActions(
     status: (action: StatusAction) => void
     exportCsv: () => void
     remove: () => void
-    portal?: { change: (enabled: boolean) => void; disabled?: string }
+    portal?: { change: (enabled: boolean) => void; invite: () => void; disabled?: string }
   },
 ): BulkAction[] {
   const status = { label: translate('status'), icon: <CircleCheck /> }
@@ -649,6 +682,18 @@ export function bulkActions(
     ...statusAction('unarchive', translate('unarchive'), <ArchiveRestore />, has.archived),
     ...portalAction(true, translate('bulkEnablePortal'), <KeyRound />, has.portalOff),
     ...portalAction(false, translate('bulkDisablePortal'), <LockKeyhole />, has.portalOn),
+    ...(portal && has.portalOn
+      ? [
+          {
+            label: translate('sendPortalInvitation'),
+            icon: <Send />,
+            onClick: portal.invite,
+            disabled: portal.disabled,
+            write: true,
+            group: portalGroup,
+          },
+        ]
+      : []),
     { label: translate('exportCSV'), icon: <Download />, onClick: run.exportCsv },
     ...(canDelete
       ? [

@@ -5,7 +5,7 @@ import { expect, fireEvent, fn, userEvent, waitFor, within } from 'storybook/tes
 import { ClientsPage } from '@/components/clients/clients-page'
 
 import { ringClipper } from '../focus-ring'
-import { resetClientArchive } from './api'
+import { clients, page, resetClientArchive } from './api'
 import { filtersPlay } from './filters'
 import { closeHeidi, dark, desktop, Frame, pageParameters, phone, shows } from './frame'
 import { sameRowMenus } from './menus'
@@ -103,6 +103,55 @@ export const BulkPortal: Story = {
   },
 }
 export const BulkPortalPhone = phone(BulkPortal)
+
+/** "Send portal invitation" asks first, then reports who got it and who was skipped. */
+export const BulkPortalInvite: Story = {
+  parameters: pageParameters('/clients', {}, [
+    portalAvailability(true, true),
+    http.get('/api/v1/clients', () =>
+      HttpResponse.json(page(clients.map((client) => ({ ...client, portal_enabled: true })))),
+    ),
+    http.post<never, { action: string; ids: string[] }>(
+      '/api/v1/clients/bulk',
+      async ({ request }) => {
+        changePortal(await request.json())
+        return HttpResponse.json({ data: { sent: 1, missing_email: 1, portal_off: 0, failed: 0 } })
+      },
+    ),
+  ]),
+  beforeEach: () => {
+    changePortal.mockClear()
+  },
+  play: async ({ canvasElement }) => {
+    const body = within(canvasElement.ownerDocument.body)
+    await userEvent.click(
+      await body.findByRole(
+        'checkbox',
+        { name: 'Select Alpenglow Studio GmbH' },
+        { timeout: 8000 },
+      ),
+    )
+    await userEvent.click(body.getByRole('checkbox', { name: 'Select Keller Holzbau AG' }))
+    // Both selected have the portal on: Disable and Send share the Portal menu.
+    await userEvent.click(await body.findByRole('button', { name: 'Portal' }))
+    await userEvent.click(await body.findByRole('menuitem', { name: 'Send portal invitation' }))
+    const dialog = within(await body.findByRole('dialog', { name: 'Send portal invitation' }))
+    await expect(
+      dialog.getByText(/Email the portal link to 2 selected clients\?/),
+    ).toBeInTheDocument()
+    await userEvent.click(dialog.getByRole('button', { name: 'Send portal invitation' }))
+    await waitFor(() =>
+      expect(changePortal).toHaveBeenCalledWith({
+        ids: ['cli_1', 'cli_2'],
+        action: 'invite_portal',
+      }),
+    )
+    await waitFor(() => expect(body.getByText('Invitation sent to 1 client.')).toBeVisible())
+    await waitFor(() =>
+      expect(body.getByText('1 client skipped: portal off or no email address.')).toBeVisible(),
+    )
+  },
+}
 
 const unavailablePortal = (enabled: boolean, feature: boolean): Story => ({
   parameters: pageParameters('/clients', {}, [portalAvailability(enabled, feature)]),

@@ -15,7 +15,7 @@ func TestClientEmails(t *testing.T) {
 	member := e.join(ws, "member")
 	data := func(out map[string]any) map[string]any { return out["data"].(map[string]any) }
 	if status, out := e.do(member, "GET", "/api/v1/workspace/client-emails", nil); status != 200 || data(out)["email_footer"] != "" ||
-		data(out)["portal_invitations"] != true || data(out)["session_reminders"] != true {
+		data(out)["session_reminders"] != true || data(out)["portal_invitations"] != nil {
 		t.Fatalf("defaults: %d %v", status, out)
 	}
 	for _, tc := range []struct {
@@ -24,19 +24,19 @@ func TestClientEmails(t *testing.T) {
 		body   any
 		status int
 		footer string
-		portal bool
+		remind bool
 	}{
-		{"member", member, map[string]any{"portal_invitations": false}, 403, "", true},
+		{"member", member, map[string]any{"session_reminders": false}, 403, "", true},
 		{"five lines", owner, map[string]any{"email_footer": "a\nb\nc\nd\ne"}, 422, "", true},
 		{"too long", owner, map[string]any{"email_footer": strings.Repeat("ä", 301)}, 422, "", true},
 		{"owner sets the footer", owner, map[string]any{"email_footer": "  IBAN CH00 <b>\r\n\r\n Bürozeiten Mo–Fr  \n"}, 200, "IBAN CH00 <b>\n\nBürozeiten Mo–Fr", true},
-		{"admin turns invitations off", admin, map[string]any{"portal_invitations": false}, 200, "IBAN CH00 <b>\n\nBürozeiten Mo–Fr", false},
-		{"same again", admin, map[string]any{"portal_invitations": false}, 200, "IBAN CH00 <b>\n\nBürozeiten Mo–Fr", false},
+		{"admin turns reminders off", admin, map[string]any{"session_reminders": false}, 200, "IBAN CH00 <b>\n\nBürozeiten Mo–Fr", false},
+		{"same again", admin, map[string]any{"session_reminders": false}, 200, "IBAN CH00 <b>\n\nBürozeiten Mo–Fr", false},
+		{"the removed invitations switch", admin, map[string]any{"portal_invitations": true}, 400, "IBAN CH00 <b>\n\nBürozeiten Mo–Fr", false},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			status, out := e.do(tc.who, "PUT", "/api/v1/workspace/client-emails", tc.body)
-			if status != tc.status || (status == 200 && (data(out)["email_footer"] != tc.footer || data(out)["portal_invitations"] != tc.portal ||
-				data(out)["session_reminders"] != true)) {
+			if status != tc.status || (status == 200 && (data(out)["email_footer"] != tc.footer || data(out)["session_reminders"] != tc.remind)) {
 				t.Fatalf("%d %v", status, out)
 			}
 		})

@@ -5,7 +5,6 @@ import type { ClientEmails } from '@/lib/workspaces'
 
 const initial: ClientEmails = {
   email_footer: '',
-  portal_invitations: true,
   session_reminders: true,
 }
 let current = { ...initial }

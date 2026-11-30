@@ -7893,6 +7893,11 @@
             "type": "boolean",
             "description": "A participant's own client portal switch; it follows the client's and the workspace's."
           },
+          "portal_invited_at": {
+            "type": ["string", "null"],
+            "format": "date-time",
+            "description": "When the participant's portal invitation last went out."
+          },
           "street": {
             "type": ["string", "null"]
           },
@@ -7939,6 +7944,7 @@
           "is_primary",
           "roles",
           "portal_enabled",
+          "portal_invited_at",
           "street",
           "street_number",
           "zip",
