@@ -6582,5 +6582,13 @@
   "chooseARegionFromTheList": "Wählen Sie eine Region aus der Liste.",
   "numberAndDateFormat": "Zahlen- und Datumsformat",
   "howAmountsAndDatesAreWrittenForEveryone": "Wie Beträge und Daten für alle in diesem Workspace geschrieben werden: Trennzeichen, Position der Währung und Reihenfolge im Datum. Automatisch folgt dem Browser jeder Person. Die Sprache der Oberfläche bleibt die eigene; PDFs und E-Mails behalten ihr Format.",
-  "onlyAnOwnerOrAdminCanChangeTheFormat": "Nur ein Owner oder Admin kann das Format ändern."
+  "onlyAnOwnerOrAdminCanChangeTheFormat": "Nur ein Owner oder Admin kann das Format ändern.",
+  "quickbooksInvoices": "QuickBooks: Rechnungen",
+  "quickbooksBills": "QuickBooks: Ausgaben als Bills",
+  "form1099Summary": "1099-Übersicht {year}",
+  "aboutUsExports": "Über QuickBooks und 1099",
+  "quickbooksExportHint": "Die QuickBooks-Dateien verwenden die Spalten des Rechnungs- und Bill-Imports von QuickBooks Online, Daten als MM/TT/JJJJ. Gutschriften fehlen: Der Rechnungsimport nimmt keine Credit Memos an. QuickBooks sperrt den Rechnungsimport, sobald in der Firmendatei Sales Tax eingerichtet ist; für die Sales-Tax-Spalte braucht Ihre Buchhaltung dann eventuell eine Import-App.",
+  "form1099Hint": "Die 1099-Übersicht summiert die im Jahr bezahlten Ausgaben je Lieferant und markiert jene ab der 1099-NEC-Schwelle des IRS. Helvetly weiss nicht, ob ein Lieferant eine Corporation ist (in der Regel ausgenommen), daher sind alle Lieferanten aufgeführt: Ihre Buchhaltung entscheidet, wer ein Formular erhält. Es ist keine Meldung an den IRS.",
+  "auditLedgerExported": "Buchhaltung exportiert",
+  "auditSentenceLedgerExported": "{format, select, quickbooks_invoices {QuickBooks-Rechnungsdatei heruntergeladen} quickbooks_expenses {QuickBooks-Bill-Datei heruntergeladen} other {1099-Übersicht heruntergeladen}}"
 }

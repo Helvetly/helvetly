@@ -427,6 +427,11 @@ are the reference.
   A US seller's invoice, quote and reminder PDFs are on US Letter, and they and its client emails write dates and
   amounts en-US (`invoicepdf.Format`: 11/30/2026, $1,234.56); every other seller's stay exactly as before. Its own and
   its US clients' tax number (`vat_number`) is an EIN, checked and stored as NN-NNNNNNN and printed after "EIN".
+  The ledger's Export menu adds, for a US seller only (else 404), QuickBooks Online import files
+  (`GET /api/v1/ledger/quickbooks?kind=invoices|expenses`: invoice lines with their stored sales tax and the invoice's
+  total, credit notes left out and counted in `X-Skipped-Rows`; booked expenses as bills) and a 1099 summary
+  (`GET /api/v1/ledger/1099?year=`: paid expenses per supplier, flagged at the year's 1099-NEC threshold, data in
+  `ledger/us.go`). Session-only, read access to invoices or expenses, audited `ledger.exported`.
 - **Optional integrations**: Stripe billing (`internal/billing`, off without `STRIPE_SECRET_KEY`), the AI model
   (`internal/aimodel`, off without `OPENAI_API_KEY`, gated by each user's approval in each workspace
   and a monthly token budget per pool: Heidi's chat (`ai_tokens_per_month`) and the automation pool of AI import
