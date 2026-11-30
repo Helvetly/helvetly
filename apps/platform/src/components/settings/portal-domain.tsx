@@ -161,11 +161,7 @@ export function PortalDomainRow({
       className="grid gap-3 border-t pt-5"
     >
       <h3 className="flex items-center gap-1.5 text-body font-medium">
-        {locked ? (
-          <Lock aria-hidden className="size-3.5 text-muted-foreground" />
-        ) : (
-          <Link2 aria-hidden className="size-3.5 text-muted-foreground" />
-        )}
+        <Link2 aria-hidden className="size-3.5 text-muted-foreground" />
         {translate('ownDomain')}
         <HelpTip label={translate('ownDomain')}>{translate('customDomainHelp')}</HelpTip>
       </h3>
