@@ -50,6 +50,21 @@ test('the tab shows the workspace logo, and the default icon again when it goes'
   expect(nextIcon.type).toBe('image/svg+xml')
 })
 
+test('the workspace logo comes back when a navigation re-renders the icon links', async () => {
+  const icon = '/w/mueller-treuhand/api/v1/public/portal/scope/icon?v=logo1'
+  server.use(scopedPortal({ ...portalScope, logo_url: 'logo', icon_url: icon }))
+  show()
+  await waitFor(() => expect(iconHrefs()).toEqual([icon, icon]))
+  const fresh = document.createElement('link')
+  fresh.rel = 'icon'
+  fresh.setAttribute('href', defaultIcon)
+  nextIcon.replaceWith(fresh)
+  await waitFor(() => expect(fresh.getAttribute('href')).toBe(icon))
+  nextIcon.setAttribute('href', defaultIcon)
+  fresh.setAttribute('href', defaultIcon)
+  await waitFor(() => expect(fresh.getAttribute('href')).toBe(icon))
+})
+
 test.each([
   ['a workspace without a logo', () => server.use(scopedPortal())],
   ['the shared portal', () => {}],
