@@ -247,7 +247,17 @@ export type Page<T> = {
   meta: { page: number; page_size: number; total: number; total_pages: number }
 }
 
-export const SORT_FIELDS = ['number', 'name', 'email', 'city', 'created_at', 'updated_at'] as const
+export const SORT_FIELDS = [
+  'number',
+  'name',
+  'email',
+  'city',
+  'type',
+  'phone',
+  'status',
+  'created_at',
+  'updated_at',
+] as const
 export type SortField = (typeof SORT_FIELDS)[number]
 export const STATUSES = ['active', 'inactive', 'draft', 'complete', 'archived'] as const
 export type ClientStatus = (typeof STATUSES)[number]

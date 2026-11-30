@@ -341,13 +341,13 @@ func TestList(t *testing.T) {
 	e := newEnv(t)
 	b := e.workspace()
 	seed := []map[string]any{
-		{"name": "Jane Doe", "email": "jane@doe.ch", "city": "Bern"},    // 1 person, draft
-		{"name": "Alpha AG", "is_company": true, "internal_id": "K-12"}, // 2 company, draft
+		{"name": "Jane Doe", "email": "jane@doe.ch", "city": "Bern"},                             // 1 person, draft
+		{"name": "Alpha AG", "is_company": true, "internal_id": "K-12", "phone": "+41311110000"}, // 2 company, draft
 		address("zeta GmbH"), // 3 person, complete
-		{"name": "Inactive Ltd", "is_active": false, "preferred_name": "Jane's old firm"},                                            // 4 inactive, draft
-		{"name": "100% Café_Bar", "vat_number": "DE123456789", "city": "Basel"},                                                      // 5
-		{"name": "Twelve", "note": "the 12th"},                                                                                       // 6
-		{"name": "Bistro 12", "is_company": true, "street": "A", "street_number": "1", "zip": "1", "city": "Aarau", "country": "CH"}, // 7 complete company
+		{"name": "Inactive Ltd", "is_active": false, "preferred_name": "Jane's old firm"},                                                                          // 4 inactive, draft
+		{"name": "100% Café_Bar", "vat_number": "DE123456789", "city": "Basel"},                                                                                    // 5
+		{"name": "Twelve", "note": "the 12th", "phone": "+41449990000"},                                                                                            // 6
+		{"name": "Bistro 12", "is_company": true, "street": "A", "street_number": "1", "zip": "1", "city": "Aarau", "country": "CH", "email": "bistro@example.ch"}, // 7 complete company
 	}
 	for _, body := range seed {
 		e.create(b, body)
@@ -364,6 +364,12 @@ func TestList(t *testing.T) {
 		{"sort=name", []int64{5, 2, 7, 4, 1, 6, 3}}, // case-insensitive: "zeta" last
 		{"sort=city&search=b", []int64{7, 5, 1, 3}}, // Aarau, Basel, Bern, Zürich
 		{"sort=created_at", []int64{1, 2, 3, 4, 5, 6, 7}},
+		{"sort=type", []int64{1, 3, 4, 5, 6, 2, 7}}, // people first, then by number
+		{"sort=-type", []int64{7, 2, 6, 5, 4, 3, 1}},
+		{"sort=phone", []int64{2, 6, 1, 3, 4, 5, 7}},  // no phone last
+		{"sort=-phone", []int64{6, 2, 7, 5, 4, 3, 1}}, // no phone last here too
+		{"sort=status", []int64{7, 3, 1, 2, 5, 6, 4}}, // active, missing email, missing address, inactive
+		{"sort=-status", []int64{4, 6, 5, 2, 1, 3, 7}},
 		{"search=jane", []int64{4, 1}},  // name or preferred name, ignoring case
 		{"search=DOE.CH", []int64{1}},   // email
 		{"search=k-12", []int64{2}},     // internal id
@@ -414,7 +420,7 @@ func TestList(t *testing.T) {
 		t.Fatalf("past the end: %+v", p.Meta)
 	}
 
-	for _, q := range []string{"sort=deleted_at", "sort=name%27--", "sort=lower(name)", "status=deleted", "type=robot", "page=0",
+	for _, q := range []string{"sort=deleted_at", "sort=name%27--", "sort=lower(name)", "sort=is_company", "status=deleted", "type=robot", "page=0",
 		"page_size=201", "page=x", "country=XX", "created_from=2026-02-30", "created_from=yesterday", "name=" + strings.Repeat("a", 201), "city=" + strings.Repeat("b", 201)} {
 		e.fails(b, "GET", "/api/v1/clients?"+q, nil, 400, "invalid_request")
 	}

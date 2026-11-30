@@ -911,7 +911,14 @@ func (q Q) Deliveries(ctx context.Context, invoiceID string) ([]Delivery, error)
 // InvoiceSorts maps the list's sort keys to their SQL.
 var InvoiceSorts = map[string]string{"number": "i.number", "issue_date": "i.issue_date", "due_date": "i.due_date",
 	"next_due_date": "COALESCE(instalments.next_due_date, i.due_date)",
-	"total":         "i.total + i.rounding_amount", "client": "lower(" + invoiceClientName + ")", "created_at": "i.created_at"}
+	"total":         "i.total + i.rounding_amount", "client": "lower(" + invoiceClientName + ")", "created_at": "i.created_at",
+	"status": invoiceStatusRank}
+
+// invoiceStatusRank orders by the status the list shows: draft, open, overdue, refund due, paid, credited, replaced, void.
+// $2 is the list's today.
+var invoiceStatusRank = `CASE WHEN (` + refundDue + `) > 0 THEN 3 WHEN i.status = 'draft' THEN 0 WHEN i.kind = 'credit_note' THEN 5
+	WHEN ` + fmt.Sprintf(isOverdue, 2) + ` THEN 2 WHEN i.status = 'open' THEN 1 WHEN i.status = 'paid' THEN 4
+	WHEN i.status = 'void' AND i.amount_paid > 0 THEN 5 WHEN i.status = 'replaced' THEN 6 ELSE 7 END`
 
 // InvoiceFilter narrows the list and the export; empty fields do not narrow.
 type InvoiceFilter struct {

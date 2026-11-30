@@ -175,7 +175,13 @@ var ContactColumns = []string{"name", "role", "email", "phone", "roles", "portal
 
 // ClientSorts maps the list's sort keys to their SQL.
 var ClientSorts = map[string]string{"number": "c.number", "name": "lower(c.name)", "email": "c.email", "city": "lower(c.city)",
-	"created_at": "c.created_at", "updated_at": "c.updated_at"}
+	"created_at": "c.created_at", "updated_at": "c.updated_at", "type": "c.is_company", "phone": "NULLIF(c.phone, '')",
+	"status": clientStatusRank}
+
+// clientStatusRank orders by the chip the list shows: active, missing email, missing address, inactive, archived.
+const clientStatusRank = `CASE WHEN c.archived_at IS NOT NULL THEN 4 WHEN NOT c.is_active THEN 3
+	WHEN c.street IS NULL OR c.street_number IS NULL OR c.zip IS NULL OR c.city IS NULL OR c.country IS NULL THEN 2
+	WHEN NULLIF(c.email, '') IS NULL AND NULLIF(c.billing_email, '') IS NULL THEN 1 ELSE 0 END`
 
 const clientColumns = `c.id, c.number, c.name, c.preferred_name, c.is_company, c.is_active, c.archived_at, c.email, c.billing_email, c.phone,
 	c.website, c.street, c.street_number, c.apt, c.zip, c.city, c.country, c.vat_number, c.language, c.currency,

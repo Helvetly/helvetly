@@ -637,6 +637,38 @@ func TestPaymentsAndCredits(t *testing.T) {
 	}
 }
 
+func TestListSortsByStatus(t *testing.T) {
+	e := newEnv(t)
+	b, clientID := e.ready()
+	voided := e.issued(b, clientID, nil)
+	e.invoice(b, "POST", "/api/v1/invoices/"+voided.ID+"/void", map[string]any{"reason": "Falscher Kunde"}, http.StatusOK)
+	paid := e.issued(b, clientID, nil)
+	e.invoice(b, "POST", "/api/v1/invoices/"+paid.ID+"/payments", map[string]any{"amount": paid.Total, "method": "cash"}, http.StatusCreated)
+	overdue := e.issued(b, clientID, map[string]any{"issue_date": "2025-12-31"})
+	open := e.issued(b, clientID, nil)
+	draft := e.draft(b, clientID, nil)
+
+	var list struct{ Data []struct{ ID string } }
+	e.do(b, "GET", "/api/v1/invoices?kind=credit_note", nil, http.StatusOK, &list)
+	if len(list.Data) != 1 {
+		t.Fatalf("the void's credit note: %v", list.Data)
+	}
+	credit := list.Data[0]
+	for query, want := range map[string][]string{
+		"status":  {draft.ID, open.ID, overdue.ID, paid.ID, credit.ID, voided.ID},
+		"-status": {voided.ID, credit.ID, paid.ID, overdue.ID, open.ID, draft.ID},
+	} {
+		e.do(b, "GET", "/api/v1/invoices?sort="+query, nil, http.StatusOK, &list)
+		var got []string
+		for _, i := range list.Data {
+			got = append(got, i.ID)
+		}
+		if !slices.Equal(got, want) {
+			t.Errorf("sort=%s: got %v, want %v", query, got, want)
+		}
+	}
+}
+
 func TestInternalNoteStaysOffCustomerInvoice(t *testing.T) {
 	e := newEnv(t)
 	b, clientID := e.ready()

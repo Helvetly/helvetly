@@ -179,6 +179,25 @@ export const StatusViews: Story = {
   },
 }
 
+/** Type, Phone and Status sort like the other columns: a header click puts the sort in the URL (the
+ * story URL does not re-render the page, so only the URL is checked). */
+export const SortableColumns: Story = {
+  play: async ({ canvasElement }) => {
+    const table = within(await within(canvasElement).findByRole('table', {}, { timeout: 8000 }))
+    const sortsBy = async (label: string, field: string) => {
+      await userEvent.click(table.getByRole('button', { name: label }))
+      await waitFor(() =>
+        expect(new URL(canvasElement.ownerDocument.location.href).searchParams.get('sort')).toBe(
+          field,
+        ),
+      )
+    }
+    await sortsBy('Type', 'type')
+    await sortsBy('Phone', 'phone')
+    await sortsBy('Status', 'status')
+  },
+}
+
 /** Two clients archived from the Status menu leave the list at once; Undo in the toast brings them back. */
 export const BulkArchive: Story = {
   play: async ({ canvasElement }) => {
@@ -258,7 +277,8 @@ export const QuerySearch: Story = {
     await expect(body.getByRole('button', { name: 'Remove filter City: bas' })).toBeVisible()
 
     await userEvent.click(body.getByRole('button', { name: /Filters/ }))
-    await expect(await body.findByRole('button', { name: /^Type/ })).toHaveTextContent('People')
+    const filters = await body.findByRole('dialog', { name: 'Filters' })
+    await expect(within(filters).getByRole('button', { name: /^Type/ })).toHaveTextContent('People')
     await userEvent.keyboard('{Escape}')
 
     await userEvent.type(search, 'stat')

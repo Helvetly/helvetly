@@ -1458,6 +1458,7 @@ export const SORT_FIELDS = [
   'total',
   'client',
   'created_at',
+  'status',
 ] as const
 export type SortField = (typeof SORT_FIELDS)[number]
 
