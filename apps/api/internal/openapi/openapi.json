@@ -14947,6 +14947,11 @@
           "skip_holidays": {
             "type": "boolean"
           },
+          "make_up": {
+            "type": ["string", "null"],
+            "enum": ["on", "off", null],
+            "description": "Whether a client who cancels a session of this series may add one at its end: on, off, or null to follow the workspace setting."
+          },
           "attendees": {
             "type": "array",
             "items": {
@@ -15102,6 +15107,10 @@
             "type": "boolean",
             "description": "Fixed when the client asked, from the policy then."
           },
+          "make_up": {
+            "type": "boolean",
+            "description": "A cancel request whose client asked for a make-up session at the end of the series; approving adds it."
+          },
           "proposed_times": {
             "type": "array",
             "items": {
@@ -15139,7 +15148,8 @@
           "note",
           "reason",
           "created_at",
-          "decided_at"
+          "decided_at",
+          "make_up"
         ],
         "description": "A client's request about a session."
       },
@@ -15395,6 +15405,10 @@
             "type": "boolean",
             "description": "Fixed when the client asked, from the policy then."
           },
+          "make_up": {
+            "type": "boolean",
+            "description": "A cancel request whose client asked for a make-up session at the end of the series; approving adds it."
+          },
           "proposed_times": {
             "type": "array",
             "items": {
@@ -15436,7 +15450,8 @@
           "reason",
           "created_at",
           "decided_at",
-          "occurrence"
+          "occurrence",
+          "make_up"
         ],
         "description": "A request with its session."
       },
