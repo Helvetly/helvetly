@@ -82,7 +82,10 @@ export const NotConnected: Story = {
     const help = canvas.getByRole('button', { name: 'About sales tax' })
     await userEvent.hover(help)
     await expect(await page().findByRole('tooltip')).toHaveTextContent(/head office/)
-    await userEvent.click(canvas.getByRole('button', { name: 'Connect Stripe' }))
+    // The role comes with the session, which may answer after the status: wait until Connect is enabled.
+    const connect = canvas.getByRole('button', { name: 'Connect Stripe' })
+    await waitFor(() => expect(connect).toBeEnabled())
+    await userEvent.click(connect)
     await waitFor(() => expect(window.location.hash).toBe('#stripe-onboarding'))
     await expect(calls).toEqual(['connect'])
   },
@@ -98,7 +101,8 @@ export const OnboardingIncomplete: Story = {
     await expect(await canvas.findByText('Onboarding incomplete')).toBeVisible()
     await expect(canvas.getByText('acct_1UhGiB76rRVQs8L4')).toBeVisible()
     await expect(canvas.getByText(/Stripe still needs a few details/)).toBeVisible()
-    await expect(canvas.getByRole('button', { name: 'Continue in Stripe' })).toBeEnabled()
+    // Managing buttons show once the session names the role, which may answer after the status.
+    await expect(await canvas.findByRole('button', { name: 'Continue in Stripe' })).toBeEnabled()
     await userEvent.click(canvas.getByRole('button', { name: 'Disconnect' }))
     const dialog = await page().findByRole('dialog')
     await expect(dialog).toHaveTextContent(/Your Stripe account and its tax records stay/)
