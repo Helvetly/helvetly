@@ -65,18 +65,20 @@ type SchedEvent struct {
 	UpdatedAt         time.Time
 	// ParticipantContactID: the participant of the (company) client who takes the sessions; their email gets its mail.
 	ParticipantContactID *string
+	// MakeUp: whether a client's cancellation may add a session at the series' end: "on", "off", nil = the workspace's.
+	MakeUp *string
 }
 
 const schedEventColumns = `id, workspace_id, client_id, engagement_id, event_type_id, host_user_id, title, description, client_note, mode,
 	meeting_provider, meeting_url, meeting_ref, location, time_zone, starts_local, duration_minutes, rrule, until_date::text, count,
-	skip_holidays, attendees, units_per_session, unit_price, currency, sequence, materialised_until, created_by, created_at, updated_at, participant_contact_id`
+	skip_holidays, attendees, units_per_session, unit_price, currency, sequence, materialised_until, created_by, created_at, updated_at, participant_contact_id, make_up`
 
 func scanSchedEvent(r interface{ Scan(...any) error }) (SchedEvent, error) {
 	var e SchedEvent
 	err := r.Scan(&e.ID, &e.WorkspaceID, &e.ClientID, &e.EngagementID, &e.EventTypeID, &e.HostUserID, &e.Title, &e.Description,
 		&e.ClientNote, &e.Mode, &e.MeetingProvider, &e.MeetingURL, &e.MeetingRef, &e.Location, &e.TimeZone, &e.StartsLocal,
 		&e.DurationMinutes, &e.RRule, &e.UntilDate, &e.Count, &e.SkipHolidays, &e.Attendees, &e.UnitsPerSession, &e.UnitPrice,
-		&e.Currency, &e.Sequence, &e.MaterialisedUntil, &e.CreatedBy, &e.CreatedAt, &e.UpdatedAt, &e.ParticipantContactID)
+		&e.Currency, &e.Sequence, &e.MaterialisedUntil, &e.CreatedBy, &e.CreatedAt, &e.UpdatedAt, &e.ParticipantContactID, &e.MakeUp)
 	return e, err
 }
 
@@ -100,11 +102,11 @@ func (q Q) CreateSchedEvent(ctx context.Context, e SchedEvent) error {
 // InsertSchedEvent stores an event without counting it: the new half of a series split ("following").
 func (q Q) InsertSchedEvent(ctx context.Context, e SchedEvent) error {
 	_, err := q.db.Exec(ctx, `INSERT INTO scheduling_events (`+strings.Replace(schedEventColumns, "::text", "", 1)+`) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10,
-		$11, $12, $13, $14, $15, $16, $17, $18, $19::date, $20, $21, $22, $23, $24, $25, $26, $27, $28, $29, $30, $31)`,
+		$11, $12, $13, $14, $15, $16, $17, $18, $19::date, $20, $21, $22, $23, $24, $25, $26, $27, $28, $29, $30, $31, $32)`,
 		e.ID, e.WorkspaceID, e.ClientID, e.EngagementID, e.EventTypeID, e.HostUserID, e.Title, e.Description, e.ClientNote, e.Mode,
 		e.MeetingProvider, e.MeetingURL, e.MeetingRef, e.Location, e.TimeZone, wallClock(e.StartsLocal), e.DurationMinutes, e.RRule,
 		e.UntilDate, e.Count, e.SkipHolidays, nonNil(e.Attendees), e.UnitsPerSession, e.UnitPrice, e.Currency, e.Sequence,
-		e.MaterialisedUntil, e.CreatedBy, e.CreatedAt, e.UpdatedAt, e.ParticipantContactID)
+		e.MaterialisedUntil, e.CreatedBy, e.CreatedAt, e.UpdatedAt, e.ParticipantContactID, e.MakeUp)
 	return err
 }
 
@@ -115,11 +117,11 @@ func (q Q) SaveSchedEvent(ctx context.Context, e SchedEvent) error {
 		description = $7, client_note = $8, mode = $9, meeting_provider = $10, meeting_url = $11, meeting_ref = $12, location = $13,
 		time_zone = $14, starts_local = $15, duration_minutes = $16, rrule = $17, until_date = $18::date, count = $19,
 		skip_holidays = $20, attendees = $21, units_per_session = $22, unit_price = $23, currency = $24, sequence = $25,
-		updated_at = $26, participant_contact_id = $27 WHERE workspace_id = $1 AND id = $2`,
+		updated_at = $26, participant_contact_id = $27, make_up = $28 WHERE workspace_id = $1 AND id = $2`,
 		e.WorkspaceID, e.ID, e.EngagementID, e.EventTypeID, e.HostUserID, e.Title, e.Description, e.ClientNote, e.Mode,
 		e.MeetingProvider, e.MeetingURL, e.MeetingRef, e.Location, e.TimeZone, wallClock(e.StartsLocal), e.DurationMinutes, e.RRule,
 		e.UntilDate, e.Count, e.SkipHolidays, nonNil(e.Attendees), e.UnitsPerSession, e.UnitPrice, e.Currency, e.Sequence, e.UpdatedAt,
-		e.ParticipantContactID)
+		e.ParticipantContactID, e.MakeUp)
 	return affected(tag, err)
 }
 
@@ -336,26 +338,28 @@ type SchedRequest struct {
 	CreatedAt        time.Time
 	DecidedAt        *time.Time
 	DecidedBy        *string
+	// MakeUp: the client asked for a session at the series' end in its place (a cancel request).
+	MakeUp bool
 }
 
 // ErrSchedRequestOpen: the occurrence already has a pending or proposed request.
 var ErrSchedRequestOpen = errors.New("occurrence has an open request")
 
 const requestColumns = `r.id, r.workspace_id, r.occurrence_id, r.client_id, r.kind, r.status, r.late, r.proposed_times,
-	r.staff_proposal, r.chosen, r.note, r.reason, r.requested_by_email, r.created_at, r.decided_at, r.decided_by`
+	r.staff_proposal, r.chosen, r.note, r.reason, r.requested_by_email, r.created_at, r.decided_at, r.decided_by, r.make_up`
 
 func scanRequest(r interface{ Scan(...any) error }) (SchedRequest, error) {
 	var s SchedRequest
 	err := r.Scan(&s.ID, &s.WorkspaceID, &s.OccurrenceID, &s.ClientID, &s.Kind, &s.Status, &s.Late, &s.ProposedTimes, &s.StaffProposal,
-		&s.Chosen, &s.Note, &s.Reason, &s.RequestedByEmail, &s.CreatedAt, &s.DecidedAt, &s.DecidedBy)
+		&s.Chosen, &s.Note, &s.Reason, &s.RequestedByEmail, &s.CreatedAt, &s.DecidedAt, &s.DecidedBy, &s.MakeUp)
 	return s, err
 }
 
 func (q Q) CreateSchedRequest(ctx context.Context, r SchedRequest) error {
 	_, err := q.db.Exec(ctx, `INSERT INTO scheduling_requests (id, workspace_id, occurrence_id, client_id, kind, status, late,
-		proposed_times, note, requested_by_email, created_at) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)`,
+		proposed_times, note, requested_by_email, created_at, make_up) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)`,
 		r.ID, r.WorkspaceID, r.OccurrenceID, r.ClientID, r.Kind, r.Status, r.Late, nonNil(r.ProposedTimes), r.Note, r.RequestedByEmail,
-		r.CreatedAt)
+		r.CreatedAt, r.MakeUp)
 	if pg, ok := errors.AsType[*pgconn.PgError](err); ok && pg.Code == "23505" && pg.ConstraintName == "scheduling_requests_open" {
 		return ErrSchedRequestOpen
 	}

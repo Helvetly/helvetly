@@ -17,6 +17,7 @@ import {
 import {
   book,
   cancelRuleText,
+  cancelSessions,
   civilDay,
   deadlineText,
   formatClock,
@@ -27,7 +28,6 @@ import {
   isSlotTaken,
   lateCounts,
   listSessions,
-  requestCancel,
   relativeDay,
   requestReschedule,
   ruleText,
@@ -77,10 +77,25 @@ describe('portal scheduling client', () => {
         return HttpResponse.json({ data: {} }, { status: 201 })
       }),
     )
-    await requestCancel('soc_1', '   ')
-    await requestCancel('soc_1', ' Sick ')
     await requestReschedule('soc_1', ['2026-12-01T09:00:00.000Z'], '')
-    expect(bodies).toEqual([{}, { note: 'Sick' }, { proposed_times: ['2026-12-01T09:00:00.000Z'] }])
+    expect(bodies).toEqual([{ proposed_times: ['2026-12-01T09:00:00.000Z'] }])
+  })
+
+  it('cancels several sessions with a trimmed reason, the make-up choice and a preview flag', async () => {
+    setCsrfToken(portalSession.csrf_token)
+    const bodies: unknown[] = []
+    server.use(
+      http.post(`${S}/occurrences/cancel`, async ({ request }) => {
+        bodies.push(await request.json())
+        return HttpResponse.json({ data: { sessions: [], make_up_offered: false, make_ups: [] } })
+      }),
+    )
+    await cancelSessions({ ids: ['soc_1', 'soc_2'], reason: ' Sick ', makeUp: true })
+    await cancelSessions({ ids: ['soc_1'], reason: '', makeUp: true, dryRun: true })
+    expect(bodies).toEqual([
+      { occurrence_ids: ['soc_1', 'soc_2'], reason: 'Sick', make_up: true, dry_run: false },
+      { occurrence_ids: ['soc_1'], reason: '', make_up: true, dry_run: true },
+    ])
   })
 
   it('names a taken slot', async () => {
@@ -198,6 +213,17 @@ describe('series', () => {
     )
     expect(cancelRuleText(tuesday)).toBe('Free cancellation up to 24 hours before each session')
     expect(cancelRuleText({ ...tuesday, deadline: null })).toBe('')
+    // In the unit the business chose: days only when it chose days and the window is whole days.
+    expect(cancelRuleText({ ...tuesday, notice_unit: 'days' })).toBe(
+      'Free cancellation up to 1 day before each session',
+    )
+    const threeDays = new Date(Date.parse(tuesday.starts_at) - 72 * 3_600_000).toISOString()
+    expect(cancelRuleText({ ...tuesday, deadline: threeDays })).toBe(
+      'Free cancellation up to 72 hours before each session',
+    )
+    expect(cancelRuleText({ ...tuesday, deadline: threeDays, notice_unit: 'days' })).toBe(
+      'Free cancellation up to 3 days before each session',
+    )
     const now = new Date('2026-11-23T10:00:00Z')
     expect(relativeDay('2026-11-23T20:00:00Z', 'Europe/Zurich', now)).toBe('Today')
     expect(relativeDay('2026-11-24T19:30:00Z', 'Europe/Zurich', now)).toBe('Tomorrow')

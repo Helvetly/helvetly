@@ -25,6 +25,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import {
   CalendarClock,
   CalendarDays,
+  CalendarRange,
   CalendarX,
   ChevronDown,
   Download,
@@ -57,7 +58,6 @@ import {
   listSessions,
   localToInstant,
   relativeDay,
-  requestCancel,
   requestReschedule,
   ruleText,
   seriesIcsUrl,
@@ -81,6 +81,7 @@ import {
   SectionTitle,
   ViewAll,
 } from './portal-bits'
+import { CancelSessionsDialog, type CancelAsk } from './portal-cancel'
 import { PreviewLock, useIsPreview, usePortalParticipant } from './portal-shell'
 
 /** The API's limit on a request's note. */
@@ -120,66 +121,8 @@ function useRefreshSessions() {
   return () => void queryClient.invalidateQueries({ queryKey: sessionKeys.all })
 }
 
-type Asking = { session: ClientSession; kind: 'cancel' | 'reschedule' }
-
-function CancelDialog({ session, onClose }: { session: ClientSession; onClose: () => void }) {
-  const supplier = useSupplier()
-  const refresh = useRefreshSessions()
-  const [note, setNote] = useState('')
-  const [error, setError] = useState('')
-  const late = isLateNow(session)
-  const send = useMutation({
-    mutationFn: () => requestCancel(session.id, note),
-    onSuccess: (request) => {
-      toast.success(
-        request.status === 'approved'
-          ? translate('sessionsCancelled', { title: session.title })
-          : translate('sessionsRequestSent', { supplier }),
-      )
-      refresh()
-      onClose()
-    },
-    onError: (failure) => setError(errorMessage(failure)),
-  })
-  return (
-    <Dialog open onOpenChange={(open) => !open && !send.isPending && onClose()}>
-      <DialogContent className="sm:max-w-md">
-        <form
-          className="grid gap-4"
-          onSubmit={(event) => {
-            event.preventDefault()
-            setError('')
-            send.mutate()
-          }}
-        >
-          <DialogHeader>
-            <DialogTitle>{translate('sessionsCancelTitle', { title: session.title })}</DialogTitle>
-            <DialogDescription>{when(session)}</DialogDescription>
-          </DialogHeader>
-          <p className="text-body-sm text-pretty">
-            {late
-              ? translate('sessionsCancelLate', { supplier })
-              : translate('sessionsCancelOnTime')}{' '}
-            {late && lateCounts(session, 'cancel') && (
-              <strong className="font-medium">{translate('sessionsCountsWarning')}</strong>
-            )}
-          </p>
-          <NoteField id="cancel-note" value={note} onChange={setNote} disabled={send.isPending} />
-          {error && <InlineError>{error}</InlineError>}
-          <DialogFooter>
-            <Button type="button" variant="outline" onClick={onClose} disabled={send.isPending}>
-              {translate('sessionsKeep')}
-            </Button>
-            <Button type="submit" variant="destructive" disabled={send.isPending}>
-              {send.isPending ? <Spinner /> : <CalendarX aria-hidden />}
-              {send.isPending ? translate('sessionsSending') : translate('sessionsCancelSession')}
-            </Button>
-          </DialogFooter>
-        </form>
-      </DialogContent>
-    </Dialog>
-  )
-}
+/** A request the client starts from a session: reschedule it, or cancel it, its series or a period. */
+type Asking = { kind: 'reschedule'; session: ClientSession } | CancelAsk
 
 const Spinner = () => (
   <LoaderCircle aria-hidden className="animate-spin motion-reduce:animate-none" />
@@ -514,7 +457,7 @@ function SessionCard({
                 <Button
                   variant="outline"
                   aria-label={translate('sessionsRescheduleLabel', label)}
-                  onClick={() => onAsk({ session, kind: 'reschedule' })}
+                  onClick={() => onAsk({ kind: 'reschedule', session })}
                 >
                   <CalendarClock aria-hidden />
                   {translate('sessionsReschedule')}
@@ -526,7 +469,7 @@ function SessionCard({
                 <Button
                   variant="outline"
                   aria-label={translate('sessionsCancelLabel', label)}
-                  onClick={() => onAsk({ session, kind: 'cancel' })}
+                  onClick={() => onAsk({ kind: 'one', session })}
                 >
                   <CalendarX aria-hidden />
                   {translate('sessionsCancelSession')}
@@ -630,17 +573,16 @@ function DateRow({ session, onAsk }: { session: ClientSession; onAsk?: (asking: 
                       group: 'edit',
                       label: translate('sessionsReschedule'),
                       icon: <CalendarClock aria-hidden />,
-                      onSelect: () => onAsk({ session, kind: 'reschedule' }),
+                      onSelect: () => onAsk({ kind: 'reschedule', session }),
                       disabled: preview,
                       disabledReason: locked,
                     },
                     session.can_cancel && {
                       id: 'cancel',
-                      group: 'status',
-                      tone: 'destructive',
+                      group: 'danger',
                       label: translate('sessionsCancelThis'),
                       icon: <CalendarX aria-hidden />,
-                      onSelect: () => onAsk({ session, kind: 'cancel' }),
+                      onSelect: () => onAsk({ kind: 'one', session }),
                       disabled: preview,
                       disabledReason: locked,
                     },
@@ -653,6 +595,61 @@ function DateRow({ session, onAsk }: { session: ClientSession; onAsk?: (asking: 
       </div>
       {session.request && <RequestBanner session={session} />}
     </li>
+  )
+}
+
+/** A series' own "…" menu: cancel the sessions in a period, or every one still to come. */
+function SeriesMenu({
+  title,
+  onPeriod,
+  onSeries,
+}: {
+  title: string
+  onPeriod: () => void
+  onSeries: () => void
+}) {
+  const preview = useIsPreview()
+  const locked = preview ? translate('readOnlyPreview') : undefined
+  const label = translate('sessionsSeriesMenu', { title })
+  return (
+    <DropdownMenu>
+      <Tooltip>
+        <TooltipTrigger asChild>
+          <DropdownMenuTrigger asChild>
+            <Button variant="ghost" size="icon-sm" className="ml-auto" aria-label={label}>
+              <Ellipsis aria-hidden />
+            </Button>
+          </DropdownMenuTrigger>
+        </TooltipTrigger>
+        <TooltipContent>{label}</TooltipContent>
+      </Tooltip>
+      <ActionMenuContent
+        kind="dropdown"
+        menu={{
+          header: title,
+          actions: [
+            {
+              id: 'cancel-period',
+              group: 'edit',
+              label: translate('cancelPeriodOpen'),
+              icon: <CalendarRange aria-hidden />,
+              onSelect: onPeriod,
+              disabled: preview,
+              disabledReason: locked,
+            },
+            {
+              id: 'cancel-series',
+              group: 'danger',
+              label: translate('cancelSeriesOpen'),
+              icon: <CalendarX aria-hidden />,
+              onSelect: onSeries,
+              disabled: preview,
+              disabledReason: locked,
+            },
+          ],
+        }}
+      />
+    </DropdownMenu>
   )
 }
 
@@ -678,6 +675,7 @@ function SeriesCard({
   const next = sessions.find(isOpen)
   const first = next ?? sessions[0]!
   const cancelRule = next ? cancelRuleText(next) : ''
+  const cancellable = sessions.some((s) => s.can_cancel)
   const shown = all ? sessions : sessions.slice(0, DATES_SHOWN)
   return (
     <li data-series-card={series.id} className={cn(cardClass, 'flex gap-3 p-4 sm:gap-4 sm:p-5')}>
@@ -735,6 +733,13 @@ function SeriesCard({
                   when: `${relativeDay(next.starts_at, next.time_zone)}, ${formatClock(next.starts_at, next.time_zone)}`,
                 })}
               </span>
+            )}
+            {cancellable && (
+              <SeriesMenu
+                title={first.title}
+                onPeriod={() => onAsk({ kind: 'period' })}
+                onSeries={() => onAsk({ kind: 'series', series, title: first.title })}
+              />
             )}
           </div>
         )}
@@ -829,6 +834,8 @@ export function PortalSessions() {
   const supplier = useSupplier()
   const [asking, setAsking] = useState<Asking | null>(null)
   const participant = usePortalParticipant()
+  const upcoming = useUpcomingSessions()
+  const cancellable = upcoming.data?.some((s) => s.can_cancel) === true
   const booking = useQuery({
     queryKey: sessionKeys.booking,
     queryFn: getBooking,
@@ -851,9 +858,19 @@ export function PortalSessions() {
         )}
       </div>
       <section aria-labelledby="sessions-upcoming" className="grid gap-3">
-        <h2 id="sessions-upcoming" className="text-title-sm font-medium">
-          {translate('sessionsUpcoming')}
-        </h2>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 id="sessions-upcoming" className="text-title-sm font-medium">
+            {translate('sessionsUpcoming')}
+          </h2>
+          {cancellable && (
+            <PreviewLock>
+              <Button variant="outline" size="sm" onClick={() => setAsking({ kind: 'period' })}>
+                <CalendarRange aria-hidden />
+                {translate('cancelPeriodOpen')}
+              </Button>
+            </PreviewLock>
+          )}
+        </div>
         <SessionList when="upcoming" onAsk={setAsking} />
       </section>
       <section aria-labelledby="sessions-past" className="grid gap-3">
@@ -862,8 +879,13 @@ export function PortalSessions() {
         </h2>
         <SessionList when="past" />
       </section>
-      {asking?.kind === 'cancel' && (
-        <CancelDialog session={asking.session} onClose={() => setAsking(null)} />
+      {asking && asking.kind !== 'reschedule' && (
+        <CancelSessionsDialog
+          ask={asking}
+          upcoming={upcoming.data ?? []}
+          supplier={supplier}
+          onClose={() => setAsking(null)}
+        />
       )}
       {asking?.kind === 'reschedule' && (
         <RescheduleDialog session={asking.session} onClose={() => setAsking(null)} />

@@ -157,6 +157,26 @@ test('a weekly series on an engagement: its calendar file, one session moved, a 
   expect(waive.status()).toBe(409)
   expect(object(object(await waive.json()).error).code).toBe('entry_invoiced')
 
+  // In the portal the client cancels the rest of the series in one go, for a period, with a quick reason.
+  const page3 = await portal.context.newPage()
+  await page3.goto(`${portalURL}${portal.prefix}sessions`)
+  await page3.getByRole('button', { name: 'Cancel sessions in a period…' }).click()
+  const dialog = page3.getByRole('dialog', { name: 'Cancel sessions in a period' })
+  await expect(dialog.getByRole('checkbox')).toHaveCount(2)
+  await dialog.getByRole('button', { name: 'Cancel 2 sessions' }).click()
+  await expect(dialog.getByText('Please add a reason.')).toBeVisible()
+  await dialog.getByRole('button', { name: 'Holiday' }).click()
+  await dialog.getByRole('button', { name: 'Cancel 2 sessions' }).click()
+  await expect(page3.getByText('2 sessions cancelled.')).toBeVisible()
+  await page3.close()
+  const rest = await Promise.all(
+    [moved, sessions[2]].map((session) => api.read(`/scheduling/occurrences/${text(session?.id)}`)),
+  )
+  expect(rest.map((session) => object(session).status)).toEqual([
+    'cancelled_on_time',
+    'cancelled_on_time',
+  ])
+
   // The drawer opens the session in place from its link.
   await page.goto(`/scheduling?session=${text(moved.id)}`)
   await expect(page.getByRole('dialog').getByText(title).first()).toBeVisible()

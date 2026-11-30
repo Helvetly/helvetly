@@ -66,6 +66,8 @@ export const settings = (over: Partial<Settings> = {}): Settings => ({
   auto_attended_after_hours: null,
   feed_details: 'full',
   default_location: 'Bahnhofstrasse 1, 8001 Zürich',
+  make_up_offer: false,
+  notice_unit: null,
   ...over,
 })
 
@@ -102,6 +104,7 @@ export const event = (over: Partial<SchedEvent> = {}): SchedEvent => ({
   duration_minutes: 60,
   recurrence: null,
   skip_holidays: false,
+  make_up: null,
   attendees: ['lena@alpenglow.example'],
   units_per_session: null,
   unit_price: null,
@@ -200,6 +203,7 @@ export function sampleWeek(): Occurrence[] {
         reason: null,
         created_at: '2026-12-01T12:00:00Z',
         decided_at: null,
+        make_up: false,
       },
     }),
     session('soc_series_2', '2026-12-08', '09:00', 60, {
@@ -230,6 +234,7 @@ export const sampleRequests = (): RequestItem[] => [
     reason: null,
     created_at: '2026-12-02T07:00:00Z',
     decided_at: null,
+    make_up: true,
     occurrence: {
       id: 'soc_series_1',
       title: 'Coaching',
@@ -251,6 +256,7 @@ export const sampleRequests = (): RequestItem[] => [
     reason: null,
     created_at: '2026-12-01T16:00:00Z',
     decided_at: null,
+    make_up: false,
     occurrence: {
       id: 'soc_series_2',
       title: 'Coaching',
@@ -266,7 +272,7 @@ export const sampleRequests = (): RequestItem[] => [
 export const ownEvent = {
   title: 'DDC online Clark',
   location: 'Lüssiweg 2B, 6300 Zug',
-  description: 'Quarterly review.\nBring the signed offer.',
+  description: 'Quarterly review.\nBring the signed offer.\n\nhttps://zoom.us/j/3372456163',
   url: 'https://calendar.google.com/calendar/event?eid=ev_story',
   calendar: 'anna@muster.ch',
   provider: 'google' as const,
@@ -424,6 +430,23 @@ export function schedulingHandlers(state: SchedulingState = sampleState(), now =
       const found = state.events.find((entry) => entry.id === params.id)
       return found ? HttpResponse.json({ data: found }) : notFound()
     }),
+    http.put<{ id: string }, { make_up: SchedEvent['make_up'] }>(
+      '/api/v1/scheduling/events/:id/make-up',
+      async ({ params, request }) => {
+        const found = state.events.find((entry) => entry.id === params.id)
+        if (!found) return notFound()
+        const { make_up } = await request.json()
+        if (make_up !== null && make_up !== 'on' && make_up !== 'off')
+          return fail(422, 'validation_failed', 'Check the fields.', {
+            fields: { make_up: 'Choose on, off or the workspace default.' },
+          })
+        if (!found.recurrence)
+          return fail(422, 'not_a_series', 'Only a series has make-up sessions.')
+        const next = { ...found, make_up }
+        state.events = state.events.map((entry) => (entry.id === next.id ? next : entry))
+        return HttpResponse.json({ data: next })
+      },
+    ),
     http.get('/api/v1/scheduling/busy', ({ request }) => {
       const query = new URL(request.url).searchParams
       const hosts = hostsOf(query.get('host'))

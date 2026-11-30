@@ -5,11 +5,16 @@ import { request } from '@/lib/api'
 import {
   DEFAULT_SETTINGS,
   durationMinutes,
+  noticeAmount,
+  noticeMinutes,
+  noticeUnit,
   parseLeadTime,
-  policySentence,
+  policySummary,
+  policyText,
   presetText,
   schedulingApi,
   splitDuration,
+  strictPolicy,
   syncedAgo,
   windowProblem,
 } from './scheduling-settings'
@@ -79,23 +84,144 @@ describe('windowProblem', () => {
   })
 })
 
-describe('policySentence', () => {
-  it('says any time when nothing is required', () =>
-    expect(policySentence({ ...DEFAULT_SETTINGS, notice_minutes: 0, cutoff_time: null })).toContain(
-      'at any time',
-    ))
-  it('states the free window and what a late cancellation does', () => {
-    const free = policySentence({
+describe('policyText', () => {
+  // The same cases and words as Go's TestPolicyText (internal/schedpolicy): the portal shows that sentence.
+  const weekdays = [5, 1, 2, 3, 4]
+  const policy = (
+    notice_minutes: number,
+    cutoff_time: string | null = null,
+    cutoff_days = weekdays,
+  ) => ({
+    notice_minutes,
+    cutoff_time,
+    cutoff_days,
+  })
+  it.each([
+    ['en', policy(0), 'Free cancellation until the session starts.'],
+    ['en', policy(1440), 'Free cancellation up to 24 hours before the session.'],
+    ['en', policy(60), 'Free cancellation up to 1 hour before the session.'],
+    ['en', policy(2880), 'Free cancellation up to 2 days before the session.'],
+    ['en', policy(90), 'Free cancellation up to 90 minutes before the session.'],
+    ['en', policy(1), 'Free cancellation up to 1 minute before the session.'],
+    [
+      'en',
+      policy(1440, '14:00'),
+      'Free cancellation until 14:00 on the business day before the session.',
+    ],
+    [
+      'en',
+      policy(1440, '14:00', [1, 2, 3, 4, 5, 6, 7]),
+      'Free cancellation until 14:00 on the day before the session.',
+    ],
+    [
+      'en',
+      policy(2880, '14:00'),
+      'Free cancellation until the last business day at 14:00 that is at least 2 days before the session.',
+    ],
+    [
+      'en',
+      policy(0, '14:00', [5, 1]),
+      'Free cancellation until the last Monday or Friday at 14:00 before the session.',
+    ],
+    [
+      'en',
+      policy(1440, '14:00', [5]),
+      'Free cancellation until the last Friday at 14:00 that is at least 24 hours before the session.',
+    ],
+    [
+      'en',
+      policy(0, '14:00', [1, 3, 5]),
+      'Free cancellation until the last Monday, Wednesday or Friday at 14:00 before the session.',
+    ],
+    ['de', policy(1440, '14:00'), 'Kostenlose Absage bis 14:00 Uhr am Werktag vor dem Termin.'],
+    ['de', policy(60), 'Kostenlose Absage bis 1 Stunde vor dem Termin.'],
+    [
+      'fr',
+      policy(1440, '14:00'),
+      'Annulation gratuite jusqu’à 14:00 le jour ouvrable précédant la séance.',
+    ],
+    ['fr', policy(4320), 'Annulation gratuite jusqu’à 3 jours avant la séance.'],
+    [
+      'it',
+      policy(1440, '14:00'),
+      'Disdetta gratuita fino alle 14:00 del giorno feriale precedente la seduta.',
+    ],
+    ['it', policy(0), 'Disdetta gratuita fino all’inizio della seduta.'],
+  ] as const)('%s %j → %s', (language, settings, text) =>
+    expect(policyText(settings, language)).toBe(text),
+  )
+
+  // The same cases as Go's TestPolicyText with NoticeUnit: the saved unit words the window on both sides.
+  it.each([
+    ['en', 2880, 'hours', 'Free cancellation up to 48 hours before the session.'],
+    ['en', 1440, 'days', 'Free cancellation up to 1 day before the session.'],
+    ['en', 1500, 'days', 'Free cancellation up to 25 hours before the session.'],
+    ['de', 4320, 'hours', 'Kostenlose Absage bis 72 Stunden vor dem Termin.'],
+  ] as const)('%s %i in %s → %s', (language, minutes, unit, text) => {
+    expect(policyText({ ...policy(minutes), notice_unit: unit }, language)).toBe(text)
+    expect(policyText(policy(minutes), language, unit)).toBe(text)
+  })
+})
+
+describe('policySummary', () => {
+  it('names only the window when cancelling is free until the start', () => {
+    const text = policySummary({ ...DEFAULT_SETTINGS, notice_minutes: 0 })
+    expect(text).toMatch(/^Free cancellation until the session starts\. A no-show/)
+    expect(text).not.toContain('later cancellation')
+  })
+  it('follows every switch', () => {
+    const text = policySummary({
       ...DEFAULT_SETTINGS,
-      notice_minutes: 1440,
       late_cancel_counts: false,
+      late_reschedule_counts: true,
+      no_show_counts: false,
+      auto_approve_on_time: false,
+      make_up_offer: true,
     })
-    expect(free).toContain('1 day')
-    expect(free).toContain('still free')
-    expect(policySentence({ ...DEFAULT_SETTINGS, late_cancel_counts: true })).toContain(
-      'counts as used',
+    expect(text).toBe(
+      'Free cancellation up to 24 hours before the session. A later cancellation is still free. A later reschedule counts as used. A no-show doesn’t count as used. You review every cancellation request. A client who cancels a session of a series in the portal can add it at the end of the series instead.',
     )
   })
+})
+
+describe('strictPolicy', () => {
+  it.each([
+    [{}, true],
+    [{ late_cancel_counts: false }, false],
+    [{ no_show_counts: false }, false],
+    [{ late_cancel_counts: false, cutoff_time: '14:00' }, true],
+  ])('%j → %s', (over, strict) =>
+    expect(strictPolicy({ ...DEFAULT_SETTINGS, ...over })).toBe(strict),
+  )
+})
+
+describe('notice in hours or days', () => {
+  it.each([
+    [1440, 'hours', '24'],
+    [4320, 'days', '3'],
+    [10080, 'days', '7'],
+    [2880, 'days', '2'],
+    [0, 'hours', '0'],
+    [90, 'hours', '1.5'],
+  ] as const)('%j minutes load as %s', (minutes, unit, amount) => {
+    expect(noticeUnit(minutes)).toBe(unit)
+    expect(noticeAmount(minutes, unit)).toBe(amount)
+  })
+  it('converts every whole hour without loss', () => {
+    for (let hours = 0; hours <= 336; hours++) {
+      const minutes = hours * 60
+      const unit = noticeUnit(minutes)
+      expect(noticeMinutes(noticeAmount(minutes, unit), unit)).toBe(minutes)
+      expect(noticeMinutes(noticeAmount(minutes, 'hours'), 'hours')).toBe(minutes)
+    }
+  })
+  it.each([
+    ['', NaN],
+    ['1.5', NaN],
+    ['abc', NaN],
+    ['-1', -60],
+    [' 36 ', 2160],
+  ])('%j hours → %s minutes', (text, minutes) => expect(noticeMinutes(text, 'hours')).toBe(minutes))
 })
 
 vi.mock('@/lib/api', () => ({ request: vi.fn<typeof request>() }))

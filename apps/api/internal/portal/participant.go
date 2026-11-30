@@ -27,6 +27,7 @@ var participantRoutes = map[string]bool{
 	"GET " + schedBase + "/occurrences/{id}/ics":                 false,
 	"GET " + schedBase + "/series/{id}/ics":                      false,
 	"POST " + schedBase + "/occurrences/{id}/cancel-request":     false,
+	"POST " + schedBase + "/occurrences/cancel":                  false, // each session checked as theirs (RequestCancelMany)
 	"POST " + schedBase + "/occurrences/{id}/reschedule-request": false,
 	"POST " + schedBase + "/requests/{id}/accept":                false,
 	"POST " + schedBase + "/requests/{id}/decline":               false,

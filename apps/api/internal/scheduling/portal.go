@@ -39,6 +39,8 @@ type ClientSession struct {
 	// LateCancelCounts and LateRescheduleCounts say whether a late request would use a session (the warning).
 	LateCancelCounts     bool `json:"late_cancel_counts"`
 	LateRescheduleCounts bool `json:"late_reschedule_counts"`
+	// NoticeUnit is the unit the business gave its window in ("hours" | "days"): the cancellation rule says it alike.
+	NoticeUnit string `json:"notice_unit"`
 	// Series is the series the session belongs to (nil for a one-off): the portal shows a series as one card.
 	Series *ClientSeries `json:"series"`
 	// OriginalStartsAt is the session's slot in its series when it was moved off it; nil otherwise.
@@ -107,7 +109,8 @@ func (s *Service) ClientSessions(ctx context.Context, ws store.Workspace, client
 			e := r.events[o.EventID]
 			c := ClientSession{ID: o.ID, Title: v.Title, StartsAt: o.StartsAt, EndsAt: o.EndsAt, TimeZone: cmp.Or(zone, ws.Zone()),
 				Status: o.Status, Late: o.Late, Mode: e.Mode, Location: v.Location, ClientNote: e.ClientNote, Request: v.Request,
-				LateCancelCounts: r.settings.LateCancelCounts, LateRescheduleCounts: r.settings.LateRescheduleCounts, Series: series[o.EventID]}
+				LateCancelCounts: r.settings.LateCancelCounts, LateRescheduleCounts: r.settings.LateRescheduleCounts, Series: series[o.EventID],
+				NoticeUnit: noticeUnit(r.settings)}
 			if c.Series != nil && !o.StartsAt.Equal(o.OriginalStart) {
 				c.OriginalStartsAt = &o.OriginalStart
 			}
@@ -132,6 +135,17 @@ func (s *Service) ClientSessions(ctx context.Context, ws store.Workspace, client
 		return nil
 	})
 	return out, err
+}
+
+// noticeUnit is the unit the window is worded in: the business's choice, else days once it is several whole days.
+func noticeUnit(set store.SchedSettings) string {
+	if set.NoticeUnit != nil {
+		return *set.NoticeUnit
+	}
+	if set.NoticeMinutes > 24*60 && set.NoticeMinutes%(24*60) == 0 {
+		return "days"
+	}
+	return "hours"
 }
 
 // clientSeries summarises each series among occs from all of its sessions, not only those listed.

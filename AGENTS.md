@@ -321,6 +321,14 @@ are the reference.
   bookings re-check the slot under a per-host advisory lock (409 `slot_taken`); staff may double-book (conflicts are
   a warning), but a one-off on (or a move onto) a day off needs `allow_day_off` (409 `day_off` naming it; series skip per `skip_holidays`), and the calendar shows days off.
   Holiday suggestions use the Swiss canton of the company address until a canton or federal-only choice is saved.
+  In the portal a client cancels one session, a whole series or a period's sessions in one request
+  (`POST /api/v1/public/portal/scheduling/occurrences/cancel`, `scheduling/cancel_many.go`): all or nothing, a reason
+  required, each session asked about as a single cancel (on time and auto-approved cancels, else a request; started
+  refuses the batch, closed or already asked is skipped); the client gets one email per series, each host one
+  notification for the batch. A series may offer make-up sessions at its end (`scheduling_settings.make_up_offer`,
+  per series `scheduling_events.make_up`, never one-offs or open-ended series): its COUNT grows or its UNTIL moves by
+  as many sessions, days off skipped as the series skips them; a late request keeps the wish (`scheduling_requests.make_up`)
+  and approving adds it. Cancelling every remaining session of a series that would go on ends its rule there.
   Booking links for new clients exist only once a member makes one (expiry or none, revocable); a booking
   through one creates the client. Calendar sync (Google, Microsoft; each pair of settings both or neither; feature `calendar_sync`,
   every paid plan, not Free, whose sessions keep the iCal feed) is per workspace and member: tokens sealed (HKDF of `SECRET_KEY`, AAD workspace + connection + field), each occurrence

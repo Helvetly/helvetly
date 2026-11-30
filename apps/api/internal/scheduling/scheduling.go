@@ -71,7 +71,13 @@ type Change struct {
 	EndedEventID  string // a "following" split: the old series, whose calendar entry now ends before EventID's
 	ActorID       string // the member, or "" for the client
 	Notify        bool   // staff's notify flag: false sends no email to the client
-	CancelReason  string // the reason entered in the host's cancel dialog
+	CancelReason  string // the reason entered in the host's cancel dialog, or the client's for ChangeClientCancelled
+	// HostTold: the hosts hear of this client's change once for its whole batch (ChangeClientCancelled), not here.
+	HostTold bool
+	// MakeUp (ChangeClientCancelled): "added" when the client took the make-up sessions offered, "declined" when they
+	// did not, "" when none was offered; MakeUpIDs are the sessions added.
+	MakeUp    string
+	MakeUpIDs []string
 }
 
 const (
@@ -80,6 +86,9 @@ const (
 	ChangeCancelled = "cancelled" // cancelled any way, a booking declined, a slot gone from a rule change
 	ChangeRequested = "requested" // a client asked (cancel, reschedule, booking) or answered a proposal
 	ChangeAnswered  = "answered"  // the business decided or proposed on a request
+	// ChangeClientCancelled: a client cancelled sessions in the portal (OccurrenceIDs, cancelled or asked about): each
+	// host is told once, with the list and the reason.
+	ChangeClientCancelled = "client_cancelled"
 )
 
 // Notifier hears every committed change; the default does nothing.
@@ -141,6 +150,7 @@ func (s *Service) Register(mux *http.ServeMux) {
 	handle("GET /api/v1/scheduling/conflicts", s.getConflicts)
 	handle("POST /api/v1/scheduling/events", s.createEvent)
 	handle("GET /api/v1/scheduling/events/{id}", s.getEvent)
+	handle("PUT /api/v1/scheduling/events/{id}/make-up", s.putEventMakeUp)
 	handle("GET /api/v1/scheduling/requests", s.listRequests)
 	handle("POST /api/v1/scheduling/requests/{id}/approve", s.approveRequest)
 	handle("POST /api/v1/scheduling/requests/{id}/decline", s.declineRequest)

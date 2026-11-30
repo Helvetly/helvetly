@@ -79,7 +79,7 @@ func PolicyText(p Policy, lang string) string {
 		if p.NoticeMinutes <= 0 {
 			return w.untilStart
 		}
-		return fmt.Sprintf(w.notice, w.duration(p.NoticeMinutes))
+		return fmt.Sprintf(w.notice, w.duration(p.NoticeMinutes, p.NoticeUnit))
 	}
 	days := slices.Clone(p.CutoffDays)
 	slices.Sort(days)
@@ -104,13 +104,15 @@ func PolicyText(p Policy, lang string) string {
 	case p.NoticeMinutes <= 0:
 		return fmt.Sprintf(w.lastDayNoNote, dayWord, at)
 	}
-	return fmt.Sprintf(w.lastDay, dayWord, at, w.duration(p.NoticeMinutes))
+	return fmt.Sprintf(w.lastDay, dayWord, at, w.duration(p.NoticeMinutes, p.NoticeUnit))
 }
 
-func (w wording) duration(minutes int) string {
+// duration words minutes in days when they are whole days and unit says days (or, without a unit, more than one),
+// else in hours or minutes. The platform's settings summary (lib/scheduling-settings.ts) follows the same rule.
+func (w wording) duration(minutes int, unit string) string {
 	n, one, many := minutes, w.minute, w.minutes
 	switch {
-	case minutes%(24*60) == 0 && minutes > 24*60:
+	case minutes > 0 && minutes%(24*60) == 0 && (unit == "days" || unit == "" && minutes > 24*60):
 		n, one, many = minutes/(24*60), w.day, w.days
 	case minutes%60 == 0:
 		n, one, many = minutes/60, w.hour, w.hours
