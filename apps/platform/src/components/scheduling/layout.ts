@@ -66,3 +66,17 @@ export function notPast<T extends { starts_at: string; ends_at: string }>(
         : [block],
   )
 }
+
+/** An hour's height before the grid is measured, and the least a working-hours or full-day hour gets: below it the
+ * grid scrolls instead of squeezing. */
+const DEFAULT_HOUR = 80
+const MIN_HOUR = 40
+const MIN_FULL_DAY_HOUR = 80
+
+/** The hour height that makes `count` hours fill `space` pixels exactly (rounded down to 1/100 px so they never
+ * overflow it), but no less than the minimum for the range. */
+export function fittedHour(space: number, count: number) {
+  if (space <= 0) return DEFAULT_HOUR
+  const least = count >= 24 ? MIN_FULL_DAY_HOUR : MIN_HOUR
+  return Math.max(least, Math.floor((space / count) * 100) / 100)
+}

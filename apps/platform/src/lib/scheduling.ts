@@ -533,10 +533,17 @@ const daysInMonth = (year: number, month: number) => new Date(Date.UTC(year, mon
 export type View = 'day' | 'week' | 'month'
 export const VIEWS: readonly View[] = ['day', 'week', 'month']
 
-/** The civil dates a view shows around `date`: one day, a week from Monday, or the month's weeks. */
-export function daysOf(view: View, date: string): string[] {
+/** Saturday or Sunday. */
+export const isWeekend = (date: string) => weekdayOf(date) >= 6
+
+/** The civil dates a view shows around `date`: one day, a week from Monday (Monday to Friday with
+ * `weekdaysOnly`), or the month's weeks. */
+export function daysOf(view: View, date: string, weekdaysOnly = false): string[] {
   if (view === 'day') return [date]
-  if (view === 'week') return Array.from({ length: 7 }, (_, i) => addDays(weekStart(date), i))
+  if (view === 'week') {
+    const week = Array.from({ length: 7 }, (_, i) => addDays(weekStart(date), i))
+    return weekdaysOnly ? week.filter((day) => !isWeekend(day)) : week
+  }
   const first = weekStart(monthStart(date))
   const [y, m] = date.split('-').map(Number)
   const last = addDays(monthStart(date), daysInMonth(y ?? 1970, m ?? 1) - 1)
@@ -601,11 +608,11 @@ export const shortDate = (date: string) =>
 export const weekdayName = (day: Weekday, width: 'short' | 'long') =>
   civil(addDays('2026-11-30', WEEKDAYS.indexOf(day)), { weekday: width })
 
-/** The toolbar's title: the day, the week's span or the month. */
-export function periodLabel(view: View, date: string) {
+/** The toolbar's title: the day, the week's span (Monday to Friday with `weekdaysOnly`) or the month. */
+export function periodLabel(view: View, date: string, weekdaysOnly = false) {
   if (view === 'month') return civil(date, { month: 'long', year: 'numeric' })
   if (view === 'day') return longDayLabel(date)
-  const days = daysOf('week', date)
+  const days = daysOf('week', date, weekdaysOnly)
   return `${shortDate(days[0] ?? date)} – ${shortDate(days.at(-1) ?? date)}`
 }
 

@@ -95,6 +95,15 @@ describe('views', () => {
   it('names the period', () => {
     expect(periodLabel('month', '2026-12-15')).toBe('December 2026')
     expect(periodLabel('week', '2026-12-02')).toBe('30 Nov 2026 – 6 Dec 2026')
+    expect(periodLabel('week', '2026-12-02', true)).toBe('30 Nov 2026 – 4 Dec 2026')
+    expect(daysOf('week', '2026-12-06', true)).toEqual([
+      '2026-11-30',
+      '2026-12-01',
+      '2026-12-02',
+      '2026-12-03',
+      '2026-12-04',
+    ])
+    expect(daysOf('month', '2026-12-15', true)).toEqual(daysOf('month', '2026-12-15'))
   })
 })
 

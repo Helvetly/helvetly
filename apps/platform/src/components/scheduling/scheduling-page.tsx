@@ -21,6 +21,7 @@ import { useCan } from '@/lib/permissions'
 import { useSession } from '@/lib/queries'
 import {
   daysOf,
+  isWeekend,
   periodLabel,
   rangeOf,
   step,
@@ -56,6 +57,7 @@ const isView = (value: string | null): value is View => VIEWS.some((view) => vie
 const VIEW_KEY = 'helvetly.scheduling.view'
 const LAYOUT_KEY = 'helvetly.scheduling.layout'
 const CANCELLED_KEY = 'helvetly.scheduling.showCancelled'
+const DAYS_KEY = 'helvetly.scheduling.days'
 // The last chosen view and layout are a per-browser convenience; storage may be unavailable.
 const stored = (key: string) => {
   try {
@@ -115,6 +117,11 @@ export function SchedulingPage({ now: fixedNow }: { now?: Date }) {
   const chooseShowCancelled = (next: boolean) => {
     setShowCancelled(next)
     store(CANCELLED_KEY, String(next))
+  }
+  const [weekdaysOnly, setWeekdaysOnly] = useState(() => stored(DAYS_KEY) === 'weekdays')
+  const chooseWeekdaysOnly = (next: boolean) => {
+    setWeekdaysOnly(next)
+    store(DAYS_KEY, next ? 'weekdays' : 'all')
   }
   const [savedHours, setSavedHours] = useState(storedHours)
   // Until a range is chosen, working hours suggest the host's own (they load after the first render).
@@ -187,7 +194,8 @@ export function SchedulingPage({ now: fixedNow }: { now?: Date }) {
   })
   const daysOff = useDaysOff()
   const dayOffMove = useDayOffMove(daysOff, zone, change.move)
-  const shownDays = daysOf(view, date)
+  const weekdaysShown = weekdaysOnly && view === 'week' && layout === 'calendar'
+  const shownDays = daysOf(view, date, weekdaysShown)
   const daysOffShown = new Map([...daysOff].filter(([day]) => shownDays.includes(day)))
 
   const list: Occurrence[] = toMark ? (unmarked.data ?? []) : (occurrences.data ?? [])
@@ -198,6 +206,12 @@ export function SchedulingPage({ now: fixedNow }: { now?: Date }) {
   const onCalendar = showCancelled
     ? list
     : list.filter((entry) => !entry.status.startsWith('cancelled'))
+  // Weekdays only: what the hidden Saturday and Sunday hold is counted, so nothing goes missing silently.
+  const onWeekend = weekdaysShown
+    ? [...onCalendar, ...(busy.data ?? [])].filter((entry) =>
+        isWeekend(zoned(entry.starts_at, zone).date),
+      ).length
+    : 0
   const waiting = requests.data?.length ?? 0
   const toMarkCount = unmarked.data?.length ?? 0
 
@@ -293,8 +307,20 @@ export function SchedulingPage({ now: fixedNow }: { now?: Date }) {
               </Tooltip>
             </div>
             <h2 className="truncate text-title-sm font-semibold" aria-live="polite">
-              {toMark ? translate('schedToMarkTitle') : periodLabel(view, date)}
+              {toMark ? translate('schedToMarkTitle') : periodLabel(view, date, weekdaysShown)}
             </h2>
+            {onWeekend > 0 && !toMark && (
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                data-weekend-hint
+                title={translate('schedShowWholeWeek')}
+                onClick={() => chooseWeekdaysOnly(false)}
+              >
+                {translate('schedOnWeekend', { count: onWeekend })}
+              </Button>
+            )}
             {zone !== workspaceZone && (
               <span className="truncate text-body-sm text-muted-foreground max-lg:hidden">
                 {translate('schedTimesIn', {
@@ -316,6 +342,8 @@ export function SchedulingPage({ now: fixedNow }: { now?: Date }) {
               onHours={chooseHours}
               showCancelled={showCancelled}
               onShowCancelled={chooseShowCancelled}
+              weekdaysOnly={weekdaysOnly}
+              onWeekdaysOnly={chooseWeekdaysOnly}
             />
             <PeopleMenu
               mode={hostMode}

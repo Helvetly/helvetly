@@ -32,9 +32,8 @@ import { hasStarted, HostDot, PAST_HATCH } from './bits'
 import { BusyBlock } from './busy-block'
 import { DAY_OFF_TINT, dayOffHint, type DaysOff } from './day-off'
 import type { Hours } from './hours-menu'
-import { clipToDay, layoutDay, notPast, snapMinutes } from './layout'
+import { clipToDay, fittedHour, layoutDay, notPast, snapMinutes } from './layout'
 
-const HOUR = 80
 const SNAP = 15
 const MIN_LENGTH = 15
 /** The hour axis' width; the heading row and the body share one column template with it. */
@@ -91,7 +90,21 @@ export function TimeGrid({
   hostName?: (id: string) => string | undefined
 }) {
   const scroller = useRef<HTMLDivElement>(null)
+  const heading = useRef<HTMLDivElement>(null)
   const firstDay = useRef<HTMLDivElement>(null)
+  // The height under the sticky headings, kept current as the window or the headings change size.
+  const [space, setSpace] = useState(0)
+  useLayoutEffect(() => {
+    const element = scroller.current
+    if (!element) return
+    const measure = () => setSpace(element.clientHeight - (heading.current?.offsetHeight ?? 0))
+    measure()
+    if (typeof ResizeObserver === 'undefined') return
+    const observer = new ResizeObserver(measure)
+    observer.observe(element)
+    if (heading.current) observer.observe(heading.current)
+    return () => observer.disconnect()
+  }, [])
   const [drag, setDrag] = useState<Drag | null>(null)
   const hintId = useId()
   const today = zoned(now, zone)
@@ -99,7 +112,8 @@ export function TimeGrid({
   const first = hours.from * 60
   const last = hours.to * 60
   /** A wall-clock minute's offset from the top of the grid. */
-  const y = (minutes: number) => ((minutes - first) / 60) * HOUR
+  const hour = fittedHour(space, hours.to - hours.from)
+  const y = (minutes: number) => ((minutes - first) / 60) * hour
   const template = `${AXIS} repeat(${days.length}, minmax(0, 1fr))`
   const showsToday = days.includes(today.date)
   const nowShown = showsToday && today.minutes >= first && today.minutes <= last
@@ -178,7 +192,7 @@ export function TimeGrid({
   const pointerMove = (event: PointerEvent<HTMLElement>) => {
     if (!drag) return
     const width = firstDay.current?.clientWidth ?? 0
-    const dMinutes = snapMinutes(event.clientY - drag.y, HOUR, SNAP)
+    const dMinutes = snapMinutes(event.clientY - drag.y, hour, SNAP)
     const dDays =
       drag.mode === 'move' && width > 0 ? Math.round((event.clientX - drag.x) / width) : 0
     const index = days.indexOf(drag.start.date)
@@ -222,9 +236,10 @@ export function TimeGrid({
         {translate('schedKeyboardHint')}
       </p>
       {/* The inset on the right keeps the last column's focus rings inside the scroller; headings share it. */}
-      <div ref={scroller} className="min-h-0 flex-1 overflow-y-auto pr-1">
+      <div ref={scroller} data-grid-scroller className="min-h-0 flex-1 overflow-y-auto pr-1">
         {/* Day (and host) headings stick in the same scroller and share the body's column template. */}
         <div
+          ref={heading}
           className="sticky top-0 z-40 grid border-b bg-card"
           style={{ gridTemplateColumns: template }}
         >
@@ -294,6 +309,7 @@ export function TimeGrid({
         </div>
 
         <div
+          data-grid-body
           className="relative grid"
           style={{ gridTemplateColumns: template, height: y(last) }}
           onPointerMove={pointerMove}
@@ -301,14 +317,23 @@ export function TimeGrid({
           onPointerCancel={() => setDrag(null)}
         >
           <div className="relative" aria-hidden>
-            {Array.from({ length: hours.to - hours.from - 1 }, (_, i) => hours.from + 1 + i).map(
-              (hour) => (
+            {/* Every hour of the range, the first under the headings and the last above the bottom edge. */}
+            {Array.from({ length: hours.to - hours.from + 1 }, (_, i) => hours.from + i).map(
+              (at) => (
                 <span
-                  key={hour}
-                  className="absolute right-2 -translate-y-1/2 text-caption text-muted-foreground tabular-nums"
-                  style={{ top: y(hour * 60) }}
+                  key={at}
+                  data-hour-label={at}
+                  className={cn(
+                    'absolute right-2 text-caption text-muted-foreground tabular-nums',
+                    at === hours.from
+                      ? 'translate-y-0.5'
+                      : at === hours.to
+                        ? '-translate-y-full'
+                        : '-translate-y-1/2',
+                  )}
+                  style={{ top: y(at * 60) }}
                 >
-                  {clock(hour * 60)}
+                  {clock((at % 24) * 60)}
                 </span>
               ),
             )}
@@ -329,7 +354,7 @@ export function TimeGrid({
             style={{ gridColumn: '2 / -1' }}
           >
             {Array.from({ length: hours.to - hours.from }, (_, i) => (
-              <div key={i} className="border-t border-border/60" style={{ height: HOUR }} />
+              <div key={i} className="border-t border-border/60" style={{ height: hour }} />
             ))}
           </div>
           {days.map((day, index) => (
@@ -383,6 +408,7 @@ export function TimeGrid({
                   onKeyDown={keyDown}
                   onShowAll={onShowAll}
                   hostName={hostName}
+                  hour={hour}
                 />
               ))}
               {day === today.date && nowShown && (
@@ -431,6 +457,7 @@ function DayColumn({
   onKeyDown,
   onShowAll,
   hostName,
+  hour,
 }: {
   day: string
   zone: string
@@ -458,10 +485,12 @@ function DayColumn({
   onKeyDown: (event: KeyboardEvent<HTMLElement>, occurrence: Occurrence) => void
   onShowAll: () => void
   hostName?: (id: string) => string | undefined
+  /** An hour's height in pixels. */
+  hour: number
 }) {
   const first = hours.from * 60
   const last = hours.to * 60
-  const y = (minutes: number) => ((minutes - first) / 60) * HOUR
+  const y = (minutes: number) => ((minutes - first) / 60) * hour
   /** A block clipped to the shown hours; null when it lies wholly outside them. */
   const shown = <T extends { start: number; end: number }>(block: T) => {
     const start = Math.max(first, block.start)
@@ -509,7 +538,7 @@ function DayColumn({
               })}
               onClick={() => onCreate(day, i * 30, lane?.id)}
               className="absolute inset-x-0 cursor-cell hover:bg-muted/50"
-              style={{ top: y(i * 30), height: HOUR / 2 }}
+              style={{ top: y(i * 30), height: hour / 2 }}
             />
           ))}
       {busyBlocks.map((block) => (
@@ -519,6 +548,7 @@ function DayColumn({
           start={block.start}
           end={block.end}
           top={y(block.start)}
+          height={y(block.end) - y(block.start)}
           zone={zone}
           hostName={hostName?.(block.busy.host_id)}
         />
@@ -530,7 +560,7 @@ function DayColumn({
         const canMove = movable(occurrence)
         const started = hasStarted(occurrence, now)
         const closed = occurrence.status.startsWith('cancelled') || occurrence.status === 'declined'
-        const height = Math.max(((block.end - block.start) / 60) * HOUR, 20)
+        const height = Math.max(((block.end - block.start) / 60) * hour, 20)
         return (
           <div
             key={block.id}

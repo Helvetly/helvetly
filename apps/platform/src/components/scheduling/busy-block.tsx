@@ -9,8 +9,6 @@ import { calendarTint, clock, dayLabel, zoned, type Busy } from '@/lib/schedulin
 
 import { MapLink } from './address-input'
 
-const HOUR = 80
-
 /**
  * A busy time from a host's own calendar, in its calendar's colour: the event's title and place when the viewer may
  * see them (the API decides), else "Busy". Opens a popover with the event, or whose calendar it is busy in.
@@ -20,6 +18,7 @@ export function BusyBlock({
   start,
   end,
   top,
+  height,
   zone,
   hostName,
 }: {
@@ -28,10 +27,10 @@ export function BusyBlock({
   start: number
   end: number
   top: number
+  height: number
   zone: string
   hostName?: string
 }) {
-  const height = ((end - start) / 60) * HOUR
   const details = block.details ?? null
   const title = details?.title || translate('schedBusy')
   const tint = calendarTint(block.color)
