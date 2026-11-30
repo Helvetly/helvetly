@@ -3,7 +3,6 @@
 import type { Action } from '@helvetly/ui/components/action-menu'
 import { Button } from '@helvetly/ui/components/button'
 import { Callout } from '@helvetly/ui/components/callout'
-import { cn } from '@helvetly/ui/lib/utils'
 import { Download, Lock } from 'lucide-react'
 import Link from 'next/link'
 import type { ReactNode } from 'react'
@@ -70,22 +69,6 @@ export function useEmployeesHidden() {
 /** `featureLock` for the signed-in workspace. */
 export const useFeatureLock = (feature: FeatureKey) => featureLock(useBilling().data, feature)
 
-/** A quiet lock beside a menu item the plan lacks; the item itself opens the offer, which names the plan. */
-export function PlanTag({
-  lock,
-  className,
-}: {
-  lock: NonNullable<FeatureLock>
-  className?: string
-}) {
-  return (
-    <span data-slot="plan-tag" className={cn('ml-auto text-muted-foreground', className)}>
-      <Lock className="size-3.5" aria-hidden />
-      <span className="sr-only">{lock.hint}</span>
-    </span>
-  )
-}
-
 /** Opens the upgrade modal for a feature the plan lacks: what it gives, then the way to the plans. */
 export const offerUpgrade = (lock: NonNullable<FeatureLock>) => openUpgrade(lock.feature)
 
@@ -139,11 +122,11 @@ export const unlessLocked = (lock: FeatureLock, action: () => void) =>
   lock ? () => offerUpgrade(lock) : action
 
 /**
- * A plan lock on a menu action: a lock beside it and, while locked, the upgrade modal instead of the action.
+ * A plan lock on a menu action: while locked, the upgrade modal instead of the action, which names the plan.
  * Spread it after the action's own `onSelect`.
  */
-export const lockedAction = (lock: FeatureLock): Pick<Action, 'onSelect' | 'extra'> =>
-  lock ? { extra: <PlanTag lock={lock} />, onSelect: () => offerUpgrade(lock) } : {}
+export const lockedAction = (lock: FeatureLock): Pick<Action, 'onSelect'> =>
+  lock ? { onSelect: () => offerUpgrade(lock) } : {}
 
 /** A menu's CSV download, or, on a plan without data exports, a disabled action naming the plan that has them. */
 export function useExportAction(label: string, href: string): Action {

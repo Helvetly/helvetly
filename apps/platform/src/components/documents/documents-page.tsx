@@ -74,7 +74,6 @@ import { AIBudgetTip } from '@/components/ai/ai-budget'
 import {
   lockedAction,
   offerUpgrade,
-  PlanTag,
   useFeatureLock,
   type FeatureLock,
 } from '@/components/billing/feature-lock'
@@ -2359,7 +2358,6 @@ function CreateMenu({
                 : translate('aContractOrLetterFilledFromAClient')}
             </span>
           </span>
-          {templateLock && <PlanTag lock={templateLock} />}
         </DropdownMenuItem>
         <DropdownMenuItem
           onSelect={signLock ? () => offerUpgrade(signLock) : onSign}
@@ -2372,7 +2370,6 @@ function CreateMenu({
               {translate('sendAnyPDFToSignOnline')}
             </span>
           </span>
-          {signLock && <PlanTag lock={signLock} />}
         </DropdownMenuItem>
         <DropdownMenuSeparator />
         <DropdownMenuItem onSelect={onFolder}>
