@@ -6578,5 +6578,13 @@
   "chooseARegionFromTheList": "Choose a region from the list.",
   "numberAndDateFormat": "Number and date format",
   "howAmountsAndDatesAreWrittenForEveryone": "How amounts and dates are written for everyone in this workspace: separators, currency position and date order. Automatic follows each person’s browser. The interface language stays each person’s own; PDFs and emails keep their format.",
-  "onlyAnOwnerOrAdminCanChangeTheFormat": "Only an owner or admin can change the format."
+  "onlyAnOwnerOrAdminCanChangeTheFormat": "Only an owner or admin can change the format.",
+  "quickbooksInvoices": "QuickBooks: invoices",
+  "quickbooksBills": "QuickBooks: expenses as bills",
+  "form1099Summary": "1099 summary {year}",
+  "aboutUsExports": "About QuickBooks and 1099",
+  "quickbooksExportHint": "The QuickBooks files use QuickBooks Online’s invoice and bill import columns, with dates as MM/DD/YYYY. Credit notes are left out: the invoice import takes no credit memos. QuickBooks turns off invoice import once sales tax is set up in the company file, so your accountant may need an import app for the sales tax column.",
+  "form1099Hint": "The 1099 summary totals the expenses paid in the year per supplier and flags those at or above the IRS 1099-NEC threshold. Helvetly does not know whether a supplier is a corporation, which is generally exempt, so every supplier is listed: your accountant decides who gets a form. It is not an IRS filing.",
+  "auditLedgerExported": "Books exported",
+  "auditSentenceLedgerExported": "{format, select, quickbooks_invoices {QuickBooks invoice file downloaded} quickbooks_expenses {QuickBooks bill file downloaded} other {1099 summary downloaded}}"
 }

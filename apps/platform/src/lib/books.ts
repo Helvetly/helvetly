@@ -125,6 +125,7 @@ export const EVENT_LABELS: Record<string, string> = {
   'expense.payment_changed': translate('expensePaymentChanged'),
   'period.closed': translate('periodClosed'),
   'period.reopened': translate('periodReopened'),
+  'ledger.exported': translate('auditLedgerExported'),
   'plan.created': translate('instalmentPlanCreated'),
   'plan.cancelled': translate('instalmentPlanCancelled'),
   'workspace.portal_address_changed': translate('auditPortalAddressChanged'),

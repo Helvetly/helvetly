@@ -14,7 +14,7 @@ var AuditKinds = []string{
 	"payment.added", "payment.deleted", "refund.added", "refund.deleted", "credit.issued",
 	"plan.created", "plan.cancelled",
 	"expense.booked", "expense.voided", "expense.payment_changed",
-	"period.closed", "period.reopened",
+	"period.closed", "period.reopened", "ledger.exported",
 	"approval.submitted", "approval.approved", "approval.rejected", "approval.withdrawn", "approval.reset",
 	"approvals.group_saved", "approvals.group_deleted", "approvals.policy_saved",
 	"workspace.portal_turned_off", "workspace.portal_turned_on", "workspace.portal_address_changed",

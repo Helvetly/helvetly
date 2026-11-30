@@ -41,6 +41,7 @@ export const AUDIT_KINDS = [
   'expense.payment_changed',
   'period.closed',
   'period.reopened',
+  'ledger.exported',
   'approval.submitted',
   'approval.approved',
   'approval.rejected',
@@ -294,6 +295,11 @@ function words(event: FinancialEvent): { line: string; amount: string | null } {
     case 'approvals.group_saved':
       return {
         line: translate('auditSentenceGroupSaved', { name: text(event.payload.name) }),
+        amount: null,
+      }
+    case 'ledger.exported':
+      return {
+        line: translate('auditSentenceLedgerExported', { format: text(event.payload.format) }),
         amount: null,
       }
     case 'documents.exported':

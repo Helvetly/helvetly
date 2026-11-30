@@ -6,6 +6,7 @@ import { expect, userEvent, waitFor, within } from 'storybook/test'
 
 import { LedgerPage } from '@/components/settings/ledger'
 import type { LedgerAccounts, LedgerBalance, LedgerReport } from '@/lib/ledger'
+import { sampleSettings } from '@/test/invoice-api'
 
 const session = (role: string) => ({
   user: { id: 'usr_story', email: 'anna@example.com', name: 'Anna Muster', avatar_url: null },
@@ -133,6 +134,13 @@ const handlers = (role: string, report: Partial<LedgerReport> = {}, fail = false
   ),
 ]
 
+/** A seller in the United States: its invoice settings say so. */
+const usSeller = http.get('/api/v1/invoice-settings', () =>
+  HttpResponse.json({
+    data: sampleSettings({ seller: { ...sampleSettings().seller, country: 'US' } }),
+  }),
+)
+
 const page = (
   <TooltipProvider>
     <SidebarProvider>
@@ -191,6 +199,51 @@ export const TrialBalance: Story = {
     const c = within(canvasElement)
     await expect(await c.findByText('Debits equal credits')).toBeVisible()
     await expect(c.getByRole('rowheader', { name: /Total · CHF/ })).toBeVisible()
+  },
+}
+
+/** A Swiss seller's export menu has only the Swiss formats: no QuickBooks, no 1099, no hint. */
+export const ExportsSwiss: Story = {
+  parameters: { msw: { handlers: handlers('owner') } },
+  play: async ({ canvasElement }) => {
+    const c = within(canvasElement)
+    await expect(await c.findByText('Kasse')).toBeVisible()
+    await userEvent.click(c.getByRole('button', { name: /Export/ }))
+    const menu = await body(canvasElement).findByRole('menu')
+    await expect(within(menu).getByRole('menuitem', { name: 'Banana' })).toBeVisible()
+    await expect(within(menu).queryByRole('menuitem', { name: /QuickBooks|1099/ })).toBeNull()
+    await userEvent.keyboard('{Escape}')
+    await expect(c.queryByRole('button', { name: 'About QuickBooks and 1099' })).toBeNull()
+  },
+}
+
+/** A US seller also gets QuickBooks files of the period, the year's 1099 summary and what they hold. */
+export const ExportsUS: Story = {
+  parameters: { msw: { handlers: [...handlers('owner'), usSeller] } },
+  play: async ({ canvasElement }) => {
+    const c = within(canvasElement)
+    await expect(await c.findByText('Kasse')).toBeVisible()
+    await userEvent.click(await c.findByRole('button', { name: 'About QuickBooks and 1099' }))
+    await expect(await body(canvasElement).findByText(/Every supplier is listed/i)).toBeVisible()
+    await userEvent.keyboard('{Escape}')
+    await userEvent.click(c.getByRole('button', { name: /Export/ }))
+    const menu = within(await body(canvasElement).findByRole('menu'))
+    const year = new Date().getFullYear()
+    await expect(menu.getByRole('menuitem', { name: 'QuickBooks: invoices' })).toHaveAttribute(
+      'href',
+      expect.stringContaining(
+        `/api/v1/ledger/quickbooks?from=${year}-01-01&to=${year}-12-31&kind=invoices`,
+      ),
+    )
+    await expect(
+      menu.getByRole('menuitem', { name: 'QuickBooks: expenses as bills' }),
+    ).toHaveAttribute('href', expect.stringContaining('kind=expenses'))
+    await expect(menu.getByRole('menuitem', { name: `1099 summary ${year}` })).toHaveAttribute(
+      'href',
+      expect.stringContaining(`/api/v1/ledger/1099?year=${year}`),
+    )
+    await userEvent.keyboard('{Escape}')
+    await waitFor(() => expect(body(canvasElement).queryByRole('menu')).toBeNull())
   },
 }
 
