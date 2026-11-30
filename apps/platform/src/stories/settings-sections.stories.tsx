@@ -172,6 +172,59 @@ export const SaveRefused: Story = {
   },
 }
 
+/** A US business gives its EIN in the VAT section with VAT off, and the save sends it. */
+export const USEmployerIdentificationNumber: Story = {
+  render: () => (
+    <SidebarProvider>
+      <CompanySettingsPage />
+      <Toaster />
+    </SidebarProvider>
+  ),
+  parameters: {
+    msw: {
+      handlers: [
+        http.get('/api/v1/invoice-settings', () =>
+          HttpResponse.json({
+            data: sampleSettings({
+              vat_registered: false,
+              currency: 'USD',
+              seller: {
+                ...sampleSettings().seller,
+                country: 'US',
+                vat_number: null,
+                legal_form: null,
+              },
+            }),
+          }),
+        ),
+        http.get('/api/v1/workspace/sales-tax', () =>
+          HttpResponse.json({
+            data: {
+              available: false,
+              status: 'not_connected',
+              account_id: null,
+              tax_active: false,
+              tax_missing: [],
+              publishable_key: null,
+            },
+          }),
+        ),
+        ...handlers(saving),
+      ],
+    },
+  },
+  play: async ({ canvasElement }) => {
+    sent.length = 0
+    const vat = await region(canvasElement, 'VAT')
+    const ein = await vat.findByLabelText(/^EIN/)
+    await expect(vat.queryByLabelText(/^VAT number/)).toBeNull()
+    await expect(ein).toHaveAttribute('placeholder', 'e.g. 12-3456789')
+    await userEvent.type(ein, '12-3456789')
+    await userEvent.click(vat.getByRole('button', { name: 'Save' }))
+    await waitFor(() => expect(lastSent()?.seller?.vat_number).toBe('12-3456789'))
+  },
+}
+
 /** A custom number format: placeholders go in at the cursor, the next numbers follow it, and a format without
  * the running number is refused before anything is sent. */
 export const CustomNumberFormat: Story = {

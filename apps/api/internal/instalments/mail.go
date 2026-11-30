@@ -58,10 +58,11 @@ func reminderMessage(inv store.Invoice, t store.ReminderTarget, pdf []byte) mail
 	if inv.Seller != nil {
 		seller = inv.Seller.Name
 	}
-	l := mail.NewLetter(lang).Greeting(buyer).Lead(fmt.Sprintf(sentence, what, swissDate(t.DueDate)), t.Number, swissDate(t.DueDate)).Summary(
+	f := invoicepdf.InvoiceFormat(inv)
+	l := mail.NewLetter(lang).Greeting(buyer).Lead(fmt.Sprintf(sentence, what, f.Date(t.DueDate)), t.Number, f.Date(t.DueDate)).Summary(
 		mail.Row{Label: invoicepdf.Title(lang, inv.Kind), Value: t.Number},
-		mail.Row{Label: text.open, Value: inv.Currency + " " + t.Open.Swiss("'")},
-		mail.Row{Label: invoicepdf.EmailWordsFor(lang).DueDate, Value: swissDate(t.DueDate)},
+		mail.Row{Label: text.open, Value: f.Amount(inv.Currency, t.Open)},
+		mail.Row{Label: invoicepdf.EmailWordsFor(lang).DueDate, Value: f.Date(t.DueDate)},
 		mail.Row{Label: text.reference, Value: reference(inv, t.Seq)},
 	).Attached(pdfName(inv)).SignOff(text.signOff + "\n" + seller)
 	m := mail.Message{Workspace: t.WorkspaceID, Language: inv.Language, To: []string{t.ClientEmail}, Subject: text.subject + ": " + what, Eyebrow: text.subject, Tone: mail.Attention,

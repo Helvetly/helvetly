@@ -1,4 +1,8 @@
 {
+  "ein": "EIN",
+  "einTip": "Votre Employer Identification Number (EIN) délivré par l’IRS, par ex. 12-3456789.",
+  "clientEinTip": "L’Employer Identification Number (EIN) du client, par ex. 12-3456789.",
+  "einPlaceholder": "par ex. 12-3456789",
   "workspaceAuditScope": "Périmètre de l’audit",
   "workspaceAuditScopeFull": "Audit complet",
   "workspaceAuditScopeAreas": "Choisir des domaines",

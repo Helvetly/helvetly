@@ -463,6 +463,19 @@ func TestReminderLanguage(t *testing.T) {
 	}
 }
 
+// A US seller's instalment reminder: dollars and US dates.
+func TestUSInstalmentReminderGolden(t *testing.T) {
+	number := "2026-007"
+	inv := store.Invoice{Kind: "invoice", Number: &number, Language: "en", Currency: "USD", Buyer: &store.Party{Name: "Globex Corp"},
+		Seller: &store.Party{Name: "Acme Consulting LLC", Country: "US"}}
+	m := reminderMessage(inv, store.ReminderTarget{Seq: 2, Count: 3, Kind: "before", DueDate: "2026-12-01", Open: 136035,
+		ClientEmail: "ap@globex.example", Language: "en", Number: "2026-007"}, []byte("%PDF"))
+	if !strings.Contains(m.Text, "$1,360.35") || !strings.Contains(m.Text, "12/01/2026") {
+		t.Errorf("not in US format:\n%s", m.Text)
+	}
+	mailtest.Golden(t, "instalment-reminder-us", m)
+}
+
 func TestDigestIncludesInstalments(t *testing.T) {
 	e := newEnv(t)
 	b := e.ready()

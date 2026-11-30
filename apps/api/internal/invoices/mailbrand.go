@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"helvetly.com/api/internal/auth"
+	"helvetly.com/api/internal/clients"
 	"helvetly.com/api/internal/mail"
 	"helvetly.com/api/internal/store"
 )
@@ -34,6 +35,9 @@ func (s *Service) MailBrand(ctx context.Context, workspaceID string) (mail.Brand
 	sl := set.Seller
 	b := mail.Brand{Name: strings.TrimSpace(sl.Name), Phone: deref(sl.Phone), Website: deref(sl.Website), Email: deref(sl.Email), VAT: deref(sl.VATNumber),
 		Language: set.Language, ReplyTo: replyAddress(own, set, ""), Footer: emails.Footer}
+	if ein, msg := clients.NormaliseEIN(b.VAT); sl.Country == "US" && msg == "" { // as the PDFs print it
+		b.VAT = "EIN " + ein
+	}
 	if b.Name == "" {
 		if b.Name, err = s.db.WorkspaceName(ctx, workspaceID); err != nil {
 			return mail.Brand{}, err

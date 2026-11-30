@@ -3,6 +3,7 @@ import { http, HttpResponse } from 'msw'
 import { expect, fn, userEvent, waitFor, within } from 'storybook/test'
 
 import { ClientForm } from '@/components/clients/client-form'
+import { sampleSettings } from '@/test/invoice-api'
 import { sampleClient } from '@/test/invoice-fixtures'
 
 import { sessionHandler } from './screen-fixtures'
@@ -181,5 +182,56 @@ export const PortalWithoutEmail: Story = {
       await body().findByText('Add an email to let this client sign in to the portal.'),
     ).toBeVisible()
     await waitFor(() => expect(document.activeElement).toBe(control('email')))
+  },
+}
+
+const usSettings = (country: string) =>
+  http.get('/api/v1/invoice-settings', () =>
+    HttpResponse.json({
+      data: sampleSettings({ seller: { ...sampleSettings().seller, country } }),
+    }),
+  )
+
+/** A US business's US client gives an EIN, without the Swiss UID's formatting; another country's keeps the VAT / UID field. */
+export const USClientEIN: Story = {
+  parameters: {
+    msw: {
+      handlers: [
+        usSettings('US'),
+        sessionHandler(),
+        http.get('/api/v1/clients/tags', () => HttpResponse.json({ data: [] })),
+      ],
+    },
+  },
+  render: () => (
+    <ClientForm
+      client={sampleClient({ name: 'Globex Corp', country: 'US', vat_number: null })}
+      onClose={fn()}
+      onSaved={fn()}
+    />
+  ),
+  play: async () => {
+    const ein = await body().findByRole('textbox', { name: /^EIN/ })
+    await userEvent.type(ein, '123456789')
+    await expect(ein).toHaveValue('123456789')
+    await expect(body().queryByRole('textbox', { name: /^VAT \/ UID/ })).toBeNull()
+  },
+}
+
+/** A Swiss business's US client keeps the VAT / UID field as before. */
+export const SwissSellerUSClient: Story = {
+  ...USClientEIN,
+  parameters: {
+    msw: {
+      handlers: [
+        usSettings('CH'),
+        sessionHandler(),
+        http.get('/api/v1/clients/tags', () => HttpResponse.json({ data: [] })),
+      ],
+    },
+  },
+  play: async () => {
+    await expect(await body().findByRole('textbox', { name: /^VAT \/ UID/ })).toBeVisible()
+    await expect(body().queryByRole('textbox', { name: /^EIN/ })).toBeNull()
   },
 }

@@ -61,3 +61,15 @@ func TestPaymentConfirmationEmailGolden(t *testing.T) {
 		mailtest.Golden(t, "payment-confirmation-"+tt.lang, m)
 	}
 }
+
+// A US seller's invoice and payment confirmation email: dollars as $1,234.56 and dates as 12/24/2026.
+func TestUSInvoiceEmailGolden(t *testing.T) {
+	number, next, due := "2026-042", store.Money(20000), "2026-12-24"
+	us := &store.Party{Name: "Acme Consulting LLC", Country: "US"}
+	inv := store.Invoice{Kind: "invoice", Number: &number, DueDate: due, Currency: "USD", Language: "en", Total: 148000, Seller: us}
+	mailtest.Golden(t, "invoice-us", withLetter(mail.Message{Workspace: "ws", Subject: "Invoice 2026-042", Language: "en",
+		Text: "Hello,\n\nPlease find attached invoice 2026-042.", Attachments: []mail.Attachment{{Name: "Invoice-2026-042.pdf"}}}, inv))
+	c := store.PaymentConfirmation{Amount: 128000, PaidOn: "2026-11-24", Open: 20000, NextAmount: &next, NextDue: &due}
+	mailtest.Golden(t, "payment-confirmation-us", confirmationLetter(mail.Message{Workspace: "ws", Language: "en",
+		Subject: "Payment received: Invoice 2026-042", Text: "Hello\n\nThank you for your payment."}, inv, c))
+}

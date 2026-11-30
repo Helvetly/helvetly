@@ -1,5 +1,5 @@
-// Package invoicepdf renders an invoice or credit note as an A4 PDF in its language, with a Swiss QR bill page
-// laid out to the SIX implementation guidelines (Swiss Payment Standards 2.3).
+// Package invoicepdf renders an invoice or credit note as an A4 PDF (US Letter for a US seller) in its language, with a
+// Swiss QR bill page laid out to the SIX implementation guidelines (Swiss Payment Standards 2.3).
 package invoicepdf
 
 import (
@@ -135,6 +135,17 @@ type renderer struct {
 	contact string
 	footer  []string // the document's footer text, wrapped, printed above the contact line on every invoice page
 	bottom  float64  // the body's lowest line: above the footer text
+	f       Format   // the seller's dates and amounts
+	pageW   float64  // 210 on A4, 215.9 on US Letter
+	offset  float64  // how much shorter than A4 the page is: the footer keeps its distance from the bottom edge
+}
+
+// paper: a seller's page, A4, or US Letter for a seller in the US.
+func paper(sellerCountry string) (size string, w, offset float64) {
+	if sellerCountry == "US" {
+		return "Letter", 215.9, 297 - 279.4
+	}
+	return "A4", 210, 0
 }
 
 // Render returns the PDF; an error means the document could not be produced and must not be shipped.
@@ -173,20 +184,22 @@ func newRenderer(d Document, title string) (*renderer, *bool, error) {
 	if !ok {
 		return nil, nil, fmt.Errorf("invoice pdf: no labels for language %q", d.Invoice.Language)
 	}
-	pdf := fpdf.New("P", "mm", "A4", "")
+	size, pageW, offset := paper(d.Seller.Country)
+	pdf := fpdf.New("P", "mm", size, "")
 	pdf.SetCreationDate(d.Created)
-	pdf.SetMargins(left, 15, 210-right)
+	pdf.SetMargins(left, 15, pageW-right)
 	pdf.SetAutoPageBreak(false, 0)
 	pdf.SetTitle(title, true)
 	pdf.SetAuthor(d.Seller.Name, true)
-	r := &renderer{pdf: pdf, txt: pdffont.New(pdf), l: l, d: d, bottom: pageBottom}
+	r := &renderer{pdf: pdf, txt: pdffont.New(pdf), l: l, d: d, bottom: pageBottom - offset, f: FormatOf(d.Seller.Country),
+		pageW: pageW, offset: offset}
 	onQRPage := new(bool)
 	pdf.SetFooterFunc(func() {
 		switch {
 		case r.d.Draft && *onQRPage: // nothing may be printed over the payment part (SIX IG 3.5)
 			r.set("B", 40)
 			pdf.SetTextColor(220, 150, 150)
-			r.cell(0, 80, 210, 16, l.Draft, "C")
+			r.cell(0, 80, pageW, 16, l.Draft, "C")
 			pdf.SetTextColor(0, 0, 0)
 		case r.d.Draft:
 			r.watermark()
@@ -195,10 +208,10 @@ func newRenderer(d Document, title string) (*renderer, *bool, error) {
 			r.set("", 8)
 			pdf.SetTextColor(110, 110, 110)
 			if r.contact != "" {
-				r.cell(left, contactY, contentW, 4, r.contact, "C")
+				r.cell(left, contactY-offset, contentW, 4, r.contact, "C")
 			}
 			r.lines(left, r.footerTop(), contentW, footerH, r.footer, "C")
-			r.cell(left, pageNoY, contentW, 4, withHelvetly(fmt.Sprintf(l.Page, pdf.PageNo()), l, r.d.SentWith), "C")
+			r.cell(left, pageNoY-offset, contentW, 4, withHelvetly(fmt.Sprintf(l.Page, pdf.PageNo()), l, r.d.SentWith), "C")
 			pdf.SetTextColor(0, 0, 0)
 		}
 	})
@@ -254,24 +267,19 @@ func swissDate(d string) string {
 func (r *renderer) watermark() {
 	p := r.pdf
 	p.TransformBegin()
-	p.TransformRotate(45, 105, 148)
+	p.TransformRotate(45, r.pageW/2, 148-r.offset/2)
 	p.SetAlpha(0.12, "Normal")
 	r.set("B", 96)
 	p.SetTextColor(200, 0, 0)
-	r.cell(0, 136, 210, 24, r.l.Draft, "C")
+	r.cell(0, 136-r.offset/2, r.pageW, 24, r.l.Draft, "C")
 	p.SetTextColor(0, 0, 0)
 	p.SetAlpha(1, "Normal")
 	p.TransformEnd()
 }
 
-func (r *renderer) vatNumber(v *string) string {
-	if v == nil {
-		return ""
-	}
-	if strings.HasPrefix(*v, "CHE-") && !strings.Contains(*v, " ") {
-		return *v + " " + r.l.VATSuffix
-	}
-	return *v
+// taxID: a party's tax number as printed (Format.taxID).
+func (r *renderer) taxID(p store.Party) string {
+	return r.f.taxID(p.VATNumber, p.Country, r.l.VATSuffix)
 }
 
 func addressLines(p store.Party, sellerCountry string) []string {
@@ -295,18 +303,18 @@ func (r *renderer) invoicePages() {
 	}
 
 	// document details, beside the title in the header
-	meta := [][2]string{{l.IssueDate, swissDate(inv.IssueDate)}}
+	meta := [][2]string{{l.IssueDate, r.f.Date(inv.IssueDate)}}
 	switch {
 	case inv.ServiceDate != nil && inv.ServiceDateEnd != nil:
-		meta = append(meta, [2]string{l.ServicePeriod, swissDate(*inv.ServiceDate) + " – " + swissDate(*inv.ServiceDateEnd)})
+		meta = append(meta, [2]string{l.ServicePeriod, r.f.Date(*inv.ServiceDate) + " – " + r.f.Date(*inv.ServiceDateEnd)})
 	case inv.ServiceDate != nil:
-		meta = append(meta, [2]string{l.ServiceDate, swissDate(*inv.ServiceDate)})
+		meta = append(meta, [2]string{l.ServiceDate, r.f.Date(*inv.ServiceDate)})
 	}
 	if receivable[inv.Kind] || inv.Kind == "self_billed" {
-		meta = append(meta, [2]string{l.DueDate, swissDate(inv.DueDate)})
+		meta = append(meta, [2]string{l.DueDate, r.f.Date(inv.DueDate)})
 	}
 	if inv.Kind == "quote" { // a quote carries its valid-until date in DueDate
-		meta = append(meta, [2]string{l.ValidUntil, swissDate(inv.DueDate)})
+		meta = append(meta, [2]string{l.ValidUntil, r.f.Date(inv.DueDate)})
 	}
 	if inv.Reference != nil {
 		meta = append(meta, [2]string{l.Reference, *inv.Reference})
@@ -407,11 +415,11 @@ func (r *renderer) partiesUnder(y float64, leftHeading, rightHeading string, iss
 		return cy
 	}
 	var info []string
-	if v := r.vatNumber(issuer.VATNumber); v != "" {
+	if v := r.taxID(issuer); v != "" {
 		info = append(info, v)
 	}
 	var buyerInfo []string
-	if v := r.vatNumber(recipient.VATNumber); v != "" {
+	if v := r.taxID(recipient); v != "" {
 		buyerInfo = append(buyerInfo, v)
 	}
 	return max(column(left, leftHeading, issuer, info), column(rightX, rightHeading, recipient, buyerInfo))
@@ -461,7 +469,7 @@ func (r *renderer) letterhead(issuer, recipient store.Party, phone *string) {
 	if phone != nil {
 		info[len(info)-1] = phonefmt.Display(*phone)
 	}
-	if v := r.vatNumber(issuer.VATNumber); v != "" {
+	if v := r.taxID(issuer); v != "" {
 		info = append(info, v)
 	}
 	// seller block, right-aligned beside the logo (top left) when there is one, and clear of it
@@ -490,7 +498,7 @@ func (r *renderer) letterhead(issuer, recipient store.Party, phone *string) {
 		r.cell(left, y, 85, 4.6, s, "L")
 		y += 4.6
 	}
-	if v := r.vatNumber(recipient.VATNumber); v != "" {
+	if v := r.taxID(recipient); v != "" {
 		r.set("", 8.5)
 		r.cell(left, y+1, 85, 4, v, "L")
 	}
@@ -585,8 +593,8 @@ func (r *renderer) table(y float64) float64 {
 		if ln.DiscountPercent > 0 {
 			discount = ln.DiscountPercent.String() + " %"
 		}
-		values := map[string]string{"pos": fmt.Sprint(ln.Position), "qty": qty, "price": ln.UnitPrice.Swiss("'"),
-			"discount": discount, "vat": vat, "amount": ln.Amount.Swiss("'")}
+		values := map[string]string{"pos": fmt.Sprint(ln.Position), "qty": qty, "price": r.f.Number(ln.UnitPrice),
+			"discount": discount, "vat": vat, "amount": r.f.Number(ln.Amount)}
 		x := left
 		for _, c := range cols {
 			if c.key == "desc" {
@@ -647,7 +655,7 @@ func (r *renderer) totals(y float64) float64 {
 	if inv.VATMode != invoicecalc.None {
 		rows = append(rows, row{l.NetTotal, inv.NetTotal, false})
 		for _, g := range inv.VATBreakdown {
-			label := fmt.Sprintf(l.VATOn, g.Rate, g.TaxableAmount.Swiss("'"))
+			label := fmt.Sprintf(l.VATOn, g.Rate, r.f.Number(g.TaxableAmount))
 			if g.Category != "S" {
 				label += " (" + g.Category + ")"
 			}
@@ -680,7 +688,7 @@ func (r *renderer) totals(y float64) float64 {
 		r.set("B", 10)
 		r.cell(90, y, 66, 6, rw.label, "R")
 		r.set("", 10)
-		r.cell(158, y, 32, 6, inv.Currency+" "+rw.value.Swiss("'"), "R")
+		r.cell(158, y, 32, 6, r.f.Amount(inv.Currency, rw.value), "R")
 		y += 5.4
 	}
 	return y
@@ -709,8 +717,8 @@ func (r *renderer) schedule(y float64) float64 {
 	r.set("", 9)
 	for _, it := range items {
 		r.cell(110, y, 16, 5, fmt.Sprint(it.Seq), "L")
-		r.cell(126, y, 30, 5, swissDate(it.DueDate), "L")
-		r.cell(156, y, 34, 5, cur+" "+it.Amount.Swiss("'"), "R")
+		r.cell(126, y, 30, 5, r.f.Date(it.DueDate), "L")
+		r.cell(156, y, 34, 5, r.f.Amount(cur, it.Amount), "R")
 		y += 5
 	}
 	return y
@@ -797,14 +805,14 @@ func (r *renderer) setFooter(text *string) {
 		r.footer = r.footer[:footerMax]
 		r.footer[footerMax-1] += " …"
 	}
-	r.bottom = min(pageBottom, r.footerTop()-3)
+	r.bottom = min(pageBottom-r.offset, r.footerTop()-3)
 }
 
 // footerTop: where the footer text starts, footerGap above the contact line, or the page number without one.
 func (r *renderer) footerTop() float64 {
-	y := pageNoY
+	y := pageNoY - r.offset
 	if r.contact != "" {
-		y = contactY
+		y = contactY - r.offset
 	}
 	return y - footerGap - float64(len(r.footer))*footerH
 }
@@ -885,7 +893,7 @@ func (r *renderer) revolut(y float64, url string) float64 {
 	r.pdf.SetXY(x, y+7.5)
 	r.pdf.CellFormat(r.pdf.GetStringWidth(url), 4.4, url, "", 0, "L", false, 0, url)
 	r.pdf.SetTextColor(0, 0, 0)
-	details := fmt.Sprintf(r.l.RevolutAmount, inv.Currency, inv.Payable().Swiss("'"))
+	details := fmt.Sprintf(r.l.RevolutAmount, inv.Currency, r.f.Number(inv.Payable()))
 	if n := number(inv); n != "" {
 		details += " · " + fmt.Sprintf(r.l.RevolutNote, n)
 	}

@@ -11,8 +11,8 @@ import (
 // withLetter makes m (its Text the message: the template, or what the sender wrote) an invoice's email: the message,
 // then the invoice's summary as on its PDF and the attached files.
 func withLetter(m mail.Message, inv store.Invoice) mail.Message {
-	w := invoicepdf.EmailWordsFor(inv.Language)
-	amount, due := w.Payable, invoicepdf.SwissDate(inv.DueDate)
+	w, f := invoicepdf.EmailWordsFor(inv.Language), invoicepdf.InvoiceFormat(inv)
+	amount, due := w.Payable, f.Date(inv.DueDate)
 	if inv.Kind == "credit_note" || inv.Payable() <= 0 {
 		amount, due = w.Credited, ""
 	}
@@ -20,7 +20,7 @@ func withLetter(m mail.Message, inv store.Invoice) mail.Message {
 	for i, a := range m.Attachments {
 		names[i] = a.Name
 	}
-	number, total := deref(inv.Number), inv.Currency+" "+abs(inv.Payable()).Swiss("'")
+	number, total := deref(inv.Number), f.Amount(inv.Currency, abs(inv.Payable()))
 	message, payment := m.Text, ""
 	if inv.Payment.RevolutURL != nil && (!adjustedBalance(inv) || inv.AmountDue > 0) {
 		if body, ok := strings.CutSuffix(message, "\n\n"+revolutPaymentLine(inv)); ok {
@@ -30,7 +30,7 @@ func withLetter(m mail.Message, inv store.Invoice) mail.Message {
 	rows := []mail.Row{{Label: Title(inv), Value: number}}
 	if adjustedBalance(inv) {
 		rows = append(rows, mail.Row{Label: w.Total, Value: total})
-		total = inv.Currency + " " + inv.AmountDue.Swiss("'")
+		total = f.Amount(inv.Currency, inv.AmountDue)
 		if inv.AmountDue == 0 {
 			due = ""
 		}

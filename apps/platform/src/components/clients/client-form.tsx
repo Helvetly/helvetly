@@ -25,6 +25,7 @@ import { ApiError } from '@/lib/api'
 import { EINVOICE_FORMATS, LANGUAGES, useSaveClient, type Client } from '@/lib/clients'
 import { useHabits, withHabits } from '@/lib/habits'
 import { translate } from '@/lib/i18n'
+import { useInvoiceSettings } from '@/lib/invoices'
 import type { RegisterCompany } from '@/lib/uid-register'
 
 import {
@@ -136,6 +137,8 @@ export function ClientForm({
   const form = useRef<HTMLFormElement>(null)
   const submitting = useRef(false)
   const save = useSaveClient()
+  // A US business's US clients give their EIN as the tax number.
+  const ein = useInvoiceSettings().data?.seller?.country === 'US' && values.country === 'US'
   const dirty = JSON.stringify(values) !== JSON.stringify(initial)
   const missing = missingAddress(values)
   const hint = draftHint(missing)
@@ -541,16 +544,20 @@ export function ClientForm({
           </div>
           <FormField
             field="vat_number"
-            label={translate('vatUIDNumber')}
+            label={ein ? translate('ein') : translate('vatUIDNumber')}
             error={errors.vat_number}
-            tip={translate('swissUIDLikeCHE123456789MWSTOr')}
-            status={uidToCheck(values.vat_number) && <RegisterCheckHint vat={values.vat_number} />}
+            tip={ein ? translate('clientEinTip') : translate('swissUIDLikeCHE123456789MWSTOr')}
+            status={
+              !ein && uidToCheck(values.vat_number) && <RegisterCheckHint vat={values.vat_number} />
+            }
           >
             <input
               {...describe('vat_number')}
               value={values.vat_number}
-              onChange={(event) => set('vat_number', formatUid(event.target.value))}
-              placeholder={translate('che123456789MWST')}
+              onChange={(event) =>
+                set('vat_number', ein ? event.target.value : formatUid(event.target.value))
+              }
+              placeholder={ein ? translate('einPlaceholder') : translate('che123456789MWST')}
               className={cn(inputClass, 'font-code')}
             />
           </FormField>

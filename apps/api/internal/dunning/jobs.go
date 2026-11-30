@@ -124,17 +124,18 @@ func (st state) message(n store.DunningNotice, letter, invoicePDF []byte) mail.M
 	if inv.Number != nil {
 		number = *inv.Number
 	}
-	sentence := fmt.Sprintf(w.Sentence, number, invoicepdf.SwissDate(inv.IssueDate), invoicepdf.SwissDate(inv.DueDate))
+	f := invoicepdf.InvoiceFormat(inv)
+	sentence := fmt.Sprintf(w.Sentence, number, f.Date(inv.IssueDate), f.Date(inv.DueDate))
 	amount := func(label string, m store.Money) mail.Row {
-		return mail.Row{Label: label, Value: inv.Currency + " " + m.Swiss("'")}
+		return mail.Row{Label: label, Value: f.Amount(inv.Currency, m)}
 	}
 	rows := []mail.Row{amount(fmt.Sprintf(w.Open, number), n.Open)}
 	if n.Fee != 0 {
 		rows = append(rows, amount(w.Fee, n.Fee))
 	}
 	if n.Interest != 0 && n.InterestFrom != nil {
-		rows = append(rows, amount(fmt.Sprintf(w.Interest, n.InterestRate, invoicepdf.SwissDate(*n.InterestFrom),
-			invoicepdf.SwissDate(n.SentOn), dunningcalc.Days(*n.InterestFrom, n.SentOn)), n.Interest))
+		rows = append(rows, amount(fmt.Sprintf(w.Interest, n.InterestRate, f.Date(*n.InterestFrom),
+			f.Date(n.SentOn), dunningcalc.Days(*n.InterestFrom, n.SentOn)), n.Interest))
 	}
 	signOff := w.SignOff
 	if inv.Seller != nil {
@@ -152,7 +153,7 @@ func (st state) message(n store.DunningNotice, letter, invoicePDF []byte) mail.M
 	for _, a := range m.Attachments {
 		names = append(names, a.Name)
 	}
-	l := mail.NewLetter(inv.Language).Lead(w.Greeting).Message(sentence, number, invoicepdf.SwissDate(inv.IssueDate), invoicepdf.SwissDate(inv.DueDate)).Summary(append(rows, amount(w.Total, n.Total))...).
+	l := mail.NewLetter(inv.Language).Lead(w.Greeting).Message(sentence, number, f.Date(inv.IssueDate), f.Date(inv.DueDate)).Summary(append(rows, amount(w.Total, n.Total))...).
 		Lead(w.PayWithin + " " + w.Settled).Attached(names...).SignOff(signOff)
 	m.Text, m.HTML = l.Text(), l.HTML()
 	return m

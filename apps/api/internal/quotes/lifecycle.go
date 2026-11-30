@@ -15,6 +15,7 @@ import (
 	"helvetly.com/api/internal/auth"
 	"helvetly.com/api/internal/clients"
 	"helvetly.com/api/internal/emailtemplate"
+	"helvetly.com/api/internal/invoicepdf"
 	"helvetly.com/api/internal/mail"
 	"helvetly.com/api/internal/notifications"
 	"helvetly.com/api/internal/store"
@@ -27,14 +28,6 @@ const (
 )
 
 var titles = map[string]string{"de": "Offerte", "fr": "Offre", "it": "Offerta", "en": "Quote"}
-
-func swissDate(d string) string {
-	t, err := time.Parse(time.DateOnly, d)
-	if err != nil {
-		return d
-	}
-	return t.Format("02.01.2006")
-}
 
 // send numbers a draft on its first send, files its PDF and emails it; a sent quote is emailed again as it was.
 // email false only marks it sent (handed over another way); the client sees it in the portal's Documents either way.
@@ -139,7 +132,11 @@ func (s *Service) send(w http.ResponseWriter, r *http.Request, sess store.Sessio
 			return nil
 		}
 		m.Attachments = []mail.Attachment{{Name: FileName(t), ContentType: "application/pdf", Data: pdf}}
-		m = withLetter(m, t)
+		seller, _, _, err := s.invoices.Seller(ctx, q, sess.Workspace.ID)
+		if err != nil {
+			return err
+		}
+		m = withLetter(m, t, invoicepdf.FormatOf(seller.Country))
 		// last, so a failed email leaves the quote as it was
 		if err := s.mail.Send(ctx, m); err != nil {
 			return fmt.Errorf("send quote %s: %w", t.ID, err)

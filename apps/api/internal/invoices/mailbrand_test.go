@@ -126,3 +126,19 @@ func TestEmailLogo(t *testing.T) {
 		resp.Body.Close()
 	}
 }
+
+// A US business gives its EIN (stored as NN-NNNNNNN) and its email signs with it; a Swiss one keeps its UID check.
+func TestSellerEIN(t *testing.T) {
+	e := newEnv(t)
+	b, _ := e.ready()
+	e.do(b, "PUT", "/api/v1/invoice-settings", map[string]any{"vat_registered": false,
+		"seller": map[string]any{"country": "US", "vat_number": "123456789"}}, http.StatusOK, nil)
+	got, err := e.svc.MailBrand(context.Background(), b.workspace)
+	if err != nil || got.VAT != "EIN 12-3456789" {
+		t.Fatalf("brand VAT %q, %v", got.VAT, err)
+	}
+	e.do(b, "PUT", "/api/v1/invoice-settings", map[string]any{"seller": map[string]any{"vat_number": "CHE-109.322.551"}},
+		http.StatusUnprocessableEntity, nil)
+	e.do(b, "PUT", "/api/v1/invoice-settings", map[string]any{"seller": map[string]any{"country": "CH", "vat_number": "12-3456789"}},
+		http.StatusUnprocessableEntity, nil)
+}

@@ -219,7 +219,7 @@ func TestSalesTaxNotConfigured(t *testing.T) {
 	t.Run("VAT still on", func(t *testing.T) {
 		e := newEnv(t)
 		b, client, _, _ := e.usEnv(true)
-		e.do(b, "PUT", "/api/v1/invoice-settings", map[string]any{"vat_registered": true, "seller": map[string]any{"vat_number": "DE123456789"}}, http.StatusOK, nil)
+		e.do(b, "PUT", "/api/v1/invoice-settings", map[string]any{"vat_registered": true, "seller": map[string]any{"vat_number": "12-3456789"}}, http.StatusOK, nil)
 		inv := e.draft(b, client, map[string]any{"vat_mode": "exclusive"})
 		got := e.fails(b, "POST", path(inv.ID, "issue"), nil, http.StatusUnprocessableEntity, "cannot_issue")
 		if got.Error.Details.Reasons[0].Code != "sales_tax_vat" {

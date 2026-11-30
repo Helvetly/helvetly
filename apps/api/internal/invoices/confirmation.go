@@ -120,9 +120,10 @@ func (s *Service) sendConfirmation(ctx context.Context, c store.PaymentConfirmat
 	if inv.Buyer != nil {
 		client = inv.Buyer.Name
 	}
-	money := func(m store.Money) string { return inv.Currency + " " + m.Swiss("'") }
+	f := invoicepdf.InvoiceFormat(inv)
+	money := func(m store.Money) string { return f.Amount(inv.Currency, m) }
 	r := emailtemplate.Render(t, map[string]string{"document": Title(inv), "number": deref(inv.Number), "client": client,
-		"amount": money(c.Amount), "paid_on": swissDate(c.PaidOn), "balance": money(c.Open), "company": company})
+		"amount": money(c.Amount), "paid_on": f.Date(c.PaidOn), "balance": money(c.Open), "company": company})
 	m := confirmationLetter(mail.Message{Workspace: c.WorkspaceID, Language: inv.Language, To: to, Subject: r.Subject, Text: r.Body}, inv, c)
 	if inv.Seller != nil && inv.Seller.Email != nil {
 		m.ReplyTo = *inv.Seller.Email
@@ -152,15 +153,16 @@ var confirmationLabels = map[string]confirmationWords{
 func confirmationLetter(m mail.Message, inv store.Invoice, c store.PaymentConfirmation) mail.Message {
 	lang := emailLanguage(inv)
 	w, due := confirmationLabels[lang], invoicepdf.EmailWordsFor(lang).DueDate
-	money := func(v store.Money) string { return inv.Currency + " " + v.Swiss("'") }
+	f := invoicepdf.InvoiceFormat(inv)
+	money := func(v store.Money) string { return f.Amount(inv.Currency, v) }
 	number, amount := deref(inv.Number), money(c.Amount)
-	rows := []mail.Row{{Label: Title(inv), Value: number}, {Label: w.received, Value: amount}, {Label: w.paidOn, Value: swissDate(c.PaidOn)}}
+	rows := []mail.Row{{Label: Title(inv), Value: number}, {Label: w.received, Value: amount}, {Label: w.paidOn, Value: f.Date(c.PaidOn)}}
 	if c.Open <= 0 {
 		rows = append(rows, mail.Row{Label: w.status, Value: w.paid})
 	} else {
 		rows = append(rows, mail.Row{Label: w.open, Value: money(c.Open)})
 		if c.NextAmount != nil && c.NextDue != nil {
-			rows = append(rows, mail.Row{Label: w.next, Value: money(*c.NextAmount)}, mail.Row{Label: due, Value: swissDate(*c.NextDue)})
+			rows = append(rows, mail.Row{Label: w.next, Value: money(*c.NextAmount)}, mail.Row{Label: due, Value: f.Date(*c.NextDue)})
 		}
 	}
 	l := mail.NewLetter(lang).DocumentMessage(m.Text, number, amount).Summary(rows...)

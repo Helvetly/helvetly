@@ -11,6 +11,7 @@ import (
 
 	"helvetly.com/api/internal/auth"
 	"helvetly.com/api/internal/emailtemplate"
+	"helvetly.com/api/internal/invoicepdf"
 	"helvetly.com/api/internal/store"
 )
 
@@ -57,8 +58,9 @@ func (s *Service) draft(ctx context.Context, q store.Q, ws string, inv store.Inv
 	if inv.Buyer != nil {
 		client = inv.Buyer.Name
 	}
+	f := invoicepdf.InvoiceFormat(inv)
 	r := emailtemplate.Render(t, map[string]string{"document": Title(inv), "number": deref(inv.Number), "client": client,
-		"amount": inv.Currency + " " + inv.Payable().Swiss("'"), "balance": inv.Currency + " " + inv.AmountDue.Swiss("'"), "due_date": swissDate(inv.DueDate), "company": company})
+		"amount": f.Amount(inv.Currency, inv.Payable()), "balance": f.Amount(inv.Currency, inv.AmountDue), "due_date": f.Date(inv.DueDate), "company": company})
 	return r.Subject, withRevolut(r.Body, inv), nil
 }
 

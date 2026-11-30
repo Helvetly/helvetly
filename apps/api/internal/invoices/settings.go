@@ -203,7 +203,7 @@ func (s *Service) putSettings(w http.ResponseWriter, r *http.Request, sess store
 			max  int
 			norm func(string) (string, string)
 		}{
-			{"apt", &sl.Apt, 50, nil}, {"vat_number", &sl.VATNumber, 30, clients.NormaliseVATNumber},
+			{"apt", &sl.Apt, 50, nil}, {"vat_number", &sl.VATNumber, 30, taxNumberOf(sl.Country)},
 			{"email", &sl.Email, 254, clients.NormaliseEmail}, {"phone", &sl.Phone, 30, nil}, {"website", &sl.Website, 200, normaliseWebsite},
 			{"registration_number", &sl.RegistrationNumber, 100, nil},
 		} {
@@ -449,4 +449,12 @@ func requireAutomations(ctx context.Context, q store.Q, workspaceID string, befo
 		}
 	}
 	return nil
+}
+
+// taxNumberOf: how a seller of the country gives its tax number; a US business its EIN.
+func taxNumberOf(country string) func(string) (string, string) {
+	if country == "US" {
+		return clients.NormaliseEIN
+	}
+	return clients.NormaliseVATNumber
 }
