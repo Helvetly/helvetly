@@ -261,7 +261,7 @@ func (s *Service) zoomSession(ctx context.Context, c store.ZoomConnection) (sess
 }
 
 // createZoomMeeting makes the event's meeting through the host's Zoom: a scheduled one for a one-off, a recurring one
-// without a fixed time for a series. Its record is stored at once, outside the caller's transaction.
+// without a fixed time for a series.
 func (s *Service) createZoomMeeting(ctx context.Context, e store.SchedEvent, first store.SchedOccurrence) (string, string, error) {
 	if s.zoom == nil {
 		return "", "", errZoomUnavailable
@@ -291,8 +291,15 @@ func (s *Service) createZoomMeeting(ctx context.Context, e store.SchedEvent, fir
 		s.log.WarnContext(ctx, "zoom meeting failed", "connection", c.ID, "error", err)
 		return "", "", ErrMeetingUnavailable
 	}
-	if err := s.db.CreateZoomMeeting(context.WithoutCancel(ctx), store.ZoomMeeting{WorkspaceID: workspaceID, MeetingID: id,
+	// Stored and queued at once, outside the caller's transaction: if that rolls back, the check finds no session
+	// holding the meeting and deletes it; if it commits, the check gives it the client's name when the same write made
+	// the client.
+	dctx := context.WithoutCancel(ctx)
+	if err := s.db.CreateZoomMeeting(dctx, store.ZoomMeeting{WorkspaceID: workspaceID, MeetingID: id,
 		ConnectionID: c.ID, EventID: first.EventID, Recurring: recurring, CreatedAt: s.now()}); err != nil {
+		return "", "", err
+	}
+	if err := s.db.EnqueueZoomMeeting(dctx, workspaceID, id, s.now().Add(zoomOrphanCheck), s.now()); err != nil {
 		return "", "", err
 	}
 	return join, id, nil
@@ -307,50 +314,67 @@ func (s *Service) zoomTopic(ctx context.Context, workspaceID, title, clientID st
 	return title
 }
 
-// MeetingsChanged brings the Zoom meetings of changed events (or of these occurrences' events) up to date after the
-// write committed, in the background: a meeting no open session holds any more is deleted at Zoom, a one-off's
-// meeting takes its session's time and title. shortcut: in memory, so an instance stopping meanwhile leaves the
-// meeting as it was; a meeting made in a write that then failed is never deleted. Queue it if that matters.
-func (s *Service) MeetingsChanged(ctx context.Context, workspaceID string, eventIDs, occurrenceIDs []string) {
-	if s.zoom == nil {
+const (
+	zoomEvery = 5 * time.Second
+	zoomLease = 2 * time.Minute
+	zoomBatch = 50
+	// zoomOrphanCheck: a meeting just made is checked once this much later, when the write that made it has long
+	// committed or rolled back; with no session holding it then, it is deleted.
+	zoomOrphanCheck = 10 * time.Minute
+)
+
+// ZoomEnabled reports whether Zoom is offered (its job has nothing to do otherwise).
+func (s *Service) ZoomEnabled() bool { return s.zoom != nil }
+
+// RunZoom works the Zoom meeting queue every 5 s.
+func (s *Service) RunZoom(ctx context.Context) { every(ctx, zoomEvery, s.ZoomTick) }
+
+// ZoomTick claims due meetings (leased, so other instances skip them) and brings each up to date. A failure is retried
+// with backoff for a day; a meeting already gone at Zoom, or a connection gone or refused, is done.
+func (s *Service) ZoomTick(ctx context.Context) {
+	now := s.now()
+	due, err := s.db.ClaimZoomQueue(ctx, now, now.Add(zoomLease), zoomBatch)
+	if err != nil {
+		s.log.ErrorContext(ctx, "zoom queue claim failed", "error", err)
 		return
 	}
-	ctx = context.WithoutCancel(ctx)
-	s.async(func() {
-		if err := s.syncZoomMeetings(ctx, workspaceID, eventIDs, occurrenceIDs); err != nil {
-			s.log.WarnContext(ctx, "zoom meetings not updated", "workspace", workspaceID, "error", err)
+	for _, r := range due {
+		err := s.syncQueued(ctx, r)
+		switch {
+		case err == nil || errors.Is(err, errAuth) || errors.Is(err, store.ErrNotFound):
+			if errors.Is(err, errAuth) {
+				s.log.WarnContext(ctx, "zoom meeting left as it is: no access", "meeting", r.MeetingID)
+			}
+			err = s.db.FinishZoomQueue(ctx, r)
+		case s.now().Sub(r.QueuedAt) > giveUpAfter:
+			s.log.ErrorContext(ctx, "zoom meeting given up", "meeting", r.MeetingID, "error", err)
+			err = s.db.FinishZoomQueue(ctx, r)
+		default:
+			s.log.WarnContext(ctx, "zoom meeting update failed", "meeting", r.MeetingID, "error", err)
+			err = s.db.RetryZoomQueue(ctx, r, s.now().Add(backoff(r.Attempts)), err.Error())
 		}
-	})
+		if err != nil {
+			s.log.ErrorContext(ctx, "zoom queue not updated", "meeting", r.MeetingID, "error", err)
+		}
+	}
 }
 
-func (s *Service) syncZoomMeetings(ctx context.Context, workspaceID string, eventIDs, occurrenceIDs []string) error {
-	ctx, cancel := context.WithTimeout(ctx, 2*time.Minute)
+func (s *Service) syncQueued(ctx context.Context, r store.QueuedZoomMeeting) error {
+	ctx, cancel := context.WithTimeout(ctx, time.Minute)
 	defer cancel()
-	if len(occurrenceIDs) > 0 {
-		more, err := s.db.EventsOfOccurrences(ctx, workspaceID, occurrenceIDs)
-		if err != nil {
-			return err
-		}
-		eventIDs = append(eventIDs, more...)
-	}
-	meetings, err := s.db.ZoomMeetingsOf(ctx, workspaceID, eventIDs)
+	m, err := s.db.ZoomMeeting(ctx, r.WorkspaceID, r.MeetingID)
 	if err != nil {
 		return err
 	}
-	var errs []error
-	for _, m := range meetings {
-		errs = append(errs, s.syncZoomMeeting(ctx, m))
-	}
-	return errors.Join(errs...)
+	return s.syncZoomMeeting(ctx, m)
 }
 
+// syncZoomMeeting deletes a meeting no open session holds and otherwise gives it its sessions' title and client (and a
+// one-off's time). A meeting gone at Zoom is forgotten.
 func (s *Service) syncZoomMeeting(ctx context.Context, m store.ZoomMeeting) error {
 	use, err := s.db.ZoomMeetingUse(ctx, m.WorkspaceID, m.MeetingID, s.now())
 	if err != nil {
 		return err
-	}
-	if use.Live && m.Recurring {
-		return nil // one link for every session: nothing to follow
 	}
 	c, err := s.db.ZoomConnectionByID(ctx, m.ConnectionID)
 	if err != nil {
@@ -360,12 +384,17 @@ func (s *Service) syncZoomMeeting(ctx context.Context, m store.ZoomMeeting) erro
 	if err != nil {
 		return err
 	}
-	if !use.Live {
-		if err := s.zoom.remove(ctx, sess, m.MeetingID); err != nil {
-			return err
+	if use.Live {
+		want := zoomMeeting{Topic: s.zoomTopic(ctx, m.WorkspaceID, use.Title, use.ClientID)}
+		if !m.Recurring { // a series' meeting has no fixed time: one link for every session
+			want.Start, want.Minutes, want.TimeZone = use.StartsAt, int(use.EndsAt.Sub(use.StartsAt).Minutes()), use.TimeZone
 		}
-		return s.db.DeleteZoomMeeting(ctx, m.WorkspaceID, m.MeetingID)
+		err := s.zoom.update(ctx, sess, m.MeetingID, want)
+		if !errors.Is(err, errGone) {
+			return err // updated, or failed
+		}
+	} else if err := s.zoom.remove(ctx, sess, m.MeetingID); err != nil {
+		return err
 	}
-	return s.zoom.update(ctx, sess, m.MeetingID, zoomMeeting{Topic: s.zoomTopic(ctx, m.WorkspaceID, use.Title, use.ClientID), Start: use.StartsAt,
-		Minutes: int(use.EndsAt.Sub(use.StartsAt).Minutes()), TimeZone: use.TimeZone})
+	return s.db.DeleteZoomMeeting(ctx, m.WorkspaceID, m.MeetingID)
 }

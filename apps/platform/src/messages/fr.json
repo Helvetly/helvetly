@@ -5812,6 +5812,8 @@
   "schedulingSettingsZoomHelp": "Vos séances en ligne sur Zoom reçoivent leur réunion dans ce compte Zoom. La déconnexion conserve les réunions déjà créées.",
   "schedulingSettingsZoomConnected": "Zoom connecté.",
   "schedulingSettingsZoomDisconnected": "Zoom déconnecté. Les réunions déjà créées restent valables.",
+  "schedulingSettingsZoomDisconnectTitle": "Déconnecter Zoom ?",
+  "schedulingSettingsZoomDisconnectBody": "Les réunions déjà créées restent valables ; les nouvelles séances Zoom exigent de le reconnecter.",
   "schedulingSettingsZoomFailed": "Impossible de connecter Zoom.",
   "schedulingSettingsZoomScopesMissing": "L’accès à Zoom n’a pas été accordé. Reconnectez-vous et autorisez-le.",
   "schedulingSettingsZoomOtherAccount": "Un autre compte Zoom est connecté. Déconnectez-le d’abord.",

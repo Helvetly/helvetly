@@ -16,4 +16,7 @@ func runCalendars(ctx context.Context, bg *jobs, svc *calsync.Service, mover cal
 		bg.Go(ctx, "calendar watches", svc.RunWatches) // every 10 min: change notification channels made and renewed
 		bg.Go(ctx, "calendar purge", svc.RunPurge)     // daily: past busy times; Microsoft delta windows weekly
 	}
+	if svc.ZoomEnabled() {
+		bg.Go(ctx, "zoom meetings", svc.RunZoom) // every 5 s: queued Zoom meetings moved, renamed or deleted
+	}
 }

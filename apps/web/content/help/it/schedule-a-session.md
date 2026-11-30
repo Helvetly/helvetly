@@ -11,3 +11,5 @@ updated: 2026-11-28
 3. Dopo l’inizio, apri la sessione e scegli **Svolta**. Per registrarla in un incarico devi poter modificare anche gli incarichi. La presenza compare fra le sue voci.
 
 Con un piano a pagamento, apri le impostazioni del calendario per collegare il tuo calendario Google o Microsoft, se il servizio è configurato. Anche il tuo feed iCal privato richiede un piano a pagamento.
+
+Per le sessioni online su Zoom, vedi [Usare Zoom per le sessioni online](/help/zoom).

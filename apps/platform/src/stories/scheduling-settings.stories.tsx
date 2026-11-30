@@ -244,7 +244,19 @@ export const ZoomConnected: Story = {
     const canvas = within(canvasElement)
     const row = (await canvas.findByText('anna@zoom.example')).closest('li')
     if (!row) throw new Error('No Zoom row')
+    // Asked first; keeping it changes nothing
     await userEvent.click(within(row).getByRole('button', { name: 'Disconnect' }))
+    let dialog = await body(canvasElement).findByRole('dialog', { name: 'Disconnect Zoom?' })
+    await expect(
+      within(dialog).getByText(
+        'Meetings already made keep working; new Zoom sessions need it connected again.',
+      ),
+    ).toBeVisible()
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }))
+    await expect(schedulingCalls()).not.toContain('DELETE /scheduling/zoom')
+    await userEvent.click(within(row).getByRole('button', { name: 'Disconnect' }))
+    dialog = await body(canvasElement).findByRole('dialog', { name: 'Disconnect Zoom?' })
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Disconnect' }))
     await expect(
       await body(canvasElement).findByText(
         'Zoom disconnected. Meetings already made keep working.',

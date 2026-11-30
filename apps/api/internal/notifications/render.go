@@ -132,6 +132,11 @@ func words(event string, d data) message {
 		"scheduling.cancelled_by_client", "scheduling.proposal_answered", "scheduling.event_detached":
 		return schedulingWords(event, d)
 	case "scheduling.calendar_disconnected":
+		if d.s("provider") == "zoom" {
+			return message{title: "Zoom was disconnected because the app was removed in Zoom",
+				body: strings.TrimSpace(d.s("account_email") + " · Connect it again so your online sessions get their Zoom meetings."),
+				href: "/settings/scheduling#calendars"}
+		}
 		return message{title: "Your " + providerName(d.s("provider")) + " calendar was disconnected",
 			body: strings.TrimSpace(d.s("account_email") + " · Connect it again so your sessions stay in your calendar."), href: "/settings/scheduling#calendars"}
 	case "portal.first_sign_in":

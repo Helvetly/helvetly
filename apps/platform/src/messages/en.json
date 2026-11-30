@@ -5813,6 +5813,8 @@
   "schedulingSettingsZoomHelp": "Your online sessions on Zoom get their meeting in this Zoom account. Disconnecting keeps the meetings already made.",
   "schedulingSettingsZoomConnected": "Zoom connected.",
   "schedulingSettingsZoomDisconnected": "Zoom disconnected. Meetings already made keep working.",
+  "schedulingSettingsZoomDisconnectTitle": "Disconnect Zoom?",
+  "schedulingSettingsZoomDisconnectBody": "Meetings already made keep working; new Zoom sessions need it connected again.",
   "schedulingSettingsZoomFailed": "Couldn’t connect Zoom.",
   "schedulingSettingsZoomScopesMissing": "Zoom access wasn’t granted. Connect again and allow it.",
   "schedulingSettingsZoomOtherAccount": "Another Zoom account is connected. Disconnect it first.",

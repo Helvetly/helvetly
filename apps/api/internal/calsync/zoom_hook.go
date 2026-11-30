@@ -101,7 +101,13 @@ func (s *Service) forgetZoomUser(ctx context.Context, zoomUserID string) error {
 			if err := q.DeleteZoomConnection(ctx, c.WorkspaceID, c.ID); err != nil {
 				return err
 			}
-			return s.audit(ctx, q, c.WorkspaceID, nil, c.ID, "scheduling.zoom_deauthorized", map[string]any{"provider": "zoom"})
+			if err := s.audit(ctx, q, c.WorkspaceID, nil, c.ID, "scheduling.zoom_deauthorized", map[string]any{"provider": "zoom"}); err != nil {
+				return err
+			}
+			// the member's own sessions now need Zoom connected again: told in the bell and by email
+			return q.Notify(ctx, c.WorkspaceID, "scheduling.calendar_disconnected", map[string]any{"provider": "zoom",
+				"account_email": c.AccountEmail, "reason": "app_removed"}, store.EventDefaults{Bell: true, Email: true, EmailOffered: true},
+				store.NotifyTo{UserIDs: []string{c.UserID}}, s.now())
 		})
 		if err != nil {
 			return err

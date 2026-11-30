@@ -5,6 +5,7 @@ import { Button } from '@helvetly/ui/components/button'
 import { Callout } from '@helvetly/ui/components/callout'
 import { Checkbox } from '@helvetly/ui/components/checkbox'
 import { Combobox } from '@helvetly/ui/components/combobox'
+import { ConfirmDialog } from '@helvetly/ui/components/confirm-dialog'
 import {
   Dialog,
   DialogContent,
@@ -222,51 +223,67 @@ function ZoomRow({
 }) {
   const connect = useConnectZoom()
   const disconnect = useDisconnectZoom()
+  const [confirming, setConfirming] = useState(false)
   const active = connection?.status === 'active'
   return (
-    <SettingsRow
-      icon={<Video />}
-      title={
-        <>
-          {translate('schedulingSettingsMeetingZoom')}
-          <HelpTip label={translate('schedulingSettingsMeetingZoom')}>
-            {translate('schedulingSettingsZoomHelp')}
-          </HelpTip>
-        </>
-      }
-      meta={
-        !connection ? (
-          translate('schedulingSettingsNotConnected')
-        ) : active ? (
-          <TruncatedText>{connection.account_email}</TruncatedText>
+    <>
+      <SettingsRow
+        icon={<Video />}
+        title={
+          <>
+            {translate('schedulingSettingsMeetingZoom')}
+            <HelpTip label={translate('schedulingSettingsMeetingZoom')}>
+              {translate('schedulingSettingsZoomHelp')}
+            </HelpTip>
+          </>
+        }
+        meta={
+          !connection ? (
+            translate('schedulingSettingsNotConnected')
+          ) : active ? (
+            <TruncatedText>{connection.account_email}</TruncatedText>
+          ) : (
+            <span role="alert" className="text-destructive">
+              {translate('schedulingSettingsZoomRevoked')}
+            </span>
+          )
+        }
+      >
+        {active ? (
+          <Button
+            variant="outline"
+            disabled={disconnect.isPending}
+            onClick={() => setConfirming(true)}
+          >
+            {translate('schedulingSettingsDisconnect')}
+          </Button>
         ) : (
-          <span role="alert" className="text-destructive">
-            {translate('schedulingSettingsZoomRevoked')}
-          </span>
-        )
-      }
-    >
-      {active ? (
-        <Button
-          variant="outline"
-          disabled={disconnect.isPending}
-          onClick={() =>
-            disconnect.mutate(undefined, {
-              onSuccess: () => toast.success(translate('schedulingSettingsZoomDisconnected')),
-              onError: toastError,
-            })
-          }
-        >
-          {translate('schedulingSettingsDisconnect')}
-        </Button>
-      ) : (
-        <Button variant="outline" disabled={locked} onClick={connect}>
-          {connection
-            ? translate('schedulingSettingsReconnect')
-            : translate('schedulingSettingsConnect')}
-        </Button>
+          <Button variant="outline" disabled={locked} onClick={connect}>
+            {connection
+              ? translate('schedulingSettingsReconnect')
+              : translate('schedulingSettingsConnect')}
+          </Button>
+        )}
+      </SettingsRow>
+      {confirming && (
+        <ConfirmDialog
+          tone="destructive"
+          title={translate('schedulingSettingsZoomDisconnectTitle')}
+          body={translate('schedulingSettingsZoomDisconnectBody')}
+          confirmLabel={translate('schedulingSettingsDisconnect')}
+          cancelLabel={translate('cancel')}
+          confirmIcon={<Unplug />}
+          onDecide={(approved) => {
+            setConfirming(false)
+            if (approved)
+              disconnect.mutate(undefined, {
+                onSuccess: () => toast.success(translate('schedulingSettingsZoomDisconnected')),
+                onError: toastError,
+              })
+          }}
+        />
       )}
-    </SettingsRow>
+    </>
   )
 }
 

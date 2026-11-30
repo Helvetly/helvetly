@@ -5812,6 +5812,8 @@
   "schedulingSettingsZoomHelp": "Ihre Online-Sitzungen auf Zoom erhalten ihr Meeting in diesem Zoom-Konto. Nach dem Trennen bleiben bereits erstellte Meetings bestehen.",
   "schedulingSettingsZoomConnected": "Zoom verbunden.",
   "schedulingSettingsZoomDisconnected": "Zoom getrennt. Bereits erstellte Meetings funktionieren weiter.",
+  "schedulingSettingsZoomDisconnectTitle": "Zoom trennen?",
+  "schedulingSettingsZoomDisconnectBody": "Bereits erstellte Meetings funktionieren weiter; für neue Zoom-Sitzungen muss es wieder verbunden werden.",
   "schedulingSettingsZoomFailed": "Zoom konnte nicht verbunden werden.",
   "schedulingSettingsZoomScopesMissing": "Der Zugriff auf Zoom wurde nicht erteilt. Verbinden Sie erneut und erlauben Sie ihn.",
   "schedulingSettingsZoomOtherAccount": "Ein anderes Zoom-Konto ist verbunden. Trennen Sie es zuerst.",

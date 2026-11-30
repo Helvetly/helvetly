@@ -5812,6 +5812,8 @@
   "schedulingSettingsZoomHelp": "Le tue sessioni online su Zoom ricevono la riunione in questo account Zoom. Scollegandolo, le riunioni già create restano.",
   "schedulingSettingsZoomConnected": "Zoom collegato.",
   "schedulingSettingsZoomDisconnected": "Zoom scollegato. Le riunioni già create continuano a funzionare.",
+  "schedulingSettingsZoomDisconnectTitle": "Scollegare Zoom?",
+  "schedulingSettingsZoomDisconnectBody": "Le riunioni già create continuano a funzionare; per nuove sessioni Zoom va ricollegato.",
   "schedulingSettingsZoomFailed": "Impossibile collegare Zoom.",
   "schedulingSettingsZoomScopesMissing": "L’accesso a Zoom non è stato concesso. Collega di nuovo e consentilo.",
   "schedulingSettingsZoomOtherAccount": "È collegato un altro account Zoom. Scollegalo prima.",

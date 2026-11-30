@@ -11,7 +11,6 @@ import (
 	"log/slog"
 	"net/http"
 	"net/url"
-	"slices"
 	"time"
 
 	"helvetly.com/api/internal/auth"
@@ -34,13 +33,10 @@ type Invoices interface {
 // Calendar is the hosts' calendar sync (internal/calsync). Without one (noCalendar) nothing is pushed, there are no
 // busy times and no meeting links can be made.
 type Calendar interface {
-	// Enqueue records pushes for the occurrences in the caller's transaction.
+	// Enqueue records pushes for the occurrences in the caller's transaction, and the updates of their Zoom meetings.
 	Enqueue(ctx context.Context, q store.Q, workspaceID string, occurrenceIDs []string) error
 	// CreateMeeting makes a Meet, Teams or Zoom link through the host's connection (10 s), once per event.
 	CreateMeeting(ctx context.Context, e store.SchedEvent, first store.SchedOccurrence) (url, ref string, err error)
-	// MeetingsChanged follows committed changes of these events or occurrences with their Zoom meetings, in the
-	// background: a one-off's meeting takes its time, one no session holds any more is deleted.
-	MeetingsChanged(ctx context.Context, workspaceID string, eventIDs, occurrenceIDs []string)
 	// Busy returns imported busy blocks of hosts in a range.
 	Busy(ctx context.Context, q store.Q, workspaceID string, hostIDs []string, from, to time.Time) ([]schedpolicy.Block, error)
 }
@@ -54,7 +50,6 @@ func (noCalendar) Enqueue(context.Context, store.Q, string, []string) error { re
 func (noCalendar) CreateMeeting(context.Context, store.SchedEvent, store.SchedOccurrence) (string, string, error) {
 	return "", "", ErrNoConnection
 }
-func (noCalendar) MeetingsChanged(context.Context, string, []string, []string) {}
 func (noCalendar) Busy(context.Context, store.Q, string, []string, time.Time, time.Time) ([]schedpolicy.Block, error) {
 	return nil, nil
 }
@@ -211,8 +206,6 @@ func (c *changes) add(ch Change) { *c = append(*c, ch) }
 
 func (s *Service) tell(ctx context.Context, cs changes) {
 	for _, c := range cs {
-		s.cal.MeetingsChanged(ctx, c.WorkspaceID, slices.DeleteFunc([]string{c.EventID, c.EndedEventID}, func(id string) bool { return id == "" }),
-			c.OccurrenceIDs)
 		if len(c.OccurrenceIDs) > 0 || c.RequestID != "" {
 			s.notifier.Changed(context.WithoutCancel(ctx), c)
 		}

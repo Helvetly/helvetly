@@ -126,18 +126,6 @@ func (q Q) CreateZoomMeeting(ctx context.Context, m ZoomMeeting) error {
 	return err
 }
 
-// ZoomMeetingsOf lists the meetings made for these events or named by them (an event's meeting_ref).
-func (q Q) ZoomMeetingsOf(ctx context.Context, workspaceID string, eventIDs []string) ([]ZoomMeeting, error) {
-	rows, err := q.db.Query(ctx, `SELECT m.workspace_id, m.meeting_id, m.connection_id, m.event_id, m.recurring, m.created_at
-		FROM zoom_meetings m WHERE m.workspace_id = $1 AND (m.event_id = ANY ($2) OR m.meeting_id IN (
-			SELECT e.meeting_ref FROM scheduling_events e WHERE e.workspace_id = $1 AND e.id = ANY ($2) AND e.meeting_provider = 'zoom'))
-		ORDER BY m.meeting_id`, workspaceID, nonNil(eventIDs))
-	if err != nil {
-		return nil, err
-	}
-	return pgx.CollectRows(rows, pgx.RowToStructByPos[ZoomMeeting])
-}
-
 // ZoomMeetingUse is what still holds a meeting: the earliest start and its length among the sessions of online
 // Zoom events naming it that are not cancelled or declined and have not ended (Live false when none).
 type ZoomMeetingUse struct {
@@ -168,12 +156,78 @@ func (q Q) DeleteZoomMeeting(ctx context.Context, workspaceID, meetingID string)
 	return err
 }
 
-// EventsOfOccurrences names the events of these occurrences.
-func (q Q) EventsOfOccurrences(ctx context.Context, workspaceID string, occurrenceIDs []string) ([]string, error) {
-	rows, err := q.db.Query(ctx, `SELECT DISTINCT event_id FROM scheduling_occurrences WHERE workspace_id = $1 AND id = ANY ($2)`,
-		workspaceID, nonNil(occurrenceIDs))
+// enqueueZoomOfOccurrences queues the Zoom meetings of these occurrences' events: the ones those events made and the
+// ones they name, due now.
+func (q Q) enqueueZoomOfOccurrences(ctx context.Context, workspaceID string, occurrenceIDs []string, now time.Time) error {
+	_, err := q.db.Exec(ctx, `INSERT INTO zoom_meeting_queue (workspace_id, meeting_id, due_at, queued_at)
+		SELECT DISTINCT m.workspace_id, m.meeting_id, $3::timestamptz, $3::timestamptz FROM zoom_meetings m
+		WHERE m.workspace_id = $1 AND (
+			m.event_id IN (SELECT o.event_id FROM scheduling_occurrences o WHERE o.workspace_id = $1 AND o.id = ANY ($2))
+			OR m.meeting_id IN (SELECT e.meeting_ref FROM scheduling_events e JOIN scheduling_occurrences o ON o.event_id = e.id
+				WHERE o.workspace_id = $1 AND o.id = ANY ($2) AND e.meeting_provider = 'zoom'))
+		ON CONFLICT (workspace_id, meeting_id) DO UPDATE SET due_at = $3, attempts = 0, last_error = NULL`,
+		workspaceID, nonNil(occurrenceIDs), now)
+	return err
+}
+
+// EnqueueZoomMeeting queues one meeting at due, unless it is queued already.
+func (q Q) EnqueueZoomMeeting(ctx context.Context, workspaceID, meetingID string, due, now time.Time) error {
+	_, err := q.db.Exec(ctx, `INSERT INTO zoom_meeting_queue (workspace_id, meeting_id, due_at, queued_at) VALUES ($1, $2, $3, $4)
+		ON CONFLICT DO NOTHING`, workspaceID, meetingID, due, now)
+	return err
+}
+
+// QueuedZoomMeeting is a claimed row of the Zoom queue; DueAt tells whether it was queued again meanwhile.
+type QueuedZoomMeeting struct {
+	WorkspaceID string
+	MeetingID   string
+	DueAt       time.Time
+	QueuedAt    time.Time
+	Attempts    int
+}
+
+// ClaimZoomQueue leases up to limit due rows until lease, oldest first; rows another instance holds are skipped.
+func (q Q) ClaimZoomQueue(ctx context.Context, now, lease time.Time, limit int) ([]QueuedZoomMeeting, error) {
+	rows, err := q.db.Query(ctx, `UPDATE zoom_meeting_queue x SET lease_until = $2 FROM (
+			SELECT workspace_id, meeting_id FROM zoom_meeting_queue WHERE due_at <= $1 AND (lease_until IS NULL OR lease_until <= $1)
+			ORDER BY due_at LIMIT $3 FOR UPDATE SKIP LOCKED) d
+		WHERE x.workspace_id = d.workspace_id AND x.meeting_id = d.meeting_id
+		RETURNING x.workspace_id, x.meeting_id, x.due_at, x.queued_at, x.attempts`, now, lease, limit)
 	if err != nil {
 		return nil, err
 	}
-	return pgx.CollectRows(rows, pgx.RowTo[string])
+	return pgx.CollectRows(rows, pgx.RowToStructByPos[QueuedZoomMeeting])
+}
+
+// FinishZoomQueue drops a worked row, unless it was queued again while it was worked: then it is only released.
+func (q Q) FinishZoomQueue(ctx context.Context, r QueuedZoomMeeting) error {
+	if _, err := q.db.Exec(ctx, `DELETE FROM zoom_meeting_queue WHERE workspace_id = $1 AND meeting_id = $2 AND due_at = $3`,
+		r.WorkspaceID, r.MeetingID, r.DueAt); err != nil {
+		return err
+	}
+	_, err := q.db.Exec(ctx, `UPDATE zoom_meeting_queue SET lease_until = NULL WHERE workspace_id = $1 AND meeting_id = $2`,
+		r.WorkspaceID, r.MeetingID)
+	return err
+}
+
+// RetryZoomQueue counts a failed attempt and makes the row due at next (unless it was queued again meanwhile).
+func (q Q) RetryZoomQueue(ctx context.Context, r QueuedZoomMeeting, next time.Time, reason string) error {
+	_, err := q.db.Exec(ctx, `UPDATE zoom_meeting_queue SET attempts = attempts + 1, lease_until = NULL, last_error = $5,
+		due_at = CASE WHEN due_at = $3 THEN $4 ELSE due_at END WHERE workspace_id = $1 AND meeting_id = $2`,
+		r.WorkspaceID, r.MeetingID, r.DueAt, next, reason)
+	return err
+}
+
+// ZoomMeeting reads one meeting record (ErrNotFound once it is gone).
+func (q Q) ZoomMeeting(ctx context.Context, workspaceID, meetingID string) (ZoomMeeting, error) {
+	rows, err := q.db.Query(ctx, `SELECT workspace_id, meeting_id, connection_id, event_id, recurring, created_at FROM zoom_meetings
+		WHERE workspace_id = $1 AND meeting_id = $2`, workspaceID, meetingID)
+	if err != nil {
+		return ZoomMeeting{}, err
+	}
+	m, err := pgx.CollectExactlyOneRow(rows, pgx.RowToStructByPos[ZoomMeeting])
+	if errors.Is(err, pgx.ErrNoRows) {
+		return m, ErrNotFound
+	}
+	return m, err
 }

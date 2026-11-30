@@ -334,12 +334,16 @@ are the reference.
   audited `scheduling.zoom_*`; the drawer connects it in a window of its own, `?popup=1`). An online event on `zoom`
   gets one meeting in its host's Zoom when saved (`zoom_meetings`: a scheduled meeting for a one-off, a recurring one
   without a fixed time for a series; `meeting_ref` its id), its join link stored and sent like a Meet or Teams link;
-  after each committed change `MeetingsChanged` moves a one-off's meeting with it and deletes one no session holds any
-  more, in the background. Disconnecting, a member leaving or a deleted workspace revoke the grant and keep the meetings.
-  Zoom's deauthorization notice (`POST /api/v1/scheduling/zoom/deauthorize`, no session, with `ZOOM_WEBHOOK_SECRET`
-  else 404; every request, its URL validation too, signed `x-zm-signature` within 5 minutes; rate limited per client
-  address) deletes that Zoom user's connections in every workspace (audited `scheduling.zoom_deauthorized`).
-  Neither table is exported.
+  every write that queues calendar pushes (`EnqueueCalendarPush`: scheduling, a client's deletion) queues its events'
+  meetings in `zoom_meeting_queue` in the same transaction, and a job (`RunZoom`, every 5 s, leased with `FOR UPDATE
+  SKIP LOCKED`, backoff for a day) moves a one-off's meeting with it, names it `title · client`, and deletes one no open
+  session holds (a 404 is done); a meeting just made is also checked 10 minutes later, so one whose write rolled back
+  is deleted. Disconnecting (after a confirmation), a member leaving or a deleted workspace revoke the grant and keep
+  the meetings, since those sessions stay. Zoom's deauthorization notice (`POST /api/v1/scheduling/zoom/deauthorize`,
+  no session, with `ZOOM_WEBHOOK_SECRET` else 404; every request, its URL validation too, signed `x-zm-signature`
+  within 5 minutes; rate limited per client address) deletes that Zoom user's connections in every workspace (audited
+  `scheduling.zoom_deauthorized`, each member told through `scheduling.calendar_disconnected` with provider `zoom`).
+  No `zoom_*` table is exported. Public guide: the website's `/help/zoom`.
   Heidi answers four read questions (today's schedule, the next session with a client, late cancellations this month,
   sessions left in a package) with `session` records and `open_session`. Heidi's workspace operations also reach
   the scheduling API, including creating or changing a session after confirmation. Settings, holidays, event-type writes, host hours, calendars, the feed, request decisions and

@@ -235,6 +235,14 @@ func (e *env) zoomSession(b *browser, start time.Time, rrule *string) (store.Sch
 
 func (e *env) zoomMeetings() []FakeEvent { return e.fake.Events("zoom", fakeZoomMeetings) }
 
+// queuedZoom is how many meetings of b's workspace wait in the queue.
+func (e *env) queuedZoom(b *browser) int {
+	return e.count(`SELECT count(*) FROM zoom_meeting_queue WHERE workspace_id = $1`, b.ws)
+}
+
+// tickZoom runs the Zoom job once at now; due rows are worked, the rest wait.
+func (e *env) tickZoom() { e.svc.ZoomTick(context.Background()) }
+
 func TestZoomMeetingLifecycle(t *testing.T) {
 	e := newEnv(t)
 	b := e.workspace(pro, "member")
@@ -248,31 +256,32 @@ func TestZoomMeetingLifecycle(t *testing.T) {
 	if len(m) != 1 || m[0].ID != ref || !m[0].Start.Equal(start) || !m[0].End.Equal(start.Add(time.Hour)) || m[0].Summary != "Coaching" {
 		t.Fatalf("made %+v", m)
 	}
-	// the session moves and gets longer: the meeting follows
+	// the session moves and gets longer: queued with it in the same transaction, then the job moves the meeting
 	later := start.Add(3 * time.Hour)
 	occ = e.change(occ, func(o *store.SchedOccurrence) { o.StartsAt, o.EndsAt = later, later.Add(90*time.Minute) })
-	e.svc.MeetingsChanged(context.Background(), b.ws, []string{occ.EventID}, nil)
+	if e.queuedZoom(b) != 1 {
+		t.Fatal("the change did not queue the meeting")
+	}
+	e.tickZoom()
 	if m := e.zoomMeetings(); len(m) != 1 || !m[0].Start.Equal(later) || !m[0].End.Equal(later.Add(90*time.Minute)) || m[0].Summary != "Lesson · Müller AG" {
 		t.Fatalf("moved %+v", m)
 	}
+	if e.queuedZoom(b) != 0 {
+		t.Fatal("a worked meeting stays queued")
+	}
 	// cancelled: the meeting is deleted at Zoom and forgotten
 	e.change(occ, func(o *store.SchedOccurrence) { o.Status = store.SchedCancelledOnTime })
-	e.svc.MeetingsChanged(context.Background(), b.ws, nil, []string{occ.ID})
+	e.tickZoom()
 	if m := e.zoomMeetings(); len(m) != 0 || e.count(`SELECT count(*) FROM zoom_meetings WHERE workspace_id = $1`, b.ws) != 0 {
 		t.Fatalf("after cancel %+v", m)
 	}
-	// a meeting already deleted at Zoom is no error
+	// a meeting already deleted at Zoom is done, not retried
 	occ2, ref2 := e.zoomSession(b, start, nil)
 	e.fake.Remove("zoom", fakeZoomMeetings, ref2)
-	if _, err := e.raw.Exec(context.Background(), `UPDATE scheduling_events SET meeting_provider = 'manual', meeting_url = NULL,
-		meeting_ref = NULL WHERE id = $1`, occ2.EventID); err != nil {
-		t.Fatal(err)
-	}
-	if err := e.svc.syncZoomMeetings(context.Background(), b.ws, []string{occ2.EventID}, nil); err != nil {
-		t.Fatalf("provider changed: %v", err)
-	}
-	if e.count(`SELECT count(*) FROM zoom_meetings WHERE workspace_id = $1`, b.ws) != 0 {
-		t.Fatal("the dropped meeting is still recorded")
+	e.change(occ2, func(o *store.SchedOccurrence) { o.Status = store.SchedCancelledOnTime })
+	e.tickZoom()
+	if e.queuedZoom(b) != 0 || e.count(`SELECT count(*) FROM zoom_meetings WHERE workspace_id = $1`, b.ws) != 0 {
+		t.Fatal("a meeting gone at Zoom is still queued or recorded")
 	}
 }
 
@@ -283,20 +292,109 @@ func TestZoomSeriesMeeting(t *testing.T) {
 	start := e.clock.Add(24 * time.Hour)
 	occ, ref := e.zoomSession(b, start, new("FREQ=WEEKLY"))
 	m := e.zoomMeetings()
-	if len(m) != 1 || m[0].ID != ref || !m[0].Start.IsZero() {
+	if len(m) != 1 || m[0].ID != ref || !m[0].Start.IsZero() || m[0].Summary != "Coaching" {
 		t.Fatalf("a series gets one meeting without a fixed time: %+v", m)
 	}
-	// a moved session leaves it as it is; only once no session holds it is it deleted
+	// a moved session keeps the meeting without a time; its topic gets the client, known once the write committed
 	later := start.Add(2 * time.Hour)
 	occ = e.change(occ, func(o *store.SchedOccurrence) { o.StartsAt, o.EndsAt = later, later.Add(time.Hour) })
-	e.svc.MeetingsChanged(context.Background(), b.ws, []string{occ.EventID}, nil)
-	if m := e.zoomMeetings(); len(m) != 1 || !m[0].Start.IsZero() {
+	e.tickZoom()
+	if m := e.zoomMeetings(); len(m) != 1 || !m[0].Start.IsZero() || m[0].Summary != "Lesson · Müller AG" {
 		t.Fatalf("after a move %+v", m)
 	}
 	e.change(occ, func(o *store.SchedOccurrence) { o.Status = store.SchedDeclined })
-	e.svc.MeetingsChanged(context.Background(), b.ws, []string{occ.EventID}, nil)
+	e.tickZoom()
 	if m := e.zoomMeetings(); len(m) != 0 {
 		t.Fatalf("after the last session went %+v", m)
+	}
+}
+
+func TestZoomQueueRetries(t *testing.T) {
+	e := newEnv(t)
+	b := e.workspace(pro, "member")
+	e.zoomConnect(b, "")
+	occ, _ := e.zoomSession(b, e.clock.Add(24*time.Hour), nil)
+	e.change(occ, func(o *store.SchedOccurrence) { o.Status = store.SchedCancelledOnTime })
+	e.fake.Fail("zoom", http.StatusInternalServerError)
+	e.tickZoom()
+	if len(e.zoomMeetings()) != 1 || e.count(`SELECT count(*) FROM zoom_meeting_queue WHERE workspace_id = $1 AND attempts = 1
+		AND due_at > $2 AND lease_until IS NULL AND last_error IS NOT NULL`, b.ws, e.clock) != 1 {
+		t.Fatal("a failure is not kept for a later attempt")
+	}
+	e.tickZoom() // not due yet: nothing happens
+	if len(e.zoomMeetings()) != 1 {
+		t.Fatal("retried before its time")
+	}
+	e.clock = e.clock.Add(time.Hour)
+	e.tickZoom()
+	if len(e.zoomMeetings()) != 0 || e.queuedZoom(b) != 0 {
+		t.Fatal("the retry did not delete the meeting")
+	}
+	// a row another instance holds (an unexpired lease) is skipped; once the lease ran out, it is worked
+	occ2, _ := e.zoomSession(b, e.clock.Add(24*time.Hour), nil)
+	e.change(occ2, func(o *store.SchedOccurrence) { o.Status = store.SchedCancelledOnTime })
+	if _, err := e.raw.Exec(context.Background(), `UPDATE zoom_meeting_queue SET lease_until = $1`, e.clock.Add(time.Minute)); err != nil {
+		t.Fatal(err)
+	}
+	e.tickZoom()
+	if len(e.zoomMeetings()) != 1 {
+		t.Fatal("a leased row was worked twice")
+	}
+	e.clock = e.clock.Add(2 * time.Minute)
+	e.tickZoom()
+	if len(e.zoomMeetings()) != 0 {
+		t.Fatal("an expired lease was not taken over")
+	}
+}
+
+func TestZoomMeetingOfRolledBackWrite(t *testing.T) {
+	e := newEnv(t)
+	b := e.workspace(pro, "member")
+	e.zoomConnect(b, "")
+	start := e.clock.Add(24 * time.Hour)
+	// the write made the meeting, then rolled back: its event never existed
+	_, _, err := e.svc.CreateMeeting(context.Background(), meetingOf(b, "zoom"),
+		store.SchedOccurrence{ID: "soc_gone", EventID: "sev_gone", StartsAt: start, EndsAt: start.Add(time.Hour)})
+	if err != nil || len(e.zoomMeetings()) != 1 {
+		t.Fatalf("made: %v", err)
+	}
+	e.tickZoom()
+	if len(e.zoomMeetings()) != 1 {
+		t.Fatal("checked before the write could have finished")
+	}
+	e.clock = e.clock.Add(zoomOrphanCheck)
+	e.tickZoom()
+	if len(e.zoomMeetings()) != 0 || e.queuedZoom(b) != 0 {
+		t.Fatal("the rolled-back write's meeting was not deleted")
+	}
+	// the write committed: the same check keeps the meeting and names the client
+	_, ref := e.zoomSession(b, start, nil)
+	e.clock = e.clock.Add(zoomOrphanCheck)
+	e.tickZoom()
+	if m := e.zoomMeetings(); len(m) != 1 || m[0].ID != ref || m[0].Summary != "Lesson · Müller AG" {
+		t.Fatalf("a committed session's meeting %+v", m)
+	}
+}
+
+func TestZoomMeetingOfDeletedClient(t *testing.T) {
+	e := newEnv(t)
+	b := e.workspace(pro, "member")
+	e.zoomConnect(b, "")
+	e.zoomSession(b, e.clock.Add(24*time.Hour), nil)
+	// as clients.bulkClients deletes a client: its sessions ahead are cancelled quietly and queued in one transaction
+	err := e.st.Tx(context.Background(), func(q store.Q) error {
+		cancelled, err := q.CancelClientSessions(context.Background(), b.ws, []string{"cli_" + b.ws}, e.clock)
+		if err != nil || len(cancelled) != 1 {
+			return errors.Join(err, errors.New("no session cancelled"))
+		}
+		return q.EnqueueCalendarPush(context.Background(), b.ws, cancelled, e.clock)
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	e.tickZoom()
+	if len(e.zoomMeetings()) != 0 {
+		t.Fatal("the deleted client's meeting is still in Zoom")
 	}
 }
 

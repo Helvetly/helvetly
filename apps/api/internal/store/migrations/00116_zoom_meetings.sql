@@ -1,7 +1,7 @@
 -- Zoom meetings for online sessions: each member's own Zoom account per workspace (Zoom is no calendar, so it is not a
 -- calendar_connections row: nothing is pushed to or imported from it), with sealed tokens (internal/calsync seals
 -- them as it does calendar tokens), and the meetings made through it, so a meeting no session holds any more is
--- deleted at Zoom and a one-off's meeting follows its time. Neither table is exported (store.ExportExcluded).
+-- deleted at Zoom and a one-off's meeting follows its time. None of these tables is exported (store.ExportExcluded).
 
 -- +goose Up
 CREATE TABLE zoom_connections (
@@ -36,6 +36,23 @@ CREATE TABLE zoom_meetings (
 );
 CREATE INDEX zoom_meetings_event ON zoom_meetings (workspace_id, event_id);
 
+-- Meetings to bring up to date (moved with a one-off, renamed, or deleted once no session holds them), queued in the
+-- transaction that changed their sessions and worked by a job that claims rows for a lease, so an instance stopping
+-- midway loses nothing. A meeting just made is also queued 10 minutes ahead: when the write that made it rolled back,
+-- no session holds it then and it is deleted.
+CREATE TABLE zoom_meeting_queue (
+    workspace_id text NOT NULL,
+    meeting_id   text NOT NULL,
+    due_at       timestamptz NOT NULL,
+    queued_at    timestamptz NOT NULL,
+    attempts     integer NOT NULL DEFAULT 0,
+    lease_until  timestamptz,
+    last_error   text,
+    PRIMARY KEY (workspace_id, meeting_id),
+    FOREIGN KEY (workspace_id, meeting_id) REFERENCES zoom_meetings (workspace_id, meeting_id) ON DELETE CASCADE
+);
+CREATE INDEX zoom_meeting_queue_due ON zoom_meeting_queue (due_at);
+
 ALTER TABLE scheduling_event_types DROP CONSTRAINT scheduling_event_types_meeting_provider_check,
     ADD CONSTRAINT scheduling_event_types_meeting_provider_check CHECK (meeting_provider IN ('manual', 'google_meet', 'teams', 'zoom'));
 ALTER TABLE scheduling_events DROP CONSTRAINT scheduling_events_meeting_provider_check,
@@ -48,5 +65,6 @@ ALTER TABLE scheduling_events DROP CONSTRAINT scheduling_events_meeting_provider
     ADD CONSTRAINT scheduling_events_meeting_provider_check CHECK (meeting_provider IN ('manual', 'google_meet', 'teams'));
 ALTER TABLE scheduling_event_types DROP CONSTRAINT scheduling_event_types_meeting_provider_check,
     ADD CONSTRAINT scheduling_event_types_meeting_provider_check CHECK (meeting_provider IN ('manual', 'google_meet', 'teams'));
+DROP TABLE zoom_meeting_queue;
 DROP TABLE zoom_meetings;
 DROP TABLE zoom_connections;

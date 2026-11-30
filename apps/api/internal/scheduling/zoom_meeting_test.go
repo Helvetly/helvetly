@@ -11,14 +11,19 @@ import (
 	"helvetly.com/api/internal/store"
 )
 
-// zoomCalendar makes Zoom links and records what scheduling tells it after each write.
+// zoomCalendar makes Zoom links and records the occurrences each write queues (their pushes and Zoom meetings).
 type zoomCalendar struct {
-	mu      sync.Mutex
-	made    []store.SchedEvent
-	changed [][]string // event ids, then occurrence ids
+	mu     sync.Mutex
+	made   []store.SchedEvent
+	queued [][]string
 }
 
-func (c *zoomCalendar) Enqueue(context.Context, store.Q, string, []string) error { return nil }
+func (c *zoomCalendar) Enqueue(_ context.Context, _ store.Q, _ string, ids []string) error {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.queued = append(c.queued, slices.Clone(ids))
+	return nil
+}
 func (c *zoomCalendar) Busy(context.Context, store.Q, string, []string, time.Time, time.Time) ([]schedpolicy.Block, error) {
 	return nil, nil
 }
@@ -31,12 +36,6 @@ func (c *zoomCalendar) CreateMeeting(_ context.Context, e store.SchedEvent, _ st
 	}
 	c.made = append(c.made, e)
 	return "https://zoom.us/j/8123456789", "8123456789", nil
-}
-
-func (c *zoomCalendar) MeetingsChanged(_ context.Context, _ string, eventIDs, occurrenceIDs []string) {
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	c.changed = append(c.changed, append(slices.Clone(eventIDs), occurrenceIDs...))
 }
 
 func TestZoomMeeting(t *testing.T) {
@@ -54,14 +53,13 @@ func TestZoomMeeting(t *testing.T) {
 	if len(cal.made) != 1 || cal.made[0].RRule == nil || cal.made[0].TimeZone == "" {
 		t.Fatalf("one meeting for the series, made with its rule and zone: %+v", cal.made)
 	}
-	// every committed change is handed on, so a cancelled session's meeting can go
+	// a cancellation queues its occurrence in its transaction, so its meeting can go (calsync's queue)
 	occ := out.Data.Occurrences[0].ID
 	e.do(b, "POST", "/api/v1/scheduling/occurrences/"+occ+"/cancel", map[string]any{"as": "on_time"}, 200, nil)
 	cal.mu.Lock()
 	defer cal.mu.Unlock()
-	last := cal.changed[len(cal.changed)-1]
-	if !slices.Contains(last, ev.ID) || !slices.Contains(last, occ) {
-		t.Fatalf("told %v", cal.changed)
+	if last := cal.queued[len(cal.queued)-1]; !slices.Contains(last, occ) {
+		t.Fatalf("queued %v", cal.queued)
 	}
 }
 

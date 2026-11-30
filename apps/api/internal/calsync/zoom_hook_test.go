@@ -89,9 +89,13 @@ func TestZoomDeauthorize(t *testing.T) {
 			t.Fatalf("%s: connected %v %v", tc.name, connected(b), connected(other))
 		}
 	}
-	for _, ws := range []string{b.ws, other.ws} {
-		if e.count(`SELECT count(*) FROM financial_events WHERE workspace_id = $1 AND kind = 'scheduling.zoom_deauthorized' AND actor_id IS NULL`, ws) != 1 {
-			t.Fatalf("%s: deauthorization audited once", ws)
+	for _, m := range []*browser{b, other} {
+		if e.count(`SELECT count(*) FROM financial_events WHERE workspace_id = $1 AND kind = 'scheduling.zoom_deauthorized' AND actor_id IS NULL`, m.ws) != 1 {
+			t.Fatalf("%s: deauthorization audited once", m.ws)
+		}
+		if e.count(`SELECT count(*) FROM notifications WHERE user_id = $1 AND event = 'scheduling.calendar_disconnected'
+			AND data->>'provider' = 'zoom'`, m.userID) != 1 {
+			t.Fatalf("%s: the member was not told once", m.ws)
 		}
 	}
 }
