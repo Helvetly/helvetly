@@ -199,6 +199,84 @@ export const ThemeSwitch: Story = {
 
 export const DesktopDark: Story = { ...Desktop, parameters: { ...Desktop.parameters, dark: true } }
 
+/**
+ * A synthetic hover event does not match CSS `:hover`, so every `:hover` selector also matches `[data-hover]` while the
+ * callback runs, in place, keeping the cascade order.
+ */
+async function whileHovered(element: HTMLElement, read: () => Promise<void>) {
+  const changed: [CSSStyleRule, string][] = []
+  const visit = (rules: CSSRuleList) => {
+    for (const rule of Array.from(rules)) {
+      if (rule instanceof CSSStyleRule && rule.selectorText.includes(':hover')) {
+        changed.push([rule, rule.selectorText])
+        rule.selectorText = rule.selectorText.replaceAll(':hover', ':is(:hover, [data-hover])')
+      }
+      if ('cssRules' in rule && rule.cssRules instanceof CSSRuleList) visit(rule.cssRules)
+    }
+  }
+  for (const sheet of Array.from(document.styleSheets)) visit(sheet.cssRules)
+  // Without the colour transition the styles read are the hovered ones, not the first frame of the fade.
+  element.style.transition = 'none'
+  element.setAttribute('data-hover', '')
+  try {
+    await read()
+  } finally {
+    element.removeAttribute('data-hover')
+    element.style.transition = ''
+    for (const [rule, selector] of changed) rule.selectorText = selector
+  }
+}
+
+/** A computed CSS colour (any syntax the browser returns) as sRGB through a canvas pixel. */
+function rgb(colour: string) {
+  const context = document.createElement('canvas').getContext('2d', { willReadFrequently: true })!
+  context.fillStyle = colour
+  context.fillRect(0, 0, 1, 1)
+  const [r = 0, g = 0, b = 0] = context.getImageData(0, 0, 1, 1).data
+  return [r, g, b]
+}
+
+function luminance(colour: string) {
+  const [r = 0, g = 0, b = 0] = rgb(colour).map((v) => {
+    const c = v / 255
+    return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4
+  })
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b
+}
+
+/** The WCAG contrast ratio of two colours. */
+function contrast(a: string, b: string) {
+  const [x, y] = [luminance(a), luminance(b)]
+  return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05)
+}
+
+/** Hovering the active tab keeps its pill and its label's colour: the label never fades into the fill. */
+export const ActiveTabHover: Story = {
+  render: page(<PortalOverview />),
+  play: async ({ canvasElement }) => {
+    const active = await within(canvasElement).findByRole('link', { name: 'Overview' })
+    await expect(active).toHaveAttribute('aria-current', 'page')
+    const label = within(active).getByText('Overview')
+    const rest = {
+      text: getComputedStyle(label).color,
+      fill: getComputedStyle(active).backgroundColor,
+    }
+    await expect(contrast(rest.text, rest.fill)).toBeGreaterThanOrEqual(4.5)
+    await whileHovered(active, async () => {
+      const text = getComputedStyle(label).color
+      const fill = getComputedStyle(active).backgroundColor
+      await expect(rgb(text)).toEqual(rgb(rest.text))
+      await expect(rgb(fill)).toEqual(rgb(rest.fill))
+      await expect(contrast(text, fill)).toBeGreaterThanOrEqual(4.5)
+    })
+  },
+}
+
+export const ActiveTabHoverDark: Story = {
+  ...ActiveTabHover,
+  parameters: { ...meta.parameters, dark: true },
+}
+
 async function fitsThePhone(canvasElement: HTMLElement, text: string) {
   await within(canvasElement).findAllByText(text)
   await expect(window.innerWidth).toBe(390)

@@ -305,11 +305,12 @@ function PortalNav({ pathname }: { pathname: string }) {
                     // A pointer press does not take focus, so no browser can draw the keyboard ring after a
                     // click; the pill marks the active tab, and Tab still reaches every link.
                     onMouseDown={(event) => event.preventDefault()}
-                    // Not cn(): tailwind-merge would drop the type-scale size for the colour.
-                    className="group/tab flex flex-col items-center gap-0.5 pt-1.5 pb-1.5 text-caption font-medium text-muted-foreground transition-colors outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:ring-inset md:h-9 md:min-w-9 md:flex-row md:justify-center md:gap-2 md:rounded-full md:px-2.5 md:py-0 md:text-body md:hover:bg-muted xl:px-4 data-active:text-brand md:data-active:bg-brand-surface md:data-active:px-4 md:data-active:text-brand md:data-active:hover:bg-brand-surface"
+                    // Not cn(): tailwind-merge would drop the type-scale size for the colour. Hover tints only the
+                    // other tabs, so the active pill keeps its fill and its label's colour.
+                    className="group/tab flex flex-col items-center gap-0.5 pt-1.5 pb-1.5 text-caption font-medium text-muted-foreground transition-colors outline-none not-data-active:hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:ring-inset md:h-9 md:min-w-9 md:flex-row md:justify-center md:gap-2 md:rounded-full md:px-2.5 md:py-0 md:text-body md:not-data-active:hover:bg-muted xl:px-4 data-active:text-brand md:data-active:bg-brand-surface md:data-active:px-4"
                   >
                     {/* On phones the pill sits behind the icon only; from md up the whole link is the pill. */}
-                    <span className="grid h-7 w-12 place-items-center rounded-full transition-colors group-hover/tab:bg-muted group-data-active/tab:bg-brand-surface group-data-active/tab:text-brand md:contents">
+                    <span className="grid h-7 w-12 place-items-center rounded-full transition-colors group-hover/tab:group-not-data-active/tab:bg-muted group-data-active/tab:bg-brand-surface group-data-active/tab:text-brand md:contents">
                       <Icon aria-hidden className="size-5 stroke-[1.75] md:size-4" />
                     </span>
                     <span className="md:max-xl:sr-only md:max-xl:group-data-active/tab:not-sr-only">
