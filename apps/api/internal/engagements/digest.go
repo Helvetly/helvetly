@@ -19,8 +19,10 @@ var noticeKinds = []struct{ kind, heading, icon, description string }{
 	{"under_pace", "Behind pace", "↗", "Review recorded work and make a plan for any remaining commitments."},
 }
 
-// DigestLine is one line of a digest section; Path is relative to the platform origin.
-type DigestLine struct{ Text, Path string }
+// DigestLine is one line of a digest section; Path is relative to the platform origin. Key names what the line is
+// about (kind, record and step), the same from one day to the next while nothing changed, so that unchanged lines
+// alone do not send a digest every day.
+type DigestLine struct{ Key, Text, Path string }
 
 // DigestSource adds a section to a workspace's digest (instalments: "Instalments"); no lines, no section.
 // DigestWorkspaces lists the workspaces it has lines for, so they get a digest without engagement notices.
@@ -138,8 +140,14 @@ func (s *Service) digest(ctx context.Context, ws store.Workspace, now time.Time)
 			return err
 		}
 		if len(sections) > 0 {
-			first, err := q.ClaimDigestDay(ctx, ws.ID, ws.Today(now))
-			if err != nil || (!first && len(notices) == 0) {
+			var keys []string
+			for _, sec := range sections {
+				for _, line := range sec.lines {
+					keys = append(keys, line.Key)
+				}
+			}
+			send, err := q.ClaimDigestDay(ctx, ws.ID, ws.Today(now), keys, len(notices) > 0)
+			if err != nil || !send {
 				return err
 			}
 		}
