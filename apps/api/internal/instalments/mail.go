@@ -137,7 +137,7 @@ func (s *Service) DigestSection(ctx context.Context, ws store.Workspace, now tim
 		case "not_issued":
 			text = fmt.Sprintf("%sinstalment %d/%d, %s, due %s", notIssued, r.Seq, r.Count, r.ClientName, swissDate(r.DueDate))
 		}
-		lines[i] = engagements.DigestLine{Text: text, Path: invoicePath(r.InvoiceID)}
+		lines[i] = engagements.DigestLine{Key: fmt.Sprintf("%s:%s:%d", r.Kind, r.InvoiceID, r.Seq), Text: text, Path: invoicePath(r.InvoiceID)}
 	}
 	return "Instalments", lines, nil
 }

@@ -71,10 +71,17 @@ func (q Q) ClaimNotices(ctx context.Context, workspaceID string, now time.Time) 
 	return list, rows.Err()
 }
 
-// ClaimDigestDay records the workspace's digest day in the transaction that queues its recipients.
-func (q Q) ClaimDigestDay(ctx context.Context, workspaceID, day string) (bool, error) {
-	tag, err := q.db.Exec(ctx, `INSERT INTO digest_days (workspace_id, day) VALUES ($1, $2::date) ON CONFLICT DO NOTHING`,
-		workspaceID, day)
+// ClaimDigestDay records the workspace's digest day and the keys of its source lines in the transaction that queues
+// its recipients, and says whether the digest goes out: at most once a day, and only with a key the last digest did
+// not have or 7 days after it (unchanged lines again weekly). notices forces it (they are new by themselves) and
+// replaces the day's keys. The day's primary key serializes instances claiming the same day.
+func (q Q) ClaimDigestDay(ctx context.Context, workspaceID, day string, keys []string, notices bool) (bool, error) {
+	tag, err := q.db.Exec(ctx, `INSERT INTO digest_days (workspace_id, day, keys)
+		SELECT $1, $2::date, $3 WHERE $4 OR NOT EXISTS (
+			SELECT 1 FROM (SELECT day, keys FROM digest_days WHERE workspace_id = $1 AND day < $2::date ORDER BY day DESC LIMIT 1) last
+			WHERE last.day > $2::date - 7 AND last.keys @> $3::text[])
+		ON CONFLICT (workspace_id, day) DO UPDATE SET keys = EXCLUDED.keys WHERE $4`,
+		workspaceID, day, keys, notices)
 	return tag.RowsAffected() == 1, err
 }
 
