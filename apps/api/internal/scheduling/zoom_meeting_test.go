@@ -28,6 +28,10 @@ func (c *zoomCalendar) Busy(context.Context, store.Q, string, []string, time.Tim
 	return nil, nil
 }
 
+func (c *zoomCalendar) BusyFor(context.Context, store.Q, string, string, []string, time.Time, time.Time, bool) ([]store.BusyBlock, error) {
+	return nil, nil
+}
+
 func (c *zoomCalendar) CreateMeeting(_ context.Context, e store.SchedEvent, _ store.SchedOccurrence) (string, string, error) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
