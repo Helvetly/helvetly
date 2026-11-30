@@ -27,7 +27,7 @@ import {
 } from '@/lib/notifications'
 
 import { NotificationList } from './notification-list'
-import { PrefsLink } from './prefs-drawer'
+import { PREFS_HREF } from './prefs-redirect'
 
 const countText = (unread: number) => (unread > 99 ? '99+' : String(unread))
 
@@ -336,9 +336,9 @@ function NotificationsPanel({
               className="text-muted-foreground"
               aria-label={translate('notificationSettings2')}
             >
-              <PrefsLink onClick={onGo}>
+              <Link href={PREFS_HREF} onClick={onGo}>
                 <Settings />
-              </PrefsLink>
+              </Link>
             </Button>
           </TooltipTrigger>
           <TooltipContent>

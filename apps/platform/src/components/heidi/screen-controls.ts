@@ -8,7 +8,6 @@ type ScreenAction = Extract<HeidiAction, { id: 'screen_action' }>
 const pages = [
   '/',
   '/account',
-  '/account/notifications',
   '/books',
   '/books/ledger',
   '/books/vat-return',
@@ -33,6 +32,7 @@ const pages = [
   '/settings/documents',
   '/settings/emails',
   '/settings/employment',
+  '/settings/notifications',
   '/settings/scheduling',
   '/settings/workspace',
 ]

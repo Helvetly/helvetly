@@ -555,12 +555,12 @@ Keywords: delete account, close account, remove me, konto löschen, gdpr delete
 ## Manage notifications
 
 Keywords: notifications, bell, email notifications, alerts, unread, mark as read, digest
-Pages: /notifications, /account/notifications
+Pages: /notifications, /settings/notifications, /account/notifications
 
 1. Click **Notifications** in the sidebar to open the bell with the latest items, or click **All notifications** to see the full page.
 2. On the Notifications page, click **Mark all as read**.
-3. To choose what reaches you by email and in the bell, go to **Settings → Account settings → Notifications**, tick per event and click **Save changes**.
-   Owners and admins can turn on a **Daily e-mail digest** for engagements in the **Engagements** page menu.
+3. To choose what reaches you by email and in the bell, go to **Settings → Notifications**, tick per event and click **Save changes**.
+   Owners and admins also turn the workspace's **Daily e-mail digest** on or off there.
 
 ## Export your data
 

@@ -14,6 +14,7 @@ const url = vi.hoisted(() => {
   let search = ''
   const listeners = new Set<() => void>()
   return {
+    replaced: [] as string[],
     get: () => search,
     set: (next: string) => {
       search = next
@@ -27,7 +28,10 @@ const url = vi.hoisted(() => {
 })
 vi.mock('next/navigation', () => ({
   useRouter: () => ({
-    replace: (to: string) => url.set(to.includes('?') ? to.slice(to.indexOf('?') + 1) : ''),
+    replace: (to: string) => {
+      url.replaced.push(to)
+      url.set(to.includes('?') ? to.slice(to.indexOf('?') + 1) : '')
+    },
     push: () => {},
   }),
   usePathname: () => '/notifications',
@@ -53,10 +57,12 @@ import {
 import { groupState, groupSummary, NotificationPrefs } from './notification-prefs'
 import { NotificationsBell } from './notifications-bell'
 import { NotificationsPage } from './notifications-page'
-import { NotificationPrefsDrawers } from './prefs-drawer'
 import { UnsubscribePage } from './unsubscribe-page'
 
-beforeEach(() => url.set(''))
+beforeEach(() => {
+  url.set('')
+  url.replaced = []
+})
 
 let reads = 0
 let one: string[] = []
@@ -243,7 +249,7 @@ test('the bell shows the count; opening it marks nothing read, groups and filter
     '/notifications',
   )
   const settings = within(dialog).getByRole('link', { name: 'Notification settings' })
-  expect(settings).toHaveAttribute('href', '/notifications?prefs=1')
+  expect(settings).toHaveAttribute('href', '/settings/notifications')
   // Whether email goes out too is in the settings button's tooltip.
   await user.hover(settings)
   expect(await screen.findByRole('tooltip')).toHaveTextContent('Also sent by email')
@@ -466,43 +472,29 @@ test('groupSummary counts only events that can email', () => {
   expect(groupSummary([c(false, false, false)])).toBe('No email · 0 of 1 in the bell')
 })
 
-test('Preferences on the page opens the drawer in place', async () => {
-  const user = userEvent.setup()
+test('Preferences on the page links to Settings → Notifications', async () => {
   renderWith(
     <TooltipProvider>
       <SidebarProvider>
-        <NotificationPrefsDrawers>
-          <NotificationsPage />
-        </NotificationPrefsDrawers>
+        <NotificationsPage />
       </SidebarProvider>
     </TooltipProvider>,
   )
   const link = await screen.findByRole('link', { name: 'Preferences' })
-  expect(link).toHaveAttribute('href', '/notifications?prefs=1')
-  await user.click(link)
-  const drawer = await screen.findByRole('dialog', { name: 'Notification preferences' })
-  expect(await within(drawer).findByRole('switch', { name: 'Invoice paid: email' })).toBeVisible()
-  // The address follows the drawer without a navigation, so the page under it never re-renders.
-  expect(window.location.search).toBe('?prefs=1')
-  await user.click(within(drawer).getByRole('button', { name: 'Close' }))
-  expect(screen.queryByRole('dialog', { name: 'Notification preferences' })).toBeNull()
-  expect(window.location.search).toBe('')
+  expect(link).toHaveAttribute('href', '/settings/notifications')
+  expect(url.replaced).toEqual([])
 })
 
-test('?prefs=1 in the address (old links, emails) opens the drawer; Esc closes it and clears the address', async () => {
+test('?prefs=1 in the address (old links, emails) goes to Settings → Notifications', () => {
   window.history.replaceState(null, '', '/notifications?prefs=1')
-  url.set('prefs=1')
   renderWith(
     <TooltipProvider>
-      <NotificationPrefsDrawers>
-        <p>Page</p>
-      </NotificationPrefsDrawers>
+      <SidebarProvider>
+        <NotificationsPage />
+      </SidebarProvider>
     </TooltipProvider>,
   )
-  expect(await screen.findByRole('dialog', { name: 'Notification preferences' })).toBeVisible()
-  await userEvent.keyboard('{Escape}')
-  expect(screen.queryByRole('dialog', { name: 'Notification preferences' })).toBeNull()
-  expect(window.location.search).toBe('')
+  expect(url.replaced).toEqual(['/settings/notifications'])
   window.history.replaceState(null, '', '/')
 })
 

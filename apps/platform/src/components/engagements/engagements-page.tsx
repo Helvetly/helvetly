@@ -27,7 +27,7 @@ import {
   TrendingDown,
   type LucideIcon,
 } from 'lucide-react'
-import { usePathname, useSearchParams } from 'next/navigation'
+import { usePathname, useRouter, useSearchParams } from 'next/navigation'
 import { useEffect, useState } from 'react'
 import { toast } from 'sonner'
 
@@ -47,7 +47,7 @@ import { useImportAction, useImportDrawer } from '@/components/import/import-but
 import { ImportDrawer } from '@/components/import/import-drawer'
 import { DropOverlay, EmptyImportActions, useImportDrop } from '@/components/import/page-drop'
 import { Kpi, KpiBand, TickGauge } from '@/components/kpi-band'
-import { useOpenNotificationPrefs } from '@/components/notifications/prefs-drawer'
+import { PREFS_HREF } from '@/components/notifications/prefs-redirect'
 import { PageHeader } from '@/components/shell/page-header'
 import { ApiError, errorMessage } from '@/lib/api'
 import { useClient } from '@/lib/clients'
@@ -444,7 +444,7 @@ function useMenu(filters: EngagementQuery) {
   const importDrawer = useImportDrawer()
   const role = useSession().data?.role
   const canManage = role === 'owner' || role === 'admin'
-  const openPrefs = useOpenNotificationPrefs()
+  const router = useRouter()
   const importAction = useImportAction(translate('import'), importDrawer.open)
   const exportAction = useExportAction(translate('exportCSV'), localizedHref(exportUrl(filters)))
   const digestSettings: Action | false = canManage && {
@@ -452,7 +452,7 @@ function useMenu(filters: EngagementQuery) {
     group: 'edit',
     icon: <Mail />,
     label: translate('emailDigestSettings'),
-    onSelect: openPrefs,
+    onSelect: () => router.push(PREFS_HREF),
   }
   return { items: [canWrite && importAction, exportAction], digestSettings }
 }

@@ -15,6 +15,8 @@ import { Fragment, type ReactNode } from 'react'
 import { LoadError } from '@/components/load-error'
 import { DigestPreference } from '@/components/notifications/digest-preference'
 import { SectionFooter, useSectionForm, type SectionState } from '@/components/section-form'
+import { SettingsPage } from '@/components/settings/layout'
+import { SettingsHeader } from '@/components/settings/settings-tabs'
 import { useAI } from '@/lib/ai'
 import { translate } from '@/lib/i18n'
 import {
@@ -23,32 +25,40 @@ import {
   useNotificationPrefs,
   useSaveNotificationPrefs,
   type NotificationChoice,
-  type NotificationPrefs,
+  type NotificationPrefs as Prefs,
 } from '@/lib/notifications'
 
-/**
- * The person's own notifications, per event an email and the bell, saved together: the body of the
- * preferences drawer (it scrolls) with the Save bar under it.
- */
-export function NotificationPrefs() {
-  const prefs = useNotificationPrefs()
-  if (prefs.data) return <PrefsForm prefs={prefs.data} />
+/** Settings → Notifications: the person's own notifications, the same in every workspace. */
+export function NotificationSettings() {
   return (
-    <div className="flex-1 px-4 py-4 sm:px-5">
-      {prefs.isError ? (
-        <LoadError
-          what={translate('notificationSettings')}
-          error={prefs.error}
-          onRetry={() => void prefs.refetch()}
-        />
-      ) : (
-        <Loader className="min-h-40" />
-      )}
-    </div>
+    <>
+      <SettingsHeader />
+      <SettingsPage
+        title={translate('notificationPreferences')}
+        description={translate('whatHelvetlyTellsYouAboutByEmailAndIn')}
+      >
+        <NotificationPrefs />
+      </SettingsPage>
+    </>
   )
 }
 
-function PrefsForm({ prefs }: { prefs: NotificationPrefs }) {
+/** Per event an email and the bell, saved together with the Save bar under the list. */
+export function NotificationPrefs() {
+  const prefs = useNotificationPrefs()
+  if (prefs.data) return <PrefsForm prefs={prefs.data} />
+  if (prefs.isError)
+    return (
+      <LoadError
+        what={translate('notificationSettings')}
+        error={prefs.error}
+        onRetry={() => void prefs.refetch()}
+      />
+    )
+  return <Loader className="min-h-40" />
+}
+
+function PrefsForm({ prefs }: { prefs: Prefs }) {
   const save = useSaveNotificationPrefs()
   const form = useSectionForm({
     initial: { events: prefs.events },
@@ -79,47 +89,41 @@ function PrefsForm({ prefs }: { prefs: NotificationPrefs }) {
 
   return (
     <Body attach={state.attach}>
-      <div className="grid flex-1 content-start gap-3 overflow-y-auto px-4 py-4 sm:px-5">
-        <p className="text-body-sm text-muted-foreground">
-          {translate('emailsGoTo')}
-          <span className="text-foreground">{prefs.email}</span>
+      <p className="text-body-sm text-muted-foreground">
+        {translate('emailsGoTo')}
+        <span className="text-foreground">{prefs.email}</span>
+      </p>
+      {!prefs.mail_ready && (
+        <p className="rounded-lg bg-muted/60 px-3.5 py-2.5 text-body-sm text-muted-foreground">
+          {translate('thisServerCanTSendEmailYetSoOnly')}
         </p>
-        {!prefs.mail_ready && (
-          <p className="rounded-lg bg-muted/60 px-3.5 py-2.5 text-body-sm text-muted-foreground">
-            {translate('thisServerCanTSendEmailYetSoOnly')}
-          </p>
-        )}
-        <DigestPreference />
-        <div className="grid min-w-0">
-          <ColumnLabels />
-          <Accordion
-            type="multiple"
-            defaultValue={grouped.slice(0, 1).map(([category]) => category)}
-          >
-            {grouped.map(([category, choices]) => (
-              <Group
-                key={category}
-                category={category}
-                choices={choices}
-                set={set}
-                setAll={(key, value) => setAll(choices, key, value)}
-              />
-            ))}
-          </Accordion>
-        </div>
+      )}
+      <DigestPreference />
+      <div className="grid min-w-0">
+        {/* The groups' headings are h3 (the accordion's), under the page's h1. */}
+        <h2 className="sr-only">{translate('notifications')}</h2>
+        <ColumnLabels />
+        <Accordion type="multiple" defaultValue={grouped.slice(0, 1).map(([category]) => category)}>
+          {grouped.map(([category, choices]) => (
+            <Group
+              key={category}
+              category={category}
+              choices={choices}
+              set={set}
+              setAll={(key, value) => setAll(choices, key, value)}
+            />
+          ))}
+        </Accordion>
       </div>
-      <div className="border-t px-4 py-2 sm:px-5">
-        {/* In the drawer the bar sits under the list on phones too, never over it. */}
-        <SectionFooter state={state} className="max-sm:static" />
-      </div>
+      <SectionFooter state={state} />
     </Body>
   )
 }
 
-/** The drawer's body; ⌘/Ctrl+Enter anywhere inside saves. */
+/** The form's box; ⌘/Ctrl+Enter anywhere inside saves. */
 function Body({ attach, children }: { attach: SectionState['attach']; children: ReactNode }) {
   return (
-    <div ref={attach} className="flex min-h-0 flex-1 flex-col">
+    <div ref={attach} className="grid w-full max-w-[var(--settings-content)] min-w-0 gap-3">
       {children}
     </div>
   )

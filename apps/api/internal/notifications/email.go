@@ -80,7 +80,7 @@ func (s *Service) message(burst []store.Notification) mail.Message {
 			subject, action = "Your workspace subscription has changed", "Review subscription"
 		}
 	}
-	prefs := s.publicURL + "/notifications?prefs=1"
+	prefs := s.publicURL + "/settings/notifications"
 	oneClick := s.publicURL + "/api/v1/public/notifications/unsubscribe?" + url.Values{"token": {s.token(first.UserID, first.Event)}}.Encode()
 	because := fmt.Sprintf("You get this email because you are a member of %s on Helvetly.", first.WorkspaceName)
 	esc := html.EscapeString

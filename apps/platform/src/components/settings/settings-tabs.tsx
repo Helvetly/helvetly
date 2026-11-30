@@ -1,6 +1,7 @@
 'use client'
 import {
   BadgeCheck,
+  Bell,
   BriefcaseBusiness,
   CalendarDays,
   Building2,
@@ -30,6 +31,7 @@ export const SETTINGS_PAGES: Page[] = [
   { label: translate('company'), href: '/settings/company', icon: Store },
   { label: translate('clientEmails'), href: '/settings/emails', icon: Mail },
   { label: translate('account'), href: '/account', icon: UserRound },
+  { label: translate('notifications'), href: '/settings/notifications', icon: Bell },
   { label: translate('documents'), href: '/settings/documents', icon: FileText },
   { label: translate('approvals'), href: '/settings/approvals', icon: BadgeCheck },
   { label: translate('employment'), href: '/settings/employment', icon: BriefcaseBusiness },
