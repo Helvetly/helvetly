@@ -61,19 +61,37 @@ export const Engagements: Story = {
 
 export const EngagementsDark: Story = { ...Engagements, parameters: { dark: true } }
 
-/** A row is compact: name and numbers on one line, the agreement and period on the next, a thin bar. */
-export const EngagementRowCompact: Story = {
+const phone = {
+  viewport: { options: { phone: { name: 'Phone', styles: { width: '390px', height: '844px' } } } },
+}
+/** A phone: each card's text wraps, Details stays an icon in reach, nothing wider than the screen. */
+export const EngagementsPhone: Story = {
+  parameters: phone,
+  globals: { viewport: { value: 'phone' } },
+  render: () => <PortalEngagements />,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement)
+    await expect(await canvas.findByText('Support retainer')).toBeVisible()
+    await expect(canvas.getAllByRole('button', { name: 'Details' })[0]).toBeVisible()
+    await waitFor(() =>
+      expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(window.innerWidth),
+    )
+  },
+}
+
+/** A card: name and status, the agreement and period below, the use so far as a large figure over a thin bar. */
+export const EngagementCard: Story = {
   parameters: engagements([retainer]),
   render: () => <PortalEngagements />,
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement)
     await expect(await canvas.findByText('Support retainer')).toBeVisible()
     await expect(canvas.getByRole('progressbar')).toHaveAccessibleName('4 of 10 hours used')
-    await expect(canvas.getByText('4 / 10 h')).toBeVisible()
-    await expect(canvas.getByText('· 40%')).toBeVisible()
+    await expect(canvasElement.querySelector('[data-usage]')).toHaveTextContent('4 / 10 h')
+    await expect(canvas.getByText('40%')).toBeVisible()
+    await expect(canvas.getByText('Used this period')).toBeVisible()
+    await expect(within(canvas.getByRole('listitem')).getByText('Active')).toBeVisible()
     await expect(canvas.queryByText(/Overage/)).toBeNull()
-    const row = canvas.getByRole('listitem')
-    await expect(row.getBoundingClientRect().height).toBeLessThan(110)
   },
 }
 
@@ -216,9 +234,6 @@ const withHistory = (response: Parameters<typeof http.get>[1]) => ({
     ],
   },
 })
-const phone = {
-  viewport: { options: { phone: { name: 'Phone', styles: { width: '390px', height: '844px' } } } },
-}
 const openActivity = async (canvasElement: HTMLElement) => {
   const canvas = within(canvasElement)
   const details = await canvas.findByRole('button', { name: 'Details' })
@@ -544,6 +559,10 @@ export const Documents: Story = {
     await expect(canvas.getByRole('heading', { name: 'Shared files' })).toBeVisible()
     const toSign = canvas.getByText('Service agreement').closest('li')!
     await expect(within(toSign).getByText('To sign')).toBeVisible()
+    // What waits for the client's signature stands first, on a highlighted card of its own.
+    const waiting = toSign.closest<HTMLElement>('[data-awaiting-signature]')!
+    await expect(waiting).toHaveTextContent('Waiting for your signature')
+    await expect(within(waiting).getAllByRole('listitem')).toHaveLength(1)
     await expect(
       within(toSign).getByText('Sign with the link in the email you received'),
     ).toBeVisible()
@@ -562,6 +581,21 @@ export const Documents: Story = {
 }
 
 export const DocumentsDark: Story = { ...Documents, parameters: { dark: true } }
+
+/** A phone: downloads shrink to icons with tooltips, nothing wider than the screen. */
+export const DocumentsPhone: Story = {
+  parameters: phone,
+  globals: { viewport: { value: 'phone' } },
+  render: () => <PortalDocuments />,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement)
+    await expect(await canvas.findByText('Contract.pdf')).toBeVisible()
+    await expect(canvas.getByRole('link', { name: 'Download Contract.pdf' })).toBeVisible()
+    await waitFor(() =>
+      expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(window.innerWidth),
+    )
+  },
+}
 
 /** From seven documents on, a search box filters them by name. */
 export const DocumentsSearch: Story = {

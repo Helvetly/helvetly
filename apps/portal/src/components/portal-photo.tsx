@@ -20,6 +20,7 @@ import {
 } from '@/lib/portal'
 
 import { cardClass, LoginAvatar } from './portal-bits'
+import { SettingsRow } from './portal-settings-row'
 import { PreviewLock } from './portal-shell'
 
 /** The login's photo on the profile: upload, change or remove it; the account menu follows at once. */
@@ -67,69 +68,68 @@ export function PortalPhoto() {
   }
 
   return (
-    <section
-      aria-labelledby="portal-photo-title"
-      className={cn(cardClass, 'flex flex-wrap items-center gap-4 p-4 sm:p-6')}
+    <SettingsRow
+      id="portal-photo-title"
+      title={translate('photo')}
+      help={translate('shownInYourAccountMenuInsteadOfYourInitials')}
     >
-      <input
-        ref={input}
-        type="file"
-        accept={PHOTO_TYPES.join(',')}
-        className="sr-only"
-        tabIndex={-1}
-        aria-hidden
-        data-testid="portal-photo-input"
-        onChange={(event) => {
-          pick(event.target.files?.[0])
-          event.target.value = ''
-        }}
-      />
-      <LoginAvatar name={session.client.name} src={session.avatar_url} large />
-      <div className="grid min-w-0 flex-1 basis-48 gap-0.5">
-        <h2 id="portal-photo-title" className="text-title-sm font-medium">
-          {translate('photo')}
-        </h2>
-        <p className="text-body-sm text-pretty text-muted-foreground">
-          {translate('shownInYourAccountMenuInsteadOfYourInitials')}
-        </p>
-        {error && <InlineError>{error}</InlineError>}
-      </div>
-      <div className="flex flex-wrap gap-2">
-        <PreviewLock>
-          <Button
-            type="button"
-            variant="outline"
-            disabled={busy}
-            onClick={() => input.current?.click()}
-          >
-            {upload.isPending ? (
-              <LoaderCircle aria-hidden className="animate-spin motion-reduce:animate-none" />
-            ) : (
-              <ImageUp aria-hidden />
-            )}
-            {upload.isPending
-              ? translate('uploading')
-              : session.avatar_url
-                ? translate('changePhoto')
-                : translate('uploadPhoto')}
-          </Button>
-        </PreviewLock>
-        {session.avatar_url && (
+      <div className={cn(cardClass, 'flex flex-wrap items-center gap-4 p-5 sm:p-6')}>
+        <input
+          ref={input}
+          type="file"
+          accept={PHOTO_TYPES.join(',')}
+          className="sr-only"
+          tabIndex={-1}
+          aria-hidden
+          data-testid="portal-photo-input"
+          onChange={(event) => {
+            pick(event.target.files?.[0])
+            event.target.value = ''
+          }}
+        />
+        <LoginAvatar name={session.client.name} src={session.avatar_url} large />
+        <div className="flex min-w-0 flex-1 basis-48 flex-wrap items-center gap-2">
           <PreviewLock>
             <Button
               type="button"
-              variant="destructive-ghost"
+              variant="outline"
               disabled={busy}
-              onClick={() => {
-                setError('')
-                setConfirming(true)
-              }}
+              onClick={() => input.current?.click()}
             >
-              <Trash2 aria-hidden />
-              {translate('remove')}
+              {upload.isPending ? (
+                <LoaderCircle aria-hidden className="animate-spin motion-reduce:animate-none" />
+              ) : (
+                <ImageUp aria-hidden />
+              )}
+              {upload.isPending
+                ? translate('uploading')
+                : session.avatar_url
+                  ? translate('changePhoto')
+                  : translate('uploadPhoto')}
             </Button>
           </PreviewLock>
-        )}
+          {session.avatar_url && (
+            <PreviewLock>
+              <Button
+                type="button"
+                variant="destructive-ghost"
+                disabled={busy}
+                onClick={() => {
+                  setError('')
+                  setConfirming(true)
+                }}
+              >
+                <Trash2 aria-hidden />
+                {translate('remove')}
+              </Button>
+            </PreviewLock>
+          )}
+          {error && (
+            <div className="basis-full">
+              <InlineError>{error}</InlineError>
+            </div>
+          )}
+        </div>
       </div>
       {confirming && (
         <ConfirmDialog
@@ -143,6 +143,6 @@ export function PortalPhoto() {
           }}
         />
       )}
-    </section>
+    </SettingsRow>
   )
 }

@@ -15,7 +15,8 @@ import {
   upcomingSessions,
 } from '@/mocks/scheduling'
 
-import { NextSessionCard, PortalSessions } from './portal-sessions'
+import { PortalSessions } from './portal-sessions'
+import { PortalShell } from './portal-shell'
 
 const S = '/api/v1/public/portal/scheduling'
 const handlers = [...schedulingHandlers, ...portalHandlers]
@@ -42,6 +43,14 @@ export default meta
 type Story = StoryObj<typeof meta>
 
 const body = () => within(document.body)
+/** Opens a one-off session's "…" menu and picks the item whose accessible name matches. */
+const pick = async (canvas: ReturnType<typeof within>, title: string, item: RegExp) => {
+  const card = (await canvas.findByText(title)).closest('li')!
+  await userEvent.click(within(card).getByRole('button', { name: /^Actions for / }))
+  await userEvent.click(
+    await within(await body().findByRole('menu')).findByRole('menuitem', { name: item }),
+  )
+}
 const withUpcoming = (list: ClientSession[], ...more: typeof handlers) => ({
   ...meta.parameters,
   msw: {
@@ -93,13 +102,69 @@ export const Filled: Story = {
 }
 export const FilledDark: Story = { ...Filled, parameters: { ...meta.parameters, dark: true } }
 
+/** The filled page on a phone: one column, nothing wider than the screen. */
 export const Phone: Story = {
   globals: { viewport: { value: 'phone' } },
   play: async ({ canvasElement }) => {
     await within(canvasElement).findByText('Strategy call')
+    await within(canvasElement).findAllByText('Attended')
     await waitFor(() =>
       expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(window.innerWidth),
     )
+  },
+}
+
+/** Ahead: how many sessions and when the next is, in the header. */
+export const HeaderFigures: Story = {
+  play: async ({ canvasElement }) => {
+    const summary = await within(canvasElement).findByLabelText('Summary')
+    await expect(summary.querySelector('[data-figure="upcoming"]')).not.toBeNull()
+    await expect(within(summary).getByText('Next session')).toBeVisible()
+  },
+}
+
+/** Past sessions are compact rows of one card, each with how it went and nothing to ask. */
+export const PastSessions: Story = {
+  play: async () => {
+    const past = within(document.body).getByRole('region', { name: 'Past' })
+    await within(past).findByText('Missed')
+    const lists = past.querySelectorAll(':scope > ul')
+    await expect(lists).toHaveLength(1)
+    await expect(within(past).queryByRole('link', { name: /^Add to calendar/ })).toBeNull()
+    await expect(within(past).queryByRole('button', { name: /^Actions for / })).toBeNull()
+  },
+}
+
+/** A member's read-only preview: the session's writes stay in its menu, off with the reason. */
+export const Preview: Story = {
+  parameters: {
+    ownMain: true,
+    msw: {
+      handlers: [
+        http.get('/api/v1/public/portal/session', () =>
+          HttpResponse.json({ ...portalSession, preview: { started_by: 'Olivia Muster' } }),
+        ),
+        ...withUpcoming([onTime]).msw.handlers,
+      ],
+    },
+  },
+  render: () => (
+    <PortalShell>
+      <PortalSessions />
+    </PortalShell>
+  ),
+  play: async () => {
+    const card = (await body().findByText('Coaching session')).closest('li')!
+    await userEvent.click(within(card).getByRole('button', { name: /^Actions for / }))
+    const menu = await body().findByRole('menu')
+    await expect(
+      within(menu).getByRole('menuitem', { name: /^Reschedule Coaching session/ }),
+    ).toHaveAttribute('aria-disabled', 'true')
+    await expect(
+      within(menu).getByRole('menuitem', { name: /^Cancel session Coaching session/ }),
+    ).toHaveAttribute('aria-disabled', 'true')
+    await userEvent.keyboard('{Escape}')
+    await waitFor(() => expect(body().queryByRole('menu')).toBeNull())
   },
 }
 
@@ -292,7 +357,7 @@ export const CancelNeedsReason: Story = {
   parameters: withUpcoming([onTime]),
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement)
-    await userEvent.click(await canvas.findByRole('button', { name: /^Cancel session Coaching/ }))
+    await pick(canvas, 'Coaching session', /^Cancel session Coaching/)
     const dialog = await body().findByRole('dialog')
     await userEvent.click(within(dialog).getByRole('button', { name: 'Cancel 1 session' }))
     await expect(within(dialog).getByText('Please add a reason.')).toBeVisible()
@@ -326,9 +391,7 @@ export const LateCancel: Story = {
   ),
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement)
-    await userEvent.click(
-      await canvas.findByRole('button', { name: /^Cancel session Strategy call/ }),
-    )
+    await pick(canvas, 'Strategy call', /^Cancel session Strategy call/)
     const dialog = body().getByRole('dialog', { name: 'Cancel Strategy call?' })
     await expect(within(dialog).getByText('Late')).toBeVisible()
     await expect(within(dialog).getByText('1 late cancellation')).toBeVisible()
@@ -347,14 +410,14 @@ export const OnTimeCancel: Story = {
   parameters: withUpcoming([onTime]),
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement)
-    await userEvent.click(await canvas.findByRole('button', { name: /^Cancel session Coaching/ }))
+    await pick(canvas, 'Coaching session', /^Cancel session Coaching/)
     const dialog = body().getByRole('dialog')
     await expect(within(dialog).getByText('Free')).toBeVisible()
     await expect(within(dialog).getByText(/does not count as a used session/)).toBeVisible()
     await expect(within(dialog).queryByText(/late cancellation/)).toBeNull()
     await userEvent.click(within(dialog).getByRole('button', { name: 'Keep session' }))
     await waitFor(() => expect(body().queryByRole('dialog')).toBeNull())
-    await userEvent.click(canvas.getByRole('button', { name: /^Cancel session Coaching/ }))
+    await pick(canvas, 'Coaching session', /^Cancel session Coaching/)
     await userEvent.click(body().getByRole('button', { name: 'Holiday' }))
     await userEvent.click(body().getByRole('button', { name: 'Cancel 1 session' }))
     await expect(await body().findByText('1 session cancelled.')).toBeInTheDocument()
@@ -366,7 +429,7 @@ export const Reschedule: Story = {
   parameters: withUpcoming([onTime]),
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement)
-    await userEvent.click(await canvas.findByRole('button', { name: /^Reschedule / }))
+    await pick(canvas, 'Coaching session', /^Reschedule /)
     const dialog = body().getByRole('dialog', { name: 'Reschedule Coaching session?' })
     const send = within(dialog).getByRole('button', { name: 'Send request' })
     await expect(send).toBeDisabled()
@@ -395,7 +458,7 @@ export const OpenRequest: Story = {
     await expect(
       await canvas.findByText('You asked to cancel this session. Waiting for Muster GmbH.'),
     ).toBeVisible()
-    await expect(canvas.queryByRole('button', { name: /^Cancel session / })).toBeNull()
+    await expect(canvas.queryByRole('button', { name: /^Actions for / })).toBeNull()
     await userEvent.click(canvas.getByRole('button', { name: 'Withdraw request' }))
     await expect(await body().findByText('Your request has been withdrawn.')).toBeInTheDocument()
   },
@@ -508,31 +571,5 @@ export const ErrorState: Story = {
   play: async ({ canvasElement }) => {
     const alerts = await within(canvasElement).findAllByRole('alert', {}, { timeout: 10000 })
     await expect(alerts[0]).toHaveTextContent('Your sessions couldn’t be loaded')
-  },
-}
-
-/** The overview's card: the next session with its join link, or nothing at all. */
-export const NextSession: Story = {
-  render: () => <NextSessionCard />,
-  play: async ({ canvasElement }) => {
-    const card = await within(canvasElement).findByRole('region', { name: 'Next session' })
-    await expect(within(card).getByText('Strategy call')).toBeVisible()
-    await expect(within(card).getByRole('link', { name: /^Join Strategy call/ })).toHaveAttribute(
-      'href',
-      soon.meeting_url,
-    )
-    await expect(within(card).getByRole('link', { name: 'All sessions' })).toHaveAttribute(
-      'href',
-      '/sessions/',
-    )
-  },
-}
-
-export const NoNextSession: Story = {
-  render: () => <NextSessionCard />,
-  parameters: withUpcoming([]),
-  play: async ({ canvasElement }) => {
-    await new Promise((resolve) => setTimeout(resolve, 200))
-    await expect(within(canvasElement).queryByRole('region', { name: 'Next session' })).toBeNull()
   },
 }

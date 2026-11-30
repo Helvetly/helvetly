@@ -14,7 +14,7 @@ export default function BookingLinkPage() {
   return (
     <>
       <PageTitle message="bookTitle" />
-      <main className="min-h-svh bg-background">
+      <main>
         <Suspense>
           <FromLink />
         </Suspense>

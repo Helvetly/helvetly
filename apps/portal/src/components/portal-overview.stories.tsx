@@ -2,7 +2,13 @@ import type { Meta, StoryObj } from '@storybook/nextjs-vite'
 import { http, HttpResponse } from 'msw'
 import { expect, userEvent, waitFor, within } from 'storybook/test'
 
-import { portalEngagements, portalHandlers, portalInvoices, portalSession } from '@/mocks/portal'
+import {
+  portalEngagements,
+  portalHandlers,
+  portalInvoices,
+  portalProfile,
+  portalSession,
+} from '@/mocks/portal'
 import { schedulingHandlers } from '@/mocks/scheduling'
 
 import { PortalOverview } from './portal-overview'
@@ -21,71 +27,70 @@ const phone = {
   viewport: { options: { phone: { name: 'Phone', styles: { width: '390px', height: '844px' } } } },
 }
 
-/** Key numbers on top, then one row per thing to do (overdue first), new files beside it. */
+/** The greeting with key figures; money due as a card with each open invoice, usage, new files and links. */
 export const Filled: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement)
+    // The preferred name, never the company's full legal name.
     await expect(
       await canvas.findByRole('heading', {
         level: 1,
-        name: /^Good (morning|afternoon|evening), Keller AG$/,
+        name: /^Good (morning|afternoon|evening), Anna Keller$/,
       }),
     ).toBeVisible()
     await expect(
       canvas.getByText('Muster GmbH shares your invoices, work and documents here.'),
     ).toBeVisible()
 
-    const tiles = within(await canvas.findByLabelText('Summary'))
-    await expect(tiles.getByText('CHF 4’800.00')).toBeVisible()
-    await expect(tiles.getByText('CHF 860.00')).toBeVisible()
-    // Usage: the engagement closest to its limit, named and linked to its row, with how many more are active.
-    await expect(await tiles.findByText('125% used')).toBeVisible()
-    await expect(tiles.getByRole('link', { name: 'Website maintenance' })).toHaveAttribute(
-      'href',
-      '/engagements/#eng_2',
-    )
-    await expect(tiles.getByText('7.5 of 6 hours used', { exact: false })).toBeVisible()
-    await expect(tiles.getByText('Active')).toBeVisible()
-    await expect(tiles.getByRole('progressbar')).toHaveAccessibleName('7.5 of 6 hours used')
-    await expect(tiles.getByRole('link', { name: '+1 more' })).toHaveAttribute(
-      'href',
-      '/engagements/',
-    )
-    // Every tile the same height.
-    const heights = [...canvasElement.querySelectorAll('dl[aria-label="Summary"] > div')].map(
-      (tile) => Math.round(tile.getBoundingClientRect().height),
-    )
-    await expect(heights).toHaveLength(3)
-    await expect(new Set(heights).size).toBe(1)
+    const figures = within(await canvas.findByLabelText('Summary'))
+    await expect(figures.getByText('CHF 4’800.00')).toBeVisible()
+    // Five shared files make the documents figure; no session, so no session figure.
+    await expect(await figures.findByText('5')).toBeVisible()
+    await expect(figures.queryByText('Next session')).toBeNull()
 
-    const attention = canvas.getByRole('region', { name: 'Needs your attention' })
-    const groups = within(attention)
-      .getAllByRole('list')
-      .map((group) => group.getAttribute('aria-labelledby'))
-    await expect(groups).toEqual(['attention-overdue', 'attention-week', 'attention-later'])
-    const overdue = within(attention).getByRole('list', { name: 'Overdue' })
-    await expect(within(overdue).getByText(`Invoice ${year}-009`)).toBeVisible()
-    await expect(within(overdue).getByText(/12 days overdue/)).toBeVisible()
-    const week = within(attention).getByRole('list', { name: 'This week' })
-    await expect(within(week).getByText(`Invoice ${year}-012`)).toBeVisible()
-    const later = within(attention).getByRole('list', { name: 'Later' })
-    await expect(within(later).getByText(`Invoice ${year}-014`)).toBeVisible()
-    // A sent quote is a document, never a thing to answer.
-    await expect(within(attention).queryByText(/Quote/)).toBeNull()
-    await expect(within(attention).getByRole('link', { name: 'All invoices' })).toHaveAttribute(
+    const money = canvas.getByRole('region', { name: 'Amount due' })
+    await expect(within(money).getByText('CHF 860.00 overdue')).toBeVisible()
+    const rows = within(within(money).getByRole('list', { name: 'Open invoices' })).getAllByRole(
+      'listitem',
+    )
+    // The most urgent first: the overdue one.
+    await expect(rows[0]).toHaveTextContent(`Invoice ${year}-009`)
+    await expect(within(rows[0]!).getByText(/12 days overdue/)).toBeVisible()
+    await expect(
+      within(money).getByRole('link', { name: `Download PDF of invoice ${year}-009` }),
+    ).toHaveAttribute('href', `${P}/invoices/inv_3/pdf`)
+    await expect(within(money).getByRole('link', { name: 'All invoices' })).toHaveAttribute(
       'href',
       '/invoices/',
     )
-    await expect(
-      within(attention).getByRole('link', { name: `Download PDF of invoice ${year}-009` }),
-    ).toHaveAttribute('href', `${P}/invoices/inv_3/pdf`)
+    // Invoices are in the money card only: no to-do list repeating them.
+    await expect(canvas.queryByRole('region', { name: 'Needs your attention' })).toBeNull()
 
-    // No engagements panel beside the to-do list: the usage tile and the Engagements page say it once.
-    await expect(canvas.queryByRole('region', { name: 'Engagements' })).toBeNull()
+    // Usage: the engagement closest to its limit, named and linked to its row, with how many more are active.
+    const usage = await canvas.findByRole('region', { name: 'Engagement usage' })
+    await expect(within(usage).getByText('125% used')).toBeVisible()
+    await expect(within(usage).getByRole('link', { name: 'Website maintenance' })).toHaveAttribute(
+      'href',
+      '/engagements/#eng_2',
+    )
+    await expect(within(usage).getByText('7.5 of 6 hours used', { exact: false })).toBeVisible()
+    await expect(within(usage).getByRole('progressbar')).toHaveAccessibleName('7.5 of 6 hours used')
+    await expect(within(usage).getByRole('link', { name: '+1 more' })).toHaveAttribute(
+      'href',
+      '/engagements/',
+    )
+
     const documents = canvas.getByRole('region', { name: 'Recently shared' })
     await expect(await within(documents).findByText('Contract.pdf')).toBeVisible()
     await expect(within(documents).getByText(`Quote Q-${year}-002 · Rev. 2`)).toBeVisible()
     await expect(within(documents).getAllByRole('listitem')).toHaveLength(3)
+
+    const links = canvas.getByRole('region', { name: 'Your portal' })
+    await expect(within(links).getByRole('link', { name: /^Invoices\s*3 open/ })).toHaveAttribute(
+      'href',
+      '/invoices/',
+    )
+    await expect(within(links).getByRole('link', { name: /^Documents\s*5 files/ })).toBeVisible()
   },
 }
 
@@ -176,12 +181,14 @@ export const SeveralCurrencies: Story = {
   },
 }
 
-/** Nothing due, no engagements, no files: a calm "all set" and no empty sections. */
-export const AllClear: Story = {
+/** Nothing due, no engagements, no files: one calm line instead of empty money cards, and no empty sections. */
+export const NothingDue: Story = {
   parameters: {
     msw: {
       handlers: [
-        http.get(`${P}/invoices`, () => HttpResponse.json({ data: [] })),
+        http.get(`${P}/invoices`, () =>
+          HttpResponse.json({ data: portalInvoices.filter((i) => i.status === 'paid') }),
+        ),
         http.get(`${P}/engagements`, () => HttpResponse.json({ data: [] })),
         http.get(`${P}/documents`, () => HttpResponse.json({ data: [] })),
         ...portalHandlers,
@@ -190,27 +197,43 @@ export const AllClear: Story = {
   },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement)
-    await expect(await canvas.findByText('You’re all set')).toBeVisible()
-    await expect(canvas.getByText('Nothing due')).toBeVisible()
-    await expect(canvas.getByText('Everything is on time')).toBeVisible()
+    const line = await canvas.findByRole('region', { name: 'All invoices paid' })
+    await expect(within(line).getByRole('link', { name: 'All invoices' })).toBeVisible()
+    // A compact line, never a big empty card.
+    await expect(line.getBoundingClientRect().height).toBeLessThan(100)
+    // No figures to show: the header has none.
+    await expect(canvas.queryByLabelText('Summary')).toBeNull()
     await waitFor(() =>
       expect(canvas.queryByRole('region', { name: 'Recently shared' })).toBeNull(),
     )
-    await expect(canvas.queryByRole('region', { name: 'Engagements' })).toBeNull()
-    // The to-do list takes the whole width: no side column leaving a hole.
-    const attention = canvas.getByRole('region', { name: 'Needs your attention' })
-    await expect(attention.getBoundingClientRect().width).toBe(
-      attention.parentElement?.getBoundingClientRect().width,
-    )
+    await expect(canvas.queryByRole('region', { name: 'Engagement usage' })).toBeNull()
+    await expect(canvas.queryByRole('region', { name: 'Needs your attention' })).toBeNull()
   },
 }
 
-export const AllClearDark: Story = {
-  ...AllClear,
-  parameters: { ...AllClear.parameters, dark: true },
+export const NothingDueDark: Story = {
+  ...NothingDue,
+  parameters: { ...NothingDue.parameters, dark: true },
 }
 
-/** No engagements: the usage tile and card are gone, two tiles fill the strip. */
+/** No invoices at all: the line says nothing is due. */
+export const NoInvoices: Story = {
+  parameters: {
+    msw: {
+      handlers: [
+        http.get(`${P}/invoices`, () => HttpResponse.json({ data: [] })),
+        ...portalHandlers,
+      ],
+    },
+  },
+  play: async ({ canvasElement }) => {
+    await expect(
+      await within(canvasElement).findByRole('region', { name: 'Nothing due' }),
+    ).toBeVisible()
+  },
+}
+
+/** No engagements: no usage card. */
 export const NoEngagements: Story = {
   parameters: {
     msw: {
@@ -222,17 +245,13 @@ export const NoEngagements: Story = {
   },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement)
-    await expect(await canvas.findByText('Amount due')).toBeVisible()
-    await waitFor(() =>
-      expect(canvasElement.querySelectorAll('dl[aria-label="Summary"] > div')).toHaveLength(2),
-    )
-    await expect(canvas.queryByText('Engagement usage')).toBeNull()
-    await expect(canvas.queryByRole('region', { name: 'Engagements' })).toBeNull()
+    await expect(await canvas.findByRole('region', { name: 'Amount due' })).toBeVisible()
     await expect(await canvas.findByRole('region', { name: 'Recently shared' })).toBeVisible()
+    await expect(canvas.queryByRole('region', { name: 'Engagement usage' })).toBeNull()
   },
 }
 
-/** One active engagement: no "+N more"; a past one never fills the usage tile. */
+/** One active engagement: no "+N more"; a past one never fills the usage card. */
 export const OneEngagement: Story = {
   parameters: {
     msw: {
@@ -247,18 +266,20 @@ export const OneEngagement: Story = {
     },
   },
   play: async ({ canvasElement }) => {
-    const tiles = within(await within(canvasElement).findByLabelText('Summary'))
-    await expect(await tiles.findByText('40% used')).toBeVisible()
-    await expect(tiles.getByRole('link', { name: 'Support retainer' })).toHaveAttribute(
+    const usage = within(
+      await within(canvasElement).findByRole('region', { name: 'Engagement usage' }),
+    )
+    await expect(await usage.findByText('40% used')).toBeVisible()
+    await expect(usage.getByRole('link', { name: 'Support retainer' })).toHaveAttribute(
       'href',
       '/engagements/#eng_1',
     )
-    await expect(tiles.getByText(/4 of 10 hours used · \d+ days? left|Last day/)).toBeVisible()
-    await expect(tiles.queryByRole('link', { name: /more/ })).toBeNull()
+    await expect(usage.getByText(/4 of 10 hours used · \d+ days? left|Last day/)).toBeVisible()
+    await expect(usage.queryByRole('link', { name: /more/ })).toBeNull()
   },
 }
 
-/** Only past engagements: no usage tile, as with none. */
+/** Only past engagements: no usage card, as with none. */
 export const OnlyPastEngagements: Story = {
   parameters: {
     msw: {
@@ -272,7 +293,7 @@ export const OnlyPastEngagements: Story = {
   },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement)
-    await expect(await canvas.findByText('Amount due')).toBeVisible()
+    await expect(await canvas.findByRole('region', { name: 'Amount due' })).toBeVisible()
     await waitFor(() => expect(canvas.queryByText('Engagement usage')).toBeNull())
   },
 }
@@ -292,6 +313,16 @@ export const LongCompanyName: Story = {
             workspace: { name: longSupplier },
           }),
         ),
+        http.get(`${P}/profile`, () =>
+          HttpResponse.json({
+            ...portalProfile,
+            profile: {
+              ...portalProfile.profile,
+              name: 'Keller Beratung und Treuhand AG mit einem langen Namen',
+              preferred_name: null,
+            },
+          }),
+        ),
         ...portalHandlers,
       ],
     },
@@ -307,19 +338,15 @@ export const LongCompanyName: Story = {
   },
 }
 
-/** A phone: one column in priority order (numbers, to-dos, files), nothing wider than the screen. */
+/** A phone: one column in priority order (money, usage, files, links), nothing wider than the screen. */
 export const Phone: Story = {
   parameters: phone,
   globals: { viewport: { value: 'phone' } },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement)
+    const money = await canvas.findByRole('region', { name: 'Amount due' })
     const documents = await canvas.findByRole('region', { name: 'Recently shared' })
-    const attention = canvas.getByRole('region', { name: 'Needs your attention' })
-    const summary = await canvas.findByLabelText('Summary')
-    await expect(summary.getBoundingClientRect().bottom).toBeLessThanOrEqual(
-      attention.getBoundingClientRect().top,
-    )
-    await expect(attention.getBoundingClientRect().bottom).toBeLessThanOrEqual(
+    await expect(money.getBoundingClientRect().bottom).toBeLessThanOrEqual(
       documents.getBoundingClientRect().top,
     )
     await waitFor(() =>
@@ -328,29 +355,34 @@ export const Phone: Story = {
   },
 }
 
+export const PhoneDark: Story = { ...Phone, parameters: { ...Phone.parameters, dark: true } }
+
 const withSessions = { msw: { handlers: [...schedulingHandlers, ...portalHandlers] } }
 
 /**
- * With Scheduling: the next session (within 7 days) and a free cancellation ending within 24 h join the to-do list
- * under Today, each with one action, and the side column shows the next session in full.
+ * With Scheduling: the next session is the hero beside the money, with Join and Add to calendar; a free
+ * cancellation ending within 24 h is the one thing that needs an answer, and the hero is never repeated there.
  */
 export const WithSessions: Story = {
   parameters: withSessions,
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement)
-    const attention = canvas.getByRole('region', { name: 'Needs your attention' })
-    // Both are hours away: Today, or This week late in the evening.
-    const next = await waitFor(() => {
-      const row = attention.querySelector<HTMLElement>('[data-attention="soc_soon"]')
-      if (!row) throw new Error('no next-session row yet')
-      return row
-    })
-    await expect(within(next).getByText('Strategy call')).toBeVisible()
+    const card = await canvas.findByRole('region', { name: 'Next session' })
+    await expect(within(card).getByText('Strategy call')).toBeVisible()
     await expect(
-      within(next).getByText(/^(Today|Tomorrow), \d\d:\d\d–\d\d:\d\d · Zurich$/),
+      within(card).getByText(/^(Today|Tomorrow), \d\d:\d\d–\d\d:\d\d · Zurich$/),
     ).toBeVisible()
-    await expect(within(next).getAllByRole('link')).toHaveLength(1)
-    await expect(within(next).getByRole('link', { name: 'Join' })).toBeVisible()
+    await expect(within(card).getByRole('link', { name: /^Join Strategy call/ })).toBeVisible()
+    await expect(within(card).getByRole('link', { name: /^Add to calendar: / })).toBeVisible()
+    await expect(within(card).getByRole('link', { name: 'All sessions' })).toHaveAttribute(
+      'href',
+      '/sessions/',
+    )
+    const figures = within(canvas.getByLabelText('Summary'))
+    await expect(figures.getByText('Next session')).toBeVisible()
+
+    const attention = await canvas.findByRole('region', { name: 'Needs your attention' })
+    await expect(attention.querySelector('[data-attention="soc_soon"]')).toBeNull()
     const closing = attention.querySelector<HTMLElement>('[data-attention="soc_german_5"]')!
     await expect(
       within(closing).getByText(/^Free cancellation ends (Today|Tomorrow), /),
@@ -359,46 +391,34 @@ export const WithSessions: Story = {
       'href',
       '/sessions/',
     )
-    // Groups in order of urgency.
-    const groups = within(attention)
-      .getAllByRole('list')
-      .map((group) => group.getAttribute('aria-labelledby'))
-    await expect(groups[0]).toBe('attention-overdue')
-    await expect(groups.at(-1)).toBe('attention-later')
-
-    const card = canvas.getByRole('region', { name: 'Next session' })
-    await expect(within(card).getByText('Strategy call')).toBeVisible()
-    await expect(within(card).getByRole('link', { name: /^Add to calendar: / })).toBeVisible()
-    await expect(within(card).getByRole('link', { name: 'All sessions' })).toHaveAttribute(
-      'href',
-      '/sessions/',
+    // Wide screens: the hero on the left, the money on its right, the same height.
+    const money = canvas.getByRole('region', { name: 'Amount due' })
+    await expect(money.getBoundingClientRect().left).toBeGreaterThan(
+      card.getBoundingClientRect().right,
     )
-    // Wide screens: the to-do list on the left, the next session on the right.
-    await expect(card.getBoundingClientRect().left).toBeGreaterThan(
-      attention.getBoundingClientRect().right,
-    )
+    await expect(money.getBoundingClientRect().top).toBe(card.getBoundingClientRect().top)
+    const links = canvas.getByRole('region', { name: 'Your portal' })
+    await expect(
+      within(links).getByRole('link', { name: /^Sessions\s*\d+ upcoming/ }),
+    ).toHaveAttribute('href', '/sessions/')
   },
 }
 
-/** A phone with sessions: numbers, to-dos, the next session and files in one column, nothing wider than the screen. */
+export const WithSessionsDark: Story = {
+  ...WithSessions,
+  parameters: { ...WithSessions.parameters, dark: true },
+}
+
+/** A phone with sessions: the hero first, then the money, nothing wider than the screen. */
 export const PhoneWithSessions: Story = {
   parameters: { ...phone, ...withSessions },
   globals: { viewport: { value: 'phone' } },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement)
     const card = await canvas.findByRole('region', { name: 'Next session' })
-    const attention = canvas.getByRole('region', { name: 'Needs your attention' })
-    const documents = await canvas.findByRole('region', { name: 'Recently shared' })
-    await expect(attention.getBoundingClientRect().bottom).toBeLessThanOrEqual(
-      card.getBoundingClientRect().top,
-    )
+    const money = await canvas.findByRole('region', { name: 'Amount due' })
     await expect(card.getBoundingClientRect().bottom).toBeLessThanOrEqual(
-      documents.getBoundingClientRect().top,
-    )
-    await canvas.findByText('Amount due')
-    const tiles = [...canvasElement.querySelectorAll('dl[aria-label="Summary"] > div')]
-    await expect(tiles[0]!.getBoundingClientRect().height).toBe(
-      tiles[1]!.getBoundingClientRect().height,
+      money.getBoundingClientRect().top,
     )
     await waitFor(() =>
       expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(window.innerWidth),
@@ -440,7 +460,7 @@ export const SectionError: Story = {
       'Documents couldn’t be loaded',
     )
     await userEvent.hover(within(documents).getByRole('button', { name: 'Try again' }))
-    await expect(await canvas.findByText('CHF 4’800.00')).toBeVisible()
+    await expect((await canvas.findAllByText('CHF 4’800.00'))[0]).toBeVisible()
   },
 }
 

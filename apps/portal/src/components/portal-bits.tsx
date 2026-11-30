@@ -1,5 +1,5 @@
 'use client'
-import { localizedHref } from '@helvetly/i18n'
+import { dateLocale, localizedHref } from '@helvetly/i18n'
 // Small pieces every portal screen shares: page header, card, section states, file and invoice bits.
 import { Avatar, AvatarFallback, AvatarImage } from '@helvetly/ui/components/avatar'
 import { Badge, TONES, type Tone } from '@helvetly/ui/components/badge'
@@ -19,17 +19,52 @@ import {
   type LucideIcon,
 } from 'lucide-react'
 import Link from 'next/link'
-import type { ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
 
 import { translate } from '@/lib/i18n'
 import { portalInvoicePdfUrl, type PortalInvoice } from '@/lib/portal'
 import { scoped } from '@/lib/scope'
 import { initialsOf } from '@/lib/text'
 
-/** Every portal card: the soft shadow the Overview's amount-due hero introduced, so all pages match. */
-export const cardClass = 'rounded-xl bg-card shadow-elevation-soft'
-/** A list row inside a card: the same side padding as a card's `p-4 sm:p-6`. */
-export const rowClass = 'flex items-center gap-3 px-4 py-3.5 sm:gap-4 sm:px-6'
+/** The one page frame: the header, every signed-in page and the booking page share its width, centred. */
+export const containerClass = 'mx-auto w-full max-w-6xl px-4 sm:px-6 lg:px-8'
+/** Every portal card: a hairline border on the card surface and large calm corners, no shadow. */
+export const cardClass = 'rounded-3xl border bg-card'
+/** A list row inside a card: the same side padding as a card's `p-5 sm:p-6`, a quiet hover tint. */
+export const rowClass =
+  'flex items-center gap-3 px-5 py-4 transition-colors hover:bg-muted/50 sm:gap-4 sm:px-6'
+/** A card's secondary line: readable size and contrast, never the tiny grey of a caption. */
+export const metaClass = 'text-body text-muted-foreground'
+/** A card's small uppercase label ("NEXT SESSION", "AMOUNT DUE"). */
+export const labelClass = 'text-caption font-medium tracking-wider text-muted-foreground uppercase'
+
+/**
+ * The page behind every portal screen: off-white in light, near-black in dark, with a soft violet glow in the top
+ * corner. The glow is decorative and stays behind the content.
+ */
+export function PortalCanvas({ children, className }: { children: ReactNode; className?: string }) {
+  return (
+    <div
+      className={cn(
+        'relative isolate min-h-svh bg-[color-mix(in_oklch,var(--card)_55%,var(--background))] text-foreground dark:bg-background',
+        className,
+      )}
+    >
+      <div
+        aria-hidden
+        className="pointer-events-none absolute inset-x-0 top-0 -z-10 h-[36rem] bg-[radial-gradient(60rem_28rem_at_88%_-8%,color-mix(in_oklch,var(--violet-solid)_14%,transparent),transparent)] dark:bg-[radial-gradient(60rem_28rem_at_88%_-8%,color-mix(in_oklch,var(--violet-solid)_22%,transparent),transparent)]"
+      />
+      {children}
+    </div>
+  )
+}
+
+/** "Tuesday · December 1, 2026" in the interface language, for the page header's date line. */
+export function todayLine(now = new Date()) {
+  const weekday = new Intl.DateTimeFormat(dateLocale, { weekday: 'long' }).format(now)
+  const day = new Intl.DateTimeFormat(dateLocale, { dateStyle: 'long' }).format(now)
+  return `${weekday} · ${day}`
+}
 
 /** The supplier's mark: its logo when it has one (and it loads), else its initials on the brand tile. */
 export function WorkspaceMark({
@@ -92,17 +127,61 @@ export function LoginAvatar({
   )
 }
 
-export function PageHeader({ title, children }: { title: string; children?: ReactNode }) {
+/** One key figure of the page header: a small label over a value. */
+export type KeyFigure = { key: string; label: string; value: ReactNode; caption?: ReactNode }
+
+/**
+ * Every page's header: the date line, a large light title, one sentence on what the page holds, and on the right
+ * a few key figures between thin rules (only those that mean something) or the page's main action.
+ */
+export function PageHeader({
+  title,
+  children,
+  action,
+  figures,
+}: {
+  title: string
+  children?: ReactNode
+  action?: ReactNode
+  figures?: KeyFigure[]
+}) {
+  const [date] = useState(() => todayLine())
   return (
-    <header className="grid gap-1.5">
-      <h1 className="text-page font-semibold tracking-tight text-balance sm:text-display">
-        {title}
-      </h1>
-      {children && (
-        <p className="max-w-2xl text-body text-pretty text-muted-foreground sm:text-title-sm">
-          {children}
-        </p>
+    <header className="flex flex-wrap items-end justify-between gap-x-10 gap-y-5">
+      <div className="grid min-w-0 flex-1 basis-80 gap-2">
+        <p className={labelClass}>{date}</p>
+        <h1 className="text-page font-light tracking-tight text-balance sm:text-display">
+          {title}
+        </h1>
+        {children && (
+          <p className="max-w-2xl text-body text-pretty text-muted-foreground sm:text-title-sm">
+            {children}
+          </p>
+        )}
+      </div>
+      {figures && figures.length > 0 && (
+        <dl
+          aria-label={translate('summary')}
+          className="flex flex-wrap gap-y-4 divide-x divide-border max-sm:w-full"
+        >
+          {figures.map((figure) => (
+            <div
+              key={figure.key}
+              data-figure={figure.key}
+              className="grid min-w-0 content-start gap-1 px-5 first:pl-0 last:pr-0 sm:px-6"
+            >
+              <dt className={labelClass}>{figure.label}</dt>
+              <dd className="text-title font-light tracking-tight whitespace-nowrap tabular-nums sm:text-page">
+                {figure.value}
+              </dd>
+              {figure.caption && (
+                <dd className="truncate text-body-sm text-muted-foreground">{figure.caption}</dd>
+              )}
+            </div>
+          ))}
+        </dl>
       )}
+      {action}
     </header>
   )
 }
@@ -119,7 +198,7 @@ export function SectionTitle({
 }) {
   return (
     <div className="flex items-baseline justify-between gap-3">
-      <h2 id={id} className="text-title-sm font-medium">
+      <h2 id={id} className={labelClass}>
         {children}
       </h2>
       {action}
@@ -164,17 +243,29 @@ export function PortalLoadError({ retry }: { retry: () => void }) {
   )
 }
 
-/** A calm centred message with the brand tile, for a list with nothing in it. */
+/** A list with nothing in it: a compact card with the brand tile, a title and one helpful sentence. */
 export function EmptyState({
   icon,
   title,
   children,
+  action,
 }: {
   icon: LucideIcon
   title: string
   children?: ReactNode
+  action?: ReactNode
 }) {
-  return <SharedEmptyState icon={icon} title={title} description={children} className="py-14" />
+  return (
+    <div className={cardClass}>
+      <SharedEmptyState
+        icon={icon}
+        title={title}
+        description={children}
+        action={action}
+        className="py-8 sm:py-10"
+      />
+    </div>
+  )
 }
 
 const FILE_KINDS: { test: RegExp; icon: LucideIcon; tone: Tone; label: string }[] = [
@@ -228,9 +319,24 @@ export function invoiceStatusLabel(invoice: PortalInvoice) {
   return STATUS[status] ?? status.replaceAll('_', ' ')
 }
 
+/** A status as a coloured dot and its word: green done, blue under way, amber due, red wrong, grey over. */
+export function StatusDot({ tone, children }: { tone: Tone; children: ReactNode }) {
+  return (
+    <Badge
+      variant="dot"
+      tone={tone}
+      className="h-auto border-transparent px-0 text-body-sm text-(color:--badge-ink)"
+    >
+      {children}
+    </Badge>
+  )
+}
+
 export function InvoiceStatus({ invoice }: { invoice: PortalInvoice }) {
   return (
-    <Badge tone={TONE[invoiceStatus(invoice)] ?? 'neutral'}>{invoiceStatusLabel(invoice)}</Badge>
+    <StatusDot tone={TONE[invoiceStatus(invoice)] ?? 'neutral'}>
+      {invoiceStatusLabel(invoice)}
+    </StatusDot>
   )
 }
 

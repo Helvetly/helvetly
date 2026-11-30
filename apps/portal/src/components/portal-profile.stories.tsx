@@ -38,9 +38,8 @@ export const SendsOnlyChangedFields: Story = {
   },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement)
-    const submit = await canvas.findByRole('button', { name: 'Request change' })
-    await expect(submit).toBeDisabled()
-    await userEvent.type(canvas.getByLabelText('City'), ' West')
+    await userEvent.type(await canvas.findByLabelText('City'), ' West')
+    const submit = canvas.getByRole('button', { name: 'Request change' })
     await expect(submit).toBeEnabled()
     await userEvent.click(submit)
     await expect(canvas.getByLabelText('City')).toBeDisabled()
@@ -112,10 +111,10 @@ export const PhoneAsE164: Story = {
     const canvas = within(canvasElement)
     const phone = await canvas.findByLabelText('Phone')
     await expect(phone).toHaveValue('078 239 09 99')
-    const submit = canvas.getByRole('button', { name: 'Request change' })
-    await expect(submit).toBeDisabled()
+    await expect(canvas.queryByRole('button', { name: 'Request change' })).toBeNull()
     await userEvent.clear(phone)
     await userEvent.type(phone, '123')
+    const submit = canvas.getByRole('button', { name: 'Request change' })
     await userEvent.click(submit)
     await expect(await canvas.findByText('Enter a valid phone number.')).toBeVisible()
     await expect(phoneSent).toBeUndefined()
@@ -127,15 +126,16 @@ export const PhoneAsE164: Story = {
   },
 }
 
-/** Grouped cards, the pending request as a calm banner on top. */
+/** Settings rows, the pending request as a calm banner on top. */
 export const PendingRequestDark: Story = {
   ...PendingRequest,
   parameters: { ...PendingRequest.parameters, dark: true },
   play: async (context) => {
     await PendingRequest.play?.(context)
     const canvas = within(context.canvasElement)
-    const legends = [...context.canvasElement.querySelectorAll('legend')].map((l) => l.textContent)
-    await expect(legends).toEqual(['Company', 'Contact', 'Address', 'Tax IDs'])
+    await canvas.findByRole('heading', { name: 'Photo' })
+    const titles = canvas.getAllByRole('heading', { level: 2 }).map((h) => h.textContent)
+    await expect(titles).toEqual(['Photo', 'Company', 'Contact', 'Address', 'Tax IDs'])
     // The banner comes before the form.
     const banner = canvas.getByRole('region', { name: 'Pending change request' })
     await expect(
@@ -215,7 +215,7 @@ export const OldRejectionHidden: Story = {
   },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement)
-    await canvas.findByRole('button', { name: 'Request change' })
+    await canvas.findByLabelText('City')
     await expect(canvas.queryByRole('region', { name: 'Rejected change request' })).toBeNull()
   },
 }
@@ -325,13 +325,69 @@ export const AddressLayoutPhoneDark: Story = {
   parameters: { ...AddressLayoutPhone.parameters, dark: true },
 }
 
-/** The request bar follows the scroll only once something changed. */
-export const StickyOnceChanged: Story = {
+/** Nothing typed: no action bar, nothing to send. */
+export const Clean: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement)
-    const bar = (await canvas.findByRole('button', { name: 'Request change' })).parentElement
-    await expect(bar).not.toHaveClass('sticky')
-    await userEvent.type(canvas.getByLabelText('City'), ' West')
+    await canvas.findByLabelText('City')
+    await expect(canvas.queryByTestId('profile-actions')).toBeNull()
+    await expect(canvas.queryByRole('button', { name: 'Request change' })).toBeNull()
+  },
+}
+
+let dirtySent: unknown
+
+/** A change brings the sticky bar; Discard puts the details back, and a request sends the change. */
+export const Dirty: Story = {
+  parameters: {
+    msw: {
+      handlers: [
+        http.post(`${P}/requests`, async ({ request }) => {
+          dirtySent = await request.json()
+          return HttpResponse.json(
+            { id: 'r1', fields: dirtySent, created_at: '2026-11-10T10:00:00Z' },
+            { status: 201 },
+          )
+        }),
+        ...portalHandlers,
+      ],
+    },
+  },
+  play: async ({ canvasElement }) => {
+    dirtySent = undefined
+    const canvas = within(canvasElement)
+    const city = await canvas.findByLabelText('City')
+    await userEvent.type(city, ' West')
+    const bar = canvas.getByTestId('profile-actions')
     await expect(bar).toHaveClass('sticky')
+    await expect(bar).toHaveTextContent('Changes are applied after approval')
+    await userEvent.click(within(bar).getByRole('button', { name: 'Discard changes' }))
+    await expect(city).toHaveValue('Bern')
+    await expect(canvas.queryByTestId('profile-actions')).toBeNull()
+    await userEvent.type(city, ' West')
+    const submit = canvas.getByRole('button', { name: 'Request change' })
+    await expect(submit).toBeEnabled()
+    await userEvent.click(submit)
+    await waitFor(() => expect(dirtySent).toEqual({ city: 'Bern West' }))
+    await waitFor(() => expect(canvas.queryByTestId('profile-actions')).toBeNull())
+  },
+}
+
+export const DirtyDark: Story = {
+  ...Dirty,
+  parameters: { ...Dirty.parameters, dark: true },
+}
+
+/** A phone: rows stacked, the bar above the bottom tab bar, nothing wider than the screen. */
+export const DirtyPhone: Story = {
+  parameters: { ...Dirty.parameters, ...AddressLayoutPhone.parameters },
+  globals: { viewport: { value: 'phone' } },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement)
+    await userEvent.type(await canvas.findByLabelText('City'), ' West')
+    await expect(canvas.getByRole('button', { name: 'Request change' })).toBeVisible()
+    await waitFor(() =>
+      expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(window.innerWidth),
+    )
   },
 }
