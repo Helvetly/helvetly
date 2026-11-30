@@ -81,6 +81,7 @@ func (s *Service) Register(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/v1/public/portal/auth/preview", s.startPreview)
 	mux.HandleFunc("GET /api/v1/public/portal/scope", s.getScope)
 	mux.HandleFunc("GET /api/v1/public/portal/scope/logo", s.getScopeLogo)
+	mux.HandleFunc("GET /api/v1/public/portal/scope/icon", s.getScopeIcon)
 	handle := func(pattern string, h handler) {
 		mux.HandleFunc(pattern, s.signedIn(h))
 	}

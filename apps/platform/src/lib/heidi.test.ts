@@ -174,3 +174,37 @@ test('reads session records and the open_session action', () => {
   expect(recordsEvent).toEqual({ type: 'records', records: [records[0]] })
   expect(actionsEvent).toEqual({ type: 'actions', actions: [actions[0]] })
 })
+
+test('keeps a confirmation’s digest, changes and known effects, and drops malformed ones', () => {
+  const event = toHeidiEvent({
+    type: 'confirmation',
+    id: 'cnf_1',
+    title: 'Record refund',
+    body: 'Refund the last 3 instalments.',
+    confirm_label: 'Record refund',
+    tone: 'default',
+    digest: 'abc',
+    target: '2026/IN/020',
+    changes: [
+      { field: 'amount', to: 'CHF 805.80' },
+      { field: 'name', from: 'A', to: 'B' },
+      { to: 'x' },
+    ],
+    effects: [{ kind: 'financial' }, { kind: 'email', detail: 'a@b.test' }, { kind: 'launch' }],
+  })
+  expect(event).toEqual({
+    type: 'confirmation',
+    id: 'cnf_1',
+    title: 'Record refund',
+    body: 'Refund the last 3 instalments.',
+    confirm_label: 'Record refund',
+    tone: 'default',
+    digest: 'abc',
+    target: '2026/IN/020',
+    changes: [
+      { field: 'amount', to: 'CHF 805.80' },
+      { field: 'name', from: 'A', to: 'B' },
+    ],
+    effects: [{ kind: 'financial' }, { kind: 'email', detail: 'a@b.test' }],
+  })
+})

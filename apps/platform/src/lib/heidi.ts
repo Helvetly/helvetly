@@ -59,6 +59,23 @@ export type HeidiField =
 
 export type HeidiForm = { id: string; question: string; intent?: 'import'; fields: HeidiField[] }
 
+/** One value a confirmed write sets; `from` is the record's current value, absent for a new value. */
+export type HeidiChange = { field: string; from?: string; to: string }
+
+/** A consequence beyond the values, worded by the platform; `detail` names whom or what. */
+export type HeidiEffect = {
+  kind:
+    | 'delete'
+    | 'email'
+    | 'number'
+    | 'pdf'
+    | 'financial'
+    | 'irreversible'
+    | 'portal_sign_out'
+    | 'sessions_cancelled'
+  detail?: string
+}
+
 export type HeidiConfirmation = {
   type: 'confirmation'
   id: string
@@ -66,6 +83,11 @@ export type HeidiConfirmation = {
   body: string
   confirm_label: string
   tone: 'default' | 'destructive'
+  /** Sent back with an approval: the server refuses one for a confirmation that changed since it was shown. */
+  digest?: string
+  target?: string
+  changes?: HeidiChange[]
+  effects?: HeidiEffect[]
 }
 
 /** Who wrote an answer (AI Act Art. 50(2)): the AI model, or Helvetly itself (local command, guide, refusal). */
@@ -345,7 +367,7 @@ export function toHeidiEvent(value: unknown): HeidiEvent | null {
     case 'import':
       return isString(value.import_id) ? { type: 'import', import_id: value.import_id } : null
     case 'confirmation': {
-      const { id, title, body, confirm_label: confirmLabel, tone } = value
+      const { id, title, body, confirm_label: confirmLabel, tone, digest, target } = value
       if (!isString(id) || !isString(title) || !isString(body) || !isString(confirmLabel))
         return null
       return {
@@ -355,6 +377,10 @@ export function toHeidiEvent(value: unknown): HeidiEvent | null {
         body,
         confirm_label: confirmLabel,
         tone: tone === 'destructive' ? 'destructive' : 'default',
+        digest: isString(digest) ? digest : undefined,
+        target: isString(target) && target ? target : undefined,
+        changes: parseChanges(value.changes),
+        effects: parseEffects(value.effects),
       }
     }
     case 'done': {
@@ -416,7 +442,7 @@ export const heidiApi = {
   chat: (form: FormData, signal: AbortSignal) =>
     respond('/heidi/chat', { method: 'POST', form, signal }),
   confirm: (
-    body: { conversation_id: string; confirmation_id: string; approved: boolean },
+    body: { conversation_id: string; confirmation_id: string; approved: boolean; digest?: string },
     signal: AbortSignal,
   ) => respond('/heidi/chat/confirm', { method: 'POST', json: body, signal }),
   conversations: () => request<{ data: HeidiConversation[] }>('/heidi/conversations'),
@@ -456,4 +482,34 @@ export function heidiErrorText(code: string | undefined, message: string): strin
     default:
       return message
   }
+}
+
+function parseChanges(value: unknown): HeidiChange[] | undefined {
+  if (!Array.isArray(value)) return undefined
+  return value.flatMap((item: unknown) =>
+    isRecord(item) && isString(item.field) && isString(item.to)
+      ? [{ field: item.field, to: item.to, ...(isString(item.from) ? { from: item.from } : {}) }]
+      : [],
+  )
+}
+
+const EFFECT_KINDS: readonly HeidiEffect['kind'][] = [
+  'delete',
+  'email',
+  'number',
+  'pdf',
+  'financial',
+  'irreversible',
+  'portal_sign_out',
+  'sessions_cancelled',
+]
+
+function parseEffects(value: unknown): HeidiEffect[] | undefined {
+  if (!Array.isArray(value)) return undefined
+  return value.flatMap((item: unknown) => {
+    if (!isRecord(item)) return []
+    const kind = EFFECT_KINDS.find((known) => known === item.kind)
+    if (!kind) return []
+    return [{ kind, ...(isString(item.detail) && item.detail ? { detail: item.detail } : {}) }]
+  })
 }

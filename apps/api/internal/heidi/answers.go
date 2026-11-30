@@ -322,7 +322,7 @@ func (s *Service) prepareLog(e engagements.EngagementView, request logRequest) (
 	return turn{Text: "I need your approval before recording this work.", Confirmation: confirmationFor(id, request), Pending: &store.HeidiConfirmation{ID: id, Kind: "log_entry", Payload: payload, ExpiresAt: s.now().Add(5 * time.Minute)}}, nil
 }
 func confirmationFor(id string, r logRequest) *Confirmation {
-	return &Confirmation{Type: "confirmation", ID: id, Title: fmt.Sprintf("Log %s %s for %s?", r.Quantity, r.EngagementUnit, r.Client), Body: fmt.Sprintf("Add this quantity to %s, dated %s. Note: %s", r.Title, r.Date, textValue(r.Note)), ConfirmLabel: "Log it", Tone: "default"}
+	return &Confirmation{Type: "confirmation", ID: id, Title: fmt.Sprintf("Log %s %s for %s", r.Quantity, r.EngagementUnit, r.Client), Body: fmt.Sprintf("Add this quantity to %s, dated %s. Note: %s", r.Title, r.Date, textValue(r.Note)), ConfirmLabel: "Log it", Tone: "default"}
 }
 func (s *Service) chooseEngagement(ctx context.Context, q store.Q, sess store.Session, pending store.HeidiConfirmation, message string) (turn, error) {
 	if err := need(sess, "write:engagements"); err != nil {

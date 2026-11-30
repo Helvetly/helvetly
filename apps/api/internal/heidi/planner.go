@@ -53,6 +53,53 @@ func personNames(message string) []string {
 	return found
 }
 
+// resolveFurther reads on from a named client to its invoices, newest first, and from those to the latest one
+// in full (its payments and instalments), so a question about "her invoice" is answered from the record, not a tutorial.
+func resolveFurther(cmd workspaceCommand, data json.RawMessage) []workspaceCommand {
+	var rows []struct {
+		ID        string `json:"id"`
+		IssueDate string `json:"issue_date"`
+	}
+	if json.Unmarshal(data, &rows) != nil {
+		return nil
+	}
+	var next []workspaceCommand
+	switch {
+	case cmd.Operation == "list_clients":
+		for _, c := range rows[:min(2, len(rows))] {
+			next = append(next, workspaceCommand{Operation: "list_invoices", Params: map[string]string{"client_id": c.ID, "sort": "-issue_date", "page_size": "5"}})
+		}
+	case cmd.Operation == "list_invoices" && cmd.Params["client_id"] != "":
+		for _, inv := range rows {
+			if inv.IssueDate != "" {
+				return []workspaceCommand{{Operation: "get_invoice", Params: map[string]string{"id": inv.ID}}}
+			}
+		}
+	}
+	return next
+}
+
+// latestRecord is "the latest/last invoice" and the like in Heidi's languages: answered from the records, not in general.
+var latestRecord = regexp.MustCompile(`(?i)\b(?:latest|last|newest|recent|letzte|neueste|dernière|derniere|ultima|ostatni\p{L}*|najnowsz\p{L}*)\s+(?:\p{L}+\s+)?(?:invoice|quote|rechnung|offerte|angebot|facture|devis|fattura|preventivo|faktur\p{L}*|ofert\p{L}*)`)
+
+// namesWorkspaceData: a capitalised pair counts only when it is a client ("Swiss VAT" is not), checked by the same read.
+func (s *Service) namesWorkspaceData(r *http.Request, sess store.Session, message string) bool {
+	if len(recordNumbers(message)) > 0 || latestRecord.MatchString(message) {
+		return true
+	}
+	for _, name := range personNames(message) {
+		if !canOperate(sess, workspaceOps["list_clients"]) {
+			return false
+		}
+		raw, err := s.execute(r, sess, workspaceCommand{Operation: "list_clients", Params: map[string]string{"search": name}})
+		var found struct{ Data []json.RawMessage }
+		if err == nil && json.Unmarshal(raw, &found) == nil && len(found.Data) > 0 {
+			return true
+		}
+	}
+	return false
+}
+
 // withoutFilters keeps what identifies the records (path values, search, client) and drops every other filter.
 func withoutFilters(op openapi.Operation, c workspaceCommand) workspaceCommand {
 	kept := map[string]string{}
@@ -74,6 +121,10 @@ var stringField = map[string]any{"type": "string"}
 var argSchema = objectSchema("heidi_arguments", map[string]any{"arguments_json": stringField, "question": stringField, "review": stringField, "confirm_label": stringField, "lookup": stringField})
 var decisionSchema = objectSchema("heidi_next", map[string]any{"answer": stringField, "operation": stringField})
 
+// directAnswer is how every workspace answer is shaped: the owner asked for advice on her own records and got a
+// two-branch tutorial that told her to check what Heidi could read.
+const directAnswer = "Shape of the answer: first one or two sentences with the direct recommendation and the concrete figures from the results (record number, client, amounts with currency, instalments), then at most a few short numbered steps naming the screens and buttons, then one short question offering to do the next step when an operation for it exists (\"Shall I prepare the credit note draft?\"). When the request names a client, person or record, it is resolved in the results: use it; when several match, use the most recent and say in one line which one you used and which others exist. Never answer with branches (if A do X, if B do Y) when a fact you can read settles which applies: read it with the next operation and answer for the actual case. Never ask the user to check something you can read, and no boilerplate such as consulting an accountant or tax adviser. Amounts are exact decimals: quote totals, paid, open and last_n_totals (the exact sum of the last n instalments) as given; never estimate."
+
 const maxLookups = 6 // a question about one client's invoices, quotes and documents takes several reads
 
 type planArgs struct {
@@ -86,6 +137,9 @@ type proposedChange struct {
 	Command workspaceCommand `json:"command"`
 	Review  string           `json:"review"`
 	Label   string           `json:"label"`
+	Target  string           `json:"target,omitempty"`
+	Changes []Change         `json:"changes,omitempty"`
+	Effects []Effect         `json:"effects,omitempty"`
 }
 
 func (p proposedChange) available(sess store.Session) bool {
@@ -95,12 +149,11 @@ func (p proposedChange) available(sess store.Session) bool {
 
 func (p proposedChange) confirmation(id string) *Confirmation {
 	op := workspaceOps[p.Command.Operation]
-	details, _ := json.MarshalIndent(p.Command, "", "  ")
 	tone := "default"
-	if op.Destructive {
+	if op.Destructive || op.Method == http.MethodDelete {
 		tone = "destructive"
 	}
-	return &Confirmation{Type: "confirmation", ID: id, Title: op.Summary, Body: p.Review + "\n\n" + string(details), ConfirmLabel: p.Label, Tone: tone}
+	return &Confirmation{Type: "confirmation", ID: id, Title: p.Label, Body: cmp.Or(p.Review, op.Summary), ConfirmLabel: p.Label, Tone: tone, Target: p.Target, Changes: p.Changes, Effects: p.Effects}
 }
 
 func (s *Service) planOperation(r *http.Request, sess store.Session, budget aimodel.Budget, call aimodel.Call, operation string, original ProviderRequest, path, ui, lang string, readFile bool, fileNames []string) (turn, error) {
@@ -158,7 +211,8 @@ func (s *Service) planOperation(r *http.Request, sess store.Session, budget aimo
 		lookups = append(lookups, workspaceCommand{Operation: "list_clients", Params: map[string]string{"search": name}},
 			workspaceCommand{Operation: "list_documents", Params: map[string]string{"search": name}})
 	}
-	for _, cmd := range lookups {
+	for i := 0; i < len(lookups); i++ {
+		cmd := lookups[i]
 		id := cmd.Operation
 		if !canOperate(sess, workspaceOps[id]) {
 			continue
@@ -177,6 +231,7 @@ func (s *Service) planOperation(r *http.Request, sess store.Session, budget aimo
 			continue
 		}
 		evidenceSoFar = append(evidenceSoFar, evidence{Operation: id, Arguments: cmd, Result: facts})
+		lookups = append(lookups, resolveFurther(cmd, found.Data)...)
 	}
 	goal := operation
 	reads := []string{}
@@ -199,7 +254,7 @@ func (s *Service) planOperation(r *http.Request, sess store.Session, budget aimo
 	}
 	// A lookup that goes nowhere still ends in an answer from what was found, or one concrete question, never an error.
 	finish := func(fallback string) (turn, error) {
-		reply, err := generate("final", "Answer the original question now in the user's language from the results so far, choosing no further operation (operation none). Treat amounts as exact decimals. A list is one page; counts come from meta.total. If the results do not answer the question, say in one sentence what you could not find and ask one concrete question that would let you answer it, such as the record number, client or period. Never propose or claim a change.", decisionSchema)
+		reply, err := generate("final", "Answer the original question now in the user's language from the results so far, choosing no further operation (operation none). Treat amounts as exact decimals. A list is one page; counts come from meta.total. If the results do not answer the question, say in one sentence what you could not find and ask one concrete question that would let you answer it, such as the record number, client or period. Never propose or claim a change. "+directAnswer, decisionSchema)
 		if err != nil {
 			return answerOf(sess, reply, spent, err)
 		}
@@ -281,6 +336,7 @@ Return arguments_json as one JSON object with params (path and query values as s
 				args.Label = op.Summary
 			}
 			pending := proposedChange{Access: accessKey(sess), Command: cmd, Review: args.Review, Label: args.Label}
+			pending.Target, pending.Changes, pending.Effects = s.describe(r, sess, op, cmd)
 			raw, _ := json.Marshal(pending)
 			id := auth.NewID("cnf")
 			return turn{Text: args.Review, Tokens: spent, Model: true, Confirmation: pending.confirmation(id), Pending: &store.HeidiConfirmation{ID: id, Kind: "workspace_operation", Payload: raw, ExpiresAt: s.now().Add(5 * time.Minute)}}, nil
@@ -341,7 +397,7 @@ Return arguments_json as one JSON object with params (path and query values as s
 		if workspaceOps[goal].Write {
 			ops = append(ops, goal)
 		}
-		task = "Answer the original question from the actual workspace results in the user's language. Treat amounts as exact decimals, distinguish total, outstanding and paid. For a list include the record number, date and client if relevant. Distinguish empty data from a denied request. Do not invent IDs, records or totals. Lists and query_records read every record: matched is the exact count and rows are the records (rows_complete false means more matched than are listed; say how many). Never describe a result as a page. For anything with conditions or calculations over many records (starting with, ranges, top N, counts, sums or averages per client, currency, status or month, records without something) use query_records, which reads every record; its matched, groups and aggregates are exact, quote them as they are. Never add up amounts yourself. Who did something to a record (issued, paid, voided, changed) is in list_activity with q set to its number. A why question about something that did not happen (no reminders, no email, no number) is answered from the settings first: read them before asking which record. For a why question read the record and every setting that governs it (client emails, invoice and numbering settings, approvals, closed periods, the plan, my role and permissions, notifications), read_help for the rule Helvetly follows there, then name the cause and the setting that decides it with where to change it (Settings → …). For what changed since a time, read list_activity with since and order newest, and query_records with created_at or updated_at on or after it for the kinds asked about. When the question can be read more than one way, answer the most likely reading and say in one short clause what you assumed (paid this month = invoices whose payment came this month); ask back only when no reading is likely. When matched is 0 and values_present holds a value meaning what the user wrote (another language, a spelling, an abbreviation, a longer name), choose the same operation again with that value. A result with an error (an unknown field, a refused filter) is your mistake to correct: choose the same operation again with corrected arguments rather than answering that it failed. If more information or a requested change is needed, choose the next operation from: " + strings.Join(ops, ", ") + ". Use answer with operation=none when finished; ask if a lookup is ambiguous. Never propose a write for a read request."
+		task = "Answer the original question from the actual workspace results in the user's language. Treat amounts as exact decimals, distinguish total, outstanding and paid. For a list include the record number, date and client if relevant. Distinguish empty data from a denied request. Do not invent IDs, records or totals. Lists and query_records read every record: matched is the exact count and rows are the records (rows_complete false means more matched than are listed; say how many). Never describe a result as a page. For anything with conditions or calculations over many records (starting with, ranges, top N, counts, sums or averages per client, currency, status or month, records without something) use query_records, which reads every record; its matched, groups and aggregates are exact, quote them as they are. Never add up amounts yourself. Who did something to a record (issued, paid, voided, changed) is in list_activity with q set to its number. A why question about something that did not happen (no reminders, no email, no number) is answered from the settings first: read them before asking which record. For a why question read the record and every setting that governs it (client emails, invoice and numbering settings, approvals, closed periods, the plan, my role and permissions, notifications), read_help for the rule Helvetly follows there, then name the cause and the setting that decides it with where to change it (Settings → …). For what changed since a time, read list_activity with since and order newest, and query_records with created_at or updated_at on or after it for the kinds asked about. When the question can be read more than one way, answer the most likely reading and say in one short clause what you assumed (paid this month = invoices whose payment came this month); ask back only when no reading is likely. When matched is 0 and values_present holds a value meaning what the user wrote (another language, a spelling, an abbreviation, a longer name), choose the same operation again with that value. A result with an error (an unknown field, a refused filter) is your mistake to correct: choose the same operation again with corrected arguments rather than answering that it failed. If more information or a requested change is needed, choose the next operation from: " + strings.Join(ops, ", ") + ". Use answer with operation=none when finished. Never propose a write for a read or advice request: offer it in the answer instead. " + directAnswer
 		if i == maxLookups-1 {
 			task += " This is the last lookup. Answer using available evidence, or propose the requested write if its identifiers are resolved."
 		}
