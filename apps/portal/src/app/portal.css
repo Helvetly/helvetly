@@ -1,0 +1,72 @@
+/* The marketing hero's pastels (apps/web/src/app/site.css) behind every portal page: mint, sky, peach and lilac washes
+   over white with a faint dot grid, measured from the page's top so a long page keeps them where the hero has them
+   (a fixed layer would end at the first screen in full-page captures). The -ink and -solid shades tint the
+   overview's figures. Plain custom properties and pseudo-elements, so Tailwind's utilities still win on the cards. */
+.portal-canvas {
+  --mint: #e2f6ef;
+  --mint-ink: #0a6b5f;
+  --mint-solid: #12b39b;
+  --sky: #e3f0ff;
+  --sky-ink: #1c55a8;
+  --sky-solid: #3b82f6;
+  --lilac: #efe8ff;
+  --lilac-ink: #5527c9;
+  --lilac-solid: #8b5cf6;
+  --peach: #ffede2;
+  --peach-ink: #9a3f12;
+  --peach-solid: #f97316;
+  /* Over white the pastels alone read washed out; their solids at a fifth give the hero's glow. */
+  --wash-mint: color-mix(in oklab, var(--mint-solid) 20%, transparent);
+  --wash-sky: color-mix(in oklab, var(--sky-solid) 16%, transparent);
+  --wash-lilac: color-mix(in oklab, var(--lilac-solid) 18%, transparent);
+  --wash-peach: color-mix(in oklab, var(--peach-solid) 16%, transparent);
+  --wash-opacity: 1;
+  background-color: #ffffff;
+}
+.dark .portal-canvas {
+  --mint: oklch(0.27 0.05 175);
+  --mint-ink: #7ce8d3;
+  --mint-solid: #22c3a9;
+  --sky: oklch(0.27 0.06 255);
+  --sky-ink: #9cc4ff;
+  --sky-solid: #5b9bff;
+  --lilac: oklch(0.28 0.08 292);
+  --lilac-ink: #c9b5ff;
+  --lilac-solid: #a684ff;
+  --peach: oklch(0.29 0.06 50);
+  --peach-ink: #ffb98d;
+  --peach-solid: #fb8a3c;
+  --wash-mint: var(--mint);
+  --wash-sky: var(--sky);
+  --wash-lilac: var(--lilac);
+  --wash-peach: var(--peach);
+  --wash-opacity: 0.45;
+  background-color: var(--background);
+}
+
+.portal-canvas::before,
+.portal-canvas::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+}
+.portal-canvas::before {
+  opacity: var(--wash-opacity);
+  background:
+    radial-gradient(42rem 32rem at 0% 0%, var(--wash-mint), transparent 70%),
+    radial-gradient(40rem 30rem at 100% 0%, var(--wash-lilac), transparent 70%),
+    radial-gradient(38rem 26rem at 45% 16rem, var(--wash-sky), transparent 70%),
+    radial-gradient(30rem 24rem at 90% 28rem, var(--wash-peach), transparent 70%),
+    radial-gradient(36rem 28rem at 8% 40rem, var(--wash-lilac), transparent 70%);
+}
+.portal-canvas::after {
+  background-image: radial-gradient(
+    circle at center,
+    color-mix(in oklab, var(--foreground) 12%, transparent) 1px,
+    transparent 1.5px
+  );
+  background-size: 22px 22px;
+  mask-image: radial-gradient(64rem 36rem at 50% 10rem, black 15%, transparent 70%);
+}

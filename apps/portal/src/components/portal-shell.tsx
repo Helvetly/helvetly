@@ -274,9 +274,9 @@ function AccountMenu({
 }
 
 /**
- * From `md` up a centred row of round pills: the active page a filled pill with its icon and label, the others
- * round icon buttons with a tooltip (their labels show again from `xl`). Below `md` a fixed bottom bar with icons
- * and labels, the active icon on a filled pill.
+ * From `md` up a centred white pill on a soft shadow holding round pills: the active page a filled pill with its icon
+ * and label, the others round icon buttons with a tooltip (their labels show again from `xl`). Below `md` a fixed
+ * bottom bar with icons and labels, the active icon on a filled pill.
  */
 function PortalNav({ pathname }: { pathname: string }) {
   const participant = usePortalParticipant()
@@ -289,7 +289,7 @@ function PortalNav({ pathname }: { pathname: string }) {
   return (
     <nav
       aria-label={translate('portal')}
-      className="fixed inset-x-0 bottom-0 z-30 border-t bg-card pb-[env(safe-area-inset-bottom)] md:static md:justify-self-center md:rounded-full md:border md:p-1 md:pb-1"
+      className="fixed inset-x-0 bottom-0 z-30 border-t bg-card pb-[env(safe-area-inset-bottom)] md:static md:justify-self-center md:rounded-full md:border md:border-transparent md:p-1 md:pb-1 md:shadow-elevation-soft"
     >
       <ul className="grid auto-cols-fr grid-flow-col md:flex md:items-center md:gap-1">
         {nav.map(({ href, label, icon: Icon }) => {
@@ -443,7 +443,7 @@ export function PortalShell({ children, logoUrl }: { children: ReactNode; logoUr
       <PortalCanvas className="pb-[calc(4.5rem+env(safe-area-inset-bottom))] md:pb-0">
         <header
           ref={markScrolled}
-          className="sticky top-0 z-30 border-b border-transparent transition-colors duration-150 ease-out data-scrolled:border-border data-scrolled:bg-[color-mix(in_oklch,var(--violet-surface)_45%,var(--card))] dark:data-scrolled:bg-background"
+          className="sticky top-0 z-30 border-b border-transparent transition-colors duration-150 ease-out data-scrolled:border-border data-scrolled:bg-card dark:data-scrolled:bg-background"
         >
           <PreviewBanner session={session} onEnd={() => void signOut()} />
           {/* The whole width: brand left, account right, the pills in the viewport's centre (two equal sides). */}
@@ -458,7 +458,8 @@ export function PortalShell({ children, logoUrl }: { children: ReactNode; logoUr
               logoUrl={logoUrl ?? (scope.isSuccess ? scope.data?.logo_url : null) ?? undefined}
             />
             <PortalNav pathname={pathname} />
-            <div className="shrink-0 justify-self-end">
+            {/* A white pill floating like the nav's, as on the homepage header. */}
+            <div className="flex shrink-0 justify-self-end rounded-full bg-card shadow-elevation-soft">
               <AccountMenu
                 session={session}
                 onSwitch={(id) => void switchClient(id)}

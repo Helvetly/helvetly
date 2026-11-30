@@ -1,4 +1,5 @@
 import '@helvetly/ui/globals.css'
+import '../src/app/portal.css'
 import { TooltipProvider } from '@helvetly/ui/components/tooltip'
 import { fontClassName } from '@helvetly/ui/lib/fonts'
 import { cn } from '@helvetly/ui/lib/utils'

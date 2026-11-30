@@ -29,9 +29,11 @@ import { initialsOf } from '@/lib/text'
 
 /** The one page frame: the header, every signed-in page and the booking page share its width, centred. */
 export const containerClass = 'mx-auto w-full max-w-6xl px-4 sm:px-6 lg:px-8'
-/** Every portal card: the card surface with a hairline border tinted by the accent, large calm corners, no shadow. */
-export const cardClass =
-  'rounded-3xl border border-[color-mix(in_oklch,var(--brand-solid)_16%,var(--border))] bg-card'
+/**
+ * Every portal card: a white surface lifted off the pastel page by the soft shadow (a hairline ring in dark), large
+ * calm corners. The border stays transparent so a hover or a state can tint it without moving anything.
+ */
+export const cardClass = 'rounded-3xl border border-transparent bg-card shadow-elevation-soft'
 /** A list row inside a card: the same side padding as a card's `p-5 sm:p-6`, a quiet hover tint. */
 export const rowClass =
   'flex items-center gap-3 px-5 py-4 transition-colors hover:bg-muted/50 sm:gap-4 sm:px-6'
@@ -41,23 +43,19 @@ export const metaClass = 'text-body text-muted-foreground'
 export const labelClass = 'text-caption font-medium tracking-wider text-muted-foreground uppercase'
 
 /**
- * The page behind every portal screen: a soft lavender wash in light, near-black in dark, both with violet and blue
- * glows at the top. The portal's accent is violet: the brand tokens (links, date tiles, the active tab, focus rings)
- * take the violet ones here, so both themes come from the same semantic tokens. The glow is decorative.
+ * The page behind every portal screen: the homepage hero's pastel washes and dot grid over white, deep and faint in
+ * dark (`app/portal.css`). The portal's accent is violet: the brand tokens (links, date tiles, the active tab, focus
+ * rings) take the violet ones here, so both themes come from the same semantic tokens.
  */
 export function PortalCanvas({ children, className }: { children: ReactNode; className?: string }) {
   return (
     <div
       className={cn(
         '[--brand-solid:var(--violet-solid)] [--brand-surface:var(--violet-surface)] [--brand:var(--violet)] [--link:var(--violet)] [--ring:var(--violet-solid)]',
-        'relative isolate min-h-svh bg-[color-mix(in_oklch,var(--violet-surface)_45%,var(--card))] text-foreground dark:bg-background',
+        'portal-canvas relative isolate min-h-svh text-foreground',
         className,
       )}
     >
-      <div
-        aria-hidden
-        className="pointer-events-none absolute inset-x-0 top-0 -z-10 h-[40rem] bg-[radial-gradient(60rem_30rem_at_85%_-10%,color-mix(in_oklch,var(--violet-solid)_24%,transparent),transparent),radial-gradient(50rem_26rem_at_10%_-12%,color-mix(in_oklch,var(--brand-solid)_10%,transparent),transparent)] dark:bg-[radial-gradient(60rem_30rem_at_85%_-10%,color-mix(in_oklch,var(--violet-solid)_22%,transparent),transparent),radial-gradient(50rem_26rem_at_10%_-12%,color-mix(in_oklch,var(--violet-solid)_8%,transparent),transparent)]"
-      />
       {children}
     </div>
   )
