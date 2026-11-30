@@ -202,7 +202,12 @@ function Row({ label, wrap, children }: { label: string; wrap?: boolean; childre
   return (
     <div className="flex min-h-10 items-center gap-3 border-t border-border/60 first:border-t-0">
       <span className="w-36 shrink-0 text-[13.5px] text-muted-foreground">{label}</span>
-      <span className={cn('min-w-0 flex-1 text-[14px]', wrap ? 'py-2 break-words' : 'truncate')}>
+      <span
+        className={cn(
+          'min-w-0 flex-1 text-[14px]',
+          wrap ? 'py-2 break-words whitespace-pre-line' : 'truncate',
+        )}
+      >
         {children}
       </span>
     </div>

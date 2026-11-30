@@ -421,8 +421,16 @@ function Detail({
 
         {(quote.intro || quote.footer || quote.note) && (
           <Panel title={translate('texts')}>
-            {quote.intro && <Row label={translate('intro')}>{quote.intro}</Row>}
-            {quote.footer && <Row label={translate('footer')}>{quote.footer}</Row>}
+            {quote.intro && (
+              <Row label={translate('intro')} wrap>
+                {quote.intro}
+              </Row>
+            )}
+            {quote.footer && (
+              <Row label={translate('footer')} wrap>
+                {quote.footer}
+              </Row>
+            )}
             {quote.note && (
               <p className="mt-2 rounded-lg bg-muted/60 px-3 py-2.5 text-body-sm leading-relaxed whitespace-pre-wrap">
                 <span className="mb-0.5 block text-caption text-muted-foreground">
@@ -563,11 +571,18 @@ function PrimaryButton({
   )
 }
 
-function Row({ label, children }: { label: string; children: ReactNode }) {
+function Row({ label, wrap, children }: { label: string; wrap?: boolean; children: ReactNode }) {
   return (
     <div className="flex min-h-10 items-center gap-3 border-t border-border/60 first:border-t-0">
       <span className="w-36 shrink-0 text-body-sm text-muted-foreground">{label}</span>
-      <span className="min-w-0 flex-1 truncate text-body">{children}</span>
+      <span
+        className={cn(
+          'min-w-0 flex-1 text-body',
+          wrap ? 'py-2 break-words whitespace-pre-line' : 'truncate',
+        )}
+      >
+        {children}
+      </span>
     </div>
   )
 }
