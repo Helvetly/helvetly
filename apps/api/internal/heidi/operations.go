@@ -32,7 +32,9 @@ var workspaceOps = func() map[string]openapi.Operation {
 	for _, op := range openapi.Operations {
 		// HR, raw audit payloads, binary files and exports never enter chat.
 		if !slices.Contains([]string{"Clients", "Invoices", "Quotes", "Documents", "Engagements", "Expenses", "Products", "Books", "Reports", "Scheduling", "Instalments"}, op.Tag) ||
-			(!op.JSONOnly && op.ID != "get_document_content") || op.Upload || strings.Contains(op.ID, "audit_log") || strings.HasPrefix(op.ID, "preview_") {
+			(!op.JSONOnly && op.ID != "get_document_content") || op.Upload || strings.Contains(op.ID, "audit_log") || strings.HasPrefix(op.ID, "preview_") ||
+			// A form's type-ahead matches words as typed; list_products, read whole, answers the same questions.
+			op.ID == "search_products" {
 			continue
 		}
 		ops[op.ID] = op
