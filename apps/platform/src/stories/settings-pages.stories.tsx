@@ -506,14 +506,13 @@ export const Documents: Story = {
     const format = numbering.getByRole('button', { name: /^Number format/ })
     const defaults = within(canvas.getByRole('region', { name: 'Defaults' }))
     const currency = defaults.getByRole('button', { name: /^Currency/ })
-    // The format spans the row, so its placeholders fit on one line; it starts where the other fields do.
+    // The format spans the row (placeholders on one line, a custom format beside the select); it starts where the
+    // other fields do, and a preset's type codes change from the cog beside it.
     await expect(format.getBoundingClientRect().left).toBeCloseTo(
       currency.getBoundingClientRect().left,
       0,
     )
-    await expect(format.getBoundingClientRect().width).toBeGreaterThan(
-      currency.getBoundingClientRect().width,
-    )
+    await expect(numbering.getByRole('button', { name: 'Document type codes' })).toBeVisible()
     await expect(defaults.getByRole('switch', { name: 'Show phone in the footer' })).toBeChecked()
     await expect(defaults.getByRole('switch', { name: 'Show email in the footer' })).toBeChecked()
   },

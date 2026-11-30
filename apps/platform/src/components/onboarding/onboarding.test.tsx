@@ -967,7 +967,7 @@ describe('the welcome', () => {
       await user.click(screen.getByRole('button', { name: /Continue/ }))
       expect(await screen.findByText('Put the running number in exactly once.')).toBeInTheDocument()
       expect(saved).toHaveLength(savedBefore)
-      await user.click(placeholders.getByRole('button', { name: /Running number/ }))
+      await user.click(placeholders.getByRole('button', { name: /^Running number \d/ }))
       await waitFor(() => expect(field).toHaveFocus()) // the caret lands after the placeholder a frame later
       await user.type(field, '/', { skipClick: true })
       await user.click(placeholders.getByRole('button', { name: /^Year \d/ }))
