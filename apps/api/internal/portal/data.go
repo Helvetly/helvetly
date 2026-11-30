@@ -78,20 +78,31 @@ func (s *Service) invoicePDF(w http.ResponseWriter, r *http.Request, sess store.
 	if err != nil {
 		return err
 	}
-	if inv.ClientID != sess.ClientID || inv.Status == "draft" || inv.PDFKey == nil ||
+	if inv.ClientID != sess.ClientID || inv.Status == "draft" ||
 		sess.ParticipantID != "" && (inv.ParticipantContactID == nil || *inv.ParticipantContactID != sess.ParticipantID) {
 		return auth.ErrNotFound
-	}
-	pdf, err := s.files.Get(r.Context(), *inv.PDFKey)
-	if err != nil {
-		return err
 	}
 	name := inv.ID
 	if inv.Number != nil {
 		name = *inv.Number
 	}
-	w.Header().Set("Content-Type", "application/pdf")
-	w.Header().Set("Content-Disposition", mime.FormatMediaType("attachment", map[string]string{"filename": name + ".pdf"}))
+	key, contentType, fileName := inv.PDFKey, "application/pdf", name+".pdf"
+	if inv.IssuedElsewhere() && inv.SourceDocumentID != nil { // an imported invoice: the original the client received
+		doc, err := s.db.Q.Document(r.Context(), sess.Workspace.ID, *inv.SourceDocumentID)
+		if err != nil {
+			return err
+		}
+		key, contentType, fileName = &doc.ObjectKey, doc.ContentType, doc.Name
+	}
+	if key == nil {
+		return auth.ErrNotFound
+	}
+	pdf, err := s.files.Get(r.Context(), *key)
+	if err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", contentType)
+	w.Header().Set("Content-Disposition", mime.FormatMediaType("attachment", map[string]string{"filename": fileName}))
 	w.Header().Set("Cache-Control", "private, no-store")
 	_, _ = w.Write(pdf)
 	return nil
