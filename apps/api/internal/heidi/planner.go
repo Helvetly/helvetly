@@ -24,7 +24,7 @@ func today(sess store.Session, now time.Time) string {
 	if zone, err := time.LoadLocation(sess.Workspace.Timezone); err == nil {
 		now = now.In(zone)
 	}
-	return "\nToday is " + now.Format("Monday, 2006-01-02") + " in the workspace's time zone. Read relative dates (this year, this month, last week, November, Q3) against it without asking which year: a month without a year is the latest one that has begun."
+	return "\nToday is " + now.Format("Monday, 2006-01-02") + " in the workspace's time zone. Read relative dates (this year, this month, last week, November, Q3) against it without asking which year: a month without a year is in the current year, unless the question is about the past (paid in December means last December until this one has begun)."
 }
 
 // recordNumber is a document number such as 2026/IN/034, INV-2026-001 or Q-17: letters or digits joined by / - or ., with a digit.
@@ -74,7 +74,7 @@ var stringField = map[string]any{"type": "string"}
 var argSchema = objectSchema("heidi_arguments", map[string]any{"arguments_json": stringField, "question": stringField, "review": stringField, "confirm_label": stringField, "lookup": stringField})
 var decisionSchema = objectSchema("heidi_next", map[string]any{"answer": stringField, "operation": stringField})
 
-const maxLookups = 4
+const maxLookups = 6 // a question about one client's invoices, quotes and documents takes several reads
 
 type planArgs struct {
 	Arguments                string `json:"arguments_json"`
