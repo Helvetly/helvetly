@@ -1,6 +1,7 @@
 import { RootLayout } from '@helvetly/ui/components/root-layout'
 
 import '@helvetly/ui/globals.css'
+import './portal.css'
 import type { Metadata } from 'next'
 import type { ReactNode } from 'react'
 

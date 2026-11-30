@@ -72,7 +72,16 @@ import { JoinButton, Place, useUpcomingSessions, when } from './portal-sessions'
 const moneyText = (sums: [string, string][]) =>
   sums.map(([currency, total]) => formatMoney(total, currency)).join(' + ')
 
-/** One figure of the overview's row: a label, a large value in the accent (or a state's colour), one line under it. */
+/** The homepage mock's figure colours (`app/portal.css`): a thin bar on top and the icon's chip, never the value. */
+type StatTone = 'sky' | 'mint' | 'peach' | 'lilac'
+const STAT_TONES: Record<StatTone, { bar: string; chip: string }> = {
+  sky: { bar: 'bg-(--sky-solid)', chip: 'bg-(--sky) text-(--sky-ink)' },
+  mint: { bar: 'bg-(--mint-solid)', chip: 'bg-(--mint) text-(--mint-ink)' },
+  peach: { bar: 'bg-(--peach-solid)', chip: 'bg-(--peach) text-(--peach-ink)' },
+  lilac: { bar: 'bg-(--lilac-solid)', chip: 'bg-(--lilac) text-(--lilac-ink)' },
+}
+
+/** One figure of the overview's row: a label, a large value in ink, one line under it; `tone` colours the accents. */
 function Stat({
   id,
   href,
@@ -88,33 +97,31 @@ function Stat({
   label: string
   value: ReactNode
   caption?: ReactNode
-  tone?: 'success' | 'danger'
+  tone: StatTone
 }) {
   return (
     <Link
       href={scoped(href)}
       data-stat={id}
+      data-tone={tone}
       className={cn(
         cardClass,
-        'group/stat grid min-w-0 content-start gap-2 p-4 transition-colors outline-none hover:border-brand-solid/40 focus-visible:ring-3 focus-visible:ring-ring/50 sm:p-5',
+        'group/stat relative grid min-w-0 content-start gap-2 overflow-hidden p-4 transition-colors outline-none hover:border-brand-solid/40 focus-visible:ring-3 focus-visible:ring-ring/50 sm:p-5',
       )}
     >
+      <span aria-hidden className={cn('absolute inset-x-0 top-0 h-0.75', STAT_TONES[tone].bar)} />
       <span className="flex items-center gap-2 text-body-sm text-muted-foreground">
-        <span className="flex size-7 shrink-0 items-center justify-center rounded-full bg-brand-surface text-brand">
+        <span
+          className={cn(
+            'flex size-7 shrink-0 items-center justify-center rounded-full',
+            STAT_TONES[tone].chip,
+          )}
+        >
           <Icon aria-hidden className="size-4 stroke-[1.75]" />
         </span>
         <span className="truncate">{label}</span>
       </span>
-      <span
-        // Not cn(): tailwind-merge would drop the type-scale size for the colour.
-        className={`truncate text-title font-medium tracking-tight tabular-nums sm:text-page ${
-          tone === 'success'
-            ? 'text-success'
-            : tone === 'danger'
-              ? 'text-destructive'
-              : 'text-brand'
-        }`}
-      >
+      <span className="truncate text-title font-medium tracking-tight text-foreground tabular-nums sm:text-page">
         {value}
       </span>
       {caption && <span className="truncate text-body-sm text-muted-foreground">{caption}</span>}
@@ -559,7 +566,7 @@ export function PortalOverview() {
                 ? moneyText(sumByCurrency(open, (i) => i.amount_due))
                 : translate('nothingDue')
             }
-            tone={open.length === 0 ? 'success' : overdue.length > 0 ? 'danger' : undefined}
+            tone={open.length === 0 ? 'mint' : overdue.length > 0 ? 'peach' : 'sky'}
             caption={
               open.length === 0
                 ? translate(
@@ -580,6 +587,7 @@ export function PortalOverview() {
             id="session"
             href="/sessions"
             icon={CalendarDays}
+            tone="lilac"
             label={translate('sessionsNext')}
             value={
               next ? relativeDay(next.starts_at, next.time_zone) : translate('overviewNoSession')
@@ -596,6 +604,7 @@ export function PortalOverview() {
             id="documents"
             href="/documents"
             icon={FolderOpen}
+            tone="mint"
             label={translate('documents')}
             value={documents.data.length}
             caption={
@@ -610,6 +619,7 @@ export function PortalOverview() {
             id="engagements"
             href="/engagements"
             icon={Gauge}
+            tone="lilac"
             label={translate('engagements')}
             value={active.length}
             caption={

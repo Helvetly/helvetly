@@ -54,6 +54,8 @@ export const Filled: Story = {
     await expect(due.getByText('CHF 4’800.00')).toBeVisible()
     await expect(due.getByText('CHF 860.00 overdue')).toBeVisible()
     await expect(stats.querySelector('[data-stat="due"]')).toHaveAttribute('href', '/invoices/')
+    // An overdue balance takes the orange accent; the figure itself stays in ink.
+    await expect(stats.querySelector('[data-stat="due"]')).toHaveAttribute('data-tone', 'peach')
     const documents = await found(stats, '[data-stat="documents"]')
     await expect(within(documents).getByText('5')).toBeVisible()
     await expect(within(documents).getByText('1 to sign')).toBeVisible()
@@ -208,6 +210,7 @@ export const NothingDue: Story = {
     const due = await found(stats, '[data-stat="due"]')
     await expect(within(due).getByText('Nothing due')).toBeVisible()
     await expect(within(due).getByText('All invoices paid')).toBeVisible()
+    await expect(due).toHaveAttribute('data-tone', 'mint')
     const important = canvas.getByRole('region', { name: 'Important now' })
     const line = await found(important, '[data-all-set]')
     await expect(within(line).getByText('All set — nothing needs your attention')).toBeVisible()

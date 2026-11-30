@@ -93,7 +93,7 @@ export function PortalLogin(props: { workspace?: { name: string; logoUrl?: strin
           </Callout>
         )}
         {/* A card from sm up; a phone keeps the full width for the six code boxes. */}
-        <div className="sm:rounded-3xl sm:border sm:bg-card sm:p-10">
+        <div className="sm:rounded-3xl sm:border sm:border-transparent sm:bg-card sm:p-10 sm:shadow-elevation-soft">
           {shared ? (
             <PortalLinksRequest />
           ) : step ? (
