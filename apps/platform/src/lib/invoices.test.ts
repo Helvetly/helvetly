@@ -5,6 +5,8 @@ import { sampleSettings } from '@/test/invoice-api'
 
 import { ApiError } from './api'
 import {
+  DEFAULT_TYPE_CODES,
+  typeCodeErrors,
   defaultExemptionCode,
   einvoiceUrl,
   EINVOICE_FORMATS,
@@ -267,6 +269,39 @@ test('numbers follow the chosen format; credit notes get CN- unless it prints th
   expect(exampleNumber('{TYPE}-{YYYY}{MM}{DD}-{NN}', '2026-03-05', 3, 'credit_note')).toBe(
     'CN-20260305-03',
   )
+})
+
+test("the workspace's type codes print in {TYPE}, a partial invoice the invoice's", () => {
+  const codes = { ...DEFAULT_TYPE_CODES, invoice: 'IN', credit_note: 'GS', quote: 'OF' }
+  expect(exampleNumber('{TYPE}-{YYYY}-{NNN}', '2026-03-05', 2, 'partial', codes)).toBe(
+    'IN-2026-002',
+  )
+  expect(exampleNumber('{TYPE}-{YYYY}-{NNN}', '2026-03-05', 2, 'credit_note', codes)).toBe(
+    'GS-2026-002',
+  )
+  expect(exampleNumber('{YYYY}-{NNN}', '2026-03-05', 2, 'credit_note', codes)).toBe('CN-2026-002')
+  const counters = {
+    series: {
+      invoice: { year: 1, ever: 1 },
+      credit_note: { year: 1, ever: 1 },
+      proforma: { year: 1, ever: 1 },
+      self_billed: { year: 1, ever: 1 },
+    },
+    quote: 7,
+    contract: 4,
+  }
+  expect(nextNumberOf('{YYYY}-{NNN}', '2026-03-05', 'quote', counters, codes)).toBe('OF-2026-007')
+})
+
+test('type codes are 1 to 6 letters or digits, each its own', () => {
+  expect(typeCodeErrors({ ...DEFAULT_TYPE_CODES })).toEqual({})
+  expect(typeCodeErrors({ ...DEFAULT_TYPE_CODES, invoice: 'CN' })).toEqual({
+    credit_note: 'Already the code of Invoice.',
+  })
+  expect(typeCodeErrors({ ...DEFAULT_TYPE_CODES, invoice: 'CN', credit_note: 'INV' })).toEqual({})
+  expect(typeCodeErrors({ ...DEFAULT_TYPE_CODES, quote: '' })).toEqual({
+    quote: 'Use 1 to 6 letters or digits.',
+  })
 })
 
 test('each kind takes the next number of its own counter', () => {

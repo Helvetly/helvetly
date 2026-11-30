@@ -970,7 +970,7 @@ describe('the welcome', () => {
       await user.click(placeholders.getByRole('button', { name: /Running number/ }))
       await waitFor(() => expect(field).toHaveFocus()) // the caret lands after the placeholder a frame later
       await user.type(field, '/', { skipClick: true })
-      await user.click(placeholders.getByRole('button', { name: /{YYYY}/ }))
+      await user.click(placeholders.getByRole('button', { name: /^Year \d/ }))
       expect(field).toHaveValue('FV/{NNN}/{YYYY}')
       expect(screen.getByText(`Your next invoice: FV/001/${year}`)).toBeInTheDocument()
       await user.click(screen.getByRole('button', { name: /Continue/ }))

@@ -37,7 +37,12 @@ const saving = async ({ request }: { request: Request }) => {
   sent.push(body)
   await delay(150)
   // The API answers what was saved: a default format here would reset a custom one mid-test.
-  return HttpResponse.json({ data: sampleSettings({ number_format: body.number_format }) })
+  return HttpResponse.json({
+    data: sampleSettings({
+      ...(body.number_format && { number_format: body.number_format }),
+      ...(body.type_codes && { type_codes: body.type_codes }),
+    }),
+  })
 }
 
 /** What a utility class (text-success, bg-warning-solid…) paints in this page, as the browser's computed colour. */
@@ -239,16 +244,16 @@ export const CustomNumberFormat: Story = {
     await userEvent.clear(field)
     await userEvent.type(field, 'FV-')
     const placeholders = within(numbering.getByRole('group', { name: 'Insert a placeholder' }))
-    await userEvent.click(placeholders.getByRole('button', { name: /{TYPE}/ }))
+    await userEvent.click(placeholders.getByRole('button', { name: 'Document type' }))
     await userEvent.click(numbering.getByRole('button', { name: 'Save' }))
     await expect(
       await numbering.findByText('Put the running number in exactly once.'),
     ).toBeVisible()
     await expect(sent).toHaveLength(0)
     await userEvent.type(field, '-')
-    await userEvent.click(placeholders.getByRole('button', { name: /{YYYY}/ }))
+    await userEvent.click(placeholders.getByRole('button', { name: /^Year \d/ }))
     await userEvent.type(field, '-')
-    await userEvent.click(placeholders.getByRole('button', { name: /{NNN}/ }))
+    await userEvent.click(placeholders.getByRole('button', { name: 'Running number' }))
     const year = new Date().getFullYear()
     await openNextNumbers(numbering)
     const preview = await within(document.body).findByRole('dialog')
@@ -261,6 +266,95 @@ export const CustomNumberFormat: Story = {
     )
     await userEvent.click(numbering.getByRole('button', { name: 'Save' }))
     await waitFor(() => expect(lastSent()?.number_format).toBe('FV-{TYPE}-{YYYY}-{NNN}'))
+  },
+}
+
+/** Opens Custom format and empties it; returns the field and the placeholder buttons. */
+async function customFormat(canvasElement: HTMLElement) {
+  const numbering = await region(canvasElement, 'Numbering')
+  await userEvent.click(numbering.getByRole('button', { name: /Number format/ }))
+  await userEvent.click(await within(document.body).findByRole('option', { name: /Custom format/ }))
+  const field = numbering.getByRole<HTMLInputElement>('textbox', { name: 'Custom format' })
+  await userEvent.clear(field)
+  const placeholders = within(numbering.getByRole('group', { name: 'Insert a placeholder' }))
+  return { numbering, field, placeholders }
+}
+
+/** The custom format is as wide as the select above it; the placeholders sit in one row: Year and Document type
+ * are split buttons, the year's menu picks 2026 or 26 for the main part to insert. */
+export const NumberFormatPlaceholders: Story = {
+  parameters: {
+    viewport: {
+      options: { desktop: { name: 'Desktop', styles: { width: '1440px', height: '900px' } } },
+    },
+  },
+  globals: { viewport: { value: 'desktop' } },
+  play: async ({ canvasElement }) => {
+    const { numbering, field, placeholders } = await customFormat(canvasElement)
+    const select = numbering.getByRole('button', { name: /Number format/ })
+    await expect(field.getBoundingClientRect().width).toBeCloseTo(
+      select.getBoundingClientRect().width,
+      0,
+    )
+    await expect(field.getBoundingClientRect().left).toBeCloseTo(
+      select.getBoundingClientRect().left,
+      0,
+    )
+    const buttons = placeholders.getAllByRole('button')
+    const tops = new Set(buttons.map((button) => Math.round(button.getBoundingClientRect().top)))
+    await expect(tops.size).toBe(1)
+
+    const year = String(new Date().getFullYear())
+    await userEvent.click(placeholders.getByRole('button', { name: `Year ${year}` }))
+    await expect(field).toHaveValue('{YYYY}')
+    await userEvent.click(placeholders.getByRole('button', { name: 'Year format' }))
+    await userEvent.click(
+      await within(document.body).findByRole('menuitemradio', { name: /Year, 2 digits/ }),
+    )
+    await userEvent.type(field, '-')
+    await userEvent.click(placeholders.getByRole('button', { name: `Year ${year.slice(2)}` }))
+    await userEvent.click(placeholders.getByRole('button', { name: 'Month' }))
+    await userEvent.click(placeholders.getByRole('button', { name: 'Day' }))
+    await userEvent.click(placeholders.getByRole('button', { name: 'Document type' }))
+    await userEvent.click(placeholders.getByRole('button', { name: 'Running number' }))
+    await expect(field).toHaveValue('{YYYY}-{YY}{MM}{DD}{TYPE}{NNN}')
+  },
+}
+
+/** The cog edits what {TYPE} prints: each type with its code and the number it makes; a code another type has is
+ * refused before anything is sent, and Save sends the codes alone. */
+export const DocumentTypeCodes: Story = {
+  play: async ({ canvasElement }) => {
+    sent.length = 0
+    const { field, placeholders } = await customFormat(canvasElement)
+    await userEvent.type(field, '{{YYYY}/{{TYPE}/{{NNN}')
+    await userEvent.click(placeholders.getByRole('button', { name: 'Document type codes' }))
+    const editor = within(await within(document.body).findByRole('dialog'))
+    const year = new Date().getFullYear()
+    const invoice = editor.getByLabelText(/^Invoice/)
+    await expect(invoice).toHaveValue('INV')
+    await expect(editor.getByText(`${year}/INV/001`)).toBeVisible()
+
+    await userEvent.clear(invoice)
+    await userEvent.type(invoice, 'cn')
+    await expect(invoice).toHaveValue('CN')
+    await expect(await editor.findByText('Already the code of Invoice.')).toBeVisible()
+    await userEvent.click(editor.getByRole('button', { name: 'Save' }))
+    await expect(sent).toHaveLength(0)
+
+    const credit = editor.getByLabelText(/^Credit note/)
+    await userEvent.clear(credit)
+    await userEvent.type(credit, 'gs')
+    await waitFor(() => expect(editor.queryByText(/Already the code of/)).toBeNull())
+    await expect(editor.getByText(`${year}/GS/001`)).toBeVisible()
+    await userEvent.clear(invoice)
+    await userEvent.type(invoice, 'in-')
+    await expect(invoice).toHaveValue('IN')
+    await userEvent.click(editor.getByRole('button', { name: 'Save' }))
+    await waitFor(() => expect(within(document.body).queryByRole('dialog')).toBeNull())
+    await expect(lastSent()).toEqual({
+      type_codes: expect.objectContaining({ invoice: 'IN', credit_note: 'GS', quote: 'Q' }),
+    })
   },
 }
 

@@ -76,6 +76,7 @@ import {
   invoicesApi,
   nextNumberOf,
   numberFormatError,
+  TYPE_CODE_KINDS,
   formatIban,
   bankErrors,
   ibanInfo,
@@ -99,7 +100,6 @@ import {
   type InvoiceSettings,
   type NextNumbers,
   type NumberFormat,
-  type NumberedKind,
   type VatMode,
   unsupportedSellerCountry,
 } from '@/lib/invoices'
@@ -783,17 +783,6 @@ const FIRST_NUMBERS: NextNumbers = {
 }
 
 /** Every document type the number format numbers. */
-const NEXT_NUMBER_KINDS: { kind: NumberedKind; label: () => string }[] = [
-  { kind: 'invoice', label: () => translate('invoice2') },
-  { kind: 'quote', label: () => translate('quote2') },
-  { kind: 'contract', label: () => translate('contract') },
-  { kind: 'credit_note', label: () => translate('creditNote2') },
-  { kind: 'debit_note', label: () => translate('debitNote2') },
-  { kind: 'prepayment', label: () => translate('prepayment').trim() },
-  { kind: 'proforma', label: () => translate('proforma') },
-  { kind: 'corrected', label: () => translate('correctedInvoice') },
-  { kind: 'self_billed', label: () => translate('selfBilled') },
-]
 
 const bigInput = cn(inputClass, 'placeholder:text-placeholder')
 
@@ -1448,28 +1437,29 @@ function SettingsForm({
                 <FormField
                   id={inputId('number_format')}
                   label={translate('numberFormat')}
-                  width="md"
                   error={shown.number_format}
                 >
-                  <div className="flex items-start gap-2">
-                    <div className="min-w-0 flex-1">
-                      <NumberFormatField
-                        id={inputId('number_format')}
-                        country={values.country}
-                        value={values.number_format}
-                        invalid={Boolean(shown.number_format)}
-                        onChange={(format) => set('number_format', format)}
-                      />
-                    </div>
-                    <span className="flex h-9 items-center">
+                  <NumberFormatField
+                    id={inputId('number_format')}
+                    country={values.country}
+                    value={values.number_format}
+                    invalid={Boolean(shown.number_format)}
+                    onChange={(format) => set('number_format', format)}
+                    aside={
                       <NextNumbersTip
-                        items={NEXT_NUMBER_KINDS.map(({ kind, label }) => ({
+                        items={TYPE_CODE_KINDS.map(({ kind, label }) => ({
                           label: label(),
-                          value: nextNumberOf(values.number_format, today(), kind, nextNumbers),
+                          value: nextNumberOf(
+                            values.number_format,
+                            today(),
+                            kind,
+                            nextNumbers,
+                            settings.type_codes,
+                          ),
                         }))}
                       />
-                    </span>
-                  </div>
+                    }
+                  />
                 </FormField>
                 <ApprovalsRow currency={values.currency} />
               </Section>

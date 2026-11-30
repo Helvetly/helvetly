@@ -130,32 +130,32 @@ func (s *Service) QuoteScheduleProblems(inv store.Invoice) error {
 	return auth.Error(http.StatusUnprocessableEntity, "cannot_send", reasons[0].Message, map[string]any{"reasons": reasons})
 }
 
-// QuoteNumber: Q-{YYYY}-{NNN}, or the workspace's format when it prints the type, so quotes follow it too. Quotes
+// QuoteNumber: Q-{YYYY}-{NNN} (Q being the quote's type code), or the workspace's format when it prints the type, so quotes follow it too. Quotes
 // count per year, so a yearless format would repeat their numbers and keeps the default.
 func (s *Service) QuoteNumber(ctx context.Context, q store.Q, workspaceID, issueDate string, seq int64) (string, error) {
 	set, err := loadSettings(ctx, q, workspaceID)
 	if err != nil {
 		return "", err
 	}
-	format := "Q-{YYYY}-{NNN}"
+	format := "{TYPE}-{YYYY}-{NNN}"
 	if strings.Contains(set.NumberFormat, "{TYPE}") && counterYear(set.NumberFormat, issueDate) != 0 {
 		format = set.NumberFormat
 	}
-	return formatNumber(format, "quote", issueDate, seq), nil
+	return formatNumber(format, set.TypeCodes, "quote", issueDate, seq), nil
 }
 
 // ContractNumber: a contract's number (templates, a contract made from a quote), as QuoteNumber with the type C:
-// C-{YYYY}-{NNN}, or the workspace's format when it prints the type and a year (2026/C/001).
+// C-{YYYY}-{NNN} (C being the contract's type code), or the workspace's format when it prints the type and a year (2026/C/001).
 func (s *Service) ContractNumber(ctx context.Context, q store.Q, workspaceID, date string, seq int64) (string, error) {
 	set, err := loadSettings(ctx, q, workspaceID)
 	if err != nil {
 		return "", err
 	}
-	format := "C-{YYYY}-{NNN}"
+	format := "{TYPE}-{YYYY}-{NNN}"
 	if strings.Contains(set.NumberFormat, "{TYPE}") && counterYear(set.NumberFormat, date) != 0 {
 		format = set.NumberFormat
 	}
-	return formatNumber(format, "contract", date, seq), nil
+	return formatNumber(format, set.TypeCodes, "contract", date, seq), nil
 }
 
 // QuotePDF renders a quote (kind "quote", valid-until in DueDate) with the current seller settings, logo and client;

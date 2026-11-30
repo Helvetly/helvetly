@@ -23,10 +23,51 @@ var (
 	digitRun    = regexp.MustCompile(`[0-9]+`)
 )
 
-// typeLetters is what {TYPE} prints for each document kind.
-var typeLetters = map[string]string{
-	"invoice": "INV", "partial": "INV", "prepayment": "PP", "debit_note": "DN", "corrected": "COR",
+// defaultTypeCodes is what {TYPE} prints for each document kind until the workspace sets its own (type_codes);
+// a partial invoice prints the invoice's code.
+var defaultTypeCodes = map[string]string{
+	"invoice": "INV", "prepayment": "PP", "debit_note": "DN", "corrected": "COR",
 	"credit_note": "CN", "proforma": "PF", "self_billed": "SB", "quote": "Q", "contract": "C",
+}
+
+// typeCodeKinds: the kinds with a code of their own, in the order a duplicate is reported.
+var typeCodeKinds = []string{"invoice", "prepayment", "debit_note", "corrected", "credit_note", "proforma", "self_billed", "quote", "contract"}
+
+var typeCodePattern = regexp.MustCompile(`^[A-Z0-9]{1,6}$`)
+
+// typeCode: what {TYPE} prints for the kind with the workspace's codes.
+func typeCode(codes map[string]string, kind string) string {
+	if kind == "partial" {
+		kind = "invoice"
+	}
+	if c := codes[kind]; c != "" {
+		return c
+	}
+	return defaultTypeCodes[kind]
+}
+
+// parseTypeCode normalises a code: 1 to 6 letters or digits, uppercase.
+func parseTypeCode(v string) (string, string) {
+	v = strings.ToUpper(strings.TrimSpace(v))
+	if !typeCodePattern.MatchString(v) {
+		return "", "Use 1 to 6 letters or digits, such as INV."
+	}
+	return v, ""
+}
+
+// duplicateTypeCodes: each kind whose code an earlier kind already prints, with that kind. Counters go by series,
+// never by code, so two kinds printing the same code would give two documents the same number.
+func duplicateTypeCodes(codes map[string]string) map[string]string {
+	first, dup := map[string]string{}, map[string]string{}
+	for _, k := range typeCodeKinds {
+		c := typeCode(codes, k)
+		if other, ok := first[c]; ok {
+			dup[k] = other
+			continue
+		}
+		first[c] = k
+	}
+	return dup
 }
 
 // parseNumberFormat checks a format; the message says what is wrong with it.
@@ -66,7 +107,7 @@ func counterYear(format, date string) int {
 
 // formatNumber fills the format for a document of the kind issued on date (YYYY-MM-DD) with the sequence seq; a
 // negative seq prints "-", the place of a number a draft does not have yet.
-func formatNumber(format, kind, date string, seq int64) string {
+func formatNumber(format string, codes map[string]string, kind, date string, seq int64) string {
 	return formatToken.ReplaceAllStringFunc(format, func(t string) string {
 		switch t {
 		case "{YYYY}":
@@ -78,7 +119,7 @@ func formatNumber(format, kind, date string, seq int64) string {
 		case "{DD}":
 			return date[8:10]
 		case "{TYPE}":
-			return typeLetters[kind]
+			return typeCode(codes, kind)
 		}
 		if seq < 0 {
 			return "-"
@@ -88,21 +129,21 @@ func formatNumber(format, kind, date string, seq int64) string {
 }
 
 // documentNumber: the format filled in; prefix (CN-, PF-…) keeps the series apart unless the format prints the type.
-func documentNumber(format, prefix, kind, date string, seq int64) string {
+func documentNumber(format string, codes map[string]string, prefix, kind, date string, seq int64) string {
 	if strings.Contains(format, "{TYPE}") {
 		prefix = ""
 	}
-	return prefix + formatNumber(format, kind, date, seq)
+	return prefix + formatNumber(format, codes, kind, date, seq)
 }
 
 // draftNumber: the number a draft will get, with "-" for the running number it gets only when issued.
-func draftNumber(format string, inv store.Invoice, credited *store.Invoice, now time.Time) string {
+func draftNumber(format string, codes map[string]string, inv store.Invoice, credited *store.Invoice, now time.Time) string {
 	_, prefix := seriesOf(inv, credited)
 	date := inv.IssueDate
 	if len(date) < len(time.DateOnly) {
 		date = now.Format(time.DateOnly)
 	}
-	return documentNumber(format, prefix, inv.Kind, date, -1)
+	return documentNumber(format, codes, prefix, inv.Kind, date, -1)
 }
 
 // NumberSuggestion: the format the imported numbers follow, and the last sequence of its latest year.

@@ -57,6 +57,7 @@ export const AUDIT_KINDS = [
   'workspace.portal_domain_removed',
   'workspace.reply_to_changed',
   'workspace.client_emails_changed',
+  'workspace.type_codes_changed',
   'sales_tax.connected',
   'sales_tax.disconnected',
   'portal.preview_started',
