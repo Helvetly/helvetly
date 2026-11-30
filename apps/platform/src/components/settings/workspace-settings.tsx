@@ -257,7 +257,7 @@ export function GeneralCard({
           <FormField
             id="workspace-number-format"
             label={translate('numberAndDateFormat')}
-            width="md"
+            width="full"
             error={form.errors.numberFormat}
             tip={translate('howAmountsAndDatesAreWrittenForEveryone')}
             status={canZone ? undefined : translate('onlyAnOwnerOrAdminCanChangeTheFormat')}
