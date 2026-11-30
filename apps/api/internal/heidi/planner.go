@@ -125,6 +125,9 @@ func (s *Service) planOperation(r *http.Request, sess store.Session, budget aimo
 		}{op.Params, op.Body})
 		task := "Prepare " + op.ID + " (" + op.Summary + "). " + op.Description + "\nSchema: " + string(spec) + `
 Return arguments_json as one JSON object with params (path and query values as strings) and body (the documented JSON body if needed). Use actual record IDs only when supplied by the user or found in results, never guess them. Use only values the user requested and documented defaults. For a general search use search/filter parameters. If you need a record ID, choose one read-only lookup in lookup first (otherwise empty). Choose only from: ` + strings.Join(reads, ", ") + `. If required information is missing, ask one concise question instead, with empty arguments_json. For writes give a concrete review in the user's language including recipient, record identifiers, amounts and values; confirm_label names the action. No claim of completion.`
+		if op.ID != goal {
+			task += "\nThis is the lookup that finds the record for " + goal + ": fill arguments_json with search or filter values from the request (a record number such as 2026/IN/034 goes in search) and leave lookup empty."
+		}
 		reply, err := generate(fmt.Sprintf("arguments_%d", i), task, argSchema)
 		if err != nil {
 			return answerOf(sess, reply, spent, err)
@@ -132,6 +135,10 @@ Return arguments_json as one JSON object with params (path and query values as s
 		var args planArgs
 		if err = json.Unmarshal([]byte(reply.Text), &args); err != nil {
 			return turn{}, invalid("Could not interpret the operation. Please rephrase your request.")
+		}
+		// Models repeat the operation they are preparing, or the goal they are looking up for, as the lookup.
+		if args.Lookup == op.ID || (args.Lookup == goal && op.ID != goal) {
+			args.Lookup = ""
 		}
 		if args.Lookup != "" && args.Lookup != "none" {
 			if !slices.Contains(reads, args.Lookup) || args.Lookup == op.ID || i == maxLookups {
@@ -201,7 +208,7 @@ Return arguments_json as one JSON object with params (path and query values as s
 		if workspaceOps[goal].Write {
 			ops = append(ops, goal)
 		}
-		task = "Answer the original question from the actual workspace results in the user's language. Treat amounts as exact decimals, distinguish total, outstanding and paid. For a list include the record number, date and client if relevant. Distinguish empty data from a denied request. Do not invent IDs, records or totals. A result marked partial omits data. If more information or a requested change is needed, choose the next operation from: " + strings.Join(ops, ", ") + ". Use answer with operation=none when finished; ask if a lookup is ambiguous. Never propose a write for a read request."
+		task = "Answer the original question from the actual workspace results in the user's language. Treat amounts as exact decimals, distinguish total, outstanding and paid. For a list include the record number, date and client if relevant. Distinguish empty data from a denied request. Do not invent IDs, records or totals. A result marked partial omits data: a list is one page of at most 20 records, so take counts from meta.total and never describe the answer as what you see on a page; for totals, open, overdue or paid amounts use a summary operation (get_invoices_summary, get_expense_summary, get_engagements_summary) instead of adding up a page. If more information or a requested change is needed, choose the next operation from: " + strings.Join(ops, ", ") + ". Use answer with operation=none when finished; ask if a lookup is ambiguous. Never propose a write for a read request."
 		if i == maxLookups-1 {
 			task += " This is the last lookup. Answer using available evidence, or propose the requested write if its identifiers are resolved."
 		}

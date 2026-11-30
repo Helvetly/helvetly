@@ -507,3 +507,45 @@ func TestEngagementFactsRetainProgressAndCounters(t *testing.T) {
 		t.Fatal(string(facts), err)
 	}
 }
+
+func TestRecordByNumberIsLookedUpThenRead(t *testing.T) {
+	s, mux, p, _ := modelFixture(t)
+	var paths []string
+	s.SetAPI(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		paths = append(paths, r.URL.Path+"?"+r.URL.RawQuery)
+		switch r.URL.Path {
+		case "/api/v1/invoices":
+			auth.WriteJSON(w, 200, map[string]any{"data": []any{map[string]string{"id": "inv_34", "number": "2026/IN/034"}}, "meta": map[string]int{"total": 1}})
+		case "/api/v1/invoices/inv_34":
+			auth.WriteJSON(w, 200, map[string]any{"data": map[string]string{"id": "inv_34", "number": "2026/IN/034", "total": "1340.00"}})
+		default:
+			w.WriteHeader(404)
+		}
+	}))
+	p.scope = func(ProviderRequest) (ProviderReply, error) {
+		return structured(map[string]any{"in_scope": true, "operation": "get_invoice"})
+	}
+	p.answer = func(_ context.Context, r ProviderRequest) (ProviderReply, error) {
+		looked := strings.Contains(r.Message, "inv_34")
+		switch {
+		case r.Schema.Name == "heidi_arguments" && !looked && strings.Contains(r.Instructions, "Prepare list_invoices"):
+			// The model names the operation it is preparing as its lookup again, as seen in production.
+			return structured(map[string]string{"arguments_json": `{"params":{"search":"2026/IN/034"},"body":null}`, "lookup": "list_invoices"})
+		case r.Schema.Name == "heidi_arguments" && !looked:
+			return structured(map[string]string{"arguments_json": "", "lookup": "list_invoices"})
+		case r.Schema.Name == "heidi_arguments":
+			return structured(map[string]string{"arguments_json": `{"params":{"id":"inv_34"}}`})
+		case strings.Contains(r.Message, "1340.00"):
+			return structured(map[string]string{"operation": "none", "answer": "2026/IN/034: CHF 1340.00"})
+		default:
+			return structured(map[string]string{"operation": "get_invoice"})
+		}
+	}
+	w := chat(t, mux, "by-number", "give me details of 2026/IN/034")
+	if w.Code != 200 || !strings.Contains(w.Body.String(), "CHF 1340.00") {
+		t.Fatalf("%d %s paths=%v", w.Code, w.Body, paths)
+	}
+	if len(paths) != 2 || !strings.Contains(paths[0], "search=2026%2FIN%2F034") {
+		t.Fatalf("paths=%v", paths)
+	}
+}
