@@ -3,6 +3,7 @@ package heidi
 import (
 	"bytes"
 	"encoding/json"
+	"math/big"
 	"slices"
 	"strings"
 
@@ -172,6 +173,7 @@ func workspaceFacts(sess store.Session, operation string, raw json.RawMessage) (
 		return v
 	}
 	result := clean(value, 0)
+	addTailTotals(result, 0)
 	facts, err := json.Marshal(map[string]any{"data": result, "partial": partial})
 	if err != nil {
 		return nil, err
@@ -180,4 +182,53 @@ func workspaceFacts(sess store.Session, operation string, raw json.RawMessage) (
 		return nil, auth.Error(413, "result_too_large", "Narrow your search to fewer records or a shorter date range.", nil)
 	}
 	return facts, nil
+}
+
+// addTailTotals gives every instalment schedule the exact sums of its last n instalments, so "refund the last
+// three" is a quoted figure, not the model's arithmetic.
+func addTailTotals(v any, depth int) {
+	switch x := v.(type) {
+	case []any:
+		for _, item := range x {
+			addTailTotals(item, depth+1)
+		}
+	case map[string]any:
+		if depth > 7 {
+			return
+		}
+		for _, child := range x {
+			addTailTotals(child, depth+1)
+		}
+		items, _ := x["items"].([]any)
+		if _, ok := x["interval"]; !ok || len(items) < 2 {
+			return
+		}
+		amount, paid := new(big.Rat), new(big.Rat)
+		var tails []any
+		for n := 1; n <= len(items); n++ {
+			item, _ := items[len(items)-n].(map[string]any)
+			a, okA := decimal(item["effective"])
+			if !okA {
+				a, okA = decimal(item["amount"])
+			}
+			p, okP := decimal(item["paid"])
+			if !okA || !okP {
+				return
+			}
+			amount.Add(amount, a)
+			paid.Add(paid, p)
+			tails = append(tails, map[string]any{"last": n, "amount": amount.FloatString(2), "paid": paid.FloatString(2)})
+		}
+		x["last_n_totals"] = tails
+	}
+}
+
+func decimal(v any) (*big.Rat, bool) {
+	switch x := v.(type) {
+	case string:
+		return new(big.Rat).SetString(x)
+	case json.Number:
+		return new(big.Rat).SetString(x.String())
+	}
+	return nil, false
 }

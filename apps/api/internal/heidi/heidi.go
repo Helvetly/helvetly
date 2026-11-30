@@ -166,6 +166,7 @@ func (s *Service) conversation(w http.ResponseWriter, r *http.Request, sess stor
 					return err
 				}
 				list[at].Confirmation = confirmationFor(pending.ID, request)
+				list[at].Confirmation.Digest = digest(pending)
 			case "workspace_operation":
 				var change proposedChange
 				if e := json.Unmarshal(pending.Payload, &change); e != nil {
@@ -173,6 +174,7 @@ func (s *Service) conversation(w http.ResponseWriter, r *http.Request, sess stor
 				}
 				if change.available(sess) {
 					list[at].Confirmation = change.confirmation(pending.ID)
+					list[at].Confirmation.Digest = digest(pending)
 				}
 			}
 		}
@@ -360,6 +362,11 @@ type Confirmation struct {
 	Body         string `json:"body"`
 	ConfirmLabel string `json:"confirm_label"`
 	Tone         string `json:"tone"`
+	// Digest is sent back with an approval: a confirmation that changed meanwhile is refused.
+	Digest  string   `json:"digest,omitempty"`
+	Target  string   `json:"target,omitempty"`
+	Changes []Change `json:"changes,omitempty"`
+	Effects []Effect `json:"effects,omitempty"`
 }
 type turn struct {
 	memoryTopic      string // catalogue identifier, never an argument or record name

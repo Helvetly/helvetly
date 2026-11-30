@@ -180,7 +180,7 @@ func TestEngagementConfirmationSurvivesReloadAndExecutesOnce(t *testing.T) {
 	if w.Code != 200 || !strings.Contains(w.Body.String(), `"confirmation"`) {
 		t.Fatalf("reload: %d %s", w.Code, w.Body)
 	}
-	payload := `{"conversation_id":"work","confirmation_id":"` + c.ID + `","approved":true}`
+	payload := `{"conversation_id":"work","confirmation_id":"` + c.ID + `","approved":true,"digest":"` + c.Digest + `"}`
 	statuses := make(chan int, 2)
 	var wg sync.WaitGroup
 	for range 2 {
@@ -213,7 +213,7 @@ func TestEngagementChoiceAndExpiredConfirmation(t *testing.T) {
 	w = chat(t, mux, "choice", "Engagement: Lesson two (#2)")
 	c := findConfirmation(t, w)
 	s.now = func() time.Time { return time.Now().Add(6 * time.Minute) }
-	w = call(mux, "POST", "/api/v1/heidi/chat/confirm", `{"conversation_id":"choice","confirmation_id":"`+c.ID+`","approved":true}`, "application/json")
+	w = call(mux, "POST", "/api/v1/heidi/chat/confirm", `{"conversation_id":"choice","confirmation_id":"`+c.ID+`","approved":true,"digest":"`+c.Digest+`"}`, "application/json")
 	if w.Code != 409 {
 		t.Fatalf("expired: %d %s", w.Code, w.Body)
 	}

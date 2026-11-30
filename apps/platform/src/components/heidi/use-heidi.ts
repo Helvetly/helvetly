@@ -419,7 +419,12 @@ export function useHeidiChat(
       }))
       const ended = await run(open.messageId, (signal) =>
         heidiApi.confirm(
-          { conversation_id: conversationId, confirmation_id: open.id, approved },
+          {
+            conversation_id: conversationId,
+            confirmation_id: open.id,
+            approved,
+            digest: open.digest,
+          },
           signal,
         ),
       )

@@ -20,6 +20,7 @@ func (s *Service) confirm(w http.ResponseWriter, r *http.Request, sess store.Ses
 		ConversationID string `json:"conversation_id"`
 		ConfirmationID string `json:"confirmation_id"`
 		Approved       *bool  `json:"approved"`
+		Digest         string `json:"digest"`
 	}
 	if !s.auth.Decode(w, r, &body) {
 		return nil
@@ -49,6 +50,10 @@ func (s *Service) confirm(w http.ResponseWriter, r *http.Request, sess store.Ses
 		}
 		if !pending.ExpiresAt.After(s.now()) {
 			return auth.Error(409, "confirmation_expired", "This confirmation expired. Send the request again.", nil)
+		}
+		// An approval holds only for exactly what was shown; declining needs no proof.
+		if *body.Approved && body.Digest != digest(pending) {
+			return auth.Error(409, "confirmation_changed", "This confirmation changed after it was shown. Review it again.", nil)
 		}
 		if pending.Kind == "workspace_operation" {
 			var change proposedChange
@@ -99,7 +104,7 @@ func (s *Service) confirm(w http.ResponseWriter, r *http.Request, sess store.Ses
 		// The member already confirmed; finish the single dispatch and retain its outcome even if the tab disconnects.
 		ctx, cancel := context.WithTimeout(context.WithoutCancel(r.Context()), time.Minute)
 		defer cancel()
-		raw, opErr := s.execute(r.WithContext(ctx), sess, dispatch.Command)
+		raw, opErr := s.execute(r.WithContext(confirmed(ctx)), sess, dispatch.Command)
 		result.Text = "✓ " + dispatch.Label
 		if opErr == nil && raw != nil {
 			var changed bool

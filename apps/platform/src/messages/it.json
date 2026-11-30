@@ -6676,5 +6676,19 @@
   "engagementReopened": "Riaperto",
   "allUsedAndEndedMarkDone": "Tutto utilizzato e la data di fine è passata. Segnarlo come concluso?",
   "upcomingPeriod": "Periodo in arrivo",
-  "periodStartsOn": "Inizia il {date}"
+  "periodStartsOn": "Inizia il {date}",
+  "heidiWillTitle": "Heidi farà: {action}",
+  "heidiConfirmTarget": "Record",
+  "heidiConfirmChanges": "Cosa cambia",
+  "heidiConfirmEffects": "Cos’altro succede",
+  "heidiEffectDelete": "Elimina {detail}",
+  "heidiEffectDeleteRecord": "Elimina questo record",
+  "heidiEffectEmail": "Invia un’e-mail a {detail}",
+  "heidiEffectEmailClient": "Invia un’e-mail al cliente",
+  "heidiEffectNumber": "Assegna il prossimo numero di documento",
+  "heidiEffectPdf": "Crea il PDF",
+  "heidiEffectFinancial": "Lo registra nel registro finanziario, che non si può modificare in seguito",
+  "heidiEffectIrreversible": "Non si può annullare",
+  "heidiEffectPortalSignOut": "Disconnette il cliente dal portale clienti",
+  "heidiEffectSessionsCancelled": "Annulla le prossime sessioni del cliente senza inviargli e-mail"
 }

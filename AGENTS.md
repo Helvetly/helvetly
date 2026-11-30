@@ -426,7 +426,13 @@ are the reference.
   size attributes: its email URL serves a copy scaled to 44 px high.
 - **Heidi** (`internal/heidi`): local record answers and model-assisted lookups use the current membership. Selected
   operations run through the signed-in platform API with its permission, billing and approval checks. A proposed
-  API write requires confirmation. The platform can also offer the current screen's available controls for the
+  API write requires confirmation: the dispatcher refuses any non-GET operation outside the confirm endpoint, the card
+  (`confirm_summary.go`) names the record, every value set (old → new) and the effects (email, number, PDF, money
+  event, deletion), and an approval must return the card's `digest` (a hash of its id and stored operation and body)
+  within 5 minutes, so a changed proposal needs a new confirmation; a chat message ("do it") never approves.
+  A question naming a client, person, record number or "latest invoice" is answered from the records, even as
+  advice: the planner reads a named client's newest issued invoice in full, instalment schedules carry the exact
+  `last_n_totals`, and answers lead with the recommendation and figures, then steps, then an offer of the next action. The platform can also offer the current screen's available controls for the
   person to activate. Model inputs can include bounded lookup results and specifically requested non-HR documents
   under the versioned personal AI approval. Reads are never one page: a list operation reads every page with its filters, and `query_records` (`heidi/query.go`) reads every record of a kind through its guarded list operation and filters, sorts, groups (also by a date's month, year or weekday) and totals them in Go, exact decimals per currency, so the model states the question and the server counts. When text conditions match nothing it returns the values present and the candidates, so names in another language still resolve. Before the model is asked, record numbers and capitalised names in the question are looked up, and the record open on the screen (`?drawer=` or the page's `?id=`; the platform sends `search` with `path`) is read; the list's filters describe "these". Every planner first reads the invoice settings, client emails and approvals (so "why didn't …" is answered from them); settings reads (`heidi/settings_facts.go`) are whole except credentials, bank details, images and HR; `list_activity` is the audit log without payloads (who did what, when), also read for a record number in the question; `read_help` gives the guide's sections. The classifier names the question's language and every step answers in it; today's date in the workspace's zone is given. Personal memory is held per workspace membership: successful topic
   counts rank suggestions. Account settings show, clear or disable memory; removing membership deletes it.

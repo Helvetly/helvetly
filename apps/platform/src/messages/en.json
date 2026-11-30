@@ -6676,5 +6676,19 @@
   "engagementReopened": "Reopened",
   "allUsedAndEndedMarkDone": "All used and past its end date. Mark it as done?",
   "upcomingPeriod": "Upcoming period",
-  "periodStartsOn": "Starts {date}"
+  "periodStartsOn": "Starts {date}",
+  "heidiWillTitle": "Heidi will: {action}",
+  "heidiConfirmTarget": "Record",
+  "heidiConfirmChanges": "What changes",
+  "heidiConfirmEffects": "What else happens",
+  "heidiEffectDelete": "Deletes {detail}",
+  "heidiEffectDeleteRecord": "Deletes this record",
+  "heidiEffectEmail": "Sends an email to {detail}",
+  "heidiEffectEmailClient": "Sends an email to the client",
+  "heidiEffectNumber": "Assigns the next document number",
+  "heidiEffectPdf": "Creates the PDF",
+  "heidiEffectFinancial": "Records it in the financial log, which cannot be edited later",
+  "heidiEffectIrreversible": "This cannot be undone",
+  "heidiEffectPortalSignOut": "Signs the client out of the client portal",
+  "heidiEffectSessionsCancelled": "Cancels the client’s upcoming sessions without emailing them"
 }

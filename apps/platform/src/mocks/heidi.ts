@@ -186,10 +186,17 @@ function deleteAnswer(conversation: string): Step[] {
   const confirmation: HeidiConfirmation = {
     type: 'confirmation',
     id: `cnf_${Date.now()}`,
-    title: `Delete ${client.company}?`,
+    title: `Delete ${client.company}`,
     body: `${client.company} has no open invoices. Deleting removes the client and their contact details; invoices you already sent stay in your records.`,
     confirm_label: 'Delete client',
     tone: 'destructive',
+    digest: 'mock',
+    target: client.company,
+    effects: [
+      { kind: 'delete', detail: client.company },
+      { kind: 'portal_sign_out' },
+      { kind: 'sessions_cancelled' },
+    ],
   }
   pendingDeletes.set(`${conversation}:${confirmation.id}`, client.id)
   return [

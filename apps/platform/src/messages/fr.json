@@ -6676,5 +6676,19 @@
   "engagementReopened": "Rouvert",
   "allUsedAndEndedMarkDone": "Tout est utilisé et la date de fin est passée. Le marquer comme terminé ?",
   "upcomingPeriod": "Période à venir",
-  "periodStartsOn": "Commence le {date}"
+  "periodStartsOn": "Commence le {date}",
+  "heidiWillTitle": "Heidi va : {action}",
+  "heidiConfirmTarget": "Fiche",
+  "heidiConfirmChanges": "Ce qui change",
+  "heidiConfirmEffects": "Ce qui se passe aussi",
+  "heidiEffectDelete": "Supprime {detail}",
+  "heidiEffectDeleteRecord": "Supprime cette fiche",
+  "heidiEffectEmail": "Envoie un e-mail à {detail}",
+  "heidiEffectEmailClient": "Envoie un e-mail au client",
+  "heidiEffectNumber": "Attribue le prochain numéro de document",
+  "heidiEffectPdf": "Crée le PDF",
+  "heidiEffectFinancial": "L’enregistre dans le journal financier, qui ne peut plus être modifié",
+  "heidiEffectIrreversible": "Cette action est irréversible",
+  "heidiEffectPortalSignOut": "Déconnecte le client du portail client",
+  "heidiEffectSessionsCancelled": "Annule les prochaines séances du client sans lui envoyer d’e-mail"
 }
