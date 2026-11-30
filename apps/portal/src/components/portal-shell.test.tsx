@@ -175,15 +175,16 @@ test('switching clients leaves an open engagement before refreshing the portal q
     }),
   )
   show(<PortalEngagements />)
-  fireEvent.click((await screen.findAllByRole('button', { name: 'Details' }))[0]!)
-  await waitFor(() => expect(historyRequests).toEqual([portalSession.client.id]))
+  fireEvent.click((await screen.findAllByRole('button', { name: /^Show activity/ }))[0]!)
+  // Each card reads its history for the activity count; every read is the first client's.
+  await waitFor(() => expect(historyRequests).toContain(portalSession.client.id))
   const menu = await openAccountMenu()
   fireEvent.click(within(menu).getByRole('menuitemradio', { name: 'Other AG' }))
   await waitFor(() =>
     expect(screen.getByRole('button', { name: /^Account menu/ })).toHaveTextContent(other.name),
   )
   expect(replace).toHaveBeenCalledWith('/')
-  expect(historyRequests).toEqual([portalSession.client.id])
+  expect(historyRequests).not.toContain(other.id)
 })
 
 test('the header shows its shadow only while the page is scrolled', async () => {
@@ -238,7 +239,7 @@ test('the history stays readable if the selected period loses its last entry', a
   const client = new QueryClient()
   window.history.replaceState(null, '', '/engagements#%')
   show(<PortalEngagements />, client)
-  fireEvent.click((await screen.findAllByRole('button', { name: 'Details' }))[0]!)
+  fireEvent.click((await screen.findAllByRole('button', { name: /^Show activity/ }))[0]!)
   fireEvent.click(await screen.findByRole('button', { name: 'Earlier period' }))
   expect(await screen.findByText('Onboarding of two new staff')).toBeVisible()
   act(() => {
