@@ -40,6 +40,7 @@ import { toast } from 'sonner'
 
 import { toastError } from '@/components/billing/upgrade-prompt'
 import { Initials } from '@/components/initials'
+import { RecordLink } from '@/components/record-link'
 import { ApiError, errorMessage } from '@/lib/api'
 import { peopleWith, useStartPortalPreview } from '@/lib/clients'
 import {
@@ -125,7 +126,11 @@ export function ShareDialog({
             ]}
             onChange={setMode}
           />
-          {mode === 'client' ? <ClientMode file={file} /> : <LinkMode fileId={file.id} />}
+          {mode === 'client' ? (
+            <ClientMode file={file} onClose={onClose} />
+          ) : (
+            <LinkMode fileId={file.id} />
+          )}
         </TooltipProvider>
       </DialogContent>
     </Dialog>
@@ -143,7 +148,13 @@ function Unshareable() {
   )
 }
 
-function ClientMode({ file }: { file: Pick<DocFile, 'id' | 'links'> }) {
+function ClientMode({
+  file,
+  onClose,
+}: {
+  file: Pick<DocFile, 'id' | 'links'>
+  onClose: () => void
+}) {
   const shares = useShares(file.id)
   const participantShares = useParticipantShares(file.id)
   const clients = useShareClients()
@@ -273,6 +284,7 @@ function ClientMode({ file }: { file: Pick<DocFile, 'id' | 'links'> }) {
                   busy={actions.busy(accessKey(entry))}
                   onExpiry={(seconds) => actions.setExpiry(entry.client_id, seconds)}
                   onStop={() => actions.stop(entry)}
+                  onOpenClient={onClose}
                 />
               ))}
             </ul>
@@ -320,19 +332,27 @@ function AccessRow({
   busy,
   onExpiry,
   onStop,
+  onOpenClient,
 }: {
   access: Access
   busy: boolean
   onExpiry: (seconds: number | null) => void
   onStop: () => void
+  onOpenClient: () => void
 }) {
   return (
     <li className="flex min-w-0 items-center gap-3 border-t px-3 py-2.5 first:border-t-0">
       <Initials name={access.name} className="size-8" />
       <span className="grid min-w-0 flex-1 gap-0.5">
-        <span className="truncate text-body-sm font-medium" title={access.name}>
+        {/* The drawer opens in place of the dialog, which would otherwise cover it. */}
+        <RecordLink
+          href={`/clients?id=${encodeURIComponent(access.client_id)}`}
+          title={access.name}
+          onClick={onOpenClient}
+          className="truncate text-body-sm font-medium underline underline-offset-2 hover:no-underline"
+        >
           {access.name}
-        </span>
+        </RecordLink>
         <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5 text-caption text-muted-foreground">
           <span className="inline-flex items-center gap-1 text-success">
             <Eye aria-hidden className="size-3.5" />

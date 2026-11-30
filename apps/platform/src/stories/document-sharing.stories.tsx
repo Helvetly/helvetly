@@ -225,7 +225,10 @@ export const ShareWithLinkedClient: Story = {
     await userEvent.keyboard('{Escape}')
     await userEvent.click(share)
     const access = view.getByRole('region', { name: 'People with access' })
-    await expect(await within(access).findByText('Meier GmbH')).toBeVisible()
+    await expect(await within(access).findByRole('link', { name: 'Meier GmbH' })).toHaveAttribute(
+      'href',
+      '/clients/?id=cli_2',
+    )
     await expect(within(access).getByText('Visible in portal')).toBeVisible()
     await expect(within(access).getByRole('button', { name: 'View as client' })).toBeVisible()
     await expect(calls).toEqual([{ method: 'POST', client: 'cli_2', body: { client_id: 'cli_2' } }])
@@ -402,6 +405,10 @@ export const SidebarSharedNotLinked: Story = {
     const toggle = await panel.findByRole('switch', { name: 'Visible in Keller AG’s portal' })
     await waitFor(() => expect(toggle).toBeChecked())
     await expect(panel.queryByText('Linked')).not.toBeInTheDocument()
+    await expect(panel.getByRole('link', { name: 'Keller AG' })).toHaveAttribute(
+      'href',
+      '/clients/?id=cli_1',
+    )
   },
 }
 

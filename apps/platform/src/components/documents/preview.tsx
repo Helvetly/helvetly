@@ -830,7 +830,7 @@ function ClientsPanel({
               <ClientRow
                 key={id}
                 name={link ? linkLabel(link) : name}
-                href={link ? linkHref(link) : undefined}
+                href={link ? linkHref(link) : clientHref(id)}
                 visible={Boolean(share)}
                 disabled={!ready || blocked || actions.busy(id)}
                 onVisible={(on) =>
@@ -866,6 +866,7 @@ function ClientsPanel({
               <ClientRow
                 key={share.participant_id}
                 name={name}
+                href={clientHref(share.client_id)}
                 visible
                 disabled={!ready || actions.busy(share.participant_id)}
                 onVisible={() =>
@@ -891,6 +892,8 @@ function ClientsPanel({
   )
 }
 
+const clientHref = (id: string) => `/clients?id=${encodeURIComponent(id)}`
+
 function ClientRow({
   name,
   href,
@@ -901,7 +904,7 @@ function ClientRow({
   unlink,
 }: {
   name: string
-  href?: string
+  href: string
   visible: boolean
   disabled: boolean
   onVisible: (on: boolean) => void
@@ -912,18 +915,13 @@ function ClientRow({
     <li className="group/link flex min-h-12 min-w-0 items-center gap-2.5 rounded-lg px-2 py-1.5 hover:bg-muted/60">
       <Initials name={name} />
       <span className="grid min-w-0 flex-1">
-        {href ? (
-          <RecordLink
-            href={href}
-            className="truncate text-body-sm underline underline-offset-2 hover:no-underline"
-          >
-            {name}
-          </RecordLink>
-        ) : (
-          <span className="truncate text-body-sm" title={name}>
-            {name}
-          </span>
-        )}
+        <RecordLink
+          href={href}
+          title={name}
+          className="truncate text-body-sm underline underline-offset-2 hover:no-underline"
+        >
+          {name}
+        </RecordLink>
         <span className="flex min-w-0 items-center gap-1.5 text-caption text-muted-foreground">
           {meta}
         </span>
