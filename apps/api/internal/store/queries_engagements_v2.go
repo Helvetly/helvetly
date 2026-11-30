@@ -2,7 +2,10 @@ package store
 
 import (
 	"context"
+	"errors"
 	"time"
+
+	"github.com/jackc/pgx/v5"
 
 	"helvetly.com/api/internal/invoicecalc"
 )
@@ -23,9 +26,16 @@ type EngagementNotice struct {
 	Number       int64      `json:"number"`
 }
 
+// EngagementSettings: Digest is the roundup's on/off switch; while on, the full roundup goes out daily, weekly or
+// biweekly (on DigestWeekday, 0 = Sunday) or monthly (on the 1st), and new lines in between.
 type EngagementSettings struct {
-	Digest bool `json:"digest"`
+	Digest          bool   `json:"digest"`
+	DigestFrequency string `json:"digest_frequency"`
+	DigestWeekday   int    `json:"digest_weekday"`
 }
+
+// DigestFrequencies are the schedules of the full roundup.
+var DigestFrequencies = []string{"daily", "weekly", "biweekly", "monthly"}
 
 // SetPeriodQuantityProrated sets the computed quantity; unlike SetPeriodQuantity it leaves quantity_manual alone.
 func (q Q) SetPeriodQuantityProrated(ctx context.Context, periodID string, quantity invoicecalc.Quantity) error {
@@ -71,31 +81,47 @@ func (q Q) ClaimNotices(ctx context.Context, workspaceID string, now time.Time) 
 	return list, rows.Err()
 }
 
-// ClaimDigestDay records the workspace's digest day and the keys of its source lines in the transaction that queues
-// its recipients, and says whether the digest goes out: at most once a day, and only with a key the last digest did
-// not have or 7 days after it (unchanged lines again weekly). notices forces it (they are new by themselves) and
-// replaces the day's keys. The day's primary key serializes instances claiming the same day.
-func (q Q) ClaimDigestDay(ctx context.Context, workspaceID, day string, keys []string, notices bool) (bool, error) {
-	tag, err := q.db.Exec(ctx, `INSERT INTO digest_days (workspace_id, day, keys)
-		SELECT $1, $2::date, $3 WHERE $4 OR NOT EXISTS (
-			SELECT 1 FROM (SELECT day, keys FROM digest_days WHERE workspace_id = $1 AND day < $2::date ORDER BY day DESC LIMIT 1) last
-			WHERE last.day > $2::date - 7 AND last.keys @> $3::text[])
-		ON CONFLICT (workspace_id, day) DO UPDATE SET keys = EXCLUDED.keys WHERE $4`,
-		workspaceID, day, keys, notices)
+// DigestHistory is what the workspace's digests mailed before day: the day of the last full roundup (zero: none)
+// and the line keys of every digest from that day on, and whether a digest already went out on day.
+func (q Q) DigestHistory(ctx context.Context, workspaceID, day string) (lastRoundup time.Time, mailed []string, today bool, err error) {
+	var last *time.Time
+	err = q.db.QueryRow(ctx, `WITH last AS (SELECT max(day) AS day FROM digest_days WHERE workspace_id = $1 AND roundup AND day < $2::date)
+		SELECT (SELECT day FROM last),
+			coalesce((SELECT array_agg(DISTINCT k) FROM digest_days d, unnest(d.keys) k
+				WHERE d.workspace_id = $1 AND d.day < $2::date AND d.day >= coalesce((SELECT day FROM last), '-infinity')), '{}'),
+			EXISTS (SELECT 1 FROM digest_days WHERE workspace_id = $1 AND day = $2::date)`,
+		workspaceID, day).Scan(&last, &mailed, &today)
+	if last != nil {
+		lastRoundup = *last
+	}
+	return
+}
+
+// ClaimDigestDay records the day's digest, full roundup or not, and the line keys it mails, in the transaction that
+// queues its recipients; false when the day already has one (at most one a day). The day's primary key serializes
+// instances claiming the same day.
+func (q Q) ClaimDigestDay(ctx context.Context, workspaceID, day string, keys []string, roundup bool) (bool, error) {
+	tag, err := q.db.Exec(ctx, `INSERT INTO digest_days (workspace_id, day, keys, roundup) VALUES ($1, $2::date, $3, $4)
+		ON CONFLICT (workspace_id, day) DO NOTHING`, workspaceID, day, keys, roundup)
 	return tag.RowsAffected() == 1, err
 }
 
-// EngagementSettings: a workspace that never set them digests by default.
+// EngagementSettings: a workspace that never set them gets the weekly roundup on Mondays.
 func (q Q) EngagementSettings(ctx context.Context, workspaceID string) (EngagementSettings, error) {
-	s := EngagementSettings{Digest: true}
-	err := q.db.QueryRow(ctx, `SELECT coalesce((SELECT digest FROM engagement_settings WHERE workspace_id = $1), true)`,
-		workspaceID).Scan(&s.Digest)
+	s := EngagementSettings{Digest: true, DigestFrequency: "weekly", DigestWeekday: 1}
+	err := q.db.QueryRow(ctx, `SELECT digest, digest_frequency, digest_weekday FROM engagement_settings WHERE workspace_id = $1`,
+		workspaceID).Scan(&s.Digest, &s.DigestFrequency, &s.DigestWeekday)
+	if errors.Is(err, pgx.ErrNoRows) {
+		err = nil
+	}
 	return s, err
 }
 
 func (q Q) PutEngagementSettings(ctx context.Context, workspaceID string, s EngagementSettings, now time.Time) error {
-	_, err := q.db.Exec(ctx, `INSERT INTO engagement_settings (workspace_id, digest, updated_at) VALUES ($1, $2, $3)
-		ON CONFLICT (workspace_id) DO UPDATE SET digest = $2, updated_at = $3`, workspaceID, s.Digest, now)
+	_, err := q.db.Exec(ctx, `INSERT INTO engagement_settings (workspace_id, digest, digest_frequency, digest_weekday, updated_at)
+		VALUES ($1, $2, $3, $4, $5) ON CONFLICT (workspace_id) DO UPDATE
+		SET digest = $2, digest_frequency = $3, digest_weekday = $4, updated_at = $5`,
+		workspaceID, s.Digest, s.DigestFrequency, s.DigestWeekday, now)
 	return err
 }
 

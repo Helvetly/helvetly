@@ -2,6 +2,7 @@ package engagements
 
 import (
 	"net/http"
+	"slices"
 
 	"helvetly.com/api/internal/auth"
 	"helvetly.com/api/internal/store"
@@ -30,7 +31,9 @@ func (s *Service) registerSettings(mux *http.ServeMux) {
 			return errSettingsForbidden
 		}
 		var body struct {
-			Digest *bool `json:"digest"`
+			Digest          *bool   `json:"digest"`
+			DigestFrequency *string `json:"digest_frequency"`
+			DigestWeekday   *int    `json:"digest_weekday"`
 		}
 		if !s.auth.Decode(w, r, &body) {
 			return nil
@@ -38,7 +41,23 @@ func (s *Service) registerSettings(mux *http.ServeMux) {
 		if body.Digest == nil {
 			return validationFailed(map[string]string{"digest": "Choose on or off."})
 		}
-		put := store.EngagementSettings{Digest: *body.Digest}
+		put, err := s.db.EngagementSettings(r.Context(), sess.Workspace.ID)
+		if err != nil {
+			return err
+		}
+		put.Digest = *body.Digest
+		if body.DigestFrequency != nil { // a client that sends only the switch keeps the schedule
+			if !slices.Contains(store.DigestFrequencies, *body.DigestFrequency) {
+				return validationFailed(map[string]string{"digest_frequency": "Choose daily, weekly, every two weeks or monthly."})
+			}
+			put.DigestFrequency = *body.DigestFrequency
+		}
+		if body.DigestWeekday != nil {
+			if *body.DigestWeekday < 0 || *body.DigestWeekday > 6 {
+				return validationFailed(map[string]string{"digest_weekday": "Choose a day of the week."})
+			}
+			put.DigestWeekday = *body.DigestWeekday
+		}
 		if put.Digest { // switching the digest off stays possible on every plan
 			if err := s.db.RequireFeature(r.Context(), sess.Workspace.ID, store.FeatureEngagementAutomation); err != nil {
 				return err

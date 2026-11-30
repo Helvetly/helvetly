@@ -336,10 +336,19 @@ export function periodLabel(p: { starts_on: string; ends_on: string }) {
 }
 
 export const engagementSettingsKey = [...queryKeys.engagements, 'settings'] as const
+/** How often the full roundup goes out while `digest` is on; between roundups only new items are mailed. */
+export const DIGEST_FREQUENCIES = ['daily', 'weekly', 'biweekly', 'monthly'] as const
+export type DigestFrequency = (typeof DIGEST_FREQUENCIES)[number]
+/** `digest_weekday` is the weekly or biweekly roundup's day, 0 = Sunday. */
+export type EngagementSettings = {
+  digest: boolean
+  digest_frequency: DigestFrequency
+  digest_weekday: number
+}
 export const getEngagementSettings = () =>
-  request<{ data: { digest: boolean } }>('/engagement-settings').then((r) => r.data)
-export const putEngagementSettings = (body: { digest: boolean }) =>
-  request<{ data: { digest: boolean } }>('/engagement-settings', {
+  request<{ data: EngagementSettings }>('/engagement-settings').then((r) => r.data)
+export const putEngagementSettings = (body: EngagementSettings) =>
+  request<{ data: EngagementSettings }>('/engagement-settings', {
     method: 'PUT',
     json: body,
   }).then((r) => r.data)

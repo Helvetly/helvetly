@@ -17,8 +17,9 @@ import type * as queries from '@/lib/queries'
 const lib = vi.hoisted(() => ({
   listEngagements: vi.fn<(query: EngagementQuery) => Promise<Page<Engagement>>>(),
   getEngagementSummary: vi.fn<() => Promise<{ data: EngagementSummary }>>(),
-  getEngagementSettings: vi.fn<() => Promise<{ digest: boolean }>>(),
-  putEngagementSettings: vi.fn<(body: { digest: boolean }) => Promise<{ digest: boolean }>>(),
+  getEngagementSettings: vi.fn<() => Promise<engagements.EngagementSettings>>(),
+  putEngagementSettings:
+    vi.fn<(body: engagements.EngagementSettings) => Promise<engagements.EngagementSettings>>(),
   deleteEngagement: vi.fn<(id: string) => Promise<void>>(),
   exportUrl: vi.fn<(query: EngagementQuery) => string>(
     (query) => `/api/v1/engagements/export?status=${query.status}&q=${query.q ?? ''}`,
@@ -137,7 +138,9 @@ function renderPage() {
 beforeEach(() => {
   session.role = 'owner'
   lib.deleteEngagement.mockReset().mockResolvedValue(undefined)
-  lib.getEngagementSettings.mockReset().mockResolvedValue({ digest: false })
+  lib.getEngagementSettings
+    .mockReset()
+    .mockResolvedValue({ digest: false, digest_frequency: 'weekly', digest_weekday: 1 })
   lib.putEngagementSettings.mockReset().mockImplementation(async (body) => body)
   lib.listEngagements.mockReset().mockResolvedValue(page([engagement()]))
   lib.getEngagementSummary.mockReset().mockResolvedValue({
