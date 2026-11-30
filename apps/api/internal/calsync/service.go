@@ -1,7 +1,7 @@
 // Package calsync syncs each member's sessions with their own Google Calendar or Microsoft 365 calendar and serves
 // their private iCal feed. Helvetly is the source of truth: occurrences are pushed (one external event each, no
-// attendees, so providers never invite the client), the member's other events come back as busy times without
-// titles, a pushed event moved outside is the host's own reschedule (Mover), and one deleted outside is detached,
+// attendees, so providers never invite the client), the member's other events come back as busy times with their
+// details sealed (shown to the member, to others only for a calendar they share: details.go), a pushed event moved outside is the host's own reschedule (Mover), and one deleted outside is detached,
 // never a cancelled session. Tokens are sealed; jobs claim due rows, so any number of instances may run them.
 package calsync
 
@@ -175,15 +175,17 @@ type calendarView struct {
 }
 
 type connectionView struct {
-	ID              string         `json:"id"`
-	Provider        string         `json:"provider"`
-	AccountEmail    string         `json:"account_email"`
-	Status          string         `json:"status"`
-	PushCalendarID  *string        `json:"push_calendar_id"`
-	BusyCalendarIDs []string       `json:"busy_calendar_ids"`
-	Calendars       []calendarView `json:"calendars"`
-	LastSyncedAt    *time.Time     `json:"last_synced_at"`
-	Error           *string        `json:"error"`
+	ID              string   `json:"id"`
+	Provider        string   `json:"provider"`
+	AccountEmail    string   `json:"account_email"`
+	Status          string   `json:"status"`
+	PushCalendarID  *string  `json:"push_calendar_id"`
+	BusyCalendarIDs []string `json:"busy_calendar_ids"`
+	// SharedCalendarIDs: calendars whose events' details the workspace's other members see.
+	SharedCalendarIDs []string       `json:"shared_calendar_ids"`
+	Calendars         []calendarView `json:"calendars"`
+	LastSyncedAt      *time.Time     `json:"last_synced_at"`
+	Error             *string        `json:"error"`
 }
 
 func (s *Service) view(ctx context.Context, c store.CalendarConnection) (connectionView, error) {
@@ -192,7 +194,7 @@ func (s *Service) view(ctx context.Context, c store.CalendarConnection) (connect
 		return connectionView{}, err
 	}
 	v := connectionView{ID: c.ID, Provider: c.Provider, AccountEmail: c.AccountEmail, Status: c.Status, PushCalendarID: c.PushCalendarID,
-		BusyCalendarIDs: []string{}, Calendars: []calendarView{}, LastSyncedAt: c.LastSyncedAt, Error: c.Error}
+		BusyCalendarIDs: []string{}, SharedCalendarIDs: []string{}, Calendars: []calendarView{}, LastSyncedAt: c.LastSyncedAt, Error: c.Error}
 	for _, src := range sources {
 		view := calendarView{ID: src.CalendarID, Name: src.Name, Primary: src.Primary}
 		if src.Color != "" {
@@ -201,6 +203,9 @@ func (s *Service) view(ctx context.Context, c store.CalendarConnection) (connect
 		v.Calendars = append(v.Calendars, view)
 		if src.Busy {
 			v.BusyCalendarIDs = append(v.BusyCalendarIDs, src.CalendarID)
+		}
+		if src.Shared {
+			v.SharedCalendarIDs = append(v.SharedCalendarIDs, src.CalendarID)
 		}
 	}
 	return v, nil
@@ -264,8 +269,9 @@ func (s *Service) patch(w http.ResponseWriter, r *http.Request, sess store.Sessi
 		return err
 	}
 	var in struct {
-		PushCalendarID  *string   `json:"push_calendar_id"`
-		BusyCalendarIDs *[]string `json:"busy_calendar_ids"`
+		PushCalendarID    *string   `json:"push_calendar_id"`
+		BusyCalendarIDs   *[]string `json:"busy_calendar_ids"`
+		SharedCalendarIDs *[]string `json:"shared_calendar_ids"`
 	}
 	if !s.auth.Decode(w, r, &in) {
 		return nil
@@ -284,6 +290,9 @@ func (s *Service) patch(w http.ResponseWriter, r *http.Request, sess store.Sessi
 	if in.BusyCalendarIDs != nil && (len(*in.BusyCalendarIDs) > 50 || slices.ContainsFunc(*in.BusyCalendarIDs, func(id string) bool { return !known(id) })) {
 		fields["busy_calendar_ids"] = "unknown"
 	}
+	if in.SharedCalendarIDs != nil && (len(*in.SharedCalendarIDs) > 50 || slices.ContainsFunc(*in.SharedCalendarIDs, func(id string) bool { return !known(id) })) {
+		fields["shared_calendar_ids"] = "unknown"
+	}
 	if len(fields) > 0 {
 		return auth.Error(http.StatusUnprocessableEntity, "validation_failed", "Choose calendars of this account.", map[string]any{"fields": fields})
 	}
@@ -291,6 +300,11 @@ func (s *Service) patch(w http.ResponseWriter, r *http.Request, sess store.Sessi
 	err = s.db.Tx(r.Context(), func(q store.Q) error {
 		if in.BusyCalendarIDs != nil {
 			if err := q.SetBusyCalendars(r.Context(), c.ID, *in.BusyCalendarIDs, now); err != nil {
+				return err
+			}
+		}
+		if in.SharedCalendarIDs != nil {
+			if err := s.setShared(r.Context(), q, sess, c, sources, *in.SharedCalendarIDs); err != nil {
 				return err
 			}
 		}
@@ -315,6 +329,38 @@ func (s *Service) patch(w http.ResponseWriter, r *http.Request, sess store.Sessi
 	}
 	auth.WriteJSON(w, http.StatusOK, map[string]any{"data": v})
 	return nil
+}
+
+// setShared lets other members see the details of exactly ids' events; a change is audited with the number of
+// calendars shared before and after (never their names).
+func (s *Service) setShared(ctx context.Context, q store.Q, sess store.Session, c store.CalendarConnection, sources []store.CalendarSource,
+	ids []string) error {
+	before := 0
+	changed := false
+	for _, src := range sources {
+		if src.Shared {
+			before++
+		}
+		changed = changed || src.Shared != slices.Contains(ids, src.CalendarID)
+	}
+	if !changed {
+		return nil
+	}
+	if err := q.SetSharedCalendars(ctx, c.ID, ids); err != nil {
+		return err
+	}
+	after := 0
+	for _, src := range sources {
+		if slices.Contains(ids, src.CalendarID) {
+			after++
+		}
+	}
+	change := "hidden"
+	if after > 0 {
+		change = "shared"
+	}
+	return s.audit(ctx, q, c.WorkspaceID, &sess.User.ID, c.ID, "scheduling.calendar_sharing_changed",
+		map[string]any{"provider": c.Provider, "change": change, "shared_before": before, "shared_after": after})
 }
 
 // enqueueAll queues a push of the host's open sessions from now on and of every event the connection pushed.

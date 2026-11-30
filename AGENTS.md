@@ -324,7 +324,12 @@ are the reference.
   Booking links for new clients exist only once a member makes one (expiry or none, revocable); a booking
   through one creates the client. Calendar sync (Google, Microsoft; each pair of settings both or neither; feature `calendar_sync`,
   every paid plan, not Free, whose sessions keep the iCal feed) is per workspace and member: tokens sealed (HKDF of `SECRET_KEY`, AAD workspace + connection + field), each occurrence
-  pushed as its own event through `calendar_push_queue`, busy times imported without titles, a move outside applied as
+  pushed as its own event through `calendar_push_queue`, busy times imported with their event's details (title,
+  location, plain-text description, link, all-day) sealed per event like the tokens (`calendar_busy.details`), shown
+  in the calendar's colour: to the calendar's own member always, to the workspace's other members only for a calendar
+  its member shares (`calendar_sources.share_details`, audited `scheduling.calendar_sharing_changed`), else "Busy";
+  `GET /api/v1/scheduling/busy` opens them per viewer and only in a personal session (`auth.PersonalSession`: never
+  for an API token, MCP or Heidi), and never into the audit log, logs or the export, a move outside applied as
   the host's `this` reschedule (`MoveFromCalendar`), a delete outside only detaches. Webhooks on `PUBLIC_URL` (https
   only; else polling every 15 min). Each member has a private iCal feed (token hashed, rotatable). A deleted client's
   future open sessions are cancelled quietly and leave the calendars; a member leaving or a deleted workspace revokes

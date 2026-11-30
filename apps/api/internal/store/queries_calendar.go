@@ -123,6 +123,7 @@ type CalendarSource struct {
 	Primary      bool
 	Color        string // "#rrggbb", or empty
 	Busy         bool
+	Shared       bool    // the workspace's other members see its events' details (share_details)
 	SyncToken    *string // Google's syncToken or Microsoft's delta link
 	DueAt        time.Time
 	FullResync   bool
@@ -150,8 +151,8 @@ func (q Q) SaveCalendarSources(ctx context.Context, connectionID string, list []
 }
 
 func (q Q) CalendarSources(ctx context.Context, connectionID string) ([]CalendarSource, error) {
-	rows, err := q.db.Query(ctx, `SELECT connection_id, calendar_id, name, is_primary, busy, sync_token, due_at, full_resync, coalesce(color, '')
-		FROM calendar_sources WHERE connection_id = $1 ORDER BY NOT is_primary, lower(name), calendar_id`, connectionID)
+	rows, err := q.db.Query(ctx, `SELECT connection_id, calendar_id, name, is_primary, busy, sync_token, due_at, full_resync, coalesce(color, ''),
+		share_details FROM calendar_sources WHERE connection_id = $1 ORDER BY NOT is_primary, lower(name), calendar_id`, connectionID)
 	if err != nil {
 		return nil, err
 	}
@@ -160,7 +161,7 @@ func (q Q) CalendarSources(ctx context.Context, connectionID string) ([]Calendar
 
 func scanSource(r pgx.CollectableRow) (CalendarSource, error) {
 	var s CalendarSource
-	return s, r.Scan(&s.ConnectionID, &s.CalendarID, &s.Name, &s.Primary, &s.Busy, &s.SyncToken, &s.DueAt, &s.FullResync, &s.Color)
+	return s, r.Scan(&s.ConnectionID, &s.CalendarID, &s.Name, &s.Primary, &s.Busy, &s.SyncToken, &s.DueAt, &s.FullResync, &s.Color, &s.Shared)
 }
 
 // SetBusyCalendars imports busy times from exactly calendarIDs. Busy times are not kept per calendar, so the
@@ -175,6 +176,13 @@ func (q Q) SetBusyCalendars(ctx context.Context, connectionID string, calendarID
 	})
 }
 
+// SetSharedCalendars lets the workspace's other members see the details of events imported from exactly calendarIDs.
+func (q Q) SetSharedCalendars(ctx context.Context, connectionID string, calendarIDs []string) error {
+	_, err := q.db.Exec(ctx, `UPDATE calendar_sources SET share_details = calendar_id = ANY ($2) WHERE connection_id = $1`,
+		connectionID, nonNil(calendarIDs))
+	return err
+}
+
 // ClaimDueSources takes up to limit busy calendars of active connections in live workspaces whose sync is due, oldest
 // first, and moves their due time to lease, so another instance skips them meanwhile.
 func (q Q) ClaimDueSources(ctx context.Context, now, lease time.Time, limit int) ([]CalendarSource, error) {
@@ -183,7 +191,8 @@ func (q Q) ClaimDueSources(ctx context.Context, now, lease time.Time, limit int)
 		JOIN workspaces w ON w.id = c.workspace_id
 		WHERE x.busy AND x.due_at <= $1 AND c.status = 'active' AND w.deleted_at IS NULL
 		ORDER BY x.due_at LIMIT $3 FOR UPDATE OF x SKIP LOCKED)
-		RETURNING s.connection_id, s.calendar_id, s.name, s.is_primary, s.busy, s.sync_token, s.due_at, s.full_resync, coalesce(s.color, '')`, now, lease, limit)
+		RETURNING s.connection_id, s.calendar_id, s.name, s.is_primary, s.busy, s.sync_token, s.due_at, s.full_resync, coalesce(s.color, ''),
+		s.share_details`, now, lease, limit)
 	if err != nil {
 		return nil, err
 	}
@@ -259,11 +268,29 @@ func (q Q) DeleteCalendarWatch(ctx context.Context, id string) error {
 	return err
 }
 
-// BusyBlock is a stretch of a host's own calendar marked busy (no title is stored).
+// BusyBlock is a stretch of a host's own calendar marked busy. Its event's details are stored only sealed (Sealed,
+// by internal/calsync), with its calendar's name, colour and sharing read alongside.
 type BusyBlock struct {
-	ExternalID       string
+	ConnectionID     string
+	ExternalID       string // "<calendar>|<event>"
 	UserID           string
 	StartsAt, EndsAt time.Time
+	Sealed           []byte
+	CalendarName     string
+	Color            string // the calendar's "#rrggbb", or empty
+	Provider         string
+	Shared           bool // the calendar's member lets the workspace's other members see the details
+	// Details is Sealed opened by calsync for a viewer who may see it; nil otherwise.
+	Details *BusyDetails
+}
+
+// BusyDetails is an imported event as its own calendar shows it.
+type BusyDetails struct {
+	Title       string `json:"title"`
+	Location    string `json:"location,omitempty"`
+	Description string `json:"description,omitempty"`
+	URL         string `json:"url,omitempty"`
+	AllDay      bool   `json:"all_day,omitempty"`
 }
 
 // SaveCalendarBusy upserts the connection's busy blocks and deletes those in gone (cancelled or freed outside).
@@ -274,14 +301,17 @@ func (q Q) SaveCalendarBusy(ctx context.Context, connectionID string, blocks []B
 			return err
 		}
 		ids, starts, ends := make([]string, len(blocks)), make([]time.Time, len(blocks)), make([]time.Time, len(blocks))
+		sealed := make([][]byte, len(blocks))
 		for i, b := range blocks {
-			ids[i], starts[i], ends[i] = b.ExternalID, b.StartsAt, b.EndsAt
+			ids[i], starts[i], ends[i], sealed[i] = b.ExternalID, b.StartsAt, b.EndsAt, b.Sealed
 		}
-		_, err := q.db.Exec(ctx, `INSERT INTO calendar_busy (connection_id, external_id, workspace_id, user_id, starts_at, ends_at)
-			SELECT c.id, b.i, c.workspace_id, c.user_id, b.s, b.e FROM unnest($2::text[], $3::timestamptz[], $4::timestamptz[]) AS b(i, s, e)
+		_, err := q.db.Exec(ctx, `INSERT INTO calendar_busy (connection_id, external_id, workspace_id, user_id, starts_at, ends_at, details)
+			SELECT c.id, b.i, c.workspace_id, c.user_id, b.s, b.e, b.d
+			FROM unnest($2::text[], $3::timestamptz[], $4::timestamptz[], $5::bytea[]) AS b(i, s, e, d)
 			JOIN calendar_connections c ON c.id = $1
-			ON CONFLICT (connection_id, external_id) DO UPDATE SET starts_at = excluded.starts_at, ends_at = excluded.ends_at`,
-			connectionID, ids, starts, ends)
+			ON CONFLICT (connection_id, external_id) DO UPDATE SET starts_at = excluded.starts_at, ends_at = excluded.ends_at,
+				details = excluded.details`,
+			connectionID, ids, starts, ends, sealed)
 		return err
 	})
 }
@@ -292,10 +322,14 @@ func (q Q) ClearCalendarBusy(ctx context.Context, connectionID string) error {
 	return err
 }
 
-// CalendarBusy lists the hosts' busy blocks overlapping [from, to), by start.
+// CalendarBusy lists the hosts' busy blocks overlapping [from, to), by start, with their calendar's name, colour and
+// sharing.
 func (q Q) CalendarBusy(ctx context.Context, workspaceID string, userIDs []string, from, to time.Time) ([]BusyBlock, error) {
-	rows, err := q.db.Query(ctx, `SELECT b.external_id, b.user_id, b.starts_at, b.ends_at FROM calendar_busy b
+	rows, err := q.db.Query(ctx, `SELECT b.connection_id, b.external_id, b.user_id, b.starts_at, b.ends_at, b.details,
+			coalesce(s.name, ''), coalesce(s.color, ''), c.provider, coalesce(s.share_details, false)
+		FROM calendar_busy b
 		JOIN calendar_connections c ON c.id = b.connection_id AND c.status = 'active'
+		LEFT JOIN calendar_sources s ON s.connection_id = b.connection_id AND s.calendar_id = split_part(b.external_id, '|', 1)
 		WHERE b.workspace_id = $1 AND b.user_id = ANY ($2) AND b.starts_at < $4 AND b.ends_at > $3 ORDER BY b.starts_at, b.external_id`,
 		workspaceID, nonNil(userIDs), from, to)
 	if err != nil {
@@ -303,7 +337,8 @@ func (q Q) CalendarBusy(ctx context.Context, workspaceID string, userIDs []strin
 	}
 	return pgx.CollectRows(rows, func(r pgx.CollectableRow) (BusyBlock, error) {
 		var b BusyBlock
-		return b, r.Scan(&b.ExternalID, &b.UserID, &b.StartsAt, &b.EndsAt)
+		return b, r.Scan(&b.ConnectionID, &b.ExternalID, &b.UserID, &b.StartsAt, &b.EndsAt, &b.Sealed, &b.CalendarName, &b.Color,
+			&b.Provider, &b.Shared)
 	})
 }
 

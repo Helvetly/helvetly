@@ -39,6 +39,9 @@ type Calendar interface {
 	CreateMeeting(ctx context.Context, e store.SchedEvent, first store.SchedOccurrence) (url, ref string, err error)
 	// Busy returns imported busy blocks of hosts in a range.
 	Busy(ctx context.Context, q store.Q, workspaceID string, hostIDs []string, from, to time.Time) ([]schedpolicy.Block, error)
+	// BusyFor returns them as viewerID may see them: an event's details only with details (a personal session) and
+	// for the viewer's own calendars or ones their member shares.
+	BusyFor(ctx context.Context, q store.Q, workspaceID, viewerID string, hostIDs []string, from, to time.Time, details bool) ([]store.BusyBlock, error)
 }
 
 // ErrNoConnection: the host has no calendar connection of the meeting's provider (422 meeting_provider).
@@ -51,6 +54,9 @@ func (noCalendar) CreateMeeting(context.Context, store.SchedEvent, store.SchedOc
 	return "", "", ErrNoConnection
 }
 func (noCalendar) Busy(context.Context, store.Q, string, []string, time.Time, time.Time) ([]schedpolicy.Block, error) {
+	return nil, nil
+}
+func (noCalendar) BusyFor(context.Context, store.Q, string, string, []string, time.Time, time.Time, bool) ([]store.BusyBlock, error) {
 	return nil, nil
 }
 

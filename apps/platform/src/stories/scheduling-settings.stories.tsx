@@ -579,6 +579,43 @@ export const YourCalendars: Story = {
   },
 }
 
+/** Per imported calendar, the owner lets other members see the events' details; the tip says what they see. */
+export const ShareEventDetails: Story = {
+  parameters: page('owner'),
+  beforeEach: () =>
+    resetSchedulingSettings({ providers: ['google'], connections: [colouredGoogle] }),
+  render: () => (
+    <Shell>
+      <Calendars userId="usr_story" />
+    </Shell>
+  ),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement)
+    await expect(await canvas.findByText('Let other members see event details')).toBeVisible()
+    // Only the imported calendar is offered, off by default.
+    const share = canvas.getByRole('switch', {
+      name: 'Let other members see event details of anna@muster.ch',
+    })
+    const group = within(canvas.getByRole('group', { name: /Let other members see event details/ }))
+    await expect(group.getAllByRole('switch')).toHaveLength(1)
+    await expect(share).not.toBeChecked()
+    await userEvent.hover(
+      canvas.getByRole('button', { name: /Let other members see event details$/ }),
+    )
+    await expect(
+      (await body(canvasElement).findAllByText(/Other members see only “Busy”/))[0],
+    ).toBeInTheDocument()
+    await userEvent.unhover(
+      canvas.getByRole('button', { name: /Let other members see event details$/ }),
+    )
+    await userEvent.click(share)
+    await waitFor(() =>
+      expect(schedulingCalls()).toContain('PATCH /scheduling/calendars/cal_google'),
+    )
+    await waitFor(() => expect(share).toBeChecked())
+  },
+}
+
 /** Only Google is configured here, so Outlook has no button. */
 export const ConnectOffersConfiguredProviders: Story = {
   parameters: page('owner'),

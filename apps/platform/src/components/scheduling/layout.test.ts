@@ -1,6 +1,20 @@
 import { describe, expect, it } from 'vitest'
 
-import { clipToDay, layoutDay, notPast, snapMinutes, type Span } from './layout'
+import { clipToDay, fittedHour, layoutDay, notPast, snapMinutes, type Span } from './layout'
+
+describe('fittedHour', () => {
+  it.each([
+    ['not measured yet', 0, 11, 80],
+    ['07:00–18:00 fills a tall window', 880, 11, 80],
+    ['06:00–22:00 fills it exactly', 800, 16, 50],
+    ['never overflows by a fraction', 700, 11, 63.63],
+    ['a short window scrolls from the minimum', 300, 16, 40],
+    ['the full day keeps a comfortable minimum', 900, 24, 80],
+    ['the full day fills a very tall window', 2400, 24, 100],
+  ])('%s', (_, space, count, hour) => {
+    expect(fittedHour(space, count)).toBe(hour)
+  })
+})
 
 const at = (spans: Span[]) =>
   Object.fromEntries(layoutDay(spans).map(({ id, col, cols }) => [id, [col, cols]]))

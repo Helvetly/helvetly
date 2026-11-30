@@ -136,3 +136,93 @@ test('a host connects Google: the session is pushed, a move in Google comes back
     .toBe(false)
   expect(await list(await api.request.get('/api/v1/scheduling/calendars'))).toEqual([])
 })
+
+test('an imported event shows its details to its calendar owner, and to other members only when shared', async ({
+  api,
+  browser,
+  baseURL,
+  page,
+}) => {
+  test.setTimeout(150_000)
+  const landed = await page.request.get('/api/v1/scheduling/calendars/google/connect')
+  expect(new URL(landed.url()).searchParams.get('calendar')).toBe('connected')
+  const [connection] = objects(
+    object(await (await api.request.get('/api/v1/scheduling/calendars')).json()).data,
+  )
+  const calendar = text(objects(connection?.calendars ?? []).find((each) => each.primary)?.id)
+  const title = uniqueName('DDC online Clark')
+  const start = soon(60 * 24 * 2)
+  await expect(
+    await page.request.post(`${fake}/busy`, {
+      data: {
+        start: start.toISOString(),
+        end: new Date(start.getTime() + 3_600_000).toISOString(),
+        summary: title,
+        location: 'Lüssiweg 2B, 6300 Zug',
+        description: '<p>Agenda</p>',
+      },
+    }),
+  ).toBeOK()
+  expect((await api.write(`/scheduling/calendars/${text(connection?.id)}/sync`)).status()).toBe(202)
+
+  const range = new URLSearchParams({
+    from: new Date().toISOString(),
+    to: new Date(Date.now() + 7 * 86_400_000).toISOString(),
+    host: 'all',
+  })
+  const event = async (request: APIRequestContext) =>
+    objects(
+      object(await (await request.get(`/api/v1/scheduling/busy?${range.toString()}`)).json()).data,
+    ).find((block) => new Date(text(block.starts_at)).getTime() === start.getTime())
+  // The owner sees the title, place and plain-text notes.
+  await expect
+    .poll(
+      async () => {
+        // Busy without details (or not imported yet) until the sync lands.
+        const details = (await event(api.request))?.details
+        return details && typeof details === 'object' ? object(details).title : null
+      },
+      {
+        timeout: 75_000,
+        intervals: [2_000],
+      },
+    )
+    .toBe(title)
+  expect(object((await event(api.request))?.details)).toMatchObject({
+    location: 'Lüssiweg 2B, 6300 Zug',
+    description: 'Agenda',
+    provider: 'google',
+  })
+
+  // Another member sees the time as busy, without details, until the owner shares the calendar.
+  const email = `e2e-member-${randomUUID()}@example.test`
+  const invitation = await api.save('/members/invitations', {
+    email,
+    role: 'member',
+    scopes: ['read:scheduling'],
+    send_email: false,
+  })
+  const context = await browser.newContext({ baseURL })
+  try {
+    const member = await signIn(context.request, email)
+    const accepted = await member.write('/invitations/accept', {
+      token: new URL(text(invitation.url)).searchParams.get('token'),
+    })
+    await expect(accepted).toBeOK()
+    member.csrf = text(object(await accepted.json()).csrf_token)
+    const hidden = await event(member.request)
+    expect(hidden).toBeTruthy()
+    expect(hidden?.details).toBeNull()
+
+    await expect(
+      await api.write(
+        `/scheduling/calendars/${text(connection?.id)}`,
+        { shared_calendar_ids: [calendar] },
+        'PATCH',
+      ),
+    ).toBeOK()
+    expect(object((await event(member.request))?.details).title).toBe(title)
+  } finally {
+    await context.close()
+  }
+})

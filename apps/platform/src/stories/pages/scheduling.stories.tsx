@@ -8,7 +8,9 @@ import { instantOf } from '@/lib/scheduling'
 import {
   emptyState,
   event,
+  LUCA,
   occurrence,
+  sampleBusy,
   sampleState,
   schedulingHandlers,
   STORY_NOW,
@@ -35,6 +37,7 @@ const meta = {
     localStorage.removeItem(LAYOUT_KEY)
     localStorage.removeItem(HOURS_KEY)
     localStorage.removeItem(CANCELLED_KEY)
+    localStorage.removeItem(DAYS_KEY)
   },
   parameters: withState(shared),
   render: () => (
@@ -50,6 +53,7 @@ type Story = StoryObj<typeof meta>
 const VIEW_KEY = 'helvetly.scheduling.view'
 const LAYOUT_KEY = 'helvetly.scheduling.layout'
 const CANCELLED_KEY = 'helvetly.scheduling.showCancelled'
+const DAYS_KEY = 'helvetly.scheduling.days'
 const body = () => within(document.body)
 const pastCount = () => document.querySelectorAll('[data-past]').length
 /** Opens the one view menu, named by the current view. */
@@ -111,8 +115,12 @@ export const Week: Story = {
     await expect(page.queryByRole('button', { name: /Design review/ })).not.toBeInTheDocument()
     // Busy times, requests and sessions to mark are requests of their own: wait for each.
     // Only the one ahead: Tuesday's busy hour is over and not drawn.
-    await expect(await page.findByText('Busy in the calendar, 13:00–14:30')).toBeInTheDocument()
-    await expect(page.getAllByText(/^Busy in the calendar/)).toHaveLength(1)
+    await expect(
+      await page.findByRole('button', {
+        name: 'DDC online Clark from a connected calendar, 13:00–14:30',
+      }),
+    ).toBeVisible()
+    await expect(page.getAllByRole('button', { name: /from a connected calendar/ })).toHaveLength(1)
     await expect(await page.findByRole('button', { name: '2 requests waiting' })).toBeVisible()
     await expect(await page.findByRole('button', { name: '1 session to mark' })).toBeVisible()
     await expect(page.getByRole('button', { name: /^Calendar view:/ })).toHaveTextContent('Week')
@@ -131,6 +139,93 @@ export const Week: Story = {
   },
 }
 export const WeekDark = dark(Week)
+
+const calendarEvent = (name: string) =>
+  body().findByRole('button', { name: `${name} from a connected calendar, 08:00–09:00` })
+const popover = async () => within(await body().findByRole('dialog'))
+/** The busy times with their calendars' colours, as Google gives them. */
+const coloured = () =>
+  sampleState({
+    busy: sampleBusy().map((block) => ({
+      ...block,
+      color: block.host_id === LUCA.id ? '#33b679' : '#7986cb',
+    })),
+  })
+
+/** My own calendar's event: title and place on the block in its calendar's colour, the details in a popover. */
+export const CalendarEventOwner: Story = {
+  parameters: withState(coloured()),
+  play: async () => {
+    const block = await body().findByRole('button', {
+      name: 'DDC online Clark from a connected calendar, 13:00–14:30',
+    })
+    await expect(block).toHaveTextContent('Lüssiweg 2B, 6300 Zug')
+    // The calendar's own colour on the edge, not grey.
+    await expect(getComputedStyle(block).borderLeftColor).toBe('rgb(121, 134, 203)')
+    await userEvent.click(block)
+    const details = await popover()
+    await expect(details.getByText('DDC online Clark')).toBeVisible()
+    await expect(details.getByText(/13:00–14:30/)).toBeVisible()
+    await expect(details.getByText('Lüssiweg 2B, 6300 Zug')).toBeVisible()
+    await expect(details.getByRole('link', { name: 'Open in Maps' })).toHaveAttribute(
+      'href',
+      expect.stringContaining('openstreetmap.org'),
+    )
+    await expect(details.getByText(/Bring the signed offer\./)).toBeVisible()
+    await expect(details.getByText('anna@muster.ch')).toBeVisible()
+    await expect(details.getByRole('link', { name: 'Open in Google Calendar' })).toHaveAttribute(
+      'href',
+      'https://calendar.google.com/calendar/event?eid=ev_story',
+    )
+  },
+}
+export const CalendarEventOwnerDark = dark(CalendarEventOwner)
+
+/** Another host's calendar they do not share: "Busy" in its colour, and whose calendar it is. */
+export const CalendarEventOtherPrivate: Story = {
+  parameters: withState(coloured()),
+  play: async () => {
+    await everyone()
+    const block = await calendarEvent('Busy')
+    await expect(getComputedStyle(block).borderLeftColor).toBe('rgb(51, 182, 121)')
+    await userEvent.click(block)
+    const details = await popover()
+    await expect(
+      details.getByText('Busy in Luca Rossi’s calendar. The details are private.'),
+    ).toBeVisible()
+    await expect(details.queryByRole('link')).not.toBeInTheDocument()
+  },
+}
+
+/** Another host shares their calendar's details: members see them as the host does. */
+export const CalendarEventOtherShared: Story = {
+  parameters: withState(
+    sampleState({
+      busy: [
+        {
+          host_id: LUCA.id,
+          starts_at: instantOf('2026-12-03', 8 * 60, 'Europe/Zurich').toISOString(),
+          ends_at: instantOf('2026-12-03', 9 * 60, 'Europe/Zurich').toISOString(),
+          color: null,
+          details: {
+            title: 'Client workshop',
+            calendar: 'Work',
+            provider: 'microsoft',
+            url: 'https://outlook.office365.com/owa/?itemid=x',
+          },
+        },
+      ],
+    }),
+  ),
+  play: async () => {
+    await everyone()
+    await userEvent.click(await calendarEvent('Client workshop'))
+    const details = await popover()
+    await expect(details.getByText('Client workshop')).toBeVisible()
+    await expect(details.getByText('Work')).toBeVisible()
+    await expect(details.getByRole('link', { name: 'Open in Outlook' })).toBeVisible()
+  },
+}
 
 /** Per day heading: whether its left and right edges are within 1 px of its column's under it. */
 const aligned = () =>
@@ -230,6 +325,129 @@ export const ChooseHours: Story = {
     await closeMenu()
   },
 }
+
+/** The grid's geometry: the space under the day headings, the hours' height, and whether it scrolls. */
+const grid = () => {
+  const scroller = document.querySelector<HTMLElement>('[data-grid-scroller]')
+  const hours = document.querySelector<HTMLElement>('[data-grid-body]')
+  const heading = scroller?.firstElementChild
+  if (!scroller || !hours || !(heading instanceof HTMLElement)) throw new Error('No time grid')
+  return {
+    scroller,
+    space: scroller.clientHeight - heading.offsetHeight,
+    height: hours.offsetHeight,
+    scrolls: scroller.scrollHeight > scroller.clientHeight + 1,
+  }
+}
+const workingHours = (from: number, to: number) => () => {
+  localStorage.setItem(HOURS_KEY, JSON.stringify({ mode: 'work', work: { from, to } }))
+  localStorage.setItem(LAYOUT_KEY, 'calendar')
+}
+const label = (hour: number) => document.querySelector(`[data-hour-label="${hour}"]`)
+const clockOf = (hour: number) => `${String(hour % 24).padStart(2, '0')}:00`
+/** The chosen hours fill the space exactly, or (too little room) scroll from a readable minimum; never a blank band. */
+const fillsTheSpace = async (from: number, to: number) => {
+  await waitFor(() => expect(document.querySelector('[data-grid-body]')).not.toBeNull())
+  await waitFor(() => {
+    const { space, height, scrolls } = grid()
+    expect(height).toBeGreaterThanOrEqual(space - 1)
+    if (scrolls) expect(height / (to - from)).toBe(40)
+    else expect(height).toBeLessThanOrEqual(space + 1)
+  })
+  // Every hour is labelled, the first under the headings and the last above the bottom edge.
+  await expect(label(from)).toHaveTextContent(clockOf(from))
+  await expect(label(to)).toHaveTextContent(clockOf(to))
+}
+
+/** Working hours 07:00–18:00 fill the calendar from the 07:00 line to the 18:00 line, with no band above or below. */
+export const FitsWorkingHours: Story = {
+  beforeEach: workingHours(7, 18),
+  play: async () => {
+    await fillsTheSpace(7, 18)
+    await expect(grid().scrolls).toBe(false)
+    const last = document.querySelector('[data-hour-label="18"]')?.getBoundingClientRect()
+    await expect(last?.bottom ?? Infinity).toBeLessThanOrEqual(
+      grid().scroller.getBoundingClientRect().bottom + 1,
+    )
+  },
+}
+export const FitsWorkingHoursPhone = phone(FitsWorkingHours)
+
+/** 06:00–22:00, a longer range: fits a tall window, scrolls from a readable minimum in a short one. */
+export const FitsLongDay: Story = {
+  beforeEach: workingHours(6, 22),
+  play: () => fillsTheSpace(6, 22),
+}
+export const FitsLongDayPhone = phone(FitsLongDay)
+
+/** The day view fills the space the same way. */
+export const FitsDay: Story = {
+  beforeEach: () => {
+    workingHours(7, 18)()
+    localStorage.setItem(VIEW_KEY, 'day')
+  },
+  play: async () => {
+    await expect(await body().findByRole('heading', { name: /2 December 2026/ })).toBeVisible()
+    await fillsTheSpace(7, 18)
+    await expect(grid().scrolls).toBe(false)
+  },
+}
+
+const weekendSession = occurrence({
+  id: 'soc_weekend',
+  title: 'Saturday workshop',
+  starts_at: instantOf('2026-12-05', 10 * 60, 'Europe/Zurich').toISOString(),
+  ends_at: instantOf('2026-12-05', 11 * 60, 'Europe/Zurich').toISOString(),
+})
+const withWeekend = () =>
+  withState(sampleState({ occurrences: [...sampleState().occurrences, weekendSession] }))
+
+/** Weekdays only: Monday to Friday, the title says so, and the hidden weekend's session is counted in a chip that
+ * brings the whole week back. The choice is remembered. */
+export const WeekdaysOnly: Story = {
+  parameters: withWeekend(),
+  play: async () => {
+    const page = body()
+    await page.findByRole('button', { name: /Saturday workshop/ })
+    await expect(document.querySelectorAll('[data-day-heading]')).toHaveLength(7)
+    await userEvent.click((await viewMenu()).getByRole('menuitemradio', { name: 'Weekdays only' }))
+    await closeMenu()
+    await expect(
+      await page.findByRole('heading', { name: '30 Nov 2026 – 4 Dec 2026' }),
+    ).toBeVisible()
+    await expect(document.querySelectorAll('[data-day-heading]')).toHaveLength(5)
+    await expect(page.queryByRole('button', { name: /Saturday workshop/ })).not.toBeInTheDocument()
+    await expect(localStorage.getItem(DAYS_KEY)).toBe('weekdays')
+    // The next week keeps Monday to Friday.
+    await userEvent.click(page.getByRole('button', { name: 'Next' }))
+    await expect(
+      await page.findByRole('heading', { name: '7 Dec 2026 – 11 Dec 2026' }),
+    ).toBeVisible()
+    await userEvent.click(page.getByRole('button', { name: 'Previous' }))
+    await userEvent.click(await page.findByRole('button', { name: '+1 on the weekend' }))
+    await expect(
+      await page.findByRole('heading', { name: '30 Nov 2026 – 6 Dec 2026' }),
+    ).toBeVisible()
+    await expect(await page.findByRole('button', { name: /Saturday workshop/ })).toBeVisible()
+    await expect(localStorage.getItem(DAYS_KEY)).toBe('all')
+  },
+}
+
+/** On a phone the remembered weekdays choice opens Monday to Friday with the weekend's count. */
+export const WeekdaysOnlyPhone = phone({
+  parameters: withWeekend(),
+  beforeEach: () => {
+    localStorage.setItem(DAYS_KEY, 'weekdays')
+    localStorage.setItem(LAYOUT_KEY, 'calendar')
+  },
+  play: async () => {
+    await expect(
+      await body().findByRole('heading', { name: '30 Nov 2026 – 4 Dec 2026' }),
+    ).toBeVisible()
+    await expect(document.querySelectorAll('[data-day-heading]')).toHaveLength(5)
+    await expect(await body().findByRole('button', { name: '+1 on the weekend' })).toBeVisible()
+  },
+} satisfies Story)
 
 /** One menu switches the period and the layout; the choice goes into the URL and is remembered. Month has no hours. */
 export const ViewMenuSwitches: Story = {

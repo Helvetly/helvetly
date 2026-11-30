@@ -119,6 +119,7 @@ export const AUDIT_KINDS = [
   'scheduling.zoom_disconnected',
   'scheduling.zoom_deauthorized',
   'scheduling.feed_rotated',
+  'scheduling.calendar_sharing_changed',
 ] as const
 
 /** A sentence's parts: plain text, and the record's number as a link where the record still exists. */

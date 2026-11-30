@@ -2,6 +2,7 @@ package auth
 
 import (
 	"cmp"
+	"context"
 	"net/http"
 	"slices"
 	"strings"
@@ -73,4 +74,18 @@ func scopesAllow(scopes []string, resource string, write bool) bool {
 func TokenAllows(r *http.Request, resource string, write bool) bool {
 	ts, ok := r.Context().Value(bearerKey{}).(store.TokenSession)
 	return !ok || scopesAllow(ts.TokenScopes, resource, write)
+}
+
+type forModelKey struct{}
+
+// ForModel marks a request made on a person's behalf whose answer goes to an AI model (Heidi's operations).
+func ForModel(ctx context.Context) context.Context {
+	return context.WithValue(ctx, forModelKey{}, true)
+}
+
+// PersonalSession reports whether the answer goes to the signed-in person alone: a cookie session, not an API
+// token (or MCP) and not for a model. Private details a person may see (such as their calendar events) need it.
+func PersonalSession(r *http.Request) bool {
+	_, token := r.Context().Value(bearerKey{}).(store.TokenSession)
+	return !token && r.Context().Value(forModelKey{}) == nil
 }
