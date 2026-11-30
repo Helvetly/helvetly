@@ -419,3 +419,20 @@ func TestEngagementEntries(t *testing.T) {
 		t.Errorf("scoped other workspace: %d", res.StatusCode)
 	}
 }
+
+func TestImportedInvoiceServesItsOriginal(t *testing.T) {
+	e := newEnv(t)
+	e.document("doc_orig", false)
+	e.files.objects["obj/doc_orig"] = []byte("%PDF-original")
+	e.invoice("inv_imp", "cli_1", "paid", "2026-0042", nil)
+	e.exec(`UPDATE invoices SET origin = 'imported', source_document_id = 'doc_orig' WHERE id = 'inv_imp'`)
+	c, _ := e.signIn("ana@acme.ch")
+	res, body := e.get(c, "/invoices")
+	if res.StatusCode != 200 || !strings.Contains(body, `"has_pdf":true`) {
+		t.Fatalf("list: %d %s", res.StatusCode, body)
+	}
+	res, body = e.get(c, "/invoices/inv_imp/pdf")
+	if res.StatusCode != 200 || body != "%PDF-original" || !strings.Contains(res.Header.Get("Content-Disposition"), "doc_orig.pdf") {
+		t.Fatalf("original: %d %q %v", res.StatusCode, body, res.Header)
+	}
+}
