@@ -172,6 +172,10 @@ export const CalendarEventOwner: Story = {
       expect.stringContaining('openstreetmap.org'),
     )
     await expect(details.getByText(/Bring the signed offer\./)).toBeVisible()
+    // A meeting link in the description is a link that opens in a new tab.
+    const meeting = details.getByRole('link', { name: 'https://zoom.us/j/3372456163' })
+    await expect(meeting).toHaveAttribute('href', 'https://zoom.us/j/3372456163')
+    await expect(meeting).toHaveAttribute('target', '_blank')
     await expect(details.getByText('anna@muster.ch')).toBeVisible()
     await expect(details.getByRole('link', { name: 'Open in Google Calendar' })).toHaveAttribute(
       'href',

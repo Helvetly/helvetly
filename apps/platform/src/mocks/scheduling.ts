@@ -272,7 +272,7 @@ export const sampleRequests = (): RequestItem[] => [
 export const ownEvent = {
   title: 'DDC online Clark',
   location: 'Lüssiweg 2B, 6300 Zug',
-  description: 'Quarterly review.\nBring the signed offer.',
+  description: 'Quarterly review.\nBring the signed offer.\n\nhttps://zoom.us/j/3372456163',
   url: 'https://calendar.google.com/calendar/event?eid=ev_story',
   calendar: 'anna@muster.ch',
   provider: 'google' as const,
