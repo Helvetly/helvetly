@@ -43,6 +43,9 @@ type Policy struct {
 	Cutoff              *Clock         // nil: the deadline is start − notice
 	CutoffDays          []time.Weekday // the days a cut-off falls on
 	CutoffSkipsHolidays bool
+	// NoticeUnit is how texts word the notice: "days" when it is whole days, "hours", or "" for days once it is
+	// several whole days.
+	NoticeUnit string
 }
 
 // Deadline is the last moment a cancellation of a session starting at start is on time: start − notice, or with

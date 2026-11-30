@@ -55,6 +55,8 @@ type Event struct {
 	DurationMinutes int             `json:"duration_minutes"`
 	Recurrence      *RecurrenceJSON `json:"recurrence"`
 	SkipHolidays    bool            `json:"skip_holidays"`
+	// MakeUp: "on" or "off" for this series, null to follow the workspace's make_up_offer.
+	MakeUp          *string         `json:"make_up"`
 	Attendees       []string        `json:"attendees"`
 	UnitsPerSession *store.Quantity `json:"units_per_session"`
 	UnitPrice       *store.Money    `json:"unit_price"`
@@ -125,6 +127,8 @@ type Request struct {
 	Reason        *string     `json:"reason"`
 	CreatedAt     time.Time   `json:"created_at"`
 	DecidedAt     *time.Time  `json:"decided_at"`
+	// MakeUp: a cancel request whose client asked for a session at the series' end in its place.
+	MakeUp bool `json:"make_up"`
 }
 
 // OccurrenceSummary is what a request list says about its session.
@@ -177,7 +181,7 @@ func requestView(r store.SchedRequest) Request {
 		times = []time.Time{}
 	}
 	return Request{ID: r.ID, OccurrenceID: r.OccurrenceID, Kind: r.Kind, Status: r.Status, Late: r.Late, ProposedTimes: times,
-		StaffProposal: r.StaffProposal, Note: r.Note, Reason: r.Reason, CreatedAt: r.CreatedAt, DecidedAt: r.DecidedAt}
+		StaffProposal: r.StaffProposal, Note: r.Note, Reason: r.Reason, CreatedAt: r.CreatedAt, DecidedAt: r.DecidedAt, MakeUp: r.MakeUp}
 }
 
 func conflictViews(cs []schedpolicy.Conflict) []Conflict {
@@ -341,7 +345,7 @@ func (r *resolver) event(e store.SchedEvent) Event {
 		Host: r.host(e.HostUserID), Title: e.Title, Description: e.Description, ClientNote: e.ClientNote, Mode: e.Mode,
 		Meeting: meeting(e.MeetingProvider, e.MeetingURL), Location: e.Location, TimeZone: e.TimeZone,
 		StartsLocal: e.StartsLocal.Format("2006-01-02T15:04"), DurationMinutes: e.DurationMinutes, Recurrence: recurrenceOut(e),
-		SkipHolidays: e.SkipHolidays, Attendees: attendees, UnitsPerSession: e.UnitsPerSession, UnitPrice: e.UnitPrice,
+		SkipHolidays: e.SkipHolidays, MakeUp: e.MakeUp, Attendees: attendees, UnitsPerSession: e.UnitsPerSession, UnitPrice: e.UnitPrice,
 		Currency: e.Currency, Sequence: e.Sequence, CreatedAt: e.CreatedAt, UpdatedAt: e.UpdatedAt}
 }
 

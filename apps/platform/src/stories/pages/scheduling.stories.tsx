@@ -172,6 +172,10 @@ export const CalendarEventOwner: Story = {
       expect.stringContaining('openstreetmap.org'),
     )
     await expect(details.getByText(/Bring the signed offer\./)).toBeVisible()
+    // A meeting link in the description is a link that opens in a new tab.
+    const meeting = details.getByRole('link', { name: 'https://zoom.us/j/3372456163' })
+    await expect(meeting).toHaveAttribute('href', 'https://zoom.us/j/3372456163')
+    await expect(meeting).toHaveAttribute('target', '_blank')
     await expect(details.getByText('anna@muster.ch')).toBeVisible()
     await expect(details.getByRole('link', { name: 'Open in Google Calendar' })).toHaveAttribute(
       'href',
@@ -1141,6 +1145,10 @@ export const ReadOnly: Story = {
   play: async () => {
     const page = body()
     await userEvent.click(await page.findByRole('button', { name: /Strategy session/ }))
+    // A click shows the session's short card, as a calendar event's; its button opens the drawer.
+    const peek = within(await page.findByRole('dialog', { name: 'Strategy session' }))
+    await expect(peek.getByText(/\d\d:\d\d–\d\d:\d\d/)).toBeVisible()
+    await userEvent.click(peek.getByRole('button', { name: 'Session details' }))
     const drawer = within(await page.findByRole('dialog'))
     await expect(await drawer.findByRole('heading', { name: 'Strategy session' })).toBeVisible()
     await expect(drawer.queryByRole('button', { name: 'Cancel session' })).not.toBeInTheDocument()

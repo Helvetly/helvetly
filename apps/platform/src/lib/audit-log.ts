@@ -120,6 +120,7 @@ export const AUDIT_KINDS = [
   'scheduling.zoom_deauthorized',
   'scheduling.feed_rotated',
   'scheduling.calendar_sharing_changed',
+  'scheduling.make_up_added',
 ] as const
 
 /** A sentence's parts: plain text, and the record's number as a link where the record still exists. */
@@ -414,6 +415,7 @@ function words(event: FinancialEvent): { line: string; amount: string | null } {
         decision: text(event.payload.decision),
         change: text(event.payload.change),
         provider: text(event.payload.provider),
+        count: Number(event.payload.count) || 1,
       }),
       amount: null,
     }

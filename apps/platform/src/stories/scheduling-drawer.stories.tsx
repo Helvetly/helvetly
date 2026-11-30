@@ -6,11 +6,19 @@ import { expect, fireEvent, fn, screen, userEvent, waitFor, within } from 'story
 
 import { RecordDrawersContext } from '@/components/record-link'
 import { SeriesDialog } from '@/components/scheduling/bits'
+import { RequestCard } from '@/components/scheduling/requests'
 import { SessionDrawer, type DrawerTarget } from '@/components/scheduling/session-drawer'
 import { SessionsPanel } from '@/components/scheduling/sessions-panel'
 import { TodayCard } from '@/components/scheduling/today-card'
 import type { MoveItem, MovePreview } from '@/lib/scheduling'
-import { emptyState, sampleState, schedulingHandlers, STORY_NOW, TEAM } from '@/mocks/scheduling'
+import {
+  emptyState,
+  sampleRequests,
+  sampleState,
+  schedulingHandlers,
+  STORY_NOW,
+  TEAM,
+} from '@/mocks/scheduling'
 
 const ZONE = 'Europe/Zurich'
 const state = sampleState()
@@ -1001,5 +1009,66 @@ export const ParticipantPicker: Story = {
     await userEvent.click(sheet.getByRole('button', { name: 'Schedule' }))
     await toastShows('Session scheduled.')
     await expect(await sheet.findByText('Lorenzo Percic')).toBeVisible()
+  },
+}
+
+/** A series with an end: its own make-up choice overrides the workspace's, in a compact select with a (?). */
+export const MakeUpOverride: Story = {
+  render: () => <Drawer start={{ kind: 'view', id: 'soc_series_2' }} />,
+  play: async () => {
+    const sheet = await drawer()
+    const select = await sheet.findByRole('button', { name: /^Make-up sessions/ })
+    await expect(select).toHaveTextContent('Workspace default (Off)')
+    await expect(sheet.getByRole('button', { name: /^About Make-up sessions/ })).toBeVisible()
+    await userEvent.click(select)
+    await userEvent.click(await screen.findByRole('option', { name: 'On' }))
+    await toastShows('Make-up sessions updated.')
+    await waitFor(() =>
+      expect(sheet.getByRole('button', { name: /^Make-up sessions/ })).toHaveTextContent('On'),
+    )
+    await expect(state.events.find((event) => event.id === 'sev_series')?.make_up).toBe('on')
+  },
+}
+
+/** A one-off session has no series to add a make-up session to: no select. */
+export const MakeUpHiddenForOneOff: Story = {
+  render: () => <Drawer start={{ kind: 'view', id: 'soc_1' }} />,
+  play: async () => {
+    const sheet = await drawer()
+    await sheet.findByRole('heading', { name: 'Strategy session' })
+    await expect(sheet.queryByRole('button', { name: /^Make-up sessions/ })).not.toBeInTheDocument()
+  },
+}
+
+/** A series without an end (no count, no until) has no end to add to: no select either. */
+export const MakeUpHiddenOpenEnded: Story = {
+  beforeEach: () => {
+    const sample = sampleState()
+    Object.assign(state, {
+      ...sample,
+      events: sample.events.map((event) =>
+        event.recurrence
+          ? { ...event, recurrence: { freq: 'weekly', interval: 1, by_day: ['TU', 'FR'] } }
+          : event,
+      ),
+    } satisfies typeof sample)
+  },
+  render: () => <Drawer start={{ kind: 'view', id: 'soc_series_2' }} />,
+  play: async () => {
+    const sheet = await drawer()
+    await sheet.findByText(/^Every week on Tue and Fri/)
+    await expect(sheet.queryByRole('button', { name: /^Make-up sessions/ })).not.toBeInTheDocument()
+  },
+}
+
+/** A client's cancel request that asks for a make-up session says that approving adds it. */
+export const CancelRequestAsksMakeUp: Story = {
+  render: () => <RequestCard request={sampleRequests()[0]!} zone={ZONE} />,
+  play: async ({ canvasElement }) => {
+    await expect(
+      await within(canvasElement).findByText(
+        /The client asked for a make-up session at the end of the series\. Approving adds it\./,
+      ),
+    ).toBeVisible()
   },
 }

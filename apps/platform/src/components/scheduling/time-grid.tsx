@@ -1,4 +1,5 @@
 'use client'
+import { Popover, PopoverAnchor, PopoverContent } from '@helvetly/ui/components/popover'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@helvetly/ui/components/tooltip'
 import { cn } from '@helvetly/ui/lib/utils'
 import { Check, ChevronDown, ChevronUp, Lock, Plus } from 'lucide-react'
@@ -33,6 +34,7 @@ import { BusyBlock } from './busy-block'
 import { DAY_OFF_TINT, dayOffHint, type DaysOff } from './day-off'
 import type { Hours } from './hours-menu'
 import { clipToDay, fittedHour, layoutDay, notPast, snapMinutes } from './layout'
+import { SessionPeek } from './session-peek'
 
 const SNAP = 15
 const MIN_LENGTH = 15
@@ -189,6 +191,8 @@ export function TimeGrid({
       moved: false,
     })
   }
+  // The session whose short card is open: a click shows it, its "Session details" opens the drawer.
+  const [peek, setPeek] = useState<string | null>(null)
   const pointerMove = (event: PointerEvent<HTMLElement>) => {
     if (!drag) return
     const width = firstDay.current?.clientWidth ?? 0
@@ -205,7 +209,7 @@ export function TimeGrid({
     if (!drag) return
     setDrag(null)
     if (drag.moved && (drag.dMinutes !== 0 || drag.dDays !== 0)) finish(drag)
-    else if (!drag.moved) onOpen(drag.occurrence)
+    else if (!drag.moved) setPeek(drag.occurrence.id)
   }
 
   const keyDown = (event: KeyboardEvent<HTMLElement>, occurrence: Occurrence) => {
@@ -404,6 +408,8 @@ export function TimeGrid({
                   dragging={drag?.moved ? drag.occurrence.id : null}
                   onCreate={onCreate}
                   onOpen={onOpen}
+                  peek={peek}
+                  onPeek={setPeek}
                   onPointerDown={pointerDown}
                   onKeyDown={keyDown}
                   onShowAll={onShowAll}
@@ -453,6 +459,8 @@ function DayColumn({
   dragging,
   onCreate,
   onOpen,
+  peek,
+  onPeek,
   onPointerDown,
   onKeyDown,
   onShowAll,
@@ -477,6 +485,8 @@ function DayColumn({
   dragging: string | null
   onCreate: (date: string, minutes: number, hostId?: string) => void
   onOpen: (occurrence: Occurrence) => void
+  peek: string | null
+  onPeek: (id: string | null) => void
   onPointerDown: (
     event: PointerEvent<HTMLElement>,
     occurrence: Occurrence,
@@ -574,55 +584,81 @@ function DayColumn({
               width: `${100 / block.cols}%`,
             }}
           >
-            <button
-              type="button"
-              aria-describedby={canMove ? hintId : undefined}
-              data-locked={started || undefined}
-              onPointerDown={(event) => onPointerDown(event, occurrence, 'move')}
-              onClick={(event) => {
-                // A movable block opens on pointer-up (a drag must not open it); Enter, Space and fixed blocks here.
-                if (event.detail === 0 || !canMove) onOpen(occurrence)
-              }}
-              onKeyDown={(event) => onKeyDown(event, occurrence)}
-              className={cn(
-                'flex size-full touch-none flex-col items-start overflow-hidden rounded-md border-l-[3px] px-1.5 py-0.5 text-left text-caption outline-none focus-visible:ring-2 focus-visible:ring-ring/60 focus-visible:ring-inset',
-                // A title-only block centres its one line at the caption's paired line height; two lines stack tight.
-                height >= 34 ? 'leading-tight' : 'justify-center',
-                canMove ? 'cursor-grab active:cursor-grabbing' : 'cursor-pointer',
-                occurrence.status === 'requested' && 'border border-l-[3px] border-dashed',
-                closed && 'opacity-60',
-              )}
-              style={{
-                backgroundColor: hostTint(occurrence.host?.id, closed ? 12 : 22),
-                borderColor: color,
-              }}
+            <Popover
+              open={peek === block.id}
+              onOpenChange={(open) => !open && peek === block.id && onPeek(null)}
             >
-              <span
-                className={cn(
-                  'flex w-full items-center gap-1 font-medium',
-                  closed && 'line-through',
-                )}
+              <PopoverAnchor asChild>
+                <button
+                  type="button"
+                  aria-haspopup="dialog"
+                  aria-expanded={peek === block.id}
+                  aria-describedby={canMove ? hintId : undefined}
+                  data-locked={started || undefined}
+                  onPointerDown={(event) => onPointerDown(event, occurrence, 'move')}
+                  onClick={(event) => {
+                    // A movable block opens on pointer-up (a drag must not open it); Enter, Space and fixed blocks here.
+                    if (event.detail === 0 || !canMove) onPeek(occurrence.id)
+                  }}
+                  onKeyDown={(event) => onKeyDown(event, occurrence)}
+                  className={cn(
+                    'flex size-full touch-none flex-col items-start overflow-hidden rounded-md border-l-[3px] px-1.5 py-0.5 text-left text-caption outline-none focus-visible:ring-2 focus-visible:ring-ring/60 focus-visible:ring-inset',
+                    // A title-only block centres its one line at the caption's paired line height; two lines stack tight.
+                    height >= 34 ? 'leading-tight' : 'justify-center',
+                    canMove ? 'cursor-grab active:cursor-grabbing' : 'cursor-pointer',
+                    occurrence.status === 'requested' && 'border border-l-[3px] border-dashed',
+                    closed && 'opacity-60',
+                  )}
+                  style={{
+                    backgroundColor: hostTint(occurrence.host?.id, closed ? 12 : 22),
+                    borderColor: color,
+                  }}
+                >
+                  <span
+                    className={cn(
+                      'flex w-full items-center gap-1 font-medium',
+                      closed && 'line-through',
+                    )}
+                  >
+                    {occurrence.status === 'attended' && (
+                      <Check
+                        aria-label={translate('schedStatusAttended')}
+                        className="size-3 shrink-0"
+                      />
+                    )}
+                    <span className="truncate">{occurrence.title}</span>
+                    {started && (
+                      <Lock
+                        aria-label={translate('schedTimeLocked')}
+                        className="ml-auto size-3 shrink-0 opacity-70"
+                      />
+                    )}
+                  </span>
+                  {height >= 34 && (
+                    <span className="w-full truncate text-muted-foreground">
+                      {timeLabel(occurrence.starts_at, zone)} · {withWhom(occurrence)}
+                    </span>
+                  )}
+                </button>
+              </PopoverAnchor>
+              <PopoverContent
+                align="start"
+                aria-labelledby={`peek-${block.id}`}
+                className="w-80 gap-3 p-4"
+                data-slot="session-peek"
               >
-                {occurrence.status === 'attended' && (
-                  <Check
-                    aria-label={translate('schedStatusAttended')}
-                    className="size-3 shrink-0"
-                  />
-                )}
-                <span className="truncate">{occurrence.title}</span>
-                {started && (
-                  <Lock
-                    aria-label={translate('schedTimeLocked')}
-                    className="ml-auto size-3 shrink-0 opacity-70"
-                  />
-                )}
-              </span>
-              {height >= 34 && (
-                <span className="w-full truncate text-muted-foreground">
-                  {timeLabel(occurrence.starts_at, zone)} · {withWhom(occurrence)}
-                </span>
-              )}
-            </button>
+                <SessionPeek
+                  occurrence={occurrence}
+                  zone={zone}
+                  color={color}
+                  titleId={`peek-${block.id}`}
+                  onDetails={() => {
+                    onPeek(null)
+                    onOpen(occurrence)
+                  }}
+                />
+              </PopoverContent>
+            </Popover>
             {canMove && (
               <span
                 aria-hidden

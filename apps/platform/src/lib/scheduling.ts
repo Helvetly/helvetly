@@ -46,6 +46,7 @@ export type Recurrence = {
   rrule?: string
 }
 
+export type MakeUp = 'on' | 'off'
 export type MeetingProvider = 'manual' | 'google_meet' | 'teams' | 'zoom'
 export type Meeting = { provider: MeetingProvider; url: string | null }
 export type Person = { id: string; name: string; avatar_url?: string | null }
@@ -69,6 +70,8 @@ export type SchedEvent = {
   duration_minutes: number
   recurrence: Recurrence | null
   skip_holidays: boolean
+  /** A series' own make-up choice; null follows the workspace's `make_up_offer`. */
+  make_up: MakeUp | null
   attendees: string[]
   units_per_session: Decimal | null
   unit_price: Decimal | null
@@ -99,6 +102,8 @@ export type SchedRequest = {
   reason: string | null
   created_at: string
   decided_at: string | null
+  /** A cancel request asking for a make-up session at the end of the series; approving adds it. */
+  make_up: boolean
 }
 
 export type Conflict = {
@@ -192,6 +197,8 @@ export type Settings = {
   auto_attended_after_hours: number | null
   feed_details: 'full' | 'busy'
   default_location: string | null
+  make_up_offer: boolean
+  notice_unit: 'hours' | 'days' | null
 }
 
 export type HostProfile = {
@@ -292,6 +299,14 @@ export const schedulingApi = {
     (await request<One<Occurrence>>(`/scheduling/occurrences/${enc(id)}`)).data,
   event: async (id: string) =>
     (await request<One<SchedEvent>>(`/scheduling/events/${enc(id)}`)).data,
+  /** A series' make-up choice; null follows the workspace. */
+  setMakeUp: async ({ id, make_up }: { id: string; make_up: MakeUp | null }) =>
+    (
+      await request<One<SchedEvent>>(
+        `/scheduling/events/${enc(id)}/make-up`,
+        send('PUT', { make_up }),
+      )
+    ).data,
   busy: async (query: { from: string; to: string; host?: string }) =>
     (await request<One<Busy[]>>(`/scheduling/busy?${queryOf(query)}`)).data,
   conflicts: async (query: {

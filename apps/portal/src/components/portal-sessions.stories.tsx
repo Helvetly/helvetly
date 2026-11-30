@@ -4,9 +4,10 @@ import type { Meta, StoryObj } from '@storybook/nextjs-vite'
 import { delay, http, HttpResponse } from 'msw'
 import { expect, userEvent, waitFor, within } from 'storybook/test'
 
-import type { ClientSession } from '@/lib/scheduling'
+import { civilDay, type ClientSession } from '@/lib/scheduling'
 import { portalHandlers, portalSession } from '@/mocks/portal'
 import {
+  cancelAnswer,
   germanUpcoming,
   oneOffSessions,
   request,
@@ -66,6 +67,8 @@ const withUpcoming = (list: ClientSession[], ...more: typeof handlers) => ({
 })
 const [soon, onTime] = oneOffSessions as [ClientSession, ClientSession, ClientSession]
 const hour = 3_600_000
+/** The bodies of the cancellations a story sent (previews left out). */
+const sentBodies: unknown[] = []
 
 /** Upcoming with the join link only within 24 h, deadlines in words, and past ones with their attendance. */
 export const Filled: Story = {
@@ -227,7 +230,7 @@ export const SeriesExpanded: Story = {
   },
 }
 
-/** One date of a series is cancelled from its "…" menu; the others are untouched. */
+/** One date of a series is cancelled from its "…" menu, whose destructive item comes last; the others stay. */
 export const SeriesCancelOneDate: Story = {
   play: async () => {
     const card = within(await seriesCard(upcomingRegion()))
@@ -238,11 +241,128 @@ export const SeriesCancelOneDate: Story = {
     await expect(
       within(menu).getByRole('menuitem', { name: 'Add this date to calendar' }),
     ).toHaveAttribute('href', `${S}/occurrences/soc_german_5/ics`)
-    await expect(within(menu).getByRole('menuitem', { name: 'Reschedule' })).toBeVisible()
+    const items = within(menu).getAllByRole('menuitem')
+    await expect(items.map((item) => item.textContent)).toEqual([
+      'Add this date to calendar',
+      'Reschedule',
+      'Cancel this session',
+    ])
     await userEvent.click(within(menu).getByRole('menuitem', { name: 'Cancel this session' }))
     const dialog = await body().findByRole('dialog', { name: 'Cancel German lessons?' })
-    await userEvent.click(within(dialog).getByRole('button', { name: 'Cancel session' }))
-    await expect(await body().findByText('German lessons is cancelled.')).toBeInTheDocument()
+    // One session: no list to tick, but its own free or late mark and the series' make-up offer.
+    await expect(within(dialog).queryByRole('list', { name: 'Sessions to cancel' })).toBeNull()
+    await expect(
+      await within(dialog).findByLabelText('Add the cancelled session at the end of the series'),
+    ).toBeChecked()
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Illness' }))
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Cancel 1 session' }))
+    await expect(await body().findByText('1 session cancelled.')).toBeInTheDocument()
+  },
+}
+
+/** The whole series from its card's menu: every date still to come, ticked; one kept; make-up dates shown. */
+export const SeriesCancelWhole: Story = {
+  parameters: withUpcoming(
+    upcomingSessions,
+    http.post(`${S}/occurrences/cancel`, async (info) => {
+      const sent = (await info.request.clone().json()) as { dry_run: boolean }
+      if (!sent.dry_run) sentBodies.push(await info.request.clone().json())
+      return cancelAnswer(info)
+    }),
+  ),
+  play: async () => {
+    sentBodies.length = 0
+    const card = within(await seriesCard(upcomingRegion()))
+    await userEvent.click(card.getByRole('button', { name: 'Manage the series German lessons' }))
+    const menu = await body().findByRole('menu')
+    const items = within(menu).getAllByRole('menuitem')
+    await expect(items.at(-1)).toHaveTextContent('Cancel the whole series')
+    await userEvent.click(items.at(-1)!)
+    const dialog = await body().findByRole('dialog', {
+      name: 'Cancel the whole series German lessons?',
+    })
+    const list = within(dialog).getByRole('list', { name: 'Sessions to cancel' })
+    const boxes = within(list).getAllByRole('checkbox')
+    // 53 upcoming dates, one cancelled already: 52 to cancel, all ticked.
+    await expect(boxes).toHaveLength(52)
+    await expect(boxes.every((box) => box.getAttribute('aria-checked') === 'true')).toBe(true)
+    await userEvent.click(boxes[0]!)
+    await expect(within(dialog).getByText('51 of 52 sessions selected')).toBeVisible()
+    const makeUp = await within(dialog).findByLabelText(
+      'Add the cancelled sessions at the end of the series',
+    )
+    await expect(makeUp).toBeChecked()
+    const dates = within(dialog).getByRole('list', { name: 'New dates at the end of the series' })
+    await waitFor(() => expect(within(dates).getAllByRole('listitem')).toHaveLength(51))
+    await userEvent.type(within(dialog).getByLabelText(/^Reason/), 'Moving abroad')
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Cancel 51 sessions' }))
+    await expect(await body().findByText('51 sessions cancelled.')).toBeInTheDocument()
+    await expect(sentBodies).toEqual([
+      expect.objectContaining({ reason: 'Moving abroad', make_up: true, dry_run: false }),
+    ])
+    await expect((sentBodies[0] as { occurrence_ids: string[] }).occurrence_ids).not.toContain(
+      'soc_german_5',
+    )
+  },
+}
+
+/** A period across one-offs and the series: pick the dates, untick one, and the free ones are cancelled. */
+export const CancelPeriod: Story = {
+  parameters: withUpcoming(
+    [onTime, ...germanUpcoming.slice(0, 3)],
+    http.post(`${S}/occurrences/cancel`, async (info) => {
+      const sent = (await info.request.clone().json()) as { dry_run: boolean }
+      if (!sent.dry_run) sentBodies.push(await info.request.clone().json())
+      return cancelAnswer(info)
+    }),
+  ),
+  play: async ({ canvasElement }) => {
+    sentBodies.length = 0
+    const canvas = within(canvasElement)
+    await userEvent.click(
+      await canvas.findByRole('button', { name: 'Cancel sessions in a period…' }),
+    )
+    const dialog = await body().findByRole('dialog', { name: 'Cancel sessions in a period' })
+    const from = within(dialog).getByLabelText('From')
+    const to = within(dialog).getByLabelText('To')
+    // Only the first few days: the series' first date (in 30 h) and the one-off (in 72 h); the third date is cancelled.
+    await userEvent.clear(to)
+    await userEvent.type(
+      to,
+      civilDay(new Date(Date.now() + 4 * 24 * hour).toISOString(), 'Europe/Zurich'),
+    )
+    await expect(from).toHaveValue(
+      civilDay(new Date().toISOString(), Intl.DateTimeFormat().resolvedOptions().timeZone),
+    )
+    const list = within(dialog).getByRole('list', { name: 'Sessions to cancel' })
+    await waitFor(() => expect(within(list).getAllByRole('checkbox')).toHaveLength(2))
+    await userEvent.click(within(list).getByRole('checkbox', { name: /German lessons/ }))
+    await expect(within(dialog).getByText('1 of 2 sessions selected')).toBeVisible()
+    // Only the one-off is left: no series, so no make-up offer.
+    await waitFor(() =>
+      expect(within(dialog).queryByLabelText(/at the end of the series/)).toBeNull(),
+    )
+    await expect(within(dialog).getByText(/does not count as a used session/)).toBeVisible()
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Holiday' }))
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Cancel 1 session' }))
+    await expect(await body().findByText('1 session cancelled.')).toBeInTheDocument()
+    await expect(sentBodies).toEqual([
+      { occurrence_ids: [onTime.id], reason: 'Holiday', make_up: false, dry_run: false },
+    ])
+  },
+}
+
+/** Nothing is sent without a reason; the field says so and takes the focus. */
+export const CancelNeedsReason: Story = {
+  parameters: withUpcoming([onTime]),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement)
+    await pick(canvas, 'Coaching session', /^Cancel session Coaching/)
+    const dialog = await body().findByRole('dialog')
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Cancel 1 session' }))
+    await expect(within(dialog).getByText('Please add a reason.')).toBeVisible()
+    await expect(within(dialog).getByLabelText(/^Reason/)).toHaveFocus()
+    await expect(body().getByRole('dialog')).toBeVisible()
   },
 }
 
@@ -259,45 +379,48 @@ export const SeriesPast: Story = {
   },
 }
 
-/** A late cancellation names the consequence, and the request waits for the business. */
+/** A late cancellation is flagged and named as used; the request waits for the business. */
 export const LateCancel: Story = {
   parameters: withUpcoming(
     [soon],
-    http.post(`${S}/occurrences/:id/cancel-request`, async () => {
-      await delay(300)
-      return HttpResponse.json({ data: request({ id: 'srq_1', late: true }) }, { status: 201 })
+    http.post(`${S}/occurrences/cancel`, async (info) => {
+      const sent = (await info.request.clone().json()) as { dry_run: boolean }
+      if (!sent.dry_run) await delay(300)
+      return cancelAnswer(info)
     }),
   ),
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement)
     await pick(canvas, 'Strategy call', /^Cancel session Strategy call/)
     const dialog = body().getByRole('dialog', { name: 'Cancel Strategy call?' })
-    await expect(within(dialog).getByText(/decides on your request/)).toBeVisible()
-    await expect(within(dialog).getByText('This counts as a used session.')).toBeVisible()
-    await userEvent.type(within(dialog).getByLabelText('Note'), 'Ill, sorry')
-    await userEvent.click(within(dialog).getByRole('button', { name: 'Cancel session' }))
+    await expect(within(dialog).getByText('Late')).toBeVisible()
+    await expect(within(dialog).getByText('1 late cancellation')).toBeVisible()
+    await expect(within(dialog).getByText(/Muster GmbH decides on it/)).toBeVisible()
+    await expect(within(dialog).getByText('It counts as a used session.')).toBeVisible()
+    await userEvent.type(within(dialog).getByLabelText(/^Reason/), 'Ill, sorry')
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Cancel 1 session' }))
     await expect(await within(dialog).findByRole('button', { name: 'Sending…' })).toBeDisabled()
     await waitFor(() => expect(body().queryByRole('dialog')).toBeNull())
-    await expect(
-      await body().findByText('Your request has been sent to Muster GmbH.'),
-    ).toBeInTheDocument()
+    await expect(await body().findByText('1 request sent to Muster GmbH.')).toBeInTheDocument()
   },
 }
 
-/** On time: no warning, and the auto-approved cancellation says the session is cancelled. */
+/** On time: marked free, no warning, and the session is cancelled. */
 export const OnTimeCancel: Story = {
   parameters: withUpcoming([onTime]),
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement)
     await pick(canvas, 'Coaching session', /^Cancel session Coaching/)
     const dialog = body().getByRole('dialog')
-    await expect(within(dialog).getByText(/within the free cancellation period/)).toBeVisible()
-    await expect(within(dialog).queryByText('This counts as a used session.')).toBeNull()
+    await expect(within(dialog).getByText('Free')).toBeVisible()
+    await expect(within(dialog).getByText(/does not count as a used session/)).toBeVisible()
+    await expect(within(dialog).queryByText(/late cancellation/)).toBeNull()
     await userEvent.click(within(dialog).getByRole('button', { name: 'Keep session' }))
     await waitFor(() => expect(body().queryByRole('dialog')).toBeNull())
     await pick(canvas, 'Coaching session', /^Cancel session Coaching/)
-    await userEvent.click(await body().findByRole('button', { name: 'Cancel session' }))
-    await expect(await body().findByText('Coaching session is cancelled.')).toBeInTheDocument()
+    await userEvent.click(body().getByRole('button', { name: 'Holiday' }))
+    await userEvent.click(body().getByRole('button', { name: 'Cancel 1 session' }))
+    await expect(await body().findByText('1 session cancelled.')).toBeInTheDocument()
   },
 }
 

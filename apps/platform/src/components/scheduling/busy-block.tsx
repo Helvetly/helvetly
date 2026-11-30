@@ -8,6 +8,7 @@ import { translate } from '@/lib/i18n'
 import { calendarTint, clock, dayLabel, zoned, type Busy } from '@/lib/scheduling'
 
 import { MapLink } from './address-input'
+import { LinkedText } from './linked-text'
 
 /**
  * A busy time from a host's own calendar, in its calendar's colour: the event's title and place when the viewer may
@@ -133,13 +134,18 @@ function BusyDetailsView({
           {details.location && (
             <div className="flex items-start gap-2 text-body-sm">
               <MapPin aria-hidden className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
-              <span className="min-w-0 flex-1 break-words">{details.location}</span>
-              <MapLink location={details.location} className="shrink-0" />
+              <span className="min-w-0 flex-1 break-words">
+                <LinkedText text={details.location} />
+              </span>
+              {/* A meeting link as the place is opened, not looked up on a map. */}
+              {!/^https?:\/\//.test(details.location) && (
+                <MapLink location={details.location} className="shrink-0" />
+              )}
             </div>
           )}
           {details.description && (
             <p className="max-h-40 overflow-y-auto text-body-sm break-words whitespace-pre-line text-muted-foreground">
-              {details.description}
+              <LinkedText text={details.description} />
             </p>
           )}
           <div className="flex flex-wrap items-center justify-between gap-2 border-t pt-3">

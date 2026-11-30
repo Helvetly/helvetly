@@ -152,6 +152,7 @@ func (s *Service) approveRequest(w http.ResponseWriter, r *http.Request, sess st
 		if err := q.RequireFeature(ctx, sess.Workspace.ID, store.FeatureScheduling); err != nil {
 			return err
 		}
+		var made Change // the make-up session a cancel request asked for, if any (tell skips an empty one)
 		req, e, o, err := lockRequest(ctx, q, sess.Workspace.ID, r.PathValue("id"))
 		if err != nil {
 			return err
@@ -168,6 +169,13 @@ func (s *Service) approveRequest(w http.ResponseWriter, r *http.Request, sess st
 				return err
 			}
 			ch.Kind = ChangeCancelled
+			if req.MakeUp {
+				added, err := s.addMakeUps(ctx, q, e, 1, sess.User.ID)
+				if err != nil {
+					return err
+				}
+				made = Change{Kind: ChangeInvited, WorkspaceID: sess.Workspace.ID, EventID: e.ID, OccurrenceIDs: added, ActorID: sess.User.ID, Notify: true}
+			}
 		default: // reschedule, booking
 			if start == nil && req.Kind == "reschedule" && len(req.ProposedTimes) == 1 {
 				start = &req.ProposedTimes[0]
@@ -202,7 +210,7 @@ func (s *Service) approveRequest(w http.ResponseWriter, r *http.Request, sess st
 		if err := s.decide(ctx, q, &req, "approved", sess.User.ID, nil); err != nil {
 			return err
 		}
-		cs = changes{ch, {Kind: ChangeAnswered, WorkspaceID: sess.Workspace.ID, EventID: e.ID, RequestID: req.ID, ActorID: sess.User.ID, Notify: true}}
+		cs = changes{ch, {Kind: ChangeAnswered, WorkspaceID: sess.Workspace.ID, EventID: e.ID, RequestID: req.ID, ActorID: sess.User.ID, Notify: true}, made}
 		if err := s.cal.Enqueue(ctx, q, sess.Workspace.ID, []string{o.ID}); err != nil {
 			return err
 		}
@@ -357,33 +365,16 @@ func (s *Service) RequestCancel(ctx context.Context, ws store.Workspace, clientI
 		if err != nil {
 			return err
 		}
-		deadline, err := s.deadline(ctx, q, ws, set, o.StartsAt)
+		req, err := s.askCancel(ctx, q, ws, set, &o, clientID, email, note, false)
 		if err != nil {
 			return err
 		}
-		now := s.now()
-		req := store.SchedRequest{ID: auth.NewID("srq"), WorkspaceID: ws.ID, OccurrenceID: o.ID, ClientID: clientID, Kind: "cancel",
-			Status: "pending", Late: now.After(deadline), Note: note, RequestedByEmail: nonEmpty(email), CreatedAt: now}
-		if err := q.CreateSchedRequest(ctx, req); err != nil {
-			return err
+		cancelled = req.Status == "approved"
+		kind := ChangeRequested
+		if cancelled {
+			kind = ChangeCancelled
 		}
-		cs.add(Change{Kind: ChangeRequested, WorkspaceID: ws.ID, EventID: e.ID, OccurrenceIDs: []string{o.ID}, RequestID: req.ID, Notify: true})
-		if !req.Late && set.AutoApproveOnTime {
-			if err := s.cancelOne(ctx, q, clientActor(ws), &o, false); err != nil {
-				return err
-			}
-			if err := s.decide(ctx, q, &req, "approved", "", nil); err != nil {
-				return err
-			}
-			if err := s.audit(ctx, q, ws.ID, nil, "scheduling.cancelled", o.ID, map[string]any{"occurrence_id": o.ID, "as": "on_time", "by": "client"}); err != nil {
-				return err
-			}
-			cancelled = true
-			cs = changes{{Kind: ChangeCancelled, WorkspaceID: ws.ID, EventID: e.ID, OccurrenceIDs: []string{o.ID}, RequestID: req.ID, Notify: true}}
-			if err := s.cal.Enqueue(ctx, q, ws.ID, []string{o.ID}); err != nil {
-				return err
-			}
-		}
+		cs = changes{{Kind: kind, WorkspaceID: ws.ID, EventID: e.ID, OccurrenceIDs: []string{o.ID}, RequestID: req.ID, Notify: true}}
 		out = requestView(req)
 		return nil
 	})
@@ -392,6 +383,37 @@ func (s *Service) RequestCancel(ctx context.Context, ws store.Workspace, clientI
 	}
 	s.tell(ctx, cs)
 	return out, cancelled, nil
+}
+
+// askCancel records the client's cancel request on the locked, open, future occurrence o. Lateness is fixed now, from
+// the policy; an on-time request with auto_approve_on_time cancels at once (the request comes back approved, the
+// calendars are queued), any other waits for the business. makeUp keeps the client's wish for a session at the
+// series' end in its place.
+func (s *Service) askCancel(ctx context.Context, q store.Q, ws store.Workspace, set store.SchedSettings, o *store.SchedOccurrence,
+	clientID, email string, note *string, makeUp bool) (store.SchedRequest, error) {
+	deadline, err := s.deadline(ctx, q, ws, set, o.StartsAt)
+	if err != nil {
+		return store.SchedRequest{}, err
+	}
+	now := s.now()
+	req := store.SchedRequest{ID: auth.NewID("srq"), WorkspaceID: ws.ID, OccurrenceID: o.ID, ClientID: clientID, Kind: "cancel",
+		Status: "pending", Late: now.After(deadline), Note: note, RequestedByEmail: nonEmpty(email), CreatedAt: now, MakeUp: makeUp}
+	if err := q.CreateSchedRequest(ctx, req); err != nil {
+		return req, err
+	}
+	if req.Late || !set.AutoApproveOnTime {
+		return req, nil
+	}
+	if err := s.cancelOne(ctx, q, clientActor(ws), o, false); err != nil {
+		return req, err
+	}
+	if err := s.decide(ctx, q, &req, "approved", "", nil); err != nil {
+		return req, err
+	}
+	if err := s.audit(ctx, q, ws.ID, nil, "scheduling.cancelled", o.ID, map[string]any{"occurrence_id": o.ID, "as": "on_time", "by": "client"}); err != nil {
+		return req, err
+	}
+	return req, s.cal.Enqueue(ctx, q, ws.ID, []string{o.ID})
 }
 
 // RequestReschedule is the client's request to move a session to one of 1–3 times, each in the future and within

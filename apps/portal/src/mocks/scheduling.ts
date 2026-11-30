@@ -3,6 +3,7 @@ import { http, HttpResponse } from 'msw'
 
 import type {
   BookingInfo,
+  CancelResult,
   ClientSeries,
   Booked,
   ClientSession,
@@ -41,6 +42,7 @@ const session = (over: Partial<ClientSession> & Pick<ClientSession, 'id'>): Clie
     can_reschedule: true,
     late_cancel_counts: true,
     late_reschedule_counts: false,
+    notice_unit: 'hours',
     series: null,
     original_starts_at: null,
     ...over,
@@ -280,18 +282,44 @@ const bookedAnswer = async ({ request: req }: { request: Request }) => {
   return HttpResponse.json({ data: booked }, { status: 201 })
 }
 
+/**
+ * A batch cancellation as the API answers it: late sessions wait for the business, the others are cancelled; the
+ * German series offers make-up sessions, one a week after its last date per session cancelled.
+ */
+const late = (s: ClientSession) => s.deadline !== null && Date.now() > Date.parse(s.deadline)
+
+export async function cancelAnswer({ request: req }: { request: Request }) {
+  const sent = (await req.json()) as { occurrence_ids: string[]; make_up: boolean }
+  const chosen = upcomingSessions.filter((s) => sent.occurrence_ids.includes(s.id))
+  const lessons = chosen.filter((s) => s.series?.id === germanSeries.id)
+  const last = Date.parse(germanUpcoming.at(-1)!.starts_at)
+  const result: CancelResult = {
+    sessions: chosen.map((s) => ({
+      occurrence_id: s.id,
+      result: late(s) ? 'requested' : 'cancelled',
+      late: late(s),
+      request: null,
+    })),
+    make_up_offered: lessons.length > 0,
+    make_ups: sent.make_up
+      ? lessons.map((s, i) => ({
+          series_id: germanSeries.id,
+          starts_at: iso(last + (i + 1) * WEEK),
+          ends_at: iso(last + (i + 1) * WEEK + 2.5 * HOUR),
+          pending: late(s),
+        }))
+      : [],
+  }
+  return HttpResponse.json({ data: result })
+}
+
 export const schedulingHandlers = [
   http.get(`${S}/occurrences`, ({ request: req }) =>
     HttpResponse.json({
       data: new URL(req.url).searchParams.get('when') === 'past' ? pastSessions : upcomingSessions,
     }),
   ),
-  http.post<{ id: string }>(`${S}/occurrences/:id/cancel-request`, ({ params }) =>
-    HttpResponse.json(
-      { data: request({ id: 'srq_new', occurrence_id: params.id, status: 'approved' }) },
-      { status: 200 },
-    ),
-  ),
+  http.post(`${S}/occurrences/cancel`, cancelAnswer),
   http.post<{ id: string }>(`${S}/occurrences/:id/reschedule-request`, ({ params }) =>
     HttpResponse.json(
       { data: request({ id: 'srq_new', occurrence_id: params.id, kind: 'reschedule' }) },
