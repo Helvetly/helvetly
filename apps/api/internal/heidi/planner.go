@@ -83,7 +83,8 @@ func (s *Service) planOperation(r *http.Request, sess store.Session, budget aimo
 	type evidence struct {
 		Operation string           `json:"operation"`
 		Arguments workspaceCommand `json:"arguments"`
-		Result    json.RawMessage  `json:"result"`
+		Result    json.RawMessage  `json:"result,omitempty"`
+		Error     string           `json:"error,omitempty"`
 	}
 	evidenceSoFar := []evidence{}
 	goal := operation
@@ -104,6 +105,23 @@ func (s *Service) planOperation(r *http.Request, sess store.Session, budget aimo
 			spent += *reply.Tokens
 		}
 		return reply, err
+	}
+	// A lookup that goes nowhere still ends in an answer from what was found, or one concrete question, never an error.
+	finish := func(fallback string) (turn, error) {
+		reply, err := generate("final", "Answer the original question now in the user's language from the results so far, choosing no further operation (operation none). Treat amounts as exact decimals. A list is one page; counts come from meta.total. If the results do not answer the question, say in one sentence what you could not find and ask one concrete question that would let you answer it, such as the record number, client or period. Never propose or claim a change.", decisionSchema)
+		if err != nil {
+			return answerOf(sess, reply, spent, err)
+		}
+		var final struct{ Answer string }
+		if json.Unmarshal([]byte(reply.Text), &final) != nil || strings.TrimSpace(final.Answer) == "" {
+			return turn{}, invalid(fallback)
+		}
+		return turn{Text: final.Answer, Tokens: spent, Model: true, memoryTopic: goal}, nil
+	}
+	// recoverable keeps a refused read as evidence the model can correct, instead of ending the turn.
+	recoverable := func(err error) bool {
+		status, _ := auth.ErrorStatus(err)
+		return status == 400 || status == 404 || status == 409 || status == 413 || status == 422
 	}
 	for i := 0; i <= maxLookups; i++ {
 		if operation == "interact_with_screen" {
@@ -134,15 +152,15 @@ Return arguments_json as one JSON object with params (path and query values as s
 		}
 		var args planArgs
 		if err = json.Unmarshal([]byte(reply.Text), &args); err != nil {
-			return turn{}, invalid("Could not interpret the operation. Please rephrase your request.")
+			return finish("Could not interpret the operation. Please rephrase your request.")
 		}
 		// Models repeat the operation they are preparing, or the goal they are looking up for, as the lookup.
 		if args.Lookup == op.ID || (args.Lookup == goal && op.ID != goal) {
 			args.Lookup = ""
 		}
 		if args.Lookup != "" && args.Lookup != "none" {
-			if !slices.Contains(reads, args.Lookup) || args.Lookup == op.ID || i == maxLookups {
-				return turn{}, invalid("Could not resolve the requested record.")
+			if !slices.Contains(reads, args.Lookup) || i == maxLookups {
+				return finish("Could not resolve the requested record.")
 			}
 			operation = args.Lookup
 			continue
@@ -153,15 +171,19 @@ Return arguments_json as one JSON object with params (path and query values as s
 		var cmd workspaceCommand
 		dec := json.NewDecoder(strings.NewReader(args.Arguments))
 		dec.DisallowUnknownFields()
-		if !json.Valid([]byte(args.Arguments)) {
-			return turn{}, invalid("Invalid workspace operation arguments.")
+		argErr := "Invalid workspace operation arguments."
+		if json.Valid([]byte(args.Arguments)) && dec.Decode(&cmd) == nil {
+			cmd.Operation = op.ID
+			if _, err := cmd.target(op); err != nil {
+				argErr = err.Error()
+			} else {
+				argErr = ""
+			}
 		}
-		if err := dec.Decode(&cmd); err != nil {
-			return turn{}, invalid("Invalid workspace operation arguments.")
-		}
-		cmd.Operation = op.ID
-		if _, err := cmd.target(op); err != nil {
-			return turn{}, invalid(err.Error())
+		if argErr != "" {
+			// The model sees why and prepares the same operation again on the next pass.
+			evidenceSoFar = append(evidenceSoFar, evidence{Operation: op.ID, Error: argErr})
+			continue
 		}
 		if op.Write {
 			if args.Label == "" {
@@ -195,15 +217,20 @@ Return arguments_json as one JSON object with params (path and query values as s
 			facts, _ = json.Marshal(map[string]string{"file": file.Name, "id": cmd.Params["id"]})
 		} else {
 			raw, err := s.execute(r, sess, cmd)
-			if err != nil {
+			if err == nil {
+				facts, err = workspaceFacts(sess, op.ID, raw)
+			}
+			if err != nil && !recoverable(err) {
 				return turn{}, err
 			}
-			facts, err = workspaceFacts(sess, op.ID, raw)
 			if err != nil {
-				return turn{}, err
+				_, message := auth.ErrorStatus(err)
+				evidenceSoFar = append(evidenceSoFar, evidence{Operation: op.ID, Arguments: cmd, Error: message})
 			}
 		}
-		evidenceSoFar = append(evidenceSoFar, evidence{op.ID, cmd, facts})
+		if facts != nil {
+			evidenceSoFar = append(evidenceSoFar, evidence{Operation: op.ID, Arguments: cmd, Result: facts})
+		}
 		ops := slices.Clone(reads)
 		if workspaceOps[goal].Write {
 			ops = append(ops, goal)
@@ -218,21 +245,19 @@ Return arguments_json as one JSON object with params (path and query values as s
 		}
 		var next struct{ Answer, Operation string }
 		if json.Unmarshal([]byte(reply.Text), &next) != nil {
-			return turn{}, invalid("Could not interpret the workspace answer.")
+			return finish("Could not interpret the workspace answer.")
 		}
 		if next.Operation == "" || next.Operation == "none" {
 			if strings.TrimSpace(next.Answer) == "" {
-				return turn{}, invalid("The workspace answer was empty.")
+				return finish("The workspace answer was empty.")
 			}
 			return turn{Text: next.Answer, Tokens: spent, Model: true, memoryTopic: op.ID}, nil
 		}
-		if !slices.Contains(ops, next.Operation) {
-			return turn{}, invalid("This additional action was not requested.")
-		}
-		if i >= maxLookups-1 && !workspaceOps[next.Operation].Write {
-			return turn{}, invalid("Narrow the question to a record, client or date range to continue.")
+		// An unrequested write is never prepared: the answer comes from the reads already made.
+		if !slices.Contains(ops, next.Operation) || (i >= maxLookups-1 && !workspaceOps[next.Operation].Write) {
+			return finish("Narrow the question to a record, client or date range to continue.")
 		}
 		operation = next.Operation
 	}
-	return turn{}, invalid("Too many operations in one request.")
+	return finish("Too many operations in one request.")
 }
