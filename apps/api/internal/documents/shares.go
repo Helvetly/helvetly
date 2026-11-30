@@ -14,6 +14,35 @@ func (s *Service) registerShares(handle func(string, handler)) {
 	handle("POST /api/v1/documents/{id}/shares", s.share)
 	// A query, not a path segment: "{id}/shares/{client_id}" overlaps "folders/{id}/star" in ServeMux.
 	handle("DELETE /api/v1/documents/{id}/shares", s.unshare)
+	// PUT, not PATCH: "PATCH {id}/shares" overlaps "PATCH folders/{id}" in ServeMux.
+	handle("PUT /api/v1/documents/{id}/shares", s.changeShareExpiry)
+}
+
+// changeShareExpiry sets an active share's expiry in place (sharing again keeps the old one); null means never.
+func (s *Service) changeShareExpiry(w http.ResponseWriter, r *http.Request, sess store.Session) error {
+	if err := s.db.CheckDocumentAccess(r.Context(), sess.Workspace.ID, r.PathValue("id")); err != nil {
+		return err
+	}
+	clientID := r.URL.Query().Get("client_id")
+	if clientID == "" {
+		return auth.Error(http.StatusBadRequest, "invalid_request", "Give the client_id of the share to change.", nil)
+	}
+	var body struct {
+		ExpiresInSeconds *int64 `json:"expires_in_seconds"`
+	}
+	if !s.auth.Decode(w, r, &body) {
+		return nil
+	}
+	now := s.now()
+	expiry, err := shareExpiry(now, body.ExpiresInSeconds)
+	if err != nil {
+		return err
+	}
+	if err := s.db.SetDocumentShareExpiry(r.Context(), sess.Workspace.ID, r.PathValue("id"), clientID, now, expiry); err != nil {
+		return err
+	}
+	w.WriteHeader(http.StatusNoContent)
+	return nil
 }
 
 func (s *Service) listShares(w http.ResponseWriter, r *http.Request, sess store.Session) error {

@@ -45,3 +45,39 @@ func TestShareNotFound(t *testing.T) {
 	e.fails(b, "POST", "/api/v1/documents/"+d.ID+"/shares", map[string]any{}, 422, "validation_failed")
 	e.do(b, "POST", "/api/v1/documents/"+d.ID+"/trash-me", nil, 404, nil)
 }
+
+func TestChangeShareExpiry(t *testing.T) {
+	e := newEnv(t)
+	b := e.workspace()
+	d := e.uploaded(b, "a.pdf", pdf)
+	cli := e.client(b, "Acme")
+	other := e.workspace()
+	path := "/api/v1/documents/" + d.ID + "/shares"
+	type expiring struct {
+		Data []struct {
+			ExpiresAt *string `json:"expires_at"`
+		}
+	}
+	read := func() *string {
+		var out expiring
+		e.do(b, "GET", path, nil, 200, &out)
+		if len(out.Data) != 1 {
+			t.Fatalf("shares = %+v", out)
+		}
+		return out.Data[0].ExpiresAt
+	}
+	// Nothing shared yet: nothing to change.
+	e.fails(b, "PUT", path+"?client_id="+cli, map[string]any{"expires_in_seconds": 3600}, 404, "not_found")
+	e.do(b, "POST", path, map[string]any{"client_id": cli}, 204, nil)
+	e.do(b, "PUT", path+"?client_id="+cli, map[string]any{"expires_in_seconds": 86400}, 204, nil)
+	if read() == nil {
+		t.Fatal("expiry not set")
+	}
+	e.do(b, "PUT", path+"?client_id="+cli, map[string]any{"expires_in_seconds": nil}, 204, nil)
+	if got := read(); got != nil {
+		t.Fatalf("expiry = %s, want none", *got)
+	}
+	e.fails(b, "PUT", path, map[string]any{}, 400, "invalid_request")
+	e.fails(b, "PUT", path+"?client_id="+cli, map[string]any{"expires_in_seconds": 0}, 422, "validation_failed")
+	e.fails(other, "PUT", path+"?client_id="+cli, map[string]any{}, 404, "not_found")
+}

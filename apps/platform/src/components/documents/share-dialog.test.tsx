@@ -76,23 +76,25 @@ describe('ShareDialog', () => {
     await waitFor(() => expect(share).toBeEnabled())
     await userEvent.click(share)
     await waitFor(() => expect(posted).toEqual([{ client_id: 'cli_2' }]))
-    expect(await screen.findByRole('button', { name: 'Remove Meier GmbH' })).toBeEnabled()
+    expect(
+      await screen.findByRole('button', { name: 'Stop sharing with Meier GmbH' }),
+    ).toBeEnabled()
   })
 
-  it('removes a share', async () => {
+  it('stops sharing at once, without a confirmation', async () => {
     shares = [{ client_id: 'cli_1', client_name: 'Keller AG', shared_at: '2026-11-01T10:00:00Z' }]
     open(file())
-    await userEvent.click(await screen.findByRole('button', { name: 'Remove Keller AG' }))
-    expect(deleted).toEqual([])
-    await userEvent.click(await screen.findByRole('button', { name: 'Remove' }))
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'Stop sharing with Keller AG' }),
+    )
     await waitFor(() => expect(deleted).toEqual(['cli_1']))
-    expect(await screen.findByText('Not shared with any client yet.')).toBeInTheDocument()
+    expect(await screen.findByText(/No client sees this file yet/)).toBeInTheDocument()
   })
 
   it('disables the picker when there is no client to share with', async () => {
     clients = []
     open(file())
-    await screen.findByText('Not shared with any client yet.')
+    await screen.findByText(/No client sees this file yet/)
     await waitFor(() => expect(screen.getByRole('button', { name: /^Client/ })).toBeDisabled())
     expect(screen.getByRole('button', { name: 'Share' })).toBeDisabled()
   })

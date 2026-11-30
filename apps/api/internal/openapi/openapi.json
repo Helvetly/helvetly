@@ -6286,6 +6286,51 @@
           }
         },
         "x-helvetly-write": true
+      },
+      "put": {
+        "operationId": "change_document_share_expiry",
+        "tags": ["Documents"],
+        "summary": "Change when a document's share with a client expires",
+        "description": "Sets the expiry of an active share in place (sharing again keeps the existing expiry). The client is given as the query parameter client_id. expires_in_seconds null or omitted: the share never expires. Answers 204. 404 when the document is not shared with that client (or the share has expired); 400 invalid_request when client_id is missing.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "The document's id.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "client_id",
+            "in": "query",
+            "required": true,
+            "description": "The client whose share to change.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DocumentShareExpiryInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Expiry changed."
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "x-helvetly-write": true
       }
     },
     "/api/v1/expense-categories": {
@@ -13798,6 +13843,18 @@
             "client_id": "cli_01JABCDEF"
           }
         ]
+      },
+      "DocumentShareExpiryInput": {
+        "type": "object",
+        "properties": {
+          "expires_in_seconds": {
+            "type": ["integer", "null"],
+            "minimum": 1,
+            "maximum": 9223372036,
+            "description": "Seconds from now until the share ends; null or omitted for a share that never expires."
+          }
+        },
+        "examples": [{ "expires_in_seconds": 2592000 }]
       },
       "DocumentUpload": {
         "type": "object",

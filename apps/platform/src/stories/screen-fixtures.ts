@@ -106,6 +106,8 @@ export const screenHandlers = [
       },
     }),
   ),
+  // The preview's Clients panel: shared with nobody unless a story says otherwise.
+  http.get('/api/v1/documents/:id/shares', () => HttpResponse.json({ data: [], participants: [] })),
   // The person's background ZIPs: none.
   http.get('/api/v1/documents/exports', () => HttpResponse.json({ data: [] })),
   http.get('/api/v1/documents/doc_story/content', () => new HttpResponse(null, { status: 204 })),

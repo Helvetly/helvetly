@@ -62,6 +62,20 @@ func (q Q) ShareDocument(ctx context.Context, workspaceID, documentID, clientID,
 		workspaceID, documentID, clientID).Scan(&one)
 }
 
+// SetDocumentShareExpiry changes an active share's expiry (nil: never); ErrNotFound when there is no active share.
+func (q Q) SetDocumentShareExpiry(ctx context.Context, workspaceID, documentID, clientID string, now time.Time, expiresAt *time.Time) error {
+	tag, err := q.db.Exec(ctx, `UPDATE document_shares SET expires_at = $4
+		WHERE workspace_id = $1 AND document_id = $2 AND client_id = $3 AND (expires_at IS NULL OR expires_at > $5)`,
+		workspaceID, documentID, clientID, expiresAt, now)
+	if err != nil {
+		return err
+	}
+	if tag.RowsAffected() == 0 {
+		return ErrNotFound
+	}
+	return nil
+}
+
 func (q Q) UnshareDocument(ctx context.Context, workspaceID, documentID, clientID string) error {
 	_, err := q.db.Exec(ctx, `DELETE FROM document_shares WHERE workspace_id = $1 AND document_id = $2 AND client_id = $3`,
 		workspaceID, documentID, clientID)
