@@ -32,7 +32,7 @@ const keepKeys = (event: KeyboardEvent) => event.stopPropagation()
 
 const isMode = (value: string): value is HoursChoice['mode'] => value === 'full' || value === 'work'
 
-/** The one view control: the period, calendar or list, for a day or week the hours shown, and on the calendar whether cancelled sessions show. Named by the layout when it is the list. */
+/** The one view control: the period, calendar or list, for a day or week the hours shown, for a week its days, and on the calendar whether cancelled sessions show. Named by the layout when it is the list. */
 export function ViewMenu({
   view,
   layout,
@@ -42,6 +42,8 @@ export function ViewMenu({
   onHours,
   showCancelled,
   onShowCancelled,
+  weekdaysOnly,
+  onWeekdaysOnly,
 }: {
   view: View
   layout: Layout
@@ -51,6 +53,9 @@ export function ViewMenu({
   onHours: (hours: HoursChoice) => void
   showCancelled: boolean
   onShowCancelled: (show: boolean) => void
+  /** The week shows Monday to Friday only. */
+  weekdaysOnly: boolean
+  onWeekdaysOnly: (weekdaysOnly: boolean) => void
 }) {
   const { from, to } = hours.work
   const Icon = layout === 'list' ? List : CalendarDays
@@ -148,6 +153,25 @@ export function ViewMenu({
                 </NativeSelect>
               </div>
             )}
+          </>
+        )}
+        {layout === 'calendar' && view === 'week' && (
+          <>
+            <DropdownMenuSeparator />
+            <DropdownMenuLabel className="text-caption text-muted-foreground">
+              {translate('schedShowDays')}
+            </DropdownMenuLabel>
+            <DropdownMenuRadioGroup
+              value={weekdaysOnly ? 'weekdays' : 'all'}
+              onValueChange={(next) => onWeekdaysOnly(next === 'weekdays')}
+            >
+              <DropdownMenuRadioItem value="all" onSelect={(event) => event.preventDefault()}>
+                {translate('schedWholeWeek')}
+              </DropdownMenuRadioItem>
+              <DropdownMenuRadioItem value="weekdays" onSelect={(event) => event.preventDefault()}>
+                {translate('schedWeekdaysOnly')}
+              </DropdownMenuRadioItem>
+            </DropdownMenuRadioGroup>
           </>
         )}
         {layout === 'calendar' && (

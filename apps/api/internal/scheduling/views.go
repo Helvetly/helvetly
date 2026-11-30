@@ -144,11 +144,31 @@ type RequestItem struct {
 	Occurrence OccurrenceSummary `json:"occurrence"`
 }
 
-// BusyBlock is a host's imported busy time, without a title.
+// BusyBlock is a host's imported busy time with its calendar's colour; Details only for a viewer who may see them.
 type BusyBlock struct {
-	HostID   string    `json:"host_id"`
-	StartsAt time.Time `json:"starts_at"`
-	EndsAt   time.Time `json:"ends_at"`
+	HostID   string       `json:"host_id"`
+	StartsAt time.Time    `json:"starts_at"`
+	EndsAt   time.Time    `json:"ends_at"`
+	Color    *string      `json:"color"`
+	Details  *BusyDetails `json:"details"`
+}
+
+// BusyDetails is the imported event as its calendar shows it, and which calendar that is.
+type BusyDetails struct {
+	store.BusyDetails
+	Calendar string `json:"calendar"`
+	Provider string `json:"provider"`
+}
+
+func busyView(b store.BusyBlock) BusyBlock {
+	v := BusyBlock{HostID: b.UserID, StartsAt: b.StartsAt, EndsAt: b.EndsAt}
+	if b.Color != "" {
+		v.Color = &b.Color
+	}
+	if b.Details != nil {
+		v.Details = &BusyDetails{BusyDetails: *b.Details, Calendar: b.CalendarName, Provider: b.Provider}
+	}
+	return v
 }
 
 func requestView(r store.SchedRequest) Request {

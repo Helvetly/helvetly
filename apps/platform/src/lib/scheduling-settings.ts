@@ -90,6 +90,8 @@ export type Connection = {
   status: 'active' | 'revoked' | 'error'
   push_calendar_id: string | null
   busy_calendar_ids: string[]
+  /** Calendars whose events' details the workspace's other members see. */
+  shared_calendar_ids: string[]
   calendars: CalendarInfo[]
   last_synced_at: string | null
   error: string | null
@@ -161,6 +163,7 @@ export const schedulingApi = {
     id: string
     push_calendar_id?: string | null
     busy_calendar_ids?: string[]
+    shared_calendar_ids?: string[]
   }) => (await request<One<Connection>>(calendarPath(id), send('PATCH', input))).data,
   syncCalendar: (id: string) => request<void>(`${calendarPath(id)}/sync`, { method: 'POST' }),
   disconnect: ({ id, keepEvents }: { id: string; keepEvents: boolean }) =>

@@ -9,8 +9,8 @@ import (
 )
 
 // Importing: each due calendar is read incrementally (Google's syncToken, Microsoft's delta link; an expired one
-// starts a full sync). Other events become busy blocks (start, end, id: never a title); our own pushed events are
-// watched for the host moving or deleting them.
+// starts a full sync). Other events become busy blocks (start, end, id, and their details sealed: details.go); our
+// own pushed events are watched for the host moving or deleting them.
 
 const (
 	importEvery = 30 * time.Second
@@ -123,7 +123,11 @@ func (s *Service) apply(ctx context.Context, p provider, c store.CalendarConnect
 			gone = append(gone, key)
 			continue
 		}
-		blocks = append(blocks, store.BusyBlock{ExternalID: key, StartsAt: it.Start, EndsAt: it.End})
+		sealed, err := s.seal.sealDetails(c.WorkspaceID, c.ID, key, cleanDetails(it.Details))
+		if err != nil {
+			return err
+		}
+		blocks = append(blocks, store.BusyBlock{ExternalID: key, StartsAt: it.Start, EndsAt: it.End, Sealed: sealed})
 	}
 	return s.db.SaveCalendarBusy(ctx, c.ID, blocks, gone)
 }

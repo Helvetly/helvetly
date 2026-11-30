@@ -457,12 +457,12 @@ func (s *Service) listBusy(w http.ResponseWriter, r *http.Request, sess store.Se
 			hosts = slices.Sorted(maps.Keys(members))
 		}
 		for _, h := range hosts {
-			blocks, err := s.cal.Busy(ctx, q, sess.Workspace.ID, []string{h}, from, to)
+			blocks, err := s.cal.BusyFor(ctx, q, sess.Workspace.ID, sess.User.ID, []string{h}, from, to, auth.PersonalSession(r))
 			if err != nil {
 				return err
 			}
 			for _, b := range blocks {
-				out = append(out, BusyBlock{HostID: h, StartsAt: b.Start, EndsAt: b.End})
+				out = append(out, busyView(b))
 			}
 		}
 		return nil

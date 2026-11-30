@@ -4,6 +4,7 @@ import { ApiError } from '@/lib/api'
 import { occurrence } from '@/mocks/scheduling'
 
 import {
+  calendarTint,
   changeErrorMessage,
   daysOf,
   defaultCancelAs,
@@ -94,6 +95,15 @@ describe('views', () => {
   it('names the period', () => {
     expect(periodLabel('month', '2026-12-15')).toBe('December 2026')
     expect(periodLabel('week', '2026-12-02')).toBe('30 Nov 2026 – 6 Dec 2026')
+    expect(periodLabel('week', '2026-12-02', true)).toBe('30 Nov 2026 – 4 Dec 2026')
+    expect(daysOf('week', '2026-12-06', true)).toEqual([
+      '2026-11-30',
+      '2026-12-01',
+      '2026-12-02',
+      '2026-12-03',
+      '2026-12-04',
+    ])
+    expect(daysOf('month', '2026-12-15', true)).toEqual(daysOf('month', '2026-12-15'))
   })
 })
 
@@ -242,5 +252,19 @@ describe('changeErrorMessage', () => {
       'This time is on a day off.',
     )
     expect(changeErrorMessage(new Error('Offline'))).toBe('Offline')
+  })
+})
+
+describe('calendarTint', () => {
+  it.each([
+    ['#7986CB', '#7986CB'],
+    ['#33b679', '#33b679'],
+    [null, 'var(--color-info-solid)'],
+    ['red', 'var(--color-info-solid)'],
+  ])('colours an imported event from %s', (color, base) => {
+    const tint = calendarTint(color)
+    expect(tint.borderColor).toBe(base)
+    expect(tint.backgroundColor).toBe(`color-mix(in oklab, ${base} 14%, var(--background))`)
+    expect(tint.color).toContain('var(--foreground)')
   })
 })

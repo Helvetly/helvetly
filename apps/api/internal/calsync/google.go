@@ -139,6 +139,7 @@ type gEvent struct {
 	ExtendedProperties *gProps      `json:"extendedProperties,omitempty"`
 	ConferenceData     *gConference `json:"conferenceData,omitempty"`
 	HangoutLink        string       `json:"hangoutLink,omitempty"`
+	HTMLLink           string       `json:"htmlLink,omitempty"` // read only: the event in Google Calendar
 }
 
 type gProps struct {
@@ -279,7 +280,9 @@ func (g *google) changes(ctx context.Context, s session, cal, token string, now 
 }
 
 func (e gEvent) change(zone *time.Location) change {
-	c := change{ID: e.ID, Removed: e.Status == "cancelled", Busy: e.Transparency != "transparent"}
+	c := change{ID: e.ID, Removed: e.Status == "cancelled", Busy: e.Transparency != "transparent",
+		Details: store.BusyDetails{Title: e.Summary, Location: e.Location, Description: e.Description, URL: e.HTMLLink,
+			AllDay: e.Start != nil && e.Start.DateTime == "" && e.Start.Date != ""}}
 	if e.ExtendedProperties != nil {
 		c.Workspace, c.Occurrence = e.ExtendedProperties.Private[propWorkspace], e.ExtendedProperties.Private[propOccurrence]
 	}
