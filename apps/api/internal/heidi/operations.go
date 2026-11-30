@@ -62,6 +62,22 @@ var workspaceOps = func() map[string]openapi.Operation {
 		{"list_notifications", "/api/v1/notifications", "Read my business notifications", []string{"limit", "before", "unread", "category"}},
 		{"list_signature_requests", "/api/v1/signatures", "List signature request statuses", []string{"status", "document_id"}},
 		{"latest_issued_invoice", "/api/v1/invoices", "Read the latest issued sales invoice by issue date", nil},
+		// Settings, so "why is it like this" has an answer: every one a person sees in Settings, without secrets.
+		{"get_workspace", "/api/v1/session", "Read this workspace's own settings (name, country, time zone, number and date format: null means each person's browser decides) and my role and permissions", nil},
+		{"get_account", "/api/v1/account", "Read my own account: name, email, language, sign-in methods", nil},
+		{"get_my_notification_settings", "/api/v1/account/notifications", "Read which notifications and emails I receive (bell, email, digest)", nil},
+		{"get_client_email_settings", "/api/v1/workspace/client-emails", "Read whether portal invitations and session reminders go to clients automatically, and the email footer; payment confirmations, instalment reminders and dunning are in get_invoice_settings", nil},
+		{"get_approval_settings", "/api/v1/approvals/settings", "Read the approval policies and approver groups per document type", nil},
+		{"get_next_numbers", "/api/v1/invoice-settings/next-numbers", "Read the next number each document series will take", nil},
+		{"get_ledger_settings", "/api/v1/ledger/settings", "Read the bookkeeping settings: chart of accounts and booking options", nil},
+		{"get_portal_domain", "/api/v1/workspace/portal/domain", "Read the client portal's custom domain and its verification status", nil},
+		{"get_sales_tax_settings", "/api/v1/workspace/sales-tax", "Read the US sales tax connection (Stripe Tax) status", nil},
+		{"list_member_invitations", "/api/v1/members/invitations", "List open member invitations", nil},
+		{"list_event_types", "/api/v1/scheduling/event-types", "List session types: length, price, booking rules", nil},
+		{"list_connected_calendars", "/api/v1/scheduling/calendars", "List connected Google or Microsoft calendars and their sync status", nil},
+		{"get_billing_details", "/api/v1/billing/details", "Read the subscription's billing details (company, address, VAT number)", nil},
+		// Who did what and when: the audit log without its payloads, for "what changed since yesterday".
+		{"list_activity", "/api/v1/audit-log", "Read what happened in the workspace and who did it: invoices issued, payments, voids, closed periods, settings and access changes; since and before are RFC 3339 times, order newest for the latest first", []string{"since", "before", "category", "q", "order", "limit", "cursor"}},
 		// Its CSV and XML formats keep it out of the JSON catalogue above; Heidi reads only its JSON.
 		{"get_vat_return", "/api/v1/vat-return", "Read the Swiss VAT return of a period: what is owed or reclaimed, per form line (Ziffer); period is a year (2026), half (2026-H1), quarter (2026-Q4) or month (2026-11)", []string{"period"}},
 	} {
@@ -75,6 +91,7 @@ var workspaceOps = func() map[string]openapi.Operation {
 		ops[op.ID] = op
 	}
 	ops[queryOp] = queryOperation
+	ops[helpOp] = helpOperation
 	return ops
 }()
 
@@ -99,6 +116,9 @@ func (s *Service) requireCurrentAccess(ctx context.Context, q store.Q, r *http.R
 func canOperate(sess store.Session, op openapi.Operation) bool {
 	if op.ID == queryOp {
 		return queryAllowed(sess)
+	}
+	if op.ID == helpOp {
+		return true
 	}
 	for _, scope := range permissions.Required(op.Method, op.Path) {
 		if !permissions.AllowsAny(sess.Role, sess.Scopes, scope) {
@@ -269,6 +289,9 @@ func (s *Service) execute(r *http.Request, sess store.Session, c workspaceComman
 	op := workspaceOps[c.Operation]
 	if op.ID == queryOp {
 		return s.queryRecords(r, sess, c.body(op))
+	}
+	if op.ID == helpOp {
+		return readHelp(c.Params["topics"])
 	}
 	if op.ID == "latest_issued_invoice" {
 		if err := s.requireCurrentAccess(r.Context(), s.db.Q, r, sess); err != nil {
