@@ -21,11 +21,11 @@ type Window struct {
 	Start, End Clock
 }
 
-// Override replaces a date's weekly windows: other hours, or the day off when Off.
-type Override struct {
-	Off        bool
-	Start, End Clock
-}
+// Span is one stretch of an override's hours.
+type Span struct{ Start, End Clock }
+
+// Override replaces a date's weekly windows with its own spans; none is the day off.
+type Override []Span
 
 // Hours is a host's availability.
 type Hours struct {
@@ -39,13 +39,13 @@ func (h Hours) windows(d recur.Date, holidays DateSet) []Block {
 	if holidays.Has(d) {
 		return nil
 	}
-	if o, ok := h.Overrides[d]; ok {
-		if o.Off {
-			return nil
-		}
-		return []Block{{o.Start.on(d, h.Zone), o.End.on(d, h.Zone)}}
-	}
 	var out []Block
+	if o, ok := h.Overrides[d]; ok {
+		for _, s := range o {
+			out = append(out, Block{s.Start.on(d, h.Zone), s.End.on(d, h.Zone)})
+		}
+		return out
+	}
 	for _, w := range h.Weekly {
 		if w.Day == d.Weekday() {
 			out = append(out, Block{w.Start.on(d, h.Zone), w.End.on(d, h.Zone)})

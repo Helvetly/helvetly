@@ -134,7 +134,8 @@ type SchedWindow struct {
 	End     string `json:"end"`
 }
 
-// SchedOverride replaces a host's hours on one day; no start and end is the day off.
+// SchedOverride is one window of a host's own hours on a day (several make several windows); no start and end is
+// the day off.
 type SchedOverride struct {
 	Day   string  `json:"date"`
 	Start *string `json:"start"`
@@ -175,7 +176,7 @@ func (q Q) schedulingHosts(ctx context.Context, workspaceID, userID string) ([]S
 			'end', to_char(a.ends, 'HH24:MI')) ORDER BY a.weekday, a.starts)
 			FROM scheduling_availability a WHERE a.workspace_id = h.workspace_id AND a.user_id = h.user_id), '[]'),
 		coalesce((SELECT jsonb_agg(jsonb_build_object('date', o.day::text, 'start', to_char(o.starts, 'HH24:MI'),
-			'end', to_char(o.ends, 'HH24:MI')) ORDER BY o.day)
+			'end', to_char(o.ends, 'HH24:MI')) ORDER BY o.day, o.starts)
 			FROM scheduling_availability_overrides o WHERE o.workspace_id = h.workspace_id AND o.user_id = h.user_id), '[]')
 		FROM scheduling_hosts h WHERE h.workspace_id = $1 AND ($2 = '' OR h.user_id = $2) ORDER BY h.user_id`, workspaceID, userID)
 	if err != nil {

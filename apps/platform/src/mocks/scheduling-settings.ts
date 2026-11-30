@@ -120,6 +120,9 @@ resetSchedulingSettings()
 /** Writes the fake has seen since the last reset ("DELETE /scheduling/calendars/cal_x?keep_events=true"). */
 export const schedulingCalls = () => calls
 
+/** The hours the fake holds, as last saved. */
+export const savedHours = () => hours
+
 const note = (request: Request) => {
   const url = new URL(request.url)
   calls.push(`${request.method} ${url.pathname.replace('/api/v1', '')}${url.search}`)
