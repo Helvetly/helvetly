@@ -14780,7 +14780,7 @@
         "properties": {
           "provider": {
             "type": "string",
-            "enum": ["manual", "google_meet", "teams"]
+            "enum": ["manual", "google_meet", "teams", "zoom"]
           },
           "url": {
             "type": ["string", "null"]
@@ -15487,7 +15487,7 @@
           },
           "meeting_provider": {
             "type": ["string", "null"],
-            "enum": ["manual", "google_meet", "teams", null]
+            "enum": ["manual", "google_meet", "teams", "zoom", null]
           },
           "location": {
             "type": ["string", "null"]
@@ -15620,7 +15620,7 @@
             "properties": {
               "provider": {
                 "type": "string",
-                "enum": ["manual", "google_meet", "teams"]
+                "enum": ["manual", "google_meet", "teams", "zoom"]
               },
               "url": {
                 "type": ["string", "null"]
@@ -15744,7 +15744,7 @@
             "properties": {
               "provider": {
                 "type": "string",
-                "enum": ["manual", "google_meet", "teams"]
+                "enum": ["manual", "google_meet", "teams", "zoom"]
               },
               "url": {
                 "type": ["string", "null"]

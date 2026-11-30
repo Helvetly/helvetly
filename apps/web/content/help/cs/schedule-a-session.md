@@ -11,3 +11,5 @@ updated: 2026-11-28
 3. Po začátku schůzku otevřete a zvolte **Attended**. U propojené zakázky potřebujete také oprávnění upravovat zakázky. Účast se v zakázce objeví jako nový záznam.
 
 V placeném tarifu otevřete nastavení plánování a propojte vlastní kalendář Google nebo Microsoft, je-li služba dostupná. Soukromý kanál iCal také vyžaduje placený tarif.
+
+Pro online schůzky přes Zoom viz [Zoom pro online schůzky](/help/zoom).

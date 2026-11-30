@@ -315,6 +315,110 @@ export const OnlineTeamsNotConnectedDark: Story = {
   parameters: { dark: true },
 }
 
+/** Online on Zoom with my Zoom connected: the meeting is made in my Zoom account on save. */
+export const OnlineZoom: Story = {
+  beforeEach: () => {
+    Object.assign(state, sampleState({ connected: ['google', 'zoom'] }))
+  },
+  play: async () => {
+    const sheet = await drawer()
+    await userEvent.click(sheet.getByRole('radio', { name: 'Online' }))
+    await pick(sheet, 'Meeting platform', 'Zoom')
+    await expect(
+      sheet.getByText('The Zoom meeting is made in the host’s Zoom account when you save.'),
+    ).toBeVisible()
+    await userEvent.type(await titleField(), 'Zoom check-in')
+    await userEvent.click(sheet.getByRole('button', { name: 'Schedule' }))
+    await toastShows('Session scheduled.')
+    await expect(await sheet.findByRole('heading', { name: 'Zoom check-in' })).toBeVisible()
+  },
+}
+
+/**
+ * Zoom is offered but not connected: the option says so, and Connect Zoom opens Zoom in a window of its own, so the
+ * half-filled form stays as it is.
+ */
+export const OnlineZoomNotConnected: Story = {
+  play: async () => {
+    // Zoom's window stands in as a frame: removing it closes it, as the callback page does.
+    const frame = document.body.appendChild(document.createElement('iframe'))
+    const original = window.open
+    const open = fn(() => frame.contentWindow)
+    window.open = open
+    try {
+      const sheet = await drawer()
+      await userEvent.click(sheet.getByRole('radio', { name: 'Online' }))
+      await userEvent.click(picker(sheet, 'Meeting platform'))
+      await userEvent.click(await screen.findByRole('option', { name: /^Zoom Not connected/ }))
+      await expect(sheet.getByText(/Connect your Zoom account first/)).toBeVisible()
+      // Connected meanwhile in that window; once it closes the form reads the connection again.
+      state.connected = ['google', 'zoom']
+      await userEvent.click(sheet.getByRole('button', { name: 'Connect Zoom' }))
+      await expect(open).toHaveBeenCalledWith(
+        '/api/v1/scheduling/zoom/connect?popup=1',
+        'helvetly-zoom',
+        expect.stringContaining('popup'),
+      )
+      frame.remove()
+      await expect(
+        await sheet.findByText(
+          'The Zoom meeting is made in the host’s Zoom account when you save.',
+        ),
+      ).toBeVisible()
+      await expect(sheet.getByRole('heading', { name: 'New session' })).toBeVisible()
+    } finally {
+      window.open = original
+    }
+  },
+}
+
+export const OnlineZoomNotConnectedDark: Story = {
+  ...OnlineZoomNotConnected,
+  parameters: { dark: true },
+}
+
+/** Zoom did not make the meeting: the session is not saved and the reason shows under the platform, to try again. */
+export const OnlineZoomFailed: Story = {
+  beforeEach: () => {
+    Object.assign(state, sampleState({ connected: ['zoom'] }))
+  },
+  parameters: {
+    msw: {
+      handlers: [
+        team,
+        clients,
+        http.post('/api/v1/scheduling/events', () =>
+          HttpResponse.json(
+            {
+              error: {
+                code: 'meeting_unavailable',
+                message:
+                  'The calendar provider did not make the meeting link. Try again in a minute.',
+              },
+            },
+            { status: 502 },
+          ),
+        ),
+        ...schedulingHandlers(state),
+        plainClient,
+      ],
+    },
+  },
+  play: async () => {
+    const sheet = await drawer()
+    await userEvent.click(sheet.getByRole('radio', { name: 'Online' }))
+    await pick(sheet, 'Meeting platform', 'Zoom')
+    await userEvent.type(await titleField(), 'Zoom check-in')
+    await userEvent.click(sheet.getByRole('button', { name: 'Schedule' }))
+    await expect(
+      await sheet.findByText(
+        'The calendar provider did not make the meeting link. Try again in a minute.',
+      ),
+    ).toBeVisible()
+    await expect(sheet.getByRole('heading', { name: 'New session' })).toBeVisible()
+  },
+}
+
 /** My own link: a field for the address of the meeting. */
 export const OnlineOwnLink: Story = {
   play: async () => {

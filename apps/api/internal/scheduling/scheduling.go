@@ -33,10 +33,10 @@ type Invoices interface {
 // Calendar is the hosts' calendar sync (internal/calsync). Without one (noCalendar) nothing is pushed, there are no
 // busy times and no meeting links can be made.
 type Calendar interface {
-	// Enqueue records pushes for the occurrences in the caller's transaction.
+	// Enqueue records pushes for the occurrences in the caller's transaction, and the updates of their Zoom meetings.
 	Enqueue(ctx context.Context, q store.Q, workspaceID string, occurrenceIDs []string) error
-	// CreateMeeting makes a Meet/Teams link through the host's connection (10 s), once per event.
-	CreateMeeting(ctx context.Context, workspaceID, hostUserID, provider string, first store.SchedOccurrence) (url, ref string, err error)
+	// CreateMeeting makes a Meet, Teams or Zoom link through the host's connection (10 s), once per event.
+	CreateMeeting(ctx context.Context, e store.SchedEvent, first store.SchedOccurrence) (url, ref string, err error)
 	// Busy returns imported busy blocks of hosts in a range.
 	Busy(ctx context.Context, q store.Q, workspaceID string, hostIDs []string, from, to time.Time) ([]schedpolicy.Block, error)
 	// BusyFor returns them as viewerID may see them: an event's details only with details (a personal session) and
@@ -50,7 +50,7 @@ var ErrNoConnection = errors.New("no calendar connection for the meeting provide
 type noCalendar struct{}
 
 func (noCalendar) Enqueue(context.Context, store.Q, string, []string) error { return nil }
-func (noCalendar) CreateMeeting(context.Context, string, string, string, store.SchedOccurrence) (string, string, error) {
+func (noCalendar) CreateMeeting(context.Context, store.SchedEvent, store.SchedOccurrence) (string, string, error) {
 	return "", "", ErrNoConnection
 }
 func (noCalendar) Busy(context.Context, store.Q, string, []string, time.Time, time.Time) ([]schedpolicy.Block, error) {

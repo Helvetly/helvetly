@@ -420,7 +420,9 @@ type QueuedPush struct {
 
 // EnqueueCalendarPush queues a push of each occurrence to its host's active connections and to every connection that
 // already holds a link of it (a host change removes the event from the old host's calendar). A push already queued
-// is due at once again and keeps when it was first queued.
+// is due at once again and keeps when it was first queued. The Zoom meetings of their events are queued with them, so
+// every path that changes sessions (scheduling, a client's deletion) keeps those meetings up to date in the same
+// transaction.
 func (q Q) EnqueueCalendarPush(ctx context.Context, workspaceID string, occurrenceIDs []string, now time.Time) error {
 	_, err := q.db.Exec(ctx, `INSERT INTO calendar_push_queue (connection_id, occurrence_id, due_at, queued_at)
 		SELECT DISTINCT c.id, o.id, $3::timestamptz, $3::timestamptz FROM scheduling_occurrences o
@@ -429,7 +431,10 @@ func (q Q) EnqueueCalendarPush(ctx context.Context, workspaceID string, occurren
 		WHERE o.workspace_id = $1 AND o.id = ANY ($2)
 		ON CONFLICT (connection_id, occurrence_id) DO UPDATE SET due_at = $3, attempts = 0, last_error = NULL`,
 		workspaceID, nonNil(occurrenceIDs), now)
-	return err
+	if err != nil {
+		return err
+	}
+	return q.enqueueZoomOfOccurrences(ctx, workspaceID, occurrenceIDs, now)
 }
 
 // ClaimPushQueue leases up to limit due pushes of active connections in live workspaces until lease, oldest first,

@@ -332,8 +332,8 @@ func applyEventType(ctx context.Context, q store.Q, workspaceID string, t *store
 	if raw, ok := body["meeting_provider"]; ok {
 		t.MeetingProvider = nil
 		var p string
-		if !isNull(raw) && (json.Unmarshal(raw, &p) != nil || !slices.Contains([]string{"manual", "google_meet", "teams"}, p)) {
-			f.fail("meeting_provider", "Choose manual, google_meet or teams.")
+		if !isNull(raw) && (json.Unmarshal(raw, &p) != nil || !slices.Contains([]string{"manual", "google_meet", "teams", "zoom"}, p)) {
+			f.fail("meeting_provider", "Choose manual, google_meet, teams or zoom.")
 		} else if p != "" {
 			t.MeetingProvider = &p
 		}

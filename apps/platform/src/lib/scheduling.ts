@@ -46,7 +46,7 @@ export type Recurrence = {
   rrule?: string
 }
 
-export type MeetingProvider = 'manual' | 'google_meet' | 'teams'
+export type MeetingProvider = 'manual' | 'google_meet' | 'teams' | 'zoom'
 export type Meeting = { provider: MeetingProvider; url: string | null }
 export type Person = { id: string; name: string; avatar_url?: string | null }
 
@@ -205,6 +205,8 @@ export type HostProfile = {
 export type Calendars = {
   providers: ('google' | 'microsoft')[]
   data: { id: string; provider: 'google' | 'microsoft'; status: 'active' | 'revoked' | 'error' }[]
+  /** Null when this installation does not offer Zoom. */
+  zoom: { connection: { account_email: string; status: 'active' | 'revoked' } | null } | null
 }
 
 export type EventInput = {

@@ -11,3 +11,5 @@ updated: 2026-11-28
 3. Once the session has started, open it and mark the client **Attended**. For a linked engagement you also need permission to edit engagements. The session then appears as an entry there.
 
 For calendar sync on a paid plan, open scheduling settings and connect your own Google or Microsoft calendar if the provider is available. Your private iCal feed also needs a paid plan.
+
+For online sessions on Zoom, see [Use Zoom for online sessions](/help/zoom).

@@ -726,11 +726,11 @@ func TestCreateMeeting(t *testing.T) {
 	b := e.workspace(pro, "member")
 	start := e.clock.Add(24 * time.Hour)
 	first := store.SchedOccurrence{ID: "soc_first", StartsAt: start, EndsAt: start.Add(time.Hour), Title: new("Coaching")}
-	if _, _, err := e.svc.CreateMeeting(context.Background(), b.ws, b.userID, "google_meet", first); !errors.Is(err, ErrMeetingProvider) {
+	if _, _, err := e.svc.CreateMeeting(context.Background(), meetingOf(b, "google_meet"), first); !errors.Is(err, ErrMeetingProvider) {
 		t.Fatalf("without a connection: %v", err)
 	}
 	e.connect(b, "google")
-	link, ref, err := e.svc.CreateMeeting(context.Background(), b.ws, b.userID, "google_meet", first)
+	link, ref, err := e.svc.CreateMeeting(context.Background(), meetingOf(b, "google_meet"), first)
 	if err != nil || !strings.HasPrefix(link, "https://meet.google.com/") || !strings.HasPrefix(ref, e.fake.PrimaryCalendar("google")+"|") {
 		t.Fatalf("%q %q %v", link, ref, err)
 	}
@@ -749,14 +749,14 @@ func TestCreateMeeting(t *testing.T) {
 	// Teams: a personal Microsoft account cannot make one
 	e.fake.Account("microsoft", FakeAccount{Subject: "m-9", Email: "me@outlook.test", Personal: true})
 	e.connect(b, "microsoft")
-	if _, _, err := e.svc.CreateMeeting(context.Background(), b.ws, b.userID, "teams", first); !errors.Is(err, ErrTeamsUnavailable) {
+	if _, _, err := e.svc.CreateMeeting(context.Background(), meetingOf(b, "teams"), first); !errors.Is(err, ErrTeamsUnavailable) {
 		t.Fatalf("personal account: %v", err)
 	}
 	if len(e.fake.Events("microsoft", "AAMk-default")) != 0 {
 		t.Fatal("the attempt left an event")
 	}
 	e.fake.Fail("google", 500)
-	if _, _, err := e.svc.CreateMeeting(context.Background(), b.ws, b.userID, "google_meet", first); !errors.Is(err, ErrMeetingUnavailable) {
+	if _, _, err := e.svc.CreateMeeting(context.Background(), meetingOf(b, "google_meet"), first); !errors.Is(err, ErrMeetingUnavailable) {
 		t.Fatalf("provider failing: %v", err)
 	}
 }
@@ -766,7 +766,7 @@ func TestTeamsMeeting(t *testing.T) {
 	b := e.workspace(pro, "member")
 	e.connect(b, "microsoft")
 	start := e.clock.Add(24 * time.Hour)
-	link, _, err := e.svc.CreateMeeting(context.Background(), b.ws, b.userID, "teams",
+	link, _, err := e.svc.CreateMeeting(context.Background(), meetingOf(b, "teams"),
 		store.SchedOccurrence{ID: "soc_t", StartsAt: start, EndsAt: start.Add(time.Hour)})
 	if err != nil || !strings.HasPrefix(link, "https://teams.microsoft.com/") {
 		t.Fatalf("%q %v", link, err)

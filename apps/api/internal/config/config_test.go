@@ -81,6 +81,19 @@ func TestLoad(t *testing.T) {
 		{"local fake google api", map[string]string{"AUTH_DEV_SIGNIN": "true", "GOOGLE_CALENDAR_API_URL": "http://localhost:9999/"}, "", func(c Config) bool {
 			return c.Calendars.GoogleAPIURL == "http://localhost:9999"
 		}},
+		{"zoom", map[string]string{"AUTH_DEV_SIGNIN": "true", "ZOOM_CLIENT_ID": "z", "ZOOM_CLIENT_SECRET": "zs"}, "", func(c Config) bool {
+			return c.Zoom.Enabled() && c.Zoom.OAuthURL == "" && c.Zoom.APIURL == ""
+		}},
+		{"no zoom", map[string]string{"AUTH_DEV_SIGNIN": "true"}, "", func(c Config) bool { return !c.Zoom.Enabled() }},
+		{"zoom webhook secret without zoom", map[string]string{"AUTH_DEV_SIGNIN": "true", "ZOOM_WEBHOOK_SECRET": "s"}, "ZOOM_WEBHOOK_SECRET needs", nil},
+		{"zoom webhook secret", map[string]string{"AUTH_DEV_SIGNIN": "true", "ZOOM_CLIENT_ID": "z", "ZOOM_CLIENT_SECRET": "zs", "ZOOM_WEBHOOK_SECRET": "s"}, "", func(c Config) bool {
+			return c.Zoom.WebhookSecret == "s"
+		}},
+		{"half of zoom", map[string]string{"AUTH_DEV_SIGNIN": "true", "ZOOM_CLIENT_SECRET": "zs"}, "ZOOM_CLIENT_ID and", nil},
+		{"plain http zoom api", map[string]string{"AUTH_DEV_SIGNIN": "true", "ZOOM_API_URL": "http://api.zoom.us/v2"}, "ZOOM_API_URL", nil},
+		{"local fake zoom oauth", map[string]string{"AUTH_DEV_SIGNIN": "true", "ZOOM_OAUTH_URL": "http://localhost:9999/oauth/"}, "", func(c Config) bool {
+			return c.Zoom.OAuthURL == "http://localhost:9999/oauth"
+		}},
 		{"fake calendars need dev sign-in", map[string]string{"SECRET_KEY": key, "HELVETLY_E2E_FAKE_CALENDARS": "true"}, "HELVETLY_E2E_FAKE_CALENDARS", nil},
 		{"fake domains need dev sign-in", map[string]string{"SECRET_KEY": key, "HELVETLY_E2E_FAKE_DOMAINS": "true"}, "HELVETLY_E2E_FAKE_DOMAINS", nil},
 		{"website by default", map[string]string{"AUTH_DEV_SIGNIN": "true"}, "", func(c Config) bool { return c.WebURL == "https://www.helvetly.com" }},
@@ -211,7 +224,7 @@ func TestLoad(t *testing.T) {
 				"SMTP_HOST", "SMTP_PORT", "SMTP_USERNAME", "SMTP_PASSWORD", "SMTP_TLS", "MAIL_FROM", "SESSION_TTL", "COOKIE_SECURE", "AUTH_DEV_SIGNIN", "S3_ENDPOINT", "S3_REGION", "S3_BUCKET", "DOCUMENTS_MAX_UPLOAD_MB", "S3_OBJECT_LOCK_DAYS", "S3_OBJECT_LOCK_MODE", "S3_PROXY_DOWNLOADS", "S3_ADDRESSING",
 				"STRIPE_SECRET_KEY", "STRIPE_WEBHOOK_SECRET", "STRIPE_AUTOMATIC_TAX", "STRIPE_API_BASE", "STRIPE_CONNECT_WEBHOOK_SECRET", "STRIPE_PUBLISHABLE_KEY", "OPENAI_API_KEY", "OPENAI_BASE_URL", "OPENAI_MODEL", "OPENAI_FALLBACK_MODEL", "HEIDI_OPENAI_API_KEY", "HEIDI_OPENAI_MODEL", "HEIDI_MONTHLY_TOKENS", "TRUSTED_PROXY_CIDRS", "KSEF_API_URL", "UID_REGISTER_URL", "ADDRESS_SUGGEST_URL", "AI_FAKE_PROVIDER", "HELVETLY_E2E_FAKE_AI", "FEEDBACK_EMAIL", "TELEGRAM_BOT_TOKEN", "TELEGRAM_ADMIN_CHAT_ID", "GOOGLE_ANALYTICS_ID", "PUBLIC_API_URL", "CLOUDFLARE_API_TOKEN", "CLOUDFLARE_ZONE_ID", "CUSTOM_DOMAIN_TARGET", "CLOUDFLARE_API_URL", "HELVETLY_E2E_FAKE_DOMAINS",
 				"GOOGLE_CALENDAR_CLIENT_ID", "GOOGLE_CALENDAR_CLIENT_SECRET", "MICROSOFT_CLIENT_ID", "MICROSOFT_CLIENT_SECRET", "MICROSOFT_TENANT",
-				"GOOGLE_CALENDAR_API_URL", "MICROSOFT_GRAPH_URL", "HELVETLY_E2E_FAKE_CALENDARS"} {
+				"GOOGLE_CALENDAR_API_URL", "MICROSOFT_GRAPH_URL", "HELVETLY_E2E_FAKE_CALENDARS", "ZOOM_CLIENT_ID", "ZOOM_CLIENT_SECRET", "ZOOM_OAUTH_URL", "ZOOM_API_URL", "ZOOM_WEBHOOK_SECRET"} {
 				t.Setenv(k, tc.env[k])
 			}
 			for _, k := range []string{"S3_ACCESS_KEY", "S3_SECRET_KEY"} { // required: every case has them unless it says "-"

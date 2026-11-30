@@ -202,6 +202,9 @@ var instead = []struct {
 	{true, "/api/v1/scheduling/calendars/*/*", []string{"read:scheduling"}},
 	{true, "/api/v1/scheduling/feed", []string{"read:scheduling"}},
 	{true, "/api/v1/scheduling/hosts/*", []string{"read:scheduling"}},
+	{true, "/api/v1/scheduling/zoom", []string{"read:scheduling"}},
+	// Zoom's deauthorization notice: no session, signed by Zoom (calsync checks it)
+	{true, "/api/v1/scheduling/zoom/deauthorize", nil},
 }
 
 // tokensPath is a person's own API tokens: the "api" area lets them create, list and revoke them whatever the

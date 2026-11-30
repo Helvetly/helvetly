@@ -5,6 +5,7 @@ import { Button } from '@helvetly/ui/components/button'
 import { Callout } from '@helvetly/ui/components/callout'
 import { Checkbox } from '@helvetly/ui/components/checkbox'
 import { Combobox } from '@helvetly/ui/components/combobox'
+import { ConfirmDialog } from '@helvetly/ui/components/confirm-dialog'
 import {
   Dialog,
   DialogContent,
@@ -19,7 +20,7 @@ import { Loader } from '@helvetly/ui/components/loader'
 import { Switch } from '@helvetly/ui/components/switch'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@helvetly/ui/components/tooltip'
 import { TruncatedText } from '@helvetly/ui/components/truncated-text'
-import { CalendarSync, Lock, MoreHorizontal, RefreshCw, Unplug } from 'lucide-react'
+import { CalendarSync, Lock, MoreHorizontal, RefreshCw, Unplug, Video } from 'lucide-react'
 import Link from 'next/link'
 import { useEffect, useState, type ReactNode } from 'react'
 import { toast } from 'sonner'
@@ -32,11 +33,14 @@ import { useLockedFeature } from '@/lib/billing'
 import { translate } from '@/lib/i18n'
 import {
   useCalendars,
+  useConnectZoom,
   useDisconnectCalendar,
+  useDisconnectZoom,
   usePatchCalendar,
   useSyncCalendar,
   syncedAgo,
   type Connection,
+  type Connections,
   type Provider,
 } from '@/lib/scheduling-settings'
 
@@ -60,19 +64,38 @@ const CALLBACK_ERRORS: Record<string, () => string> = {
   account_in_use: () => translate('schedulingSettingsConnectAccountInUse'),
 }
 
-/** What the provider's redirect says (`?calendar=connected`, `?calendar_error=<code>`), as a toast; the address is then cleaned. */
+const ZOOM_ERRORS: Record<string, () => string> = {
+  cancelled: () => translate('schedulingSettingsConnectCancelled'),
+  scopes_missing: () => translate('schedulingSettingsZoomScopesMissing'),
+  already_connected: () => translate('schedulingSettingsZoomOtherAccount'),
+}
+
+/**
+ * What the provider's redirect says (`?calendar=connected`, `?calendar_error=<code>`, `?zoom=connected`,
+ * `?zoom_error=<code>`), as a toast; the address is then cleaned. A Zoom connect opened in a window of its own
+ * (`popup=1`) closes it instead: the page that opened it reads the connection again.
+ */
 export function useCalendarCallbackToast() {
   useEffect(() => {
     const params = new URLSearchParams(window.location.search)
+    const zoomError = params.get('zoom_error')
+    const zoomDone = params.get('zoom') === 'connected' || zoomError !== null
+    if (zoomDone && !zoomError && params.get('popup') === '1' && window.opener) {
+      window.close()
+      return
+    }
     const error = params.get('calendar_error')
-    if (params.get('calendar') !== 'connected' && !error) return
-    if (error)
+    if (params.get('calendar') !== 'connected' && !error && !zoomDone) return
+    if (zoomError !== null)
+      toast.error((ZOOM_ERRORS[zoomError] ?? (() => translate('schedulingSettingsZoomFailed')))())
+    else if (zoomDone) toast.success(translate('schedulingSettingsZoomConnected'))
+    else if (error)
       toast.error(
         (CALLBACK_ERRORS[error] ?? (() => translate('schedulingSettingsConnectFailed')))(),
       )
     else toast.success(translate('schedulingSettingsConnected'))
-    params.delete('calendar')
-    params.delete('calendar_error')
+    for (const key of ['calendar', 'calendar_error', 'zoom', 'zoom_error', 'popup'])
+      params.delete(key)
     const rest = params.toString()
     window.history.replaceState(
       null,
@@ -121,6 +144,7 @@ export function Calendars({ userId }: { userId: string }) {
           <Providers
             providers={calendars.data.providers}
             connections={calendars.data.data}
+            zoom={calendars.data.zoom}
             locked={!!locked}
           />
         )}
@@ -136,13 +160,15 @@ const connectHref = (provider: Provider) => `/api/v1/scheduling/calendars/${prov
 function Providers({
   providers,
   connections,
+  zoom,
   locked,
 }: {
   providers: Provider[]
   connections: Connection[]
+  zoom: Connections['zoom']
   locked: boolean
 }) {
-  if (providers.length === 0 && connections.length === 0)
+  if (providers.length === 0 && connections.length === 0 && !zoom)
     return (
       <SettingsEmpty icon={<CalendarSync />} title={translate('schedulingSettingsNoProviders')}>
         {translate('schedulingSettingsNoProvidersBody')}
@@ -179,7 +205,86 @@ function Providers({
           ))}
         </ul>
       )}
+      {zoom && (
+        <ul className="grid divide-y rounded-xl border px-4">
+          <ZoomRow connection={zoom.connection} locked={locked} />
+        </ul>
+      )}
     </div>
+  )
+}
+
+/** The member's Zoom account: it makes the meetings of their Zoom sessions. Connect opens Zoom in a window of its own. */
+function ZoomRow({
+  connection,
+  locked,
+}: {
+  connection: NonNullable<Connections['zoom']>['connection']
+  locked: boolean
+}) {
+  const connect = useConnectZoom()
+  const disconnect = useDisconnectZoom()
+  const [confirming, setConfirming] = useState(false)
+  const active = connection?.status === 'active'
+  return (
+    <>
+      <SettingsRow
+        icon={<Video />}
+        title={
+          <>
+            {translate('schedulingSettingsMeetingZoom')}
+            <HelpTip label={translate('schedulingSettingsMeetingZoom')}>
+              {translate('schedulingSettingsZoomHelp')}
+            </HelpTip>
+          </>
+        }
+        meta={
+          !connection ? (
+            translate('schedulingSettingsNotConnected')
+          ) : active ? (
+            <TruncatedText>{connection.account_email}</TruncatedText>
+          ) : (
+            <span role="alert" className="text-destructive">
+              {translate('schedulingSettingsZoomRevoked')}
+            </span>
+          )
+        }
+      >
+        {active ? (
+          <Button
+            variant="outline"
+            disabled={disconnect.isPending}
+            onClick={() => setConfirming(true)}
+          >
+            {translate('schedulingSettingsDisconnect')}
+          </Button>
+        ) : (
+          <Button variant="outline" disabled={locked} onClick={connect}>
+            {connection
+              ? translate('schedulingSettingsReconnect')
+              : translate('schedulingSettingsConnect')}
+          </Button>
+        )}
+      </SettingsRow>
+      {confirming && (
+        <ConfirmDialog
+          tone="destructive"
+          title={translate('schedulingSettingsZoomDisconnectTitle')}
+          body={translate('schedulingSettingsZoomDisconnectBody')}
+          confirmLabel={translate('schedulingSettingsDisconnect')}
+          cancelLabel={translate('cancel')}
+          confirmIcon={<Unplug />}
+          onDecide={(approved) => {
+            setConfirming(false)
+            if (approved)
+              disconnect.mutate(undefined, {
+                onSuccess: () => toast.success(translate('schedulingSettingsZoomDisconnected')),
+                onError: toastError,
+              })
+          }}
+        />
+      )}
+    </>
   )
 }
 

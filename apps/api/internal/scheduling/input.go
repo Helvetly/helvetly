@@ -435,8 +435,8 @@ func (s *Service) applyEvent(ctx context.Context, q store.Q, sess store.Session,
 				Provider string  `json:"provider"`
 				URL      *string `json:"url"`
 			}
-			if json.Unmarshal(raw, &m) != nil || !slices.Contains([]string{"manual", "google_meet", "teams"}, m.Provider) {
-				f.fail("meeting", "Choose a manual link, Google Meet or Teams.")
+			if json.Unmarshal(raw, &m) != nil || !slices.Contains([]string{"manual", "google_meet", "teams", "zoom"}, m.Provider) {
+				f.fail("meeting", "Choose a manual link, Google Meet, Teams or Zoom.")
 			} else {
 				in.meetingProvider = &m.Provider
 				if m.Provider == "manual" && m.URL != nil && *m.URL != "" {

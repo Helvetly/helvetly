@@ -29,6 +29,7 @@ type oauthState struct {
 	Workspace string `json:"w"`
 	SessionID string `json:"i"`
 	Expires   int64  `json:"e"`
+	Popup     bool   `json:"o,omitempty"` // Zoom: the connect was opened in a window of its own
 }
 
 func (s *Service) setStateCookie(w http.ResponseWriter, value string, maxAge int) {

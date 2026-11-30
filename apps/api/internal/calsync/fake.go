@@ -56,6 +56,7 @@ func NewFake() *Fake {
 	return &Fake{accounts: map[string]*FakeAccount{
 		"google":    {Subject: "g-100", Email: "host@gmail.test"},
 		"microsoft": {Subject: "m-100", Email: "host@outlook.test"},
+		"zoom":      {Subject: "z-100", Email: "host@zoom.test", Scope: fakeZoomScopes},
 	}, grants: map[string]fakeGrant{}, access: map[string]string{}, events: map[string]map[string]*FakeEvent{},
 		watches: map[string]string{}, failures: map[string][]int{}}
 }
@@ -105,6 +106,9 @@ func (f *Fake) PrimaryCalendar(provider string) string {
 }
 
 func (f *Fake) primary(provider string) string {
+	if provider == "zoom" {
+		return fakeZoomMeetings
+	}
 	if provider == "google" {
 		return f.accounts["google"].Email
 	}
@@ -185,8 +189,8 @@ func (f *Fake) Watches() map[string]string {
 	return maps.Clone(f.watches)
 }
 
-// Handler serves both providers: /google/… and /microsoft/…, plus /{provider}/_test/{move,remove,busy} for
-// end-to-end tests.
+// Handler serves both providers and Zoom: /google/…, /microsoft/… and /zoom/…, plus /{provider}/_test/{move,remove,busy}
+// for end-to-end tests.
 func (f *Fake) Handler() http.Handler {
 	mux := http.NewServeMux()
 	for _, p := range []string{"google", "microsoft"} {
@@ -209,6 +213,7 @@ func (f *Fake) Handler() http.Handler {
 	mux.HandleFunc("DELETE "+g+"/calendars/{cal}/events/{id}", f.api("google", f.remove("google")))
 	mux.HandleFunc("POST "+g+"/calendars/{cal}/events/watch", f.api("google", f.googleWatch))
 	mux.HandleFunc("POST "+g+"/channels/stop", f.api("google", f.googleStop))
+	f.zoomRoutes(mux)
 	m := "/microsoft/v1.0"
 	mux.HandleFunc("GET "+m+"/me/calendars", f.api("microsoft", f.msCalendars))
 	mux.HandleFunc("POST "+m+"/me/calendars/{cal}/events", f.api("microsoft", f.msCreate))

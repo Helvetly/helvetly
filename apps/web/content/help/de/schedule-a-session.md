@@ -11,3 +11,5 @@ updated: 2026-11-28
 3. Öffnen Sie den Termin nach Beginn und wählen Sie **Stattgefunden**. Für ein verknüpftes Mandat brauchen Sie auch dort Bearbeitungsrecht. Die Teilnahme erscheint als Eintrag im Mandat.
 
 Für den Kalenderabgleich in einem bezahlten Tarif öffnen Sie die Termineinstellungen und verbinden Ihren eigenen Google- oder Microsoft-Kalender, sofern der Anbieter eingerichtet ist. Auch Ihr privater iCal-Feed setzt einen bezahlten Tarif voraus.
+
+Für Online-Termine auf Zoom siehe [Zoom für Online-Termine nutzen](/help/zoom).

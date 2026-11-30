@@ -100,6 +100,8 @@ export function resetSchedulingSettings(
     hours?: Partial<HostHours>
     providers?: Provider[]
     connections?: Connection[]
+    /** `null`: this installation does not offer Zoom. */
+    zoom?: Connections['zoom']
     feed?: Feed | null
   } = {},
 ) {
@@ -112,6 +114,7 @@ export function resetSchedulingSettings(
   connections = {
     providers: over.providers ?? ['google', 'microsoft'],
     data: over.connections ?? [],
+    zoom: over.zoom === undefined ? { connection: null } : over.zoom,
   }
   feed = over.feed ?? null
   calls = []
@@ -228,6 +231,11 @@ export const schedulingSettingsHandlers = [
       return HttpResponse.json({ data: next })
     },
   ),
+  http.delete('/api/v1/scheduling/zoom', ({ request }) => {
+    note(request)
+    connections = { ...connections, zoom: connections.zoom && { connection: null } }
+    return new HttpResponse(null, { status: 204 })
+  }),
   http.post('/api/v1/scheduling/calendars/:id/sync', ({ request }) => {
     note(request)
     return new HttpResponse(null, { status: 202 })

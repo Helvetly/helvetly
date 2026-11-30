@@ -56,6 +56,7 @@ import {
   type MeetingProvider,
   type Weekday,
 } from '@/lib/scheduling'
+import { useConnectZoom } from '@/lib/scheduling-settings'
 
 import { AddressInput } from './address-input'
 import { TimeLock } from './bits'
@@ -808,49 +809,57 @@ function DayToggles({
   )
 }
 
+/** What makes a platform's link: one of the host's calendars, or their Zoom account. */
+type Maker = 'google' | 'microsoft' | 'zoom'
+
 /**
- * The online meeting platforms, in the order offered. `calendar`: the platform makes its link in that calendar, so
- * the installation must offer it and the host must have connected it. A new platform is one more entry.
+ * The online meeting platforms, in the order offered. `needs`: the platform makes its link through that connection,
+ * so the installation must offer it and the host must have connected it. A new platform is one more entry.
  */
 const PLATFORMS: {
   value: MeetingProvider
   label: string
-  calendar?: 'google' | 'microsoft'
+  needs?: Maker
   connectFirst?: string
 }[] = [
   {
     value: 'google_meet',
     label: 'Google Meet',
-    calendar: 'google',
+    needs: 'google',
     connectFirst: translate('schedConnectGoogleFirst'),
   },
   {
     value: 'teams',
     label: 'Microsoft Teams',
-    calendar: 'microsoft',
+    needs: 'microsoft',
     connectFirst: translate('schedConnectMicrosoftFirst'),
   },
+  { value: 'zoom', label: 'Zoom', needs: 'zoom', connectFirst: translate('schedConnectZoomFirst') },
   { value: 'manual', label: translate('schedManualLink') },
 ]
 
 /**
  * Where: in person (an address) or online on a platform. A platform this installation has no keys for is left out
- * unless the session already uses it; one the host (me) has not connected says so and links to connect it.
- * Another host's connections are not known here: the API checks them (422 meeting_provider).
+ * unless the session already uses it; one the host (me) has not connected says so and links to connect it (Zoom in
+ * a window of its own, so the form stays as it is). Another host's connections are not known here: the API checks
+ * them (422 meeting_provider).
  */
 function Where({ values, errors, set, describe, me }: Part & { me: string | undefined }) {
   const calendars = useCalendars()
-  const offered = calendars.data?.providers ?? []
-  const connected = new Set(
+  const connectZoom = useConnectZoom()
+  const zoom = calendars.data?.zoom
+  const offered = new Set<Maker>(calendars.data?.providers)
+  if (zoom) offered.add('zoom')
+  const connected = new Set<Maker>(
     (calendars.data?.data ?? [])
       .filter((entry) => entry.status === 'active')
       .map((entry) => entry.provider),
   )
-  const unconnected = (calendar: 'google' | 'microsoft' | undefined) =>
-    calendar !== undefined && values.host_id === me && !connected.has(calendar)
+  if (zoom?.connection?.status === 'active') connected.add('zoom')
+  const unconnected = (needs: Maker | undefined) =>
+    needs !== undefined && values.host_id === me && !connected.has(needs)
   const platforms = PLATFORMS.filter(
-    (entry) =>
-      !entry.calendar || offered.includes(entry.calendar) || values.provider === entry.value,
+    (entry) => !entry.needs || offered.has(entry.needs) || values.provider === entry.value,
   )
   const chosen = PLATFORMS.find((entry) => entry.value === values.provider)
   const problem = errors.provider ?? (values.provider === 'manual' ? undefined : errors.meeting_url)
@@ -883,7 +892,7 @@ function Where({ values, errors, set, describe, me }: Part & { me: string | unde
           options={platforms.map((entry) => ({
             value: entry.value,
             label: entry.label,
-            hint: unconnected(entry.calendar) ? translate('schedNotConnected') : undefined,
+            hint: unconnected(entry.needs) ? translate('schedNotConnected') : undefined,
           }))}
           onChange={(provider) => {
             const next = PLATFORMS.find((entry) => entry.value === provider)
@@ -915,18 +924,30 @@ function Where({ values, errors, set, describe, me }: Part & { me: string | unde
               className={cn('text-body-sm', problem ? 'text-destructive' : 'text-muted-foreground')}
             >
               {problem ??
-                (unconnected(chosen?.calendar) ? (
+                (unconnected(chosen?.needs) ? (
                   <>
                     {chosen?.connectFirst}{' '}
-                    <a
-                      href={CONNECT_CALENDAR}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="text-link underline underline-offset-2 hover:no-underline"
-                    >
-                      {translate('schedConnect')}
-                    </a>
+                    {chosen?.needs === 'zoom' ? (
+                      <button
+                        type="button"
+                        onClick={connectZoom}
+                        className="text-link underline underline-offset-2 hover:no-underline"
+                      >
+                        {translate('schedConnectZoom')}
+                      </button>
+                    ) : (
+                      <a
+                        href={CONNECT_CALENDAR}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="text-link underline underline-offset-2 hover:no-underline"
+                      >
+                        {translate('schedConnect')}
+                      </a>
+                    )}
                   </>
+                ) : chosen?.needs === 'zoom' ? (
+                  translate('schedLinkMadeInZoom')
                 ) : (
                   translate('schedLinkMadeOnSave')
                 ))}

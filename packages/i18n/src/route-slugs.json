@@ -623,6 +623,14 @@
     "cs": "prejmenovani-pracovniho-prostoru-a-zmena-casoveho-pasma",
     "sv": "byt-namn-eller-tidszon-pa-en-arbetsyta"
   },
+  "/help/zoom": {
+    "de": "zoom",
+    "fr": "zoom",
+    "it": "zoom",
+    "nl": "zoom",
+    "cs": "zoom",
+    "sv": "zoom"
+  },
   "/imprint": {
     "de": "impressum",
     "fr": "mentions-legales",

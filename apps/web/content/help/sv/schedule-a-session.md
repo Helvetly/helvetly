@@ -11,3 +11,5 @@ updated: 2026-11-28
 3. Öppna mötet när det har börjat och välj **Attended**. För ett kopplat uppdrag krävs också behörighet att redigera uppdrag. Närvaron visas sedan som en post i uppdraget.
 
 Med ett betalt abonnemang kan du öppna kalenderinställningarna och ansluta din egen Google- eller Microsoft-kalender om tjänsten är konfigurerad. Även ditt privata iCal-flöde kräver ett betalt abonnemang.
+
+För onlinemöten på Zoom, se [Använd Zoom för onlinemöten](/help/zoom).
