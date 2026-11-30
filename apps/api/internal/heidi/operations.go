@@ -219,7 +219,7 @@ func (s *Service) dispatch(r *http.Request, sess store.Session, c workspaceComma
 	if err != nil {
 		return nil, invalid(err.Error())
 	}
-	inner, err := http.NewRequestWithContext(r.Context(), op.Method, target, bytes.NewReader(c.body(op)))
+	inner, err := http.NewRequestWithContext(auth.ForModel(r.Context()), op.Method, target, bytes.NewReader(c.body(op)))
 	if err != nil {
 		return nil, err
 	}

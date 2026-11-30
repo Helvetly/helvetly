@@ -135,6 +135,13 @@ type msEvent struct {
 	OnlineMeeting *struct {
 		JoinURL string `json:"joinUrl"`
 	} `json:"onlineMeeting"`
+	Subject     string `json:"subject"`
+	BodyPreview string `json:"bodyPreview"`
+	WebLink     string `json:"webLink"`
+	IsAllDay    bool   `json:"isAllDay"`
+	Location    *struct {
+		DisplayName string `json:"displayName"`
+	} `json:"location"`
 }
 
 func (m *microsoft) body(ev event) map[string]any {
@@ -206,7 +213,11 @@ func (m *microsoft) changes(ctx context.Context, s session, cal, token string, n
 			return changes{}, err
 		}
 		for _, e := range res.Value {
-			c := change{ID: e.ID, Removed: e.Removed != nil || e.IsCancelled}
+			c := change{ID: e.ID, Removed: e.Removed != nil || e.IsCancelled,
+				Details: store.BusyDetails{Title: e.Subject, Description: e.BodyPreview, URL: e.WebLink, AllDay: e.IsAllDay}}
+			if e.Location != nil {
+				c.Details.Location = e.Location.DisplayName
+			}
 			var ok1, ok2 bool
 			if e.Start != nil && e.End != nil {
 				c.Start, ok1 = e.Start.instant()

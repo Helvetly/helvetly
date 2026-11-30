@@ -40,7 +40,9 @@ type FakeAccount struct {
 // FakeEvent is an event in a fake calendar.
 type FakeEvent struct {
 	ID, Summary, Location, Meeting string
+	Description                    string
 	Start, End                     time.Time
+	AllDay                         bool
 	Free, Removed                  bool
 	Props                          map[string]string
 	version                        int
@@ -146,6 +148,11 @@ func (f *Fake) AddEvent(provider, cal string, start, end time.Time, free bool) s
 	f.version++
 	f.cal(provider, cal)[id] = &FakeEvent{ID: id, Summary: "Private", Start: start.UTC(), End: end.UTC(), Free: free, version: f.version}
 	return id
+}
+
+// Describe sets an event's title, location and description, as the member editing it in their calendar.
+func (f *Fake) Describe(provider, cal, id, summary, location, description string) bool {
+	return f.change(provider, cal, id, func(e *FakeEvent) { e.Summary, e.Location, e.Description = summary, location, description })
 }
 
 // Move changes an event's times, as the member dragging it in their calendar.
@@ -301,10 +308,13 @@ func (f *Fake) api(provider string, h http.HandlerFunc) http.HandlerFunc {
 func (f *Fake) control(provider string) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		var in struct {
-			Calendar string    `json:"calendar"`
-			ID       string    `json:"id"`
-			Start    time.Time `json:"start"`
-			End      time.Time `json:"end"`
+			Calendar    string    `json:"calendar"`
+			ID          string    `json:"id"`
+			Start       time.Time `json:"start"`
+			End         time.Time `json:"end"`
+			Summary     string    `json:"summary"`
+			Location    string    `json:"location"`
+			Description string    `json:"description"`
 		}
 		if err := json.NewDecoder(r.Body).Decode(&in); err != nil {
 			http.Error(w, err.Error(), http.StatusBadRequest)
@@ -319,6 +329,9 @@ func (f *Fake) control(provider string) http.HandlerFunc {
 			ok = f.Remove(provider, in.Calendar, in.ID)
 		case "busy":
 			in.ID = f.AddEvent(provider, in.Calendar, in.Start, in.End, false)
+			if in.Summary != "" {
+				f.Describe(provider, in.Calendar, in.ID, in.Summary, in.Location, in.Description)
+			}
 		case "events": // the calendar's events, so an end-to-end test finds the one a session was pushed as
 			fakeJSON(w, http.StatusOK, map[string]any{"events": f.Events(provider, in.Calendar), "calendar": in.Calendar})
 			return
@@ -377,7 +390,9 @@ type fakeGoogleEvent struct {
 	ID                 string `json:"id"`
 	Status             string `json:"status,omitempty"`
 	Summary            string `json:"summary,omitempty"`
+	Description        string `json:"description,omitempty"`
 	Location           string `json:"location,omitempty"`
+	HTMLLink           string `json:"htmlLink"`
 	Transparency       string `json:"transparency,omitempty"`
 	HangoutLink        string `json:"hangoutLink,omitempty"`
 	ETag               string `json:"etag"`
@@ -387,9 +402,14 @@ type fakeGoogleEvent struct {
 }
 
 func googleView(e *FakeEvent) fakeGoogleEvent {
-	v := fakeGoogleEvent{ID: e.ID, Summary: e.Summary, Location: e.Location, HangoutLink: e.Meeting, ETag: fmt.Sprintf(`"%d"`, e.version),
+	v := fakeGoogleEvent{ID: e.ID, Summary: e.Summary, Description: e.Description, Location: e.Location, HangoutLink: e.Meeting,
+		HTMLLink: "https://calendar.google.com/calendar/event?eid=" + e.ID, ETag: fmt.Sprintf(`"%d"`, e.version),
 		Start: gTime{DateTime: e.Start.Format(time.RFC3339)}, End: gTime{DateTime: e.End.Format(time.RFC3339)},
 		ExtendedProperties: gProps{Private: e.Props}}
+	if e.AllDay { // a date in the calendar's zone (Europe/Zurich), as Google lists an all-day event
+		zone, _ := time.LoadLocation("Europe/Zurich")
+		v.Start, v.End = gTime{Date: e.Start.In(zone).Format(time.DateOnly)}, gTime{Date: e.End.In(zone).Format(time.DateOnly)}
+	}
 	if e.Removed {
 		v.Status = "cancelled"
 	}
@@ -523,8 +543,10 @@ func msView(e *FakeEvent) map[string]any {
 		return map[string]any{"id": e.ID, "@removed": map[string]string{"reason": "deleted"}}
 	}
 	v := map[string]any{"id": e.ID, "@odata.etag": fmt.Sprintf(`W/"%d"`, e.version), "subject": e.Summary, "showAs": "busy",
-		"start": msTime{DateTime: e.Start.UTC().Format(msTimeFormat) + ".0000000", TimeZone: "UTC"},
-		"end":   msTime{DateTime: e.End.UTC().Format(msTimeFormat) + ".0000000", TimeZone: "UTC"}}
+		"bodyPreview": e.Description, "location": map[string]string{"displayName": e.Location}, "isAllDay": e.AllDay,
+		"webLink": "https://outlook.office365.com/owa/?itemid=" + e.ID,
+		"start":   msTime{DateTime: e.Start.UTC().Format(msTimeFormat) + ".0000000", TimeZone: "UTC"},
+		"end":     msTime{DateTime: e.End.UTC().Format(msTimeFormat) + ".0000000", TimeZone: "UTC"}}
 	if e.Free {
 		v["showAs"] = "free"
 	}

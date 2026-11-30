@@ -15357,6 +15357,14 @@
           "ends_at": {
             "type": "string",
             "format": "date-time"
+          },
+          "color": {
+            "type": ["string", "null"],
+            "description": "The calendar's colour as #rrggbb, or null."
+          },
+          "details": {
+            "type": ["object", "null"],
+            "description": "Always null for an API token: an event's details are shown only in a signed-in session."
           }
         },
         "required": ["host_id", "starts_at", "ends_at"],
