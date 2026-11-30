@@ -44,6 +44,7 @@ import {
   useInvoiceAction,
   useInvoiceSettings,
   useIssueInvoice,
+  useNextInvoiceNumber,
   useVoidInvoice,
   type Invoice,
   type InvoiceListItem,
@@ -169,6 +170,7 @@ export function useInvoiceCommands(onOpen: (id: string) => void) {
   const derive = useInvoiceAction(deriveApi)
   const voidInvoice = useVoidInvoice()
   const remove = useDeleteInvoice()
+  const nextNumber = useNextInvoiceNumber(pending?.command === 'issue' ? pending.invoice.id : null)
   const close = () => setPending(null)
   // Each of these makes a new draft on the server: a second click (or a reopened menu) while one is out is ignored.
   const creating = useRef(false)
@@ -293,7 +295,9 @@ export function useInvoiceCommands(onOpen: (id: string) => void) {
     if (command === 'issue')
       dialog = confirm({
         title: translate('issueThis', { value1: kindInfo(invoice.kind).label.toLowerCase() }),
-        body: translate('itGetsTheNextNumberItsPDFIsStored'),
+        body: nextNumber
+          ? translate('itGetsTheNumberItsPDFIsStored', { number: nextNumber })
+          : translate('itGetsTheNextNumberItsPDFIsStored'),
         confirmLabel: translate('issue3'),
       })
     if (command === 'credit_note')

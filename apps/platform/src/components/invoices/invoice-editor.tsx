@@ -85,6 +85,7 @@ import {
   useDeleteInvoice,
   useInvoice,
   useInvoicePreview,
+  useNextInvoiceNumber,
   useInvoiceSettings,
   useIssueInvoice,
   useSaveInvoice,
@@ -425,6 +426,7 @@ function Editor({
   const [ownClientNumber, setOwnClientNumber] = useState(false)
   const [engagementShown, setEngagementShown] = useState(false)
   const linkedEngagement = useInvoiceEngagement(canLinkEngagement ? draftId : null).data
+  const nextNumber = useNextInvoiceNumber(confirming ? draftId : null)
   // Optional rows: shown while they hold something or once added; the rest wait under "Add field".
   const showEngagement =
     canLinkEngagement && (engagementShown || Boolean(engagementId) || Boolean(linkedEngagement))
@@ -1522,14 +1524,26 @@ function Editor({
           title={translate('issueThis2', { noun: noun })}
           body={
             owedBack
-              ? translate('alreadyPaidSoTheyWillBeOwedBackThe', {
-                  value1: client?.name ?? translate('theCustomer'),
-                  value2: formatMoney(owedBack, values.currency),
-                })
-              : translate('itGetsTheNextNumberItsPDFIsStored2', {
-                  value1: client?.name ?? translate('theClient'),
-                  value2: payable === null ? '' : formatMoney(payable, values.currency),
-                })
+              ? nextNumber
+                ? translate('alreadyPaidSoTheyWillBeOwedBackTheNumber', {
+                    value1: client?.name ?? translate('theCustomer'),
+                    value2: formatMoney(owedBack, values.currency),
+                    number: nextNumber,
+                  })
+                : translate('alreadyPaidSoTheyWillBeOwedBackThe', {
+                    value1: client?.name ?? translate('theCustomer'),
+                    value2: formatMoney(owedBack, values.currency),
+                  })
+              : nextNumber
+                ? translate('itGetsTheNumberItsPDFIsStored2', {
+                    value1: client?.name ?? translate('theClient'),
+                    value2: payable === null ? '' : formatMoney(payable, values.currency),
+                    number: nextNumber,
+                  })
+                : translate('itGetsTheNextNumberItsPDFIsStored2', {
+                    value1: client?.name ?? translate('theClient'),
+                    value2: payable === null ? '' : formatMoney(payable, values.currency),
+                  })
           }
           confirmLabel={translate('issue4', { noun: noun })}
           tone="default"

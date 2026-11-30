@@ -1659,6 +1659,8 @@ export const invoicesApi = {
     ),
   createPlan: (id: string, body: PlanInput) => request<One<Plan>>(`${path(id)}/plan`, post(body)),
   nextNumbers: async () => (await request<One<NextNumbers>>('/invoice-settings/next-numbers')).data,
+  nextNumber: async (id: string) =>
+    (await request<One<{ number: string }>>(`${path(id)}/next-number`)).data.number,
   numberSuggestion: async () =>
     (await request<One<NumberSuggestion | null>>('/invoice-settings/number-suggestion')).data,
   applyNumberSuggestion: async () =>
@@ -1750,6 +1752,19 @@ export const invoiceQuery = (id: string) => ({
 
 export function useInvoice(id: string | null) {
   return useQuery({ ...invoiceQuery(id ?? ''), enabled: id !== null })
+}
+
+/** The number a draft gets if issued now, for the issue confirmation; null while loading or when it cannot be read. */
+export function useNextInvoiceNumber(id: string | null) {
+  return (
+    useQuery({
+      queryKey: [...invoiceKeys.detail(id ?? ''), 'next-number'],
+      queryFn: () => invoicesApi.nextNumber(id ?? ''),
+      enabled: id !== null,
+      gcTime: 0, // asked afresh each time the dialog opens: another issue may have taken it since
+      retry: false,
+    }).data ?? null
+  )
 }
 
 export function useInvoiceDeliveries(id: string, enabled = true) {

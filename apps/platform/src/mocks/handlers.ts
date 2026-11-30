@@ -309,6 +309,9 @@ const goServedFakes = [
   ),
   // No transmissions by default; tests that need some override this handler.
   http.get('/api/v1/invoices/:id/transmissions', () => HttpResponse.json({ data: [] })),
+  http.get('/api/v1/invoices/:id/next-number', () =>
+    HttpResponse.json({ data: { number: '2026-044' } }),
+  ),
   http.get<{ id: string }>('/api/v1/invoices/:id/dunning', ({ params }) =>
     HttpResponse.json({ data: dunningOf(params.id) }),
   ),

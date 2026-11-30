@@ -199,17 +199,9 @@ func (s *Service) issueDraft(ctx context.Context, q store.Q, sess store.Session,
 	}
 	// the counter's year also goes into the payment reference, so a yearless series never repeats a yearly one's
 	year := counterYear(set.NumberFormat, inv.IssueDate)
-	series, prefix := seriesOf(inv, credited)
-	var seq int64
-	var number string
-	for used := true; used; { // skip a number an imported invoice took; the counter row stays locked meanwhile
-		if seq, err = q.NextInvoiceSeq(ctx, sess.Workspace.ID, series, year); err != nil {
-			return err
-		}
-		number = documentNumber(set.NumberFormat, set.TypeCodes, prefix, inv.Kind, inv.IssueDate, seq)
-		if used, err = q.InvoiceNumberUsed(ctx, sess.Workspace.ID, number); err != nil {
-			return err
-		}
+	seq, number, err := nextNumber(ctx, q, sess.Workspace.ID, set, inv, credited, true)
+	if err != nil {
+		return err
 	}
 	inv.Number = &number
 	inv.Seller = &set.Seller.Party
@@ -339,6 +331,33 @@ func reference(iban, body string) (string, string) {
 		return "QRR", swissqr.QRR(body)
 	}
 	return "SCOR", swissqr.SCOR(body)
+}
+
+// nextNumber: the counter and number the draft gets when issued, skipping numbers imported invoices took. take
+// draws them from the counter (its row then stays locked until commit); otherwise it only peeks, for a preview.
+func nextNumber(ctx context.Context, q store.Q, workspaceID string, set Settings, inv store.Invoice,
+	credited *store.Invoice, take bool) (int64, string, error) {
+	year := counterYear(set.NumberFormat, inv.IssueDate)
+	series, prefix := seriesOf(inv, credited)
+	var seq int64
+	for {
+		var err error
+		if take {
+			seq, err = q.NextInvoiceSeq(ctx, workspaceID, series, year)
+		} else if seq == 0 {
+			seq, err = q.PeekInvoiceSeq(ctx, workspaceID, series, year)
+		} else {
+			seq++
+		}
+		if err != nil {
+			return 0, "", err
+		}
+		number := documentNumber(set.NumberFormat, set.TypeCodes, prefix, inv.Kind, inv.IssueDate, seq)
+		used, err := q.InvoiceNumberUsed(ctx, workspaceID, number)
+		if err != nil || !used {
+			return seq, number, err
+		}
+	}
 }
 
 // draftReference: the reference a draft's QR bill shows. SIX requires a QRR with a QR-IBAN, so it gets the

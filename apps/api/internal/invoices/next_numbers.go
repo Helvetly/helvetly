@@ -49,3 +49,33 @@ func (s *Service) getNextNumbers(w http.ResponseWriter, r *http.Request, sess st
 	auth.WriteJSON(w, http.StatusOK, data(out))
 	return nil
 }
+
+// getNextNumber: the number a draft would get if issued now, for the issue confirmation; another issue may take it first.
+func (s *Service) getNextNumber(w http.ResponseWriter, r *http.Request, sess store.Session) error {
+	ctx := r.Context()
+	inv, err := s.db.Q.Invoice(ctx, sess.Workspace.ID, r.PathValue("id"), s.today(sess.Workspace), false)
+	if err != nil {
+		return err
+	}
+	if inv.Status != "draft" {
+		return invalidState("Only drafts get a number.")
+	}
+	set, err := loadSettings(ctx, s.db.Q, sess.Workspace.ID)
+	if err != nil {
+		return err
+	}
+	var credited *store.Invoice
+	if inv.CreditedInvoice != nil {
+		c, err := s.db.Q.Invoice(ctx, sess.Workspace.ID, inv.CreditedInvoice.ID, s.today(sess.Workspace), false)
+		if err != nil {
+			return err
+		}
+		credited = &c
+	}
+	_, number, err := nextNumber(ctx, s.db.Q, sess.Workspace.ID, set, inv, credited, false)
+	if err != nil {
+		return err
+	}
+	auth.WriteJSON(w, http.StatusOK, data(map[string]string{"number": number}))
+	return nil
+}

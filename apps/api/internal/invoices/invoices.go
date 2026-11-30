@@ -109,6 +109,7 @@ func (s *Service) Register(mux *http.ServeMux) {
 	handle("PATCH /api/v1/invoices/{id}", s.update)
 	handle("DELETE /api/v1/invoices/{id}", s.delete)
 	handle("POST /api/v1/invoices/{id}/issue", s.issue)
+	handle("GET /api/v1/invoices/{id}/next-number", s.getNextNumber)
 	handle("POST /api/v1/invoices/{id}/sales-tax", s.salesTaxPreview)
 	handle("POST /api/v1/invoices/{id}/plan", s.createPlan)
 	handle("POST /api/v1/invoices/{id}/duplicate", s.duplicate)
