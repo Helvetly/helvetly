@@ -1,11 +1,11 @@
 'use client'
 // Scheduling settings, holidays, event types, host hours, calendar connections and the iCal feed, typed by hand from
 // the scheduling contract. Go serves them; the handlers in src/mocks/scheduling-settings.ts are a test-only fake.
-import { dateLocale, languageTag } from '@helvetly/i18n'
+import { dateLocale, languageTag, locale, type Locale } from '@helvetly/i18n'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 
 import { request } from '@/lib/api'
-import { translate } from '@/lib/i18n'
+import { translate, translateFor } from '@/lib/i18n'
 import { queryKeys } from '@/lib/queries'
 
 type One<T> = { data: T }
@@ -34,6 +34,8 @@ export type SchedulingSettings = {
   auto_attended_after_hours: number | null
   feed_details: FeedDetails
   default_location: string | null
+  /** Clients who cancel a session of a series in the portal may add it at the end of the series. */
+  make_up_offer: boolean
 }
 
 type SchedulingSettingsResponse = SchedulingSettings & { policy_text?: string }
@@ -282,6 +284,7 @@ export const DEFAULT_SETTINGS: SchedulingSettings = {
   auto_attended_after_hours: null,
   feed_details: 'full',
   default_location: null,
+  make_up_offer: false,
 }
 
 export const MAX_NOTICE_MINUTES = 20160
@@ -339,43 +342,91 @@ export function durationMinutes(amount: string, unit: DurationUnit): number {
   return text === '' ? NaN : Math.round(Number(text) * UNIT_MINUTES[unit])
 }
 
-/** A list of weekdays as a sentence part: "Mon–Fri", "Mon, Wed and Fri". */
-export function daysText(days: readonly number[]): string {
-  const sorted = [...new Set(days)].toSorted((a, b) => a - b)
-  const first = sorted[0]
-  const last = sorted.at(-1)
-  if (
-    first !== undefined &&
-    last !== undefined &&
-    sorted.length > 2 &&
-    last - first + 1 === sorted.length
-  )
-    return `${weekdayName(first)}–${weekdayName(last)}`
-  return new Intl.ListFormat(languageTag, { type: 'conjunction' }).format(
-    sorted.map((d) => weekdayName(d)),
-  )
+export type NoticeUnit = 'hours' | 'days'
+
+/** The unit a saved notice shows in: days once it is several whole days (72 h → 3 days), else hours (24 h stays 24). */
+export const noticeUnit = (minutes: number): NoticeUnit =>
+  minutes > 1440 && minutes % 1440 === 0 ? 'days' : 'hours'
+
+/** A typed notice in minutes: a whole number of `unit`, else NaN, which validation refuses. */
+export function noticeMinutes(amount: string, unit: NoticeUnit): number {
+  const text = amount.trim()
+  return /^-?\d+$/.test(text) ? Number(text) * UNIT_MINUTES[unit] : NaN
 }
 
-/** The cancellation policy as one sentence, for the live example under its fields. */
-export function policySentence(settings: SchedulingSettings): string {
-  const notice = durationText(settings.notice_minutes)
-  const cutoff =
-    settings.cutoff_time && settings.cutoff_days.length > 0
-      ? translate('schedulingSettingsPolicyCutoff', {
-          time: settings.cutoff_time,
-          days: daysText(settings.cutoff_days),
-          holidays: settings.cutoff_skips_holidays ? 'yes' : 'no',
-        })
-      : ''
-  const free =
-    settings.notice_minutes <= 0 && !cutoff
-      ? translate('schedulingSettingsPolicyAnytime')
-      : translate('schedulingSettingsPolicyFree', { notice })
-  const late = settings.late_cancel_counts
-    ? translate('schedulingSettingsPolicyLateCounts')
-    : translate('schedulingSettingsPolicyLateFree')
-  return [free, cutoff, late].filter(Boolean).join(' ')
+/** Minutes as an amount of `unit`; a saved value not whole in it shows rounded, but stays as it is until typed over. */
+export const noticeAmount = (minutes: number, unit: NoticeUnit) =>
+  Number.isFinite(minutes) ? String(Math.round((minutes / UNIT_MINUTES[unit]) * 100) / 100) : ''
+
+const BUSINESS_DAYS = '1,2,3,4,5'
+
+/**
+ * The free-cancellation window in one sentence, worded as the client portal words it (Go's schedpolicy.PolicyText;
+ * keep the two in step). `unit` keeps the notice in the unit the person typed it in ("48 hours", not "2 days").
+ */
+export function policyText(
+  settings: Pick<SchedulingSettings, 'notice_minutes' | 'cutoff_time' | 'cutoff_days'>,
+  language: Locale = locale,
+  unit?: NoticeUnit,
+): string {
+  const t = translateFor(language)
+  const minutes = settings.notice_minutes
+  const duration = () => {
+    if (minutes > 0 && minutes % 1440 === 0 && (unit ? unit === 'days' : minutes > 1440))
+      return t('schedulingSettingsDays', { count: minutes / 1440 })
+    if (minutes % 60 === 0) return t('schedulingSettingsHours', { count: minutes / 60 })
+    return t('schedulingSettingsMinutes', { count: minutes })
+  }
+  const time = settings.cutoff_time
+  if (time === null)
+    return minutes <= 0
+      ? t('schedulingPolicyUntilStart')
+      : t('schedulingPolicyNotice', { notice: duration() })
+  // Sunday first, as Go sorts its weekdays.
+  const days = [...new Set(settings.cutoff_days.map((day) => day % 7))].toSorted((a, b) => a - b)
+  const named = new Intl.DateTimeFormat(language, { weekday: 'long', timeZone: 'UTC' })
+  // 2024-01-07 was a Sunday.
+  const names = days.map((day) => named.format(new Date(Date.UTC(2024, 0, 7 + day))))
+  const whole = days.join(',') === BUSINESS_DAYS || days.length === 7
+  const dayWord =
+    days.join(',') === BUSINESS_DAYS
+      ? t('schedulingPolicyBusinessDay')
+      : days.length === 7
+        ? t('schedulingPolicyAnyDay')
+        : names.length < 2
+          ? names.join('')
+          : `${names.slice(0, -1).join(', ')} ${t('schedulingPolicyOr')} ${names.at(-1)}`
+  if (minutes === 1440 && whole) return t('schedulingPolicyDayBefore', { time, day: dayWord })
+  if (minutes <= 0) return t('schedulingPolicyLastDayNoNotice', { days: dayWord, time })
+  return t('schedulingPolicyLastDay', { days: dayWord, time, notice: duration() })
 }
+
+const yes = (on: boolean) => (on ? 'yes' : 'no')
+
+/** The whole policy for the settings' summary: the window as the portal says it, then what each switch does. */
+export function policySummary(settings: SchedulingSettings, unit?: NoticeUnit): string {
+  const window = settings.notice_minutes > 0 || settings.cutoff_time !== null
+  return [
+    policyText(settings, locale, unit),
+    settings.cutoff_time !== null &&
+      settings.cutoff_skips_holidays &&
+      translate('schedulingPolicySkipsHolidays'),
+    window && translate('schedulingPolicyLateCancel', { counts: yes(settings.late_cancel_counts) }),
+    window &&
+      translate('schedulingPolicyLateReschedule', {
+        counts: yes(settings.late_reschedule_counts),
+      }),
+    translate('schedulingPolicyNoShow', { counts: yes(settings.no_show_counts) }),
+    translate('schedulingPolicyApproval', { auto: yes(settings.auto_approve_on_time) }),
+    settings.make_up_offer && translate('schedulingPolicyMakeUp'),
+  ]
+    .filter(Boolean)
+    .join(' ')
+}
+
+/** Strict for clients: late cancellations and no-shows both use the session, or a weekday cut-off applies. */
+export const strictPolicy = (settings: SchedulingSettings) =>
+  (settings.late_cancel_counts && settings.no_show_counts) || settings.cutoff_time !== null
 
 /** "HH:MM" must be a real wall-clock time. */
 export const isClock = (value: string) => /^([01]\d|2[0-3]):[0-5]\d$/.test(value)

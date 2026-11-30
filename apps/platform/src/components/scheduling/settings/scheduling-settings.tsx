@@ -1,4 +1,5 @@
 'use client'
+import { Callout } from '@helvetly/ui/components/callout'
 import { describedBy, FormField } from '@helvetly/ui/components/form-field'
 import { Input } from '@helvetly/ui/components/input'
 import { Loader } from '@helvetly/ui/components/loader'
@@ -12,7 +13,6 @@ import {
   FieldGrid,
   SettingsEmpty,
   SettingsPage,
-  SettingsPreview,
   SettingsSection,
 } from '@/components/settings/layout'
 import { isManager, SettingsHeader } from '@/components/settings/settings-tabs'
@@ -23,8 +23,9 @@ import { useSession } from '@/lib/queries'
 import {
   isClock,
   MAX_NOTICE_MINUTES,
-  policySentence,
-  presetText,
+  noticeUnit,
+  policySummary,
+  strictPolicy,
   useSaveSchedulingSettings,
   useSchedulingSettings,
   type SchedulingSettings,
@@ -35,6 +36,7 @@ import { DurationSelect } from './duration-select'
 import { EventTypesSection } from './event-types'
 import { HolidaysSection } from './holidays'
 import { LeadTimeChips } from './lead-time-chips'
+import { NoticeInput } from './notice-input'
 import { WeekdayPicker } from './weekday-picker'
 
 type SectionId = 'booking' | 'policy' | 'reminders' | 'calendar'
@@ -52,21 +54,14 @@ const SECTIONS: { id: SectionId; fields: (keyof SchedulingSettings & string)[] }
       'late_cancel_counts',
       'no_show_counts',
       'late_reschedule_counts',
+      'make_up_offer',
     ],
   },
   { id: 'reminders', fields: ['client_reminders', 'host_reminders', 'auto_attended_after_hours'] },
   { id: 'calendar', fields: ['feed_details', 'default_location'] },
 ]
 
-const NOTICE_PRESETS = [0, 60, 120, 240, 720, 1440, 2880, 4320, 10080]
 const AUTO_ATTEND_PRESETS = [60, 120, 240, 720, 1440, 2880, 4320, 10080]
-
-/** The free-cancellation notice in one sentence, under its field. */
-function noticeExplained(minutes: number) {
-  if (!Number.isFinite(minutes)) return undefined
-  if (minutes <= 0) return translate('schedulingSettingsPolicyAnytime')
-  return `${translate('schedulingSettingsPolicyFree', { notice: presetText(minutes) })} ${translate('schedulingSettingsNoticeLate')}`
-}
 
 export function settingsProblems(values: SchedulingSettings) {
   const problems: Record<string, string> = {}
@@ -75,7 +70,7 @@ export function settingsProblems(values: SchedulingSettings) {
     values.notice_minutes < 0 ||
     values.notice_minutes > MAX_NOTICE_MINUTES
   )
-    problems.notice_minutes = translate('schedulingSettingsNoticeRange')
+    problems.notice_minutes = translate('schedulingSettingsNoticeWindowRange')
   if (values.cutoff_time !== null && !isClock(values.cutoff_time))
     problems.cutoff_time = translate('schedulingSettingsCutoffInvalid')
   if (values.cutoff_time !== null && values.cutoff_days.length === 0)
@@ -149,6 +144,7 @@ function SettingsForm({ saved, canEdit }: { saved: SchedulingSettings; canEdit: 
   const v = form.values
   const e = form.errors
   const [clock, setClock] = useState(v.cutoff_time ?? '14:00')
+  const [unit, setUnit] = useState(() => noticeUnit(saved.notice_minutes))
   const footer = (id: SectionId) => (canEdit ? form.section(id) : undefined)
 
   return (
@@ -211,21 +207,23 @@ function SettingsForm({ saved, canEdit }: { saved: SchedulingSettings; canEdit: 
               label={translate('schedulingSettingsNotice')}
               width="md"
               error={e.notice_minutes}
-              tip={translate('schedulingSettingsNoticeTip')}
-              status={noticeExplained(v.notice_minutes)}
+              status={translate(
+                v.notice_minutes === 0
+                  ? 'schedulingSettingsNoticeZero'
+                  : 'schedulingSettingsNoticeZeroHint',
+              )}
             >
-              <DurationSelect
+              <NoticeInput
                 id="policy-notice"
                 value={v.notice_minutes}
+                unit={unit}
+                onUnit={setUnit}
                 onChange={(minutes) => form.set('notice_minutes', minutes)}
-                presets={NOTICE_PRESETS}
-                units={['hours', 'days']}
-                suffix="before"
-                zero={translate('schedulingSettingsNoticeAnytime')}
                 invalid={Boolean(e.notice_minutes)}
               />
             </FormField>
           </FieldGrid>
+          <Callout tone={strictPolicy(v) ? 'warning' : 'info'}>{policySummary(v, unit)}</Callout>
           <SwitchRow
             label={translate('schedulingSettingsCutoff')}
             description={translate('schedulingSettingsCutoffDescription')}
@@ -295,9 +293,12 @@ function SettingsForm({ saved, canEdit }: { saved: SchedulingSettings; canEdit: 
             checked={v.auto_approve_on_time}
             onCheckedChange={(on) => form.set('auto_approve_on_time', on)}
           />
-          <SettingsPreview label={translate('schedulingSettingsPolicyExample')}>
-            {policySentence(v)}
-          </SettingsPreview>
+          <SwitchRow
+            label={translate('schedulingSettingsMakeUp')}
+            description={translate('schedulingSettingsMakeUpHelp')}
+            checked={v.make_up_offer}
+            onCheckedChange={(on) => form.set('make_up_offer', on)}
+          />
         </fieldset>
       </SettingsSection>
 

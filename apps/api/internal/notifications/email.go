@@ -180,6 +180,28 @@ func writeEmailContent(l *mail.Letter, n store.Notification, summary string) {
 		if amount := d.s("amount"); amount != "" {
 			l.Summary(mail.Row{Label: "Amount", Value: strings.TrimSpace(d.s("currency") + " " + amount)})
 		}
+	case "scheduling.cancel_requested", "scheduling.cancelled_by_client":
+		sessions := d.sessions()
+		if len(sessions) == 0 { // one session's notification from before batches
+			l.Lead(summary).Lead(emailNextStep[n.Event])
+			return
+		}
+		rows := make([]mail.Row, len(sessions))
+		for i, s := range sessions {
+			state := "Cancelled on time"
+			if s.s("state") == "requested" {
+				state = "Waiting for your decision"
+				if s.s("late") == "true" {
+					state = "Late: waiting for your decision"
+				}
+			}
+			rows[i] = mail.Row{Label: s.s("when"), Value: state, Hint: s.s("title")}
+		}
+		l.Lead(or(d.s("client_name"), "The client") + " cancelled in the client portal.").Summary(rows...)
+		if r := d.s("reason"); r != "" {
+			l.Lead("Their reason:").Note(r)
+		}
+		l.Lead(makeUpLine(d)).Lead(emailNextStep[n.Event])
 	case "approval.approved":
 		switch d.s("doc_type") {
 		case "quote":

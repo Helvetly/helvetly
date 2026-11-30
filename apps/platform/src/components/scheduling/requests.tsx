@@ -194,6 +194,7 @@ export function RequestCard({
       {request.kind === 'cancel' && (
         <p className="text-body-sm text-muted-foreground">
           {request.late ? translate('schedLateRequestText') : translate('schedOnTimeRequestText')}
+          {request.make_up && ` ${translate('schedMakeUpRequested')}`}
         </p>
       )}
       {request.status === 'proposed' && request.staff_proposal && (

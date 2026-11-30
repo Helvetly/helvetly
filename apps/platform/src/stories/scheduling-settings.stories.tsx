@@ -85,8 +85,18 @@ export default meta
 type Story = StoryObj<typeof meta>
 const body = (canvasElement: HTMLElement) => within(canvasElement.ownerDocument.body)
 
-/** Owners and admins edit; the example sentence under the policy follows what they type. */
-export const PolicyExample: Story = {
+/** The one summary of the policy, under the window: amber while it is strict for clients, blue otherwise. */
+const summary = (canvasElement: HTMLElement) =>
+  waitFor(() => {
+    const callout = canvasElement.querySelector<HTMLElement>(
+      '#scheduling-policy [data-slot="callout"]',
+    )
+    if (!callout) throw new Error('No policy summary yet')
+    return callout
+  })
+
+/** Owners and admins edit; the summary follows every switch before saving. */
+export const PolicySummary: Story = {
   parameters: page('owner'),
   render: () => (
     <Shell>
@@ -95,18 +105,39 @@ export const PolicyExample: Story = {
   ),
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement)
-    // Once under the notice field, once in the example.
-    await expect(
-      await canvas.findAllByText(/Clients can cancel free of charge up to/),
-    ).toHaveLength(2)
-    await expect(canvas.getByText(/A later cancellation counts as used\./)).toBeVisible()
+    const callout = await summary(canvasElement)
+    // Late cancellations and no-shows both count by default: strict.
+    await expect(callout).toHaveAttribute('data-tone', 'warning')
+    await expect(callout).toHaveTextContent(
+      'Free cancellation up to 24 hours before the session. A later cancellation counts as used.',
+    )
+    // The window is described once: no second sentence under the field.
+    await expect(canvas.getAllByText(/Free cancellation up to/)).toHaveLength(1)
+
     await userEvent.click(canvas.getByRole('switch', { name: 'Late cancellations count as used' }))
-    await expect(canvas.getByText(/A later cancellation is still free\./)).toBeVisible()
+    await expect(callout).toHaveTextContent('A later cancellation is still free.')
+    await expect(callout).toHaveAttribute('data-tone', 'info')
+
+    const makeUp = canvas.getByRole('switch', { name: 'Offer make-up sessions' })
+    await expect(makeUp).not.toBeChecked()
+    await expect(callout).not.toHaveTextContent(/make-up|end of the series/)
+    await userEvent.click(makeUp)
+    await expect(callout).toHaveTextContent(
+      'A client who cancels a session of a series in the portal can add it at the end of the series instead.',
+    )
+    await userEvent.click(makeUp)
+    await expect(callout).not.toHaveTextContent(/end of the series/)
+
+    await userEvent.click(canvas.getByRole('switch', { name: 'Weekday cut-off' }))
+    await expect(callout).toHaveAttribute('data-tone', 'warning')
+    await expect(callout).toHaveTextContent(
+      'Free cancellation until 14:00 on the business day before the session.',
+    )
   },
 }
 
-/** The notice is a preset in words, or Custom… with its unit beside it; the sentence under it follows. */
-export const NoticePresets: Story = {
+/** The notice is a whole number in hours or days; switching the unit converts it, and the summary keeps the unit. */
+export const NoticeHoursOrDays: Story = {
   parameters: page('owner'),
   render: () => (
     <Shell>
@@ -115,38 +146,112 @@ export const NoticePresets: Story = {
   ),
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement)
-    const notice = await canvas.findByRole('button', { name: /^Free cancellation until/ })
-    await expect(notice).toHaveTextContent('24 hours before')
-    await expect(
-      canvas.getByText(
-        'Clients can cancel free of charge up to 24 hours before the session. Later cancellations count as late.',
-      ),
-    ).toBeVisible()
+    const amount = await canvas.findByRole('textbox', { name: 'Free cancellation until' })
+    const unit = canvas.getByRole('combobox', { name: 'Unit' })
+    // 24 hours stays 24 hours, never "1 day".
+    await expect(amount).toHaveValue('24')
+    await expect(unit).toHaveValue('hours')
+    const callout = await summary(canvasElement)
 
-    await userEvent.click(notice)
-    await userEvent.click(
-      await body(canvasElement).findByRole('option', { name: '48 hours before' }),
-    )
-    await expect(canvas.getByText(/up to 48 hours before the session\./)).toBeVisible()
-
-    await userEvent.click(notice)
-    await userEvent.click(await body(canvasElement).findByRole('option', { name: 'Custom…' }))
-    const amount = canvas.getByRole('textbox', { name: 'Custom amount' })
+    await userEvent.clear(amount)
+    await userEvent.type(amount, '48')
+    await expect(callout).toHaveTextContent('Free cancellation up to 48 hours before the session.')
+    await userEvent.selectOptions(unit, 'days')
     await expect(amount).toHaveValue('2')
-    await expect(canvas.getByRole('combobox', { name: 'Unit' })).toHaveValue('days')
+    await expect(callout).toHaveTextContent('Free cancellation up to 2 days before the session.')
+    await userEvent.selectOptions(unit, 'hours')
+    await expect(amount).toHaveValue('48')
+
+    await userEvent.clear(amount)
+    await userEvent.type(amount, '0')
+    await expect(
+      canvas.getByText('No notice: clients can cancel free of charge until the session starts.'),
+    ).toBeVisible()
+    await expect(callout).toHaveTextContent('Free cancellation until the session starts.')
+
     await userEvent.clear(amount)
     await userEvent.type(amount, '36')
-    await userEvent.selectOptions(canvas.getByRole('combobox', { name: 'Unit' }), 'hours')
-    await expect(canvas.getByText(/up to 36 hours before the session\./)).toBeVisible()
-
     const policy = within(
       canvasElement.querySelector<HTMLElement>('#scheduling-policy') ?? canvasElement,
     )
     await userEvent.click(policy.getByRole('button', { name: 'Save' }))
     await waitFor(() => expect(schedulingCalls()).toContain('PUT /scheduling/settings'))
-    await expect(
-      await canvas.findByRole('button', { name: /^Free cancellation until/ }),
-    ).toHaveTextContent('Custom…')
+    // Saved as 2160 minutes, which loads again as 36 hours (not whole days).
+    await waitFor(() =>
+      expect(canvas.getByRole('textbox', { name: 'Free cancellation until' })).toHaveValue('36'),
+    )
+  },
+}
+
+/** Below 0 or above 14 days is refused at once, worded under the field, and never sent. */
+export const NoticeValidation: Story = {
+  parameters: page('owner'),
+  render: () => (
+    <Shell>
+      <SchedulingSettingsPage />
+    </Shell>
+  ),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement)
+    const amount = await canvas.findByRole('textbox', { name: 'Free cancellation until' })
+    const error = 'Enter a whole number from 0 hours to 14 days.'
+    await userEvent.clear(amount)
+    await userEvent.type(amount, '-1')
+    await expect(await canvas.findByText(error)).toBeVisible()
+    await expect(amount).toHaveAttribute('aria-invalid', 'true')
+
+    await userEvent.selectOptions(canvas.getByRole('combobox', { name: 'Unit' }), 'days')
+    await userEvent.clear(amount)
+    await userEvent.type(amount, '15')
+    await expect(canvas.getByText(error)).toBeVisible()
+    const policy = within(
+      canvasElement.querySelector<HTMLElement>('#scheduling-policy') ?? canvasElement,
+    )
+    await userEvent.click(policy.getByRole('button', { name: 'Save' }))
+    await expect(schedulingCalls()).not.toContain('PUT /scheduling/settings')
+
+    await userEvent.clear(amount)
+    await userEvent.type(amount, '14')
+    await expect(canvas.queryByText(error)).not.toBeInTheDocument()
+  },
+}
+
+/** The API's own refusal of the window (422 with fields.notice_minutes) shows under the field. */
+export const NoticeRefusedByServer: Story = {
+  parameters: {
+    msw: {
+      handlers: [
+        http.put('/api/v1/scheduling/settings', () =>
+          HttpResponse.json(
+            {
+              error: {
+                code: 'validation_failed',
+                message: 'Check the fields.',
+                details: { fields: { notice_minutes: 'Enter between 0 minutes and 14 days.' } },
+              },
+            },
+            { status: 422 },
+          ),
+        ),
+        ...page('owner').msw.handlers,
+      ],
+    },
+  },
+  render: () => (
+    <Shell>
+      <SchedulingSettingsPage />
+    </Shell>
+  ),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement)
+    const amount = await canvas.findByRole('textbox', { name: 'Free cancellation until' })
+    await userEvent.clear(amount)
+    await userEvent.type(amount, '12')
+    const policy = within(
+      canvasElement.querySelector<HTMLElement>('#scheduling-policy') ?? canvasElement,
+    )
+    await userEvent.click(policy.getByRole('button', { name: 'Save' }))
+    await expect(await canvas.findByText('Enter between 0 minutes and 14 days.')).toBeVisible()
   },
 }
 

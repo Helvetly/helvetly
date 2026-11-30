@@ -144,12 +144,38 @@ export const sessionIcsUrl = (sessionId: string) =>
 
 export const seriesIcsUrl = (seriesId: string) => apiUrl(`${base}/series/${id(seriesId)}/ics`)
 
-/** An on-time cancellation the business approves automatically comes back `approved`: the session is cancelled. */
-export const requestCancel = async (sessionId: string, note: string) =>
+/** One session of a cancellation: cancelled at once (on time), waiting for the business, or skipped (closed already). */
+export type CancelOutcome = {
+  occurrence_id: string
+  result: 'cancelled' | 'requested' | 'skipped'
+  late: boolean
+  request: SessionRequest | null
+}
+
+/** A session a series gains at its end; `pending` once the business approves the late cancellation it replaces. */
+export type MakeUp = { series_id: string; starts_at: string; ends_at: string; pending: boolean }
+
+export type CancelResult = {
+  sessions: CancelOutcome[]
+  /** A session belongs to a series that offers make-up sessions at its end. */
+  make_up_offered: boolean
+  make_ups: MakeUp[]
+}
+
+export type CancelInput = {
+  ids: string[]
+  reason: string
+  makeUp: boolean
+  /** Only asks what would happen: lateness and the make-up dates; nothing changes. */
+  dryRun?: boolean
+}
+
+/** Cancels one or several sessions at once, all or nothing, with the client's reason. */
+export const cancelSessions = async ({ ids, reason, makeUp, dryRun = false }: CancelInput) =>
   (
-    await call<{ data: SessionRequest }>(`/occurrences/${id(sessionId)}/cancel-request`, {
+    await call<{ data: CancelResult }>('/occurrences/cancel', {
       method: 'POST',
-      json: note.trim() ? { note: note.trim() } : {},
+      json: { occurrence_ids: ids, reason: reason.trim(), make_up: makeUp, dry_run: dryRun },
     })
   ).data
 

@@ -2,8 +2,10 @@
 import { ActionMenuContent } from '@helvetly/ui/components/action-menu'
 import { Badge } from '@helvetly/ui/components/badge'
 import { Button } from '@helvetly/ui/components/button'
+import { Combobox } from '@helvetly/ui/components/combobox'
 import { ConfirmDialog } from '@helvetly/ui/components/confirm-dialog'
 import { DropdownMenu, DropdownMenuTrigger } from '@helvetly/ui/components/dropdown-menu'
+import { HelpTip } from '@helvetly/ui/components/form-field'
 import { Kbd } from '@helvetly/ui/components/kbd'
 import { Loader } from '@helvetly/ui/components/loader'
 import { Panel } from '@helvetly/ui/components/panel'
@@ -11,6 +13,7 @@ import { Sheet, SheetContent, SheetDescription, SheetTitle } from '@helvetly/ui/
 import { cn } from '@helvetly/ui/lib/utils'
 import {
   CalendarDays,
+  CalendarPlus,
   ClipboardCheck,
   Download,
   Ellipsis,
@@ -43,6 +46,7 @@ import {
   timeLabel,
   useOccurrence,
   useSchedEvent,
+  useSchedSettings,
   useSchedulingWrite,
   zoned,
   zoneName,
@@ -442,6 +446,46 @@ function EditSession({
   )
 }
 
+const FOLLOW_WORKSPACE = 'default'
+
+/** A bounded series' make-up choice: the workspace's default, or on or off for this series alone. */
+function MakeUpRow({ event }: { event: SchedEvent }) {
+  const workspace = useSchedSettings().data?.make_up_offer ?? false
+  const save = useSchedulingWrite(schedulingApi.setMakeUp)
+  return (
+    <Row icon={CalendarPlus} label={translate('schedMakeUp')}>
+      <span className="flex items-center gap-1.5">
+        <Combobox
+          label={translate('schedMakeUp')}
+          className="max-w-60"
+          searchable={false}
+          disabled={save.isPending}
+          placeholder={translate('schedMakeUp')}
+          value={event.make_up ?? FOLLOW_WORKSPACE}
+          options={[
+            {
+              value: FOLLOW_WORKSPACE,
+              label: translate('schedMakeUpDefault', { on: workspace ? 'yes' : 'no' }),
+            },
+            { value: 'on', label: translate('schedMakeUpOn') },
+            { value: 'off', label: translate('schedMakeUpOff') },
+          ]}
+          onChange={(value) =>
+            save.mutate(
+              { id: event.id, make_up: value === 'on' || value === 'off' ? value : null },
+              {
+                onSuccess: () => toast.success(translate('schedMakeUpSaved')),
+                onError: toastError,
+              },
+            )
+          }
+        />
+        <HelpTip label={translate('schedMakeUp')}>{translate('schedMakeUpHelp')}</HelpTip>
+      </span>
+    </Row>
+  )
+}
+
 function Row({
   icon: Icon,
   label,
@@ -665,6 +709,10 @@ function SessionDetails({
             <Row icon={Repeat} label={translate('schedRepeats')}>
               {recurrenceSummary(event.recurrence, event.starts_local.slice(0, 10))}
             </Row>
+          )}
+          {/* An open-ended series has no end to add a make-up session at. */}
+          {canWrite && Boolean(event.recurrence?.count || event.recurrence?.until) && (
+            <MakeUpRow event={event} />
           )}
         </Panel>
 

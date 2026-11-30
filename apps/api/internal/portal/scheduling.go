@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"net/http"
+	"strings"
 	"time"
 
 	"helvetly.com/api/internal/auth"
@@ -27,6 +28,7 @@ func (s *Service) registerScheduling(mux *http.ServeMux, handle func(string, han
 	handle("GET "+schedBase+"/occurrences/{id}/ics", s.ics(s.sched.ClientOccurrenceICS, "session.ics"))
 	handle("GET "+schedBase+"/series/{id}/ics", s.ics(s.sched.ClientSeriesICS, "series.ics"))
 	handle("POST "+schedBase+"/occurrences/{id}/cancel-request", s.limited(s.cancelRequest))
+	handle("POST "+schedBase+"/occurrences/cancel", s.limited(s.cancelMany))
 	handle("POST "+schedBase+"/occurrences/{id}/reschedule-request", s.limited(s.rescheduleRequest))
 	handle("POST "+schedBase+"/requests/{id}/accept", s.limited(s.answer("accept")))
 	handle("POST "+schedBase+"/requests/{id}/decline", s.limited(s.answer("decline")))
@@ -141,6 +143,40 @@ func (s *Service) cancelRequest(w http.ResponseWriter, r *http.Request, sess sto
 		status = http.StatusOK
 	}
 	auth.WriteJSON(w, status, data(req))
+	return nil
+}
+
+// cancelMany cancels several of the client's sessions in one go, all or nothing, with a required reason; dry_run
+// answers what would happen (late or not, the make-up dates) and changes nothing.
+func (s *Service) cancelMany(w http.ResponseWriter, r *http.Request, sess store.PortalSession) error {
+	var body struct {
+		OccurrenceIDs []string `json:"occurrence_ids"`
+		Reason        string   `json:"reason"`
+		MakeUp        bool     `json:"make_up"`
+		DryRun        bool     `json:"dry_run"`
+	}
+	if !s.auth.Decode(w, r, &body) {
+		return nil
+	}
+	fields := map[string]string{}
+	if n := len(body.OccurrenceIDs); n == 0 || n > scheduling.MaxCancelMany {
+		fields["occurrence_ids"] = "Choose at least one session."
+	}
+	body.Reason = strings.TrimSpace(body.Reason)
+	if body.Reason == "" && !body.DryRun {
+		fields["reason"] = "Tell us why you are cancelling."
+	} else if len([]rune(body.Reason)) > 500 {
+		fields["reason"] = "Keep the reason to 500 characters."
+	}
+	if len(fields) > 0 {
+		return auth.Error(http.StatusUnprocessableEntity, "validation_failed", "Check the highlighted fields.", map[string]any{"fields": fields})
+	}
+	res, err := s.sched.RequestCancelMany(r.Context(), sess.Workspace, sess.ClientID, sess.ParticipantID, sess.Email,
+		scheduling.CancelManyInput{OccurrenceIDs: body.OccurrenceIDs, Reason: body.Reason, MakeUp: body.MakeUp, DryRun: body.DryRun})
+	if err != nil {
+		return err
+	}
+	auth.WriteJSON(w, http.StatusOK, data(res))
 	return nil
 }
 

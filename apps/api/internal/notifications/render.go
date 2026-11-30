@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/url"
+	"slices"
 	"strings"
 
 	"helvetly.com/api/internal/store"
@@ -48,6 +49,30 @@ func (d data) s(key string) string {
 	default:
 		return fmt.Sprint(v)
 	}
+}
+
+// list is a stored list of text, such as dates; anything else is none.
+func (d data) list(key string) []string {
+	raw, _ := d[key].([]any)
+	out := make([]string, 0, len(raw))
+	for _, v := range raw {
+		if s, ok := v.(string); ok {
+			out = append(out, s)
+		}
+	}
+	return out
+}
+
+// sessions is a client's batch as stored: each session's when, state (cancelled | requested) and lateness.
+func (d data) sessions() []data {
+	raw, _ := d["sessions"].([]any)
+	out := make([]data, 0, len(raw))
+	for _, v := range raw {
+		if m, ok := v.(map[string]any); ok {
+			out = append(out, m)
+		}
+	}
+	return out
 }
 
 // render words a notification from its stored data, so wording changes reach old notifications too.
@@ -377,10 +402,21 @@ func schedulingWords(event string, d data) message {
 		if d.s("late") == "true" {
 			m.body = when + " · Late: it counts as a used session if you approve it."
 		}
+		if n := d.s("count"); n != "" && n != "1" {
+			m.title, m.body = client+" asks to cancel "+n+" sessions", n+" sessions"
+			if late := d.s("late_count"); late != "" && late != "0" {
+				m.body += " · " + late + " late: they count as used sessions if you approve them."
+			}
+		}
+		m.body = withCancelDetails(m.body, d)
 	case "scheduling.reschedule_requested":
 		m.title = client + " asks to move " + title
 	case "scheduling.cancelled_by_client":
 		m.title, m.body = client+" cancelled "+title, when+" · On time, so it does not count."
+		if n := d.s("count"); n != "" && n != "1" {
+			m.title, m.body = client+" cancelled "+n+" sessions", "On time, so they do not count."
+		}
+		m.body = withCancelDetails(m.body, d)
 	case "scheduling.proposal_answered":
 		verb := map[string]string{"accepted": "accepted", "declined": "declined"}[d.s("answer")]
 		m.title = client + " " + or(verb, "answered") + " your new time for " + title
@@ -389,6 +425,34 @@ func schedulingWords(event string, d data) message {
 		m.body = "The session still takes place: push it to your calendar again or cancel it in Scheduling."
 	}
 	return m
+}
+
+// withCancelDetails adds what a client's portal cancellation said: the reason and what became of the make-up sessions.
+func withCancelDetails(body string, d data) string {
+	parts := []string{body}
+	if r := d.s("reason"); r != "" {
+		parts = append(parts, "“"+r+"”")
+	}
+	parts = append(parts, makeUpLine(d))
+	return strings.Join(slices.DeleteFunc(parts, func(p string) bool { return p == "" }), " · ")
+}
+
+// makeUpLine says whether the client took the make-up sessions at the end of the series; "" when none was offered.
+func makeUpLine(d data) string {
+	switch d.s("make_up") {
+	case "added":
+		line := ""
+		if dates := d.list("make_up_dates"); len(dates) > 0 {
+			line = "Added at the end of the series: " + strings.Join(dates, "; ") + "."
+		}
+		if p := d.s("make_up_pending"); p != "" && p != "0" {
+			line = strings.TrimSpace(line + " Approving adds " + p + " more at the end of the series.")
+		}
+		return line
+	case "declined":
+		return "The client chose not to add the cancelled sessions at the end of the series."
+	}
+	return ""
 }
 
 func providerName(p string) string {

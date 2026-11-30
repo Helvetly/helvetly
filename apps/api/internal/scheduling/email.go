@@ -56,10 +56,12 @@ func (e *Emails) changed(ctx context.Context, c Change) error {
 		return e.notifyHost(ctx, c)
 	case ChangeAnswered:
 		return e.answer(ctx, c)
+	case ChangeClientCancelled:
+		return e.notifyHosts(ctx, c)
 	}
 	var errs []error
 	// The client booked or cancelled on their own: the host hears of it (a proposal's answer comes as ChangeRequested).
-	if c.ActorID == "" && (c.Kind == ChangeInvited || c.Kind == ChangeCancelled) {
+	if c.ActorID == "" && !c.HostTold && (c.Kind == ChangeInvited || c.Kind == ChangeCancelled) {
 		errs = append(errs, e.notifyHost(ctx, c))
 	}
 	if c.Notify {
