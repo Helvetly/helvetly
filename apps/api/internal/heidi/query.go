@@ -54,7 +54,7 @@ var queryOperation = openapi.Operation{
 		"Call it once per source; for invoices and quotes together call it for each. Field * with contains matches a word in any field (a supplier, description, file or client name). " +
 		"Never add amounts of different currencies: total or average per currency (group_by currency). Countries are ISO codes (PL, CH, DE). " +
 		"When nothing matched, values_present shows what the filtered fields hold; query again with those values. " +
-		"Invoices and quotes mean issued ones (status ne draft) unless the user asks about drafts or all of them; unpaid or due means status in open,overdue; first, last, newest and oldest go by issue_date (expenses by document_date). " +
+		"Invoices and quotes mean issued ones (status ne draft) unless the user asks about drafts or all of them; unpaid or due means status in open,overdue; paid in a period goes by paid_on, the latest payment's date; first, last, newest and oldest go by issue_date (expenses by document_date). " +
 		"Agreements, contracts and other files are documents (name, kind, tags). Names may be written in another language than the user's (warsztat strategii marki is Brand strategy workshop): when a name matches nothing, read the source without that condition and choose by meaning. " +
 		"To combine sources (invoices of clients in a country), query the clients first, then the invoices with client.name in those names. Fields per source:" + queryFieldGuide(),
 }

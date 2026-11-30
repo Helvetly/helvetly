@@ -148,7 +148,8 @@ func (s *Service) planOperation(r *http.Request, sess store.Session, budget aimo
 		}
 	}
 	for _, name := range personNames(original.Message) {
-		lookups = append(lookups, workspaceCommand{Operation: "list_clients", Params: map[string]string{"search": name}})
+		lookups = append(lookups, workspaceCommand{Operation: "list_clients", Params: map[string]string{"search": name}},
+			workspaceCommand{Operation: "list_documents", Params: map[string]string{"search": name}})
 	}
 	for _, cmd := range lookups {
 		id := cmd.Operation
