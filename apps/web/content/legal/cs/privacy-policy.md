@@ -107,7 +107,31 @@ importované záznamy a návrhy třídění mohou být chybné a jsou návrhy k 
 
 Helvetly pro jednotlivá témata počítá dokončená vyhledávání a provedené akce, aby vám v dalších konverzacích v tomto pracovním prostoru mohla nabízet vhodné otázky. V nastavení účtu můžete tyto počty a styl odpovědi zobrazit a vymazat nebo paměť vypnout. Počty zůstávají v Helvetly.
 
-## 5. Příjemci a předávání do zahraničí
+## 5. Propojení kalendářů a Zoomu
+
+Každý člen může v Plánování propojit svůj vlastní kalendář Google, Microsoft 365 nebo Outlook nebo účet Zoom. Každé
+propojení je dobrovolné, vytváří ho jen daný člen a lze je kdykoli odpojit v Helvetly nebo v nastavení účtu
+poskytovatele.
+
+- **Kalendář Google** žádá o dvě oprávnění: `calendar.events`, aby mohl vytvářet, měnit a mazat události sezení
+  člena v Helvetly a číst události v kalendářích, které člen vybere, zobrazené jako obsazené časy; a
+  `calendar.calendarlist.readonly`, aby mohl vypsat kalendáře člena k výběru. Microsoft je žádán o odpovídající
+  oprávnění. **Zoom** slouží jen k vytváření, změnám a mazání schůzek online sezení ve vlastním účtu Zoom člena.
+- Helvetly ukládá šifrovaně přístupové tokeny a u každé importované události její čas a podrobnosti (název, místo,
+  popis, odkaz). Podrobnosti vidí člen, který kalendář propojil, a ostatní členové pracovního prostoru jen tehdy, když
+  je pro daný kalendář sdílí; ostatní vidí „Obsazeno“.
+- Údaje slouží jen k zobrazení dostupnosti, zabránění dvojí rezervaci a synchronizaci sezení s kalendářem člena.
+  Neprodávají se, nepoužívají k reklamě, nikomu se nepředávají, pokud to nevyžaduje zákon, nejsou součástí exportu
+  pracovního prostoru a nikdy se neodesílají OpenAI, Heidi ani jinému modelu AI.
+- Odpojení smaže tokeny a importované události. Proběhlé události se mažou automaticky. Opuštění nebo smazání
+  pracovního prostoru propojení odvolá.
+
+Helvetly's use and transfer to any other app of information received from Google APIs will adhere to the
+[Google API Services User Data Policy](https://developers.google.com/terms/api-services-user-data-policy), including the Limited Use requirements. (Používání a předávání informací z Google API službou Helvetly se řídí
+těmito zásadami včetně požadavků Limited Use.) Údaje z Google Workspace API se nepoužívají k vývoji, zlepšování ani
+trénování obecných nebo nepersonalizovaných modelů AI či strojového učení.
+
+## 6. Příjemci a předávání do zahraničí
 
 Služby zpracovávající údaje pro nás uvádí [subprocessors.md](subprocessors.md). Některé sídlí v USA
 (Stripe, Google, OpenAI, Cloudflare). Údaje předáváme do zahraničí pouze tam, kde to dovoluje
@@ -118,7 +142,7 @@ Framework), nebo na základě standardních smluvních doložek uznaných FDPIC 
 Helvetly nic neposílá daňovým úřadům ani sítím elektronické fakturace: zákazníci stahují přiznání
 k DPH a soubory elektronických faktur a podávají je sami.
 
-## 6. Vaše práva
+## 7. Vaše práva
 
 Můžete požádat o přístup k údajům (nDSG čl. 25, GDPR čl. 15), o opravu nebo výmaz, vznést námitku
 proti zpracování či požádat o jeho omezení a získat údaje v běžném strojově čitelném formátu
@@ -137,7 +161,7 @@ Ohledně dřívějšího výmazu nebo dalších záležitostí napište na [supp
 požádat o ověření totožnosti. Stížnost můžete podat švýcarskému spolkovému pověřenci pro ochranu
 údajů a informace (FDPIC, www.edoeb.admin.ch) nebo v EU svému národnímu dozorovému úřadu.
 
-## 7. Obyvatelé Kalifornie (CCPA)
+## 8. Obyvatelé Kalifornie (CCPA)
 
 Pokud žijete v Kalifornii, zákon California Consumer Privacy Act ve znění California Privacy Rights Act (CCPA) vám dává níže uvedená práva k osobním údajům, které Helvetly zpracovává jako podnik (business), tedy k údajům zpracovávaným jako správce (oddíl 3).
 
@@ -151,7 +175,7 @@ Pokud žijete v Kalifornii, zákon California Consumer Privacy Act ve znění Ca
 
 **Vaše práva.** Můžete nás požádat, abychom vám sdělili, jaké osobní údaje jsme o vás shromáždili, z jakých zdrojů, k jakým účelům a komu jsme je sdělili; abychom vám poskytli jejich kopii; abychom je smazali; a abychom je opravili. Můžete také odmítnout jakýkoli prodej nebo sdílení (opt-out). Napište na [support@helvetly.com](mailto:support@helvetly.com) nebo využijte možnosti samoobsluhy v oddíle 6. Žádost potvrdíme do 10 pracovních dnů a odpovíme do 45 dnů (lze jednou prodloužit o dalších 45 dnů s oznámením). Vaši totožnost ověřujeme tím, že vás požádáme o potvrzení žádosti z e-mailové adresy vašeho účtu Helvetly. Zmocněný zástupce může podat žádost za vás s vaším podepsaným souhlasem; můžeme vás požádat, abyste svou totožnost potvrdili přímo u nás. Za uplatnění kteréhokoli z těchto práv vás nebudeme diskriminovat.
 
-## 8. Zabezpečení
+## 9. Zabezpečení
 
 Přihlašování bez hesla (Google, e-mailové kódy, přístupové klíče) s volitelným dvoufaktorovým
 ověřováním; tokeny relací a API ukládané pouze jako hashe SHA-256; šifrovaná připojení; oddělení
@@ -160,6 +184,6 @@ do kterého lze pouze přidávat; při příslušném nastavení úložiště js
 a zaúčtované účtenky chráněny před smazáním (S3 Object Lock); uložené údaje jsou šifrované
 a pravidelně zálohované.
 
-## 9. Změny
+## 10. Změny
 
 Změny zveřejňujeme zde s datem. Poslední změna: 30. listopadu 2026.

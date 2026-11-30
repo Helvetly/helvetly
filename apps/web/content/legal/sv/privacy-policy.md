@@ -111,7 +111,32 @@ svaren, importerade poster och sorteringsförslag kan vara felaktiga och är fö
 
 Helvetly räknar slutförda sökningar och åtgärder per ämne för att föreslå frågor i kommande chattar i den här arbetsytan. I kontoinställningarna kan du se och rensa både räknarna och din svarsstil eller stänga av minnet. Räknarna stannar i Helvetly.
 
-## 5. Mottagare och överföringar utomlands
+## 5. Kalender- och Zoom-anslutningar
+
+Varje medlem kan under Schemaläggning ansluta sin egen Google-kalender, Microsoft 365- eller Outlook-kalender eller sitt
+Zoom-konto. Varje anslutning är frivillig, görs bara av medlemmen själv och kan när som helst kopplas från i Helvetly
+eller i leverantörens kontoinställningar.
+
+- **Google Kalender** begär två behörigheter: `calendar.events`, för att skapa, ändra och ta bort händelserna för
+  medlemmens Helvetly-sessioner och läsa händelser i de kalendrar medlemmen väljer, som visas som upptagna tider; och
+  `calendar.calendarlist.readonly`, för att lista medlemmens kalendrar så att medlemmen kan välja dem. Microsoft
+  tillfrågas om motsvarande behörigheter. **Zoom** används bara för att skapa, ändra och ta bort möten för
+  onlinesessioner i medlemmens eget Zoom-konto.
+- Helvetly lagrar åtkomsttoken och, för varje importerad händelse, dess tid och detaljer (titel, plats, beskrivning,
+  länk) krypterade. Detaljerna visas för medlemmen som anslöt kalendern, och för arbetsytans andra medlemmar bara om
+  medlemmen delar dem för den kalendern; alla andra ser ”Upptagen”.
+- Uppgifterna används bara för att visa tillgänglighet, undvika dubbelbokningar och synkronisera sessioner med
+  medlemmens kalender. De säljs inte, används inte för reklam, delas inte med någon annan om inte lagen kräver det,
+  ingår inte i arbetsytans export och skickas aldrig till OpenAI, Heidi eller någon annan AI-modell.
+- Frånkoppling raderar token och importerade händelser. Avslutade händelser raderas automatiskt. Att lämna eller radera
+  en arbetsyta återkallar anslutningen.
+
+Helvetly's use and transfer to any other app of information received from Google APIs will adhere to the
+[Google API Services User Data Policy](https://developers.google.com/terms/api-services-user-data-policy), including the Limited Use requirements. (Helvetlys användning och överföring av information från Googles API:er
+följer denna policy, inklusive kraven på Limited Use.) Data från Google Workspace-API:er används inte för att utveckla,
+förbättra eller träna generaliserade eller icke-personaliserade AI- eller maskininlärningsmodeller.
+
+## 6. Mottagare och överföringar utomlands
 
 Tjänster som behandlar uppgifter för oss listas i [subprocessors.md](subprocessors.md). Vissa
 finns i USA (Stripe, Google, OpenAI, Cloudflare). Vi lämnar endast ut uppgifter utomlands där
@@ -122,7 +147,7 @@ Privacy Framework), eller med stöd av standardavtalsklausuler erkända av FDPIC
 Helvetly skickar inget till skattemyndigheter eller e-faktureringsnätverk: kunder laddar ned
 momsdeklarationer och e-fakturafiler och lämnar in dem själva.
 
-## 6. Dina rättigheter
+## 7. Dina rättigheter
 
 Du kan begära tillgång till dina uppgifter (nDSG art. 25, GDPR art. 15), få dem rättade eller
 raderade, invända mot eller begränsa behandling och få dem i ett vanligt maskinläsbart format
@@ -142,7 +167,7 @@ eller i andra frågor; vi kan först be dig styrka din identitet. Du kan klaga h
 federala dataskydds- och informationskommissionären (FDPIC, www.edoeb.admin.ch) eller i EU hos din
 nationella dataskyddsmyndighet.
 
-## 7. Invånare i Kalifornien (CCPA)
+## 8. Invånare i Kalifornien (CCPA)
 
 Om du bor i Kalifornien ger California Consumer Privacy Act, ändrad genom California Privacy Rights Act (CCPA), dig rättigheterna nedan för de personuppgifter som Helvetly behandlar som företag (business), det vill säga uppgifterna som personuppgiftsansvarig i avsnitt 3.
 
@@ -156,7 +181,7 @@ Om du bor i Kalifornien ger California Consumer Privacy Act, ändrad genom Calif
 
 **Dina rättigheter.** Du kan be oss berätta vilka personuppgifter vi har samlat in om dig, från vilka källor, för vilka ändamål och till vem vi har lämnat ut dem; ge dig en kopia av dem; radera dem; och rätta dem. Du kan också välja bort all försäljning eller delning (opt-out). Skriv till [support@helvetly.com](mailto:support@helvetly.com) eller använd självbetjäningsalternativen i avsnitt 6. Vi bekräftar din begäran inom 10 arbetsdagar och svarar inom 45 dagar (kan förlängas en gång med ytterligare 45 dagar, med meddelande). Vi verifierar din identitet genom att be dig bekräfta begäran från e-postadressen till ditt Helvetly-konto. Ett behörigt ombud kan göra en begäran åt dig med din undertecknade fullmakt; vi kan be dig bekräfta din identitet direkt med oss. Vi diskriminerar dig inte för att du utövar någon av dessa rättigheter.
 
-## 8. Säkerhet
+## 9. Säkerhet
 
 Lösenordsfri inloggning (Google, e-postkoder, passkeys) med valfri tvåfaktorsautentisering;
 sessions- och API-token lagras endast som SHA-256-hashar; krypterade anslutningar; varje arbetsytas
@@ -164,6 +189,6 @@ uppgifter separeras i varje databasfråga; ekonomiska poster i en hashkedjad log
 kan läggas till; där lagringen är konfigurerad för det skyddas utfärdade fakturor och bokförda
 kvitton mot radering (S3 Object Lock); lagrade uppgifter krypteras och säkerhetskopieras regelbundet.
 
-## 9. Ändringar
+## 10. Ändringar
 
 Vi publicerar ändringar här med datum. Senast ändrad: 30 november 2026.

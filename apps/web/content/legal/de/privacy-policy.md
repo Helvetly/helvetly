@@ -62,13 +62,40 @@ Wir bitten OpenAI, Anfragen und Antworten nicht als gespeicherten Anwendungszust
 
 Helvetly zählt die Themen abgeschlossener Abfragen und Aktionen, um Ihnen in weiteren Chats dieses Arbeitsbereichs passende Fragen vorzuschlagen. In den Kontoeinstellungen können Sie diese Zähler und Ihren Antwortstil einsehen und löschen oder das Gedächtnis ausschalten. Die Zähler bleiben in Helvetly.
 
-## 5. Empfänger und Datenübermittlung ins Ausland
+## 5. Kalender- und Zoom-Verbindungen
+
+Jedes Mitglied kann unter Terminplanung seinen eigenen Google-Kalender, Microsoft-365- oder Outlook-Kalender oder
+sein Zoom-Konto verbinden. Jede Verbindung ist freiwillig, wird nur vom Mitglied selbst hergestellt und kann jederzeit
+in Helvetly oder in den Kontoeinstellungen des Anbieters getrennt werden.
+
+- **Google Kalender** fragt zwei Berechtigungen an: `calendar.events`, um die Termine der Helvetly-Sitzungen des
+  Mitglieds anzulegen, zu ändern und zu löschen und Termine in den vom Mitglied gewählten Kalendern als belegte Zeiten
+  zu lesen; und `calendar.calendarlist.readonly`, um die Kalender des Mitglieds zur Auswahl aufzulisten. Bei Microsoft
+  werden die entsprechenden Berechtigungen angefragt. **Zoom** dient nur dazu, Meetings für Online-Sitzungen im
+  eigenen Zoom-Konto des Mitglieds anzulegen, zu ändern und zu löschen.
+- Helvetly speichert die Zugriffstoken und zu jedem importierten Termin dessen Zeit und Details (Titel, Ort,
+  Beschreibung, Link) verschlüsselt. Die Details sieht das Mitglied, das den Kalender verbunden hat, und andere
+  Mitglieder des Arbeitsbereichs nur, wenn es sie für diesen Kalender freigibt; alle anderen sehen „Belegt“.
+- Die Daten dienen nur dazu, Verfügbarkeit anzuzeigen, Doppelbuchungen zu vermeiden und Sitzungen mit dem Kalender
+  des Mitglieds abzugleichen. Sie werden nicht verkauft, nicht für Werbung genutzt, an niemanden weitergegeben, sofern
+  das Gesetz es nicht verlangt, nicht in den Export des Arbeitsbereichs aufgenommen und nie an OpenAI, Heidi oder ein
+  anderes KI-Modell gesendet.
+- Beim Trennen werden die Token und die importierten Termine gelöscht. Vergangene Termine werden automatisch gelöscht.
+  Das Verlassen oder Löschen eines Arbeitsbereichs widerruft die Verbindung.
+
+Helvetly's use and transfer to any other app of information received from Google APIs will adhere to the
+[Google API Services User Data Policy](https://developers.google.com/terms/api-services-user-data-policy), including the Limited Use requirements. (Die Nutzung und Weitergabe von Informationen aus Google-APIs durch
+Helvetly hält die Google API Services User Data Policy einschliesslich der Limited-Use-Anforderungen ein.) Daten aus
+Google-Workspace-APIs werden nicht verwendet, um allgemeine oder nicht personalisierte KI- oder Machine-Learning-Modelle
+zu entwickeln, zu verbessern oder zu trainieren.
+
+## 6. Empfänger und Datenübermittlung ins Ausland
 
 Die Dienstleistungen, die Daten für uns verarbeiten, sind in [subprocessors.md](subprocessors.md) aufgelistet. Einige befinden sich in den USA (Stripe, Google, OpenAI, Cloudflare). Wir geben Daten im Ausland nur dann weiter, wenn nDSG Art. 16–17 und DSGVO Kapitel V dies zulassen: an Länder, die der Bundesrat oder die Europäische Kommission als angemessen anerkennen (für die USA Unternehmen, die nach dem Schweizer-US- und EU-US-Datenschutzrahmen zertifiziert sind), oder unter den Standardvertragsklauseln, die von der FDPIC und der Europäischen Kommission anerkannt sind.
 
 Helvetly sendet nichts an die Steuerbehörden oder E-Rechnungsnetzwerke: Kunden laden die MwSt.-Erklärungen und E-Rechnungsdateien herunter und reichen sie selbst ein.
 
-## 6. Ihre Rechte
+## 7. Ihre Rechte
 
 Sie können um Zugriff auf Ihre Daten (nDSG Art. 25, DSGVO Art. 15) bitten, diese korrigieren oder löschen lassen, der Verarbeitung widersprechen oder diese einschränken und diese in einem allgemein maschinenlesbaren Format erhalten (nDSG Art. 28, DSGVO Art. 20). Wir antworten innerhalb von 30 Tagen (DSGVO: ein Monat, verlängerbar, wenn das Gesetz dies zulässt). Die meisten dieser Aufgaben können Sie selbst erledigen:
 
@@ -82,7 +109,7 @@ Der Eigentümer, der den Arbeitsbereich gelöscht hat, kann ihn während der 30-
 
 Schreiben Sie an [support@helvetly.com](mailto:support@helvetly.com), um Daten früher zu löschen, wo das Gesetz dies zulässt, oder für alles andere; wir können Sie bitten, Ihre Identität zunächst zu bestätigen. Sie können sich an den Bundesdatenschutzbeauftragten (FDPIC, www.edoeb.admin.ch) oder in der EU an Ihre nationale Datenschutzbehörde wenden.
 
-## 7. Kalifornische Einwohner (CCPA)
+## 8. Kalifornische Einwohner (CCPA)
 
 Wenn Sie in Kalifornien leben, gibt Ihnen der California Consumer Privacy Act in der Fassung des California Privacy Rights Act (CCPA) die nachstehenden Rechte für die personenbezogenen Informationen, die Helvetly als Unternehmen (business) verarbeitet (die Daten des Verantwortlichen in Abschnitt 3).
 
@@ -96,10 +123,10 @@ Wenn Sie in Kalifornien leben, gibt Ihnen der California Consumer Privacy Act in
 
 **Ihre Rechte.** Sie können von uns verlangen, Ihnen mitzuteilen, welche personenbezogenen Informationen wir über Sie erhoben haben, aus welchen Quellen, zu welchen Zwecken und an wen wir sie offenbart haben; Ihnen eine Kopie davon zu geben; sie zu löschen und sie zu berichtigen. Sie können auch jedem Verkauf oder jeder Weitergabe widersprechen (Opt-out). Schreiben Sie an [support@helvetly.com](mailto:support@helvetly.com) oder nutzen Sie die Selbstbedienungsoptionen in Abschnitt 6. Wir bestätigen Ihre Anfrage innerhalb von 10 Werktagen und beantworten sie innerhalb von 45 Tagen (einmal um weitere 45 Tage verlängerbar, mit Mitteilung). Wir prüfen Ihre Identität, indem wir Sie bitten, die Anfrage von der E-Mail-Adresse Ihres Helvetly-Kontos aus zu bestätigen. Eine bevollmächtigte Vertretung kann mit Ihrer unterschriebenen Erlaubnis eine Anfrage für Sie stellen; wir können Sie bitten, Ihre Identität direkt bei uns zu bestätigen. Wir benachteiligen Sie nicht, weil Sie eines dieser Rechte ausüben.
 
-## 8. Sicherheit
+## 9. Sicherheit
 
 Passwortloses Anmelden (Google, E-Mail-Codes, Passschlüssel) mit optionaler Zwei-Faktor-Authentifizierung; Sitzungs- und API-Token werden nur als SHA-256-Hashes gespeichert; verschlüsselte Verbindungen; die Daten jedes Arbeitsbereichs werden in jeder Abfrage getrennt; Finanzunterlagen werden in einem nur appendbasierten, hash-verknüpften Log gespeichert; wo der Speicher dafür konfiguriert ist, werden Rechnungen und gebuchte Quittungen gegen Löschung gesichert (S3 Object Lock); Daten im Ruhezustand werden verschlüsselt und regelmässig gesichert.
 
-## 9. Änderungen
+## 10. Änderungen
 
 Wir veröffentlichen Änderungen hier mit ihrem Datum. Letzte Änderung: 30. November 2026.

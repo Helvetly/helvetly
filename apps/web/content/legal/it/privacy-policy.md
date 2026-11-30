@@ -128,7 +128,33 @@ suggerimenti da verificare.
 
 Helvetly conta le consultazioni e le azioni completate per argomento per suggerirti domande nelle chat successive in questo spazio di lavoro. Nelle impostazioni dell’account puoi vedere e cancellare i conteggi e lo stile di risposta oppure disattivare la memoria. I conteggi restano in Helvetly.
 
-## 5. Destinatari e trasferimenti all’estero
+## 5. Collegamenti con calendari e Zoom
+
+Ogni membro può collegare, in Pianificazione, il proprio calendario Google, Microsoft 365 o Outlook, o il proprio
+account Zoom. Ogni collegamento è facoltativo, viene creato solo da quel membro e può essere scollegato in qualsiasi
+momento in Helvetly o nelle impostazioni dell’account del fornitore.
+
+- **Google Calendar** chiede due autorizzazioni: `calendar.events`, per creare, modificare ed eliminare gli eventi
+  delle sessioni Helvetly del membro e leggere gli eventi dei calendari che sceglie, mostrati come orari occupati; e
+  `calendar.calendarlist.readonly`, per elencare i suoi calendari affinché li scelga. A Microsoft vengono chieste le
+  autorizzazioni equivalenti. **Zoom** serve solo a creare, modificare ed eliminare le riunioni delle sessioni online
+  nell’account Zoom del membro.
+- Helvetly conserva, cifrati, i token di accesso e, per ogni evento importato, il suo orario e i dettagli (titolo,
+  luogo, descrizione, link). I dettagli sono visibili al membro che ha collegato il calendario e agli altri membri
+  dell’area di lavoro solo se li condivide per quel calendario; gli altri vedono «Occupato».
+- I dati servono solo a mostrare la disponibilità, evitare doppie prenotazioni e sincronizzare le sessioni con il
+  calendario del membro. Non sono venduti, né usati per pubblicità, né comunicati a terzi salvo obbligo di legge, né
+  inclusi nell’esportazione dell’area di lavoro, e non sono mai inviati a OpenAI, a Heidi o ad altri modelli di IA.
+- Scollegando si eliminano i token e gli eventi importati. Gli eventi passati sono eliminati automaticamente. Lasciare
+  o eliminare un’area di lavoro revoca il collegamento.
+
+Helvetly's use and transfer to any other app of information received from Google APIs will adhere to the
+[Google API Services User Data Policy](https://developers.google.com/terms/api-services-user-data-policy), including the Limited Use requirements. (L’uso e il trasferimento da parte di Helvetly delle informazioni ricevute
+dalle API Google rispettano questa policy, compresi i requisiti di Limited Use.) I dati ricevuti dalle API di Google
+Workspace non sono usati per sviluppare, migliorare o addestrare modelli di IA o di apprendimento automatico
+generalizzati o non personalizzati.
+
+## 6. Destinatari e trasferimenti all’estero
 
 I servizi che trattano dati per noi sono elencati in [subprocessors.md](subprocessors.md). Alcuni si
 trovano negli USA (Stripe, Google, OpenAI, Cloudflare). Comunichiamo dati all’estero solo nei casi
@@ -140,7 +166,7 @@ dall’IFPDT e dalla Commissione europea.
 Helvetly non invia nulla alle autorità fiscali o alle reti di fatturazione elettronica: i clienti
 scaricano rendiconti IVA e file di fatture elettroniche e li presentano autonomamente.
 
-## 6. I tuoi diritti
+## 7. I tuoi diritti
 
 Puoi chiedere accesso ai dati (art. 25 nLPD, art. 15 GDPR), rettifica o cancellazione, opporti al
 trattamento o limitarlo e ricevere i dati in un formato comune leggibile da macchina (art. 28 nLPD,
@@ -166,7 +192,7 @@ prima chiederti di confermare l’identità. Puoi presentare un reclamo a noi, a
 della protezione dei dati e della trasparenza (IFPDT, www.edoeb.admin.ch) oppure, nell’UE, alla tua
 autorità locale di protezione dei dati.
 
-## 7. Residenti in California (CCPA)
+## 8. Residenti in California (CCPA)
 
 Se vivi in California, il California Consumer Privacy Act, come modificato dal California Privacy Rights Act (CCPA), ti riconosce i diritti seguenti sulle informazioni personali che Helvetly tratta come impresa (business), cioè i dati trattati come titolare (punto 3).
 
@@ -180,7 +206,7 @@ Se vivi in California, il California Consumer Privacy Act, come modificato dal C
 
 **I tuoi diritti.** Puoi chiederci di indicarti quali informazioni personali abbiamo raccolto su di te, da quali fonti, per quali finalità e a chi le abbiamo comunicate; di darti una copia; di cancellarle; e di correggerle. Puoi anche opporti a qualsiasi vendita o condivisione (opt-out). Scrivi a [support@helvetly.com](mailto:support@helvetly.com) o usa le opzioni self-service del punto 6. Confermiamo la richiesta entro 10 giorni lavorativi e rispondiamo entro 45 giorni (prorogabili una volta di altri 45 giorni, con comunicazione). Verifichiamo la tua identità chiedendoti di confermare la richiesta dall’indirizzo e-mail del tuo account Helvetly. Un rappresentante autorizzato può presentare una richiesta per tuo conto con la tua autorizzazione firmata; possiamo chiederti di confermare direttamente a noi la tua identità. Non ti discrimineremo per l’esercizio di questi diritti.
 
-## 8. Sicurezza
+## 9. Sicurezza
 
 Accesso senza password (Google, codici email, passkey) con autenticazione a due fattori facoltativa;
 token di sessione e API conservati solo come hash SHA-256; connessioni cifrate; dati di ogni spazio
@@ -189,6 +215,6 @@ che consente solo aggiunte; ove lo storage sia configurato per farlo, fatture em
 contabilizzate protette dall’eliminazione (S3 Object Lock); dati a riposo cifrati e sottoposti a
 backup regolari.
 
-## 9. Modifiche
+## 10. Modifiche
 
 Pubblichiamo qui le modifiche con la relativa data. Ultima modifica: 30 novembre 2026.
