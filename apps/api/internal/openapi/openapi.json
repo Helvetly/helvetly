@@ -8706,6 +8706,11 @@
           "prepaid_total": {
             "$ref": "#/components/schemas/Money"
           },
+          "paid_on": {
+            "type": ["string", "null"],
+            "format": "date",
+            "description": "The latest payment's date; null before the first payment."
+          },
           "amount_paid": {
             "$ref": "#/components/schemas/Money"
           },

@@ -23,6 +23,17 @@ func uiLanguage(r *http.Request, selected string) string {
 }
 
 // The multilingual model sees the original words. An overlapping article or a customer's name cannot pin the reply to a guessed language.
+// askedIn pins the reply to the language the classifier read from the question; nothing for an unknown code.
+func askedIn(code string) string {
+	tag, err := langtag.Parse(code)
+	base, _, _ := tag.Raw()
+	if err != nil || base.String() == "und" || base.IsPrivateUse() {
+		return ""
+	}
+	name := display.English.Languages().Name(base)
+	return "\nThe user's latest message is written in " + name + ". Write the whole answer in " + name + "."
+}
+
 func replyInstruction(ui string) string {
 	tag, err := langtag.Parse(ui)
 	// Only registered language, script and region names enter instructions, never custom tag extensions.

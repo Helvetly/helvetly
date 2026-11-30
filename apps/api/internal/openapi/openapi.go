@@ -36,6 +36,8 @@ type Operation struct {
 	Upload bool
 	// JSONOnly is true when every successful response has a JSON body or no content.
 	JSONOnly bool
+	// Response is the 200 JSON response schema with references inlined; nil without one.
+	Response json.RawMessage
 }
 
 // Operations is the catalogue, in document order (paths sorted, then GET before writes).
@@ -111,9 +113,20 @@ func load(raw []byte) ([]Operation, error) {
 				if !strings.HasPrefix(status, "2") {
 					continue
 				}
-				for media := range response.Content {
+				for media, content := range response.Content {
 					if media != "application/json" {
 						op.JSONOnly = false
+					} else if status == "200" {
+						var c struct {
+							Schema json.RawMessage `json:"schema"`
+						}
+						if json.Unmarshal(content, &c) == nil && len(c.Schema) > 0 {
+							s, err := resolve(c.Schema, doc.Components.Schemas, 0)
+							if err != nil {
+								return nil, fmt.Errorf("%s: response: %w", op.ID, err)
+							}
+							op.Response = s
+						}
 					}
 				}
 			}

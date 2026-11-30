@@ -32,7 +32,9 @@ var workspaceOps = func() map[string]openapi.Operation {
 	for _, op := range openapi.Operations {
 		// HR, raw audit payloads, binary files and exports never enter chat.
 		if !slices.Contains([]string{"Clients", "Invoices", "Quotes", "Documents", "Engagements", "Expenses", "Products", "Books", "Reports", "Scheduling", "Instalments"}, op.Tag) ||
-			(!op.JSONOnly && op.ID != "get_document_content") || op.Upload || strings.Contains(op.ID, "audit_log") || strings.HasPrefix(op.ID, "preview_") {
+			(!op.JSONOnly && op.ID != "get_document_content") || op.Upload || strings.Contains(op.ID, "audit_log") || strings.HasPrefix(op.ID, "preview_") ||
+			// A form's type-ahead matches words as typed; list_products, read whole, answers the same questions.
+			op.ID == "search_products" {
 			continue
 		}
 		ops[op.ID] = op
@@ -60,6 +62,8 @@ var workspaceOps = func() map[string]openapi.Operation {
 		{"list_notifications", "/api/v1/notifications", "Read my business notifications", []string{"limit", "before", "unread", "category"}},
 		{"list_signature_requests", "/api/v1/signatures", "List signature request statuses", []string{"status", "document_id"}},
 		{"latest_issued_invoice", "/api/v1/invoices", "Read the latest issued sales invoice by issue date", nil},
+		// Its CSV and XML formats keep it out of the JSON catalogue above; Heidi reads only its JSON.
+		{"get_vat_return", "/api/v1/vat-return", "Read the Swiss VAT return of a period: what is owed or reclaimed, per form line (Ziffer); period is a year (2026), half (2026-H1), quarter (2026-Q4) or month (2026-11)", []string{"period"}},
 	} {
 		op := openapi.Operation{ID: read.id, Path: read.path, Summary: read.summary, Method: http.MethodGet, JSONOnly: true}
 		if strings.Contains(op.Path, "{id}") {
@@ -70,6 +74,7 @@ var workspaceOps = func() map[string]openapi.Operation {
 		}
 		ops[op.ID] = op
 	}
+	ops[queryOp] = queryOperation
 	return ops
 }()
 
@@ -92,6 +97,9 @@ func (s *Service) requireCurrentAccess(ctx context.Context, q store.Q, r *http.R
 }
 
 func canOperate(sess store.Session, op openapi.Operation) bool {
+	if op.ID == queryOp {
+		return queryAllowed(sess)
+	}
 	for _, scope := range permissions.Required(op.Method, op.Path) {
 		if !permissions.AllowsAny(sess.Role, sess.Scopes, scope) {
 			return false
@@ -99,6 +107,15 @@ func canOperate(sess store.Session, op openapi.Operation) bool {
 	}
 	return true
 }
+
+// pagedLists are the list reads Heidi always reads whole, every page, with the model's filters.
+var pagedLists = func() map[string]bool {
+	m := map[string]bool{}
+	for _, id := range querySources {
+		m[id] = true
+	}
+	return m
+}()
 
 func operationNames(sess store.Session) []string {
 	var ids []string
@@ -116,6 +133,7 @@ type workspaceCommand struct {
 	Operation string            `json:"operation"`
 	Params    map[string]string `json:"params,omitempty"`
 	Body      json.RawMessage   `json:"body,omitempty"`
+	all       bool              // query_records reading every page; never set by a model
 }
 
 // body is the JSON body to send. Models fill the field even when there is none: null, "" or {} for an operation
@@ -170,7 +188,7 @@ func (c workspaceCommand) target(op openapi.Operation) (string, error) {
 	for _, p := range op.Params {
 		if p.In == "query" && (p.Name == "page_size" || p.Name == "limit") {
 			n, err := strconv.Atoi(query.Get(p.Name))
-			if err != nil || n < 1 || n > 20 {
+			if !c.all && (err != nil || n < 1 || n > 20) {
 				query.Set(p.Name, "20")
 			}
 		}
@@ -249,6 +267,9 @@ func (s *Service) dispatch(r *http.Request, sess store.Session, c workspaceComma
 
 func (s *Service) execute(r *http.Request, sess store.Session, c workspaceCommand) (json.RawMessage, error) {
 	op := workspaceOps[c.Operation]
+	if op.ID == queryOp {
+		return s.queryRecords(r, sess, c.body(op))
+	}
 	if op.ID == "latest_issued_invoice" {
 		if err := s.requireCurrentAccess(r.Context(), s.db.Q, r, sess); err != nil {
 			return nil, err

@@ -306,6 +306,7 @@ type InvoiceListItem struct {
 	HasPDF         bool           `json:"-"`
 	DeductedOn     *InvoiceRef    `json:"deducted_on"`
 	Paid           Money          `json:"amount_paid"`
+	PaidOn         *string        `json:"paid_on"` // the latest payment's date; nil before the first
 	Reference      *string        `json:"-"`
 	SentAt         *time.Time     `json:"sent_at"`
 	CreatedAt      time.Time      `json:"created_at"`
@@ -1052,7 +1053,7 @@ func (q Q) EachInvoice(ctx context.Context, workspaceID, today string, f Invoice
 		c.number, `+invoiceClientName+`, i.issue_date::text, i.due_date::text, i.currency, i.net_total, i.vat_total, i.total, i.rounding_amount, `+amountDue+`,
 		`+refundDue+`, i.amount_paid, i.reference, i.sent_at, i.created_at, i.pay_qr_bill, i.pay_revolut, i.prepaid_total,
 		di.id, di.number, i.qr_bill AND i.instalment_interval IS NULL, i.pdf_key IS NOT NULL,
-		`+approvalState+`, instalments.open`+invoiceListFrom+instalments+` WHERE `+where+` ORDER BY `+f.orderBy()+page, args...)
+		`+approvalState+`, instalments.open, (SELECT max(p.paid_on)::text FROM invoice_payments p WHERE p.invoice_id = i.id)`+invoiceListFrom+instalments+` WHERE `+where+` ORDER BY `+f.orderBy()+page, args...)
 	if err != nil {
 		return err
 	}
@@ -1063,7 +1064,7 @@ func (q Q) EachInvoice(ctx context.Context, workspaceID, today string, f Invoice
 		if err := rows.Scan(&i.ID, &i.Kind, &i.Number, &i.Status, &i.IsOverdue, &i.Client.ID, &i.Client.Number, &i.Client.Name,
 			&i.IssueDate, &i.DueDate, &i.Currency, &i.NetTotal, &i.VATTotal, &i.Total, &i.RoundingAmount, &i.AmountDue, &i.RefundDue, &i.Paid, &i.Reference, &i.SentAt,
 			&i.CreatedAt, &i.PaymentMethods.QRBill, &i.PaymentMethods.Revolut, &i.PrepaidTotal, &deductedID, &deductedNumber,
-			&i.ArchivedQR, &i.HasPDF, &i.ApprovalState, &i.OpenInstalments); err != nil {
+			&i.ArchivedQR, &i.HasPDF, &i.ApprovalState, &i.OpenInstalments, &i.PaidOn); err != nil {
 			return err
 		}
 		i.PayableTotal = i.Total + i.RoundingAmount

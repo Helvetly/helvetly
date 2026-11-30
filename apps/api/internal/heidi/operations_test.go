@@ -1,11 +1,13 @@
 package heidi
 
 import (
+	"bytes"
 	"context"
 	"crypto/sha256"
 	"encoding/json"
 	"fmt"
 	"log/slog"
+	"mime/multipart"
 	"net/http"
 	"net/http/httptest"
 	"slices"
@@ -668,5 +670,74 @@ func TestARefusedFilterIsDroppedAndTheReadAskedAgain(t *testing.T) {
 	w := chat(t, mux, "refused-filter", "pokaz mi wszystkie faktury należące do Clark Wang'a")
 	if w.Code != 200 || !strings.Contains(w.Body.String(), "Clark Wang: 2026/IN/033") {
 		t.Fatalf("%d %s queries=%v", w.Code, w.Body, queries)
+	}
+}
+
+func TestOpenRecordAndFiltersFromTheScreen(t *testing.T) {
+	for _, tc := range []struct{ path, search, kind, id string }{
+		{"/invoices", "?id=inv_1", "invoice", "inv_1"},
+		{"/clients", "?drawer=client:cli_1&drawer=invoice:inv_2", "invoice", "inv_2"},
+		{"/documents", "?file=doc_9", "document", "doc_9"},
+		{"/invoices", "?id=../../members", "", ""},
+		{"/invoices", "?drawer=invoice:new", "", ""},
+		{"/members", "?id=usr_1", "", ""},
+	} {
+		if kind, id := openRecord(tc.path, tc.search); kind != tc.kind || id != tc.id {
+			t.Errorf("%s%s: %s %s", tc.path, tc.search, kind, id)
+		}
+	}
+	if got := screenFilters("?status=open&q=Lumen&evil=x"); got != "q=Lumen, status=open" {
+		t.Error(got)
+	}
+}
+
+func TestTheOpenRecordReachesThePlannerFromTheChatForm(t *testing.T) {
+	s, mux, p, _ := modelFixture(t)
+	s.SetAPI(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/api/v1/invoices/inv_open" {
+			auth.WriteJSON(w, 200, map[string]any{"data": map[string]string{"id": "inv_open", "number": "2026-006", "status": "open"}})
+			return
+		}
+		auth.WriteJSON(w, 200, map[string]any{"data": []any{}})
+	}))
+	p.scope = func(r ProviderRequest) (ProviderReply, error) {
+		if !strings.Contains(r.Message, "invoice inv_open open") {
+			t.Error("the classifier does not know the open invoice")
+		}
+		return structured(map[string]any{"in_scope": true, "operation": "get_invoice"})
+	}
+	p.answer = func(_ context.Context, r ProviderRequest) (ProviderReply, error) {
+		if r.Schema.Name == "heidi_arguments" {
+			if !strings.Contains(r.Message, "2026-006") {
+				t.Error("the open invoice was not read before the first planner call")
+			}
+			return structured(map[string]string{"question": "It is 2026-006, open."})
+		}
+		return structured(map[string]string{"operation": "none", "answer": "?"})
+	}
+	var b bytes.Buffer
+	form := multipart.NewWriter(&b)
+	for k, v := range map[string]string{"conversation_id": "open-record", "message": "is this paid?", "path": "/invoices", "search": "?id=inv_open"} {
+		_ = form.WriteField(k, v)
+	}
+	_ = form.Close()
+	w := call(mux, "POST", "/api/v1/heidi/chat", b.String(), form.FormDataContentType())
+	if w.Code != 200 || !strings.Contains(w.Body.String(), "It is 2026-006, open.") {
+		t.Fatalf("%d %s", w.Code, w.Body)
+	}
+}
+
+func TestASearchThatFindsNothingReadsTheWholeShortList(t *testing.T) {
+	s, _, sess, _ := fixture(t)
+	s.SetAPI(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Query().Get("search") != "" {
+			auth.WriteJSON(w, 200, map[string]any{"data": []any{}})
+			return
+		}
+		auth.WriteJSON(w, 200, map[string]any{"data": []any{map[string]string{"name": "Brand strategy workshop", "unit_price": "1800.00"}}})
+	}))
+	raw, err := s.listAll(httptest.NewRequest("POST", "/api/v1/heidi/chat", nil), *sess, workspaceCommand{Operation: "list_products", Params: map[string]string{"search": "warsztat strategii marki"}})
+	if err != nil || !strings.Contains(string(raw), "Brand strategy workshop") || !strings.Contains(string(raw), "matched nothing") || !strings.Contains(string(raw), `"partial":false`) {
+		t.Fatal(string(raw), err)
 	}
 }
