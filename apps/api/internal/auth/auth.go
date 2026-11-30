@@ -147,6 +147,15 @@ type apiError struct {
 
 func (e *apiError) Error() string { return e.code + ": " + e.message }
 
+// ErrorStatus is an API error's HTTP status and message; any other error is 0.
+func ErrorStatus(err error) (int, string) {
+	var e *apiError
+	if errors.As(err, &e) {
+		return e.status, e.message
+	}
+	return 0, ""
+}
+
 var (
 	errUnauthenticated = &apiError{status: http.StatusUnauthorized, code: "unauthenticated", message: "Sign in to continue."}
 	ErrNotFound        = &apiError{status: http.StatusNotFound, code: "not_found", message: "Not found."}
