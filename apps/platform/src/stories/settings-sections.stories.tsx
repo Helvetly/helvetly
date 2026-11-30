@@ -36,7 +36,8 @@ const saving = async ({ request }: { request: Request }) => {
   const body: SettingsInput = await request.json()
   sent.push(body)
   await delay(150)
-  return HttpResponse.json({ data: sampleSettings() })
+  // The API answers what was saved: a default format here would reset a custom one mid-test.
+  return HttpResponse.json({ data: sampleSettings({ number_format: body.number_format }) })
 }
 
 /** What a utility class (text-success, bg-warning-solid…) paints in this page, as the browser's computed colour. */
