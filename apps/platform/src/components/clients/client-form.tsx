@@ -759,7 +759,7 @@ export function ClientForm({
                 onAddEmail={() => document.getElementById(fieldId('email'))?.focus()}
                 invitation={
                   login !== initialLogin || !initial.portal_enabled
-                    ? translate('whenYouSaveGetsAnEmailWithThePortal', { login: login })
+                    ? translate('portalInviteNotOnSave', { login: login })
                     : invitationText(client?.portal_invited_at)
                 }
               />

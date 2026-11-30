@@ -53,11 +53,17 @@ const money = (sums: [string, string][]) =>
 /** The page header's key figures: what is due, what is overdue (only when something is), what was paid this year. */
 function figures({ data: invoices, paid_in: paid }: PortalInvoiceList): KeyFigure[] {
   const overdue = invoices.filter((i) => i.is_overdue)
+  const open = invoices.filter(isOpen)
   return [
     {
       key: 'due',
       label: translate('amountDue'),
-      value: money(sumByCurrency(invoices.filter(isOpen), (i) => i.amount_due)),
+      // Amber while something is open, so what is owed stands apart from what was paid.
+      value: (
+        <span className={open.length > 0 ? 'text-warning' : undefined}>
+          {money(sumByCurrency(open, (i) => i.amount_due))}
+        </span>
+      ),
     },
     ...(overdue.length > 0
       ? [
@@ -77,7 +83,7 @@ function figures({ data: invoices, paid_in: paid }: PortalInvoiceList): KeyFigur
           {
             key: 'paid',
             label: translate('paidIn', { year: paid.year }),
-            value: money(Object.entries(paid.totals)),
+            value: <span className="text-success">{money(Object.entries(paid.totals))}</span>,
           },
         ]
       : []),
@@ -135,7 +141,10 @@ function InvoiceRow({ invoice, today }: { invoice: PortalInvoice; today: string 
           </span>
         )}
       </span>
-      {invoice.has_pdf !== false && <PdfLink invoice={invoice} />}
+      {/* The PDF column stays when a row has none, so statuses and amounts line up. */}
+      <span className="flex w-20 shrink-0 justify-end">
+        {invoice.has_pdf !== false && <PdfLink invoice={invoice} />}
+      </span>
     </li>
   )
 }

@@ -36,7 +36,6 @@
   "daysRemaining": "{count, plural, one {# jour restant} other {# jours restants}}",
   "decline": " Refuser",
   "declined": "refusé",
-  "details": "Détails",
   "documents": "Documents",
   "download": "Télécharger",
   "download2": "Télécharger {name}",
@@ -362,8 +361,6 @@
   "attentionDeadline": "L’annulation gratuite se termine {when}",
   "attentionRespond": "Répondre",
   "attentionManage": "Gérer",
-  "engagementThisPeriod": "{name} · cette période",
-  "engagementPeriod": "{name} · {period}",
   "earlierPeriod": "Période précédente",
   "laterPeriod": "Période suivante",
   "filesSharedWithYouAndDocumentsSentForSignature": "Fichiers partagés avec vous et documents qui vous ont été envoyés pour signature. Téléchargez-les à tout moment.",
@@ -400,5 +397,12 @@
   "listsKindCreditNote": "Note de crédit",
   "listsKindDebitNote": "Note de débit",
   "listsUsedThisPeriod": "Utilisé sur cette période",
-  "listsWaitingForYourSignature": "En attente de votre signature"
+  "listsWaitingForYourSignature": "En attente de votre signature",
+  "used": "Utilisé",
+  "ofTotal": "sur {total}",
+  "amountLeft": "Reste {amount}",
+  "thisPeriod": "Cette période",
+  "showActivity": "Afficher l’activité",
+  "showActivityCount": "Afficher l’activité ({count})",
+  "hideActivity": "Masquer l’activité"
 }

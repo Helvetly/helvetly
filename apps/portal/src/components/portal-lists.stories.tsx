@@ -64,7 +64,7 @@ export const EngagementsDark: Story = { ...Engagements, parameters: { dark: true
 const phone = {
   viewport: { options: { phone: { name: 'Phone', styles: { width: '390px', height: '844px' } } } },
 }
-/** A phone: each card's text wraps, Details stays an icon in reach, nothing wider than the screen. */
+/** A phone: each card's text wraps, the usage sits under the name, the activity toggle in reach, nothing wider. */
 export const EngagementsPhone: Story = {
   parameters: phone,
   globals: { viewport: { value: 'phone' } },
@@ -72,14 +72,16 @@ export const EngagementsPhone: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement)
     await expect(await canvas.findByText('Support retainer')).toBeVisible()
-    await expect(canvas.getAllByRole('button', { name: 'Details' })[0]).toBeVisible()
+    await expect(
+      (await canvas.findAllByRole('button', { name: 'Show activity (6)' }))[0],
+    ).toBeVisible()
     await waitFor(() =>
       expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(window.innerWidth),
     )
   },
 }
 
-/** A card: name and status, the agreement and period below, the use so far as a large figure over a thin bar. */
+/** A card: name and status, the agreement and period below, the use so far as a ring with a large figure. */
 export const EngagementCard: Story = {
   parameters: engagements([retainer]),
   render: () => <PortalEngagements />,
@@ -87,7 +89,9 @@ export const EngagementCard: Story = {
     const canvas = within(canvasElement)
     await expect(await canvas.findByText('Support retainer')).toBeVisible()
     await expect(canvas.getByRole('progressbar')).toHaveAccessibleName('4 of 10 hours used')
-    await expect(canvasElement.querySelector('[data-usage]')).toHaveTextContent('4 / 10 h')
+    await expect(canvasElement.querySelector('[data-usage]')).toHaveTextContent('4 of 10 h')
+    await expect(canvas.getByText('6 hours left')).toBeVisible()
+    await expect(canvasElement.querySelector('[data-ring]')).toHaveAttribute('data-ring', 'brand')
     await expect(canvas.getByText('40%')).toBeVisible()
     await expect(canvas.getByText('Used this period')).toBeVisible()
     await expect(within(canvas.getByRole('listitem')).getByText('Active')).toBeVisible()
@@ -124,7 +128,8 @@ export const EngagementOverage: Story = {
     const canvas = within(canvasElement)
     await expect(await canvas.findByText(/Overage 2 hours/)).toBeVisible()
     await expect(canvas.getByRole('progressbar')).toHaveAccessibleName('12 of 10 hours used')
-    await expect(canvasElement.querySelector('[data-part=overage]')).not.toBeNull()
+    await expect(canvasElement.querySelector('[data-ring]')).toHaveAttribute('data-ring', 'warning')
+    await expect(canvas.getByText('120%')).toBeVisible()
   },
 }
 
@@ -170,6 +175,120 @@ export const EngagementsPast: Story = {
     await expect(canvas.queryByText(/days? left/)).toBeNull()
     await expect(canvas.queryByText('Support retainer')).toBeNull()
   },
+}
+
+const lessonSheet = {
+  id: 'eng_ls',
+  name: 'Lesson sheet',
+  unit: 'hour',
+  quantity: '5',
+  recurrence: 'none',
+  status: 'used_up' as const,
+  current_period: {
+    starts_on: '2026-11-19',
+    ends_on: '2026-12-31',
+    used: '5',
+    remaining: '0',
+    overage: '0',
+  },
+}
+const lessonHistory = [
+  {
+    starts_on: '2026-11-19',
+    ends_on: '2026-12-31',
+    entries: [
+      {
+        id: 'l3',
+        date: '2026-11-27',
+        quantity: '1',
+        note: 'Reading practice',
+        client_performance: 'Great focus today',
+      },
+      {
+        id: 'l2',
+        date: '2026-11-24',
+        quantity: '2',
+        note: 'Grammar review',
+        client_performance: null,
+      },
+      { id: 'l1', date: '2026-11-20', quantity: '2', note: null, client_performance: null },
+    ],
+  },
+]
+const pastFullyUsed = {
+  msw: {
+    handlers: [
+      http.get(`${P}/engagements`, () => HttpResponse.json({ data: [lessonSheet] })),
+      http.get(`${P}/engagements/:id/entries`, () => HttpResponse.json({ data: lessonHistory })),
+      ...portalHandlers,
+    ],
+  },
+}
+const openPast = async (canvasElement: HTMLElement) => {
+  const canvas = within(canvasElement)
+  await userEvent.click(await canvas.findByRole('tab', { name: 'Past 1' }))
+  return canvas
+}
+
+/**
+ * A past, fully used engagement keeps the solid card surface and the normal title colour; only the meta is muted.
+ * Its usage reads "Used 5 of 5 h" on a full green ring, without days or hours left.
+ */
+export const EngagementPastFullyUsed: Story = {
+  parameters: pastFullyUsed,
+  render: () => <PortalEngagements />,
+  play: async ({ canvasElement }) => {
+    const canvas = await openPast(canvasElement)
+    const title = await canvas.findByRole('heading', { name: 'Lesson sheet' })
+    const card = title.closest('li')!
+    await expect(getComputedStyle(card).backgroundColor).not.toBe('rgba(0, 0, 0, 0)')
+    await expect(getComputedStyle(title).color).toBe(getComputedStyle(canvasElement).color)
+    await expect(within(card).getByText('Fully used')).toBeVisible()
+    await expect(within(card).getByText('Used')).toBeVisible()
+    await expect(card.querySelector('[data-usage]')).toHaveTextContent('5 of 5 h')
+    await expect(within(card).getByText('100%')).toBeVisible()
+    await expect(card.querySelector('[data-ring]')).toHaveAttribute('data-ring', 'success')
+    await expect(within(card).queryByText(/left/)).toBeNull()
+    await expect(
+      await within(card).findByRole('button', { name: 'Show activity (3)' }),
+    ).toBeVisible()
+  },
+}
+
+export const EngagementPastFullyUsedDark: Story = {
+  ...EngagementPastFullyUsed,
+  parameters: { ...pastFullyUsed, dark: true },
+}
+
+/** The past engagement opened: its one period as a timeline, the day totals, "For you" as a soft quote. */
+export const EngagementPastActivity: Story = {
+  parameters: pastFullyUsed,
+  render: () => <PortalEngagements />,
+  play: async ({ canvasElement }) => {
+    const canvas = await openPast(canvasElement)
+    const toggle = await canvas.findByRole('button', { name: 'Show activity (3)' })
+    await userEvent.click(toggle)
+    const region = await canvas.findByRole('region', { name: 'Lesson sheet' })
+    await expect(
+      within(region).getByRole('heading', { name: /^19 Nov\s–\s31 Dec 2026$/ }),
+    ).toBeVisible()
+    await expect(within(region).getAllByRole('time')).toHaveLength(3)
+    await expect(region).toHaveTextContent('1 h on this day')
+    await expect(region).toHaveTextContent('For you: Great focus today')
+    await userEvent.unhover(toggle)
+    toggle.blur()
+  },
+}
+
+export const EngagementPastActivityDark: Story = {
+  ...EngagementPastActivity,
+  parameters: { ...pastFullyUsed, dark: true },
+}
+
+export const EngagementPastActivityPhone: Story = {
+  ...EngagementPastActivity,
+  parameters: { ...pastFullyUsed, ...phone },
+  globals: { viewport: { value: 'phone' } },
 }
 
 /** Nothing past yet: the Past tab says what will show there. */
@@ -236,7 +355,7 @@ const withHistory = (response: Parameters<typeof http.get>[1]) => ({
 })
 const openActivity = async (canvasElement: HTMLElement) => {
   const canvas = within(canvasElement)
-  const details = await canvas.findByRole('button', { name: 'Details' })
+  const details = await canvas.findByRole('button', { name: /^Show activity/ })
   await userEvent.click(details)
   // The baseline shows the opened list at rest, without the click's hover tint or focus ring.
   await userEvent.unhover(details)
@@ -245,8 +364,8 @@ const openActivity = async (canvasElement: HTMLElement) => {
 }
 
 /**
- * Details opens the activity inside the row's card. Its panel is headed "<name> · this period", each day once with its
- * total on the right and its entries as compact rows: a note, a note with "For you", only "For you", or neither
+ * "Show activity (N)" opens the activity inside the card, headed "This period", as a timeline: each day once with
+ * its total on the right and its entries as rows: a note, a note with "For you", only "For you", or neither
  * ("Work logged"). The arrows step to earlier periods and back.
  */
 export const EngagementActivity: Story = {
@@ -254,23 +373,18 @@ export const EngagementActivity: Story = {
   render: () => <PortalEngagements />,
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement)
-    const details = await canvas.findByRole('button', { name: 'Details' })
+    const details = await canvas.findByRole('button', { name: 'Show activity (6)' })
     await expect(details).toHaveAttribute('aria-expanded', 'false')
     await expect(canvas.queryByRole('region')).toBeNull()
-
-    // A click anywhere on the row opens it, not only on the button: the button covers the row.
-    const text = canvas.getByText(/10 hours per month/).getBoundingClientRect()
-    const hit = document.elementFromPoint(text.left + 4, text.top + text.height / 2)
-    await expect(hit).toBe(details)
     await userEvent.click(details)
     await expect(details).toHaveAttribute('aria-expanded', 'true')
+    await expect(details).toHaveAccessibleName('Hide activity')
     const region = await canvas.findByRole('region', { name: 'Support retainer' })
     await expect(details).toHaveAttribute('aria-controls', region.id)
 
-    // This period: no second bar, the row above has it.
-    const current = await within(region).findByRole('region', {
-      name: 'Support retainer · this period',
-    })
+    // This period: no second ring or bar, the card above has it.
+    const current = region
+    await expect(within(region).getByRole('heading', { name: 'This period' })).toBeVisible()
     await expect(within(current).queryByRole('progressbar')).toBeNull()
     const days = within(current).getAllByRole('time')
     await expect(days.map((day) => day.textContent)).toEqual([
@@ -302,18 +416,16 @@ export const EngagementActivity: Story = {
     const later = within(region).getByRole('button', { name: 'Later period' })
     await expect(later).toBeDisabled()
     await userEvent.click(within(region).getByRole('button', { name: 'Earlier period' }))
-    const october = await within(region).findByRole('region', {
-      name: /^Support retainer · 1\s–\s31 Oct 2026$/,
-    })
-    await expect(october).toHaveTextContent('3 / 10 h')
-    await expect(october).toHaveTextContent('Onboarding of two new staff')
-    await expect(october).toHaveTextContent('For you: Well prepared')
+    await within(region).findByRole('heading', { name: /^1\s–\s31 Oct 2026$/ })
+    await expect(region).toHaveTextContent('3 / 10 h')
+    await expect(region).toHaveTextContent('Onboarding of two new staff')
+    await expect(region).toHaveTextContent('For you: Well prepared')
     await userEvent.click(within(region).getByRole('button', { name: 'Earlier period' }))
     await expect(await within(region).findByText('Nothing logged in this period.')).toBeVisible()
     await expect(within(region).getByRole('button', { name: 'Earlier period' })).toBeDisabled()
     await userEvent.click(within(region).getByRole('button', { name: 'Later period' }))
     await userEvent.click(within(region).getByRole('button', { name: 'Later period' }))
-    await within(region).findByRole('region', { name: 'Support retainer · this period' })
+    await within(region).findByRole('heading', { name: 'This period' })
 
     await userEvent.click(details)
     await expect(details).toHaveAttribute('aria-expanded', 'false')
@@ -364,33 +476,26 @@ export const EngagementDaySeveralEntries: Story = {
 }
 
 /**
- * A click anywhere on the row (its text, its bar) opens the details inside the same card, marked open, and closes them
- * again; the keyboard opens them with Enter or Space on Details.
+ * "Show activity (N)" opens the activity inside the same card, marks the card open and turns into "Hide activity";
+ * the keyboard opens and closes it with Enter or Space.
  */
 export const EngagementRowToggle: Story = {
   parameters: withHistory(() => HttpResponse.json({ data: portalEngagementHistory })),
   render: () => <PortalEngagements />,
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement)
-    const details = await canvas.findByRole('button', { name: 'Details' })
+    const details = await canvas.findByRole('button', { name: 'Show activity (6)' })
     const card = canvasElement.querySelector<HTMLElement>(`li[id="${novemberRetainer?.id}"]`)!
     await expect(card).not.toHaveAttribute('data-open')
-    // The bar is drawn above the row: a click on it still reaches the toggle.
-    const bar = card.querySelector('[data-slot="meter"]')!.getBoundingClientRect()
-    await expect(document.elementFromPoint(bar.left + bar.width / 2, bar.top + 1)).toBe(details)
-    // What a pointer on the row's text hits: the toggle, not the text under it.
-    const onText = () => {
-      const text = canvas.getByText(/10 hours per month/).getBoundingClientRect()
-      return document.elementFromPoint(text.left + 4, text.top + text.height / 2)!
-    }
-    await userEvent.click(onText())
+    await userEvent.click(details)
     await expect(details).toHaveAttribute('aria-expanded', 'true')
     await expect(card).toHaveAttribute('data-open', 'true')
     const panel = await canvas.findByRole('region', { name: 'Support retainer' })
     await expect(panel).toHaveAttribute('data-engagement-details', novemberRetainer?.id)
     await expect(card.contains(panel)).toBe(true)
-    await userEvent.click(onText())
+    await userEvent.click(details)
     await expect(details).toHaveAttribute('aria-expanded', 'false')
+    await expect(details).toHaveAccessibleName('Show activity (6)')
     await expect(canvas.queryByRole('region', { name: 'Support retainer' })).toBeNull()
 
     details.focus()
@@ -410,7 +515,7 @@ export const EngagementsSeveralOpen: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement)
     await canvas.findByText('Support retainer')
-    const [first, second] = canvas.getAllByRole('button', { name: 'Details' })
+    const [first, second] = await canvas.findAllByRole('button', { name: /^Show activity/ })
     if (!first || !second) throw new Error('Two engagements expected')
     await userEvent.click(first)
     await userEvent.click(second)

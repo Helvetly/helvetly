@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest'
 
-import { isActive, mostRelevant, usedShare } from './engagements'
+import { entryCount, isActive, mostRelevant, usageTone, usedShare } from './engagements'
 import type { PortalEngagement } from './portal'
 
 const engagement = (
@@ -38,4 +38,16 @@ test('mostRelevant takes the one closest to its limit, then the one ending soone
   ).toBe('sooner')
   expect(mostRelevant([engagement('past', '9', '2026-11-25', 'used_up')])).toBeUndefined()
   expect(mostRelevant([{ ...engagement('idle', '0', ''), current_period: null }])).toBeUndefined()
+})
+
+test('usageTone: warning past the limit, success at it, brand while active, neutral when past with room', () => {
+  expect(usageTone(engagement('a', '12', '2026-11-30'))).toBe('warning')
+  expect(usageTone(engagement('a', '10', '2026-11-30', 'used_up'))).toBe('success')
+  expect(usageTone(engagement('a', '4', '2026-11-30'))).toBe('brand')
+  expect(usageTone(engagement('a', '4', '2026-11-30', 'expired'))).toBe('neutral')
+})
+
+test('entryCount sums the entries of every period', () => {
+  expect(entryCount([{ entries: [1, 2] }, { entries: [] }, { entries: [3] }])).toBe(3)
+  expect(entryCount([])).toBe(0)
 })

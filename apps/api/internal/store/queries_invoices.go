@@ -303,7 +303,7 @@ type InvoiceListItem struct {
 	RefundDue      Money          `json:"refund_due"`
 	PaymentMethods PaymentMethods `json:"payment_methods"`
 	ArchivedQR     bool           `json:"-"`
-	HasPDF         bool           `json:"-"`
+	HasPDF         bool           `json:"-"` // its own PDF, or an imported invoice's original
 	DeductedOn     *InvoiceRef    `json:"deducted_on"`
 	Paid           Money          `json:"amount_paid"`
 	PaidOn         *string        `json:"paid_on"` // the latest payment's date; nil before the first
@@ -1052,7 +1052,8 @@ func (q Q) EachInvoice(ctx context.Context, workspaceID, today string, f Invoice
 	rows, err := q.db.Query(ctx, `SELECT i.id, i.kind, i.number, i.status, `+fmt.Sprintf(isOverdue, 2)+`, i.client_id,
 		c.number, `+invoiceClientName+`, i.issue_date::text, i.due_date::text, i.currency, i.net_total, i.vat_total, i.total, i.rounding_amount, `+amountDue+`,
 		`+refundDue+`, i.amount_paid, i.reference, i.sent_at, i.created_at, i.pay_qr_bill, i.pay_revolut, i.prepaid_total,
-		di.id, di.number, i.qr_bill AND i.instalment_interval IS NULL, i.pdf_key IS NOT NULL,
+		di.id, di.number, i.qr_bill AND i.instalment_interval IS NULL,
+		i.pdf_key IS NOT NULL OR (i.origin = 'imported' AND i.source_document_id IS NOT NULL),
 		`+approvalState+`, instalments.open, (SELECT max(p.paid_on)::text FROM invoice_payments p WHERE p.invoice_id = i.id)`+invoiceListFrom+instalments+` WHERE `+where+` ORDER BY `+f.orderBy()+page, args...)
 	if err != nil {
 		return err

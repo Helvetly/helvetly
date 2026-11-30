@@ -171,7 +171,7 @@ test('the bulk bar offers only what the selection allows, status and portal grou
     status: vi.fn<() => void>(),
     exportCsv: vi.fn<() => void>(),
     remove: vi.fn<() => void>(),
-    portal: { change: vi.fn<() => void>() },
+    portal: { change: vi.fn<() => void>(), invite: vi.fn<() => void>() },
   }
   const rows = [
     sampleClient({ id: 'a', is_active: true, portal_enabled: false }),
@@ -197,6 +197,7 @@ test('the bulk bar offers only what the selection allows, status and portal grou
     'Unarchive',
     'Enable portal',
     'Disable portal',
+    'Send portal invitation',
     'Export CSV',
   ])
   const archived = [

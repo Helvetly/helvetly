@@ -64,7 +64,7 @@ export const Switches: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement)
     const list = within(await canvas.findByRole('region', { name: 'Automatic emails' }))
-    await expect(list.getAllByRole('switch')).toHaveLength(6)
+    await expect(list.getAllByRole('switch')).toHaveLength(5)
     await expect(list.getByRole('link', { name: 'Reminder steps' })).toHaveAttribute(
       'href',
       '/settings/documents/#dunning',
@@ -83,11 +83,13 @@ export const Switches: Story = {
       expect(invoiceSaves.at(-1)).toEqual({ instalments: { reminders_enabled: false } }),
     )
 
-    await userEvent.click(list.getByRole('switch', { name: 'Portal invitations' }))
-    await waitFor(() => expect(clientEmailChanges).toEqual([{ portal_invitations: false }]))
-    await expect(list.getByRole('switch', { name: 'Portal invitations' })).not.toBeChecked()
+    // Portal invitations are sent by hand from the client, so there is no switch for them.
+    await expect(list.queryByRole('switch', { name: /portal invitations/i })).toBeNull()
+    await userEvent.click(list.getByRole('switch', { name: 'Session reminders' }))
+    await waitFor(() => expect(clientEmailChanges).toEqual([{ session_reminders: false }]))
+    await expect(list.getByRole('switch', { name: 'Session reminders' })).not.toBeChecked()
     await expect(
-      await within(document.body).findByText('Portal invitations: off.'),
+      await within(document.body).findByText('Session reminders: off.'),
     ).toBeInTheDocument()
   },
 }
