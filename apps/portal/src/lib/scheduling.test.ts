@@ -10,6 +10,7 @@ import {
   germanUpcoming,
   oneOffSessions,
   request as sessionRequest,
+  yogaCancelled,
   schedulingHandlers,
   upcomingSessions,
 } from '@/mocks/scheduling'
@@ -19,6 +20,7 @@ import {
   cancelRuleText,
   cancelSessions,
   civilDay,
+  dayAndTime,
   deadlineText,
   formatClock,
   getBooking,
@@ -32,9 +34,11 @@ import {
   requestReschedule,
   ruleText,
   seriesIcsUrl,
+  ruleEvery,
   sessionAttention,
   sessionIcsUrl,
   slotsByDay,
+  splitUpcoming,
   uniqueStarts,
   weekRange,
   zoneName,
@@ -177,15 +181,48 @@ describe('session helpers', () => {
   })
 })
 
+const inZurich = (starts_at: string, ends_at: string) => ({
+  starts_at,
+  ends_at,
+  time_zone: 'Europe/Zurich',
+})
+
 describe('series', () => {
   it('collapses a series into one group where its first session is', () => {
-    const groups = groupSessions(upcomingSessions)
+    const groups = groupSessions(
+      [...oneOffSessions, ...germanUpcoming].toSorted((a, b) =>
+        a.starts_at.localeCompare(b.starts_at),
+      ),
+    )
     const series = groups.filter((g) => g.kind === 'series')
     expect(series).toHaveLength(1)
     expect(series[0]!.kind === 'series' && series[0]!.sessions).toHaveLength(53)
     expect(groups).toHaveLength(oneOffSessions.length + 1)
     expect(groups[0]).toEqual({ kind: 'one', session: oneOffSessions[0] })
     expect(groups[1]!.kind).toBe('series')
+  })
+
+  it('moves a series whose every upcoming date is cancelled to the past', () => {
+    const { upcoming, ended } = splitUpcoming(upcomingSessions)
+    expect(ended).toEqual(yogaCancelled)
+    expect(upcoming).toHaveLength(upcomingSessions.length - yogaCancelled.length)
+    // One open date keeps the series upcoming, cancelled ones and all.
+    const oneLeft = [
+      ...yogaCancelled.slice(0, 2),
+      { ...yogaCancelled[2]!, status: 'scheduled' as const },
+    ]
+    expect(splitUpcoming(oneLeft)).toEqual({ upcoming: oneLeft, ended: [] })
+  })
+
+  it('names the day in words and the rule without its times', () => {
+    const now = new Date('2026-11-23T12:00:00Z')
+    expect(dayAndTime(inZurich('2026-11-24T11:00:00Z', '2026-11-24T12:00:00Z'), now)).toBe(
+      'Tomorrow · 12:00–13:00',
+    )
+    expect(dayAndTime(inZurich('2026-11-27T11:00:00Z', '2026-11-27T12:00:00Z'), now)).toBe(
+      'Friday · 12:00–13:00',
+    )
+    expect(ruleEvery(germanSeries, germanUpcoming[0]!)).toMatch(/^Every \p{L}+$/u)
   })
 
   it('says the rule, the cancellation and the day in words', () => {

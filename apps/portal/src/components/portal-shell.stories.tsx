@@ -199,6 +199,84 @@ export const ThemeSwitch: Story = {
 
 export const DesktopDark: Story = { ...Desktop, parameters: { ...Desktop.parameters, dark: true } }
 
+/**
+ * A synthetic hover event does not match CSS `:hover`, so every `:hover` selector also matches `[data-hover]` while the
+ * callback runs, in place, keeping the cascade order.
+ */
+async function whileHovered(element: HTMLElement, read: () => Promise<void>) {
+  const changed: [CSSStyleRule, string][] = []
+  const visit = (rules: CSSRuleList) => {
+    for (const rule of Array.from(rules)) {
+      if (rule instanceof CSSStyleRule && rule.selectorText.includes(':hover')) {
+        changed.push([rule, rule.selectorText])
+        rule.selectorText = rule.selectorText.replaceAll(':hover', ':is(:hover, [data-hover])')
+      }
+      if ('cssRules' in rule && rule.cssRules instanceof CSSRuleList) visit(rule.cssRules)
+    }
+  }
+  for (const sheet of Array.from(document.styleSheets)) visit(sheet.cssRules)
+  // Without the colour transition the styles read are the hovered ones, not the first frame of the fade.
+  element.style.transition = 'none'
+  element.setAttribute('data-hover', '')
+  try {
+    await read()
+  } finally {
+    element.removeAttribute('data-hover')
+    element.style.transition = ''
+    for (const [rule, selector] of changed) rule.selectorText = selector
+  }
+}
+
+/** A computed CSS colour (any syntax the browser returns) as sRGB through a canvas pixel. */
+function rgb(colour: string) {
+  const context = document.createElement('canvas').getContext('2d', { willReadFrequently: true })!
+  context.fillStyle = colour
+  context.fillRect(0, 0, 1, 1)
+  const [r = 0, g = 0, b = 0] = context.getImageData(0, 0, 1, 1).data
+  return [r, g, b]
+}
+
+function luminance(colour: string) {
+  const [r = 0, g = 0, b = 0] = rgb(colour).map((v) => {
+    const c = v / 255
+    return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4
+  })
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b
+}
+
+/** The WCAG contrast ratio of two colours. */
+function contrast(a: string, b: string) {
+  const [x, y] = [luminance(a), luminance(b)]
+  return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05)
+}
+
+/** Hovering the active tab keeps its pill and its label's colour: the label never fades into the fill. */
+export const ActiveTabHover: Story = {
+  render: page(<PortalOverview />),
+  play: async ({ canvasElement }) => {
+    const active = await within(canvasElement).findByRole('link', { name: 'Overview' })
+    await expect(active).toHaveAttribute('aria-current', 'page')
+    const label = within(active).getByText('Overview')
+    const rest = {
+      text: getComputedStyle(label).color,
+      fill: getComputedStyle(active).backgroundColor,
+    }
+    await expect(contrast(rest.text, rest.fill)).toBeGreaterThanOrEqual(4.5)
+    await whileHovered(active, async () => {
+      const text = getComputedStyle(label).color
+      const fill = getComputedStyle(active).backgroundColor
+      await expect(rgb(text)).toEqual(rgb(rest.text))
+      await expect(rgb(fill)).toEqual(rgb(rest.fill))
+      await expect(contrast(text, fill)).toBeGreaterThanOrEqual(4.5)
+    })
+  },
+}
+
+export const ActiveTabHoverDark: Story = {
+  ...ActiveTabHover,
+  parameters: { ...meta.parameters, dark: true },
+}
+
 async function fitsThePhone(canvasElement: HTMLElement, text: string) {
   await within(canvasElement).findAllByText(text)
   await expect(window.innerWidth).toBe(390)
@@ -327,16 +405,17 @@ export const LongWorkspaceNameDark: Story = {
 }
 
 /**
- * A wide screen: the header has the pages' width, centred: the supplier at its left, the pills in its middle and the
- * account menu at its right, lined up with the page below. A click on a tab leaves no focus box; the keyboard still
- * gets the ring.
+ * A 2000px screen: the header spans the whole width, the supplier at its left edge, the account menu at its right and
+ * the pills in the true centre of the viewport; the page below is one centred frame. A click on a tab leaves no focus
+ * box; the keyboard still gets the ring.
  */
 export const WideScreen: Story = {
   render: page(<PortalOverview />),
   globals: { viewport: { value: 'wide' } },
   parameters: {
     ...meta.parameters,
-    viewport: { options: { wide: { name: 'Wide', styles: { width: '1920px', height: '900px' } } } },
+    bare: true,
+    viewport: { options: { wide: { name: 'Wide', styles: { width: '2000px', height: '900px' } } } },
   },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement)
@@ -344,14 +423,22 @@ export const WideScreen: Story = {
     const row = canvasElement.querySelector('header > div')!.getBoundingClientRect()
     const main = canvasElement.querySelector('main')!.getBoundingClientRect()
     const nav = canvas.getByRole('navigation', { name: 'Portal' }).getBoundingClientRect()
-    // The header row and every page share one centred frame.
-    await expect(row.left).toBe(main.left)
-    await expect(row.width).toBe(main.width)
-    await expect(Math.abs(row.left - (window.innerWidth - row.right))).toBeLessThanOrEqual(1)
-    // The pills sit in the middle of it.
-    await expect(
-      Math.abs((nav.left + nav.right) / 2 - (row.left + row.right) / 2),
-    ).toBeLessThanOrEqual(1)
+    // The header row spans the viewport; the page is one centred frame below it.
+    await expect(row.left).toBe(0)
+    await expect(Math.round(row.width)).toBe(window.innerWidth)
+    await expect(main.width).toBeLessThan(window.innerWidth)
+    await expect(Math.abs(main.left - (window.innerWidth - main.right))).toBeLessThanOrEqual(1)
+    // The pills sit in the true centre of the viewport, not just between brand and account.
+    await expect(Math.abs((nav.left + nav.right) / 2 - window.innerWidth / 2)).toBeLessThanOrEqual(
+      2,
+    )
+    // The brand is pinned left and the account right, at the row's padding.
+    const brand = canvasElement
+      .querySelector('header > div > :first-child')!
+      .getBoundingClientRect()
+    const account = canvas.getByRole('button', { name: /^Account menu/ }).getBoundingClientRect()
+    await expect(brand.left).toBeLessThan(40)
+    await expect(window.innerWidth - account.right).toBeLessThan(40)
     // The active page is a filled pill with its label; the others are round icon buttons named by their label.
     await expect(overview).toHaveTextContent('Overview')
     await expect(getComputedStyle(overview).backgroundColor).not.toBe('rgba(0, 0, 0, 0)')
@@ -380,9 +467,9 @@ export const ScrolledHeader: Story = {
   parameters: Desktop.parameters,
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement)
-    await canvas.findByRole('region', { name: 'Amount due' })
+    await canvas.findByRole('region', { name: 'Important now' })
     // Every section loaded, so the page has its full height before it scrolls.
-    await canvas.findByText('Engagement usage')
+    await canvas.findByText('Website maintenance · 125% used')
     await within(await canvas.findByRole('region', { name: 'Recently shared' })).findAllByRole(
       'listitem',
     )
@@ -416,9 +503,7 @@ export const WithSessions: Story = {
     const tab = await within(nav).findByRole('link', { name: 'Sessions' })
     await expect(tab).toHaveAttribute('href', '/sessions/')
     await expect(within(nav).getAllByRole('link')).toHaveLength(5)
-    await expect(
-      await within(canvasElement).findByRole('region', { name: 'Next session' }),
-    ).toBeVisible()
+    await expect(await within(canvasElement).findByText(/^You have a session /)).toBeVisible()
     await waitFor(() =>
       expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(window.innerWidth),
     )

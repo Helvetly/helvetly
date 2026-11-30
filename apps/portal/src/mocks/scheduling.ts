@@ -134,7 +134,7 @@ export const germanPast: ClientSession[] = Array.from({ length: 5 }, (_, i) =>
   }),
 )
 
-/** An online session within 24 h (its link shows), a live one on time, and one whose cancellation is late. */
+/** An online session within 24 h with its link, a live one on time, and one moved. */
 export const oneOffSessions: ClientSession[] = [
   session({
     id: 'soc_soon',
@@ -159,9 +159,68 @@ export const oneOffSessions: ClientSession[] = [
   }),
 ]
 
-export const upcomingSessions: ClientSession[] = [...oneOffSessions, ...germanUpcoming].toSorted(
-  (a, b) => a.starts_at.localeCompare(b.starts_at),
+const dayCode = (ms: number) =>
+  new Intl.DateTimeFormat('en-US', { weekday: 'short', timeZone: 'Europe/Zurich' })
+    .format(new Date(ms))
+    .slice(0, 2)
+    .toUpperCase()
+
+const yogaStart = at(50)
+
+/** A weekly series whose three upcoming dates were all cancelled: over for the client, listed under Past. */
+export const yogaSeries: ClientSeries = {
+  id: 'sev_yoga',
+  recurrence: {
+    freq: 'weekly',
+    interval: 1,
+    by_day: [dayCode(yogaStart)],
+    rrule: 'FREQ=WEEKLY;COUNT=3',
+  },
+  starts_at: iso(yogaStart),
+  total: 0,
+  left: 0,
+}
+
+export const yogaCancelled: ClientSession[] = [0, 1, 2].map((i) =>
+  session({
+    id: `soc_yoga_${i}`,
+    title: 'Yoga',
+    starts_at: iso(yogaStart + i * WEEK),
+    ends_at: iso(yogaStart + i * WEEK + HOUR),
+    status: 'cancelled_on_time',
+    client_note: null,
+    deadline: null,
+    can_cancel: false,
+    can_reschedule: false,
+    series: yogaSeries,
+  }),
 )
+
+/** Tomorrow at 12:00 (the browser's day), online, its Zoom meeting already made: the link shows at once. */
+const noon = (() => {
+  const d = new Date()
+  d.setDate(d.getDate() + 1)
+  d.setHours(12, 0, 0, 0)
+  return d.getTime()
+})()
+export const tomorrowSession: ClientSession = session({
+  id: 'soc_tomorrow',
+  title: 'Coaching session',
+  starts_at: iso(noon),
+  ends_at: iso(noon + HOUR),
+  mode: 'online',
+  meeting_url: 'https://zoom.us/j/81234567890',
+  location: null,
+  host_name: 'Renata Giannini',
+  client_note: null,
+  deadline: iso(noon - 24 * HOUR),
+})
+
+export const upcomingSessions: ClientSession[] = [
+  ...oneOffSessions,
+  ...germanUpcoming,
+  ...yogaCancelled,
+].toSorted((a, b) => a.starts_at.localeCompare(b.starts_at))
 
 const pastOneOffs: ClientSession[] = [
   session({
