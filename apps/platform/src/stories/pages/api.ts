@@ -20,6 +20,7 @@ import { heidiHandlers } from '@/mocks/heidi'
 import { notificationHandlers } from '@/mocks/notifications'
 import {
   legalFormsHandler,
+  nextNumberHandler,
   nextNumbersHandler,
   listItem,
   sampleInvoice,
@@ -673,6 +674,7 @@ export const shellHandlers = [
   http.get('/api/v1/invoice-settings', () => HttpResponse.json({ data: sampleSettings() })),
   legalFormsHandler,
   nextNumbersHandler,
+  nextNumberHandler,
   http.get('/api/v1/invoices/summary', ({ request }) => {
     const { currency, outstanding, overdue } = sampleSummary
     const open_balances = new URL(request.url).searchParams.has('client_id')

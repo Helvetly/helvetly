@@ -397,6 +397,38 @@ export const DraftRowMenu: Story = {
   },
 }
 
+/** Issue from a draft's menu: the confirmation names the number the draft will get. */
+async function confirmIssue(canvasElement: HTMLElement) {
+  const body = within(canvasElement.ownerDocument.body)
+  const [button] = await body.findAllByRole('button', { name: /^Actions for draft · / })
+  if (!button) throw new Error('no draft row')
+  await userEvent.click(button)
+  await userEvent.click(
+    within(await body.findByRole('menu')).getByRole('menuitem', { name: 'Issue' }),
+  )
+  return within(await body.findByRole('dialog', { name: /^Issue this/ }))
+}
+
+export const IssueConfirmNumber: Story = {
+  play: async ({ canvasElement }) => {
+    const dialog = await confirmIssue(canvasElement)
+    await expect(await dialog.findByText(/It will get the number 2026-044,/)).toBeVisible()
+    await userEvent.click(dialog.getByRole('button', { name: 'Not now' }))
+  },
+}
+
+/** Without the preview (an error), the confirmation keeps its general wording. */
+export const IssueConfirmNumberUnavailable: Story = {
+  parameters: pageParameters('/invoices', {}, [
+    http.get('/api/v1/invoices/:id/next-number', () => new HttpResponse(null, { status: 500 })),
+  ]),
+  play: async ({ canvasElement }) => {
+    const dialog = await confirmIssue(canvasElement)
+    await expect(dialog.getByText(/It gets the next number,/)).toBeVisible()
+    await expect(dialog.queryByText(/2026-044/)).toBeNull()
+  },
+}
+
 const statement = {
   id: 'doc_statement',
   name: 'Gutschrift 1. Rate.pdf',

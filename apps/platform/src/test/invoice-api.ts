@@ -136,6 +136,11 @@ export const nextNumbersHandler = http.get('/api/v1/invoice-settings/next-number
   }),
 )
 
+/** The number any draft would get if issued now. */
+export const nextNumberHandler = http.get('/api/v1/invoices/:id/next-number', () =>
+  HttpResponse.json({ data: { number: '2026-044' } }),
+)
+
 export const sampleInvoice = (change: Partial<Invoice> = {}): Invoice => ({
   id: 'inv_1',
   kind: 'invoice',
@@ -310,6 +315,7 @@ export function editorApi(clients: Client[]) {
         return HttpResponse.json({ data: next })
       },
     ),
+    nextNumberHandler,
     http.post<{ id: string }>('/api/v1/invoices/:id/issue', ({ params }) => {
       const invoice = drafts.get(params.id)
       const client = clients.find((entry) => entry.id === invoice?.client_id)

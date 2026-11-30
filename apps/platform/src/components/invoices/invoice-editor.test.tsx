@@ -355,11 +355,10 @@ test('a client from the URL is preset, and issuing goes to the issued invoice', 
   await userEvent.type(screen.getByLabelText('Line 1 description'), 'Annual accounts')
   await userEvent.type(screen.getByLabelText('Line 1 price'), '2850')
   await userEvent.click(screen.getByRole('button', { name: 'Issue invoice' }))
-  await userEvent.click(
-    within(await screen.findByRole('dialog', {}, { timeout: 3000 })).getByRole('button', {
-      name: 'Issue invoice',
-    }),
-  )
+  const confirm = within(await screen.findByRole('dialog', {}, { timeout: 3000 }))
+  // The confirmation names the number the draft will get.
+  expect(await confirm.findByText(/It will get the number 2026-044,/)).toBeInTheDocument()
+  await userEvent.click(confirm.getByRole('button', { name: 'Issue invoice' }))
   await waitFor(
     () => expect(push).toHaveBeenCalledWith(expect.stringMatching(/^\/invoices\?id=inv_/)),
     { timeout: 3000 },
