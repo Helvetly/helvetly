@@ -66,6 +66,7 @@ var (
 	errPeriodInvoiced = auth.Error(http.StatusConflict, "period_invoiced", "This period has an advance invoice.", nil)
 	errNotResumable   = auth.Error(http.StatusConflict, "not_resumable", "Only an engagement cancelled for a later day can be resumed.", nil)
 	errNotRenewable   = auth.Error(http.StatusConflict, "not_renewable", "Only one-off engagements can be renewed.", nil)
+	errNotCompletable = auth.Error(http.StatusConflict, "not_completable", "Only an active or ended engagement can be marked done.", nil)
 )
 
 type handler func(http.ResponseWriter, *http.Request, store.Session) error
@@ -89,6 +90,8 @@ func (s *Service) Register(mux *http.ServeMux) {
 	handle("DELETE /api/v1/engagements/{id}", s.delete)
 	handle("POST /api/v1/engagements/{id}/cancel", s.cancel)
 	handle("POST /api/v1/engagements/{id}/resume", s.resume)
+	handle("POST /api/v1/engagements/{id}/complete", s.complete)
+	handle("POST /api/v1/engagements/{id}/reopen", s.reopen)
 	handle("POST /api/v1/engagements/{id}/renew", s.renew)
 	handle("GET /api/v1/engagements/{id}/periods", s.periods)
 	handle("PATCH /api/v1/engagements/{id}/periods/{period_id}", s.patchPeriod)
@@ -144,8 +147,12 @@ func lastDay(e store.Engagement) string {
 	return last
 }
 
-// Status is the engagement's lifecycle state on today: scheduled, active, ended or cancelled.
+// Status is the engagement's lifecycle state on today: scheduled, active, ended or cancelled, or done once a person
+// marked it so, whatever its dates say.
 func Status(e store.Engagement, today string) string {
+	if e.DoneOn != nil {
+		return "done"
+	}
 	cancelled, ended := e.CancelledOn != nil && *e.CancelledOn < today, e.EndDate != nil && *e.EndDate < today
 	switch {
 	case cancelled && (!ended || *e.CancelledOn <= *e.EndDate): // both past: whichever came first
@@ -242,7 +249,7 @@ func openPeriods(ctx context.Context, q store.Q, e store.Engagement, today strin
 	overage := overagePrice(e)
 	for n := 1; n <= 5000; n++ {
 		from, to, ok := PeriodBounds(e.StartDate, e.Recurrence, e.Interval, last, n)
-		if !ok || (n > 1 && from > today) {
+		if !ok || (n > 1 && (from > today || e.DoneOn != nil && from > *e.DoneOn)) {
 			break
 		}
 		if p, ok := have[n]; ok {
@@ -314,7 +321,7 @@ func derive(e store.Engagement, periods []store.EngagementPeriod, today string) 
 
 func attention(e store.Engagement, v EngagementView) []string {
 	out := []string{}
-	if c := v.CurrentPeriod; c != nil {
+	if c := v.CurrentPeriod; c != nil && v.Status != "done" {
 		if c.stats.UnderPace {
 			out = append(out, "under_pace")
 		}
@@ -382,7 +389,7 @@ func intParam(q url.Values, key string, fallback, lo, hi int) (int, error) {
 	return n, nil
 }
 
-var allStatuses = []string{"scheduled", "active", "ended", "cancelled"}
+var allStatuses = []string{"scheduled", "active", "ended", "cancelled", "done"}
 
 // views reads the engagements matching f and all their periods in two queries.
 func (s *Service) views(ctx context.Context, ws string, f store.EngagementFilter) ([]EngagementView, error) {
@@ -421,7 +428,7 @@ func (s *Service) list(w http.ResponseWriter, r *http.Request, sess store.Sessio
 		f.Statuses = nil
 		for part := range strings.SplitSeq(v, ",") {
 			if !slices.Contains(allStatuses, part) {
-				return badRequest("status must be a comma list of scheduled, active, ended, cancelled.")
+				return badRequest("status must be a comma list of scheduled, active, ended, cancelled, done.")
 			}
 			f.Statuses = append(f.Statuses, part)
 		}
@@ -500,7 +507,9 @@ func compare(sort string, a, b EngagementView) int {
 		return v.CurrentPeriod.EndsOn
 	}
 	// Running ones first, soonest end on top; finished ones after them, most recently ended first.
-	finished := func(v EngagementView) bool { return v.Status == "ended" || v.Status == "cancelled" }
+	finished := func(v EngagementView) bool {
+		return v.Status == "ended" || v.Status == "cancelled" || v.Status == "done"
+	}
 	if fa, fb := finished(a), finished(b); fa != fb {
 		if fa {
 			return 1
@@ -888,6 +897,44 @@ func (s *Service) resume(w http.ResponseWriter, r *http.Request, sess store.Sess
 			return errNotResumable
 		}
 		e.CancelledOn = nil
+		return q.SaveEngagement(ctx, ws, e, s.now())
+	})
+	if err != nil {
+		return err
+	}
+	return s.respond(w, r, sess, http.StatusOK, id)
+}
+
+// complete marks the engagement done today: a person's word that the work is finished. Its periods and entries stay;
+// logging more asks first (409 beyond_engagement without allow_overage) until it is reopened. Safe to retry.
+func (s *Service) complete(w http.ResponseWriter, r *http.Request, sess store.Session) error {
+	ctx, ws, id, today := r.Context(), sess.Workspace.ID, r.PathValue("id"), s.today(sess.Workspace)
+	err := s.db.Tx(ctx, func(q store.Q) error {
+		e, err := q.Engagement(ctx, ws, id, true)
+		if err != nil || e.DoneOn != nil {
+			return err
+		}
+		if st := Status(e, today); st != "active" && st != "ended" {
+			return errNotCompletable
+		}
+		e.DoneOn = &today
+		return q.SaveEngagement(ctx, ws, e, s.now())
+	})
+	if err != nil {
+		return err
+	}
+	return s.respond(w, r, sess, http.StatusOK, id)
+}
+
+// reopen takes back "done": the engagement's dates decide its status again. Safe to retry.
+func (s *Service) reopen(w http.ResponseWriter, r *http.Request, sess store.Session) error {
+	ctx, ws, id := r.Context(), sess.Workspace.ID, r.PathValue("id")
+	err := s.db.Tx(ctx, func(q store.Q) error {
+		e, err := q.Engagement(ctx, ws, id, true)
+		if err != nil || e.DoneOn == nil {
+			return err
+		}
+		e.DoneOn = nil
 		return q.SaveEngagement(ctx, ws, e, s.now())
 	})
 	if err != nil {

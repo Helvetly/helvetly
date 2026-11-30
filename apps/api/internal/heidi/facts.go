@@ -16,7 +16,7 @@ var factFields = strings.Fields(`sales_tax jurisdictions taxable reverses gross 
 amount_credited amount_due amount_mode amount_paid amount_refunded applies approval_state approvals apt
 archived_at at attention auto_invoice auto_send auto_tags available avg_days_to_pay balance balance_due
 balances base basis billing billing_email bookable booked booked_at booked_by booking_date booking_mode
-buffer_after buffer_before buyer by by_category cancel_at_period_end cancelled_on carried_in cash_flow
+buffer_after buffer_before buyer by by_category cancel_at_period_end cancelled_on done_on carried_in cash_flow
 catalogue_currency catalogue_price_basis catalogue_unit_price category category_id category_name city client
 client_enabled client_id client_ids client_name client_number_display client_performance
 client_performance_on_invoice client_reminders closed_at closed_by closed_months closing closing_balance code

@@ -3,6 +3,7 @@ package store
 import (
 	"context"
 	"fmt"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -43,6 +44,7 @@ type Engagement struct {
 	Reference        *string              `json:"reference"`
 	DocumentID       *string              `json:"document_id"`
 	CancelledOn      *string              `json:"cancelled_on"`
+	DoneOn           *string              `json:"done_on"`
 	Rollover         bool                 `json:"rollover"`
 	AutoInvoice      bool                 `json:"auto_invoice"`
 	InvoiceDetail    string               `json:"invoice_detail"`
@@ -78,7 +80,7 @@ type EngagementPeriod struct {
 	AdvanceInvoice   *EngagementInvoice   `json:"advance_invoice"`
 }
 
-// EngagementFilter: Statuses are scheduled/active/ended/cancelled, judged on the stored dates against Today.
+// EngagementFilter: Statuses are scheduled/active/ended/cancelled/done, judged on the stored dates against Today.
 type EngagementFilter struct {
 	Q, ClientID string
 	Statuses    []string
@@ -103,7 +105,8 @@ const engagementColumns = `e.id, e.number, e.client_id, c.number, c.name, e.titl
 	e.quantity, e.billing, e.price_basis, e.unit_price, e.overage_unit_price, e.currency, e.vat_category, e.vat_rate,
 	to_char(e.start_date, ` + dateFmt + `), e.recurrence, e.interval, to_char(e.end_date, ` + dateFmt + `), e.reference,
 	e.document_id, to_char(e.cancelled_on, ` + dateFmt + `), e.created_at, e.updated_at, e.rollover, e.auto_invoice, e.invoice_detail,
-	e.participant_contact_id, (SELECT k.name FROM client_contacts k WHERE k.id = e.participant_contact_id)`
+	e.participant_contact_id, (SELECT k.name FROM client_contacts k WHERE k.id = e.participant_contact_id),
+	to_char(e.done_on, ` + dateFmt + `)`
 
 const engagementFrom = ` FROM engagements e JOIN clients c ON c.id = e.client_id`
 
@@ -113,7 +116,7 @@ func scanEngagement(row interface{ Scan(...any) error }) (Engagement, error) {
 	err := row.Scan(&e.ID, &e.Number, &e.ClientID, &e.Client.Number, &e.Client.Name, &e.Title, &e.Description, &e.ProductID,
 		&e.Unit, &e.Quantity, &e.Billing, &e.PriceBasis, &e.UnitPrice, &e.OverageUnitPrice, &e.Currency, &e.VATCategory,
 		&e.VATRate, &e.StartDate, &e.Recurrence, &e.Interval, &e.EndDate, &e.Reference, &e.DocumentID, &e.CancelledOn,
-		&e.CreatedAt, &e.UpdatedAt, &e.Rollover, &e.AutoInvoice, &e.InvoiceDetail, &e.ParticipantContactID, &participantName)
+		&e.CreatedAt, &e.UpdatedAt, &e.Rollover, &e.AutoInvoice, &e.InvoiceDetail, &e.ParticipantContactID, &participantName, &e.DoneOn)
 	e.Client.ID = e.ClientID
 	e.Participant = personRef(e.ParticipantContactID, participantName)
 	return e, err
@@ -160,10 +163,10 @@ func (q Q) saveEngagement(ctx context.Context, workspaceID string, e Engagement,
 		billing = $8, price_basis = $9, unit_price = $10, overage_unit_price = $11, currency = $12, vat_category = $13,
 		vat_rate = $14, start_date = $15, recurrence = $16, interval = $17, end_date = $18, reference = $19, document_id = $20,
 		cancelled_on = $21, rollover = $23, auto_invoice = $24, invoice_detail = $25, updated_at = $22,
-		participant_contact_id = $26 FROM previous WHERE e.id = previous.id RETURNING previous.document_id`,
+		participant_contact_id = $26, done_on = $27 FROM previous WHERE e.id = previous.id RETURNING previous.document_id`,
 		workspaceID, e.ID, e.Title, e.Description, e.ProductID, e.Unit, e.Quantity, e.Billing, e.PriceBasis, e.UnitPrice,
 		e.OverageUnitPrice, e.Currency, e.VATCategory, e.VATRate, e.StartDate, e.Recurrence, e.Interval, e.EndDate, e.Reference,
-		e.DocumentID, e.CancelledOn, now, e.Rollover, e.AutoInvoice, e.InvoiceDetail, e.ParticipantContactID).Scan(&oldDoc)
+		e.DocumentID, e.CancelledOn, now, e.Rollover, e.AutoInvoice, e.InvoiceDetail, e.ParticipantContactID, e.DoneOn).Scan(&oldDoc)
 	if err != nil {
 		return err
 	}
@@ -243,16 +246,21 @@ func engagementWhere(workspaceID string, f EngagementFilter) (string, []any) {
 		conds = append(conds, "e.client_id = "+arg(f.ClientID))
 	}
 	if len(f.Statuses) > 0 {
-		today := arg(f.Today)
+		today := "NULL" // bound only when a status uses it: an unused argument is refused
+		if slices.ContainsFunc(f.Statuses, func(s string) bool { return s != "done" }) {
+			today = arg(f.Today)
+		}
 		// both dates past: whichever came first
 		cancelled := "(e.cancelled_on IS NOT NULL AND e.cancelled_on < " + today + "::date AND (e.end_date IS NULL OR e.end_date >= " + today +
 			"::date OR e.cancelled_on <= e.end_date))"
+		// done wins over the dates, as in engagements.Status
 		states := map[string]string{
-			"cancelled": cancelled,
-			"ended":     "(NOT " + cancelled + " AND e.end_date IS NOT NULL AND e.end_date < " + today + "::date)",
-			"scheduled": "(e.start_date > " + today + "::date)",
-			"active": "(e.start_date <= " + today + "::date AND NOT " + cancelled + " AND (e.end_date IS NULL OR e.end_date >= " +
-				today + "::date))",
+			"done":      "(e.done_on IS NOT NULL)",
+			"cancelled": "(e.done_on IS NULL AND " + cancelled + ")",
+			"ended":     "(e.done_on IS NULL AND NOT " + cancelled + " AND e.end_date IS NOT NULL AND e.end_date < " + today + "::date)",
+			"scheduled": "(e.done_on IS NULL AND e.start_date > " + today + "::date)",
+			"active": "(e.done_on IS NULL AND e.start_date <= " + today + "::date AND NOT " + cancelled +
+				" AND (e.end_date IS NULL OR e.end_date >= " + today + "::date))",
 		}
 		var parts []string
 		for _, s := range f.Statuses {
