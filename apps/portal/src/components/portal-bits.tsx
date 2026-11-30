@@ -1,10 +1,11 @@
 'use client'
-import { dateLocale, localizedHref } from '@helvetly/i18n'
+import { localizedHref } from '@helvetly/i18n'
 // Small pieces every portal screen shares: page header, card, section states, file and invoice bits.
 import { Avatar, AvatarFallback, AvatarImage } from '@helvetly/ui/components/avatar'
 import { Badge, TONES, type Tone } from '@helvetly/ui/components/badge'
 import { Button } from '@helvetly/ui/components/button'
 import { EmptyState as SharedEmptyState } from '@helvetly/ui/components/empty-state'
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@helvetly/ui/components/tabs'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@helvetly/ui/components/tooltip'
 import { STATUS_TONES } from '@helvetly/ui/lib/status-tones'
 import { cn } from '@helvetly/ui/lib/utils'
@@ -19,7 +20,7 @@ import {
   type LucideIcon,
 } from 'lucide-react'
 import Link from 'next/link'
-import { useState, type ReactNode } from 'react'
+import type { ReactNode } from 'react'
 
 import { translate } from '@/lib/i18n'
 import { portalInvoicePdfUrl, type PortalInvoice } from '@/lib/portal'
@@ -28,8 +29,9 @@ import { initialsOf } from '@/lib/text'
 
 /** The one page frame: the header, every signed-in page and the booking page share its width, centred. */
 export const containerClass = 'mx-auto w-full max-w-6xl px-4 sm:px-6 lg:px-8'
-/** Every portal card: a hairline border on the card surface and large calm corners, no shadow. */
-export const cardClass = 'rounded-3xl border bg-card'
+/** Every portal card: the card surface with a hairline border tinted by the accent, large calm corners, no shadow. */
+export const cardClass =
+  'rounded-3xl border border-[color-mix(in_oklch,var(--brand-solid)_16%,var(--border))] bg-card'
 /** A list row inside a card: the same side padding as a card's `p-5 sm:p-6`, a quiet hover tint. */
 export const rowClass =
   'flex items-center gap-3 px-5 py-4 transition-colors hover:bg-muted/50 sm:gap-4 sm:px-6'
@@ -39,31 +41,26 @@ export const metaClass = 'text-body text-muted-foreground'
 export const labelClass = 'text-caption font-medium tracking-wider text-muted-foreground uppercase'
 
 /**
- * The page behind every portal screen: off-white in light, near-black in dark, with a soft violet glow in the top
- * corner. The glow is decorative and stays behind the content.
+ * The page behind every portal screen: a soft lavender wash in light, near-black in dark, both with violet and blue
+ * glows at the top. The portal's accent is violet: the brand tokens (links, date tiles, the active tab, focus rings)
+ * take the violet ones here, so both themes come from the same semantic tokens. The glow is decorative.
  */
 export function PortalCanvas({ children, className }: { children: ReactNode; className?: string }) {
   return (
     <div
       className={cn(
-        'relative isolate min-h-svh bg-[color-mix(in_oklch,var(--card)_55%,var(--background))] text-foreground dark:bg-background',
+        '[--brand-solid:var(--violet-solid)] [--brand-surface:var(--violet-surface)] [--brand:var(--violet)] [--link:var(--violet)] [--ring:var(--violet-solid)]',
+        'relative isolate min-h-svh bg-[color-mix(in_oklch,var(--violet-surface)_45%,var(--card))] text-foreground dark:bg-background',
         className,
       )}
     >
       <div
         aria-hidden
-        className="pointer-events-none absolute inset-x-0 top-0 -z-10 h-[36rem] bg-[radial-gradient(60rem_28rem_at_88%_-8%,color-mix(in_oklch,var(--violet-solid)_14%,transparent),transparent)] dark:bg-[radial-gradient(60rem_28rem_at_88%_-8%,color-mix(in_oklch,var(--violet-solid)_22%,transparent),transparent)]"
+        className="pointer-events-none absolute inset-x-0 top-0 -z-10 h-[40rem] bg-[radial-gradient(60rem_30rem_at_85%_-10%,color-mix(in_oklch,var(--violet-solid)_24%,transparent),transparent),radial-gradient(50rem_26rem_at_10%_-12%,color-mix(in_oklch,var(--brand-solid)_10%,transparent),transparent)] dark:bg-[radial-gradient(60rem_30rem_at_85%_-10%,color-mix(in_oklch,var(--violet-solid)_22%,transparent),transparent),radial-gradient(50rem_26rem_at_10%_-12%,color-mix(in_oklch,var(--violet-solid)_8%,transparent),transparent)]"
       />
       {children}
     </div>
   )
-}
-
-/** "Tuesday · December 1, 2026" in the interface language, for the page header's date line. */
-export function todayLine(now = new Date()) {
-  const weekday = new Intl.DateTimeFormat(dateLocale, { weekday: 'long' }).format(now)
-  const day = new Intl.DateTimeFormat(dateLocale, { dateStyle: 'long' }).format(now)
-  return `${weekday} · ${day}`
 }
 
 /** The supplier's mark: its logo when it has one (and it loads), else its initials on the brand tile. */
@@ -131,8 +128,9 @@ export function LoginAvatar({
 export type KeyFigure = { key: string; label: string; value: ReactNode; caption?: ReactNode }
 
 /**
- * Every page's header: the date line, a large light title, one sentence on what the page holds, and on the right
- * a few key figures between thin rules (only those that mean something) or the page's main action.
+ * Every page's header: a large light title, one line on what the page holds (cut with an ellipsis on wide screens,
+ * wrapping on phones), and on the right a few key figures between thin rules (only those that mean something) or the
+ * page's main action.
  */
 export function PageHeader({
   title,
@@ -145,16 +143,17 @@ export function PageHeader({
   action?: ReactNode
   figures?: KeyFigure[]
 }) {
-  const [date] = useState(() => todayLine())
   return (
     <header className="flex flex-wrap items-end justify-between gap-x-10 gap-y-5">
       <div className="grid min-w-0 flex-1 basis-80 gap-2">
-        <p className={labelClass}>{date}</p>
         <h1 className="text-page font-light tracking-tight text-balance sm:text-display">
           {title}
         </h1>
         {children && (
-          <p className="max-w-2xl text-body text-pretty text-muted-foreground sm:text-title-sm">
+          <p
+            data-page-subtitle
+            className="text-body text-pretty text-muted-foreground sm:truncate sm:text-title-sm"
+          >
             {children}
           </p>
         )}
@@ -171,7 +170,7 @@ export function PageHeader({
               className="grid min-w-0 content-start gap-1 px-5 first:pl-0 last:pr-0 sm:px-6"
             >
               <dt className={labelClass}>{figure.label}</dt>
-              <dd className="text-title font-light tracking-tight whitespace-nowrap tabular-nums sm:text-page">
+              <dd className="text-title font-light tracking-tight whitespace-nowrap text-brand tabular-nums sm:text-page">
                 {figure.value}
               </dd>
               {figure.caption && (
@@ -183,6 +182,50 @@ export function PageHeader({
       )}
       {action}
     </header>
+  )
+}
+
+/** One tab of `ListTabs`: its key, label and how many records it holds. */
+export type ListTab<K extends string> = { key: K; label: string; count: number }
+
+/** A page's segmented tabs over one list (Active/Past, Upcoming/Past), each with its count; `action` on the right. */
+export function ListTabs<K extends string>({
+  tabs,
+  value,
+  onChange,
+  action,
+  children,
+}: {
+  tabs: ListTab<K>[]
+  value: K
+  onChange: (value: K) => void
+  action?: ReactNode
+  children: ReactNode
+}) {
+  return (
+    <Tabs
+      value={value}
+      onValueChange={(next) => {
+        const tab = tabs.find((t) => t.key === next)
+        if (tab) onChange(tab.key)
+      }}
+      className="gap-4"
+    >
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <TabsList aria-label={translate('show')} className="max-w-full overflow-x-auto">
+          {tabs.map(({ key, label, count }) => (
+            <TabsTrigger key={key} value={key}>
+              {label}
+              <span className="text-xs font-normal text-muted-foreground tabular-nums">
+                {count}
+              </span>
+            </TabsTrigger>
+          ))}
+        </TabsList>
+        {action}
+      </div>
+      <TabsContent value={value}>{children}</TabsContent>
+    </Tabs>
   )
 }
 

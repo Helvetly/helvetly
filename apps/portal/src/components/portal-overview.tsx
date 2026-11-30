@@ -16,19 +16,18 @@ import { useQuery } from '@tanstack/react-query'
 import {
   CalendarClock,
   CalendarDays,
-  ChevronRight,
   CircleCheck,
   Download,
-  FileText,
   FolderOpen,
   Gauge,
+  PenLine,
   Wallet,
   type LucideIcon,
 } from 'lucide-react'
 import Link from 'next/link'
 import { useState, type ReactNode } from 'react'
 
-import { civilToday, daysLeftText, dueText, greeting, sharedText } from '@/lib/dates'
+import { civilToday, daysBetween, dueText, greeting, sharedText } from '@/lib/dates'
 import { isActive, mostRelevant, usedShare } from '@/lib/engagements'
 import { translate } from '@/lib/i18n'
 import { byUrgency, isOpen, sumByCurrency } from '@/lib/invoices'
@@ -38,27 +37,26 @@ import {
   listPortalDocuments,
   listPortalEngagements,
   listPortalInvoices,
+  listPortalSignatures,
   portalDocumentUrl,
   portalInvoicePdfUrl,
   portalKeys,
-  type PortalEngagement,
   type PortalInvoice,
 } from '@/lib/portal'
 import { documentTitle } from '@/lib/quotes'
 import {
   formatClock,
+  formatDay,
   isOpen as isOpenSession,
   relativeDay,
   sessionAttention,
   sessionIcsUrl,
   useSessionsVisible,
-  zoneName,
   type ClientSession,
   type SessionAttention,
 } from '@/lib/scheduling'
 import { scoped } from '@/lib/scope'
 import { shorten } from '@/lib/text'
-import { amountOf } from '@/lib/units'
 
 import {
   cardClass,
@@ -67,327 +65,295 @@ import {
   PageHeader,
   RetryAlert,
   SectionTitle,
-  StatusDot,
   ViewAll,
-  type KeyFigure,
 } from './portal-bits'
-import { UsageBar } from './portal-engagements'
-import { DateTile, JoinButton, Place, useUpcomingSessions, when } from './portal-sessions'
+import { JoinButton, Place, useUpcomingSessions, when } from './portal-sessions'
 
-const moneyLines = (sums: [string, string][]) =>
-  sums.map(([currency, total]) => (
-    <span key={currency} className="block whitespace-nowrap">
-      {formatMoney(total, currency)}
-    </span>
-  ))
+const moneyText = (sums: [string, string][]) =>
+  sums.map(([currency, total]) => formatMoney(total, currency)).join(' + ')
 
-const viewAll = (href: string, label: string) => <ViewAll href={href} label={label} />
-
-/** A titled card of the overview; `className` sets its place in the grid. */
-function Card({
+/** One figure of the overview's row: a label, a large value in the accent (or a state's colour), one line under it. */
+function Stat({
   id,
-  title,
-  action,
-  className,
-  children,
+  href,
+  icon: Icon,
+  label,
+  value,
+  caption,
+  tone,
 }: {
   id: string
-  title: string
-  action?: ReactNode
-  className?: string
-  children: ReactNode
+  href: string
+  icon: LucideIcon
+  label: string
+  value: ReactNode
+  caption?: ReactNode
+  tone?: 'success' | 'danger'
 }) {
   return (
-    <section
-      aria-labelledby={id}
-      className={cn(cardClass, 'grid min-w-0 content-start gap-5 p-5 sm:p-6', className)}
+    <Link
+      href={scoped(href)}
+      data-stat={id}
+      className={cn(
+        cardClass,
+        'group/stat grid min-w-0 content-start gap-2 p-4 transition-colors outline-none hover:border-brand-solid/40 focus-visible:ring-3 focus-visible:ring-ring/50 sm:p-5',
+      )}
     >
-      <SectionTitle id={id} action={action}>
-        {title}
-      </SectionTitle>
-      {children}
-    </section>
+      <span className="flex items-center gap-2 text-body-sm text-muted-foreground">
+        <span className="flex size-7 shrink-0 items-center justify-center rounded-full bg-brand-surface text-brand">
+          <Icon aria-hidden className="size-4 stroke-[1.75]" />
+        </span>
+        <span className="truncate">{label}</span>
+      </span>
+      <span
+        // Not cn(): tailwind-merge would drop the type-scale size for the colour.
+        className={`truncate text-title font-medium tracking-tight tabular-nums sm:text-page ${
+          tone === 'success'
+            ? 'text-success'
+            : tone === 'danger'
+              ? 'text-destructive'
+              : 'text-brand'
+        }`}
+      >
+        {value}
+      </span>
+      {caption && <span className="truncate text-body-sm text-muted-foreground">{caption}</span>}
+    </Link>
   )
 }
 
-const sessionWhen = (iso: string, zone: string) =>
-  `${relativeDay(iso, zone)}, ${formatClock(iso, zone)}`
+/** "Today", "Tomorrow" or "on Tue, 1 Dec 2026" as the word the sentences below select on. */
+function dayWord(iso: string, zone: string) {
+  const relative = relativeDay(iso, zone)
+  if (relative === translate('today')) return 'today'
+  if (relative === translate('tomorrow')) return 'tomorrow'
+  return 'other'
+}
 
-/** The hero: the first session still to come, with its date, time, host, place, Join and Add to calendar. */
-function NextSession({ next, className }: { next: ClientSession; className?: string }) {
-  const zone = next.time_zone
+/** One line of "Important now": what it is in plain words, a quieter second line, and what the client can do. */
+function Item({
+  id,
+  icon: Icon,
+  tone,
+  text,
+  detail,
+  children,
+}: {
+  id: string
+  icon: LucideIcon
+  tone: 'brand' | 'warning' | 'danger'
+  text: string
+  detail?: ReactNode
+  children?: ReactNode
+}) {
   return (
-    <Card
-      id="next-session"
-      title={translate('sessionsNext')}
-      action={viewAll('/sessions', translate('sessionsSeeAll'))}
-      className={className}
+    <li data-item={id} className="flex flex-wrap items-center gap-x-4 gap-y-3 px-5 py-4 sm:px-6">
+      <span
+        className={cn(
+          'flex size-9 shrink-0 items-center justify-center rounded-full',
+          tone === 'brand' && 'bg-brand-surface text-brand',
+          tone === 'warning' && 'bg-warning-surface text-warning',
+          tone === 'danger' && 'bg-destructive/10 text-destructive',
+        )}
+      >
+        <Icon aria-hidden className="size-4 stroke-[1.75]" />
+      </span>
+      <span className="grid min-w-0 flex-1 basis-56 gap-0.5">
+        <span className="text-body font-medium text-pretty">{text}</span>
+        {detail && <span className="min-w-0 text-body-sm text-muted-foreground">{detail}</span>}
+      </span>
+      {children && <span className="flex shrink-0 flex-wrap gap-2 max-sm:ml-13">{children}</span>}
+    </li>
+  )
+}
+
+/** The next session in a sentence, with its meeting link when it has one, Join and Add to calendar. */
+function SessionItem({ session }: { session: ClientSession }) {
+  const zone = session.time_zone
+  const values = {
+    day: dayWord(session.starts_at, zone),
+    date: formatDay(session.starts_at, zone),
+    time: formatClock(session.starts_at, zone),
+  }
+  return (
+    <Item
+      id="session"
+      icon={CalendarDays}
+      tone="brand"
+      text={
+        session.host_name
+          ? translate('overviewSessionWith', { ...values, host: session.host_name })
+          : translate('overviewSession', values)
+      }
+      detail={
+        <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
+          <span className="truncate">{session.title}</span>
+          <Place session={session} />
+        </span>
+      }
     >
-      <div className="flex gap-4 sm:gap-5">
-        <DateTile iso={next.starts_at} zone={zone} />
-        <div className="grid min-w-0 flex-1 content-start gap-1">
-          <p className="truncate text-title font-medium tracking-tight">{next.title}</p>
-          <p className="text-body text-muted-foreground tabular-nums">
-            {sessionWhen(next.starts_at, zone)}–{formatClock(next.ends_at, zone)} · {zoneName(zone)}
-          </p>
-          {next.host_name && (
-            <p className="truncate text-body text-muted-foreground">
-              {translate('sessionsWith', { host: next.host_name })}
-            </p>
-          )}
-          <div className="mt-1 text-body">
-            <Place session={next} />
-          </div>
-        </div>
-      </div>
-      <div className="flex flex-wrap gap-2">
-        <JoinButton session={next} />
+      <JoinButton session={session} />
+      <DownloadLink
+        href={sessionIcsUrl(session.id)}
+        label={translate('sessionsAddToCalendarLabel', {
+          title: session.title,
+          when: when(session),
+        })}
+        text={translate('sessionsAddToCalendar')}
+      />
+    </Item>
+  )
+}
+
+/** An open invoice in a sentence: its number, amount and when it is due, with Pay and its PDF. */
+function InvoiceItem({
+  invoice,
+  today,
+  onPay,
+}: {
+  invoice: PortalInvoice
+  today: string
+  onPay: (invoice: PortalInvoice) => void
+}) {
+  const amount = formatMoney(invoice.amount_due, invoice.currency)
+  const days = invoice.due_date ? daysBetween(today, invoice.due_date) : null
+  const text =
+    days === null
+      ? translate('overviewInvoiceOpen', { number: invoice.number, amount })
+      : days < 0
+        ? translate('overviewInvoiceOverdue', { number: invoice.number, amount, count: -days })
+        : translate('overviewInvoiceDue', { number: invoice.number, amount, count: days })
+  return (
+    <Item
+      id={`invoice-${invoice.id}`}
+      icon={Wallet}
+      tone={days !== null && days < 0 ? 'danger' : days !== null && days <= 7 ? 'warning' : 'brand'}
+      text={text}
+      detail={
+        invoice.due_date
+          ? translate('overviewDueOn', { date: formatDate(invoice.due_date) })
+          : undefined
+      }
+    >
+      <Button
+        variant="secondary"
+        aria-label={translate('payInvoice', { number: invoice.number })}
+        onClick={() => onPay(invoice)}
+      >
+        <Wallet aria-hidden />
+        {translate('pay')}
+      </Button>
+      {invoice.has_pdf !== false && (
         <DownloadLink
-          href={sessionIcsUrl(next.id)}
-          label={translate('sessionsAddToCalendarLabel', { title: next.title, when: when(next) })}
-          text={translate('sessionsAddToCalendar')}
+          href={portalInvoicePdfUrl(invoice.id)}
+          label={translate('downloadPDFOfInvoice', { number: invoice.number })}
         />
-      </div>
-    </Card>
+      )}
+    </Item>
+  )
+}
+
+/** A session that asks something of the client: a proposed time to answer, a free cancellation ending. */
+function AttentionItem({ item }: { item: SessionAttention }) {
+  const { session, reason, at } = item
+  const zone = session.time_zone
+  const sessionWhen = (iso: string) => `${relativeDay(iso, zone)}, ${formatClock(iso, zone)}`
+  return (
+    <Item
+      id={`${reason}-${session.id}`}
+      icon={CalendarClock}
+      tone="warning"
+      text={
+        reason === 'proposal'
+          ? translate('attentionProposal', {
+              when: sessionWhen(session.request?.staff_proposal ?? session.starts_at),
+            })
+          : translate('attentionDeadline', { when: sessionWhen(new Date(at).toISOString()) })
+      }
+      detail={session.title}
+    >
+      <Button asChild variant="secondary">
+        <Link href={scoped('/sessions')}>
+          {translate(reason === 'proposal' ? 'attentionRespond' : 'attentionManage')}
+        </Link>
+      </Button>
+    </Item>
   )
 }
 
 /**
- * Money: with nothing due a single calm line; with something due a card with the total, what is overdue, and
- * each open invoice with Pay and its PDF, the most urgent first.
+ * "Important now": only what is real and asks something of the client, most pressing first: sessions to answer,
+ * the session in the next 7 days, overdue and open invoices, documents to sign. With nothing, one friendly line and
+ * the next session if there is one.
  */
-function Money({
-  invoices,
+function ImportantNow({
+  attention,
+  soon,
+  next,
+  open,
+  toSign,
   today,
   onPay,
-  className,
 }: {
-  invoices: PortalInvoice[]
+  attention: SessionAttention[]
+  soon?: ClientSession
+  next?: ClientSession
+  open: PortalInvoice[]
+  toSign: number
   today: string
   onPay: (invoice: PortalInvoice) => void
-  className?: string
 }) {
-  const open = byUrgency(invoices)
-  if (open.length === 0)
-    return (
-      <section
-        aria-labelledby="overview-money"
-        className={cn(
-          cardClass,
-          'flex flex-wrap items-center gap-x-4 gap-y-2 p-5 sm:px-6',
-          className,
-        )}
-      >
-        <CircleCheck aria-hidden className="size-5 shrink-0 text-success-solid" />
-        <h2 id="overview-money" className="min-w-0 flex-1 text-title-sm font-medium">
-          {translate(invoices.length > 0 ? 'allInvoicesPaid' : 'nothingDue')}
-        </h2>
-        {invoices.length > 0 && viewAll('/invoices', translate('allInvoices'))}
-      </section>
-    )
-  const overdue = open.filter((i) => i.is_overdue)
-  const next = open.find((i) => !i.is_overdue && i.due_date)?.due_date
+  const empty = attention.length === 0 && !soon && open.length === 0 && toSign === 0
   return (
-    <Card
-      id="overview-money"
-      title={translate('amountDue')}
-      action={viewAll('/invoices', translate('allInvoices'))}
-      className={className}
+    <section
+      aria-labelledby="overview-important"
+      className={cn(cardClass, 'grid min-w-0 content-start overflow-hidden')}
     >
-      <div className="grid gap-1">
-        <p className="text-display font-light tracking-tight tabular-nums">
-          {moneyLines(sumByCurrency(open, (i) => i.amount_due))}
-        </p>
-        <p className="text-body text-muted-foreground">
-          {overdue.length > 0 ? (
-            <span className="text-destructive">
-              {translate('overviewOverdue', {
-                amount: sumByCurrency(overdue, (i) => i.amount_due)
-                  .map(([currency, total]) => formatMoney(total, currency))
-                  .join(' + '),
-              })}
-            </span>
-          ) : next ? (
-            translate('nextDueOn', { date: formatDate(next) })
-          ) : (
-            translate('invoiceCount', { count: open.length })
-          )}
-        </p>
+      <div className="px-5 pt-5 sm:px-6 sm:pt-6">
+        <SectionTitle id="overview-important">{translate('overviewImportant')}</SectionTitle>
       </div>
-      <ul aria-label={translate('overviewOpenInvoices')} className="-mx-2 grid divide-y">
-        {open.slice(0, 4).map((invoice) => (
-          <li
-            key={invoice.id}
-            data-invoice={invoice.id}
-            className="flex flex-wrap items-center gap-x-3 gap-y-2 px-2 py-3"
-          >
-            <span className="grid min-w-0 flex-1 basis-40 gap-0.5">
-              <span className="truncate text-body font-medium">
-                {translate('invoiceNumber', { number: invoice.number })}
-              </span>
-              <span
-                // Not cn(): tailwind-merge would drop the type-scale size for the colour.
-                className={`truncate text-body-sm ${invoice.is_overdue ? 'text-destructive' : 'text-muted-foreground'}`}
-              >
-                {invoice.due_date ? dueText(invoice.due_date, today) : translate('noDueDate')}
-                {invoice.due_date && (
-                  <span className="max-sm:hidden"> · {formatDate(invoice.due_date)}</span>
-                )}
-              </span>
-            </span>
-            <span className="text-body font-medium tabular-nums">
-              {formatMoney(invoice.amount_due, invoice.currency)}
-            </span>
-            <span className="flex shrink-0 gap-2">
-              <Button
-                variant="secondary"
-                aria-label={translate('payInvoice', { number: invoice.number })}
-                onClick={() => onPay(invoice)}
-              >
-                <Wallet aria-hidden />
-                {translate('pay')}
-              </Button>
-              {invoice.has_pdf !== false && (
-                <DownloadLink
-                  href={portalInvoicePdfUrl(invoice.id)}
-                  label={translate('downloadPDFOfInvoice', { number: invoice.number })}
-                />
-              )}
-            </span>
-          </li>
-        ))}
-      </ul>
-    </Card>
-  )
-}
-
-/** Only what asks something of the client about a session: a proposed time to answer, a free cancellation ending. */
-function Attention({ items, className }: { items: SessionAttention[]; className?: string }) {
-  return (
-    <Card id="overview-attention" title={translate('needsYourAttention')} className={className}>
-      <ul className="-mx-2 grid divide-y">
-        {items.map(({ session, reason, at }) => {
-          const zone = session.time_zone
-          return (
-            <li
-              key={`${reason}-${session.id}`}
-              data-attention={session.id}
-              className="flex flex-wrap items-center gap-3 px-2 py-3"
-            >
-              <span className="grid min-w-0 flex-1 basis-48 gap-0.5">
-                <span className="truncate text-body font-medium">{session.title}</span>
-                <StatusDot tone={reason === 'proposal' ? 'blue' : 'amber'}>
-                  {reason === 'proposal'
-                    ? translate('attentionProposal', {
-                        when: sessionWhen(
-                          session.request?.staff_proposal ?? session.starts_at,
-                          zone,
-                        ),
-                      })
-                    : translate('attentionDeadline', {
-                        when: sessionWhen(new Date(at).toISOString(), zone),
-                      })}
-                </StatusDot>
-              </span>
-              <Button asChild variant="secondary">
-                <Link href={scoped('/sessions')}>
-                  <CalendarClock aria-hidden />
-                  {translate(reason === 'proposal' ? 'attentionRespond' : 'attentionManage')}
-                </Link>
-              </Button>
-            </li>
-          )
-        })}
-      </ul>
-    </Card>
-  )
-}
-
-/** The engagement closest to its limit: how much is used, of what, and how long the period still runs. */
-function Usage({
-  engagements,
-  today,
-  className,
-}: {
-  engagements: PortalEngagement[]
-  today: string
-  className?: string
-}) {
-  const active = engagements.filter(isActive)
-  const shown = mostRelevant(active)
-  const period = shown?.current_period
-  if (!shown || !period) return null
-  return (
-    <Card
-      id="overview-usage"
-      title={translate('engagementUsage')}
-      action={
-        active.length > 1
-          ? viewAll('/engagements', translate('moreEngagements', { count: active.length - 1 }))
-          : undefined
-      }
-      className={className}
-    >
-      <div className="grid gap-3">
-        <p
-          // Not cn(): tailwind-merge would drop the type-scale size for the colour.
-          className={`text-display font-light tracking-tight tabular-nums ${usedShare(shown) > 1 ? 'text-warning' : ''}`}
+      {empty ? (
+        <div
+          data-all-set
+          className="flex flex-wrap items-center gap-3 px-5 pt-3 pb-5 sm:px-6 sm:pb-6"
         >
-          {translate('percentUsed', { percent: Math.round(usedShare(shown) * 100) })}
-        </p>
-        <UsageBar engagement={shown} />
-        <div className="grid gap-0.5 text-body">
-          <span className="flex min-w-0 items-center gap-2">
-            <Link
-              href={scoped(`/engagements#${shown.id}`)}
-              className="truncate font-medium underline underline-offset-2 hover:no-underline"
-            >
-              {shown.name}
-            </Link>
-            <StatusDot tone="green">{translate('activeBadge')}</StatusDot>
-          </span>
-          <span className="truncate text-muted-foreground tabular-nums">
-            {translate('ofUsed', {
-              used: Number(period.used),
-              total: amountOf(shown.quantity, shown.unit),
-            })}
-            {' · '}
-            {daysLeftText(period.ends_on, today)}
+          <CircleCheck aria-hidden className="size-5 shrink-0 text-success-solid" />
+          <span className="grid min-w-0 flex-1 gap-0.5">
+            <span className="text-body font-medium">{translate('overviewAllSet')}</span>
+            {next && (
+              <span className="text-body-sm text-muted-foreground tabular-nums">
+                {translate('sessionsNextDate', {
+                  when: `${relativeDay(next.starts_at, next.time_zone)}, ${formatClock(next.starts_at, next.time_zone)}`,
+                })}
+              </span>
+            )}
           </span>
         </div>
-      </div>
-    </Card>
-  )
-}
-
-type QuickLink = { href: string; label: string; icon: LucideIcon; count?: string }
-
-/** The other sections, each with how much is in it. */
-function QuickLinks({ links, className }: { links: QuickLink[]; className?: string }) {
-  return (
-    <Card id="overview-links" title={translate('overviewYourPortal')} className={className}>
-      <ul className="-mx-3 -my-1 grid gap-0.5">
-        {links.map(({ href, label, icon: Icon, count }) => (
-          <li key={href}>
-            <Link
-              href={scoped(href)}
-              className="group/link flex items-center gap-3 rounded-xl px-3 py-2.5 transition-colors outline-none hover:bg-muted/60 focus-visible:ring-3 focus-visible:ring-ring/50"
+      ) : (
+        <ul className="mt-2 grid divide-y border-t">
+          {attention.map((item) => (
+            <AttentionItem key={`${item.reason}-${item.session.id}`} item={item} />
+          ))}
+          {soon && <SessionItem session={soon} />}
+          {open.slice(0, 4).map((invoice) => (
+            <InvoiceItem key={invoice.id} invoice={invoice} today={today} onPay={onPay} />
+          ))}
+          {toSign > 0 && (
+            <Item
+              id="signatures"
+              icon={PenLine}
+              tone="warning"
+              text={translate('overviewToSign', { count: toSign })}
+              detail={translate('signWithTheLinkInYourEmail')}
             >
-              <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-muted text-muted-foreground transition-colors group-hover/link:text-foreground">
-                <Icon aria-hidden className="size-4 stroke-[1.75]" />
-              </span>
-              <span className="min-w-0 flex-1 truncate text-body font-medium">{label}</span>
-              {count && (
-                <span className="shrink-0 text-body-sm text-muted-foreground tabular-nums">
-                  {count}
-                </span>
-              )}
-              <ChevronRight aria-hidden className="size-4 shrink-0 text-muted-foreground" />
-            </Link>
-          </li>
-        ))}
-      </ul>
-    </Card>
+              <Button asChild variant="secondary">
+                <Link href={scoped('/documents')}>{translate('documents')}</Link>
+              </Button>
+            </Item>
+          )}
+        </ul>
+      )}
+    </section>
   )
 }
 
@@ -476,11 +442,11 @@ function RecentDocuments({ today }: { today: string }) {
   return (
     <section
       aria-labelledby="overview-documents"
-      className={cn(cardClass, 'grid min-w-0 content-start gap-3 p-5 sm:p-6 lg:col-span-2')}
+      className={cn(cardClass, 'grid min-w-0 content-start gap-3 self-start p-5 sm:p-6')}
     >
       <SectionTitle
         id="overview-documents"
-        action={viewAll('/documents', translate('allDocuments'))}
+        action={<ViewAll href="/documents" label={translate('allDocuments')} />}
       >
         {translate('recentlyShared')}
       </SectionTitle>
@@ -525,10 +491,7 @@ function greetingName(profile: {
   return profile.is_company ? profile.name : (profile.name.trim().split(/\s+/)[0] ?? profile.name)
 }
 
-/**
- * The greeting with a few key figures, then the next session as the hero beside the money, what needs an answer,
- * the engagement's usage, new files and links to the other sections.
- */
+/** The greeting, a row of key figures, what needs the client now, and what was shared lately. */
 export function PortalOverview() {
   const today = civilToday()
   const [hour] = useState(() => new Date().getHours())
@@ -537,12 +500,13 @@ export function PortalOverview() {
   const profile = useQuery({ queryKey: portalKeys.profile, queryFn: getPortalProfile })
   const invoices = useQuery({ queryKey: portalKeys.invoices, queryFn: listPortalInvoices })
   const paying = invoices.data?.data.find((invoice) => invoice.id === payingID)
-  // Engagements add a card; a failure there leaves it out, its page says why.
+  // Each of these adds a figure or an item; a failure leaves it out, its page says why.
   const engagements = useQuery({
     queryKey: portalKeys.engagements,
     queryFn: listPortalEngagements,
   })
   const documents = useQuery({ queryKey: portalKeys.documents, queryFn: listPortalDocuments })
+  const signatures = useQuery({ queryKey: portalKeys.signatures, queryFn: listPortalSignatures })
   const sessions = useUpcomingSessions()
   const sessionsVisible = useSessionsVisible(true)
   const supplier = session.data?.workspace.name
@@ -554,77 +518,23 @@ export function PortalOverview() {
       : undefined
 
   const open = invoices.data ? byUrgency(invoices.data.data) : []
+  const overdue = open.filter((i) => i.is_overdue)
+  const nextDue = open.find((i) => !i.is_overdue && i.due_date)?.due_date
   const next = sessions.data?.find(isOpenSession)
-  const attention = sessionAttention(sessions.data ?? []).filter((item) => item.reason !== 'next')
+  const attention = sessionAttention(sessions.data ?? [])
+  const soon = attention.find((item) => item.reason === 'next')?.session
+  const asks = attention.filter((item) => item.reason !== 'next')
   const active = (engagements.data ?? []).filter(isActive)
-
-  const figures: KeyFigure[] = []
-  if (open.length > 0)
-    figures.push({
-      key: 'due',
-      label: translate('amountDue'),
-      value: moneyLines(sumByCurrency(open, (i) => i.amount_due)),
-    })
-  if (next)
-    figures.push({
-      key: 'session',
-      label: translate('sessionsNext'),
-      value: relativeDay(next.starts_at, next.time_zone),
-      caption: formatClock(next.starts_at, next.time_zone),
-    })
-  if (documents.data && documents.data.length > 0)
-    figures.push({ key: 'documents', label: translate('documents'), value: documents.data.length })
-
-  const links: QuickLink[] = [
-    {
-      href: '/invoices',
-      label: translate('invoices'),
-      icon: FileText,
-      count: invoices.data ? translate('overviewOpenCount', { count: open.length }) : undefined,
-    },
-    ...(sessionsVisible
-      ? [
-          {
-            href: '/sessions',
-            label: translate('sessions'),
-            icon: CalendarDays,
-            count: sessions.data
-              ? translate('overviewUpcomingCount', {
-                  count: sessions.data.filter(isOpenSession).length,
-                })
-              : undefined,
-          },
-        ]
-      : []),
-    {
-      href: '/engagements',
-      label: translate('engagements'),
-      icon: Gauge,
-      count: engagements.data
-        ? translate('overviewActiveCount', { count: active.length })
-        : undefined,
-    },
-    {
-      href: '/documents',
-      label: translate('documents'),
-      icon: FolderOpen,
-      count: documents.data
-        ? translate('overviewFileCount', { count: documents.data.length })
-        : undefined,
-    },
-  ]
-
-  const usage = engagements.data ? (
-    <Usage engagements={engagements.data} today={today} className="lg:col-span-1" />
-  ) : null
-  const hasUsage = Boolean(mostRelevant(active)?.current_period)
+  const relevant = mostRelevant(active)
+  const toSign = (signatures.data ?? []).filter((s) => s.status === 'pending' && s.awaiting_you)
+  const onPay = (invoice: PortalInvoice) => {
+    setPayingID(invoice.id)
+    void invoices.refetch()
+  }
 
   return (
-    <div className="grid gap-8 sm:gap-10">
-      <PageHeader
-        title={`${greeting(hour)}${name ? `, ${shorten(name, NAME_MAX)}` : ''}`}
-        figures={figures}
-      >
+    <div className="grid gap-6 sm:gap-8">
+      <PageHeader title={`${greeting(hour)}${name ? `, ${shorten(name, NAME_MAX)}` : ''}`}>
         {supplier && (
           <span title={supplier}>
             {translate('sharesYourInvoicesWorkAndDocumentsHere', {
@@ -634,39 +544,110 @@ export function PortalOverview() {
         )}
       </PageHeader>
 
-      {/* Phones: one column in priority order. Wide screens: three columns, the wider cards two of them. */}
-      <div className="grid gap-4 sm:gap-6 lg:grid-cols-3">
-        {next && <NextSession next={next} className="lg:col-span-2" />}
-        {invoices.isPending ? (
-          <Loader className={cn('min-h-24', next ? 'lg:col-span-1' : 'lg:col-span-3')} />
-        ) : invoices.error ? (
-          <section
-            aria-label={translate('amountDue')}
-            className={cn(cardClass, 'p-5 sm:p-6', next ? 'lg:col-span-1' : 'lg:col-span-3')}
-          >
-            <RetryAlert what={translate('yourInvoices')} onRetry={() => void invoices.refetch()} />
-          </section>
-        ) : (
-          <Money
-            invoices={invoices.data.data}
-            today={today}
-            className={cn(
-              next ? 'lg:col-span-1' : 'lg:col-span-3',
-              // The calm line sits at the top of its column, not stretched to the hero's height.
-              open.length === 0 && 'self-start',
-            )}
-            onPay={(invoice) => {
-              setPayingID(invoice.id)
-              void invoices.refetch()
-            }}
+      <section
+        aria-label={translate('summary')}
+        className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-[repeat(auto-fit,minmax(12rem,1fr))]"
+      >
+        {invoices.isSuccess && (
+          <Stat
+            id="due"
+            href="/invoices"
+            icon={Wallet}
+            label={translate('amountDue')}
+            value={
+              open.length > 0
+                ? moneyText(sumByCurrency(open, (i) => i.amount_due))
+                : translate('nothingDue')
+            }
+            tone={open.length === 0 ? 'success' : overdue.length > 0 ? 'danger' : undefined}
+            caption={
+              open.length === 0
+                ? translate(
+                    invoices.data.data.length > 0 ? 'allInvoicesPaid' : 'overviewNoInvoices',
+                  )
+                : overdue.length > 0
+                  ? translate('overviewOverdue', {
+                      amount: moneyText(sumByCurrency(overdue, (i) => i.amount_due)),
+                    })
+                  : nextDue
+                    ? translate('nextDueOn', { date: formatDate(nextDue) })
+                    : translate('invoiceCount', { count: open.length })
+            }
           />
         )}
-        {attention.length > 0 && (
-          <Attention items={attention} className={hasUsage ? 'lg:col-span-2' : 'lg:col-span-3'} />
+        {sessionsVisible && sessions.isSuccess && (
+          <Stat
+            id="session"
+            href="/sessions"
+            icon={CalendarDays}
+            label={translate('sessionsNext')}
+            value={
+              next ? relativeDay(next.starts_at, next.time_zone) : translate('overviewNoSession')
+            }
+            caption={
+              next
+                ? `${formatClock(next.starts_at, next.time_zone)}${next.host_name ? ` · ${translate('sessionsWith', { host: next.host_name })}` : ''}`
+                : undefined
+            }
+          />
         )}
-        {usage}
+        {documents.isSuccess && (
+          <Stat
+            id="documents"
+            href="/documents"
+            icon={FolderOpen}
+            label={translate('documents')}
+            value={documents.data.length}
+            caption={
+              toSign.length > 0
+                ? translate('overviewToSignShort', { count: toSign.length })
+                : translate('overviewFileCount', { count: documents.data.length })
+            }
+          />
+        )}
+        {engagements.isSuccess && (
+          <Stat
+            id="engagements"
+            href="/engagements"
+            icon={Gauge}
+            label={translate('engagements')}
+            value={active.length}
+            caption={
+              relevant?.current_period
+                ? `${shorten(relevant.name, 24)} · ${translate('percentUsed', { percent: Math.round(usedShare(relevant) * 100) })}`
+                : undefined
+            }
+          />
+        )}
+      </section>
+
+      <div className="grid gap-4 sm:gap-6 lg:grid-cols-3">
+        <div className="min-w-0 lg:col-span-2">
+          {invoices.isPending ? (
+            <Loader className="min-h-32" />
+          ) : invoices.error ? (
+            <section
+              aria-label={translate('overviewImportant')}
+              className={cn(cardClass, 'p-5 sm:p-6')}
+            >
+              <RetryAlert
+                what={translate('yourInvoices')}
+                onRetry={() => void invoices.refetch()}
+              />
+            </section>
+          ) : (
+            <ImportantNow
+              attention={asks}
+              soon={soon}
+              next={next}
+              open={open}
+              toSign={toSign.length}
+              today={today}
+              onPay={onPay}
+            />
+          )}
+        </div>
         <RecentDocuments today={today} />
-        <QuickLinks links={links} className="lg:col-span-1" />
       </div>
 
       {paying && (

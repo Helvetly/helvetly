@@ -49,15 +49,15 @@ func TestPortalSessionsOwnClientOnly(t *testing.T) {
 	e.session("soon", "cli_1", "scheduled", now.Add(2*time.Hour), "https://meet.example.com/soon")
 	e.session("later", "cli_1", "scheduled", now.Add(72*time.Hour), "https://meet.example.com/later")
 	e.session("done", "cli_1", "attended", now.Add(-72*time.Hour), "")
-	e.session("other", "cli_3", "scheduled", now.Add(72*time.Hour), "")
+	e.session("other", "cli_3", "scheduled", now.Add(72*time.Hour), "https://meet.example.com/other")
 	e.exec(`UPDATE clients SET time_zone = 'Europe/Zurich' WHERE id = 'cli_1'`)
 	c, _ := e.signIn("ana@acme.ch")
 
 	res, body := e.get(c, "/scheduling/occurrences?when=upcoming")
 	if res.StatusCode != 200 || !strings.Contains(body, "soc_soon") || !strings.Contains(body, "soc_later") ||
-		strings.Contains(body, "soc_other") || strings.Contains(body, "soc_done") || strings.Contains(body, "internal only") ||
+		strings.Contains(body, "soc_other") || strings.Contains(body, "meet.example.com/other") || strings.Contains(body, "soc_done") || strings.Contains(body, "internal only") ||
 		!strings.Contains(body, `"time_zone":"Europe/Zurich"`) || !strings.Contains(body, `"meeting_url":"https://meet.example.com/soon"`) ||
-		strings.Contains(body, "meet.example.com/later") || !strings.Contains(body, `"can_cancel":true`) ||
+		!strings.Contains(body, `"meeting_url":"https://meet.example.com/later"`) || !strings.Contains(body, `"can_cancel":true`) ||
 		!strings.Contains(body, `"client_note":"Bring notes"`) || !strings.Contains(body, `"host_name"`) {
 		t.Fatalf("upcoming: %d %s", res.StatusCode, body)
 	}

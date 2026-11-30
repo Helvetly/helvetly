@@ -3,7 +3,6 @@ import { type Tone } from '@helvetly/ui/components/badge'
 import { Button } from '@helvetly/ui/components/button'
 import { Loader } from '@helvetly/ui/components/loader'
 import { Meter } from '@helvetly/ui/components/meter'
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@helvetly/ui/components/tabs'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@helvetly/ui/components/tooltip'
 import { byDay, formatDay } from '@helvetly/ui/lib/days'
 import { fragmentId } from '@helvetly/ui/lib/fragment-id'
@@ -35,6 +34,7 @@ import {
   cardClass,
   EmptyState,
   labelClass,
+  ListTabs,
   metaClass,
   PageHeader,
   RetryAlert,
@@ -446,7 +446,6 @@ function EngagementRow({
 }
 
 type Tab = 'active' | 'past'
-const isTab = (value: string): value is Tab => value === 'active' || value === 'past'
 
 const onHashChange = (change: () => void) => {
   window.addEventListener('hashchange', change)
@@ -489,40 +488,31 @@ export function PortalEngagements() {
     }
     const shown = lists[tab]
     return (
-      <Tabs
+      <ListTabs
         value={tab}
-        onValueChange={(value) => isTab(value) && setChosen(value)}
-        className="gap-4"
+        onChange={setChosen}
+        tabs={[
+          { key: 'active', label: translate('activeEngagements'), count: lists.active.length },
+          { key: 'past', label: translate('pastEngagements'), count: lists.past.length },
+        ]}
       >
-        <TabsList aria-label={translate('show')} className="max-w-full overflow-x-auto">
-          {(['active', 'past'] as const).map((key) => (
-            <TabsTrigger key={key} value={key}>
-              {key === 'active' ? translate('activeEngagements') : translate('pastEngagements')}
-              <span className="text-xs font-normal text-muted-foreground tabular-nums">
-                {lists[key].length}
-              </span>
-            </TabsTrigger>
-          ))}
-        </TabsList>
-        <TabsContent value={tab}>
-          {shown.length === 0 ? (
-            <EmptyState icon={tab === 'active' ? Gauge : History} title={empty[tab][0]}>
-              {empty[tab][1]}
-            </EmptyState>
-          ) : (
-            <ul className="grid gap-3">
-              {shown.map((engagement) => (
-                <EngagementRow
-                  key={`${engagement.id}-${engagement.id === linked}`}
-                  engagement={engagement}
-                  today={today}
-                  linked={engagement.id === linked}
-                />
-              ))}
-            </ul>
-          )}
-        </TabsContent>
-      </Tabs>
+        {shown.length === 0 ? (
+          <EmptyState icon={tab === 'active' ? Gauge : History} title={empty[tab][0]}>
+            {empty[tab][1]}
+          </EmptyState>
+        ) : (
+          <ul className="grid gap-3">
+            {shown.map((engagement) => (
+              <EngagementRow
+                key={`${engagement.id}-${engagement.id === linked}`}
+                engagement={engagement}
+                today={today}
+                linked={engagement.id === linked}
+              />
+            ))}
+          </ul>
+        )}
+      </ListTabs>
     )
   }
 

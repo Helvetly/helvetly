@@ -37,7 +37,7 @@ import {
   X,
 } from 'lucide-react'
 import Link from 'next/link'
-import { useId, useRef, useState } from 'react'
+import { useId, useRef, useState, type ReactNode } from 'react'
 import { toast } from 'sonner'
 
 import { translate } from '@/lib/i18n'
@@ -56,9 +56,12 @@ import {
   lateCounts,
   listSessions,
   localToInstant,
+  dayAndTime,
   relativeDay,
   requestReschedule,
+  ruleEvery,
   ruleText,
+  splitUpcoming,
   seriesIcsUrl,
   sessionIcsUrl,
   sessionKeys,
@@ -75,10 +78,10 @@ import {
   cardClass,
   DownloadLink,
   EmptyState,
+  ListTabs,
   metaClass,
   PageHeader,
   RetryAlert,
-  SectionTitle,
   StatusDot,
   type KeyFigure,
 } from './portal-bits'
@@ -382,10 +385,21 @@ export function DateTile({
 const mapsUrl = (location: string) =>
   `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(location)}`
 
-/** Where it happens: the address as a maps link, or online. */
+/** Where it happens: the address as a maps link, the meeting link once there is one, or that it is online. */
 export function Place({ session }: { session: ClientSession }) {
   if (session.mode === 'online')
-    return (
+    return session.meeting_url ? (
+      <a
+        data-meeting-link
+        className="inline-flex min-w-0 items-center gap-1.5 text-link underline underline-offset-2 hover:no-underline"
+        href={session.meeting_url}
+        target="_blank"
+        rel="noreferrer"
+      >
+        <Video aria-hidden className="size-4 shrink-0" />
+        <span className="truncate">{session.meeting_url.replace(/^https?:\/\//, '')}</span>
+      </a>
+    ) : (
       <span className="inline-flex items-center gap-1.5 text-muted-foreground">
         <Video aria-hidden className="size-4 shrink-0" />
         {translate('sessionsOnline')}
@@ -514,7 +528,53 @@ function SessionMenu({
   )
 }
 
-/** A one-off upcoming session: its date tile, time, place, deadline and note, its request, and what the client can do. */
+/** Host and place of a session on one wrapping line. */
+function HostAndPlace({ session }: { session: ClientSession }) {
+  if (!session.host_name && session.mode !== 'online' && !session.location) return null
+  return (
+    <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-body">
+      {session.host_name && (
+        <span className="text-muted-foreground">
+          {translate('sessionsWith', { host: session.host_name })}
+        </span>
+      )}
+      <Place session={session} />
+    </div>
+  )
+}
+
+/** The card's top: its date tile, title (and `badge`), the day, time and zone, then host and place. */
+function CardHead({
+  session,
+  badge,
+  children,
+}: {
+  session: ClientSession
+  badge: ReactNode
+  children?: ReactNode
+}) {
+  return (
+    <div className="flex gap-4 sm:gap-5">
+      <DateTile iso={session.starts_at} zone={session.time_zone} />
+      <div className="grid min-w-0 flex-1 content-start gap-1">
+        <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-1">
+          <span className="min-w-0 text-title-sm font-medium">{session.title}</span>
+          {badge}
+        </div>
+        <span data-day-time className={cn(metaClass, 'tabular-nums')}>
+          {dayAndTime(session)} · {zoneTime(session)}
+        </span>
+        {children}
+        <HostAndPlace session={session} />
+      </div>
+    </div>
+  )
+}
+
+/** Below the head, in line with its text from `sm` up (past the tile). */
+const cardBody = 'grid gap-3 sm:pl-[4.75rem]'
+
+/** A one-off upcoming session: its date tile, day and time, place, deadline and note, its request, and its actions. */
 function SessionCard({
   session,
   onAsk,
@@ -524,26 +584,9 @@ function SessionCard({
 }) {
   const deadline = deadlineText(session)
   return (
-    <li className={cn(cardClass, 'flex gap-4 p-5 sm:gap-5 sm:p-6')}>
-      <DateTile iso={session.starts_at} zone={session.time_zone} />
-      <div className="grid min-w-0 flex-1 gap-4">
-        <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-1">
-          <div className="grid min-w-0 gap-1">
-            <span className="text-title-sm font-medium">{session.title}</span>
-            <span className={cn(metaClass, 'tabular-nums')}>
-              {when(session)} · {zoneTime(session)}
-            </span>
-          </div>
-          <SessionState status={session.status} />
-        </div>
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-body">
-          {session.host_name && (
-            <span className="text-muted-foreground">
-              {translate('sessionsWith', { host: session.host_name })}
-            </span>
-          )}
-          <Place session={session} />
-        </div>
+    <li data-session-card={session.id} className={cn(cardClass, 'grid gap-4 p-5 sm:p-6')}>
+      <CardHead session={session} badge={<SessionState status={session.status} />} />
+      <div className={cardBody}>
         {deadline && <p className="text-body-sm text-muted-foreground">{deadline}</p>}
         {session.client_note && (
           <p className="text-body-sm text-pretty break-words text-muted-foreground">
@@ -592,22 +635,20 @@ const isCancelled = (session: ClientSession) =>
   session.status === 'cancelled_late' ||
   session.status === 'declined'
 
-/** One date of a series: its day and time, what is special about it, and its own actions in a "…" menu. */
+/** One date of a series: its day and time, its status, and its own actions in a "…" menu. */
 function DateRow({ session, onAsk }: { session: ClientSession; onAsk?: (asking: Asking) => void }) {
   const cancelled = isCancelled(session)
   const moved = session.original_starts_at
   return (
     <li
       data-exception={cancelled ? 'cancelled' : moved ? 'moved' : undefined}
-      className="grid gap-2 rounded-xl px-3 py-2.5 transition-colors hover:bg-muted/50"
+      className="grid gap-2 px-3 py-2.5"
     >
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+      <div className="flex items-center gap-x-3">
         <span className="grid min-w-0 flex-1 gap-0.5">
           <span
-            className={cn(
-              'text-body tabular-nums',
-              cancelled && 'text-muted-foreground line-through',
-            )}
+            // Not cn(): tailwind-merge would drop the type-scale size for the colour.
+            className={`text-body tabular-nums ${cancelled ? 'text-muted-foreground' : ''}`}
           >
             {when(session)}
           </span>
@@ -619,7 +660,7 @@ function DateRow({ session, onAsk }: { session: ClientSession; onAsk?: (asking: 
             </span>
           )}
         </span>
-        {session.status !== 'scheduled' && <SessionState status={session.status} />}
+        <SessionState status={session.status} />
         {onAsk && !cancelled && (
           <span className="flex shrink-0 items-center gap-1.5">
             <JoinButton session={session} size="sm" />
@@ -690,10 +731,63 @@ function SeriesMenu({
 /** How many dates a series card lists before "Show all". */
 const DATES_SHOWN = 5
 
+/** The series' dates, open on an upcoming card and closed on a past row until asked. */
+function SeriesDates({
+  title,
+  sessions,
+  onAsk,
+}: {
+  title: string
+  sessions: ClientSession[]
+  onAsk?: (asking: Asking) => void
+}) {
+  const [open, setOpen] = useState(Boolean(onAsk))
+  const [all, setAll] = useState(false)
+  const id = useId()
+  const shown = all ? sessions : sessions.slice(0, DATES_SHOWN)
+  return (
+    <div className="grid gap-1 border-t pt-3">
+      <button
+        type="button"
+        aria-expanded={open}
+        aria-controls={id}
+        onClick={() => setOpen(!open)}
+        className="-mx-2 flex w-fit items-center gap-2 rounded-lg px-2 py-1.5 text-left text-body font-medium transition-colors hover:bg-muted/50 focus-visible:outline-2 focus-visible:outline-ring"
+      >
+        <ChevronDown
+          aria-hidden
+          className={cn(
+            'size-4 shrink-0 text-muted-foreground transition-transform duration-200',
+            !open && '-rotate-90',
+          )}
+        />
+        {onAsk ? translate('sessionsUpcomingDates') : translate('sessionsDates')}
+        <span className="text-muted-foreground tabular-nums">{sessions.length}</span>
+      </button>
+      {open && (
+        <div id={id} className="grid gap-1">
+          <ul aria-label={title} className="-mx-3 grid divide-y divide-border/70">
+            {shown.map((session) => (
+              <DateRow key={session.id} session={session} onAsk={onAsk} />
+            ))}
+          </ul>
+          {sessions.length > DATES_SHOWN && (
+            <Button variant="ghost" size="sm" className="w-fit" onClick={() => setAll(!all)}>
+              {all
+                ? translate('sessionsShowFewer')
+                : translate('sessionsShowAll', { count: sessions.length })}
+            </Button>
+          )}
+        </div>
+      )}
+    </div>
+  )
+}
+
 /**
- * A series as one card: the rule in words, its span and counts, host, place and cancellation rule, the whole series
- * for the calendar, and its dates (closed until asked) with each date's own state and actions. A past series is a
- * row of the past card.
+ * An upcoming series as one card: its next date as the tile, the day, time and zone, the rule and how many dates
+ * are left, host and place (with the meeting link), the whole series for the calendar, then its dates as rows, each
+ * with its own state and actions.
  */
 function SeriesCard({
   series,
@@ -702,129 +796,91 @@ function SeriesCard({
 }: {
   series: ClientSeries
   sessions: ClientSession[]
-  onAsk?: (asking: Asking) => void
+  onAsk: (asking: Asking) => void
 }) {
-  const [open, setOpen] = useState(false)
-  const [all, setAll] = useState(false)
-  const id = useId()
-  const next = sessions.find(isOpen)
-  const first = next ?? sessions[0]!
-  const cancelRule = next ? cancelRuleText(next) : ''
+  const next = sessions.find(isOpen) ?? sessions[0]!
+  const cancelRule = cancelRuleText(next)
   const cancellable = sessions.some((s) => s.can_cancel)
-  const shown = all ? sessions : sessions.slice(0, DATES_SHOWN)
   return (
-    <li
-      data-series-card={series.id}
-      className={cn(
-        'flex',
-        onAsk ? cn(cardClass, 'gap-4 p-5 sm:gap-5 sm:p-6') : 'gap-3 px-5 py-4 sm:gap-4 sm:px-6',
-      )}
-    >
+    <li data-series-card={series.id} className={cn(cardClass, 'grid gap-4 p-5 sm:p-6')}>
+      <CardHead
+        session={next}
+        badge={<StatusDot tone="violet">{translate('sessionsSeries')}</StatusDot>}
+      >
+        <span className="inline-flex items-center gap-1.5 text-body-sm text-muted-foreground">
+          <Repeat aria-hidden className="size-3.5 shrink-0" />
+          {ruleEvery(series, next)} · {translate('sessionsSeriesLeft', { count: series.left })}
+        </span>
+      </CardHead>
+      <div className={cardBody}>
+        {cancelRule && <p className="text-body-sm text-muted-foreground">{cancelRule}</p>}
+        {next.client_note && (
+          <p className="text-body-sm text-pretty break-words text-muted-foreground">
+            {next.client_note}
+          </p>
+        )}
+        <div className="flex flex-wrap items-center gap-2">
+          <JoinButton session={next} />
+          <DownloadLink
+            href={seriesIcsUrl(series.id)}
+            label={translate('sessionsAddSeriesLabel', { title: next.title })}
+            text={translate('sessionsAddSeries')}
+          />
+          {cancellable && (
+            <SeriesMenu
+              title={next.title}
+              onPeriod={() => onAsk({ kind: 'period' })}
+              onSeries={() => onAsk({ kind: 'series', series, title: next.title })}
+            />
+          )}
+        </div>
+        <SeriesDates title={next.title} sessions={sessions} onAsk={onAsk} />
+      </div>
+    </li>
+  )
+}
+
+/**
+ * A past series (or one whose every upcoming date was cancelled) as a row of the past card: the rule, how many
+ * sessions it held or that its upcoming dates were all cancelled, and its dates closed until asked.
+ */
+function PastSeriesRow({
+  series,
+  sessions,
+  cancelled,
+}: {
+  series: ClientSeries
+  sessions: ClientSession[]
+  cancelled: boolean
+}) {
+  const first = sessions[0]!
+  return (
+    <li data-series-card={series.id} className="flex gap-3 px-5 py-4 sm:gap-4 sm:px-6">
       <span
         aria-hidden
-        className={cn(
-          'flex shrink-0 items-center justify-center',
-          onAsk
-            ? 'size-14 rounded-2xl bg-brand-surface text-brand'
-            : 'size-11 rounded-xl bg-muted text-muted-foreground',
-        )}
+        className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-muted text-muted-foreground"
       >
         <Repeat className="size-5" />
       </span>
-      <div className="grid min-w-0 flex-1 gap-4">
+      <div className="grid min-w-0 flex-1 gap-3">
         <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-1">
-          <div className="grid min-w-0 gap-1">
-            <span className={onAsk ? 'text-title-sm font-medium' : 'text-body font-medium'}>
-              {first.title}
-            </span>
-            <span className={cn(metaClass, 'tabular-nums')}>
+          <div className="grid min-w-0 gap-0.5">
+            <span className="text-body font-medium">{first.title}</span>
+            <span className="text-body-sm text-muted-foreground tabular-nums">
               {ruleText(series, first)} · {zoneTime(first)}
             </span>
             <span className="text-body-sm text-muted-foreground tabular-nums">
-              {translate('sessionsSeriesSummary', {
-                date: formatDay(series.starts_at, first.time_zone),
-                total: series.total,
-                left: series.left,
-              })}
+              {cancelled
+                ? translate('sessionsSeriesAllCancelled')
+                : translate('sessionsSeriesSummary', {
+                    date: formatDay(series.starts_at, first.time_zone),
+                    total: series.total,
+                  })}
             </span>
           </div>
-          <StatusDot tone={onAsk ? 'blue' : 'neutral'}>{translate('sessionsSeries')}</StatusDot>
+          <StatusDot tone="neutral">{translate('sessionsSeries')}</StatusDot>
         </div>
-        {onAsk && (
-          <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-body">
-            {first.host_name && (
-              <span className="text-muted-foreground">
-                {translate('sessionsWith', { host: first.host_name })}
-              </span>
-            )}
-            <Place session={first} />
-          </div>
-        )}
-        {cancelRule && <p className="text-body-sm text-muted-foreground">{cancelRule}</p>}
-        {first.client_note && (
-          <p className="text-body-sm text-pretty break-words text-muted-foreground">
-            {first.client_note}
-          </p>
-        )}
-        {onAsk && (
-          <div className="flex flex-wrap items-center gap-2">
-            {next && <JoinButton session={next} />}
-            <DownloadLink
-              href={seriesIcsUrl(series.id)}
-              label={translate('sessionsAddSeriesLabel', { title: first.title })}
-              text={translate('sessionsAddSeries')}
-            />
-            {next && (
-              <span className="text-body-sm text-muted-foreground tabular-nums">
-                {translate('sessionsNextDate', {
-                  when: `${relativeDay(next.starts_at, next.time_zone)}, ${formatClock(next.starts_at, next.time_zone)}`,
-                })}
-              </span>
-            )}
-            {cancellable && (
-              <SeriesMenu
-                title={first.title}
-                onPeriod={() => onAsk({ kind: 'period' })}
-                onSeries={() => onAsk({ kind: 'series', series, title: first.title })}
-              />
-            )}
-          </div>
-        )}
-        <div className="grid gap-1 border-t pt-3">
-          <button
-            type="button"
-            aria-expanded={open}
-            aria-controls={id}
-            onClick={() => setOpen(!open)}
-            className="-mx-2 flex items-center gap-2 rounded-lg px-2 py-1.5 text-left text-body font-medium transition-colors hover:bg-muted/50 focus-visible:outline-2 focus-visible:outline-ring"
-          >
-            <ChevronDown
-              aria-hidden
-              className={cn(
-                'size-4 shrink-0 text-muted-foreground transition-transform duration-200',
-                !open && '-rotate-90',
-              )}
-            />
-            {onAsk ? translate('sessionsUpcomingDates') : translate('sessionsDates')}
-            <span className="text-muted-foreground tabular-nums">{sessions.length}</span>
-          </button>
-          {open && (
-            <div id={id} className="grid gap-1">
-              <ul aria-label={first.title} className="-mx-3 grid gap-0.5">
-                {shown.map((session) => (
-                  <DateRow key={session.id} session={session} onAsk={onAsk} />
-                ))}
-              </ul>
-              {sessions.length > DATES_SHOWN && (
-                <Button variant="ghost" size="sm" className="w-fit" onClick={() => setAll(!all)}>
-                  {all
-                    ? translate('sessionsShowFewer')
-                    : translate('sessionsShowAll', { count: sessions.length })}
-                </Button>
-              )}
-            </div>
-          )}
-        </div>
+        <SeriesDates title={first.title} sessions={sessions} />
       </div>
     </li>
   )
@@ -835,46 +891,23 @@ const listQuery = (which: 'upcoming' | 'past') => ({
   queryFn: () => listSessions(which),
 })
 
-/** Upcoming sessions as cards, each with its actions; past ones (no `onAsk`) as compact rows in one card. */
-function SessionList({
-  when: which,
+/** Upcoming sessions as cards, each with its actions. */
+function UpcomingList({
+  sessions,
   onAsk,
 }: {
-  when: 'upcoming' | 'past'
-  onAsk?: (asking: Asking) => void
+  sessions: ClientSession[]
+  onAsk: (asking: Asking) => void
 }) {
-  const query = useQuery(listQuery(which))
-  if (query.isPending) return <Loader label={translate('sessionsLoading')} className="min-h-40" />
-  if (query.error)
+  if (sessions.length === 0)
     return (
-      <div className={cn(cardClass, 'p-5 sm:p-6')}>
-        <RetryAlert what={translate('sessionsYour')} onRetry={() => void query.refetch()} />
-      </div>
-    )
-  if (query.data.length === 0)
-    return onAsk ? (
       <EmptyState icon={CalendarDays} title={translate('sessionsNoneUpcoming')}>
         {translate('sessionsNoneUpcomingText')}
       </EmptyState>
-    ) : (
-      <p className={cn(cardClass, metaClass, 'p-5 sm:p-6')}>{translate('sessionsNonePast')}</p>
-    )
-  const groups = groupSessions(query.data)
-  if (!onAsk)
-    return (
-      <ul className={cn(cardClass, 'divide-y overflow-hidden')}>
-        {groups.map((group) =>
-          group.kind === 'series' ? (
-            <SeriesCard key={group.series.id} series={group.series} sessions={group.sessions} />
-          ) : (
-            <PastRow key={group.session.id} session={group.session} />
-          ),
-        )}
-      </ul>
     )
   return (
     <ul className="grid gap-4">
-      {groups.map((group) =>
+      {groupSessions(sessions).map((group) =>
         group.kind === 'series' ? (
           <SeriesCard
             key={group.series.id}
@@ -890,13 +923,34 @@ function SessionList({
   )
 }
 
-/** The header's figures: how many sessions are ahead and when the next is; none while there are none. */
+/** Past sessions as compact rows in one card; first the series whose every upcoming date was cancelled. */
+function PastList({ sessions, ended }: { sessions: ClientSession[]; ended: ClientSession[] }) {
+  if (sessions.length === 0 && ended.length === 0)
+    return <p className={cn(cardClass, metaClass, 'p-5 sm:p-6')}>{translate('sessionsNonePast')}</p>
+  const over = new Set(ended.map((s) => s.series?.id))
+  return (
+    <ul className={cn(cardClass, 'divide-y overflow-hidden')}>
+      {groupSessions([...ended, ...sessions]).map((group) =>
+        group.kind === 'series' ? (
+          <PastSeriesRow
+            key={group.series.id}
+            series={group.series}
+            sessions={group.sessions}
+            cancelled={over.has(group.series.id)}
+          />
+        ) : (
+          <PastRow key={group.session.id} session={group.session} />
+        ),
+      )}
+    </ul>
+  )
+}
+
+/** The header's figure: when the next session is (the tabs count the rest); none while there is none. */
 function upcomingFigures(sessions: ClientSession[] = []): KeyFigure[] {
-  const open = sessions.filter(isOpen)
-  const next = open[0]
+  const next = sessions.find(isOpen)
   if (!next) return []
   return [
-    { key: 'upcoming', label: translate('sessionsUpcoming'), value: open.length },
     {
       key: 'next',
       label: translate('sessionsNext'),
@@ -906,11 +960,15 @@ function upcomingFigures(sessions: ClientSession[] = []): KeyFigure[] {
   ]
 }
 
+type Tab = 'upcoming' | 'past'
+
 export function PortalSessions() {
   const supplier = useSupplier()
   const [asking, setAsking] = useState<Asking | null>(null)
+  const [tab, setTab] = useState<Tab>('upcoming')
   const participant = usePortalParticipant()
   const upcoming = useQuery(listQuery('upcoming'))
+  const past = useQuery(listQuery('past'))
   const cancellable = upcoming.data?.some((s) => s.can_cancel) === true
   const booking = useQuery({
     queryKey: sessionKeys.booking,
@@ -918,8 +976,26 @@ export function PortalSessions() {
     retry: false,
     enabled: !participant,
   })
+  const split = splitUpcoming(upcoming.data ?? [])
+  const query = tab === 'upcoming' ? upcoming : past
+
+  const body = () => {
+    if (query.isPending) return <Loader label={translate('sessionsLoading')} className="min-h-40" />
+    if (query.error)
+      return (
+        <div className={cn(cardClass, 'p-5 sm:p-6')}>
+          <RetryAlert what={translate('sessionsYour')} onRetry={() => void query.refetch()} />
+        </div>
+      )
+    return tab === 'upcoming' ? (
+      <UpcomingList sessions={split.upcoming} onAsk={setAsking} />
+    ) : (
+      <PastList sessions={past.data ?? []} ended={split.ended} />
+    )
+  }
+
   return (
-    <div className="grid gap-8 sm:gap-10">
+    <div className="grid gap-6 sm:gap-8">
       <PageHeader
         title={translate('sessions')}
         figures={upcomingFigures(upcoming.data)}
@@ -937,13 +1013,27 @@ export function PortalSessions() {
       >
         {translate('sessionsIntro', { supplier })}
       </PageHeader>
-      <section aria-labelledby="sessions-upcoming" className="grid gap-3">
-        <SectionTitle
-          id="sessions-upcoming"
+      <div className="grid gap-4">
+        <ListTabs
+          value={tab}
+          onChange={setTab}
+          tabs={[
+            {
+              key: 'upcoming',
+              label: translate('sessionsUpcoming'),
+              count: groupSessions(split.upcoming).length,
+            },
+            {
+              key: 'past',
+              label: translate('sessionsPast'),
+              count: groupSessions([...split.ended, ...(past.data ?? [])]).length,
+            },
+          ]}
           action={
+            tab === 'upcoming' &&
             cancellable && (
               <PreviewLock>
-                <Button variant="outline" size="sm" onClick={() => setAsking({ kind: 'period' })}>
+                <Button variant="outline" onClick={() => setAsking({ kind: 'period' })}>
                   <CalendarRange aria-hidden />
                   {translate('cancelPeriodOpen')}
                 </Button>
@@ -951,14 +1041,9 @@ export function PortalSessions() {
             )
           }
         >
-          {translate('sessionsUpcoming')}
-        </SectionTitle>
-        <SessionList when="upcoming" onAsk={setAsking} />
-      </section>
-      <section aria-labelledby="sessions-past" className="grid gap-3">
-        <SectionTitle id="sessions-past">{translate('sessionsPast')}</SectionTitle>
-        <SessionList when="past" />
-      </section>
+          {body()}
+        </ListTabs>
+      </div>
       {asking && asking.kind !== 'reschedule' && (
         <CancelSessionsDialog
           ask={asking}

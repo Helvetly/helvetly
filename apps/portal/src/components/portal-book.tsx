@@ -533,9 +533,12 @@ export function PortalBook() {
   }
   return (
     <div className="grid gap-6 sm:gap-8">
-      <PageHeader title={translate('bookTitle')}>
-        {query.data?.policy_text || translate('bookIntro')}
-      </PageHeader>
+      <PageHeader title={translate('bookTitle')}>{translate('bookIntro')}</PageHeader>
+      {query.data?.policy_text && (
+        <p className="-mt-2 text-body text-pretty text-muted-foreground sm:-mt-4">
+          {query.data.policy_text}
+        </p>
+      )}
       {body()}
     </div>
   )
