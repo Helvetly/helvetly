@@ -138,6 +138,26 @@ func TestCompleteAndReopen(t *testing.T) {
 
 	// Only active or ended engagements can be marked done.
 	scheduled := e.create(b, input(e.client(b), map[string]any{"start_date": "2026-12-01"}))
+	// Not started: no current period, its first one as next_period.
+	var next struct {
+		Data struct {
+			Status        string `json:"status"`
+			CurrentPeriod *struct{ ID string }
+			NextPeriod    *struct {
+				StartsOn string `json:"starts_on"`
+				EndsOn   string `json:"ends_on"`
+				State    string `json:"state"`
+			} `json:"next_period"`
+		} `json:"data"`
+	}
+	e.do(b, "GET", "/api/v1/engagements/"+scheduled.ID, nil, 200, &next)
+	if n := next.Data; n.Status != "scheduled" || n.CurrentPeriod != nil || n.NextPeriod == nil ||
+		n.NextPeriod.StartsOn != "2026-12-01" || n.NextPeriod.EndsOn != "2026-12-31" || n.NextPeriod.State != "upcoming" {
+		t.Fatalf("scheduled view %+v %+v", n, n.NextPeriod)
+	}
+	if eng := e.create(b, input(e.client(b), nil)); eng.CurrentPeriod == nil {
+		t.Fatal("a started engagement has a current period")
+	}
 	e.fails(b, "POST", "/api/v1/engagements/"+scheduled.ID+"/complete", nil, 409, "not_completable")
 	e.do(b, "POST", base+"/cancel", map[string]any{"cancelled_on": "2026-11-30"}, 200, nil)
 	e.do(b, "POST", base+"/complete", nil, 200, &out) // cancelled for a later day: still active today

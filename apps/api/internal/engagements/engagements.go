@@ -132,8 +132,10 @@ type EngagementView struct {
 	UnitPriceGross invoicecalc.Money `json:"unit_price_gross"`
 	Status         string            `json:"status"`
 	CurrentPeriod  *PeriodSummary    `json:"current_period"`
-	Attention      []string          `json:"attention"`
-	periods        []PeriodSummary
+	// NextPeriod is the first period while the engagement has not started (no current period yet), else nil.
+	NextPeriod *PeriodSummary `json:"next_period"`
+	Attention  []string       `json:"attention"`
+	periods    []PeriodSummary
 }
 
 // lastDay is the last day the engagement runs: the earlier of end_date and cancelled_on ("" = open-ended).
@@ -314,6 +316,9 @@ func derive(e store.Engagement, periods []store.EngagementPeriod, today string) 
 	}
 	if v.CurrentPeriod == nil && len(v.periods) > 0 && v.periods[0].State != "upcoming" {
 		v.CurrentPeriod = &v.periods[0]
+	}
+	if n := len(v.periods); v.CurrentPeriod == nil && n > 0 && v.periods[n-1].State == "upcoming" {
+		v.NextPeriod = &v.periods[n-1]
 	}
 	v.Attention = attention(e, v)
 	return v

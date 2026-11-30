@@ -10367,6 +10367,17 @@
               }
             ]
           },
+          "next_period": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/EngagementPeriod"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The first period while the engagement has not started (current_period is null then); null otherwise."
+          },
           "attention": {
             "type": "array",
             "items": {
