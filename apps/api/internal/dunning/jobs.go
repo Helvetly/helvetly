@@ -198,7 +198,7 @@ func (s *Service) DigestSection(ctx context.Context, ws store.Workspace, now tim
 		if !r.Confirmed {
 			outcome = "delivery unconfirmed"
 		}
-		lines[i] = engagements.DigestLine{Text: fmt.Sprintf("%s %s for %s, %s: %s %s",
+		lines[i] = engagements.DigestLine{Key: fmt.Sprintf("dunning:%s:%d", r.InvoiceID, r.Level), Text: fmt.Sprintf("%s %s for %s, %s: %s %s",
 			title, outcome, r.Number, r.ClientName, r.Currency, r.Total.Swiss("'")),
 			Path: "/invoices?id=" + url.QueryEscape(r.InvoiceID)}
 	}

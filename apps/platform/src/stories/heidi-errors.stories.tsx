@@ -80,15 +80,15 @@ const failsWith = (code: string, text: RegExp): Story => ({
     await expect(alert).not.toHaveTextContent(serverWords)
     await expect(alert).not.toHaveTextContent(/OpenAI|reconcil/i)
 
-    // The icon sits on the first line of text; Retry comes after the text, below it.
+    // The icon sits on the first line of text; Retry is at the end of the row, beside the words.
     const message = within(alert).getByText(text)
     const retry = within(alert).getByRole('button', { name: 'Retry' })
     const icon = alert.querySelector('svg')
     if (!icon) throw new Error('alert icon')
     const top = message.getBoundingClientRect().top
     await expect(Math.abs(icon.getBoundingClientRect().top - top)).toBeLessThan(6)
-    await expect(retry.getBoundingClientRect().top).toBeGreaterThanOrEqual(
-      message.getBoundingClientRect().bottom - 1,
+    await expect(retry.getBoundingClientRect().left).toBeGreaterThanOrEqual(
+      message.getBoundingClientRect().right - 1,
     )
   },
 })

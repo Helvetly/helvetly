@@ -732,7 +732,7 @@ export const SaveErrorDark: Story = {
   parameters: { ...SaveError.parameters, dark: true },
 }
 
-/** Importing is no step of the welcome, AI or not: five steps; the dashboard offers it (Pages/Dashboard ImportCard). */
+/** Importing is no step of the welcome, AI or not: five steps; Documents and each list offer it. */
 const aiHandlers = [
   http.get('/api/v1/auth/config', () =>
     HttpResponse.json({
