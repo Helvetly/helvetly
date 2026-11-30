@@ -9,7 +9,7 @@ import {
   portalProfile,
   portalSession,
 } from '@/mocks/portal'
-import { schedulingHandlers } from '@/mocks/scheduling'
+import { oneOffSessions, schedulingHandlers, tomorrowSession } from '@/mocks/scheduling'
 
 import { PortalOverview } from './portal-overview'
 
@@ -23,11 +23,18 @@ export default meta
 type Story = StoryObj<typeof meta>
 
 const year = new Date().getFullYear()
+/** Waits for the element `selector` names inside `root` (a stat card, an item) and returns it. */
+const found = (root: Element, selector: string) =>
+  waitFor(() => {
+    const element = root.querySelector<HTMLElement>(selector)
+    if (!element) throw new Error(`${selector} not shown yet`)
+    return element
+  })
 const phone = {
   viewport: { options: { phone: { name: 'Phone', styles: { width: '390px', height: '844px' } } } },
 }
 
-/** The greeting with key figures; money due as a card with each open invoice, usage, new files and links. */
+/** The greeting, the figures as stat cards, what is important now in plain words, and new files; no link list. */
 export const Filled: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement)
@@ -42,55 +49,44 @@ export const Filled: Story = {
       canvas.getByText('Muster GmbH shares your invoices, work and documents here.'),
     ).toBeVisible()
 
-    const figures = within(await canvas.findByLabelText('Summary'))
-    await expect(figures.getByText('CHF 4’800.00')).toBeVisible()
-    // Five shared files make the documents figure; no session, so no session figure.
-    await expect(await figures.findByText('5')).toBeVisible()
-    await expect(figures.queryByText('Next session')).toBeNull()
+    const stats = await canvas.findByRole('region', { name: 'Summary' })
+    const due = within(await found(stats, '[data-stat="due"]'))
+    await expect(due.getByText('CHF 4’800.00')).toBeVisible()
+    await expect(due.getByText('CHF 860.00 overdue')).toBeVisible()
+    await expect(stats.querySelector('[data-stat="due"]')).toHaveAttribute('href', '/invoices/')
+    const documents = await found(stats, '[data-stat="documents"]')
+    await expect(within(documents).getByText('5')).toBeVisible()
+    await expect(within(documents).getByText('1 to sign')).toBeVisible()
+    // No Scheduling: no session figure.
+    await expect(stats.querySelector('[data-stat="session"]')).toBeNull()
+    const engagements = await found(stats, '[data-stat="engagements"]')
+    await expect(within(engagements).getByText('Website maintenance · 125% used')).toBeVisible()
 
-    const money = canvas.getByRole('region', { name: 'Amount due' })
-    await expect(within(money).getByText('CHF 860.00 overdue')).toBeVisible()
-    const rows = within(within(money).getByRole('list', { name: 'Open invoices' })).getAllByRole(
-      'listitem',
-    )
-    // The most urgent first: the overdue one.
-    await expect(rows[0]).toHaveTextContent(`Invoice ${year}-009`)
-    await expect(within(rows[0]!).getByText(/12 days overdue/)).toBeVisible()
+    const important = canvas.getByRole('region', { name: 'Important now' })
+    const items = within(important).getAllByRole('listitem')
+    // The most urgent first: the overdue invoice, in plain words, with Pay and its PDF.
+    await expect(items[0]).toHaveTextContent(`Invoice ${year}-009 of CHF 860.00 is 12 days overdue`)
     await expect(
-      within(money).getByRole('link', { name: `Download PDF of invoice ${year}-009` }),
+      within(items[0]!).getByRole('button', { name: `Pay invoice ${year}-009` }),
+    ).toBeVisible()
+    await expect(
+      within(items[0]!).getByRole('link', { name: `Download PDF of invoice ${year}-009` }),
     ).toHaveAttribute('href', `${P}/invoices/inv_3/pdf`)
-    await expect(within(money).getByRole('link', { name: 'All invoices' })).toHaveAttribute(
-      'href',
-      '/invoices/',
-    )
-    // Invoices are in the money card only: no to-do list repeating them.
-    await expect(canvas.queryByRole('region', { name: 'Needs your attention' })).toBeNull()
+    await expect(
+      within(important).getByText(`Invoice ${year}-012 of CHF 700.00 is due in 5 days`),
+    ).toBeVisible()
+    await expect(
+      await within(important).findByText('1 document waits for your signature'),
+    ).toBeVisible()
+    await expect(within(important).queryByText(/All set/)).toBeNull()
 
-    // Usage: the engagement closest to its limit, named and linked to its row, with how many more are active.
-    const usage = await canvas.findByRole('region', { name: 'Engagement usage' })
-    await expect(within(usage).getByText('125% used')).toBeVisible()
-    await expect(within(usage).getByRole('link', { name: 'Website maintenance' })).toHaveAttribute(
-      'href',
-      '/engagements/#eng_2',
-    )
-    await expect(within(usage).getByText('7.5 of 6 hours used', { exact: false })).toBeVisible()
-    await expect(within(usage).getByRole('progressbar')).toHaveAccessibleName('7.5 of 6 hours used')
-    await expect(within(usage).getByRole('link', { name: '+1 more' })).toHaveAttribute(
-      'href',
-      '/engagements/',
-    )
+    // The header already navigates: no list of links to the other pages.
+    await expect(canvas.queryByRole('region', { name: 'Your portal' })).toBeNull()
 
-    const documents = canvas.getByRole('region', { name: 'Recently shared' })
-    await expect(await within(documents).findByText('Contract.pdf')).toBeVisible()
-    await expect(within(documents).getByText(`Quote Q-${year}-002 · Rev. 2`)).toBeVisible()
-    await expect(within(documents).getAllByRole('listitem')).toHaveLength(3)
-
-    const links = canvas.getByRole('region', { name: 'Your portal' })
-    await expect(within(links).getByRole('link', { name: /^Invoices\s*3 open/ })).toHaveAttribute(
-      'href',
-      '/invoices/',
-    )
-    await expect(within(links).getByRole('link', { name: /^Documents\s*5 files/ })).toBeVisible()
+    const recent = canvas.getByRole('region', { name: 'Recently shared' })
+    await expect(await within(recent).findByText('Contract.pdf')).toBeVisible()
+    await expect(within(recent).getByText(`Quote Q-${year}-002 · Rev. 2`)).toBeVisible()
+    await expect(within(recent).getAllByRole('listitem')).toHaveLength(3)
   },
 }
 
@@ -175,13 +171,17 @@ export const SeveralCurrencies: Story = {
     },
   },
   play: async ({ canvasElement }) => {
-    const tiles = within(await within(canvasElement).findByLabelText('Summary'))
-    await expect(tiles.getByText('CHF 4’800.00')).toBeVisible()
-    await expect(tiles.getByText('EUR 50.50')).toBeVisible()
+    const stats = await within(canvasElement).findByRole('region', { name: 'Summary' })
+    await expect(
+      within(await found(stats, '[data-stat="due"]')).getByText('CHF 4’800.00 + EUR 50.50'),
+    ).toBeVisible()
   },
 }
 
-/** Nothing due, no engagements, no files: one calm line instead of empty money cards, and no empty sections. */
+const later = oneOffSessions[2]!
+const S = `${P}/scheduling`
+
+/** Nothing pending: "Nothing due" in its stat card, one friendly line instead of a list, with the next session. */
 export const NothingDue: Story = {
   parameters: {
     msw: {
@@ -191,23 +191,33 @@ export const NothingDue: Story = {
         ),
         http.get(`${P}/engagements`, () => HttpResponse.json({ data: [] })),
         http.get(`${P}/documents`, () => HttpResponse.json({ data: [] })),
+        http.get(`${P}/signatures`, () => HttpResponse.json({ data: [] })),
+        http.get(`${S}/occurrences`, ({ request }) =>
+          HttpResponse.json({
+            data: new URL(request.url).searchParams.get('when') === 'past' ? [] : [later],
+          }),
+        ),
+        ...schedulingHandlers,
         ...portalHandlers,
       ],
     },
   },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement)
-    const line = await canvas.findByRole('region', { name: 'All invoices paid' })
-    await expect(within(line).getByRole('link', { name: 'All invoices' })).toBeVisible()
-    // A compact line, never a big empty card.
-    await expect(line.getBoundingClientRect().height).toBeLessThan(100)
-    // No figures to show: the header has none.
-    await expect(canvas.queryByLabelText('Summary')).toBeNull()
+    const stats = await canvas.findByRole('region', { name: 'Summary' })
+    const due = await found(stats, '[data-stat="due"]')
+    await expect(within(due).getByText('Nothing due')).toBeVisible()
+    await expect(within(due).getByText('All invoices paid')).toBeVisible()
+    const important = canvas.getByRole('region', { name: 'Important now' })
+    const line = await found(important, '[data-all-set]')
+    await expect(within(line).getByText('All set — nothing needs your attention')).toBeVisible()
+    await expect(await within(line).findByText(/^Next: /)).toBeVisible()
+    await expect(within(important).queryByRole('listitem')).toBeNull()
+    // A compact card, never a big empty one.
+    await expect(important.getBoundingClientRect().height).toBeLessThan(140)
     await waitFor(() =>
       expect(canvas.queryByRole('region', { name: 'Recently shared' })).toBeNull(),
     )
-    await expect(canvas.queryByRole('region', { name: 'Engagement usage' })).toBeNull()
-    await expect(canvas.queryByRole('region', { name: 'Needs your attention' })).toBeNull()
   },
 }
 
@@ -216,7 +226,7 @@ export const NothingDueDark: Story = {
   parameters: { ...NothingDue.parameters, dark: true },
 }
 
-/** No invoices at all: the line says nothing is due. */
+/** No invoices at all: the stat says nothing is due and no invoice yet. */
 export const NoInvoices: Story = {
   parameters: {
     msw: {
@@ -227,13 +237,57 @@ export const NoInvoices: Story = {
     },
   },
   play: async ({ canvasElement }) => {
+    const stats = await within(canvasElement).findByRole('region', { name: 'Summary' })
+    const due = within(await found(stats, '[data-stat="due"]'))
+    await expect(due.getByText('Nothing due')).toBeVisible()
+    await expect(due.getByText('No invoices yet')).toBeVisible()
+  },
+}
+
+/** A session tomorrow with its Zoom meeting already made: the sentence, Join meeting and the link itself. */
+export const SessionTomorrow: Story = {
+  parameters: {
+    msw: {
+      handlers: [
+        http.get(`${P}/invoices`, () =>
+          HttpResponse.json({ data: portalInvoices.filter((i) => i.status === 'paid') }),
+        ),
+        http.get(`${P}/signatures`, () => HttpResponse.json({ data: [] })),
+        http.get(`${S}/occurrences`, ({ request }) =>
+          HttpResponse.json({
+            data: new URL(request.url).searchParams.get('when') === 'past' ? [] : [tomorrowSession],
+          }),
+        ),
+        ...schedulingHandlers,
+        ...portalHandlers,
+      ],
+    },
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement)
+    const important = await canvas.findByRole('region', { name: 'Important now' })
+    const item = within(await found(important, '[data-item="session"]'))
     await expect(
-      await within(canvasElement).findByRole('region', { name: 'Nothing due' }),
+      item.getByText(/^You have a session tomorrow at \d\d:00 with Renata Giannini$/),
+    ).toBeVisible()
+    await expect(
+      item.getByRole('link', { name: /^Join meeting: Coaching session/ }),
+    ).toHaveAttribute('href', 'https://zoom.us/j/81234567890')
+    await expect(item.getByRole('link', { name: 'zoom.us/j/81234567890' })).toBeVisible()
+    await expect(item.getByRole('link', { name: /^Add to calendar: / })).toBeVisible()
+    const stats = canvas.getByRole('region', { name: 'Summary' })
+    await expect(
+      within(await found(stats, '[data-stat="session"]')).getByText('Tomorrow'),
     ).toBeVisible()
   },
 }
 
-/** No engagements: no usage card. */
+export const SessionTomorrowDark: Story = {
+  ...SessionTomorrow,
+  parameters: { ...SessionTomorrow.parameters, dark: true },
+}
+
+/** No engagements: the stat shows none active. */
 export const NoEngagements: Story = {
   parameters: {
     msw: {
@@ -245,13 +299,14 @@ export const NoEngagements: Story = {
   },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement)
-    await expect(await canvas.findByRole('region', { name: 'Amount due' })).toBeVisible()
+    const stats = await canvas.findByRole('region', { name: 'Summary' })
+    const card = await found(stats, '[data-stat="engagements"]')
+    await expect(within(card).getByText('0')).toBeVisible()
     await expect(await canvas.findByRole('region', { name: 'Recently shared' })).toBeVisible()
-    await expect(canvas.queryByRole('region', { name: 'Engagement usage' })).toBeNull()
   },
 }
 
-/** One active engagement: no "+N more"; a past one never fills the usage card. */
+/** One active engagement: its name and how much is used; a past one never counts. */
 export const OneEngagement: Story = {
   parameters: {
     msw: {
@@ -266,20 +321,14 @@ export const OneEngagement: Story = {
     },
   },
   play: async ({ canvasElement }) => {
-    const usage = within(
-      await within(canvasElement).findByRole('region', { name: 'Engagement usage' }),
-    )
-    await expect(await usage.findByText('40% used')).toBeVisible()
-    await expect(usage.getByRole('link', { name: 'Support retainer' })).toHaveAttribute(
-      'href',
-      '/engagements/#eng_1',
-    )
-    await expect(usage.getByText(/4 of 10 hours used · \d+ days? left|Last day/)).toBeVisible()
-    await expect(usage.queryByRole('link', { name: /more/ })).toBeNull()
+    const stats = await within(canvasElement).findByRole('region', { name: 'Summary' })
+    const card = within(await found(stats, '[data-stat="engagements"]'))
+    await expect(card.getByText('1')).toBeVisible()
+    await expect(card.getByText('Support retainer · 40% used')).toBeVisible()
   },
 }
 
-/** Only past engagements: no usage card, as with none. */
+/** Only past engagements: none active, as with none. */
 export const OnlyPastEngagements: Story = {
   parameters: {
     msw: {
@@ -292,9 +341,9 @@ export const OnlyPastEngagements: Story = {
     },
   },
   play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement)
-    await expect(await canvas.findByRole('region', { name: 'Amount due' })).toBeVisible()
-    await waitFor(() => expect(canvas.queryByText('Engagement usage')).toBeNull())
+    const stats = await within(canvasElement).findByRole('region', { name: 'Summary' })
+    const card = await found(stats, '[data-stat="engagements"]')
+    await expect(within(card).getByText('0')).toBeVisible()
   },
 }
 
@@ -338,15 +387,19 @@ export const LongCompanyName: Story = {
   },
 }
 
-/** A phone: one column in priority order (money, usage, files, links), nothing wider than the screen. */
+/** A phone: two stat columns, then what is important, then new files; nothing wider than the screen. */
 export const Phone: Story = {
   parameters: phone,
   globals: { viewport: { value: 'phone' } },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement)
-    const money = await canvas.findByRole('region', { name: 'Amount due' })
+    const stats = await canvas.findByRole('region', { name: 'Summary' })
+    const important = await canvas.findByRole('region', { name: 'Important now' })
     const documents = await canvas.findByRole('region', { name: 'Recently shared' })
-    await expect(money.getBoundingClientRect().bottom).toBeLessThanOrEqual(
+    await expect(stats.getBoundingClientRect().bottom).toBeLessThanOrEqual(
+      important.getBoundingClientRect().top,
+    )
+    await expect(important.getBoundingClientRect().bottom).toBeLessThanOrEqual(
       documents.getBoundingClientRect().top,
     )
     await waitFor(() =>
@@ -360,30 +413,30 @@ export const PhoneDark: Story = { ...Phone, parameters: { ...Phone.parameters, d
 const withSessions = { msw: { handlers: [...schedulingHandlers, ...portalHandlers] } }
 
 /**
- * With Scheduling: the next session is the hero beside the money, with Join and Add to calendar; a free
- * cancellation ending within 24 h is the one thing that needs an answer, and the hero is never repeated there.
+ * With Scheduling: the next session is a stat and, within the week, an item in words with its meeting link, Join and
+ * Add to calendar; a free cancellation ending within 24 h asks to be managed.
  */
 export const WithSessions: Story = {
   parameters: withSessions,
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement)
-    const card = await canvas.findByRole('region', { name: 'Next session' })
-    await expect(within(card).getByText('Strategy call')).toBeVisible()
-    await expect(
-      within(card).getByText(/^(Today|Tomorrow), \d\d:\d\d–\d\d:\d\d · Zurich$/),
-    ).toBeVisible()
-    await expect(within(card).getByRole('link', { name: /^Join Strategy call/ })).toBeVisible()
-    await expect(within(card).getByRole('link', { name: /^Add to calendar: / })).toBeVisible()
-    await expect(within(card).getByRole('link', { name: 'All sessions' })).toHaveAttribute(
-      'href',
-      '/sessions/',
-    )
-    const figures = within(canvas.getByLabelText('Summary'))
-    await expect(figures.getByText('Next session')).toBeVisible()
+    const stats = await canvas.findByRole('region', { name: 'Summary' })
+    const next = await found(stats, '[data-stat="session"]')
+    await expect(within(next).getByText(/^(Today|Tomorrow)$/)).toBeVisible()
+    await expect(within(next).getByText(/^\d\d:\d\d · with Lea Meier$/)).toBeVisible()
+    await expect(next).toHaveAttribute('href', '/sessions/')
 
-    const attention = await canvas.findByRole('region', { name: 'Needs your attention' })
-    await expect(attention.querySelector('[data-attention="soc_soon"]')).toBeNull()
-    const closing = attention.querySelector<HTMLElement>('[data-attention="soc_german_5"]')!
+    const important = canvas.getByRole('region', { name: 'Important now' })
+    const session = within(await found(important, '[data-item="session"]'))
+    await expect(
+      session.getByText(/^You have a session (today|tomorrow) at \d\d:\d\d with Lea Meier$/),
+    ).toBeVisible()
+    await expect(session.getByText('Strategy call')).toBeVisible()
+    await expect(session.getByRole('link', { name: /^Join meeting: Strategy call/ })).toBeVisible()
+    await expect(session.getByRole('link', { name: 'meet.example.com/abc-defg-hij' })).toBeVisible()
+    await expect(session.getByRole('link', { name: /^Add to calendar: / })).toBeVisible()
+
+    const closing = await found(important, '[data-item="deadline-soc_german_5"]')
     await expect(
       within(closing).getByText(/^Free cancellation ends (Today|Tomorrow), /),
     ).toBeVisible()
@@ -391,16 +444,6 @@ export const WithSessions: Story = {
       'href',
       '/sessions/',
     )
-    // Wide screens: the hero on the left, the money on its right, the same height.
-    const money = canvas.getByRole('region', { name: 'Amount due' })
-    await expect(money.getBoundingClientRect().left).toBeGreaterThan(
-      card.getBoundingClientRect().right,
-    )
-    await expect(money.getBoundingClientRect().top).toBe(card.getBoundingClientRect().top)
-    const links = canvas.getByRole('region', { name: 'Your portal' })
-    await expect(
-      within(links).getByRole('link', { name: /^Sessions\s*\d+ upcoming/ }),
-    ).toHaveAttribute('href', '/sessions/')
   },
 }
 
@@ -409,16 +452,17 @@ export const WithSessionsDark: Story = {
   parameters: { ...WithSessions.parameters, dark: true },
 }
 
-/** A phone with sessions: the hero first, then the money, nothing wider than the screen. */
+/** A phone with sessions: the stats, then the items, nothing wider than the screen. */
 export const PhoneWithSessions: Story = {
   parameters: { ...phone, ...withSessions },
   globals: { viewport: { value: 'phone' } },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement)
-    const card = await canvas.findByRole('region', { name: 'Next session' })
-    const money = await canvas.findByRole('region', { name: 'Amount due' })
-    await expect(card.getBoundingClientRect().bottom).toBeLessThanOrEqual(
-      money.getBoundingClientRect().top,
+    const stats = await canvas.findByRole('region', { name: 'Summary' })
+    const important = await canvas.findByRole('region', { name: 'Important now' })
+    await waitFor(() => expect(important.querySelector('[data-item="session"]')).not.toBeNull())
+    await expect(stats.getBoundingClientRect().bottom).toBeLessThanOrEqual(
+      important.getBoundingClientRect().top,
     )
     await waitFor(() =>
       expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(window.innerWidth),
@@ -474,8 +518,8 @@ export const InvoicesError: Story = {
     },
   },
   play: async ({ canvasElement }) => {
-    const due = await within(canvasElement).findByRole('region', { name: 'Amount due' })
-    await expect(await within(due).findByRole('alert')).toHaveTextContent(
+    const important = await within(canvasElement).findByRole('region', { name: 'Important now' })
+    await expect(await within(important).findByRole('alert')).toHaveTextContent(
       'Your invoices couldn’t be loaded',
     )
   },

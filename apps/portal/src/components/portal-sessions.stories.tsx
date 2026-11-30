@@ -12,7 +12,9 @@ import {
   oneOffSessions,
   request,
   schedulingHandlers,
+  tomorrowSession,
   upcomingSessions,
+  yogaCancelled,
 } from '@/mocks/scheduling'
 
 import { PortalSessions } from './portal-sessions'
@@ -43,6 +45,11 @@ export default meta
 type Story = StoryObj<typeof meta>
 
 const body = () => within(document.body)
+/** Chooses the Upcoming or Past tab and returns its panel. */
+const openTab = async (name: 'Upcoming' | 'Past') => {
+  await userEvent.click(await body().findByRole('tab', { name: new RegExp(`^${name}`) }))
+  return body().getByRole('tabpanel')
+}
 /** Opens a one-off session's "…" menu and picks the item whose accessible name matches. */
 const pick = async (canvas: ReturnType<typeof within>, title: string, item: RegExp) => {
   const card = (await canvas.findByText(title)).closest('li')!
@@ -70,17 +77,34 @@ const hour = 3_600_000
 /** The bodies of the cancellations a story sent (previews left out). */
 const sentBodies: unknown[] = []
 
-/** Upcoming with the join link only within 24 h, deadlines in words, and past ones with their attendance. */
+/** Upcoming and Past tabs with counts, the meeting link wherever there is one, deadlines in words, attendance. */
 export const Filled: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement)
     await expect(await canvas.findByText('Strategy call')).toBeVisible()
+    // Three one-offs and the German series ahead; the Yoga series (every date cancelled) is past.
+    await expect(canvas.getByRole('tab', { name: 'Upcoming 4' })).toHaveAttribute(
+      'aria-selected',
+      'true',
+    )
+    await waitFor(() => expect(canvas.getByRole('tab', { name: 'Past 5' })).toBeVisible())
     await expect(canvas.getAllByRole('link', { name: /^Join/ })).toHaveLength(1)
+    await expect(
+      canvas.getByRole('link', { name: 'meet.example.com/abc-defg-hij' }),
+    ).toHaveAttribute('href', 'https://meet.example.com/abc-defg-hij')
     await expect(canvas.getAllByText(/^Free cancellation until/).length).toBeGreaterThan(0)
     await expect(canvas.getByText('The free cancellation period has ended')).toBeVisible()
     await expect(canvas.getAllByText(/· Zurich time$/).length).toBeGreaterThan(0)
-    await expect(canvas.getByText('Moved')).toBeVisible()
-    const past = canvas.getByRole('region', { name: 'Past' })
+    await expect(canvas.getAllByText('Moved').length).toBeGreaterThan(0)
+    await expect(canvas.getAllByRole('link', { name: /^Add to calendar: / })[0]).toHaveAttribute(
+      'href',
+      `${S}/occurrences/soc_soon/ics`,
+    )
+    await expect(await canvas.findByRole('link', { name: 'Book a session' })).toHaveAttribute(
+      'href',
+      '/book/',
+    )
+    const past = await openTab('Past')
     await expect(await within(past).findByText('Attended')).toBeVisible()
     await expect(within(past).getByText('Cancelled late')).toBeVisible()
     await expect(within(past).getByText('Missed')).toBeVisible()
@@ -90,14 +114,6 @@ export const Filled: Story = {
         .queryAllByRole('button')
         .every((button) => button.hasAttribute('aria-expanded')),
     ).toBe(true)
-    await expect(canvas.getAllByRole('link', { name: /^Add to calendar: / })[0]).toHaveAttribute(
-      'href',
-      `${S}/occurrences/soc_soon/ics`,
-    )
-    await expect(await canvas.findByRole('link', { name: 'Book a session' })).toHaveAttribute(
-      'href',
-      '/book/',
-    )
   },
 }
 export const FilledDark: Story = { ...Filled, parameters: { ...meta.parameters, dark: true } }
@@ -107,18 +123,21 @@ export const Phone: Story = {
   globals: { viewport: { value: 'phone' } },
   play: async ({ canvasElement }) => {
     await within(canvasElement).findByText('Strategy call')
-    await within(canvasElement).findAllByText('Attended')
+    await waitFor(() =>
+      expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(window.innerWidth),
+    )
+    await within(await openTab('Past')).findAllByText('Attended')
     await waitFor(() =>
       expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(window.innerWidth),
     )
   },
 }
 
-/** Ahead: how many sessions and when the next is, in the header. */
+/** Ahead: when the next session is, in the header. */
 export const HeaderFigures: Story = {
   play: async ({ canvasElement }) => {
     const summary = await within(canvasElement).findByLabelText('Summary')
-    await expect(summary.querySelector('[data-figure="upcoming"]')).not.toBeNull()
+    await expect(summary.querySelector('[data-figure="next"]')).not.toBeNull()
     await expect(within(summary).getByText('Next session')).toBeVisible()
   },
 }
@@ -126,7 +145,7 @@ export const HeaderFigures: Story = {
 /** Past sessions are compact rows of one card, each with how it went and nothing to ask. */
 export const PastSessions: Story = {
   play: async () => {
-    const past = within(document.body).getByRole('region', { name: 'Past' })
+    const past = await openTab('Past')
     await within(past).findByText('Missed')
     const lists = past.querySelectorAll(':scope > ul')
     await expect(lists).toHaveLength(1)
@@ -168,7 +187,7 @@ export const Preview: Story = {
   },
 }
 
-const upcomingRegion = () => within(document.body).getByRole('region', { name: 'Upcoming' })
+const upcomingRegion = () => body().getByRole('tabpanel')
 const seriesCard = async (region: HTMLElement) =>
   waitFor(() => {
     const card = region.querySelector<HTMLElement>('[data-series-card="sev_german"]')
@@ -176,8 +195,8 @@ const seriesCard = async (region: HTMLElement) =>
     return card
   })
 
-/** 53 upcoming dates of a weekly series are one card: the rule, its span and counts, the cancellation rule. */
-export const SeriesCollapsed: Story = {
+/** 53 upcoming dates of a weekly series are one card: its next date, the rule and dates left, the cancellation rule. */
+export const SeriesCard: Story = {
   play: async () => {
     const upcoming = upcomingRegion()
     const card = await seriesCard(upcoming)
@@ -186,10 +205,8 @@ export const SeriesCollapsed: Story = {
     await expect(upcoming.querySelector('ul')!.children).toHaveLength(oneOffSessions.length + 1)
     await expect(within(upcoming).getAllByText('German lessons')).toHaveLength(1)
     const inCard = within(card)
-    await expect(
-      inCard.getByText(/^Every \p{L}+, \d\d:\d\d–\d\d:\d\d · Zurich time$/u),
-    ).toBeVisible()
-    await expect(inCard.getByText(/^from .+ · 57 sessions \(52 left\)$/)).toBeVisible()
+    await expect(inCard.getByText(/^\p{L}+ · \d\d:\d\d–\d\d:\d\d · Zurich time$/u)).toBeVisible()
+    await expect(inCard.getByText(/^Every \p{L}+ · 52 upcoming$/u)).toBeVisible()
     await expect(inCard.getByText('with Anna Keller')).toBeVisible()
     await expect(
       inCard.getByText('Free cancellation up to 24 hours before each session'),
@@ -201,18 +218,25 @@ export const SeriesCollapsed: Story = {
     await expect(
       inCard.getByRole('link', { name: 'Add series to calendar: German lessons' }),
     ).toHaveAttribute('href', `${S}/series/sev_german/ics`)
-    await expect(inCard.getByText(/^Next: /)).toBeVisible()
-    // The dates stay folded: no per-date actions until asked.
-    await expect(inCard.queryByRole('button', { name: /^Actions for / })).toBeNull()
+    // The first dates show as rows, each with its status and its own actions.
+    await expect(inCard.getByRole('button', { name: /^Upcoming dates/ })).toHaveAttribute(
+      'aria-expanded',
+      'true',
+    )
+    const dates = inCard.getByRole('list', { name: 'German lessons' })
+    await expect(within(dates).getAllByText('Confirmed').length).toBeGreaterThan(0)
+    await expect(inCard.getAllByRole('button', { name: /^Actions for / }).length).toBeGreaterThan(0)
   },
 }
 
-/** Expanded: the next five dates with the cancelled and the moved one marked, then all of them. */
+/** The next five dates with the cancelled and the moved one marked, then all of them; the list folds away. */
 export const SeriesExpanded: Story = {
   play: async () => {
     const card = within(await seriesCard(upcomingRegion()))
     const toggle = card.getByRole('button', { name: /^Upcoming dates/ })
+    await userEvent.click(toggle)
     await expect(toggle).toHaveAttribute('aria-expanded', 'false')
+    await expect(card.queryByRole('list', { name: 'German lessons' })).toBeNull()
     await userEvent.click(toggle)
     await expect(toggle).toHaveAttribute('aria-expanded', 'true')
     const dates = card.getByRole('list', { name: 'German lessons' })
@@ -234,7 +258,6 @@ export const SeriesExpanded: Story = {
 export const SeriesCancelOneDate: Story = {
   play: async () => {
     const card = within(await seriesCard(upcomingRegion()))
-    await userEvent.click(card.getByRole('button', { name: /^Upcoming dates/ }))
     const [first] = card.getAllByRole('button', { name: /^Actions for / })
     await userEvent.click(first!)
     const menu = await body().findByRole('menu')
@@ -369,13 +392,46 @@ export const CancelNeedsReason: Story = {
 /** The past dates of a series are one card too, each date with its attendance and nothing to ask. */
 export const SeriesPast: Story = {
   play: async () => {
-    const past = within(document.body).getByRole('region', { name: 'Past' })
+    const past = await openTab('Past')
     const card = within(await seriesCard(past))
     await userEvent.click(card.getByRole('button', { name: /^Dates/ }))
     const dates = card.getByRole('list', { name: 'German lessons' })
     await expect(within(dates).getAllByText('Attended')).toHaveLength(5)
     await expect(card.queryByRole('button', { name: /^Actions for / })).toBeNull()
     await expect(card.queryByRole('link', { name: /^Add series/ })).toBeNull()
+  },
+}
+
+/** A series whose every upcoming date was cancelled is over: under Past, saying so, never "0 sessions (0 left)". */
+export const SeriesAllCancelled: Story = {
+  parameters: withUpcoming([onTime, ...yogaCancelled]),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement)
+    await expect(await canvas.findByText('Coaching session')).toBeVisible()
+    await expect(canvas.queryByText('Yoga')).toBeNull()
+    await expect(canvas.getByRole('tab', { name: 'Upcoming 1' })).toBeVisible()
+    const past = within(await openTab('Past'))
+    const row = (await past.findByText('Yoga')).closest('li')!
+    await expect(within(row).getByText('All upcoming dates cancelled')).toBeVisible()
+    await expect(past.queryByText(/0 sessions|0 left/)).toBeNull()
+    await userEvent.click(within(row).getByRole('button', { name: /^Dates/ }))
+    await expect(within(row).getAllByText('Cancelled')).toHaveLength(3)
+  },
+}
+
+/** A meeting already made shows at once, days or hours ahead: Join meeting and the link itself. */
+export const JoinLink: Story = {
+  parameters: withUpcoming([tomorrowSession]),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement)
+    const card = within((await canvas.findByText('Coaching session')).closest('li')!)
+    await expect(
+      card.getByRole('link', { name: /^Join meeting: Coaching session/ }),
+    ).toHaveAttribute('href', 'https://zoom.us/j/81234567890')
+    await expect(card.getByText('Join meeting')).toBeVisible()
+    await expect(card.getByRole('link', { name: 'zoom.us/j/81234567890' })).toBeVisible()
+    await expect(card.queryByText(/link shows here/)).toBeNull()
+    await expect(card.getByText(/^Tomorrow · \d\d:00–\d\d:00 · Zurich time$/)).toBeVisible()
   },
 }
 
@@ -529,7 +585,7 @@ export const Empty: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement)
     await expect(await canvas.findByText('No upcoming sessions')).toBeVisible()
-    // The past list is its own request: wait for it too.
+    await openTab('Past')
     await expect(await canvas.findByText('No past sessions in the last 12 months.')).toBeVisible()
   },
 }
@@ -551,7 +607,7 @@ export const Loading: Story = {
     await waitFor(() =>
       expect(
         within(canvasElement).getAllByRole('status', { name: 'Loading sessions' }),
-      ).toHaveLength(2),
+      ).toHaveLength(1),
     )
   },
 }

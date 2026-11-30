@@ -27,7 +27,7 @@ type ClientSession struct {
 	Status     string    `json:"status"`
 	Late       bool      `json:"late"`
 	Mode       string    `json:"mode"`
-	MeetingURL *string   `json:"meeting_url"` // open sessions only, from 24 h before the start
+	MeetingURL *string   `json:"meeting_url"` // open sessions only, as soon as the meeting exists
 	Location   *string   `json:"location"`
 	HostName   *string   `json:"host_name"`
 	ClientNote *string   `json:"client_note"`
@@ -57,9 +57,6 @@ type ClientSeries struct {
 	Total int `json:"total"`
 	Left  int `json:"left"`
 }
-
-// meetingLead is how long before the start the client sees the meeting link.
-const meetingLead = 24 * time.Hour
 
 // ClientSessions are the client's sessions: "upcoming" (open, not yet ended, by start, plus a series' cancelled
 // sessions still to come, so its card shows them among its dates) or "past" (ended or closed, the last 12 months,
@@ -118,7 +115,7 @@ func (s *Service) ClientSessions(ctx context.Context, ws store.Workspace, client
 				c.HostName = &v.Host.Name
 			}
 			if isOpen(o.Status) {
-				if v.Meeting != nil && !now.Before(o.StartsAt.Add(-meetingLead)) {
+				if v.Meeting != nil {
 					c.MeetingURL = v.Meeting.URL
 				}
 				d := schedpolicy.Deadline(o.StartsAt, policy, holidays, ws.Location())

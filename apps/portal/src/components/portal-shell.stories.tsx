@@ -327,16 +327,17 @@ export const LongWorkspaceNameDark: Story = {
 }
 
 /**
- * A wide screen: the header has the pages' width, centred: the supplier at its left, the pills in its middle and the
- * account menu at its right, lined up with the page below. A click on a tab leaves no focus box; the keyboard still
- * gets the ring.
+ * A 2000px screen: the header spans the whole width, the supplier at its left edge, the account menu at its right and
+ * the pills in the true centre of the viewport; the page below is one centred frame. A click on a tab leaves no focus
+ * box; the keyboard still gets the ring.
  */
 export const WideScreen: Story = {
   render: page(<PortalOverview />),
   globals: { viewport: { value: 'wide' } },
   parameters: {
     ...meta.parameters,
-    viewport: { options: { wide: { name: 'Wide', styles: { width: '1920px', height: '900px' } } } },
+    bare: true,
+    viewport: { options: { wide: { name: 'Wide', styles: { width: '2000px', height: '900px' } } } },
   },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement)
@@ -344,14 +345,22 @@ export const WideScreen: Story = {
     const row = canvasElement.querySelector('header > div')!.getBoundingClientRect()
     const main = canvasElement.querySelector('main')!.getBoundingClientRect()
     const nav = canvas.getByRole('navigation', { name: 'Portal' }).getBoundingClientRect()
-    // The header row and every page share one centred frame.
-    await expect(row.left).toBe(main.left)
-    await expect(row.width).toBe(main.width)
-    await expect(Math.abs(row.left - (window.innerWidth - row.right))).toBeLessThanOrEqual(1)
-    // The pills sit in the middle of it.
-    await expect(
-      Math.abs((nav.left + nav.right) / 2 - (row.left + row.right) / 2),
-    ).toBeLessThanOrEqual(1)
+    // The header row spans the viewport; the page is one centred frame below it.
+    await expect(row.left).toBe(0)
+    await expect(Math.round(row.width)).toBe(window.innerWidth)
+    await expect(main.width).toBeLessThan(window.innerWidth)
+    await expect(Math.abs(main.left - (window.innerWidth - main.right))).toBeLessThanOrEqual(1)
+    // The pills sit in the true centre of the viewport, not just between brand and account.
+    await expect(Math.abs((nav.left + nav.right) / 2 - window.innerWidth / 2)).toBeLessThanOrEqual(
+      2,
+    )
+    // The brand is pinned left and the account right, at the row's padding.
+    const brand = canvasElement
+      .querySelector('header > div > :first-child')!
+      .getBoundingClientRect()
+    const account = canvas.getByRole('button', { name: /^Account menu/ }).getBoundingClientRect()
+    await expect(brand.left).toBeLessThan(40)
+    await expect(window.innerWidth - account.right).toBeLessThan(40)
     // The active page is a filled pill with its label; the others are round icon buttons named by their label.
     await expect(overview).toHaveTextContent('Overview')
     await expect(getComputedStyle(overview).backgroundColor).not.toBe('rgba(0, 0, 0, 0)')
@@ -380,9 +389,9 @@ export const ScrolledHeader: Story = {
   parameters: Desktop.parameters,
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement)
-    await canvas.findByRole('region', { name: 'Amount due' })
+    await canvas.findByRole('region', { name: 'Important now' })
     // Every section loaded, so the page has its full height before it scrolls.
-    await canvas.findByText('Engagement usage')
+    await canvas.findByText('Website maintenance · 125% used')
     await within(await canvas.findByRole('region', { name: 'Recently shared' })).findAllByRole(
       'listitem',
     )
@@ -416,9 +425,7 @@ export const WithSessions: Story = {
     const tab = await within(nav).findByRole('link', { name: 'Sessions' })
     await expect(tab).toHaveAttribute('href', '/sessions/')
     await expect(within(nav).getAllByRole('link')).toHaveLength(5)
-    await expect(
-      await within(canvasElement).findByRole('region', { name: 'Next session' }),
-    ).toBeVisible()
+    await expect(await within(canvasElement).findByText(/^You have a session /)).toBeVisible()
     await waitFor(() =>
       expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(window.innerWidth),
     )

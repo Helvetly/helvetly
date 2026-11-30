@@ -42,7 +42,7 @@ export type ClientSession = {
   status: SessionStatus
   late: boolean
   mode: 'online' | 'live'
-  /** Open sessions only, from 24 h before the start. */
+  /** Open sessions only, as soon as the meeting exists. */
   meeting_url: string | null
   location: string | null
   host_name: string | null
@@ -381,6 +381,20 @@ export type SessionGroup =
   | { kind: 'one'; session: ClientSession }
   | { kind: 'series'; series: ClientSeries; sessions: ClientSession[] }
 
+/**
+ * The upcoming list split for the Sessions tabs: a series none of whose listed dates is still open (every one
+ * cancelled) is over for the client, so it goes with the past ones instead of showing as upcoming.
+ */
+export function splitUpcoming(sessions: ClientSession[]) {
+  const over = new Set(
+    groupSessions(sessions).flatMap((group) =>
+      group.kind === 'series' && !group.sessions.some(isOpen) ? [group.series.id] : [],
+    ),
+  )
+  const ended = (session: ClientSession) => Boolean(session.series && over.has(session.series.id))
+  return { upcoming: sessions.filter((s) => !ended(s)), ended: sessions.filter(ended) }
+}
+
 /** Each series once, where its first listed session is; one-offs as they come. */
 export function groupSessions(sessions: ClientSession[]): SessionGroup[] {
   const out: SessionGroup[] = []
@@ -420,6 +434,11 @@ const dayCode = (iso: string, zone: string) =>
 /** "Every Tuesday, 20:30–23:00", from the series' rule and one of its sessions' times. */
 export function ruleText(series: ClientSeries, session: ClientSession) {
   const time = `${formatClock(session.starts_at, session.time_zone)}–${formatClock(session.ends_at, session.time_zone)}`
+  return `${ruleEvery(series, session)}, ${time}`
+}
+
+/** "Every Tuesday" (or "Every 2 weeks on …", "Every month"): the series' rule without its times. */
+export function ruleEvery(series: ClientSeries, session: ClientSession) {
   const rule = series.recurrence
   const interval = rule?.interval || 1
   let every = translate('sessionsRepeats')
@@ -436,7 +455,7 @@ export function ruleText(series: ClientSeries, session: ClientSession) {
   } else if (rule?.freq === 'monthly') {
     every = translate('sessionsEveryMonth', { interval })
   }
-  return `${every}, ${time}`
+  return every
 }
 
 /** "Free cancellation up to 24 hours before each session", from a session's deadline; '' without one. */
@@ -458,6 +477,20 @@ export function relativeDay(iso: string, zone: string, now = new Date()) {
   if (days === 0) return translate('today')
   if (days === 1) return translate('tomorrow')
   return formatDay(iso, zone)
+}
+
+/** "Friday", the weekday of an instant in zone. */
+const formatWeekday = inZone(languageTag, { weekday: 'long' })
+
+/** "Tomorrow · 12:00–13:00" or "Friday · 12:00–13:00": the day in words (the date is on its tile) and the time. */
+export function dayAndTime(
+  session: Pick<ClientSession, 'starts_at' | 'ends_at' | 'time_zone'>,
+  now = new Date(),
+) {
+  const { starts_at: start, ends_at: end, time_zone: zone } = session
+  const relative = relativeDay(start, zone, now)
+  const day = relative === formatDay(start, zone) ? formatWeekday(start, zone) : relative
+  return `${day} · ${formatClock(start, zone)}–${formatClock(end, zone)}`
 }
 
 const HOUR_MS = 3_600_000
