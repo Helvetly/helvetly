@@ -11,6 +11,7 @@ import { AIApprovalProvider } from '@/components/ai/ai-approval'
 import { billingFixture } from '@/components/billing/billing-fixture'
 import { useImportAction } from '@/components/import/import-button'
 import { ImportDrawer } from '@/components/import/import-drawer'
+import { useBilling } from '@/lib/billing'
 import type { ImportBatch, ImportFile, ImportRecord, ImportSummary } from '@/lib/imports'
 import { aiConsent, aiNotice } from '@/mocks/ai-notice'
 import { editorApi } from '@/test/invoice-api'
@@ -628,8 +629,9 @@ export const NotInPlan: Story = {
 const ImportMenu = () => {
   const [drawer, setDrawer] = useState(false)
   const importAction = useImportAction('Import', () => setDrawer(true))
+  const billing = useBilling()
   return (
-    <div className="p-8">
+    <div className="p-8" data-billing={billing.data ? 'ready' : undefined}>
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
           <Button variant="outline">More actions</Button>
@@ -641,20 +643,18 @@ const ImportMenu = () => {
   )
 }
 
-/** A page's "…" menu on Basic: Import keeps the plan's tag and opens the upgrade offer instead of the drawer. */
+/** A page's "…" menu on Basic: Import opens the upgrade offer instead of the drawer. */
 export const MenuItemOnBasic: Story = {
   render: () => <ImportMenu />,
   parameters: { layout: 'centered', msw: { handlers: [sessionHandler(), onPlan('basic')] } },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement)
+    // Locked once billing answers: the item then opens the offer, with no padlock beside it.
+    await waitFor(() => expect(canvasElement.querySelector('[data-billing=ready]')).not.toBeNull())
     await userEvent.click(canvas.getByRole('button', { name: 'More actions' }))
-    // Locked once billing answers: the item then carries the plan's tag.
-    const item = await waitFor(() => {
-      const found = body().getByRole('menuitem', { name: /Import/ })
-      expect(found.querySelector('[data-slot=plan-tag]')).toHaveTextContent('Pro')
-      return found
-    })
+    const item = body().getByRole('menuitem', { name: 'Import' })
     await expect(item).not.toHaveAttribute('aria-disabled')
+    await expect(item.querySelector('svg.lucide-lock')).toBeNull()
     await userEvent.click(item)
     await expect(canvas.queryByText('Drawer opened')).not.toBeInTheDocument()
     const drawer = await body().findByRole('dialog')

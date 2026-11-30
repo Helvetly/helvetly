@@ -30,7 +30,7 @@ export function useImportDrawer({ aiImport = true }: { aiImport?: boolean } = {}
 }
 
 /**
- * A menu's AI import, or, on a plan without it, the same item with the plan's tag opening the upgrade offer;
+ * A menu's AI import, or, on a plan without it, the same item opening the upgrade offer;
  * null on an installation without AI.
  */
 export function useImportAction(label: string, onSelect: () => void): Action | null {

@@ -99,6 +99,10 @@ func (s *Service) modelAnswer(r *http.Request, sess store.Session, id, message, 
 
 		}
 		in, operation, readFile, fileNames, tokens, ok := classify(ctx, budget, s.provider, sess.Workspace, call, request.History, message, here, len(files), ops)
+		// A question naming a record number is about workspace data even when the classifier sends it to a general answer.
+		if (!ok || in) && (operation == "" || operation == "none") && len(recordNumbers(message)) > 0 && slices.Contains(ops, "list_invoices") {
+			in, ok, operation = true, true, "list_invoices"
+		}
 		if ok && in && operation != "" && operation != "none" && slices.Contains(ops, operation) {
 
 			if operation == "review_attached_import" && review != nil {
