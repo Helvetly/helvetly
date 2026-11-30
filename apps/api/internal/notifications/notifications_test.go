@@ -438,7 +438,7 @@ func TestEmailMessage(t *testing.T) {
 			[]store.Notification{n("client.change_requested", `{"client_id":"cli_1","client_name":"<b>Jo</b>","contact_name":"ana@example.com"}`, 0)},
 			[]string{">Acme &amp; Co</p>", "&lt;b&gt;Jo&lt;/b&gt; asked to change", "ana@example.com sent the change from the client portal",
 				`href="https://app.example.com/clients?id=cli_1"`, ">Review the request</strong></a>"},
-			[]string{"Acme & Co\n", "Review the request: https://app.example.com/clients?id=cli_1", "Notification settings: https://app.example.com/notifications?prefs=1"},
+			[]string{"Acme & Co\n", "Review the request: https://app.example.com/clients?id=cli_1", "Notification settings: https://app.example.com/settings/notifications"},
 			[]string{"<li>", "<b>Jo</b>"}},
 		{"portal domain active", "Your client portal is live at portal.example.com",
 			[]store.Notification{n("portal.domain_active", `{"hostname":"portal.example.com"}`, 0)},
@@ -453,7 +453,7 @@ func TestEmailMessage(t *testing.T) {
 	} {
 		m := s.message(c.burst)
 		if m.Subject != c.subject || m.To[0] != "a@example.com" || !strings.HasPrefix(m.ListUnsubscribe, "https://app.example.com/api/v1/public/notifications/unsubscribe?token=") ||
-			!strings.Contains(m.Footer, "Acme &amp; Co on Helvetly") || m.NotificationSettings != "https://app.example.com/notifications?prefs=1" {
+			!strings.Contains(m.Footer, "Acme &amp; Co on Helvetly") || m.NotificationSettings != "https://app.example.com/settings/notifications" {
 			t.Fatalf("%s: %+v", c.name, m)
 		}
 		if strings.Count(m.HTML, html.EscapeString(c.subject)) != 1 {

@@ -19,7 +19,7 @@ import { useState, type FormEvent } from 'react'
 
 import { toastError } from '@/components/billing/upgrade-prompt'
 import { confirmPhrase } from '@/components/confirm-phrase'
-import { useRedirectToPrefs } from '@/components/notifications/prefs-drawer'
+import { useRedirectToPrefs } from '@/components/notifications/prefs-redirect'
 import { MAX_PERSON_NAME } from '@/components/onboarding/onboarding-model'
 import { apiFieldErrors, useSectionForm } from '@/components/section-form'
 import { DangerRow, DangerZone } from '@/components/settings/danger-zone'
@@ -43,12 +43,14 @@ import { Sessions } from './sessions'
 import { SignInMethods } from './sign-in-methods'
 import { TwoFactor } from './two-factor'
 
+const askedForPrefs = () => window.location.hash === '#notifications'
+
 /** The person's own settings, the same in every workspace: profile, sign-in, 2FA, sessions. API tokens: the API & MCP page;
  * calendars and hours: Settings → Scheduling; the contract signature: Settings → Documents (both per workspace). */
 export function AccountSettings() {
   const user = useSession().data?.user
-  // Notifications were a section of this page: old links (emails, the bell) open their drawer.
-  useRedirectToPrefs('#notifications')
+  // Notifications were a section of this page: old links (emails, the bell) go to their settings tab.
+  useRedirectToPrefs(askedForPrefs)
   return (
     <>
       <SettingsHeader />

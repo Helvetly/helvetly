@@ -31,7 +31,7 @@ import { toast } from 'sonner'
 import { useBillingStatus } from '@/components/billing/feature-lock'
 import { useHeidi } from '@/components/heidi/heidi-provider'
 import { LookupStatus } from '@/components/load-error'
-import { useOpenNotificationPrefs } from '@/components/notifications/prefs-drawer'
+import { PREFS_HREF } from '@/components/notifications/prefs-redirect'
 import { useOpenHref } from '@/components/record-link'
 import { ShortcutKeys } from '@/components/shortcuts/shortcut-keys'
 import { nextTheme } from '@/components/shortcuts/theme-shortcut'
@@ -54,7 +54,6 @@ export function CommandPalette({
   onShortcuts?: () => void
 }) {
   const router = useRouter()
-  const openPrefs = useOpenNotificationPrefs()
   const openHref = useOpenHref()
   const scopes = useScopes()
   const { billing } = useBillingStatus()
@@ -126,7 +125,7 @@ export function CommandPalette({
               <KeyRound />
               {translate('accountSettingsPasskeys2FASessions')}
             </CommandItem>
-            <CommandItem onSelect={run(openPrefs)}>
+            <CommandItem onSelect={run(() => router.push(PREFS_HREF))}>
               <BellRing />
               {translate('notificationPreferencesEmailAndBell')}
             </CommandItem>

@@ -14,8 +14,9 @@ import { accountHandlers, resetAccountMock } from '@/mocks/account'
 import { AccountSettings } from './account-settings'
 
 const push = vi.fn<(href: string) => void>()
+const replace = vi.fn<(href: string) => void>()
 vi.mock('next/navigation', () => ({
-  useRouter: () => ({ push, replace: vi.fn<() => void>() }),
+  useRouter: () => ({ push, replace }),
   usePathname: () => '/account',
 }))
 
@@ -131,6 +132,13 @@ test('saves the name', async () => {
   expect(screen.getByLabelText(/^Full name\*?$/)).toHaveValue('Pete Krajewski')
 })
 
+test('the old /account#notifications goes to Settings → Notifications', () => {
+  window.location.hash = '#notifications'
+  renderPage()
+  expect(replace).toHaveBeenCalledWith('/settings/notifications')
+  window.location.hash = ''
+})
+
 test('the settings tabs mark this page and open another one', async () => {
   renderPage()
   const tabs = await screen.findByRole('navigation', { name: 'Views' })
@@ -145,6 +153,7 @@ test('the settings tabs mark this page and open another one', async () => {
     'Company',
     'Client emails',
     'Account',
+    'Notifications',
     'Documents',
     'Approvals',
     'Employment',

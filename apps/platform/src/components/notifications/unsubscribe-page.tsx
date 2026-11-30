@@ -9,7 +9,7 @@ import { errorMessage } from '@/lib/api'
 import { translate } from '@/lib/i18n'
 import { EVENT_LABELS, unsubscribe } from '@/lib/notifications'
 
-import { PREFS_HREF } from './prefs-drawer'
+import { PREFS_HREF } from './prefs-redirect'
 
 /** The unsubscribe link of a notification email (`/unsubscribe#<token>`): turns that email off, no sign-in. */
 export function UnsubscribePage() {

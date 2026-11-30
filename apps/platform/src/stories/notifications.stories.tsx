@@ -7,9 +7,9 @@ import { delay, http, HttpResponse } from 'msw'
 import { expect, userEvent, waitFor, within } from 'storybook/test'
 
 import { billingFixture } from '@/components/billing/billing-fixture'
+import { NotificationSettings } from '@/components/notifications/notification-prefs'
 import { NotificationsBell } from '@/components/notifications/notifications-bell'
 import { NotificationsPage } from '@/components/notifications/notifications-page'
-import { NotificationPrefsDrawer } from '@/components/notifications/prefs-drawer'
 import { UnsubscribePage } from '@/components/notifications/unsubscribe-page'
 import { PageHeader } from '@/components/shell/page-header'
 import { EVENT_LABELS } from '@/lib/notifications'
@@ -515,11 +515,50 @@ export const PageError: Story = {
   },
 }
 
-/** The preferences as people see them: the drawer over the page. */
-const prefsDrawer = () => <NotificationPrefsDrawer onClose={() => {}} />
+/** The preferences as people see them: Settings → Notifications, under the settings tabs. */
+const prefsPage = () => (
+  <SidebarProvider>
+    <div className="flex min-w-0 flex-1 flex-col bg-card">
+      <NotificationSettings />
+      <Toaster />
+    </div>
+  </SidebarProvider>
+)
+const atPrefs = {
+  layout: 'fullscreen',
+  ownMain: true,
+  nextjs: { navigation: { pathname: '/settings/notifications' } },
+}
+
+export const SettingsLoading: Story = {
+  render: prefsPage,
+  parameters: {
+    ...atPrefs,
+    msw: {
+      handlers: [
+        http.get('/api/v1/account/notifications', async () => {
+          await delay('infinite')
+        }),
+      ],
+    },
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement)
+    await expect(
+      await canvas.findByRole('heading', { name: 'Notification preferences' }),
+    ).toBeVisible()
+    const tabs = canvas.getByRole('navigation', { name: 'Views' })
+    await expect(within(tabs).getByRole('button', { name: 'Notifications' })).toHaveAttribute(
+      'aria-current',
+      'page',
+    )
+    await expect(canvas.queryByRole('switch', { name: 'Invoice paid: email' })).toBeNull()
+  },
+}
 
 export const Settings: Story = {
-  render: prefsDrawer,
+  render: prefsPage,
+  parameters: atPrefs,
   play: async () => {
     const canvas = within(document.body)
     const email = await canvas.findByRole('switch', { name: 'Invoice paid: email' })
@@ -606,8 +645,8 @@ export const OpenInPlace: Story = {
 }
 
 export const SettingsGroups: Story = {
-  render: prefsDrawer,
-  parameters: allGroups,
+  render: prefsPage,
+  parameters: { ...atPrefs, ...allGroups },
   play: async () => {
     const canvas = within(document.body)
     const invoices = await canvas.findByRole('button', { name: /Invoices & payments/ })
@@ -629,29 +668,37 @@ export const SettingsGroups: Story = {
 }
 
 export const SettingsGroupsDark: Story = {
-  render: prefsDrawer,
-  parameters: { ...allGroups, dark: true },
+  render: prefsPage,
+  parameters: {
+    ...atPrefs,
+    ...allGroups,
+    dark: true,
+  },
   play: async () => {
     await within(document.body).findByRole('button', { name: /Invoices & payments/ })
   },
 }
 
 export const SettingsGroupsPhone: Story = {
-  render: prefsDrawer,
-  parameters: { ...allGroups, ...phone },
+  render: prefsPage,
+  parameters: {
+    ...atPrefs,
+    ...allGroups,
+    ...phone,
+  },
   globals: { viewport: { value: 'phone' } },
   play: async () => {
     const body = within(document.body)
     const every = await body.findByRole('checkbox', { name: 'Invoices & payments: every bell' })
-    // The drawer fades in.
     await waitFor(() => expect(every).toBeVisible())
     await expect(body.getByRole('switch', { name: 'Invoice paid: bell' })).toBeVisible()
   },
 }
 
 export const SettingsWithoutMail: Story = {
-  render: prefsDrawer,
+  render: prefsPage,
   parameters: {
+    ...atPrefs,
     msw: {
       handlers: [
         http.get('/api/v1/account/notifications', () =>
@@ -674,14 +721,16 @@ export const SettingsWithoutMail: Story = {
   },
   play: async () => {
     const note = await within(document.body).findByText(/only the bell works/)
-    // The drawer fades in.
     await waitFor(() => expect(note).toBeVisible())
   },
 }
 
 export const SettingsError: Story = {
-  render: prefsDrawer,
-  parameters: { msw: { handlers: [failing('/api/v1/account/notifications')] } },
+  render: prefsPage,
+  parameters: {
+    ...atPrefs,
+    msw: { handlers: [failing('/api/v1/account/notifications')] },
+  },
   play: async () => {
     await expect(await within(document.body).findByRole('alert')).toHaveTextContent('Server down.')
   },
@@ -729,6 +778,7 @@ const digestWith = ({
 }) => {
   let current = digest
   return {
+    ...atPrefs,
     msw: {
       handlers: [
         sessionHandler({ role }),
@@ -753,7 +803,7 @@ const digestWith = ({
 /** The daily digest is a switch in the preferences, saved at once; its explanation sits behind a (?). */
 const savedDigest: boolean[] = []
 export const DigestSwitch: Story = {
-  render: prefsDrawer,
+  render: prefsPage,
   beforeEach: () => {
     savedDigest.length = 0
   },
@@ -772,7 +822,7 @@ export const DigestSwitch: Story = {
 
 /** A plan without engagement automation cannot switch it on: the lock says which plan has it. */
 export const DigestPlanLock: Story = {
-  render: prefsDrawer,
+  render: prefsPage,
   parameters: digestWith({ plan: 'basic' }),
   play: async () => {
     const canvas = within(document.body)
@@ -791,7 +841,7 @@ export const DigestPlanLock: Story = {
 
 /** Switching it off stays possible after a downgrade. */
 export const DigestOffAfterDowngrade: Story = {
-  render: prefsDrawer,
+  render: prefsPage,
   parameters: digestWith({ plan: 'basic', digest: true }),
   play: async () => {
     const digest = await within(document.body).findByRole('switch', { name: 'Daily e-mail digest' })
@@ -802,12 +852,7 @@ export const DigestOffAfterDowngrade: Story = {
 
 /** A failed save puts the switch back and says so. */
 export const DigestSaveFails: Story = {
-  render: () => (
-    <>
-      {prefsDrawer()}
-      <Toaster />
-    </>
-  ),
+  render: prefsPage,
   parameters: digestWith({ fail: true }),
   play: async () => {
     const canvas = within(document.body)
@@ -823,7 +868,7 @@ export const DigestSaveFails: Story = {
 
 /** A plain member has no digest: it is the owners' and admins'. */
 export const DigestHiddenForMembers: Story = {
-  render: prefsDrawer,
+  render: prefsPage,
   parameters: digestWith({ role: 'member' }),
   play: async () => {
     const canvas = within(document.body)

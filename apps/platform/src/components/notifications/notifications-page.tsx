@@ -3,12 +3,13 @@ import { Button } from '@helvetly/ui/components/button'
 import { Loader } from '@helvetly/ui/components/loader'
 import { cn } from '@helvetly/ui/lib/utils'
 import { ArrowUpRight, Bell, CheckCheck, Mail, MailOpen, Settings2 } from 'lucide-react'
+import Link from 'next/link'
 import { useEffect, useRef } from 'react'
 
 import { toastError } from '@/components/billing/upgrade-prompt'
 import { State } from '@/components/data/table-page'
 import { LoadError } from '@/components/load-error'
-import { PrefsLink } from '@/components/notifications/prefs-drawer'
+import { PREFS_HREF, useRedirectToPrefs } from '@/components/notifications/prefs-redirect'
 import { parseRecordHref, RecordLink } from '@/components/record-link'
 import { PAGE_WIDTH, PageHeader } from '@/components/shell/page-header'
 import { errorMessage } from '@/lib/api'
@@ -30,8 +31,12 @@ import {
   UnreadDot,
 } from './notification-list'
 
+/** The preferences were a drawer over this page, opened by `?prefs=1` (old emails and links). */
+const askedForPrefs = () => new URLSearchParams(window.location.search).get('prefs') === '1'
+
 /** Every notification of the person in this workspace, newest first and by day, filtered and a page at a time. */
 export function NotificationsPage() {
+  useRedirectToPrefs(askedForPrefs)
   const pages = useNotificationPages({ unread: false, category: null })
   // The bell's count is the person's total, whatever this page filters.
   const bell = useLatestNotifications()
@@ -58,10 +63,10 @@ export function NotificationsPage() {
               <span className="max-sm:sr-only">{translate('markAllAsRead2')}</span>
             </Button>
             <Button asChild variant="ghost" size="sm" className="text-muted-foreground">
-              <PrefsLink title={translate('notificationPreferences')}>
+              <Link href={PREFS_HREF} title={translate('notificationPreferences')}>
                 <Settings2 />
                 <span className="max-md:sr-only">{translate('preferences')}</span>
-              </PrefsLink>
+              </Link>
             </Button>
           </>
         }
