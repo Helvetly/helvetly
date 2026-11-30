@@ -646,7 +646,7 @@ func (s *Service) deadline(ctx context.Context, q store.Q, ws store.Workspace, s
 }
 
 func policyOf(set store.SchedSettings) schedpolicy.Policy {
-	p := schedpolicy.Policy{NoticeMinutes: set.NoticeMinutes, CutoffSkipsHolidays: set.CutoffSkipsHolidays}
+	p := schedpolicy.Policy{NoticeMinutes: set.NoticeMinutes, CutoffSkipsHolidays: set.CutoffSkipsHolidays, NoticeUnit: deref(set.NoticeUnit)}
 	if set.CutoffTime != nil {
 		if c, err := schedpolicy.ParseClock(*set.CutoffTime); err == nil {
 			p.Cutoff = &c

@@ -310,6 +310,7 @@
   "sessionsEveryWeek": "{interval, plural, one {Jeden {days}} other {Alle # Wochen am {days}}}",
   "sessionsEveryMonth": "{interval, plural, one {Jeden Monat} other {Alle # Monate}}",
   "sessionsFreeCancelRule": "{hours, plural, one {Kostenlose Absage bis # Stunde vor jedem Termin} other {Kostenlose Absage bis # Stunden vor jedem Termin}}",
+  "sessionsFreeCancelRuleDays": "{days, plural, one {Kostenlose Absage bis # Tag vor jedem Termin} other {Kostenlose Absage bis # Tage vor jedem Termin}}",
   "sessionsZoneTime": "Zeit {zone}",
   "sessionsSeriesSummary": "ab {date} · {total, plural, one {# Termin} other {# Termine}} ({left} offen)",
   "sessionsAddSeries": "Serie zum Kalender hinzufügen",

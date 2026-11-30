@@ -198,6 +198,7 @@ export type Settings = {
   feed_details: 'full' | 'busy'
   default_location: string | null
   make_up_offer: boolean
+  notice_unit: 'hours' | 'days' | null
 }
 
 export type HostProfile = {

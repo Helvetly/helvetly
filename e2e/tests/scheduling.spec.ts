@@ -169,11 +169,13 @@ test('a weekly series on an engagement: its calendar file, one session moved, a 
   await dialog.getByRole('button', { name: 'Cancel 2 sessions' }).click()
   await expect(page3.getByText('2 sessions cancelled.')).toBeVisible()
   await page3.close()
-  for (const session of [moved, sessions[2]]) {
-    expect(object(await api.read(`/scheduling/occurrences/${text(session?.id)}`)).status).toBe(
-      'cancelled_on_time',
-    )
-  }
+  const rest = await Promise.all(
+    [moved, sessions[2]].map((session) => api.read(`/scheduling/occurrences/${text(session?.id)}`)),
+  )
+  expect(rest.map((session) => object(session).status)).toEqual([
+    'cancelled_on_time',
+    'cancelled_on_time',
+  ])
 
   // The drawer opens the session in place from its link.
   await page.goto(`/scheduling?session=${text(moved.id)}`)

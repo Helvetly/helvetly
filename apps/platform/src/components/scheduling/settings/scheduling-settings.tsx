@@ -47,6 +47,7 @@ const SECTIONS: { id: SectionId; fields: (keyof SchedulingSettings & string)[] }
     id: 'policy',
     fields: [
       'notice_minutes',
+      'notice_unit',
       'cutoff_time',
       'cutoff_days',
       'cutoff_skips_holidays',
@@ -144,7 +145,7 @@ function SettingsForm({ saved, canEdit }: { saved: SchedulingSettings; canEdit: 
   const v = form.values
   const e = form.errors
   const [clock, setClock] = useState(v.cutoff_time ?? '14:00')
-  const [unit, setUnit] = useState(() => noticeUnit(saved.notice_minutes))
+  const unit = v.notice_unit ?? noticeUnit(v.notice_minutes)
   const footer = (id: SectionId) => (canEdit ? form.section(id) : undefined)
 
   return (
@@ -217,13 +218,17 @@ function SettingsForm({ saved, canEdit }: { saved: SchedulingSettings; canEdit: 
                 id="policy-notice"
                 value={v.notice_minutes}
                 unit={unit}
-                onUnit={setUnit}
-                onChange={(minutes) => form.set('notice_minutes', minutes)}
+                onUnit={(next) => form.set('notice_unit', next)}
+                onChange={(minutes) => {
+                  // The unit typed in stays the window's unit, also when the value would read as days.
+                  if (v.notice_unit === null) form.set('notice_unit', unit)
+                  form.set('notice_minutes', minutes)
+                }}
                 invalid={Boolean(e.notice_minutes)}
               />
             </FormField>
           </FieldGrid>
-          <Callout tone={strictPolicy(v) ? 'warning' : 'info'}>{policySummary(v, unit)}</Callout>
+          <Callout tone={strictPolicy(v) ? 'warning' : 'info'}>{policySummary(v)}</Callout>
           <SwitchRow
             label={translate('schedulingSettingsCutoff')}
             description={translate('schedulingSettingsCutoffDescription')}

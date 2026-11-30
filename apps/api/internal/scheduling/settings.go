@@ -52,6 +52,9 @@ func validSettings(set store.SchedSettings) error {
 	if set.NoticeMinutes < 0 || set.NoticeMinutes > 20160 {
 		f.fail("notice_minutes", "Enter 0 to 20160 minutes (14 days).")
 	}
+	if u := set.NoticeUnit; u != nil && *u != "hours" && *u != "days" {
+		f.fail("notice_unit", "Choose hours or days.")
+	}
 	if set.CutoffTime != nil && !clockRe.MatchString(*set.CutoffTime) {
 		f.fail("cutoff_time", "Enter a time such as 14:00.")
 	}

@@ -54,6 +54,8 @@ export type ClientSession = {
   can_reschedule: boolean
   late_cancel_counts: boolean
   late_reschedule_counts: boolean
+  /** The unit the business gave its cancellation window in: the rule is worded in it. */
+  notice_unit: 'hours' | 'days'
   /** The series it belongs to; null for a one-off. */
   series: ClientSeries | null
   /** A series' session moved off its slot: the slot it had. */
@@ -443,7 +445,10 @@ export function cancelRuleText(session: ClientSession) {
   const hours = Math.round(
     (Date.parse(session.starts_at) - Date.parse(session.deadline)) / 3_600_000,
   )
-  return hours > 0 ? translate('sessionsFreeCancelRule', { hours }) : ''
+  if (hours <= 0) return ''
+  return session.notice_unit === 'days' && hours % 24 === 0
+    ? translate('sessionsFreeCancelRuleDays', { days: hours / 24 })
+    : translate('sessionsFreeCancelRule', { hours })
 }
 
 /** "Today", "Tomorrow" or the day ("Tue, 1 Dec 2026") of an instant in zone, against the reader's today. */

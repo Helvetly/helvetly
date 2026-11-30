@@ -36,6 +36,8 @@ export type SchedulingSettings = {
   default_location: string | null
   /** Clients who cancel a session of a series in the portal may add it at the end of the series. */
   make_up_offer: boolean
+  /** The unit the owner gave the window in; null: days once it is several whole days (the portal words it alike). */
+  notice_unit: NoticeUnit | null
 }
 
 type SchedulingSettingsResponse = SchedulingSettings & { policy_text?: string }
@@ -285,6 +287,7 @@ export const DEFAULT_SETTINGS: SchedulingSettings = {
   feed_details: 'full',
   default_location: null,
   make_up_offer: false,
+  notice_unit: null,
 }
 
 export const MAX_NOTICE_MINUTES = 20160
@@ -365,9 +368,10 @@ const BUSINESS_DAYS = '1,2,3,4,5'
  * keep the two in step). `unit` keeps the notice in the unit the person typed it in ("48 hours", not "2 days").
  */
 export function policyText(
-  settings: Pick<SchedulingSettings, 'notice_minutes' | 'cutoff_time' | 'cutoff_days'>,
+  settings: Pick<SchedulingSettings, 'notice_minutes' | 'cutoff_time' | 'cutoff_days'> &
+    Partial<Pick<SchedulingSettings, 'notice_unit'>>,
   language: Locale = locale,
-  unit?: NoticeUnit,
+  unit: NoticeUnit | null | undefined = settings.notice_unit,
 ): string {
   const t = translateFor(language)
   const minutes = settings.notice_minutes
@@ -404,7 +408,10 @@ export function policyText(
 const yes = (on: boolean) => (on ? 'yes' : 'no')
 
 /** The whole policy for the settings' summary: the window as the portal says it, then what each switch does. */
-export function policySummary(settings: SchedulingSettings, unit?: NoticeUnit): string {
+export function policySummary(
+  settings: SchedulingSettings,
+  unit: NoticeUnit | null = settings.notice_unit,
+): string {
   const window = settings.notice_minutes > 0 || settings.cutoff_time !== null
   return [
     policyText(settings, locale, unit),

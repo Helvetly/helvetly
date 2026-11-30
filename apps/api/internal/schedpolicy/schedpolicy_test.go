@@ -114,6 +114,11 @@ func TestPolicyText(t *testing.T) {
 		{"en", Policy{NoticeMinutes: 60}, "Free cancellation up to 1 hour before the session."},
 		{"en", Policy{NoticeMinutes: 2880}, "Free cancellation up to 2 days before the session."},
 		{"en", Policy{NoticeMinutes: 90}, "Free cancellation up to 90 minutes before the session."},
+		// The owner's unit: hours keep whole days in hours, days words even one day as a day.
+		{"en", Policy{NoticeMinutes: 2880, NoticeUnit: "hours"}, "Free cancellation up to 48 hours before the session."},
+		{"en", Policy{NoticeMinutes: 1440, NoticeUnit: "days"}, "Free cancellation up to 1 day before the session."},
+		{"en", Policy{NoticeMinutes: 1500, NoticeUnit: "days"}, "Free cancellation up to 25 hours before the session."},
+		{"de", Policy{NoticeMinutes: 4320, NoticeUnit: "hours"}, "Kostenlose Absage bis 72 Stunden vor dem Termin."},
 		{"en", Policy{NoticeMinutes: 1}, "Free cancellation up to 1 minute before the session."},
 		{"en", Policy{NoticeMinutes: 1440, Cutoff: &two, CutoffDays: weekdays},
 			"Free cancellation until 14:00 on the business day before the session."},

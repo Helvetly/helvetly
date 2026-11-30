@@ -42,6 +42,7 @@ const session = (over: Partial<ClientSession> & Pick<ClientSession, 'id'>): Clie
     can_reschedule: true,
     late_cancel_counts: true,
     late_reschedule_counts: false,
+    notice_unit: 'hours',
     series: null,
     original_starts_at: null,
     ...over,

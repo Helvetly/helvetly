@@ -151,13 +151,15 @@ describe('policyText', () => {
     expect(policyText(settings, language)).toBe(text),
   )
 
-  it('keeps the unit the person chose', () => {
-    expect(policyText(policy(2880), 'en', 'hours')).toBe(
-      'Free cancellation up to 48 hours before the session.',
-    )
-    expect(policyText(policy(1440), 'en', 'days')).toBe(
-      'Free cancellation up to 1 day before the session.',
-    )
+  // The same cases as Go's TestPolicyText with NoticeUnit: the saved unit words the window on both sides.
+  it.each([
+    ['en', 2880, 'hours', 'Free cancellation up to 48 hours before the session.'],
+    ['en', 1440, 'days', 'Free cancellation up to 1 day before the session.'],
+    ['en', 1500, 'days', 'Free cancellation up to 25 hours before the session.'],
+    ['de', 4320, 'hours', 'Kostenlose Absage bis 72 Stunden vor dem Termin.'],
+  ] as const)('%s %i in %s → %s', (language, minutes, unit, text) => {
+    expect(policyText({ ...policy(minutes), notice_unit: unit }, language)).toBe(text)
+    expect(policyText(policy(minutes), language, unit)).toBe(text)
   })
 })
 

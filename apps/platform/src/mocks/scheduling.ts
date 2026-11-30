@@ -67,6 +67,7 @@ export const settings = (over: Partial<Settings> = {}): Settings => ({
   feed_details: 'full',
   default_location: 'Bahnhofstrasse 1, 8001 Zürich',
   make_up_offer: false,
+  notice_unit: null,
   ...over,
 })
 
