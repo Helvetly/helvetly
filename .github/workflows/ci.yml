@@ -107,6 +107,10 @@ jobs:
       - run: pnpm exec oxlint --deny-warnings
       - if: needs.changes.outputs.backend == 'true'
         run: pnpm --filter @helvetly/api lint
+      # Known vulnerabilities in the Go version and modules that the API's code reaches. codeql.yml repeats it weekly
+      # for advisories published while the code does not change.
+      - if: needs.changes.outputs.backend == 'true'
+        run: pnpm --filter @helvetly/api vulncheck
       - run: pnpm lint:ui
       - run: pnpm typecheck
       - run: pnpm test:tooling
