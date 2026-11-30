@@ -3,6 +3,9 @@ import { describe, expect, it } from 'vitest'
 import {
   clockOptions,
   copyDay,
+  daysOf,
+  exceptionsOf,
+  overridesOf,
   defaultWeek,
   nextRange,
   rangeProblems,
@@ -92,5 +95,56 @@ describe('weekly schedule', () => {
     expect(options.at(-1)).toBe('23:59')
     expect(options.indexOf('10:10')).toBe(options.indexOf('10:00') + 1)
     expect(clockOptions('10:15')).toHaveLength(97)
+  })
+})
+
+const off = (date: string) => ({ date, start: null, end: null })
+const at = (date: string, start: string, end: string) => ({ date, start, end })
+
+describe('exceptions', () => {
+  it.each([
+    ['nothing', [], []],
+    ['one day off', [off('2026-12-24')], [{ from: '2026-12-24', until: '2026-12-24', ranges: [] }]],
+    [
+      'consecutive days off, across a year',
+      [off('2026-12-31'), off('2027-01-01'), off('2027-01-02')],
+      [{ from: '2026-12-31', until: '2027-01-02', ranges: [] }],
+    ],
+    [
+      'a gap splits a range',
+      [off('2026-12-21'), off('2026-12-23')],
+      [
+        { from: '2026-12-21', until: '2026-12-21', ranges: [] },
+        { from: '2026-12-23', until: '2026-12-23', ranges: [] },
+      ],
+    ],
+    [
+      'other hours split from days off; the same two ranges join',
+      [
+        off('2026-12-20'),
+        at('2026-12-21', '08:00', '10:00'),
+        at('2026-12-21', '14:00', '16:00'),
+        at('2026-12-22', '08:00', '10:00'),
+        at('2026-12-22', '14:00', '16:00'),
+      ],
+      [
+        { from: '2026-12-20', until: '2026-12-20', ranges: [] },
+        {
+          from: '2026-12-21',
+          until: '2026-12-22',
+          ranges: [
+            { start: '08:00', end: '10:00' },
+            { start: '14:00', end: '16:00' },
+          ],
+        },
+      ],
+    ],
+  ])('groups %s', (_, overrides, want) => {
+    expect(exceptionsOf(overrides)).toEqual(want)
+    expect(overridesOf(exceptionsOf(overrides))).toEqual(overrides)
+  })
+
+  it('lists every day of a range, inclusive', () => {
+    expect(daysOf('2027-02-27', '2027-03-01')).toEqual(['2027-02-27', '2027-02-28', '2027-03-01'])
   })
 })

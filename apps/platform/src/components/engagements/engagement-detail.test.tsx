@@ -95,6 +95,8 @@ const engagement = (change: Partial<Engagement> = {}): Engagement => ({
   document_id: null,
   status: 'active',
   cancelled_on: null,
+  done_on: null,
+  next_period: null,
   current_period: period(),
   attention: [],
   created_at: '2026-01-01T00:00:00Z',

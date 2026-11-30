@@ -22,7 +22,7 @@ client_enabled client_id client_ids client_name client_number_display client_per
 client_performance_on_invoice client_reminders closed_at closed_by closed_months closing closing_balance code
 collection_rate color completed_at confirmation confirmed conflicts contact contacts content_type contra
 contract_document contract_reference count countries country counts created_at created_by created_folder
-credit credit_account credit_total credited_invoice currencies currency currency_code current current_period
+credit credit_account credit_total credited_invoice currencies currency currency_code current current_period next_period done_on
 current_period_end cutoff_days cutoff_time data date days days_overdue debit debit_account debit_total
 decided_at decided_by decision_note deducted_on deductible_amount deductible_percent deductible_vat deleted_at
 deleted_by description discount_amount discount_percent document document_date document_id documents draft drafts
@@ -90,17 +90,14 @@ func workspaceFacts(sess store.Session, operation string, raw json.RawMessage) (
 			}
 		}
 	}
+	if settingsReads[operation] {
+		return settingsFacts(raw)
+	}
 	allowed := factFields
 	// Billing includes HR usage, and signatures include events and signer IPs; only the settings/status a question needs leave these handlers.
 	switch operation {
-	case "get_invoice_settings":
-		allowed = strings.Fields("data seller name street street_number apt zip city country vat_number email phone registration_number legal_form vat_registered default_vat_mode default_vat_rate currency language default_terms_days number_format show_footer_phone show_footer_email qr_bill_enabled revolut_enabled instalments dunning payment_confirmation is_complete enabled")
-	case "get_vat_settings":
-		allowed = strings.Fields("data method period basis net_rates label rate")
 	case "get_document_usage":
 		allowed = strings.Fields("data files size by_kind kind trash")
-	case "get_engagement_settings":
-		allowed = strings.Fields("data digest")
 	case "list_document_templates", "get_document_template":
 		allowed = strings.Fields("data id name description document signers fields label fill kind signer page used_count last_used_at created_at updated_at")
 	case "get_quote_contracts":
@@ -115,8 +112,8 @@ func workspaceFacts(sess store.Session, operation string, raw json.RawMessage) (
 		allowed = strings.Fields("data enabled plan features status interval paid_seats seats current_period_end cancel_at_period_end trial_end currency")
 	case "list_signature_requests":
 		allowed = strings.Fields("data id title document name signers status signed_at completed_at expires_at sent_at")
-	case "list_workspace_members":
-		allowed = strings.Fields("data user_id name role email is_you")
+	case "list_activity":
+		allowed = strings.Fields("data seq kind category subject_type subject_id subject number party currency actor name email origin at meta next_cursor has_more")
 	}
 	fields := make(map[string]bool, len(allowed))
 	for _, key := range allowed {

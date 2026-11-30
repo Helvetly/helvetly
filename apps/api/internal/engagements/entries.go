@@ -18,6 +18,28 @@ const maxEntryQuantity = 10_000_000 // 10'000 in thousandths
 
 var errEntryInvoiced = auth.Error(http.StatusConflict, "entry_invoiced", "This entry is on an invoice: void or delete the invoice first.", nil)
 
+// beyondEngagement refuses a new entry that goes past what was agreed (409 beyond_engagement) unless the caller sent
+// allow_overage: the quantity beyond what is left of its period, or any entry on an engagement marked done. Like
+// scheduling's allow_day_off, only a person's route asks; AddEntry (sessions that count) and Heidi's confirmed log
+// do not.
+func beyondEngagement(v EngagementView, en store.EngagementEntry) error {
+	i := slices.IndexFunc(v.periods, func(p PeriodSummary) bool { return p.ID == en.PeriodID })
+	var over, agreed invoicecalc.Quantity
+	if i >= 0 {
+		p := v.periods[i]
+		over, agreed = max(0, en.Quantity-p.Remaining), p.Available
+	}
+	done := v.Status == "done"
+	if over == 0 && !done {
+		return nil
+	}
+	msg := "This goes beyond what was agreed for the period: send allow_overage true to log it anyway."
+	if done {
+		msg = "This engagement is marked done: send allow_overage true to log it anyway, or reopen it."
+	}
+	return auth.Error(http.StatusConflict, "beyond_engagement", msg, map[string]any{"over": over, "agreed": agreed, "done": done})
+}
+
 func (s *Service) registerEntries(mux *http.ServeMux) {
 	handle := func(pattern string, h handler) {
 		mux.HandleFunc(pattern, s.auth.SignedIn(func(w http.ResponseWriter, r *http.Request, sess store.Session) {
@@ -168,6 +190,11 @@ func (s *Service) createEntry(w http.ResponseWriter, r *http.Request, sess store
 	if !s.auth.Decode(w, r, &body) {
 		return nil
 	}
+	var allowOverage bool
+	if raw, set := body["allow_overage"]; set && json.Unmarshal(raw, &allowOverage) != nil {
+		return validationFailed(map[string]string{"allow_overage": "Enter true or false."})
+	}
+	delete(body, "allow_overage")
 	ctx := r.Context()
 	var out map[string]any
 	err := s.db.Tx(ctx, func(q store.Q) error {
@@ -182,6 +209,11 @@ func (s *Service) createEntry(w http.ResponseWriter, r *http.Request, sess store
 		en := store.EngagementEntry{ID: auth.NewID("ent"), CreatedBy: &store.UserRef{ID: sess.User.ID}}
 		if err := s.applyEntry(ctx, q, sess, v, &en, body, true); err != nil {
 			return err
+		}
+		if !allowOverage {
+			if err := beyondEngagement(v, en); err != nil {
+				return err
+			}
 		}
 		if err := q.CreateEntry(ctx, e.ID, en, s.now()); err != nil {
 			return err

@@ -1339,7 +1339,7 @@
             "name": "status",
             "in": "query",
             "required": false,
-            "description": "Comma-separated: scheduled, active, ended, cancelled.",
+            "description": "Comma-separated: scheduled, active, ended, cancelled, done.",
             "schema": {
               "type": "string"
             }
@@ -4189,7 +4189,7 @@
             "name": "status",
             "in": "query",
             "required": false,
-            "description": "Comma-separated: scheduled, active, ended, cancelled. Default: scheduled and active.",
+            "description": "Comma-separated: scheduled, active, ended, cancelled, done. Default: scheduled and active.",
             "schema": {
               "type": "string"
             }
@@ -4322,6 +4322,41 @@
         "x-helvetly-write": true
       }
     },
+    "/api/v1/engagements/{id}/complete": {
+      "post": {
+        "operationId": "complete_engagement",
+        "tags": ["Engagements"],
+        "summary": "Mark an engagement done",
+        "description": "Marks an active or ended engagement done today (done_on; status done): its periods, entries and invoices stay, no later period opens, and logging more needs allow_overage. 409 not_completable for a scheduled or cancelled engagement. Safe to retry.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "The engagement's id.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EngagementResponse"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "x-helvetly-write": true
+      }
+    },
     "/api/v1/engagements/{id}/entries": {
       "get": {
         "operationId": "list_engagement_entries",
@@ -4368,7 +4403,7 @@
         "operationId": "create_engagement_entry",
         "tags": ["Engagements"],
         "summary": "Log work on an engagement",
-        "description": "Adds an entry (quantity, date, note, who did it) and answers it with its recomputed period. The date picks the period; 422 validation_failed when it is outside every period, in the future or outside the engagement. Not idempotent: a retry logs the work twice.",
+        "description": "Adds an entry (quantity, date, note, who did it) and answers it with its recomputed period. The date picks the period; 422 validation_failed when it is outside every period, in the future or outside the engagement. 409 beyond_engagement when it goes past what is left of its period or the engagement is marked done, unless allow_overage is true. Not idempotent: a retry logs the work twice.",
         "parameters": [
           {
             "name": "id",
@@ -4823,6 +4858,41 @@
         "responses": {
           "201": {
             "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EngagementResponse"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "x-helvetly-write": true
+      }
+    },
+    "/api/v1/engagements/{id}/reopen": {
+      "post": {
+        "operationId": "reopen_engagement",
+        "tags": ["Engagements"],
+        "summary": "Reopen an engagement marked done",
+        "description": "Takes back done: the dates decide the status again and due periods open on the next read. Safe to retry.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "The engagement's id.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
             "content": {
               "application/json": {
                 "schema": {
@@ -10259,6 +10329,11 @@
             "type": ["string", "null"],
             "format": "date"
           },
+          "done_on": {
+            "type": ["string", "null"],
+            "format": "date",
+            "description": "The day a person marked the engagement done (complete_engagement); null while it is not."
+          },
           "rollover": {
             "type": "boolean"
           },
@@ -10284,7 +10359,8 @@
           },
           "status": {
             "type": "string",
-            "enum": ["scheduled", "active", "ended", "cancelled"]
+            "enum": ["scheduled", "active", "ended", "cancelled", "done"],
+            "description": "done: marked done by a person (done_on), whatever the dates say; otherwise from the dates."
           },
           "current_period": {
             "anyOf": [
@@ -10295,6 +10371,17 @@
                 "type": "null"
               }
             ]
+          },
+          "next_period": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/EngagementPeriod"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The first period while the engagement has not started (current_period is null then); null otherwise."
           },
           "attention": {
             "type": "array",
@@ -11820,6 +11907,10 @@
           "performed_by": {
             "type": ["string", "null"],
             "description": "A member's user id. Default on create: the caller."
+          },
+          "allow_overage": {
+            "type": "boolean",
+            "description": "Create only. An entry beyond what is left of its period, or on an engagement marked done, needs true: without it the answer is 409 beyond_engagement with details over and agreed (quantities) and done. Default false."
           }
         },
         "examples": [

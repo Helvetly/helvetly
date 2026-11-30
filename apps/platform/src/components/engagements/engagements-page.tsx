@@ -21,6 +21,7 @@ import {
   Pencil,
   ReceiptText,
   RefreshCw,
+  CircleCheck,
   RotateCcw,
   SearchX,
   Trash2,
@@ -53,6 +54,7 @@ import { ApiError, errorMessage } from '@/lib/api'
 import { useClient } from '@/lib/clients'
 import {
   cancelEngagement,
+  completeEngagement,
   deleteEngagement,
   exportIdsUrl,
   exportUrl,
@@ -63,6 +65,7 @@ import {
   billingOf,
   periodLabel,
   renewEngagement,
+  reopenEngagement,
   resumeEngagement,
   type Engagement,
   type EngagementQuery,
@@ -114,7 +117,7 @@ const VIEWS: {
     icon: ReceiptText,
     query: { status: 'scheduled,active,ended', attention: 'to_invoice' },
   },
-  { label: translate('ended'), icon: Archive, query: { status: 'ended,cancelled' } },
+  { label: translate('ended'), icon: Archive, query: { status: 'ended,cancelled,done' } },
 ]
 
 // What `status:` takes for each view, in the views' order.
@@ -163,23 +166,26 @@ function daysUntil(iso: string) {
 }
 
 function PeriodCell({ engagement }: { engagement: Engagement }) {
-  const period = engagement.current_period
+  // Before it starts: its first period, as not started.
+  const period = engagement.current_period ?? engagement.next_period
   if (!period) return dash
   const left = daysUntil(period.ends_on) + 1
   return (
     <span className="grid leading-tight">
       <span className="whitespace-nowrap">{periodLabel(period)}</span>
       <span className="text-caption text-muted-foreground">
-        {engagement.status === 'ended' || engagement.status === 'cancelled'
-          ? translate('ended')
-          : period.state === 'upcoming'
-            ? translate('notStarted')
-            : left <= 0
-              ? translate('endsToday')
-              : translate('dynamicLeft', {
-                  left: left,
-                  value2: left === 1 ? translate('dynamicDay') : translate('days'),
-                })}
+        {engagement.status === 'done'
+          ? translate('done')
+          : engagement.status === 'ended' || engagement.status === 'cancelled'
+            ? translate('ended')
+            : period.state === 'upcoming'
+              ? translate('notStarted')
+              : left <= 0
+                ? translate('endsToday')
+                : translate('dynamicLeft', {
+                    left: left,
+                    value2: left === 1 ? translate('dynamicDay') : translate('days'),
+                  })}
       </span>
     </span>
   )
@@ -299,7 +305,7 @@ function engagementColumns(
   ]
 }
 
-type Command = 'log' | 'edit' | 'renew' | 'cancel' | 'resume' | 'delete'
+type Command = 'log' | 'edit' | 'renew' | 'cancel' | 'resume' | 'complete' | 'reopen' | 'delete'
 type Access = { canWrite: boolean; canManage: boolean }
 
 /** A row's actions, for its "…" button and its right-click menu: the drawer's own, no more. */
@@ -321,6 +327,23 @@ export function engagementMenu(
         label: translate('openDetails'),
         onSelect: onOpen,
       },
+      access.canWrite &&
+        (engagement.status === 'active' || engagement.status === 'ended') && {
+          id: 'complete',
+          group: 'status',
+          tone: 'success',
+          icon: <CircleCheck />,
+          label: translate('markAsDone'),
+          onSelect: () => onCommand('complete', engagement),
+        },
+      access.canWrite &&
+        engagement.status === 'done' && {
+          id: 'reopen',
+          group: 'status',
+          icon: <RotateCcw />,
+          label: translate('reopenEngagement'),
+          onSelect: () => onCommand('reopen', engagement),
+        },
       manage &&
         (cancellable || engagement.status === 'cancelled') && {
           id: cancellable ? 'cancel' : 'resume',
@@ -585,6 +608,8 @@ export function EngagementsPage() {
       })
     if (name === 'cancel') act.mutate(() => cancelEngagement(engagement.id))
     if (name === 'resume') act.mutate(() => resumeEngagement(engagement.id))
+    if (name === 'complete') act.mutate(() => completeEngagement(engagement.id))
+    if (name === 'reopen') act.mutate(() => reopenEngagement(engagement.id))
   }
   const confirmDelete = async (approved: boolean) => {
     const targets = deleting ?? []

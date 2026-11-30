@@ -9,7 +9,7 @@ import (
 	"github.com/jackc/pgx/v5/pgconn"
 )
 
-// Zoom meetings (00116_zoom_meetings.sql): each member's Zoom account per workspace and the meetings made through it.
+// Zoom meetings (00118_zoom_meetings.sql): each member's Zoom account per workspace and the meetings made through it.
 // Tokens arrive sealed (internal/calsync); nothing here is exported.
 
 // ZoomConnection is a member's Zoom account in one workspace.

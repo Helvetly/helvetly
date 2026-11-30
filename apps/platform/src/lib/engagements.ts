@@ -69,12 +69,16 @@ export type Engagement = {
   end_date: string | null
   reference: string | null
   document_id: string | null
-  status: 'scheduled' | 'active' | 'ended' | 'cancelled'
+  status: 'scheduled' | 'active' | 'ended' | 'cancelled' | 'done'
   cancelled_on: string | null
+  /** The day a person marked it done (status done); null while it is not. */
+  done_on: string | null
   rollover: boolean
   auto_invoice: boolean
   invoice_detail: 'summary' | 'per_entry'
   current_period: PeriodSummary | null
+  /** Its first period while it has not started (current_period is null then). */
+  next_period: PeriodSummary | null
   attention: Attention[]
   created_at: string
   updated_at: string
@@ -177,7 +181,7 @@ export const engagementQuery = (id: string) => ({
 })
 
 /** The "All" view: the list a fresh visit to Engagements loads. */
-export const ALL_STATUSES = 'scheduled,active,ended,cancelled'
+export const ALL_STATUSES = 'scheduled,active,ended,cancelled,done'
 
 export const engagementListQuery = (params: EngagementQuery) => ({
   queryKey: [...queryKeys.engagements, 'list', params],
@@ -195,6 +199,10 @@ export const cancelEngagement = (id: string, cancelledOn?: string) =>
   })
 export const resumeEngagement = (id: string) =>
   request<{ data: Engagement }>(`${path(id)}/resume`, { method: 'POST' })
+export const completeEngagement = (id: string) =>
+  request<{ data: Engagement }>(`${path(id)}/complete`, { method: 'POST' })
+export const reopenEngagement = (id: string) =>
+  request<{ data: Engagement }>(`${path(id)}/reopen`, { method: 'POST' })
 export const renewEngagement = (id: string, startDate?: string) =>
   request<{ data: Engagement }>(`${path(id)}/renew`, {
     method: 'POST',
@@ -210,7 +218,8 @@ export const listEntries = (id: string, periodId?: string) =>
   request<{ data: Entry[] }>(
     `${path(id)}/entries${periodId ? `?${new URLSearchParams({ period_id: periodId })}` : ''}`,
   )
-export const createEntry = (id: string, input: EntryInput) =>
+/** `allow_overage` logs past what is left of the period, or on a done engagement (else 409 beyond_engagement). */
+export const createEntry = (id: string, input: EntryInput & { allow_overage?: boolean }) =>
   request<{ data: { entry: Entry; period: Period } }>(`${path(id)}/entries`, {
     method: 'POST',
     json: input,
@@ -333,6 +342,25 @@ export function periodLabel(p: { starts_on: string; ends_on: string }) {
   if (y1 === y2 && m1 === m2) return `${a}–${b} ${mon(m2)} ${y2}`
   if (y1 === y2) return `${a} ${mon(m1)} – ${b} ${mon(m2)} ${y2}`
   return `${a} ${mon(m1)} ${y1} – ${b} ${mon(m2)} ${y2}`
+}
+
+type Ordered = Pick<Engagement, 'status' | 'end_date' | 'cancelled_on' | 'done_on' | 'created_at'>
+
+const FINISHED = new Set<Engagement['status']>(['done', 'ended', 'cancelled'])
+
+/** The last day it runs: the earliest of its end, cancellation and done day; null while open-ended. */
+const lastDayOf = (e: Ordered) =>
+  [e.end_date, e.cancelled_on, e.done_on].filter((day) => day !== null).toSorted()[0] ?? null
+
+/**
+ * A client's engagements in order: running ones (scheduled, active) before finished ones (done, ended, cancelled);
+ * within each, the one ending later first (open-ended on top), then the newer first.
+ */
+export function clientEngagementOrder(a: Ordered, b: Ordered) {
+  const finished = (e: Ordered) => FINISHED.has(e.status)
+  if (finished(a) !== finished(b)) return finished(a) ? 1 : -1
+  const end = (e: Ordered) => lastDayOf(e) ?? '9999-12-31'
+  return end(b).localeCompare(end(a)) || b.created_at.localeCompare(a.created_at)
 }
 
 export const engagementSettingsKey = [...queryKeys.engagements, 'settings'] as const
