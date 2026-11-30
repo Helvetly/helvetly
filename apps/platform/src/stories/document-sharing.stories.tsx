@@ -365,7 +365,7 @@ export const SidebarLinkedNotShared: Story = {
     ).toBeVisible()
     await userEvent.click(toggle)
     await waitFor(() => expect(toggle).not.toBeChecked())
-    await expect(calls.at(-1)).toEqual({ method: 'DELETE', client: 'cli_2' })
+    await waitFor(() => expect(calls.at(-1)).toEqual({ method: 'DELETE', client: 'cli_2' }))
   },
 }
 
@@ -389,7 +389,9 @@ export const SidebarLinkedAndShared: Story = {
     ).toBeVisible()
     await userEvent.click(panel.getByRole('button', { name: 'No expiry: change for Meier GmbH' }))
     await userEvent.click(await body().findByRole('menuitem', { name: '90 days' }))
-    await expect(calls.map((call) => call.method)).toEqual(['DELETE', 'POST', 'PUT', 'PUT'])
+    await waitFor(() =>
+      expect(calls.map((call) => call.method)).toEqual(['DELETE', 'POST', 'PUT', 'PUT']),
+    )
     await expect(
       await panel.findByRole('button', { name: /^Until .*: change for Meier GmbH/ }),
     ).toBeVisible()
