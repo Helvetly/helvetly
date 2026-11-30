@@ -105,11 +105,11 @@ func TestPartialEntryReleasedByDraftDeletionAndVoid(t *testing.T) {
 		}
 		return result.Data.ID
 	}
-	e.do(b, "POST", root+"/entries", map[string]any{"date": day(-3), "quantity": "35"}, 201, nil)
+	e.do(b, "POST", root+"/entries", map[string]any{"date": day(-3), "quantity": "35", "allow_overage": true}, 201, nil)
 	first := emit("5")
 	e.do(b, "POST", path(first, "issue"), nil, 200, nil)
 	// An older delivery increases the overage; the latest entry now has two live allocations.
-	e.do(b, "POST", root+"/entries", map[string]any{"date": day(-5), "quantity": "4"}, 201, nil)
+	e.do(b, "POST", root+"/entries", map[string]any{"date": day(-5), "quantity": "4", "allow_overage": true}, 201, nil)
 	second := emit("4")
 	e.do(b, "DELETE", path(second), nil, 204, nil)
 	emit("4")

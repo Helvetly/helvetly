@@ -59,4 +59,22 @@ test('the detail logs a delivery, with client performance on the invoice, and po
     client_performance: 'Well prepared',
     client_performance_on_invoice: true,
   })
+
+  // Past what is left of the 10 agreed: Enter asks first, Cancel logs nothing, Log anyway logs it.
+  const quantity = form.getByRole('textbox', { name: 'Quantity' })
+  await quantity.fill('10')
+  await quantity.press('Enter')
+  const ask = page.getByRole('dialog', { name: 'Log beyond the engagement?' })
+  await expect(ask).toContainText(/This goes 1 h beyond the 10 h agreed for this period\./)
+  await ask.getByRole('button', { name: 'Cancel' }).click()
+  await expect(ask).toBeHidden()
+  const count = async () => {
+    const data = object(await (await api.request.get(`/api/v1${entries}`)).json()).data
+    return Array.isArray(data) ? data.length : -1
+  }
+  expect(await count()).toBe(1)
+  await quantity.press('Enter')
+  await ask.getByRole('button', { name: 'Log anyway' }).click()
+  await expect(page.getByText(/Logged 10/)).toBeVisible()
+  expect(await count()).toBe(2)
 })
