@@ -90,65 +90,74 @@ export function NumberFormatField({
       field?.setSelectionRange(start + token.length, start + token.length)
     })
   }
-  const twoColumns = Boolean(aside) || custom
+  // The select and the custom format share one width: each row keeps an icon column of the same size.
+  const iconColumn = Boolean(aside) || custom
   return (
-    <div className={cn('grid gap-2', twoColumns && 'grid-cols-[minmax(0,1fr)_auto]')}>
-      <Combobox
-        id={id}
-        value={custom ? CUSTOM : value}
-        options={[
-          ...presets.map((format, index) => ({
-            value: format,
-            label: exampleNumber(format, date, 1, 'invoice', codes),
-            hint: format,
-            adornment: index === 0 && country && hasCountryNumberFormats(country) && (
-              <span className="shrink-0 rounded-full bg-muted px-1.5 py-px text-micro text-muted-foreground">
-                {translate('numberFormatUsualIn', { country })}
-              </span>
-            ),
-          })),
-          { value: CUSTOM, label: translate('customNumberFormat') },
-        ]}
-        renderValue={(option) => (
-          <span className="flex min-w-0 items-baseline gap-2">
-            <span className={cn('shrink-0', option.value !== CUSTOM && 'font-code')}>
-              {option.label}
-            </span>
-            {option.hint && (
-              <span className="min-w-0 truncate text-body-sm text-muted-foreground">
-                {option.hint}
+    <div className="grid gap-2">
+      <div className="flex items-start gap-2">
+        <div className="min-w-0 flex-1">
+          <Combobox
+            id={id}
+            value={custom ? CUSTOM : value}
+            options={[
+              ...presets.map((format, index) => ({
+                value: format,
+                label: exampleNumber(format, date, 1, 'invoice', codes),
+                hint: format,
+                adornment: index === 0 && country && hasCountryNumberFormats(country) && (
+                  <span className="shrink-0 rounded-full bg-muted px-1.5 py-px text-micro text-muted-foreground">
+                    {translate('numberFormatUsualIn', { country })}
+                  </span>
+                ),
+              })),
+              { value: CUSTOM, label: translate('customNumberFormat') },
+            ]}
+            renderValue={(option) => (
+              <span className="flex min-w-0 items-baseline gap-2">
+                <span className={cn('shrink-0', option.value !== CUSTOM && 'font-code')}>
+                  {option.label}
+                </span>
+                {option.hint && (
+                  <span className="min-w-0 truncate text-body-sm text-muted-foreground">
+                    {option.hint}
+                  </span>
+                )}
               </span>
             )}
-          </span>
+            placeholder={translate('chooseAFormat')}
+            onChange={(format) => {
+              setCustomChosen(format === CUSTOM)
+              if (format !== CUSTOM) onChange(format)
+            }}
+          />
+        </div>
+        {iconColumn && (
+          <span className="flex h-9 w-5 shrink-0 items-center justify-center">{aside}</span>
         )}
-        placeholder={translate('chooseAFormat')}
-        onChange={(format) => {
-          setCustomChosen(format === CUSTOM)
-          if (format !== CUSTOM) onChange(format)
-        }}
-      />
-      {twoColumns && <span className="flex h-9 items-center">{aside}</span>}
+      </div>
       {custom && (
         <>
-          <input
-            ref={input}
-            aria-label={translate('customNumberFormat')}
-            aria-invalid={invalid || undefined}
-            className={cn(inputClass, 'font-code')}
-            value={value}
-            maxLength={40}
-            spellCheck={false}
-            autoComplete="off"
-            onChange={(event) => onChange(event.target.value)}
-          />
-          <span className="flex h-9 items-center">
-            <HelpTip label={translate('customNumberFormat')}>
-              {translate('numberFormatHelp')}
-            </HelpTip>
-          </span>
+          <div className="flex items-start gap-2">
+            <input
+              ref={input}
+              aria-label={translate('customNumberFormat')}
+              aria-invalid={invalid || undefined}
+              className={cn(inputClass, 'font-code min-w-0 flex-1')}
+              value={value}
+              maxLength={40}
+              spellCheck={false}
+              autoComplete="off"
+              onChange={(event) => onChange(event.target.value)}
+            />
+            <span className="flex h-9 w-5 shrink-0 items-center justify-center">
+              <HelpTip label={translate('customNumberFormat')}>
+                {translate('numberFormatHelp')}
+              </HelpTip>
+            </span>
+          </div>
           <fieldset
             aria-label={translate('insertAPlaceholder')}
-            className="col-span-full flex flex-wrap gap-1.5"
+            className="flex min-w-0 flex-wrap gap-1.5"
           >
             <ButtonGroup>
               <TokenButton
