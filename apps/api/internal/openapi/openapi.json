@@ -200,7 +200,7 @@
             "name": "sort",
             "in": "query",
             "required": false,
-            "description": "One of number, name, email, city, created_at, updated_at; prefix - for descending. Default -created_at.",
+            "description": "One of number, name, email, city, type, phone, status, created_at, updated_at; prefix - for descending. Default -created_at.",
             "schema": {
               "type": "string"
             }
@@ -487,7 +487,7 @@
             "name": "sort",
             "in": "query",
             "required": false,
-            "description": "One of number, issue_date, due_date, next_due_date, total, client, created_at; prefix - for descending. next_due_date uses the earliest open instalment when there is one. Default newest first.",
+            "description": "One of number, issue_date, due_date, next_due_date, total, client, created_at, status; prefix - for descending. next_due_date uses the earliest open instalment when there is one. Default newest first.",
             "schema": {
               "type": "string"
             }
@@ -1877,7 +1877,7 @@
             "name": "sort",
             "in": "query",
             "required": false,
-            "description": "One of number, name, email, city, created_at, updated_at; prefix - for descending. Default -created_at.",
+            "description": "One of number, name, email, city, type, phone, status, created_at, updated_at; prefix - for descending. Default -created_at.",
             "schema": {
               "type": "string"
             }
@@ -2741,7 +2741,7 @@
             "name": "sort",
             "in": "query",
             "required": false,
-            "description": "One of number, issue_date, due_date, next_due_date, total, client, created_at; prefix - for descending.",
+            "description": "One of number, issue_date, due_date, next_due_date, total, client, created_at, status; prefix - for descending.",
             "schema": {
               "type": "string"
             }

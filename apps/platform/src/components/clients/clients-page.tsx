@@ -109,7 +109,10 @@ const VIEW_ICONS: Record<StatusView, LucideIcon> = {
 const SORTS: Partial<Record<string, SortField>> = {
   number: 'number',
   name: 'name',
+  type: 'type',
+  phone: 'phone',
   city: 'city',
+  status: 'status',
   created: 'created_at',
 }
 
@@ -860,6 +863,7 @@ function clientColumns(access: RowProps['access'], act: RowActions): DataColumn<
       header: translate('type'),
       size: 110,
       minSize: 96,
+      sortable: true,
       cell: (client) => <ClientTypeBadge company={client.is_company} />,
     },
     {
@@ -868,6 +872,7 @@ function clientColumns(access: RowProps['access'], act: RowActions): DataColumn<
       size: 150,
       minSize: 96,
       showFrom: 1100,
+      sortable: true,
       cell: (client) =>
         client.phone ? (
           <span className="font-code">{displayPhone(client.phone)}</span>
@@ -912,6 +917,7 @@ function clientColumns(access: RowProps['access'], act: RowActions): DataColumn<
       id: 'status',
       header: translate('status'),
       size: 160,
+      sortable: true,
       cell: (client) => <ClientRowStatus client={client} />,
     },
     {

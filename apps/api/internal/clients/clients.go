@@ -465,7 +465,7 @@ func parseFilter(q url.Values, zone string) (store.ClientFilter, error) {
 		f.Sort = "-created_at"
 	}
 	if _, ok := store.ClientSorts[strings.TrimPrefix(f.Sort, "-")]; !ok {
-		return f, badQuery("sort must be one of number, name, email, city, created_at, updated_at, optionally prefixed with -.")
+		return f, badQuery("sort must be one of number, name, email, city, type, phone, status, created_at, updated_at, optionally prefixed with -.")
 	}
 	return f, nil
 }

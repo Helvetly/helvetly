@@ -143,6 +143,7 @@ const SORTS: Partial<Record<string, SortField>> = {
   issued: 'issue_date',
   due: 'due_date',
   total: 'total',
+  status: 'status',
 }
 
 function DueCell({ invoice }: { invoice: InvoiceListItem }) {
@@ -256,6 +257,7 @@ function invoiceColumns(access: boolean, act: RowActions): DataColumn<InvoiceLis
       id: 'status',
       header: translate('status'),
       size: 132,
+      sortable: true,
       cell: (invoice) => (
         <span className="flex flex-wrap items-center gap-1.5">
           <RowStatus invoice={invoice} />

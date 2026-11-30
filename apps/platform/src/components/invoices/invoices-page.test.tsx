@@ -133,7 +133,8 @@ test('switching tabs changes only the type and keeps the filters', async () => {
 test('status is filtered in the Filters popover, Replaced included', async () => {
   renderPage()
   await userEvent.click(screen.getByRole('button', { name: /Filters/ }))
-  await userEvent.click(await screen.findByRole('button', { name: /^Status/ }))
+  const filters = await screen.findByRole('dialog')
+  await userEvent.click(within(filters).getByRole('button', { name: /^Status/ }))
   await userEvent.click(await screen.findByRole('option', { name: 'Replaced' }))
   expect(lastUrl()).toBe('/invoices?status=replaced')
 })
@@ -223,6 +224,8 @@ test('lists invoices from the API; sorting goes to the URL', async () => {
 
   await userEvent.click(within(table).getByRole('button', { name: 'Amount' }))
   expect(lastUrl()).toBe('/invoices?sort=-total')
+  await userEvent.click(within(table).getByRole('button', { name: 'Status' }))
+  expect(lastUrl()).toBe('/invoices?sort=status')
 })
 
 test('a member sees no Void in a row’s menu', async () => {
