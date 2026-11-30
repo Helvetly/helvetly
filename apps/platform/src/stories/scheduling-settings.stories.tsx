@@ -358,18 +358,25 @@ export const HolidayRegionOverride: Story = {
   beforeEach: () => resetSchedulingSettings({ defaultCanton: 'ZH' }),
   render: HolidaySuggestion.render,
   play: async ({ canvasElement }) => {
-    const holidays = await holidaysOf(canvasElement)
-    await userEvent.click(holidays.getByRole('button', { name: 'Public holidays ZH' }))
+    // The section re-renders as the settings load and the choice changes: each step finds it again, as a region
+    // found earlier may be detached by then (its queries then fail in dom-accessibility-api).
+    await userEvent.click(
+      await (await holidaysOf(canvasElement)).findByRole('button', { name: 'Public holidays ZH' }),
+    )
     await userEvent.click(
       await body(canvasElement).findByRole('option', { name: 'Federal holidays only' }),
     )
-    await userEvent.click(holidays.getByRole('button', { name: 'Save' }))
+    await userEvent.click(
+      await (await holidaysOf(canvasElement)).findByRole('button', { name: 'Save' }),
+    )
     await waitFor(() => expect(schedulingCalls()).toContain('PUT /scheduling/holidays'))
     await waitFor(() =>
       expect(within(canvasElement).queryByRole('button', { name: /^Save$/ })).toBeNull(),
     )
     await expect(
-      (await holidaysOf(canvasElement)).getByRole('button', { name: /Public holidays Federal/ }),
+      await (
+        await holidaysOf(canvasElement)
+      ).findByRole('button', { name: /Public holidays Federal/ }),
     ).toBeVisible()
   },
 }
