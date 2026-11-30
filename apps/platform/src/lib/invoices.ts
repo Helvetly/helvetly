@@ -546,6 +546,8 @@ export type InvoiceSettings = {
   language: DocLanguage
   default_terms_days: number
   number_format: NumberFormat
+  /** What {TYPE} prints per kind; the defaults until the workspace sets its own. */
+  type_codes?: TypeCodes
   intro: string | null
   footer: string | null
   show_footer_phone: boolean
@@ -967,10 +969,10 @@ export const hasCountryNumberFormats = (country: string | undefined) =>
 /** The payment terms of a new company, as the API's default settings (apps/api/internal/invoices/settings.go). */
 export const DEFAULT_TERMS_DAYS = 14
 
-/** What {TYPE} prints, as the API does; without {TYPE} a credit note, proforma or self-billed invoice gets its prefix. */
-const TYPE_LETTERS = {
+/** What {TYPE} prints until the workspace sets its own codes, as the API does (a partial invoice prints the
+ * invoice's); without {TYPE} a credit note, proforma or self-billed invoice gets its prefix. */
+export const DEFAULT_TYPE_CODES = {
   invoice: 'INV',
-  partial: 'INV',
   prepayment: 'PP',
   debit_note: 'DN',
   corrected: 'COR',
@@ -981,7 +983,55 @@ const TYPE_LETTERS = {
   contract: 'C',
 } as const
 
-export type NumberedKind = keyof typeof TYPE_LETTERS
+export type TypeCodeKind = keyof typeof DEFAULT_TYPE_CODES
+export type TypeCodes = Record<TypeCodeKind, string>
+export type NumberedKind = TypeCodeKind | 'partial'
+
+/** Every kind with a code of its own, named for the person. */
+export const TYPE_CODE_KINDS: { kind: TypeCodeKind; label: () => string }[] = [
+  { kind: 'invoice', label: () => translate('invoice2') },
+  { kind: 'quote', label: () => translate('quote2') },
+  { kind: 'contract', label: () => translate('contract') },
+  { kind: 'credit_note', label: () => translate('creditNote2') },
+  { kind: 'debit_note', label: () => translate('debitNote2') },
+  { kind: 'prepayment', label: () => translate('prepayment').trim() },
+  { kind: 'proforma', label: () => translate('proforma') },
+  { kind: 'corrected', label: () => translate('correctedInvoice') },
+  { kind: 'self_billed', label: () => translate('selfBilled') },
+]
+
+const codeOf = (codes: Partial<TypeCodes>, kind: NumberedKind) => {
+  const own = kind === 'partial' ? 'invoice' : kind
+  return codes[own] || DEFAULT_TYPE_CODES[own]
+}
+
+/** Why the API would refuse each code: 1 to 6 letters or digits, and none the same as another kind's. */
+export function typeCodeErrors(codes: TypeCodes): Partial<Record<TypeCodeKind, string>> {
+  const errors: Partial<Record<TypeCodeKind, string>> = {}
+  const first = new Map<string, TypeCodeKind>()
+  // the API's order (apps/api/internal/invoices/numberformat.go typeCodeKinds) decides which one is the duplicate
+  const order: TypeCodeKind[] = [
+    'invoice',
+    'prepayment',
+    'debit_note',
+    'corrected',
+    'credit_note',
+    'proforma',
+    'self_billed',
+    'quote',
+    'contract',
+  ]
+  for (const kind of order) {
+    const code = codes[kind]
+    const other = first.get(code)
+    if (!/^[A-Z0-9]{1,6}$/.test(code)) errors[kind] = translate('typeCodeInvalid')
+    else if (other) {
+      const label = TYPE_CODE_KINDS.find((item) => item.kind === other)?.label() ?? other
+      errors[kind] = translate('typeCodeTaken', { kind: label })
+    } else first.set(code, kind)
+  }
+  return errors
+}
 
 const SERIES_PREFIX: Partial<Record<NumberedKind, string>> = {
   credit_note: 'CN-',
@@ -995,13 +1045,14 @@ export function exampleNumber(
   date: string,
   seq: number,
   kind: NumberedKind = 'invoice',
+  codes: Partial<TypeCodes> = DEFAULT_TYPE_CODES,
 ) {
   const parts: Record<string, string> = {
     YYYY: date.slice(0, 4),
     YY: date.slice(2, 4),
     MM: date.slice(5, 7),
     DD: date.slice(8, 10),
-    TYPE: TYPE_LETTERS[kind],
+    TYPE: codeOf(codes, kind),
   }
   const number = format.replace(/\{([A-Z]+)\}/g, (token, name: string) =>
     /^N{1,6}$/.test(name) ? String(seq).padStart(name.length, '0') : (parts[name] ?? token),
@@ -1029,16 +1080,16 @@ export function nextNumberOf(
   date: string,
   kind: NumberedKind,
   counters: NextNumbers,
+  codes: Partial<TypeCodes> = DEFAULT_TYPE_CODES,
 ) {
   const yearly = /\{YY(YY)?\}/.test(format)
   if (kind === 'quote' || kind === 'contract') {
     // quotes and contracts count per year, so a format without one (or without the type) keeps the default
-    const useFormat =
-      format.includes('{TYPE}') && yearly ? format : `${TYPE_LETTERS[kind]}-{YYYY}-{NNN}`
-    return exampleNumber(useFormat, date, counters[kind], kind)
+    const useFormat = format.includes('{TYPE}') && yearly ? format : '{TYPE}-{YYYY}-{NNN}'
+    return exampleNumber(useFormat, date, counters[kind], kind, codes)
   }
   const series = counters.series[own.has(kind) ? (kind as keyof NextNumbers['series']) : 'invoice']
-  return exampleNumber(format, date, yearly ? series.year : series.ever, kind)
+  return exampleNumber(format, date, yearly ? series.year : series.ever, kind, codes)
 }
 
 /** Why the API would refuse the format, or null. */

@@ -506,7 +506,12 @@ export const Documents: Story = {
     const format = numbering.getByRole('button', { name: /^Number format/ })
     const defaults = within(canvas.getByRole('region', { name: 'Defaults' }))
     const currency = defaults.getByRole('button', { name: /^Currency/ })
-    await expect(format.getBoundingClientRect().width).toBeLessThanOrEqual(
+    // The format spans the row, so its placeholders fit on one line; it starts where the other fields do.
+    await expect(format.getBoundingClientRect().left).toBeCloseTo(
+      currency.getBoundingClientRect().left,
+      0,
+    )
+    await expect(format.getBoundingClientRect().width).toBeGreaterThan(
       currency.getBoundingClientRect().width,
     )
     await expect(defaults.getByRole('switch', { name: 'Show phone in the footer' })).toBeChecked()

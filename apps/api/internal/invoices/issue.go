@@ -206,7 +206,7 @@ func (s *Service) issueDraft(ctx context.Context, q store.Q, sess store.Session,
 		if seq, err = q.NextInvoiceSeq(ctx, sess.Workspace.ID, series, year); err != nil {
 			return err
 		}
-		number = documentNumber(set.NumberFormat, prefix, inv.Kind, inv.IssueDate, seq)
+		number = documentNumber(set.NumberFormat, set.TypeCodes, prefix, inv.Kind, inv.IssueDate, seq)
 		if used, err = q.InvoiceNumberUsed(ctx, sess.Workspace.ID, number); err != nil {
 			return err
 		}
@@ -582,7 +582,7 @@ func (s *Service) document(inv store.Invoice, set Settings, draft bool, precedin
 		HideFooterPhone: !set.ShowFooterPhone, HideFooterEmail: !set.ShowFooterEmail,
 		Created: s.now(), Refund: refunds(inv, preceding), SelfBilled: preceding != nil && preceding.Kind == "self_billed"}
 	if draft && inv.Number == nil {
-		number := draftNumber(set.NumberFormat, inv, preceding, s.now())
+		number := draftNumber(set.NumberFormat, set.TypeCodes, inv, preceding, s.now())
 		d.Invoice.Number = &number
 	}
 	if inv.Seller != nil {

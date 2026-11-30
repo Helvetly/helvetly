@@ -39,7 +39,7 @@ func (s *Service) numberSuggestion(ctx context.Context, q store.Q, ws store.Work
 	if strconv.Itoa(sug.Year) == today[:4] {
 		next = max(taken, sug.Last+1)
 	}
-	return &suggestionJSON{sug, documentNumber(sug.Format, "", "invoice", today, next)}, nil
+	return &suggestionJSON{sug, documentNumber(sug.Format, set.TypeCodes, "", "invoice", today, next)}, nil
 }
 
 func (s *Service) getNumberSuggestion(w http.ResponseWriter, r *http.Request, sess store.Session) error {

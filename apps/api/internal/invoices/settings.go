@@ -3,6 +3,7 @@ package invoices
 import (
 	"context"
 	"encoding/json"
+	"maps"
 	"net/http"
 	"reflect"
 	"regexp"
@@ -30,6 +31,7 @@ type Settings struct {
 	Language         string              `json:"language"`
 	DefaultTermsDays int                 `json:"default_terms_days"`
 	NumberFormat     string              `json:"number_format"`
+	TypeCodes        map[string]string   `json:"type_codes"` // what {TYPE} prints per kind (typeCodeKinds)
 	Intro            *string             `json:"intro"`
 	Footer           *string             `json:"footer"`
 	ShowFooterPhone  bool                `json:"show_footer_phone"`
@@ -55,7 +57,7 @@ type Seller struct {
 
 func defaultSettings() Settings {
 	return Settings{Seller: Seller{Party: store.Party{Country: "CH"}}, VATRegistered: true, DefaultVATMode: invoicecalc.Exclusive,
-		DefaultVATRate: 810, Currency: "CHF", Language: "de", DefaultTermsDays: 14, NumberFormat: "{YYYY}-{NNN}", QRBillEnabled: true, ShowFooterPhone: true, ShowFooterEmail: true,
+		DefaultVATRate: 810, Currency: "CHF", Language: "de", DefaultTermsDays: 14, NumberFormat: "{YYYY}-{NNN}", TypeCodes: maps.Clone(defaultTypeCodes), QRBillEnabled: true, ShowFooterPhone: true, ShowFooterEmail: true,
 		Instalments: defaultInstalmentSettings(), Dunning: defaultDunningSettings(), PaymentConfirmation: true}
 }
 
@@ -63,6 +65,9 @@ func loadSettings(ctx context.Context, q store.Q, workspaceID string) (Settings,
 	s := defaultSettings()
 	if _, err := q.InvoiceSettings(ctx, workspaceID, &s); err != nil {
 		return s, err
+	}
+	if s.TypeCodes == nil { // a stored null
+		s.TypeCodes = maps.Clone(defaultTypeCodes)
 	}
 	s.derive()
 	return s, nil
@@ -149,7 +154,7 @@ func (s *Service) getSettings(w http.ResponseWriter, r *http.Request, sess store
 var bicPattern = regexp.MustCompile(`^[A-Z]{4}[A-Z]{2}[A-Z0-9]{2}([A-Z0-9]{3})?$`)
 
 var settingsKeys = []string{"seller", "vat_registered", "default_vat_mode", "default_vat_rate", "iban", "bank_name", "bic", "currency",
-	"language", "default_terms_days", "number_format", "intro", "footer", "show_footer_phone", "show_footer_email", "qr_bill_enabled", "revolut_enabled", "revolut_username", "instalments", "dunning", "payment_confirmation", "logo_file_id", "logo_url", "is_complete", "missing_fields"}
+	"language", "default_terms_days", "number_format", "type_codes", "intro", "footer", "show_footer_phone", "show_footer_email", "qr_bill_enabled", "revolut_enabled", "revolut_username", "instalments", "dunning", "payment_confirmation", "logo_file_id", "logo_url", "is_complete", "missing_fields"}
 
 var sellerKeys = []string{"name", "street", "street_number", "apt", "zip", "city", "country", "vat_number", "email", "phone", "electronic_address", "registration_number", "legal_form", "website"}
 
@@ -179,6 +184,7 @@ func (s *Service) putSettings(w http.ResponseWriter, r *http.Request, sess store
 			return err
 		}
 		currency, before := set.Currency, set
+		set.TypeCodes = maps.Clone(set.TypeCodes) // before keeps its own
 		p := newParser()
 		sl := &set.Seller
 		for _, f := range []struct {
@@ -278,6 +284,8 @@ func (s *Service) putSettings(w http.ResponseWriter, r *http.Request, sess store
 				}
 			case "number_format":
 				set.NumberFormat = p.required(k, v, maxFormatLen, parseNumberFormat, "Enter a number format, such as {YYYY}-{NNN}.")
+			case "type_codes":
+				parseTypeCodes(p, v, set.TypeCodes)
 			case "intro":
 				set.Intro = p.text(k, v, MaxDocumentText, nil)
 			case "footer":
@@ -314,6 +322,9 @@ func (s *Service) putSettings(w http.ResponseWriter, r *http.Request, sess store
 		if set.DefaultVATMode == invoicecalc.None && set.VATRegistered || set.DefaultVATMode != invoicecalc.None && !set.VATRegistered {
 			p.fail("default_vat_mode", "Use no VAT exactly when the seller is not VAT-registered.")
 		}
+		for kind, other := range duplicateTypeCodes(set.TypeCodes) {
+			p.fail("type_codes."+kind, "Each document type needs its own code: "+typeCode(set.TypeCodes, kind)+" is already the code of "+strings.ReplaceAll(other, "_", " ")+".")
+		}
 		if set.RevolutEnabled && set.RevolutUsername == nil {
 			p.fail("revolut_username", "Enter your revolut.me username to offer Revolut.")
 		}
@@ -339,6 +350,11 @@ func (s *Service) putSettings(w http.ResponseWriter, r *http.Request, sess store
 		if err := q.PutInvoiceSettings(r.Context(), sess.Workspace.ID, set, s.now()); err != nil {
 			return err
 		}
+		if !maps.Equal(before.TypeCodes, set.TypeCodes) {
+			if err := s.auditTypeCodes(r.Context(), q, sess, before.TypeCodes, set.TypeCodes); err != nil {
+				return err
+			}
+		}
 		// issuing prints the seller and the accounts as they are then: an approval was given to what it saw
 		if !reflect.DeepEqual(before.Seller, set.Seller) || !reflect.DeepEqual(before.IBAN, set.IBAN) ||
 			!reflect.DeepEqual(before.RevolutUsername, set.RevolutUsername) {
@@ -351,6 +367,34 @@ func (s *Service) putSettings(w http.ResponseWriter, r *http.Request, sess store
 	}
 	auth.WriteJSON(w, http.StatusOK, data(saved))
 	return nil
+}
+
+// parseTypeCodes merges the sent codes (any of typeCodeKinds) into codes; issued numbers keep the codes they have.
+func parseTypeCodes(p *parser, raw json.RawMessage, codes map[string]string) {
+	var in map[string]json.RawMessage
+	if json.Unmarshal(raw, &in) != nil || in == nil {
+		p.fail("type_codes", "Send the codes as an object, such as {\"invoice\": \"INV\"}.")
+		return
+	}
+	for k, v := range in {
+		key := "type_codes." + k
+		if !slices.Contains(typeCodeKinds, k) {
+			p.fail(key, "Not a document type with a code.")
+			continue
+		}
+		codes[k] = p.required(key, v, 6, parseTypeCode, "Enter a code of 1 to 6 letters or digits.")
+	}
+}
+
+// auditTypeCodes logs a change of the type codes, which changes the numbers documents get from then on.
+func (s *Service) auditTypeCodes(ctx context.Context, q store.Q, sess store.Session, before, after map[string]string) error {
+	payload, err := json.Marshal(map[string]any{"before": before, "after": after})
+	if err != nil {
+		return err
+	}
+	actor := sess.User.ID
+	return q.LogEvent(ctx, store.FinancialEvent{WorkspaceID: sess.Workspace.ID, Kind: "workspace.type_codes_changed",
+		SubjectType: "workspace", SubjectID: sess.Workspace.ID, ActorID: &actor, At: s.now(), Payload: payload})
 }
 
 // draftPayment sets a draft's payment details as they would be on issue with the current settings.

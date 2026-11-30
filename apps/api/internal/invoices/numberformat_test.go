@@ -1,6 +1,7 @@
 package invoices
 
 import (
+	"maps"
 	"testing"
 	"time"
 
@@ -56,18 +57,25 @@ func TestDocumentNumber(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct {
 		format, prefix, kind string
+		codes                map[string]string
 		seq                  int64
 		want                 string
 	}{
-		{"{YYYY}-{NNN}", "", "invoice", 7, "2026-007"},
-		{"{YYYY}-{NNN}", "CN-", "credit_note", 7, "CN-2026-007"},
-		{"{NNN}/{YYYY}", "", "invoice", 1234, "1234/2026"},
-		{"FV/{N}/{MM}/{YY}", "", "invoice", 17, "FV/17/03/26"},
-		{"{TYPE}-{YYYY}{MM}{DD}-{NN}", "CN-", "credit_note", 3, "CN-20260305-03"}, // the type replaces the prefix
-		{"{TYPE}-{YYYY}-{NNN}", "", "debit_note", 12, "DN-2026-012"},
-		{"{TYPE}-{YYYY}-{NNN}", "", "quote", 1, "Q-2026-001"},
+		{"{YYYY}-{NNN}", "", "invoice", nil, 7, "2026-007"},
+		{"{YYYY}-{NNN}", "CN-", "credit_note", nil, 7, "CN-2026-007"},
+		{"{NNN}/{YYYY}", "", "invoice", nil, 1234, "1234/2026"},
+		{"FV/{N}/{MM}/{YY}", "", "invoice", nil, 17, "FV/17/03/26"},
+		{"{TYPE}-{YYYY}{MM}{DD}-{NN}", "CN-", "credit_note", nil, 3, "CN-20260305-03"}, // the type replaces the prefix
+		{"{TYPE}-{YYYY}-{NNN}", "", "debit_note", nil, 12, "DN-2026-012"},
+		{"{TYPE}-{YYYY}-{NNN}", "", "quote", nil, 1, "Q-2026-001"},
+		// the workspace's codes; a partial invoice prints the invoice's, a kind left out its default
+		{"{TYPE}-{YYYY}-{NNN}", "", "invoice", map[string]string{"invoice": "IN"}, 4, "IN-2026-004"},
+		{"{TYPE}-{YYYY}-{NNN}", "", "partial", map[string]string{"invoice": "IN"}, 4, "IN-2026-004"},
+		{"{YYYY}/{TYPE}/{NNN}", "CN-", "credit_note", map[string]string{"credit_note": "GS"}, 2, "2026/GS/002"},
+		{"{TYPE}-{YYYY}-{NNN}", "", "debit_note", map[string]string{"invoice": "IN"}, 5, "DN-2026-005"},
+		{"{YYYY}-{NNN}", "CN-", "credit_note", map[string]string{"credit_note": "GS"}, 2, "CN-2026-002"}, // no {TYPE}: the prefix
 	} {
-		if got := documentNumber(tc.format, tc.prefix, tc.kind, "2026-03-05", tc.seq); got != tc.want {
+		if got := documentNumber(tc.format, tc.codes, tc.prefix, tc.kind, "2026-03-05", tc.seq); got != tc.want {
 			t.Errorf("%q %s %d = %q, want %q", tc.format, tc.kind, tc.seq, got, tc.want)
 		}
 	}
@@ -89,7 +97,7 @@ func TestDraftNumber(t *testing.T) {
 		{"{YYYY}/{NNN}", store.Invoice{Kind: "invoice"}, nil, "2027/-"}, // no issue date yet: today's
 		{"{YYYY}-{NNN}", store.Invoice{Kind: "credit_note", IssueDate: "2026-01-13"}, &selfBilled, "SB-2026--"},
 	} {
-		if got := draftNumber(tc.format, tc.inv, tc.credited, now); got != tc.want {
+		if got := draftNumber(tc.format, nil, tc.inv, tc.credited, now); got != tc.want {
 			t.Errorf("%q %s = %q, want %q", tc.format, tc.inv.Kind, got, tc.want)
 		}
 	}
@@ -122,6 +130,38 @@ func TestSuggestFormat(t *testing.T) {
 		got, ok := suggestFormat(tc.numbers)
 		if ok != tc.ok || ok && got != tc.want {
 			t.Errorf("%s: %+v %v, want %+v %v", tc.name, got, ok, tc.want, tc.ok)
+		}
+	}
+}
+
+func TestParseTypeCode(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct{ in, want string }{
+		{"INV", "INV"}, {" gs ", "GS"}, {"r2026", "R2026"}, {"ABCDEF", "ABCDEF"}, {"A", "A"},
+		{"ABCDEFG", ""}, {"", ""}, {"IN-V", ""}, {"I V", ""}, {"Ä", ""}, {"{TYPE}", ""},
+	} {
+		got, msg := parseTypeCode(tc.in)
+		if got != tc.want || (tc.want == "") != (msg != "") {
+			t.Errorf("%q = %q, %q; want %q", tc.in, got, msg, tc.want)
+		}
+	}
+}
+
+func TestDuplicateTypeCodes(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct {
+		name  string
+		codes map[string]string
+		want  map[string]string
+	}{
+		{"defaults", nil, map[string]string{}},
+		{"own codes", map[string]string{"invoice": "IN", "credit_note": "GS"}, map[string]string{}},
+		{"two the same", map[string]string{"invoice": "R", "quote": "R"}, map[string]string{"quote": "invoice"}},
+		{"a default taken", map[string]string{"invoice": "CN"}, map[string]string{"credit_note": "invoice"}},
+		{"swapped", map[string]string{"invoice": "CN", "credit_note": "INV"}, map[string]string{}},
+	} {
+		if got := duplicateTypeCodes(tc.codes); !maps.Equal(got, tc.want) {
+			t.Errorf("%s: %v, want %v", tc.name, got, tc.want)
 		}
 	}
 }
