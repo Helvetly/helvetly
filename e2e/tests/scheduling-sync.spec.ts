@@ -176,10 +176,17 @@ test('an imported event shows its details to its calendar owner, and to other me
     ).find((block) => new Date(text(block.starts_at)).getTime() === start.getTime())
   // The owner sees the title, place and plain-text notes.
   await expect
-    .poll(async () => object((await event(api.request))?.details).title, {
-      timeout: 75_000,
-      intervals: [2_000],
-    })
+    .poll(
+      async () => {
+        // Busy without details (or not imported yet) until the sync lands.
+        const details = (await event(api.request))?.details
+        return details && typeof details === 'object' ? object(details).title : null
+      },
+      {
+        timeout: 75_000,
+        intervals: [2_000],
+      },
+    )
     .toBe(title)
   expect(object((await event(api.request))?.details)).toMatchObject({
     location: 'Lüssiweg 2B, 6300 Zug',

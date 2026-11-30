@@ -547,8 +547,8 @@ function DayColumn({
           block={block.busy}
           start={block.start}
           end={block.end}
-          top={y(block.start)}
-          height={y(block.end) - y(block.start)}
+          top={Math.round(y(block.start))}
+          height={Math.round(y(block.end)) - Math.round(y(block.start))}
           zone={zone}
           hostName={hostName?.(block.busy.host_id)}
         />
@@ -560,13 +560,15 @@ function DayColumn({
         const canMove = movable(occurrence)
         const started = hasStarted(occurrence, now)
         const closed = occurrence.status.startsWith('cancelled') || occurrence.status === 'declined'
-        const height = Math.max(((block.end - block.start) / 60) * hour, 20)
+        // Whole pixels: a fitted hour is fractional, and a label must sit in the middle of its box.
+        const top = Math.round(y(block.start))
+        const height = Math.max(Math.round(y(block.end)) - top, 20)
         return (
           <div
             key={block.id}
             className={cn('absolute z-10 px-0.5', dragging === block.id && 'z-30 opacity-90')}
             style={{
-              top: y(block.start),
+              top,
               height,
               left: `${(block.col / block.cols) * 100}%`,
               width: `${100 / block.cols}%`,
