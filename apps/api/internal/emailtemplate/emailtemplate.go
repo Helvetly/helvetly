@@ -124,6 +124,61 @@ var confirmations = map[string]Template{
 		"Hello\n\nThank you for your payment. We received {amount} on {paid_on} for {document} {number}.\n\nIf you have a question, reply to this email.\n\nKind regards\n{company}"},
 }
 
+// RoundupWords is the wording of the workspace roundup emailed to owners and admins: the full roundup of every open
+// item and the short email between two with only what is new since. Render fills {workspace} and {count}.
+type RoundupWords struct {
+	Title, Lead, Subject, SubjectOne             string
+	NewTitle, NewLead, NewSubject, NewSubjectOne string
+	Notices                                      map[string][2]string // engagement notice kind: heading, description
+}
+
+var roundups = map[string]RoundupWords{
+	"en": {"Your workspace roundup", "Here’s everything that needs a look in {workspace}. Open an item to review it.",
+		"Workspace roundup: {count} updates", "Workspace roundup: 1 update",
+		"New since your last roundup", "These items are new in {workspace} since your last roundup. Everything else is unchanged and comes again with the next roundup.",
+		"New since your last roundup: {count} updates", "New since your last roundup: 1 update",
+		map[string][2]string{
+			"draft_created": {"Invoice drafts created", "Review the draft invoices before issuing them."},
+			"period_closed": {"Periods ready to invoice", "Review the work recorded in each period before billing your client."},
+			"ending_soon":   {"Ending soon", "Check the end dates and confirm what’s left to deliver."},
+			"under_pace":    {"Behind pace", "Review recorded work and make a plan for any remaining commitments."}}},
+	"de": {"Ihre Workspace-Übersicht", "Hier ist alles, was in {workspace} Ihre Aufmerksamkeit braucht. Öffnen Sie einen Eintrag, um ihn zu prüfen.",
+		"Workspace-Übersicht: {count} Punkte", "Workspace-Übersicht: 1 Punkt",
+		"Neu seit Ihrer letzten Übersicht", "Diese Punkte sind in {workspace} seit Ihrer letzten Übersicht neu. Alles andere ist unverändert und kommt mit der nächsten Übersicht wieder.",
+		"Neu seit der letzten Übersicht: {count} Punkte", "Neu seit der letzten Übersicht: 1 Punkt",
+		map[string][2]string{
+			"draft_created": {"Rechnungsentwürfe erstellt", "Prüfen Sie die Entwürfe, bevor Sie sie ausstellen."},
+			"period_closed": {"Perioden bereit zur Verrechnung", "Prüfen Sie die erfasste Arbeit jeder Periode, bevor Sie sie Ihrem Kunden verrechnen."},
+			"ending_soon":   {"Endet bald", "Prüfen Sie die Enddaten und was noch zu liefern ist."},
+			"under_pace":    {"Im Rückstand", "Prüfen Sie die erfasste Arbeit und planen Sie die offenen Verpflichtungen."}}},
+	"fr": {"Votre récapitulatif de l’espace de travail", "Voici tout ce qui demande votre attention dans {workspace}. Ouvrez un élément pour le vérifier.",
+		"Récapitulatif : {count} points", "Récapitulatif : 1 point",
+		"Nouveau depuis votre dernier récapitulatif", "Ces éléments sont nouveaux dans {workspace} depuis votre dernier récapitulatif. Le reste est inchangé et reviendra dans le prochain récapitulatif.",
+		"Nouveau depuis le dernier récapitulatif : {count} points", "Nouveau depuis le dernier récapitulatif : 1 point",
+		map[string][2]string{
+			"draft_created": {"Brouillons de factures créés", "Vérifiez les brouillons avant de les émettre."},
+			"period_closed": {"Périodes prêtes à facturer", "Vérifiez le travail saisi pour chaque période avant de facturer votre client."},
+			"ending_soon":   {"Se termine bientôt", "Vérifiez les dates de fin et ce qui reste à livrer."},
+			"under_pace":    {"En retard sur le rythme", "Vérifiez le travail saisi et planifiez les engagements restants."}}},
+	"it": {"Il riepilogo del suo spazio di lavoro", "Ecco tutto ciò che richiede attenzione in {workspace}. Apra una voce per verificarla.",
+		"Riepilogo: {count} aggiornamenti", "Riepilogo: 1 aggiornamento",
+		"Novità dall’ultimo riepilogo", "Queste voci sono nuove in {workspace} dall’ultimo riepilogo. Il resto è invariato e tornerà con il prossimo riepilogo.",
+		"Novità dall’ultimo riepilogo: {count} aggiornamenti", "Novità dall’ultimo riepilogo: 1 aggiornamento",
+		map[string][2]string{
+			"draft_created": {"Bozze di fattura create", "Controlli le bozze prima di emetterle."},
+			"period_closed": {"Periodi pronti da fatturare", "Controlli il lavoro registrato in ogni periodo prima di fatturarlo al cliente."},
+			"ending_soon":   {"In scadenza", "Controlli le date di fine e cosa resta da consegnare."},
+			"under_pace":    {"In ritardo sul ritmo", "Controlli il lavoro registrato e pianifichi gli impegni rimanenti."}}},
+}
+
+// Roundup is the roundup's wording in a language (English for any other).
+func Roundup(language string) RoundupWords {
+	if w, ok := roundups[language]; ok {
+		return w
+	}
+	return roundups["en"]
+}
+
 // Default is the built-in text of a kind in a language (English for any other); empty for an unknown kind.
 func Default(kind, language string) Template {
 	if kind == "payment_confirmation" {

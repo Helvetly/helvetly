@@ -135,13 +135,13 @@ func TestDigestWorkspacesOnlyWithPendingAndDigestOn(t *testing.T) {
 	if st, err := s.EngagementSettings(ctx, "wsp_a"); err != nil || !st.Digest {
 		t.Fatalf("default %+v %v", st, err)
 	}
-	if err := s.PutEngagementSettings(ctx, "wsp_b", store.EngagementSettings{Digest: false}, t0); err != nil {
+	if err := s.PutEngagementSettings(ctx, "wsp_b", store.EngagementSettings{Digest: false, DigestFrequency: "daily", DigestWeekday: 3}, t0); err != nil {
 		t.Fatal(err)
 	}
-	if st, _ := s.EngagementSettings(ctx, "wsp_b"); st.Digest {
-		t.Fatal("digest should be off")
+	if st, _ := s.EngagementSettings(ctx, "wsp_b"); st.Digest || st.DigestFrequency != "daily" || st.DigestWeekday != 3 {
+		t.Fatalf("digest should be off: %+v", st)
 	}
-	if st, _ := s.EngagementSettings(ctx, "wsp_a"); !st.Digest {
+	if st, _ := s.EngagementSettings(ctx, "wsp_a"); !st.Digest || st.DigestFrequency != "weekly" || st.DigestWeekday != 1 {
 		t.Fatal("other workspace affected")
 	}
 	if ids, _ := s.DigestWorkspaces(ctx); len(ids) != 1 || ids[0].ID != "wsp_a" {

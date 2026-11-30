@@ -763,35 +763,35 @@ export const UnsubscribeInvalid: Story = {
   },
 }
 
+type Roundup = { digest: boolean; digest_frequency: string; digest_weekday: number }
+
 const digestWith = ({
   role = 'owner',
   plan = 'pro',
   digest = false,
-  saved = [] as boolean[],
+  saved = [] as Roundup[],
   fail = false,
 }: {
   role?: 'owner' | 'member'
   plan?: 'basic' | 'pro'
   digest?: boolean
-  saved?: boolean[]
+  saved?: Roundup[]
   fail?: boolean
 }) => {
-  let current = digest
+  let current: Roundup = { digest, digest_frequency: 'weekly', digest_weekday: 1 }
   return {
     ...atPrefs,
     msw: {
       handlers: [
         sessionHandler({ role }),
         http.get('/api/v1/billing', () => HttpResponse.json({ data: billingFixture({ plan }) })),
-        http.get('/api/v1/engagement-settings', () =>
-          HttpResponse.json({ data: { digest: current } }),
-        ),
+        http.get('/api/v1/engagement-settings', () => HttpResponse.json({ data: current })),
         http.put('/api/v1/engagement-settings', async ({ request }) => {
-          const body = (await request.json()) as { digest: boolean }
+          const body = (await request.json()) as Roundup
           if (fail)
             return HttpResponse.json({ error: { code: 'boom', message: 'No.' } }, { status: 500 })
-          saved.push(body.digest)
-          current = body.digest
+          saved.push(body)
+          current = body
           return HttpResponse.json({ data: body })
         }),
         ...notificationHandlers,
@@ -800,9 +800,12 @@ const digestWith = ({
   }
 }
 
-/** The daily digest is a switch in the preferences, saved at once; its explanation sits behind a (?). */
-const savedDigest: boolean[] = []
-export const DigestSwitch: Story = {
+/**
+ * The roundup is one schedule in the preferences, saved at once: off, daily, weekly or every two weeks on a chosen
+ * day, or monthly. Its explanation sits behind a (?).
+ */
+const savedDigest: Roundup[] = []
+export const DigestSchedule: Story = {
   render: prefsPage,
   beforeEach: () => {
     savedDigest.length = 0
@@ -810,13 +813,48 @@ export const DigestSwitch: Story = {
   parameters: digestWith({ saved: savedDigest }),
   play: async () => {
     const canvas = within(document.body)
-    const digest = await canvas.findByRole('switch', { name: 'Daily e-mail digest' })
-    await waitFor(() => expect(digest).toBeEnabled())
-    await userEvent.hover(canvas.getByRole('button', { name: 'About Daily e-mail digest' }))
-    await waitFor(() => expect(canvas.getByRole('tooltip')).toHaveTextContent('after 07:00'))
-    await userEvent.click(digest)
-    await waitFor(() => expect(savedDigest).toEqual([true]))
-    await expect(digest).toBeChecked()
+    const schedule = await canvas.findByRole('combobox', { name: 'Workspace roundup email' })
+    await waitFor(() => expect(schedule).toBeEnabled())
+    await expect(schedule).toHaveValue('off')
+    await expect(canvas.queryByRole('combobox', { name: 'Roundup day' })).toBeNull()
+    await userEvent.hover(canvas.getByRole('button', { name: 'About Workspace roundup email' }))
+    await waitFor(() => expect(canvas.getByRole('tooltip')).toHaveTextContent('at most once a day'))
+    await userEvent.selectOptions(schedule, 'weekly')
+    await waitFor(() =>
+      expect(savedDigest).toEqual([
+        { digest: true, digest_frequency: 'weekly', digest_weekday: 1 },
+      ]),
+    )
+    const day = await canvas.findByRole('combobox', { name: 'Roundup day' })
+    await expect(day).toHaveValue('1')
+    await expect(
+      within(day)
+        .getAllByRole('option')
+        .map((o) => o.textContent),
+    ).toEqual(['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'])
+    await waitFor(() => expect(day).toBeEnabled())
+    await userEvent.selectOptions(day, 'Friday')
+    await waitFor(() =>
+      expect(savedDigest.at(-1)).toEqual({
+        digest: true,
+        digest_frequency: 'weekly',
+        digest_weekday: 5,
+      }),
+    )
+    await waitFor(() => expect(schedule).toBeEnabled())
+    await userEvent.selectOptions(schedule, 'monthly')
+    await waitFor(() => expect(savedDigest.at(-1)?.digest_frequency).toBe('monthly'))
+    await waitFor(() => expect(canvas.queryByRole('combobox', { name: 'Roundup day' })).toBeNull())
+    await waitFor(() => expect(schedule).toBeEnabled())
+    await userEvent.selectOptions(schedule, 'off')
+    // Off keeps the schedule for when it comes back on.
+    await waitFor(() =>
+      expect(savedDigest.at(-1)).toEqual({
+        digest: false,
+        digest_frequency: 'monthly',
+        digest_weekday: 5,
+      }),
+    )
   },
 }
 
@@ -826,8 +864,10 @@ export const DigestPlanLock: Story = {
   parameters: digestWith({ plan: 'basic' }),
   play: async () => {
     const canvas = within(document.body)
-    const digest = await canvas.findByRole('switch', { name: 'Daily e-mail digest' })
-    await expect(digest).toBeDisabled()
+    const schedule = await canvas.findByRole('combobox', { name: 'Workspace roundup email' })
+    await waitFor(() => expect(schedule).toBeEnabled())
+    await expect(within(schedule).getByRole('option', { name: 'Weekly' })).toBeDisabled()
+    await expect(within(schedule).getByRole('option', { name: 'Off' })).toBeEnabled()
     await expect(
       await canvas.findByText(
         (_, node) =>
@@ -844,25 +884,28 @@ export const DigestOffAfterDowngrade: Story = {
   render: prefsPage,
   parameters: digestWith({ plan: 'basic', digest: true }),
   play: async () => {
-    const digest = await within(document.body).findByRole('switch', { name: 'Daily e-mail digest' })
-    await waitFor(() => expect(digest).toBeEnabled())
-    await expect(digest).toBeChecked()
+    const schedule = await within(document.body).findByRole('combobox', {
+      name: 'Workspace roundup email',
+    })
+    await waitFor(() => expect(schedule).toBeEnabled())
+    await expect(schedule).toHaveValue('weekly')
+    await expect(within(schedule).getByRole('option', { name: 'Off' })).toBeEnabled()
   },
 }
 
-/** A failed save puts the switch back and says so. */
+/** A failed save puts the choice back and says so. */
 export const DigestSaveFails: Story = {
   render: prefsPage,
   parameters: digestWith({ fail: true }),
   play: async () => {
     const canvas = within(document.body)
-    const digest = await canvas.findByRole('switch', { name: 'Daily e-mail digest' })
-    await waitFor(() => expect(digest).toBeEnabled())
-    await userEvent.click(digest)
-    const error = await canvas.findByText('Could not change the daily digest.')
+    const schedule = await canvas.findByRole('combobox', { name: 'Workspace roundup email' })
+    await waitFor(() => expect(schedule).toBeEnabled())
+    await userEvent.selectOptions(schedule, 'daily')
+    const error = await canvas.findByText('Could not change the roundup email.')
     // The toast slides in.
     await waitFor(() => expect(error).toBeVisible())
-    await waitFor(() => expect(digest).not.toBeChecked())
+    await waitFor(() => expect(schedule).toHaveValue('off'))
   },
 }
 
@@ -873,6 +916,6 @@ export const DigestHiddenForMembers: Story = {
   play: async () => {
     const canvas = within(document.body)
     await canvas.findByRole('switch', { name: 'Invoice paid: email' })
-    await expect(canvas.queryByRole('switch', { name: 'Daily e-mail digest' })).toBeNull()
+    await expect(canvas.queryByRole('combobox', { name: 'Workspace roundup email' })).toBeNull()
   },
 }

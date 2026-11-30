@@ -233,7 +233,7 @@ func TestNoticesKinds(t *testing.T) {
 }
 
 func TestDigestMessageEscapes(t *testing.T) {
-	m := digestMessage("a@x.ch", "Muster AG", []store.EngagementNotice{{Kind: "ending_soon", EngagementID: "eng_1", Number: 3, Title: `<b>"x"</b>`}}, "https://app")
+	m := digestMessage("en", "a@x.ch", "Muster AG", true, []store.EngagementNotice{{Kind: "ending_soon", EngagementID: "eng_1", Number: 3, Title: `<b>"x"</b>`}}, "https://app")
 	if strings.Contains(m.HTML, "<b>") || !strings.Contains(m.HTML, "&lt;b&gt;") {
 		t.Fatal(m.HTML)
 	}

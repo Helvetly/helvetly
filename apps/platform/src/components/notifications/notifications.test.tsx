@@ -83,7 +83,9 @@ const server = setupServer(
   ...notificationHandlers,
   // the daily digest switch in the preferences (owners and admins)
   http.get('/api/v1/billing', () => HttpResponse.json({ data: billingFixture({ plan: 'pro' }) })),
-  http.get('/api/v1/engagement-settings', () => HttpResponse.json({ data: { digest: false } })),
+  http.get('/api/v1/engagement-settings', () =>
+    HttpResponse.json({ data: { digest: false, digest_frequency: 'weekly', digest_weekday: 1 } }),
+  ),
   // the page header reads the signed-in person's access
   http.get('/api/v1/session', () =>
     HttpResponse.json({
@@ -375,7 +377,7 @@ test('the page shows a load error with a retry', async () => {
   expect(screen.getByRole('button', { name: 'Try again' })).toBeVisible()
 })
 
-test('a failed daily digest read offers a retry and a pending change cannot be sent twice', async () => {
+test('a failed roundup read offers a retry and a pending change cannot be sent twice', async () => {
   const user = userEvent.setup()
   const pending = Promise.withResolvers<Response>()
   const write = vi.fn<() => Promise<Response>>(() => pending.promise)
@@ -387,16 +389,18 @@ test('a failed daily digest read offers a retry and a pending change cannot be s
   )
   renderWith(<NotificationPrefs />)
   const alert = await screen.findByRole('alert')
-  expect(alert).toHaveTextContent('Daily e-mail digest')
+  expect(alert).toHaveTextContent('Workspace roundup email')
   await user.click(within(alert).getByRole('button', { name: 'Try again' }))
-  const toggle = await screen.findByRole('switch', { name: 'Daily e-mail digest' })
-  await user.click(toggle)
-  await waitFor(() => expect(toggle).toBeChecked())
-  await user.click(toggle)
+  const schedule = await screen.findByRole('combobox', { name: 'Workspace roundup email' })
+  await waitFor(() => expect(schedule).toBeEnabled())
+  await user.selectOptions(schedule, 'daily')
+  await waitFor(() => expect(schedule).toHaveValue('daily'))
+  // Pending: the control waits for the answer, so a second change cannot be sent.
+  expect(schedule).toBeDisabled()
   expect(write).toHaveBeenCalledTimes(1)
   pending.resolve(new HttpResponse(null, { status: 503 }))
-  await waitFor(() => expect(toggle).not.toBeChecked())
-  expect(toggle).toBeEnabled()
+  await waitFor(() => expect(schedule).toHaveValue('off'))
+  expect(schedule).toBeEnabled()
 })
 
 test('settings save the switches once and hide email where there is none', async () => {

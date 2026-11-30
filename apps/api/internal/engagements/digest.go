@@ -6,22 +6,22 @@ import (
 	"fmt"
 	"net/url"
 	"slices"
+	"strconv"
 	"time"
 
+	"helvetly.com/api/internal/emailtemplate"
 	"helvetly.com/api/internal/mail"
 	"helvetly.com/api/internal/store"
 )
 
-var noticeKinds = []struct{ kind, heading, icon, description string }{
-	{"draft_created", "Invoice drafts created", "＋", "Review the draft invoices before issuing them."},
-	{"period_closed", "Periods ready to invoice", "✓", "Review the work recorded in each period before billing your client."},
-	{"ending_soon", "Ending soon", "◷", "Check the end dates and confirm what’s left to deliver."},
-	{"under_pace", "Behind pace", "↗", "Review recorded work and make a plan for any remaining commitments."},
+// noticeKinds are the engagement notice sections in the order the digest lists them.
+var noticeKinds = []struct{ kind, icon string }{
+	{"draft_created", "＋"}, {"period_closed", "✓"}, {"ending_soon", "◷"}, {"under_pace", "↗"},
 }
 
 // DigestLine is one line of a digest section; Path is relative to the platform origin. Key names what the line is
-// about (kind, record and step), the same from one day to the next while nothing changed, so that unchanged lines
-// alone do not send a digest every day.
+// about (kind, record and step), the same from one day to the next while nothing changed: between two full roundups
+// only lines with a key no digest since the last roundup had are mailed.
 type DigestLine struct{ Key, Text, Path string }
 
 // DigestSource adds a section to a workspace's digest (instalments: "Instalments"); no lines, no section.
@@ -39,8 +39,10 @@ type digestSection struct {
 	lines                      []DigestLine
 }
 
-// digestMessage lists the notices grouped by kind, each linking to its engagement, then the sources' sections.
-func digestMessage(to, workspace string, notices []store.EngagementNotice, publicURL string, extra ...digestSection) mail.Message {
+// digestMessage lists the notices grouped by kind, each linking to its engagement, then the sources' sections: the
+// full roundup, or (roundup false) the email of what is new since it.
+func digestMessage(language, to, workspace string, roundup bool, notices []store.EngagementNotice, publicURL string, extra ...digestSection) mail.Message {
+	words := emailtemplate.Roundup(language)
 	var sections []digestSection
 	for _, k := range noticeKinds {
 		var lines []DigestLine
@@ -50,11 +52,15 @@ func digestMessage(to, workspace string, notices []store.EngagementNotice, publi
 			}
 		}
 		if len(lines) > 0 {
-			sections = append(sections, digestSection{heading: k.heading, icon: k.icon, description: k.description, lines: lines})
+			sections = append(sections, digestSection{heading: words.Notices[k.kind][0], icon: k.icon, description: words.Notices[k.kind][1], lines: lines})
 		}
 	}
 	sections = append(sections, extra...)
-	l := mail.NewLetter("en").Lead("Here’s what needs a look in " + workspace + ". Open an item to review it.")
+	title, lead, subject, subjectOne := words.Title, words.Lead, words.Subject, words.SubjectOne
+	if !roundup {
+		title, lead, subject, subjectOne = words.NewTitle, words.NewLead, words.NewSubject, words.NewSubjectOne
+	}
+	l := mail.NewLetter(language).Lead(emailtemplate.Render(emailtemplate.Template{Body: lead}, map[string]string{"workspace": workspace}).Body)
 	updates := 0
 	for _, sec := range sections {
 		links := make([]mail.Link, 0, len(sec.lines))
@@ -64,19 +70,61 @@ func digestMessage(to, workspace string, notices []store.EngagementNotice, publi
 		l.Section(sec.heading, sec.icon, sec.description, links...)
 		updates += len(links)
 	}
-	subject := fmt.Sprintf("Workspace roundup: %d updates", updates)
 	if updates == 1 {
-		subject = "Workspace roundup: 1 update"
+		subject = subjectOne
 	}
-	return mail.Message{To: []string{to}, Subject: subject, Members: true,
-		Text: l.Text(), HTML: mail.Title("Your workspace roundup") + l.HTML()}
+	subject = emailtemplate.Render(emailtemplate.Template{Subject: subject}, map[string]string{"count": strconv.Itoa(updates)}).Subject
+	return mail.Message{To: []string{to}, Subject: subject, Members: true, Text: l.Text(), HTML: mail.Title(title) + l.HTML()}
 }
+
+// biweeklyEpoch is a Monday: a biweekly roundup falls in the even weeks counted from it.
+var biweeklyEpoch = time.Date(1970, 1, 5, 0, 0, 0, 0, time.UTC)
+
+// roundupDay is the latest civil day on or before day (midnight UTC) the full roundup is scheduled for.
+func roundupDay(s store.EngagementSettings, day time.Time) time.Time {
+	switch s.DigestFrequency {
+	case "daily":
+		return day
+	case "monthly":
+		return time.Date(day.Year(), day.Month(), 1, 0, 0, 0, 0, time.UTC)
+	}
+	day = day.AddDate(0, 0, -((int(day.Weekday()) - s.DigestWeekday + 7) % 7))
+	if s.DigestFrequency == "biweekly" && int(day.Sub(biweeklyEpoch).Hours()/24)/7%2 == 1 {
+		day = day.AddDate(0, 0, -7)
+	}
+	return day
+}
+
+// roundupDue: the full roundup goes out on the first digest day from its scheduled day on (a missed day catches up
+// once), and on the first digest of a workspace that never had one.
+func roundupDue(s store.EngagementSettings, day, lastRoundup time.Time) bool {
+	return lastRoundup.IsZero() || lastRoundup.Before(roundupDay(s, day))
+}
+
+// newLines keeps the lines whose key no digest since the last roundup mailed, and the sections left with any.
+func newLines(sections []digestSection, mailed []string) []digestSection {
+	var out []digestSection
+	for _, sec := range sections {
+		lines := slices.DeleteFunc(slices.Clone(sec.lines), func(l DigestLine) bool { return slices.Contains(mailed, l.Key) })
+		if len(lines) > 0 {
+			sec.lines = lines
+			out = append(out, sec)
+		}
+	}
+	return out
+}
+
+// errDigestSent rolls back a digest's claims when another instance mailed the day's first.
+var errDigestSent = errors.New("digest already sent today")
+
+// digestLanguage: members have no language of their own on the server, and the sources write their lines in English.
+const digestLanguage = "en"
 
 // digestFrom is the local hour the daily digest may go out.
 const digestFrom = 7
 
-// sendDigests mails each workspace's owners and admins their un-notified notices, from 07:00 local time.
-// Marking them notified is what makes it once per batch.
+// sendDigests mails each workspace's owners and admins, from 07:00 local time and at most once a day, the full
+// roundup on its schedule and in between what is new: un-notified notices and lines no digest since the roundup had.
 func (s *Service) sendDigests(ctx context.Context, now time.Time) {
 	if s.mailer == nil {
 		return
@@ -135,35 +183,46 @@ func (s *Service) digest(ctx context.Context, ws store.Workspace, now time.Time)
 		if err != nil || len(users) == 0 {
 			return err
 		}
+		today := ws.Today(now)
+		lastRoundup, mailed, sent, err := q.DigestHistory(ctx, ws.ID, today)
+		if err != nil || sent {
+			return err // at most one a day: later notices and lines wait for tomorrow's
+		}
 		notices, err := q.ClaimNotices(ctx, ws.ID, now)
 		if err != nil {
 			return err
 		}
-		if len(sections) > 0 {
-			var keys []string
-			for _, sec := range sections {
-				for _, line := range sec.lines {
-					keys = append(keys, line.Key)
-				}
-			}
-			send, err := q.ClaimDigestDay(ctx, ws.ID, ws.Today(now), keys, len(notices) > 0)
-			if err != nil || !send {
-				return err
-			}
+		day, err := time.Parse(time.DateOnly, today)
+		if err != nil {
+			return err
+		}
+		roundup := roundupDue(settings, day, lastRoundup)
+		if !roundup {
+			sections = newLines(sections, mailed)
 		}
 		if len(notices) == 0 && len(sections) == 0 {
 			return nil
 		}
+		var keys []string
+		for _, sec := range sections {
+			for _, line := range sec.lines {
+				keys = append(keys, line.Key)
+			}
+		}
+		if claimed, err := q.ClaimDigestDay(ctx, ws.ID, today, keys, roundup); err != nil {
+			return err
+		} else if !claimed {
+			return errDigestSent
+		}
 		if err := q.Admit(ctx, ws.ID, store.AutomationActions, int64(len(users))); err != nil {
 			return err
 		}
-		occurrence := ws.Today(now) + ":day"
-		if len(notices) > 0 {
-			occurrence = ws.Today(now) + ":" + notices[0].ID
-		}
-		m := digestMessage("", ws.Name, notices, s.publicURL, sections...)
-		return q.QueueDigest(ctx, ws.ID, occurrence, users, store.DigestBody{Subject: m.Subject, Text: m.Text, HTML: m.HTML})
+		m := digestMessage(digestLanguage, "", ws.Name, roundup, notices, s.publicURL, sections...)
+		return q.QueueDigest(ctx, ws.ID, today+":day", users, store.DigestBody{Subject: m.Subject, Text: m.Text, HTML: m.HTML})
 	})
+	if errors.Is(err, errDigestSent) {
+		err = nil
+	}
 	if err != nil && !errors.Is(err, store.ErrAdmissionDenied) {
 		return err
 	}

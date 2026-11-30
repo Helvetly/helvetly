@@ -139,3 +139,37 @@ func TestSignatureDefaults(t *testing.T) {
 		t.Errorf("document subject %q", got)
 	}
 }
+
+func TestRoundupEveryLanguageComplete(t *testing.T) {
+	en := Roundup("en")
+	if Roundup("pl").Title != en.Title {
+		t.Fatal("pl is not en")
+	}
+	for _, lang := range Languages {
+		w := Roundup(lang)
+		for name, v := range map[string]string{"Title": w.Title, "Lead": w.Lead, "Subject": w.Subject, "SubjectOne": w.SubjectOne,
+			"NewTitle": w.NewTitle, "NewLead": w.NewLead, "NewSubject": w.NewSubject, "NewSubjectOne": w.NewSubjectOne} {
+			if v == "" {
+				t.Errorf("%s: %s empty", lang, name)
+			}
+		}
+		for _, v := range []string{w.Lead, w.NewLead} {
+			if !strings.Contains(v, "{workspace}") {
+				t.Errorf("%s: %q without {workspace}", lang, v)
+			}
+		}
+		for _, v := range []string{w.Subject, w.NewSubject} {
+			if !strings.Contains(v, "{count}") {
+				t.Errorf("%s: %q without {count}", lang, v)
+			}
+		}
+		if len(w.Notices) != len(en.Notices) {
+			t.Errorf("%s: %d notice kinds, want %d", lang, len(w.Notices), len(en.Notices))
+		}
+		for kind := range en.Notices {
+			if n := w.Notices[kind]; n[0] == "" || n[1] == "" {
+				t.Errorf("%s: notice %s missing", lang, kind)
+			}
+		}
+	}
+}

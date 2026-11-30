@@ -131,7 +131,9 @@ export const screenHandlers = [
       },
     }),
   ),
-  http.get('/api/v1/engagement-settings', () => HttpResponse.json({ data: { digest: false } })),
+  http.get('/api/v1/engagement-settings', () =>
+    HttpResponse.json({ data: { digest: false, digest_frequency: 'weekly', digest_weekday: 1 } }),
+  ),
   http.get('/api/v1/engagements', () => HttpResponse.json(emptyPage)),
   http.get('/api/v1/invoices/summary', () => HttpResponse.json({ data: emptySummary })),
   http.get('/api/v1/expenses/summary', () => HttpResponse.json({ data: emptyExpenseSummary })),
