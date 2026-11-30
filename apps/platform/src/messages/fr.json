@@ -6400,7 +6400,6 @@
   "onboardingVatRequired": "Indiquez votre numéro de TVA ou désactivez l’immatriculation à la TVA.",
   "onboardingUidIncomplete": "Un UID compte 9 chiffres, p. ex. 123.456.789.",
   "numberFormatUsualIn": "{country, select, CH {Courant en Suisse} LI {Courant au Liechtenstein} DE {Courant en Allemagne} AT {Courant en Autriche} FR {Courant en France} IT {Courant en Italie} ES {Courant en Espagne} PL {Courant en Pologne} GB {Courant au Royaume-Uni} US {Courant aux États-Unis} other {Choix courant}}",
-  "dashboardImportTitle": "Importer vos factures et documents existants",
   "upgradeCardRequired": "Carte requise.",
   "upgradeStaysOnFree": "Tant que vous ne choisissez pas de formule, l’espace de travail reste sur Free.",
   "planChipTip": "Disponible avec {plan} – voir les options de mise à niveau",

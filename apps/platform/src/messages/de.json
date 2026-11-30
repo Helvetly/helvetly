@@ -6400,7 +6400,6 @@
   "onboardingVatRequired": "Geben Sie Ihre Umsatzsteuer-Identifikationsnummer ein oder schalten Sie die MWST-Registrierung aus.",
   "onboardingUidIncomplete": "Eine UID hat 9 Ziffern, z. B. 123.456.789.",
   "numberFormatUsualIn": "{country, select, CH {In der Schweiz üblich} LI {In Liechtenstein üblich} DE {In Deutschland üblich} AT {In Österreich üblich} FR {In Frankreich üblich} IT {In Italien üblich} ES {In Spanien üblich} PL {In Polen üblich} GB {Im Vereinigten Königreich üblich} US {In den USA üblich} other {Übliche Wahl}}",
-  "dashboardImportTitle": "Bestehende Rechnungen und Dokumente importieren",
   "upgradeCardRequired": "Karte erforderlich.",
   "upgradeStaysOnFree": "Bis Sie einen Tarif wählen, bleibt der Arbeitsbereich auf Free.",
   "planChipTip": "Verfügbar mit {plan} – Upgrade-Optionen ansehen",
