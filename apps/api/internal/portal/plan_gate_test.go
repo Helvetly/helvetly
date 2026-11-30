@@ -97,12 +97,12 @@ func TestScopeOnlyForAnOpenPortal(t *testing.T) {
 		t.Fatal("open portal")
 	}
 	billingtest.On(t, e.store, "wsp_a", billing.Basic)
-	if s, l := status("/scope"), status("/scope/logo"); s != 404 || l != 404 {
-		t.Fatalf("plan without the portal: %d %d", s, l)
+	if s, l, i := status("/scope"), status("/scope/logo"), status("/scope/icon"); s != 404 || l != 404 || i != 404 {
+		t.Fatalf("plan without the portal: %d %d %d", s, l, i)
 	}
 	billingtest.On(t, e.store, "wsp_a", billing.Business)
 	e.exec(`UPDATE clients SET portal_enabled = false WHERE workspace_id = 'wsp_a'`)
-	if s, l := status("/scope"), status("/scope/logo"); s != 404 || l != 404 {
-		t.Fatalf("no client with the portal: %d %d", s, l)
+	if s, l, i := status("/scope"), status("/scope/logo"), status("/scope/icon"); s != 404 || l != 404 || i != 404 {
+		t.Fatalf("no client with the portal: %d %d %d", s, l, i)
 	}
 }

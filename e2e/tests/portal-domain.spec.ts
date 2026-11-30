@@ -18,7 +18,8 @@ async function checkLoginBrand(page: Page, email: string, name: string, logo: st
   await expect(page.getByRole('heading', { name: 'Check your email' })).toBeVisible()
   await expect(mark).toBeVisible()
   await expect(page).toHaveTitle(`Sign in · Client portal · ${name}`)
-  await expect(page.locator(`head link[rel="icon"][href="${logo}"]`)).toHaveCount(1)
+  const icon = logo.replace('/scope/logo?', '/scope/icon?')
+  await expect(page.locator(`head link[rel="icon"][href="${icon}"]`)).toHaveCount(1)
 }
 
 test('a workspace adds its own portal domain, Cloudflare and its TXT record make it active and that host serves its portal', async ({
@@ -158,7 +159,7 @@ test('a workspace adds its own portal domain, Cloudflare and its TXT record make
       clientPortal.getByRole('heading', { name: 'The client portal is not available' }),
     ).toBeVisible()
     await expect(clientPortal.getByText(name, { exact: true })).toHaveCount(0)
-    await expect(clientPortal.locator(`head link[href="${logo}"]`)).toHaveCount(0)
+    await expect(clientPortal.locator(`head link[href="${text(scope.icon_url)}"]`)).toHaveCount(0)
     await api.save('/workspace/portal/access', { enabled: true }, 'PUT')
 
     // Never the staff app or its API on a customer's host, and an unknown host is no portal at all.

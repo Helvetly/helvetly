@@ -163,6 +163,8 @@ export type PortalScope = {
   slug: string
   /** null when the workspace has no logo. */
   logo_url: string | null
+  /** The logo as a small square PNG for the tab; null when the workspace has no logo. */
+  icon_url: string | null
   /** Its canonical address. */
   url: string
 }

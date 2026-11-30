@@ -288,6 +288,7 @@ export const portalScope: PortalScope = {
   name: 'Müller Treuhand AG',
   slug: 'mueller-treuhand',
   logo_url: null,
+  icon_url: null,
   url: 'https://portal.helvetly.com/w/mueller-treuhand/',
 }
 
