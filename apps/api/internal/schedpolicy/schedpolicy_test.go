@@ -194,10 +194,10 @@ func TestSlots(t *testing.T) {
 		}, "Mon 11-08 09:00,Mon 11-08 10:00,Mon 11-08 11:00"},
 		{"a holiday has no slots", func(q *SlotQuery) { q.Holidays = DateSet{day(t, "2027-11-08"): true} }, ""},
 		{"a day off", func(q *SlotQuery) {
-			q.Hours.Overrides = map[recur.Date]Override{day(t, "2027-11-08"): {Off: true}}
+			q.Hours.Overrides = map[recur.Date]Override{day(t, "2027-11-08"): {}}
 		}, ""},
 		{"other hours that day", func(q *SlotQuery) {
-			q.Hours.Overrides = map[recur.Date]Override{day(t, "2027-11-08"): {Start: clock(t, "14:00"), End: clock(t, "16:00")}}
+			q.Hours.Overrides = map[recur.Date]Override{day(t, "2027-11-08"): {{clock(t, "14:00"), clock(t, "16:00")}}}
 		}, "Mon 11-08 14:00,Mon 11-08 15:00"},
 		{"no hours on Saturday", func(q *SlotQuery) {
 			q.From, q.To = at(t, "2027-11-13T00:00"), at(t, "2027-11-14T00:00")
@@ -208,7 +208,7 @@ func TestSlots(t *testing.T) {
 		{"an empty range", func(q *SlotQuery) { q.To = q.From }, ""},
 		{"no duration", func(q *SlotQuery) { q.Duration = 0 }, ""},
 		{"a window to midnight", func(q *SlotQuery) {
-			q.Hours.Overrides = map[recur.Date]Override{day(t, "2027-11-08"): {Start: clock(t, "22:00"), End: clock(t, "24:00")}}
+			q.Hours.Overrides = map[recur.Date]Override{day(t, "2027-11-08"): {{clock(t, "22:00"), clock(t, "24:00")}}}
 		}, "Mon 11-08 22:00,Mon 11-08 23:00"},
 	} {
 		t.Run(c.name, func(t *testing.T) {
@@ -266,7 +266,7 @@ func TestConflicts(t *testing.T) {
 			Hours{Zone: zurich}, nil, ""},
 		{"Saturday is outside", Candidate{Start: at(t, "2027-11-13T10:00"), End: at(t, "2027-11-13T11:00")}, hours, nil, "outside_hours"},
 		{"running past the end", Candidate{Start: at(t, "2027-11-08T16:30"), End: at(t, "2027-11-08T17:30")}, hours, nil, "outside_hours"},
-		{"a day off", cand, Hours{Zone: zurich, Overrides: map[recur.Date]Override{day(t, "2027-11-08"): {Off: true}}}, nil, "outside_hours"},
+		{"a day off", cand, Hours{Zone: zurich, Overrides: map[recur.Date]Override{day(t, "2027-11-08"): {}}}, nil, "outside_hours"},
 		{"a holiday", cand, hours, DateSet{day(t, "2027-11-08"): true}, "holiday"},
 	} {
 		t.Run(c.name, func(t *testing.T) {

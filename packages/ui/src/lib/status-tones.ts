@@ -50,8 +50,15 @@ export const STATUS_TONES = {
     expired: 'amber',
   },
   signer: { waiting: 'neutral', sent: 'blue', viewed: 'amber', signed: 'green', declined: 'red' },
-  engagement: { scheduled: 'neutral', active: 'green', ended: 'neutral', cancelled: 'red' },
-  attention: { to_invoice: 'blue', overage: 'red', under_pace: 'amber', ending_soon: 'neutral' },
+  // Active is under way (blue), done is finished well (green); scheduled is violet, apart from both and from amber.
+  engagement: {
+    scheduled: 'violet',
+    active: 'blue',
+    done: 'green',
+    ended: 'neutral',
+    cancelled: 'red',
+  },
+  attention: { to_invoice: 'blue', overage: 'amber', under_pace: 'amber', ending_soon: 'neutral' },
   period: { open: 'green', upcoming: 'neutral', closed: 'neutral' },
   client: { draft: 'amber', active: 'green', inactive: 'neutral', changes_pending: 'blue' },
   invitation: { signed_in: 'green', sent: 'blue', not_sent: 'neutral' },

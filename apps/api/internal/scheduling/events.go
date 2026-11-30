@@ -109,15 +109,15 @@ func hostHours(ctx context.Context, q store.Q, ws store.Workspace, hostID string
 		if err != nil {
 			continue
 		}
-		if o.Start == nil || o.End == nil {
-			hours.Overrides[d] = schedpolicy.Override{Off: true}
-			continue
+		day := hours.Overrides[d] // a day off has no spans; a day of other hours one per window
+		if o.Start != nil && o.End != nil {
+			start, err1 := schedpolicy.ParseClock(*o.Start)
+			end, err2 := schedpolicy.ParseClock(*o.End)
+			if err1 == nil && err2 == nil {
+				day = append(day, schedpolicy.Span{Start: start, End: end})
+			}
 		}
-		start, err1 := schedpolicy.ParseClock(*o.Start)
-		end, err2 := schedpolicy.ParseClock(*o.End)
-		if err1 == nil && err2 == nil {
-			hours.Overrides[d] = schedpolicy.Override{Start: start, End: end}
-		}
+		hours.Overrides[d] = day
 	}
 	return hours, h, nil
 }

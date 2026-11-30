@@ -32,7 +32,9 @@ var workspaceOps = func() map[string]openapi.Operation {
 	for _, op := range openapi.Operations {
 		// HR, raw audit payloads, binary files and exports never enter chat.
 		if !slices.Contains([]string{"Clients", "Invoices", "Quotes", "Documents", "Engagements", "Expenses", "Products", "Books", "Reports", "Scheduling", "Instalments"}, op.Tag) ||
-			(!op.JSONOnly && op.ID != "get_document_content") || op.Upload || strings.Contains(op.ID, "audit_log") || strings.HasPrefix(op.ID, "preview_") {
+			(!op.JSONOnly && op.ID != "get_document_content") || op.Upload || strings.Contains(op.ID, "audit_log") || strings.HasPrefix(op.ID, "preview_") ||
+			// A form's type-ahead matches words as typed; list_products, read whole, answers the same questions.
+			op.ID == "search_products" {
 			continue
 		}
 		ops[op.ID] = op
@@ -60,6 +62,24 @@ var workspaceOps = func() map[string]openapi.Operation {
 		{"list_notifications", "/api/v1/notifications", "Read my business notifications", []string{"limit", "before", "unread", "category"}},
 		{"list_signature_requests", "/api/v1/signatures", "List signature request statuses", []string{"status", "document_id"}},
 		{"latest_issued_invoice", "/api/v1/invoices", "Read the latest issued sales invoice by issue date", nil},
+		// Settings, so "why is it like this" has an answer: every one a person sees in Settings, without secrets.
+		{"get_workspace", "/api/v1/session", "Read this workspace's own settings (name, country, time zone, number and date format: null means each person's browser decides) and my role and permissions", nil},
+		{"get_account", "/api/v1/account", "Read my own account: name, email, language, sign-in methods", nil},
+		{"get_my_notification_settings", "/api/v1/account/notifications", "Read which notifications and emails I receive (bell, email, digest)", nil},
+		{"get_client_email_settings", "/api/v1/workspace/client-emails", "Read whether portal invitations and session reminders go to clients automatically, and the email footer; payment confirmations, instalment reminders and dunning are in get_invoice_settings", nil},
+		{"get_approval_settings", "/api/v1/approvals/settings", "Read the approval policies and approver groups per document type", nil},
+		{"get_next_numbers", "/api/v1/invoice-settings/next-numbers", "Read the next number each document series will take", nil},
+		{"get_ledger_settings", "/api/v1/ledger/settings", "Read the bookkeeping settings: chart of accounts and booking options", nil},
+		{"get_portal_domain", "/api/v1/workspace/portal/domain", "Read the client portal's custom domain and its verification status", nil},
+		{"get_sales_tax_settings", "/api/v1/workspace/sales-tax", "Read the US sales tax connection (Stripe Tax) status", nil},
+		{"list_member_invitations", "/api/v1/members/invitations", "List open member invitations", nil},
+		{"list_event_types", "/api/v1/scheduling/event-types", "List session types: length, price, booking rules", nil},
+		{"list_connected_calendars", "/api/v1/scheduling/calendars", "List connected Google or Microsoft calendars and their sync status", nil},
+		{"get_billing_details", "/api/v1/billing/details", "Read the subscription's billing details (company, address, VAT number)", nil},
+		// Who did what and when: the audit log without its payloads, for "what changed since yesterday".
+		{"list_activity", "/api/v1/audit-log", "Read what happened in the workspace and who did it: invoices issued, payments, voids, closed periods, settings and access changes; since and before are RFC 3339 times, order newest for the latest first", []string{"since", "before", "category", "q", "order", "limit", "cursor"}},
+		// Its CSV and XML formats keep it out of the JSON catalogue above; Heidi reads only its JSON.
+		{"get_vat_return", "/api/v1/vat-return", "Read the Swiss VAT return of a period: what is owed or reclaimed, per form line (Ziffer); period is a year (2026), half (2026-H1), quarter (2026-Q4) or month (2026-11)", []string{"period"}},
 	} {
 		op := openapi.Operation{ID: read.id, Path: read.path, Summary: read.summary, Method: http.MethodGet, JSONOnly: true}
 		if strings.Contains(op.Path, "{id}") {
@@ -70,6 +90,8 @@ var workspaceOps = func() map[string]openapi.Operation {
 		}
 		ops[op.ID] = op
 	}
+	ops[queryOp] = queryOperation
+	ops[helpOp] = helpOperation
 	return ops
 }()
 
@@ -92,6 +114,12 @@ func (s *Service) requireCurrentAccess(ctx context.Context, q store.Q, r *http.R
 }
 
 func canOperate(sess store.Session, op openapi.Operation) bool {
+	if op.ID == queryOp {
+		return queryAllowed(sess)
+	}
+	if op.ID == helpOp {
+		return true
+	}
 	for _, scope := range permissions.Required(op.Method, op.Path) {
 		if !permissions.AllowsAny(sess.Role, sess.Scopes, scope) {
 			return false
@@ -99,6 +127,15 @@ func canOperate(sess store.Session, op openapi.Operation) bool {
 	}
 	return true
 }
+
+// pagedLists are the list reads Heidi always reads whole, every page, with the model's filters.
+var pagedLists = func() map[string]bool {
+	m := map[string]bool{}
+	for _, id := range querySources {
+		m[id] = true
+	}
+	return m
+}()
 
 func operationNames(sess store.Session) []string {
 	var ids []string
@@ -116,6 +153,7 @@ type workspaceCommand struct {
 	Operation string            `json:"operation"`
 	Params    map[string]string `json:"params,omitempty"`
 	Body      json.RawMessage   `json:"body,omitempty"`
+	all       bool              // query_records reading every page; never set by a model
 }
 
 // body is the JSON body to send. Models fill the field even when there is none: null, "" or {} for an operation
@@ -170,7 +208,7 @@ func (c workspaceCommand) target(op openapi.Operation) (string, error) {
 	for _, p := range op.Params {
 		if p.In == "query" && (p.Name == "page_size" || p.Name == "limit") {
 			n, err := strconv.Atoi(query.Get(p.Name))
-			if err != nil || n < 1 || n > 20 {
+			if !c.all && (err != nil || n < 1 || n > 20) {
 				query.Set(p.Name, "20")
 			}
 		}
@@ -249,6 +287,12 @@ func (s *Service) dispatch(r *http.Request, sess store.Session, c workspaceComma
 
 func (s *Service) execute(r *http.Request, sess store.Session, c workspaceCommand) (json.RawMessage, error) {
 	op := workspaceOps[c.Operation]
+	if op.ID == queryOp {
+		return s.queryRecords(r, sess, c.body(op))
+	}
+	if op.ID == helpOp {
+		return readHelp(c.Params["topics"])
+	}
 	if op.ID == "latest_issued_invoice" {
 		if err := s.requireCurrentAccess(r.Context(), s.db.Q, r, sess); err != nil {
 			return nil, err

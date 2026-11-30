@@ -1,4 +1,52 @@
-import { entriesExportUrl, exportUrl, periodLabel, progressOf, reportUrl } from './engagements'
+import {
+  clientEngagementOrder,
+  entriesExportUrl,
+  exportUrl,
+  periodLabel,
+  progressOf,
+  reportUrl,
+} from './engagements'
+
+const row = (
+  id: string,
+  status: 'scheduled' | 'active' | 'ended' | 'cancelled' | 'done',
+  end_date: string | null,
+  created_at = '2026-01-01T00:00:00Z',
+  more: { cancelled_on?: string; done_on?: string } = {},
+) => ({
+  id,
+  status,
+  end_date,
+  cancelled_on: more.cancelled_on ?? null,
+  done_on: more.done_on ?? null,
+  created_at,
+})
+
+describe('clientEngagementOrder', () => {
+  it('puts running before finished, the later end first, then the newer', () => {
+    const rows = [
+      row('done-late', 'done', '2027-06-30', '2026-01-01T00:00:00Z', { done_on: '2026-11-20' }),
+      row('active-nov', 'active', '2026-11-30'),
+      row('ended', 'ended', '2026-10-31'),
+      row('scheduled-feb', 'scheduled', '2027-02-28'),
+      row('open-old', 'active', null, '2025-01-01T00:00:00Z'),
+      row('open-new', 'active', null, '2026-06-01T00:00:00Z'),
+      row('cancelled', 'cancelled', null, '2026-01-01T00:00:00Z', { cancelled_on: '2026-11-01' }),
+      row('active-nov-newer', 'active', '2026-11-30', '2026-03-01T00:00:00Z'),
+    ]
+    expect(rows.toSorted(clientEngagementOrder).map((r) => r.id)).toEqual([
+      'open-new',
+      'open-old',
+      'scheduled-feb',
+      'active-nov-newer',
+      'active-nov',
+      // Finished: the done day is its last day, so it sorts by 20 Nov, not by its far end date.
+      'done-late',
+      'cancelled',
+      'ended',
+    ])
+  })
+})
 
 describe('progressOf', () => {
   it('flags an open period behind pace', () => {

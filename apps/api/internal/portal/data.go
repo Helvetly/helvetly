@@ -137,7 +137,11 @@ func currentPeriod(e store.Engagement, periods []store.EngagementPeriod, today s
 // "cancelled", and for a one-off "expired" once its period is over or "used_up" once nothing is left). A recurring
 // engagement's next period may not be opened yet, so only its dates end it.
 func portalStatus(e store.Engagement, period *periodView, today string) string {
-	if st := engagements.Status(e, today); st != "active" || e.Recurrence != "none" || period == nil {
+	st := engagements.Status(e, today)
+	if st == "done" { // the business's own mark; to the client it is simply over
+		return "ended"
+	}
+	if st != "active" || e.Recurrence != "none" || period == nil {
 		return st
 	}
 	switch {
@@ -151,7 +155,7 @@ func portalStatus(e store.Engagement, period *periodView, today string) string {
 
 func (s *Service) engagements(w http.ResponseWriter, r *http.Request, sess store.PortalSession) error {
 	today := s.today(sess)
-	list, err := s.db.Q.ListEngagements(r.Context(), sess.Workspace.ID, store.EngagementFilter{ClientID: sess.ClientID, Statuses: []string{"active", "ended", "cancelled"}, Today: today})
+	list, err := s.db.Q.ListEngagements(r.Context(), sess.Workspace.ID, store.EngagementFilter{ClientID: sess.ClientID, Statuses: []string{"active", "ended", "cancelled", "done"}, Today: today})
 	if err != nil {
 		return err
 	}

@@ -3,6 +3,7 @@ import { localizedHref } from '@helvetly/i18n'
 import { Badge } from '@helvetly/ui/components/badge'
 import { Button } from '@helvetly/ui/components/button'
 import { Checkbox } from '@helvetly/ui/components/checkbox'
+import { ConfirmDialog } from '@helvetly/ui/components/confirm-dialog'
 import { HelpTip } from '@helvetly/ui/components/form-field'
 import { Input } from '@helvetly/ui/components/input'
 import {
@@ -83,6 +84,30 @@ export function useRefreshEngagement() {
   }
 }
 
+/** A 409 beyond_engagement's details: how much past what is left, what was agreed, and whether it is marked done. */
+export type Beyond = { over: string; agreed: string; done: boolean }
+
+export const beyondOf = (details: Record<string, unknown>): Beyond => ({
+  over: typeof details.over === 'string' ? details.over : '0',
+  agreed: typeof details.agreed === 'string' ? details.agreed : '0',
+  done: details.done === true,
+})
+
+/** "This goes 2 h beyond the 5 h agreed for this period. Log it anyway?", led by "marked done" when it is. */
+export function beyondText(beyond: Beyond, unit: Engagement['unit']) {
+  return [
+    beyond.done && translate('engagementIsMarkedDone'),
+    Number(beyond.over) > 0 &&
+      translate('beyondAgreedForPeriod', {
+        over: withUnit(beyond.over, unit),
+        agreed: withUnit(beyond.agreed, unit),
+      }),
+    translate('logItAnyway'),
+  ]
+    .filter(Boolean)
+    .join(' ')
+}
+
 /** The fields the quick form shows a server refusal under. */
 const QUICK_LOG_FIELDS = ['quantity', 'date', 'performed_by', 'note', 'client_performance'] as const
 
@@ -124,8 +149,10 @@ export function QuickLog({
       ? amount - milli(current.remaining)
       : 0
 
+  // The server's word that this goes past what was agreed; logged only once the person confirms.
+  const [beyond, setBeyond] = useState<Beyond | null>(null)
   const save = useMutation({
-    mutationFn: () =>
+    mutationFn: (allowOverage: boolean) =>
       createEntry(engagementId, {
         date,
         quantity,
@@ -133,6 +160,7 @@ export function QuickLog({
         client_performance: performance.trim() || null,
         client_performance_on_invoice: onInvoice && performance.trim() !== '',
         ...(by ? { performed_by: by } : {}),
+        ...(allowOverage ? { allow_overage: true } : {}),
       }),
     onSuccess: ({ data }) => {
       setQuantity('')
@@ -157,6 +185,10 @@ export function QuickLog({
       )
     },
     onError: (error: unknown) => {
+      if (error instanceof ApiError && error.code === 'beyond_engagement') {
+        setBeyond(beyondOf(error.details))
+        return
+      }
       const fields = apiFieldErrors(error) ?? {}
       const shown = QUICK_LOG_FIELDS.filter((field) => fields[field])
       setErrors(Object.fromEntries(shown.map((field) => [field, fields[field]])))
@@ -175,7 +207,7 @@ export function QuickLog({
       dateRef.current?.focus()
       return
     }
-    save.mutate()
+    save.mutate(false)
   }
 
   const id = useId()
@@ -337,6 +369,20 @@ export function QuickLog({
             : translate('log')}
         </Button>
       </div>
+      {beyond && (
+        <ConfirmDialog
+          title={translate('logBeyondTheEngagement')}
+          body={beyondText(beyond, unit)}
+          confirmLabel={translate('logAnyway')}
+          cancelLabel={translate('cancel')}
+          tone="default"
+          onDecide={(approved) => {
+            setBeyond(null)
+            if (approved) save.mutate(true)
+            else quantityRef.current?.focus()
+          }}
+        />
+      )}
     </form>
   )
 }

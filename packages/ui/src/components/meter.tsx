@@ -11,10 +11,16 @@ export function meterTone(value: number, max: number): 'brand' | 'warning' | 'da
   return share >= METER_DANGER ? 'danger' : share >= METER_WARNING ? 'warning' : 'brand'
 }
 
-const FILL = { brand: 'bg-brand-solid', warning: 'bg-warning-solid', danger: 'bg-destructive' }
+const FILL = {
+  brand: 'bg-brand-solid',
+  warning: 'bg-warning-solid',
+  danger: 'bg-destructive',
+  success: 'bg-success-solid',
+}
 
 /**
- * A thin progress bar. Past `max` the bar rescales and the overage shows as a danger segment;
+ * A thin progress bar. Past `max` the bar rescales and the overage shows as a danger segment (a warning one for
+ * `progress`);
  * `marker` (0–max) draws a tick, e.g. where usage is expected by today. The numbers belong in
  * text next to it; the bar is for the eye, with a hidden <progress> for assistive tech.
  */
@@ -35,11 +41,17 @@ export function Meter({
   /** Names the marker for a tooltip on hover and focus, e.g. "Expected by now: 28.6 h". */
   markerLabel?: string
   size?: 'sm' | 'lg'
-  /** A fixed colour for a bar that is no limit (time passing): no orange or red near the end. */
-  tone?: 'brand'
+  /**
+   * brand: a fixed colour for a bar that is no limit (time passing), no orange or red near the end. progress: work
+   * against what was agreed: brand until `max`, green once reached, the overage in warning, never red.
+   */
+  tone?: 'brand' | 'progress'
   className?: string
 }) {
-  const shade = tone ?? meterTone(value, max)
+  const reached = max > 0 && value >= max
+  const shade =
+    tone === 'progress' ? (reached ? 'success' : 'brand') : (tone ?? meterTone(value, max))
+  const overTone = tone === 'progress' ? 'warning' : 'danger'
   const scale = Math.max(value, max, 0) || 1
   const within = Math.max(0, Math.min(value, max))
   const over = Math.max(0, value - max)
@@ -65,7 +77,8 @@ export function Meter({
         {over > 0 && (
           <span
             data-part="overage"
-            className="h-full bg-destructive"
+            data-tone={overTone}
+            className={cn('h-full', FILL[overTone])}
             style={{ width: pct(over) }}
           />
         )}

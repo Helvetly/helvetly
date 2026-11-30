@@ -124,6 +124,7 @@ export function Records({ records }: { records: HeidiRecord[] }) {
                       label={progressText(progress)}
                       value={Math.min(Number(progress.used), Number(progress.available) * 1.5)}
                       max={Number(progress.available)}
+                      tone="progress"
                     />
                     <span className="text-caption text-muted-foreground tabular-nums">
                       {progressText(progress)}

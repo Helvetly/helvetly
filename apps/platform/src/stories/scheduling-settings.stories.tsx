@@ -13,6 +13,7 @@ import {
   googleConnection,
   resetSchedulingSettings,
   sampleEventType,
+  savedHours,
   schedulingCalls,
   schedulingSettingsHandlers,
 } from '@/mocks/scheduling-settings'
@@ -732,5 +733,73 @@ export const WeeklyHoursValidation: Story = {
     await expect(canvas.getByText('Monday: Time ranges on one day can’t overlap.')).toBeVisible()
     await userEvent.click(canvas.getByRole('button', { name: 'Save' }))
     await expect(schedulingCalls()).not.toContain('PUT /scheduling/hosts/usr_story')
+  },
+}
+
+/**
+ * Exceptions cover a day or a range: a range next to the saved 24 Dec off joins it in one row, an overlapping pick
+ * is refused, a single date gets two time ranges of its own, another is removed, and the save sends a row per day.
+ */
+export const ExceptionRanges: Story = {
+  parameters: page('owner'),
+  beforeEach: () => resetSchedulingSettings({ providers: [] }),
+  render: () => (
+    <Shell>
+      <Calendars userId="usr_story" />
+    </Shell>
+  ),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement)
+    const popover = body(canvasElement)
+    const day = (label: string) =>
+      popover.findByRole('button', { name: new RegExp(`December ${label}, 2026`) })
+    const pick = async (first: string, last?: string) => {
+      await userEvent.click(await canvas.findByRole('button', { name: 'Add exception' }))
+      await userEvent.click(await day(first))
+      if (last) await userEvent.click(await day(last))
+    }
+    const list = await canvas.findByRole('list', { name: 'Exceptions' })
+    await expect(within(list).getByText('24 Dec 2026')).toBeVisible()
+
+    await pick('14th', '23rd')
+    await expect(await popover.findByText('14 Dec – 23 Dec 2026')).toBeVisible()
+    await userEvent.click(popover.getByRole('button', { name: 'Add' }))
+    await expect(await within(list).findByText('14 Dec – 24 Dec 2026')).toBeVisible()
+
+    await pick('20th')
+    await expect(
+      await popover.findByText('These dates overlap an exception you already have.'),
+    ).toBeVisible()
+    await expect(popover.getByRole('button', { name: 'Add' })).toBeDisabled()
+    await userEvent.keyboard('{Escape}')
+
+    await pick('30th')
+    await userEvent.click(popover.getByRole('button', { name: 'Add' }))
+    const hours = within(await canvas.findByRole('group', { name: 'Availability on 30 Dec 2026' }))
+    await userEvent.click(hours.getByRole('radio', { name: 'Other hours' }))
+    await expect(canvas.getByLabelText('From, 30 Dec 2026')).toHaveValue('09:00')
+    await userEvent.selectOptions(canvas.getByLabelText('To, 30 Dec 2026'), '12:00')
+    await userEvent.click(canvas.getByRole('button', { name: 'Add a time range on 30 Dec 2026' }))
+    await expect(canvas.getAllByLabelText('From, 30 Dec 2026')[1]).toHaveValue('13:00')
+
+    await pick('31st')
+    await userEvent.click(popover.getByRole('button', { name: 'Add' }))
+    await userEvent.click(
+      await canvas.findByRole('button', { name: 'Remove exception on 31 Dec 2026' }),
+    )
+    await expect(within(list).queryByText('31 Dec 2026')).toBeNull()
+
+    await userEvent.click(canvas.getByRole('button', { name: 'Save' }))
+    await waitFor(() => expect(schedulingCalls()).toContain('PUT /scheduling/hosts/usr_story'))
+    const off = Array.from({ length: 11 }, (_, i) => ({
+      date: `2026-12-${String(14 + i)}`,
+      start: null,
+      end: null,
+    }))
+    await expect(savedHours().overrides).toEqual([
+      ...off,
+      { date: '2026-12-30', start: '09:00', end: '12:00' },
+      { date: '2026-12-30', start: '13:00', end: '14:00' },
+    ])
   },
 }

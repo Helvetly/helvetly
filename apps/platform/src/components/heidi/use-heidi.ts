@@ -334,6 +334,8 @@ export function useHeidiChat(
           form.set('controls', [...screen.navigation, ...screen.controls.keys()].join(','))
           // The screen it is asked from, so "what is this page?" has an answer.
           form.set('path', window.location.pathname)
+          // The open record (?drawer=…, ?id=…) and the list's filters, so "this invoice" and "these" have a referent.
+          form.set('search', window.location.search)
           // Heidi answers in the message's language; the interface's is its fallback for one too short to tell.
           form.set('lang', locale)
           if (goesToImport(text, files)) {
