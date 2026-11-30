@@ -269,7 +269,7 @@ export function ClockSelect({
   )
 }
 
-function IconAction({
+export function IconAction({
   label,
   tip,
   disabled,

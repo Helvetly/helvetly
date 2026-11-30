@@ -572,7 +572,7 @@ func (s *Service) putHost(w http.ResponseWriter, r *http.Request, sess store.Ses
 		f.fail("color", "Use at most 20 characters.")
 	}
 	h.UserID, h.Color = id, in.Color
-	if len(in.Weekly) > 50 || len(in.Overrides) > 400 {
+	if len(in.Weekly) > 50 {
 		f.fail("weekly", "Too many windows.")
 	}
 	for i, wd := range in.Weekly {
@@ -581,17 +581,13 @@ func (s *Service) putHost(w http.ResponseWriter, r *http.Request, sess store.Ses
 		}
 	}
 	h.Weekly = append(h.Weekly, in.Weekly...)
-	seen := map[string]bool{}
-	for i, o := range in.Overrides {
-		_, err := time.Parse(time.DateOnly, o.Day)
-		bad := err != nil || seen[o.Day] || (o.Start == nil) != (o.End == nil)
-		if o.Start != nil && o.End != nil {
-			bad = bad || !clockRe.MatchString(*o.Start) || !clockRe.MatchString(*o.End) || *o.Start >= *o.End
+	if len(in.Overrides) > maxOverrides {
+		f.fail("overrides", "Use at most 400 exception days (each window of a day counts): shorten a range or remove past exceptions.")
+	}
+	for i, problem := range overrideProblems(in.Overrides) {
+		if problem != "" {
+			f.fail("overrides."+strconv.Itoa(i), problem)
 		}
-		if bad {
-			f.fail("overrides."+strconv.Itoa(i), "Enter each date once, with a start before the end or neither (the day off).")
-		}
-		seen[o.Day] = true
 	}
 	h.Overrides = append(h.Overrides, in.Overrides...)
 	if err := f.err(); err != nil {
@@ -608,4 +604,45 @@ func (s *Service) putHost(w http.ResponseWriter, r *http.Request, sess store.Ses
 	}
 	auth.WriteJSON(w, http.StatusOK, data(h))
 	return nil
+}
+
+// maxOverrides caps a host's override rows: a day off is one, a day of other hours one per window.
+const maxOverrides = 400
+
+// overrideProblems words what is wrong with each override row, by index ("" when nothing): a real date, a start
+// before the end or neither (the day off), a day off alone on its date, and a date's windows apart from each other.
+func overrideProblems(overrides []store.SchedOverride) []string {
+	out := make([]string, len(overrides))
+	byDay := map[string][]int{}
+	for i, o := range overrides {
+		_, err := time.Parse(time.DateOnly, o.Day)
+		switch {
+		case err != nil:
+			out[i] = "Enter a date (YYYY-MM-DD)."
+		case (o.Start == nil) != (o.End == nil) || o.Start != nil &&
+			(!clockRe.MatchString(*o.Start) || !clockRe.MatchString(*o.End) || *o.Start >= *o.End):
+			out[i] = "Enter a start before the end (HH:MM), or neither for the day off."
+		}
+		byDay[o.Day] = append(byDay[o.Day], i)
+	}
+	valid := make([]bool, len(out))
+	for i := range out {
+		valid[i] = out[i] == ""
+	}
+	for _, rows := range byDay {
+		for _, i := range rows {
+			for _, j := range rows {
+				if i == j || !valid[i] || !valid[j] {
+					continue
+				}
+				a, b := overrides[i], overrides[j]
+				if a.Start == nil || b.Start == nil {
+					out[i] = "A day off is the only entry of its date."
+				} else if *a.Start < *b.End && *b.Start < *a.End {
+					out[i] = "Windows of the same date may not overlap."
+				}
+			}
+		}
+	}
+	return out
 }
