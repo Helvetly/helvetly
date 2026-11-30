@@ -35,7 +35,6 @@
   "daysRemaining": "{count, plural, one {# day} other {# days}} left",
   "decline": " Decline",
   "declined": "declined",
-  "details": "Details",
   "documents": "Documents",
   "download": "Download",
   "download2": "Download {name}",
@@ -357,8 +356,6 @@
   "attentionDeadline": "Free cancellation ends {when}",
   "attentionRespond": "Respond",
   "attentionManage": "Manage",
-  "engagementThisPeriod": "{name} · this period",
-  "engagementPeriod": "{name} · {period}",
   "earlierPeriod": "Earlier period",
   "laterPeriod": "Later period",
   "filesSharedWithYouAndDocumentsSentForSignature": "Files shared with you and documents to sign.",
@@ -404,5 +401,12 @@
   "overviewImportant": "Important now",
   "overviewAllSet": "All set — nothing needs your attention",
   "overviewNoSession": "None planned",
-  "overviewNoInvoices": "No invoices yet"
+  "overviewNoInvoices": "No invoices yet",
+  "used": "Used",
+  "ofTotal": "of {total}",
+  "amountLeft": "{amount} left",
+  "thisPeriod": "This period",
+  "showActivity": "Show activity",
+  "showActivityCount": "Show activity ({count})",
+  "hideActivity": "Hide activity"
 }

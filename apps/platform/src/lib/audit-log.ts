@@ -62,6 +62,7 @@ export const AUDIT_KINDS = [
   'sales_tax.disconnected',
   'portal.preview_started',
   'portal.preview_ended',
+  'auth.login_link_used',
   'portal.participant_signed_in',
   'portal.participant_signed_out',
   'portal.participant_access_granted',
@@ -339,6 +340,8 @@ function words(event: FinancialEvent): { line: string; amount: string | null } {
       }
     case 'approvals.group_deleted':
       return { line: translate('auditSentenceGroupDeleted'), amount: null }
+    case 'auth.login_link_used':
+      return { line: translate('auditLoginLinkUsed'), amount: null }
     case 'sales_tax.connected':
     case 'sales_tax.disconnected':
       return {

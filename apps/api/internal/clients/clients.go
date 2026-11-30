@@ -89,7 +89,8 @@ func (s *Service) Register(mux *http.ServeMux) {
 	handle("POST /api/v1/clients/{id}/files", s.uploadFiles)
 	handle("GET /api/v1/clients/{id}/files/{file_id}", s.downloadFile)
 	handle("DELETE /api/v1/clients/{id}/files/{file_id}", s.deleteFile)
-	handle("POST /api/v1/clients/{id}/portal-invitation", s.resendPortalInvite)
+	handle("POST /api/v1/clients/{id}/portal-invitation", s.sendPortalInvitation)
+	handle("POST /api/v1/clients/{id}/contacts/{contact_id}/portal-invitation", s.sendParticipantInvitation)
 	handle("POST /api/v1/clients/{id}/portal-preview", s.startPortalPreview)
 	handle("POST /api/v1/clients/{id}/make-participant", s.makeParticipant)
 	s.registerRequests(handle)
@@ -161,13 +162,6 @@ func (s *Service) create(w http.ResponseWriter, r *http.Request, sess store.Sess
 	if err != nil {
 		return err
 	}
-	if c.PortalEnabled {
-		s.invitePortal(r.Context(), sess, c)
-		c, err = s.db.Client(r.Context(), sess.Workspace.ID, id)
-		if err != nil {
-			return err
-		}
-	}
 	s.verifyUID(r.Context(), sess.Workspace.ID, &c)
 	auth.WriteJSON(w, http.StatusCreated, data(c))
 	return nil
@@ -219,7 +213,7 @@ func (s *Service) update(w http.ResponseWriter, r *http.Request, sess store.Sess
 				return err
 			}
 		}
-		// Turning the portal on invites the client, which needs an address to sign in with.
+		// Turning the portal on needs an address for the client to sign in with.
 		if after.PortalEnabled && !before.PortalEnabled && PortalLogin(after) == "" {
 			return errNoPortalLogin
 		}
@@ -239,10 +233,6 @@ func (s *Service) update(w http.ResponseWriter, r *http.Request, sess store.Sess
 		return err
 	}
 	s.verifyUID(r.Context(), sess.Workspace.ID, &after)
-	// The portal turned on, or its address changed while on: the address gets the link.
-	if after.PortalEnabled && PortalLogin(after) != "" && (!before.PortalEnabled || PortalLogin(before) != PortalLogin(after)) {
-		s.invitePortal(r.Context(), sess, after)
-	}
 	return s.get(w, r, sess)
 }
 
@@ -307,9 +297,9 @@ func (s *Service) bulk(w http.ResponseWriter, r *http.Request, sess store.Sessio
 		invalid["ids"] = "Choose 1 to 500 clients."
 	}
 	switch body.Action {
-	case "activate", "deactivate", "archive", "unarchive", "delete", "enable_portal", "disable_portal":
+	case "activate", "deactivate", "archive", "unarchive", "delete", "enable_portal", "disable_portal", "invite_portal":
 	default:
-		invalid["action"] = "Choose activate, deactivate, archive, unarchive, delete, enable_portal or disable_portal."
+		invalid["action"] = "Choose activate, deactivate, archive, unarchive, delete, enable_portal, disable_portal or invite_portal."
 	}
 	if len(invalid) > 0 {
 		return validationFailed(invalid)
@@ -323,6 +313,14 @@ func (s *Service) bulk(w http.ResponseWriter, r *http.Request, sess store.Sessio
 			return err
 		}
 		auth.WriteJSON(w, http.StatusOK, data(map[string]int{"updated": n}))
+		return nil
+	}
+	if body.Action == "invite_portal" {
+		result, err := s.bulkInvite(r.Context(), sess, body.IDs)
+		if err != nil {
+			return err
+		}
+		auth.WriteJSON(w, http.StatusOK, data(result))
 		return nil
 	}
 	if body.Action == "enable_portal" || body.Action == "disable_portal" {

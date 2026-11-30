@@ -35,7 +35,6 @@
   "daysRemaining": "{count, plural, one {# giorno rimanente} other {# giorni rimanenti}}",
   "decline": " Rifiuta",
   "declined": "rifiutato",
-  "details": "Dettagli",
   "documents": "Documenti",
   "download": "Scarica",
   "download2": "Scarica {name}",
@@ -357,8 +356,6 @@
   "attentionDeadline": "La disdetta gratuita termina {when}",
   "attentionRespond": "Rispondi",
   "attentionManage": "Gestisci",
-  "engagementThisPeriod": "{name} · questo periodo",
-  "engagementPeriod": "{name} · {period}",
   "earlierPeriod": "Periodo precedente",
   "laterPeriod": "Periodo successivo",
   "filesSharedWithYouAndDocumentsSentForSignature": "File condivisi con te e documenti da firmare.",
@@ -404,5 +401,12 @@
   "overviewImportant": "Importante ora",
   "overviewAllSet": "Tutto a posto: nulla richiede la tua attenzione",
   "overviewNoSession": "Nessuna in programma",
-  "overviewNoInvoices": "Ancora nessuna fattura"
+  "overviewNoInvoices": "Ancora nessuna fattura",
+  "used": "Usato",
+  "ofTotal": "su {total}",
+  "amountLeft": "{amount} rimanenti",
+  "thisPeriod": "Questo periodo",
+  "showActivity": "Mostra attività",
+  "showActivityCount": "Mostra attività ({count})",
+  "hideActivity": "Nascondi attività"
 }

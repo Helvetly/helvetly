@@ -136,6 +136,7 @@ export const EVENT_LABELS: Record<string, string> = {
   'workspace.type_codes_changed': translate('auditTypeCodesChanged'),
   'portal.preview_started': translate('auditPortalPreviewStarted'),
   'portal.preview_ended': translate('auditPortalPreviewEnded'),
+  'auth.login_link_used': translate('auditLoginLinkUsed'),
   'documents.exported': translate('auditDocumentsExported'),
   'documents.folder_repaired': translate('auditDocumentsFolderRepaired'),
   'documents.upload_filed': translate('auditDocumentsUploadFiled'),

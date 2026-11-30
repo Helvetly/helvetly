@@ -45,8 +45,10 @@ const euroChem = (change: Partial<Client> = {}) =>
 
 const savedClient = fn()
 const savedPerson = fn()
+const invited = fn()
 
-const handlers = (client: Client) => {
+/** `inviteFails`: sending a participant's invitation answers the API's delivery failure. */
+const handlers = (client: Client, inviteFails = false) => {
   let current = client
   return [
     sessionHandler(),
@@ -78,6 +80,29 @@ const handlers = (client: Client) => {
         current = {
           ...current,
           contacts: current.contacts.map((c) => (c.id === params.id ? { ...c, ...input } : c)),
+        }
+        return HttpResponse.json({ data: current.contacts.find((c) => c.id === params.id) })
+      },
+    ),
+    http.post<{ id: string }>(
+      '/api/v1/clients/cli_1/contacts/:id/portal-invitation',
+      ({ params }) => {
+        invited(params.id)
+        if (inviteFails)
+          return HttpResponse.json(
+            {
+              error: {
+                code: 'mail_failed',
+                message: 'The invitation could not be sent. Try again in a moment.',
+              },
+            },
+            { status: 502 },
+          )
+        current = {
+          ...current,
+          contacts: current.contacts.map((c) =>
+            c.id === params.id ? { ...c, portal_invited_at: '2026-11-11T09:00:00Z' } : c,
+          ),
         }
         return HttpResponse.json({ data: current.contacts.find((c) => c.id === params.id) })
       },
@@ -357,5 +382,69 @@ export const MakeParticipantOf: Story = {
       expect(merged).toHaveBeenCalledWith(expect.objectContaining({ company_id: 'cli_euro' })),
     )
     await expect(await body.findByText('Send invoices to participants?')).toBeVisible()
+  },
+}
+
+const lorenzoRow = async (body: ReturnType<typeof within>) => {
+  const participants = within(await body.findByRole('region', { name: 'Participants' }))
+  return within(participants.getByText('Lorenzo Percic').closest('li') ?? document.body)
+}
+
+/** Turning a participant's access on sends nothing; their row offers "Send invitation", which sends it and dates it. */
+export const ParticipantInvitation: Story = {
+  parameters: { msw: { handlers: handlers(euroChem()) } },
+  render: detail,
+  play: async () => {
+    invited.mockClear()
+    const body = await openPeople()
+    const row = await lorenzoRow(body)
+    await expect(row.queryByText(/Invited/)).toBeNull()
+    await userEvent.click(row.getByRole('button', { name: 'Send invitation' }))
+    await waitFor(() => expect(invited).toHaveBeenCalledWith('con_lorenzo'))
+    await expect(
+      await body.findByText('Invitation sent to lorenzo@eurochem.ch.'),
+    ).toBeInTheDocument()
+    await expect(await row.findByText('Invited 11 Nov 2026')).toBeVisible()
+    await expect(row.getByRole('button', { name: 'Resend invitation' })).toBeEnabled()
+    // Liam has no portal access of his own, so his rows offer no invitation.
+    const liam = within(
+      within(body.getByRole('region', { name: 'Participants' }))
+        .getByText('Liam Gallagher')
+        .closest('li') ?? document.body,
+    )
+    await expect(liam.queryByRole('button', { name: /invitation/ })).toBeNull()
+  },
+}
+
+/** A failed delivery is shown in the participant's row, not lost in a toast. */
+export const ParticipantInvitationFails: Story = {
+  parameters: { msw: { handlers: handlers(euroChem(), true) } },
+  render: detail,
+  play: async () => {
+    const body = await openPeople()
+    const row = await lorenzoRow(body)
+    await userEvent.click(row.getByRole('button', { name: 'Send invitation' }))
+    await expect(await row.findByRole('alert')).toHaveTextContent(
+      'The invitation could not be sent. Try again in a moment.',
+    )
+    await expect(row.getByRole('button', { name: 'Send invitation' })).toBeEnabled()
+  },
+}
+
+/** With the client's own portal off, the participant's button is off and its tooltip says what to do first. */
+export const ParticipantInvitationNeedsClientPortal: Story = {
+  parameters: { msw: { handlers: handlers(euroChem({ portal_enabled: false })) } },
+  render: detail,
+  play: async () => {
+    invited.mockClear()
+    const body = await openPeople()
+    const row = await lorenzoRow(body)
+    const button = row.getByRole('button', { name: 'Send invitation' })
+    await expect(button).toBeDisabled()
+    await userEvent.hover(button.parentElement ?? button)
+    await expect(
+      await body.findByRole('tooltip', { name: "Turn on the client's portal first." }),
+    ).toBeInTheDocument()
+    await expect(invited).not.toHaveBeenCalled()
   },
 }

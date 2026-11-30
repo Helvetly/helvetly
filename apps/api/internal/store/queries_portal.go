@@ -173,6 +173,12 @@ func (q Q) MarkPortalSignedIn(ctx context.Context, clientID string, now time.Tim
 	return tag.RowsAffected() == 1, err
 }
 
+// MarkParticipantInvited records that the portal invitation went to the participant.
+func (q Q) MarkParticipantInvited(ctx context.Context, contactID string, now time.Time) error {
+	_, err := q.db.Exec(ctx, `UPDATE client_contacts SET portal_invited_at = $2 WHERE id = $1`, contactID, now)
+	return err
+}
+
 // MarkPortalInvited records that the portal invitation went to the client.
 func (q Q) MarkPortalInvited(ctx context.Context, clientID string, now time.Time) error {
 	_, err := q.db.Exec(ctx, `UPDATE clients SET portal_invited_at = $2 WHERE id = $1`, clientID, now)

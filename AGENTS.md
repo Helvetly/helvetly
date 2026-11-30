@@ -54,7 +54,11 @@ are the reference.
   (`Authorization: Bearer hvt_…`) reach only the operations in `internal/openapi/openapi.json` and `POST /api/mcp`.
   With billing enabled, `api_access` allows creating tokens on Basic, Pro and Business. Free cannot create new
   tokens. A move to Free does not revoke valid tokens, and the workspace's current permissions and plan limits
-  still apply to requests.
+  still apply to requests. An operator signs a person in through a one-use login link (`login_links`, only the token's hash
+  stored), made only on the server's command line (`helvetly login-link`), never through the app or an API token: the
+  platform's `/signin/link#<token>` posts it to `POST /api/v1/auth/login-link` (rate limited per client address), which
+  opens a normal session in the link's workspace while the person is still a member, skips the two-factor step and is
+  audited as `auth.login_link_used`; an unknown, used or expired link answers 410 `link_invalid`.
 - **Optional Google Ads measurement**: on the hosted marketing site, a Google ad click offers a choice in the
   page footer (`helvetly_ads`, 180 days). Only after consent, an isolated frame on the API origin handles attribution
   and the first successful email or Google registration. Its short-lived host-only marker carries a random conversion
@@ -68,7 +72,9 @@ are the reference.
   `PORTAL_URL/w/<slug>/`: the resolver strips the prefix and puts the workspace in the request context, so the same
   static portal serves it and its API calls go to `/w/<slug>/api/…`; an unknown slug is the portal's 404. `GET /api/v1/public/portal/scope` names the workspace only while its portal is open (plan and a client with it on). An owner or admin can turn the whole portal off (`workspaces.portal_off`, audited): sign-in and every session are refused at once, no invitation goes out, each client's own switch is kept, and the scope answers `portal_closed` (the portal's "not available" page, naming nobody).
   On the clients list, members with client write access can enable or disable the portal for selected clients when the plan includes it and the workspace portal is on.
-  Enabling invites newly enabled clients with a login email and reports those skipped for lack of one. Disabling ends their portal sessions. Under a scope,
+  Enabling emails nobody and reports those skipped for lack of a login email. Disabling ends their portal sessions. Portal
+  invitations go out only when a member sends one (`POST /api/v1/clients/{id}/portal-invitation` from the client drawer's
+  Portal card, or the list's bulk `invite_portal`, which reports those sent, skipped for no email or a portal off, and failed). Under a scope,
   sign-in looks only at that workspace's clients (the same answer whether or not the address exists) and the session
   (`portal_sessions.scoped`, its own cookie per workspace) is valid only there and switches only among that workspace's clients. The shared portal (`PORTAL_URL` itself)
   signs nobody in: unscoped start and verify answer `portal_link_required`, unscoped sessions are not read, and its
@@ -76,8 +82,9 @@ are the reference.
   the same 202 for every address, limited per client address and per recipient). Links in email come from `CanonicalURL`, and the platform shows, copies and opens it (`canonical_url` of `GET /api/v1/workspace/portal`). A person
   signs in as a participant of a company client (`portal_sessions.participant_id`): their address is a person with the
   participant role, their own `portal_enabled`, the client's portal and the workspace's on (re-checked on every read;
-  start, end and access changes audited as `portal.participant_*`; the invitation comes from the business in the
-  client's language). Such a session reaches only `portal/participant.go`'s routes, each filtering by the participant:
+  start, end and access changes audited as `portal.participant_*`; the invitation, sent only by hand from their row in
+  People (`POST /api/v1/clients/{id}/contacts/{contact_id}/portal-invitation`, recorded in
+  `client_contacts.portal_invited_at`), comes from the business in the client's language). Such a session reaches only `portal/participant.go`'s routes, each filtering by the participant:
   their own sessions and requests, documents shared with them and, in participants mode, invoices addressed to them and
   signature requests they sign; everything else is 404. A member who can read a client
   opens its portal as a read-only preview (`POST /api/v1/clients/{id}/portal-preview`, session-only: a hashed one-use link for 5 minutes, then a session of at most 30 with `portal_sessions.preview_by` and its own cookie beside the client's), where every write but ending it answers 403 `preview_read_only`, nothing is recorded on the client or notified, and start and end are audited (`portal.preview_*`).
@@ -398,8 +405,8 @@ are the reference.
   when they could, and a reminder step's former own `text`, are no longer read. Settings → Client emails
   (`/settings/emails`) is the one place every automatic client email is turned on or off: the invoice settings'
   `payment_confirmation`, `instalments.plan_auto_send` (the default of new plans), `instalments.reminders_enabled` and
-  `dunning.enabled`, and the workspace's `portal_invitations` (automatic invitations; a resend by hand still goes) and
-  `session_reminders` (the client's; the host's still go), through `GET/PUT /api/v1/workspace/client-emails` (owner or
+  `dunning.enabled`, and the workspace's `session_reminders` (the client's; the host's still go; portal invitations are
+  never automatic, 00121), through `GET/PUT /api/v1/workspace/client-emails` (owner or
   admin, audited `workspace.client_emails_changed`). Timing (reminder days, dunning steps) stays on its own page. Its body
   is built from the `mail.Letter` blocks (greeting, lead, typed message, summary panel, sections, details, code, call to action, note, fine print,
   attachments), which write the HTML and text together. The optional eyebrow pill (`Message.Eyebrow`) above the title uses
@@ -614,6 +621,9 @@ artifact. A step added to `check` goes into a CI job too. Rules:
 - `GET /api/health` answers while the process runs; `GET /api/ready` also pings the database (503 when down).
 - Background loops run under a supervisor in `cmd/helvetly/jobs.go` (a panic restarts the loop after a minute);
   SIGTERM drains requests, then waits for ticks in flight within the 15 s budget.
+- Login link for support or an OAuth reviewer: `docker exec helvetly-<slot> helvetly login-link -email ADDRESS
+  [-workspace wsp_…] [-ttl 24h] [-note TEXT]` (TTL 1m to 7 days; the workspace defaults to the person's first and must
+  be one they belong to) prints `<PUBLIC_URL>/signin/link#<token>`, usable once until it expires.
 - Self-hosting: README, "Self-hosting" (image contract, settings, releases, PostgreSQL, object storage).
 - Operator bot (`internal/admintelegram`, with `TELEGRAM_BOT_TOKEN`/`TELEGRAM_ADMIN_CHAT_ID`): besides the queued
   alerts (`admin_alerts`), `Bot` long-polls `getUpdates` while its instance holds `admin_bot_lease` (one poller across

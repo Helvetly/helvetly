@@ -136,58 +136,30 @@ func TestClientEmailChangeEndsSessions(t *testing.T) {
 	}
 }
 
-func TestInviteWhenClientCreatedWithPortal(t *testing.T) {
+// Turning a client's portal on (at creation, later, with a new address or in bulk) emails nobody: a member sends the
+// invitation by hand.
+func TestEnablingThePortalSendsNothing(t *testing.T) {
 	e, m := newPortalEnv(t)
 	b := e.workspace()
 	body := address("New customer")
 	body["portal_enabled"], body["billing_email"] = true, "books@example.test"
-	c := e.create(b, body)
-	if m.count() != 1 || m.sent[0].To[0] != "books@example.test" || !strings.Contains(m.sent[0].Text, "https://portal.example.com/w/acme/") {
-		t.Fatalf("new client invitation: %+v", m.sent)
+	if c := e.create(b, body); !c.PortalEnabled || c.PortalInvitedAt != nil {
+		t.Fatalf("created: %+v", c)
 	}
-	var got struct{ Data store.Client }
-	e.do(b, "GET", "/api/v1/clients/"+c.ID, nil, 200, &got)
-	if c.PortalInvitedAt == nil || got.Data.PortalInvitedAt == nil || !c.PortalInvitedAt.Equal(*got.Data.PortalInvitedAt) {
-		t.Fatalf("invitation time after create: response %v, stored %v", c.PortalInvitedAt, got.Data.PortalInvitedAt)
-	}
-	m.err = errors.New("mail unavailable")
-	body["name"], body["billing_email"] = "Another client", "other@example.test"
-	if failed := e.create(b, body); failed.PortalInvitedAt != nil || !failed.PortalEnabled {
-		t.Fatalf("creation after delivery failure: %+v", failed)
-	}
-}
-
-func TestInviteWhenTurnedOnOrMoved(t *testing.T) {
-	e, m := newPortalEnv(t)
-	b := e.workspace()
 	c := e.create(b, address("Acme"))
 	path := "/api/v1/clients/" + c.ID
-	e.fails(b, "PATCH", path, map[string]any{"portal_enabled": true}, 409, "no_portal_address")
-	if m.count() != 0 {
-		t.Fatal("invited without an address")
-	}
-	var out struct{ Data store.Client }
-	e.do(b, "PATCH", path, map[string]any{"billing_email": "Books@Acme.ch", "portal_enabled": true}, 200, &out) // the portal's first address
-	e.do(b, "PATCH", path, map[string]any{"billing_email": "books@acme.ch", "note": "x"}, 200, nil)             // same login: no second mail
-	if m.count() != 1 || m.sent[0].To[0] != "books@acme.ch" {
-		t.Fatalf("mails = %+v", m.sent)
-	}
-	msg := m.sent[0]
-	if !strings.Contains(msg.Text, "https://portal.example.com/w/acme/") || !strings.Contains(msg.Text, "Acme") {
-		t.Fatalf("invite = %+v", msg)
-	}
-	e.do(b, "GET", path, nil, 200, &out)
-	if out.Data.PortalInvitedAt == nil {
-		t.Fatal("invite time not recorded")
-	}
-
-	// The email takes over as the login: it is invited; off and on again invites again; a failure is soft.
-	e.do(b, "PATCH", path, map[string]any{"email": "ana@acme.ch"}, 200, nil)
+	e.do(b, "PATCH", path, map[string]any{"billing_email": "books@acme.ch", "portal_enabled": true}, 200, nil)
+	e.do(b, "PATCH", path, map[string]any{"email": "ana@acme.ch"}, 200, nil) // a new login while on
 	e.do(b, "PATCH", path, map[string]any{"portal_enabled": false}, 200, nil)
-	m.err = errors.New("smtp down")
-	e.do(b, "PATCH", path, map[string]any{"portal_enabled": true}, 200, nil)
-	if m.count() != 3 || m.sent[1].To[0] != "ana@acme.ch" || m.sent[2].To[0] != "ana@acme.ch" {
-		t.Fatalf("mails = %+v", m.sent)
+	e.do(b, "POST", "/api/v1/clients/bulk", map[string]any{"ids": []string{c.ID}, "action": "enable_portal"}, 200, nil)
+	if err := e.st.SetPortalOff(context.Background(), b.workspace, true); err != nil {
+		t.Fatal(err)
+	}
+	if err := e.st.SetPortalOff(context.Background(), b.workspace, false); err != nil { // the whole portal back on
+		t.Fatal(err)
+	}
+	if got := e.client(b, c.ID); m.count() != 0 || !got.PortalEnabled || got.PortalInvitedAt != nil {
+		t.Fatalf("mails = %+v, client = %+v", m.sent, got)
 	}
 }
 
@@ -202,23 +174,31 @@ func TestNoMailerNoInvite(t *testing.T) {
 	}
 }
 
-func TestResendPortalInvite(t *testing.T) {
+func TestSendPortalInvite(t *testing.T) {
 	e, m := newPortalEnv(t)
 	b := e.workspace()
 	c := e.create(b, address("Acme"))
 	path := "/api/v1/clients/" + c.ID + "/portal-invitation"
-	e.do(b, "POST", path, nil, 409, nil) // the portal is off
+	e.fails(b, "POST", path, nil, 409, "portal_off")
 	e.do(b, "PATCH", "/api/v1/clients/"+c.ID, map[string]any{"portal_enabled": true, "email": "ana@acme.ch"}, 200, nil)
 	e.do(b, "PATCH", "/api/v1/clients/"+c.ID, map[string]any{"email": nil}, 200, nil) // the address removed later
 	e.fails(b, "POST", path, nil, 409, "no_portal_address")
 	e.do(b, "PATCH", "/api/v1/clients/"+c.ID, map[string]any{"email": "ana@acme.ch"}, 200, nil)
+	if m.count() != 0 {
+		t.Fatalf("sent before asked: %+v", m.sent)
+	}
 	var out struct{ Data store.Client }
 	e.do(b, "POST", path, nil, 200, &out)
-	if m.count() != 3 || m.sent[2].To[0] != "ana@acme.ch" || out.Data.PortalInvitedAt == nil {
+	if m.count() != 1 || m.sent[0].To[0] != "ana@acme.ch" || !strings.Contains(m.sent[0].Text, "https://portal.example.com/w/acme/") ||
+		out.Data.PortalInvitedAt == nil {
 		t.Fatalf("mails = %+v, invited = %v", m.sent, out.Data.PortalInvitedAt)
 	}
 	if out.Data.PortalSignedInAt != nil {
 		t.Fatal("signed in before any sign-in")
+	}
+	e.do(b, "POST", path, nil, 200, nil) // again
+	if m.count() != 2 {
+		t.Fatalf("mails = %d", m.count())
 	}
 	m.err = errors.New("smtp down")
 	e.do(b, "POST", path, nil, 502, nil)
@@ -235,27 +215,27 @@ func TestResendWithoutMailer(t *testing.T) {
 	e.do(b, "POST", "/api/v1/clients/"+c.ID+"/portal-invitation", nil, 503, nil)
 }
 
-// With the whole portal off, a client's switch still saves, but no invitation goes out and a resend is refused; on
-// again, the resend works.
+// With the whole portal off, a client's switch still saves, but an invitation is refused; on again, it goes.
 func TestNoInviteWhilePortalOff(t *testing.T) {
 	e, m := newPortalEnv(t)
 	b := e.workspace()
 	if err := e.st.SetPortalOff(context.Background(), b.workspace, true); err != nil {
 		t.Fatal(err)
 	}
-	if c := e.create(b, map[string]any{"name": "New customer", "portal_enabled": true, "email": "new@example.test"}); c.PortalInvitedAt != nil || m.count() != 0 {
-		t.Fatalf("new client invited while portal closed: %+v", c)
-	}
 	c := e.create(b, address("Acme"))
 	var out struct{ Data store.Client }
 	e.do(b, "PATCH", "/api/v1/clients/"+c.ID, map[string]any{"email": "ana@acme.ch", "portal_enabled": true}, 200, &out)
-	if m.count() != 0 || !out.Data.PortalEnabled {
-		t.Fatalf("mails = %+v, enabled = %v", m.sent, out.Data.PortalEnabled)
+	if !out.Data.PortalEnabled {
+		t.Fatal("switch not saved")
 	}
 	path := "/api/v1/clients/" + c.ID + "/portal-invitation"
-	e.do(b, "POST", path, nil, 409, nil)
+	e.fails(b, "POST", path, nil, 409, "portal_closed")
+	e.fails(b, "POST", "/api/v1/clients/bulk", map[string]any{"ids": []string{c.ID}, "action": "invite_portal"}, 409, "portal_closed")
 	if err := e.st.SetPortalOff(context.Background(), b.workspace, false); err != nil {
 		t.Fatal(err)
+	}
+	if m.count() != 0 {
+		t.Fatalf("mails = %+v", m.sent)
 	}
 	e.do(b, "POST", path, nil, 200, nil)
 	if m.count() != 1 {
@@ -263,8 +243,8 @@ func TestNoInviteWhilePortalOff(t *testing.T) {
 	}
 }
 
-// Turning the portal on invites the client, so it needs an email or a billing email; one already on keeps working
-// when its address is removed later (the resend says what is missing).
+// Turning the portal on needs an email or a billing email for the client to sign in with; one already on keeps
+// working when its address is removed later (sending the invitation says what is missing).
 func TestPortalNeedsAnAddress(t *testing.T) {
 	e, m := newPortalEnv(t)
 	b := e.workspace()
@@ -318,7 +298,7 @@ func TestPortalNeedsAnAddress(t *testing.T) {
 	if got := e.client(b, c.ID); !got.PortalEnabled || got.BillingEmail != nil {
 		t.Fatalf("client = %+v", got)
 	}
-	if m.count() != 3 { // both creations with an address and the later change
+	if m.count() != 0 {
 		t.Fatalf("mails = %d", m.count())
 	}
 }
@@ -360,12 +340,8 @@ func TestBulkPortalEnable(t *testing.T) {
 	if e.client(b, missing).PortalEnabled || e.client(b, unselected).PortalEnabled || e.client(foreignOwner, foreign).PortalEnabled {
 		t.Fatal("unintended portal access")
 	}
-	recipients := map[string]int{}
-	for _, m := range mail.sent {
-		recipients[m.To[0]]++
-	}
-	if len(mail.sent) != 3 || recipients["first@example.com"] != 1 || recipients["billing@example.com"] != 1 || recipients["ana@acme.ch"] != 1 {
-		t.Fatalf("recipients: %v", recipients)
+	if mail.count() != 0 {
+		t.Fatalf("enabling sent mail: %+v", mail.sent)
 	}
 }
 
@@ -378,7 +354,7 @@ func TestBulkPortalDisable(t *testing.T) {
 	body := map[string]any{"action": "disable_portal", "ids": []string{selected, foreign}}
 	var out struct{ Data bulkPortalResult }
 	e.do(b, "POST", "/api/v1/clients/bulk", body, 200, &out)
-	if out.Data.Updated != 1 || e.client(b, selected).PortalEnabled || mail.count() != 3 {
+	if out.Data.Updated != 1 || e.client(b, selected).PortalEnabled || mail.count() != 0 {
 		t.Fatalf("disable: %+v, mails %d", out, mail.count())
 	}
 	e.do(b, "POST", "/api/v1/clients/bulk", body, 200, &out)
@@ -391,24 +367,36 @@ func TestBulkPortalDisable(t *testing.T) {
 	}
 }
 
-// With portal invitations off (Settings → Client emails), turning a client's portal on sends nothing; a resend by
-// hand still goes.
-func TestNoInviteWhileInvitationsOff(t *testing.T) {
-	e, m := newPortalEnv(t)
+// The bulk invitation goes to each selected client of this workspace whose portal is on and who has an address, and
+// reports the rest; a failed delivery is counted, not fatal.
+func TestBulkPortalInvite(t *testing.T) {
+	e, mail := newPortalEnv(t)
 	b := e.workspace()
-	if err := e.st.SetWorkspaceClientEmails(context.Background(), b.workspace, store.ClientEmails{SessionReminders: true}); err != nil {
-		t.Fatal(err)
+	on, _ := e.portalClient(b)
+	billing := e.create(b, map[string]any{"name": "Billing", "portal_enabled": true, "billing_email": "books@example.com"}).ID
+	noEmail, _ := e.portalClient(b)
+	e.do(b, "PATCH", "/api/v1/clients/"+noEmail, map[string]any{"email": nil}, 200, nil)
+	off := e.create(b, map[string]any{"name": "Off", "email": "off@example.com"}).ID
+	foreign, _ := e.portalClient(e.workspace())
+	body := map[string]any{"action": "invite_portal", "ids": []string{on, billing, on, noEmail, off, foreign, "cli_missing"}}
+	var out struct{ Data bulkInviteResult }
+	e.do(b, "POST", "/api/v1/clients/bulk", body, 200, &out)
+	if out.Data != (bulkInviteResult{Sent: 2, MissingEmail: 1, PortalOff: 1}) {
+		t.Fatalf("result: %+v", out.Data)
 	}
-	if c := e.create(b, map[string]any{"name": "New customer", "portal_enabled": true, "email": "new@example.test"}); c.PortalInvitedAt != nil || m.count() != 0 {
-		t.Fatalf("new client invited while invitations disabled: %+v", c)
+	recipients := map[string]int{}
+	for _, m := range mail.sent {
+		recipients[m.To[0]]++
 	}
-	c := e.create(b, address("Acme"))
-	e.do(b, "PATCH", "/api/v1/clients/"+c.ID, map[string]any{"email": "ana@acme.ch", "portal_enabled": true}, 200, nil)
-	if m.count() != 0 {
-		t.Fatalf("mails = %+v", m.sent)
+	if len(mail.sent) != 2 || recipients["ana@acme.ch"] != 1 || recipients["books@example.com"] != 1 {
+		t.Fatalf("recipients: %v", recipients)
 	}
-	e.do(b, "POST", "/api/v1/clients/"+c.ID+"/portal-invitation", nil, 200, nil)
-	if m.count() != 1 {
-		t.Fatalf("mails = %+v", m.sent)
+	if e.client(b, on).PortalInvitedAt == nil || e.client(b, billing).PortalInvitedAt == nil || e.client(b, off).PortalInvitedAt != nil {
+		t.Fatal("invitation times not recorded")
+	}
+	mail.err = errors.New("smtp down")
+	e.do(b, "POST", "/api/v1/clients/bulk", map[string]any{"action": "invite_portal", "ids": []string{on}}, 200, &out)
+	if out.Data != (bulkInviteResult{Failed: 1}) {
+		t.Fatalf("failed delivery: %+v", out.Data)
 	}
 }

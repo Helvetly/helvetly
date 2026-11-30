@@ -53,9 +53,8 @@ func (s *Service) putClientEmails(w http.ResponseWriter, r *http.Request, sess s
 		return
 	}
 	var in struct {
-		Footer            *string `json:"email_footer"`
-		PortalInvitations *bool   `json:"portal_invitations"`
-		SessionReminders  *bool   `json:"session_reminders"`
+		Footer           *string `json:"email_footer"`
+		SessionReminders *bool   `json:"session_reminders"`
 	}
 	if !s.auth.Decode(w, r, &in) {
 		return
@@ -76,9 +75,6 @@ func (s *Service) putClientEmails(w http.ResponseWriter, r *http.Request, sess s
 		after = before
 		if in.Footer != nil {
 			after.Footer = footer
-		}
-		if in.PortalInvitations != nil {
-			after.PortalInvitations = *in.PortalInvitations
 		}
 		if in.SessionReminders != nil {
 			after.SessionReminders = *in.SessionReminders
