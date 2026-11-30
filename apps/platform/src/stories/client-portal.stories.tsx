@@ -37,7 +37,7 @@ const DOMAIN = 'https://portal.firma.ch/'
 const PREVIEW = `${DOMAIN}api/v1/public/portal/auth/preview?token=one-use`
 
 /** `portalOn` false: the workspace turned its whole portal off; `canonical` is an active custom domain's address. */
-const handlers = (client: Client, portalOn = true, canonical = PORTAL) => {
+const handlers = (client: Client, portalOn = true, canonical = PORTAL, inviteFails = false) => {
   let current = client
   return [
     sessionHandler(),
@@ -69,17 +69,21 @@ const handlers = (client: Client, portalOn = true, canonical = PORTAL) => {
     http.patch<never, Partial<ClientInput>>('/api/v1/clients/cli_1', async ({ request }) => {
       const input = await request.json()
       saved(input)
-      current = {
-        ...current,
-        ...input,
-        portal_invited_at: input.portal_enabled
-          ? '2026-11-10T12:00:00Z'
-          : current.portal_invited_at,
-      }
+      current = { ...current, ...input }
       return HttpResponse.json({ data: current })
     }),
     http.post('/api/v1/clients/cli_1/portal-invitation', () => {
       resent()
+      if (inviteFails)
+        return HttpResponse.json(
+          {
+            error: {
+              code: 'mail_failed',
+              message: 'The invitation could not be sent. Try again in a moment.',
+            },
+          },
+          { status: 502 },
+        )
       current = { ...current, portal_invited_at: '2026-11-11T09:00:00Z' }
       return HttpResponse.json({ data: current })
     }),
@@ -105,12 +109,13 @@ const portalCard = async () =>
       document.body,
   )
 
-/** Turning the portal on in the detail lets the billing email sign in and says the invitation went out. */
+/** Turning the portal on in the detail lets the billing email sign in and emails nobody: the invitation waits. */
 export const TurnOnInDetail: Story = {
   parameters: { msw: { handlers: handlers(john()) } },
   render: detail,
   play: async () => {
     saved.mockClear()
+    resent.mockClear()
     const card = await portalCard()
     await visible(await card.findByText('Off'))
     await expect(card.getByText(/Turn it on to let the client sign in/)).toBeVisible()
@@ -119,13 +124,14 @@ export const TurnOnInDetail: Story = {
     await expect(await card.findByText('client1@domain.com')).toBeVisible()
     await expect(card.getByText('On')).toBeVisible()
     await expect(card.getByText('billing email')).toBeVisible()
-    await expect(card.getByText('Sent 10 Nov 2026')).toBeVisible()
-    await expect(card.getByRole('button', { name: 'Resend' })).toBeVisible()
+    await expect(card.getByText('Not sent')).toBeVisible()
+    await expect(card.getByRole('button', { name: 'Send invitation' })).toBeEnabled()
     await expect(card.queryByRole('alert')).toBeNull()
+    await expect(resent).not.toHaveBeenCalled()
   },
 }
 
-/** On, but the client has no address: a clear warning instead of a login nobody can use. */
+/** On, but the client has no address: a clear warning, and the invitation's button is off and says what is missing. */
 export const OnWithoutAnEmail: Story = {
   parameters: {
     msw: { handlers: handlers(john({ billing_email: null, portal_enabled: true })) },
@@ -137,7 +143,12 @@ export const OnWithoutAnEmail: Story = {
       'Add an email to let this client sign in.',
     )
     await expect(card.queryByText('Signs in with')).toBeNull()
-    await expect(card.queryByText('Invitation')).toBeNull()
+    const button = card.getByRole('button', { name: 'Send invitation' })
+    await expect(button).toBeDisabled()
+    await userEvent.hover(button.parentElement ?? button)
+    await expect(
+      await body().findByRole('tooltip', { name: 'Add an email to send the invitation.' }),
+    ).toBeInTheDocument()
   },
 }
 
@@ -168,10 +179,28 @@ export const SendInvitation: Story = {
     await userEvent.click(card.getByRole('button', { name: 'Send invitation' }))
     await waitFor(() => expect(resent).toHaveBeenCalledOnce())
     await visible(await card.findByText('Sent 11 Nov 2026'))
-    await expect(card.getByRole('button', { name: 'Resend' })).toBeVisible()
+    await expect(card.getByRole('button', { name: 'Resend invitation' })).toBeVisible()
     await expect(
       await body().findByText('Invitation sent to client1@domain.com.'),
     ).toBeInTheDocument()
+  },
+}
+
+/** A failed delivery shows under the invitation in the card; the button stays to try again. */
+export const SendInvitationFails: Story = {
+  parameters: {
+    msw: { handlers: handlers(john({ portal_enabled: true }), true, PORTAL, true) },
+  },
+  render: detail,
+  play: async () => {
+    const card = await portalCard()
+    await visible(await card.findByText('Not sent'))
+    await userEvent.click(card.getByRole('button', { name: 'Send invitation' }))
+    await expect(await card.findByRole('alert')).toHaveTextContent(
+      'The invitation could not be sent. Try again in a moment.',
+    )
+    await expect(card.getByText('Not sent')).toBeVisible()
+    await expect(card.getByRole('button', { name: 'Send invitation' })).toBeEnabled()
   },
 }
 
@@ -194,7 +223,7 @@ export const SignedIn: Story = {
     const card = await portalCard()
     await visible(await card.findByText('Signed in 3 Nov 2026'))
     await expect(card.queryByText('billing email')).toBeNull()
-    await expect(card.getByRole('button', { name: 'Resend' })).toBeVisible()
+    await expect(card.getByRole('button', { name: 'Resend invitation' })).toBeVisible()
   },
 }
 
@@ -238,7 +267,7 @@ export const CopyPortalLink: Story = {
   },
 }
 
-/** In the form the portal is its own section; turning it on says who signs in and that saving invites them. */
+/** In the form the portal is its own section; turning it on says who signs in and that saving emails nobody. */
 export const FormSection: Story = {
   parameters: { msw: { handlers: handlers(john()) } },
   render: () => <ClientForm client={john()} onClose={fn()} onSaved={fn()} />,
@@ -257,7 +286,9 @@ export const FormSection: Story = {
     await userEvent.click(section.getByRole('switch', { name: 'Let the client sign in' }))
     await expect(section.getByText('client1@domain.com')).toBeVisible()
     await expect(
-      section.getByText('When you save, client1@domain.com gets an email with the portal link.'),
+      section.getByText(
+        'Saving sends no email. Send client1@domain.com the invitation from the client’s Portal card when you are ready.',
+      ),
     ).toBeVisible()
 
     // Removing the only address turns the line into the warning; its link goes to the email field.

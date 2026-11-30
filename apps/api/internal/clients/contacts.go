@@ -71,7 +71,6 @@ func (s *Service) createContact(w http.ResponseWriter, r *http.Request, sess sto
 	if err != nil {
 		return err
 	}
-	s.inviteParticipant(r.Context(), sess, client, store.Contact{}, c)
 	auth.WriteJSON(w, http.StatusCreated, data(c))
 	return nil
 }
@@ -111,7 +110,6 @@ func (s *Service) updateContact(w http.ResponseWriter, r *http.Request, sess sto
 	if err != nil {
 		return err
 	}
-	s.inviteParticipant(r.Context(), sess, client, current, c)
 	auth.WriteJSON(w, http.StatusOK, data(c))
 	return nil
 }
