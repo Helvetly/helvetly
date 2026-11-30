@@ -995,6 +995,12 @@ export const shareDocument = (id: string, clientId: string, expiresInSeconds?: n
     method: 'POST',
     json: { client_id: clientId, expires_in_seconds: expiresInSeconds },
   })
+/** Sets an active share's expiry in place; null: it never expires. */
+export const changeShareExpiry = (id: string, clientId: string, expiresInSeconds: number | null) =>
+  request<void>(`${path(id)}/shares?client_id=${encodeURIComponent(clientId)}`, {
+    method: 'PUT',
+    json: { expires_in_seconds: expiresInSeconds },
+  })
 export const unshareDocument = (id: string, clientId: string) =>
   request<void>(`${path(id)}/shares?client_id=${encodeURIComponent(clientId)}`, {
     method: 'DELETE',

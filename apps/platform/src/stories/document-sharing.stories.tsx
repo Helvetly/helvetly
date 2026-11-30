@@ -1,8 +1,10 @@
+import { Toaster } from '@helvetly/ui/components/sonner'
 import type { Meta, StoryObj } from '@storybook/nextjs-vite'
 import { http, HttpResponse } from 'msw'
-import { expect, userEvent, waitFor, within } from 'storybook/test'
+import { expect, fn, spyOn, userEvent, waitFor, within } from 'storybook/test'
 
 import { ItemsView } from '@/components/documents/items-view'
+import { Preview } from '@/components/documents/preview'
 import { fileKey } from '@/components/documents/selection'
 import { ShareDialog } from '@/components/documents/share-dialog'
 import type { DocFile, DocumentShare, DocumentShareLink } from '@/lib/documents'
@@ -38,12 +40,62 @@ const keller: DocumentShare = {
   client_name: 'Keller AG',
   shared_at: '2026-11-01T10:00:00Z',
 }
+const meier: DocumentShare = {
+  client_id: 'cli_2',
+  client_name: 'Meier GmbH',
+  shared_at: '2026-11-10T10:00:00Z',
+  expires_at: '2027-01-31T12:00:00Z',
+}
+const names: Record<string, string> = { cli_1: 'Keller AG', cli_2: 'Meier GmbH' }
+const usedLink: DocumentShareLink = {
+  id: 'dsl_0',
+  created_at: '2026-11-20T09:00:00Z',
+  expires_at: null,
+  single_use: true,
+  used_at: '2026-11-21T09:00:00Z',
+}
 
-/** The share endpoints over an in-memory list, so a story sees its own writes. */
-const shareHandlers = (start: DocumentShare[]) => {
+const clientOf = (request: Request) => new URL(request.url).searchParams.get('client_id')
+
+/** Each handler set's way back to its start, so a story never sees another's writes. */
+const resets: (() => void)[] = []
+
+/** What the stories' share endpoints were asked, newest last. */
+const calls: { method: string; client?: string | null; body?: unknown }[] = []
+
+/** The share endpoints over an in-memory list, so a story sees its own writes; `hr` answers like an HR file. */
+const shareHandlers = (
+  start: DocumentShare[],
+  {
+    links: startLinks = [],
+    hr = false,
+    doc,
+  }: { links?: DocumentShareLink[]; hr?: boolean; doc?: DocFile } = {},
+) => {
   let shares = [...start]
-  let links: DocumentShareLink[] = []
+  let links = [...startLinks]
+  resets.push(() => {
+    shares = [...start]
+    links = [...startLinks]
+  })
   return pageParameters('/documents', {}, [
+    ...(doc ? [http.get('/api/v1/documents/doc_1', () => HttpResponse.json({ data: doc }))] : []),
+    ...(hr
+      ? [
+          http.get('/api/v1/documents/doc_1/shares', () =>
+            HttpResponse.json(
+              { error: { code: 'not_found', message: 'Not found.' } },
+              { status: 404 },
+            ),
+          ),
+          http.get('/api/v1/documents/doc_1/share-links', () =>
+            HttpResponse.json(
+              { error: { code: 'not_found', message: 'Not found.' } },
+              { status: 404 },
+            ),
+          ),
+        ]
+      : []),
     http.get('/api/v1/documents/doc_1/shares', () => HttpResponse.json({ data: shares })),
     http.get('/api/v1/clients', () =>
       HttpResponse.json({
@@ -53,19 +105,47 @@ const shareHandlers = (start: DocumentShare[]) => {
         ],
       }),
     ),
-    http.post<never, { client_id: string }>(
+    http.post<never, { client_id: string; expires_in_seconds?: number }>(
       '/api/v1/documents/doc_1/shares',
       async ({ request }) => {
-        const { client_id } = await request.json()
+        const body = await request.json()
+        calls.push({ method: 'POST', client: body.client_id, body })
         shares = [
-          { client_id, client_name: 'Meier GmbH', shared_at: '2026-11-23T10:00:00Z' },
+          {
+            client_id: body.client_id,
+            client_name: names[body.client_id] ?? body.client_id,
+            shared_at: '2026-11-23T10:00:00Z',
+            expires_at: body.expires_in_seconds
+              ? new Date(Date.now() + body.expires_in_seconds * 1000).toISOString()
+              : undefined,
+          },
           ...shares,
         ]
         return new HttpResponse(null, { status: 204 })
       },
     ),
+    http.put<never, { expires_in_seconds: number | null }>(
+      '/api/v1/documents/doc_1/shares',
+      async ({ request }) => {
+        const body = await request.json()
+        const client = clientOf(request)
+        calls.push({ method: 'PUT', client, body })
+        shares = shares.map((share) =>
+          share.client_id === client
+            ? {
+                ...share,
+                expires_at: body.expires_in_seconds
+                  ? new Date(Date.now() + body.expires_in_seconds * 1000).toISOString()
+                  : undefined,
+              }
+            : share,
+        )
+        return new HttpResponse(null, { status: 204 })
+      },
+    ),
     http.delete('/api/v1/documents/doc_1/shares', ({ request }) => {
-      const client = new URL(request.url).searchParams.get('client_id')
+      const client = clientOf(request)
+      calls.push({ method: 'DELETE', client })
       shares = shares.filter((share) => share.client_id !== client)
       return new HttpResponse(null, { status: 204 })
     }),
@@ -84,82 +164,244 @@ const shareHandlers = (start: DocumentShare[]) => {
             : null,
           used_at: null,
         }
-        links = [link]
+        links = [link, ...links]
         return HttpResponse.json({ data: { ...link, token: 'A'.repeat(43) } }, { status: 201 })
       },
     ),
-    http.delete('/api/v1/documents/doc_1/share-links', () => {
-      links = []
+    http.delete('/api/v1/documents/doc_1/share-links', ({ request }) => {
+      const id = new URL(request.url).searchParams.get('id')
+      links = links.filter((link) => link.id !== id)
       return new HttpResponse(null, { status: 204 })
     }),
   ])
 }
 
+const linkedToMeier = file({
+  links: [{ type: 'client', id: 'cli_2', label: 'Meier GmbH', retains: false }],
+})
+
 const meta = {
   title: 'Documents/Share with client',
   parameters: shareHandlers([]),
   globals: desktop,
+  beforeEach: () => {
+    calls.length = 0
+    for (const reset of resets) reset()
+  },
   render: () => (
-    <ShareDialog
-      file={file({ links: [{ type: 'client', id: 'cli_2', label: 'Meier GmbH', retains: false }] })}
-      onClose={() => {}}
-    />
+    <>
+      <ShareDialog file={linkedToMeier} onClose={() => {}} />
+      <Toaster />
+    </>
   ),
 } satisfies Meta
 export default meta
 type Story = StoryObj<typeof meta>
 
 const body = () => within(document.body)
+const dialog = async () => within(await body().findByRole('dialog', { name: 'Share document' }))
 
-/** Nobody yet: one muted line; the linked client is preselected and Enter shares with it. */
+/** Nobody yet, as it opens. */
+export const Empty: Story = {
+  play: async () => {
+    const view = await dialog()
+    await expect(await view.findByText(/No client sees this file yet/)).toBeVisible()
+  },
+}
+
+/** Nobody yet: one friendly line; the linked client is suggested first and preselected. */
 export const ShareWithLinkedClient: Story = {
   play: async () => {
-    const dialog = await body().findByRole('dialog', { name: 'Share document' })
-    await expect(await within(dialog).findByText('Not shared with any client yet.')).toBeVisible()
-    const share = within(dialog).getByRole('button', { name: 'Share' })
+    const view = await dialog()
+    await expect(await view.findByText(/No client sees this file yet/)).toBeVisible()
+    await expect(view.getByText('2025-IN-002.pdf')).toBeVisible()
+    await expect(view.getByText('61 KB')).toBeVisible()
+    const share = view.getByRole('button', { name: 'Share' })
     await waitFor(() => expect(share).toBeEnabled())
+    await userEvent.click(view.getByRole('button', { name: /^Client/ }))
+    const first = (await body().findAllByRole('option'))[0]
+    await expect(first).toHaveTextContent('Meier GmbH')
+    await expect(first).toHaveTextContent('Linked')
+    await userEvent.keyboard('{Escape}')
     await userEvent.click(share)
-    const sharedWith = within(dialog).getByRole('region', { name: 'Shared with' })
-    await expect(await within(sharedWith).findByText('Meier GmbH')).toBeVisible()
+    const access = view.getByRole('region', { name: 'People with access' })
+    await expect(await within(access).findByText('Meier GmbH')).toBeVisible()
+    await expect(within(access).getByText('Visible in portal')).toBeVisible()
+    await expect(within(access).getByRole('button', { name: 'View as client' })).toBeVisible()
+    await expect(calls).toEqual([{ method: 'POST', client: 'cli_2', body: { client_id: 'cli_2' } }])
+  },
+}
+
+/** A chosen expiry goes with the share. */
+export const ShareForThirtyDays: Story = {
+  play: async () => {
+    const view = await dialog()
+    await waitFor(() => expect(view.getByRole('button', { name: 'Share' })).toBeEnabled())
+    await userEvent.click(view.getByRole('button', { name: /^Visible for/ }))
+    await userEvent.click(await body().findByRole('option', { name: '30 days' }))
+    await userEvent.click(view.getByRole('button', { name: 'Share' }))
     await expect(
-      await within(dialog).findByRole('button', { name: 'View as client' }),
+      await view.findByRole('button', { name: /^Until .*: change for Meier GmbH/ }),
+    ).toBeVisible()
+    await expect(calls[0]?.body).toEqual({ client_id: 'cli_2', expires_in_seconds: 2_592_000 })
+  },
+}
+
+/** Two clients, one until a date: the expiry changes from its menu; Stop sharing is at once, with Undo. */
+export const TwoClients: Story = {
+  parameters: shareHandlers([keller, meier]),
+  play: async () => {
+    const view = await dialog()
+    const access = within(view.getByRole('region', { name: 'People with access' }))
+    await userEvent.click(
+      await access.findByRole('button', { name: 'No expiry: change for Keller AG' }),
+    )
+    await userEvent.click(await body().findByRole('menuitem', { name: '7 days' }))
+    await waitFor(() =>
+      expect(calls).toEqual([
+        { method: 'PUT', client: 'cli_1', body: { expires_in_seconds: 604_800 } },
+      ]),
+    )
+    await expect(
+      await access.findByRole('button', { name: /^Until .*: change for Keller AG/ }),
+    ).toBeVisible()
+
+    await userEvent.click(access.getByRole('button', { name: 'Stop sharing with Meier GmbH' }))
+    await waitFor(() => expect(access.queryByText('Meier GmbH')).not.toBeInTheDocument())
+    await waitFor(() => expect(body().getByText('Stopped sharing with Meier GmbH.')).toBeVisible())
+    await userEvent.click(body().getByRole('button', { name: 'Undo' }))
+    await expect(await access.findByText('Meier GmbH')).toBeVisible()
+    const undo = calls.at(-1)
+    await expect(undo).toMatchObject({ method: 'POST', client: 'cli_2' })
+  },
+}
+
+/** Links: a new one is shown to copy (with a toast); the list keeps used ones until revoked, at once. */
+export const LinkTab: Story = {
+  parameters: shareHandlers([], { links: [usedLink] }),
+  play: async () => {
+    const write = spyOn(navigator.clipboard, 'writeText').mockResolvedValue()
+    const view = await dialog()
+    await userEvent.click(view.getByRole('radio', { name: 'Share by link' }))
+    const list = within(await view.findByRole('region', { name: 'Created links' }))
+    await expect(await list.findByText(/Used/)).toBeVisible()
+    await userEvent.click(view.getByRole('switch', { name: 'One-time download' }))
+    await userEvent.click(view.getByRole('button', { name: 'Create link' }))
+    const url = await view.findByRole('textbox', { name: 'Share by link' })
+    const address = new URL(`/share#${'A'.repeat(43)}`, window.location.origin).href
+    await expect(url).toHaveValue(address)
+    await waitFor(() => expect(list.getAllByText('One-time link')).toHaveLength(2))
+    await userEvent.click(list.getByRole('button', { name: 'Copy link' }))
+    await expect(write).toHaveBeenCalledWith(address)
+    await waitFor(() => expect(body().getByText('Link copied.')).toBeVisible())
+    const revokeUsed = list.getAllByRole('button', { name: 'Revoke link' }).at(-1)
+    if (!revokeUsed) throw new Error('No link to revoke')
+    await userEvent.click(revokeUsed)
+    await waitFor(() => expect(list.queryByText(/Used/)).not.toBeInTheDocument())
+    await waitFor(() => expect(body().getByText('Link revoked.')).toBeVisible())
+    await expect(url).toBeVisible()
+    write.mockRestore()
+  },
+}
+
+/** An HR file: the server does not know it here, so nothing can be shared, and the dialog says why. */
+export const HRFile: Story = {
+  parameters: shareHandlers([], { hr: true }),
+  play: async () => {
+    const view = await dialog()
+    await expect(await view.findByText('This file can’t be shared')).toBeVisible()
+    await expect(view.getByText(/HR files stay private/)).toBeVisible()
+    await expect(view.getByRole('button', { name: 'Share' })).toBeDisabled()
+    await userEvent.click(view.getByRole('radio', { name: 'Share by link' }))
+    await expect(await view.findByText('This file can’t be shared')).toBeVisible()
+    await expect(view.getByRole('button', { name: 'Create link' })).toBeDisabled()
+  },
+}
+
+const previewCommands = {
+  rename: fn(),
+  move: fn(),
+  copy: fn(),
+  trash: fn(),
+  restore: fn(),
+  link: fn(),
+  unlink: fn(),
+  openFolder: fn(),
+  sign: fn(),
+  extract: fn(),
+}
+
+const preview = (
+  <>
+    <Preview id="doc_1" siblings={[]} commands={previewCommands} onNavigate={fn()} onClose={fn()} />
+    <Toaster />
+  </>
+)
+const sidebar = async () => {
+  const heading = await body().findByRole('heading', { name: 'Clients' })
+  return within(heading.closest<HTMLElement>('section') ?? heading)
+}
+
+/** Preview sidebar, linked but not shared: the switch makes it visible in the portal (no email). */
+export const SidebarLinkedNotShared: Story = {
+  parameters: shareHandlers([], { doc: linkedToMeier }),
+  render: () => preview,
+  play: async () => {
+    const panel = await sidebar()
+    await expect(await panel.findByText('Not in portal')).toBeVisible()
+    const toggle = panel.getByRole('switch', { name: 'Visible in Meier GmbH’s portal' })
+    await waitFor(() => expect(toggle).toBeEnabled())
+    await expect(toggle).not.toBeChecked()
+    await userEvent.hover(toggle)
+    await expect(await body().findByRole('tooltip')).toHaveTextContent('no email is sent')
+    await userEvent.click(toggle)
+    await waitFor(() => expect(toggle).toBeChecked())
+    await expect(calls).toEqual([{ method: 'POST', client: 'cli_2', body: { client_id: 'cli_2' } }])
+    await expect(
+      await panel.findByRole('button', { name: 'No expiry: change for Meier GmbH' }),
+    ).toBeVisible()
+    await userEvent.click(toggle)
+    await waitFor(() => expect(toggle).not.toBeChecked())
+    await expect(calls.at(-1)).toEqual({ method: 'DELETE', client: 'cli_2' })
+  },
+}
+
+/** Linked and shared until a date: off stops sharing and Undo brings it back; the expiry changes from the row. */
+export const SidebarLinkedAndShared: Story = {
+  parameters: shareHandlers([meier], { doc: { ...linkedToMeier, shared_with: [meier] } }),
+  render: () => preview,
+  play: async () => {
+    const panel = await sidebar()
+    const toggle = panel.getByRole('switch', { name: 'Visible in Meier GmbH’s portal' })
+    await waitFor(() => expect(toggle).toBeChecked())
+    await userEvent.click(toggle)
+    await waitFor(() => expect(toggle).not.toBeChecked())
+    await waitFor(() => expect(body().getByText('Stopped sharing with Meier GmbH.')).toBeVisible())
+    await userEvent.click(body().getByRole('button', { name: 'Undo' }))
+    await waitFor(() => expect(toggle).toBeChecked())
+    await userEvent.click(panel.getByRole('button', { name: /^Until .*: change for Meier GmbH/ }))
+    await userEvent.click(await body().findByRole('menuitem', { name: 'No expiry' }))
+    await expect(
+      await panel.findByRole('button', { name: 'No expiry: change for Meier GmbH' }),
+    ).toBeVisible()
+    await userEvent.click(panel.getByRole('button', { name: 'No expiry: change for Meier GmbH' }))
+    await userEvent.click(await body().findByRole('menuitem', { name: '90 days' }))
+    await expect(calls.map((call) => call.method)).toEqual(['DELETE', 'POST', 'PUT', 'PUT'])
+    await expect(
+      await panel.findByRole('button', { name: /^Until .*: change for Meier GmbH/ }),
     ).toBeVisible()
   },
 }
 
-/** Remove asks first; Cancel keeps the share, Remove ends it. */
-export const RemoveWithConfirm: Story = {
-  parameters: shareHandlers([keller]),
+/** Shared with a client it is not linked to: listed too, switch on. */
+export const SidebarSharedNotLinked: Story = {
+  parameters: shareHandlers([keller], { doc: file({ shared_with: [keller] }) }),
+  render: () => preview,
   play: async () => {
-    const dialog = await body().findByRole('dialog', { name: 'Share document' })
-    await userEvent.click(await within(dialog).findByRole('button', { name: 'Remove Keller AG' }))
-    await expect(await body().findByText('Stop sharing with Keller AG?')).toBeVisible()
-    await userEvent.click(body().getByRole('button', { name: 'Cancel' }))
-    await expect(within(dialog).getByText('Keller AG')).toBeVisible()
-    await userEvent.click(within(dialog).getByRole('button', { name: 'Remove Keller AG' }))
-    await userEvent.click(await body().findByRole('button', { name: 'Remove' }))
-    await expect(await within(dialog).findByText('Not shared with any client yet.')).toBeVisible()
-  },
-}
-
-export const TimeLimitedLink: Story = {
-  parameters: shareHandlers([]),
-  play: async () => {
-    const dialog = within(await body().findByRole('dialog', { name: 'Share document' }))
-    await userEvent.click(dialog.getByRole('radio', { name: 'Share by link' }))
-    await userEvent.click(dialog.getByRole('button', { name: /Expires after/ }))
-    await userEvent.click(await body().findByRole('option', { name: 'Hours' }))
-    const duration = dialog.getByRole('spinbutton', { name: 'Duration' })
-    await userEvent.clear(duration)
-    await userEvent.type(duration, '2')
-    await userEvent.click(dialog.getByRole('switch', { name: 'One-time download' }))
-    await userEvent.click(dialog.getByRole('button', { name: 'Create link' }))
-    const url = await dialog.findByRole('textbox', { name: 'Share by link' })
-    await expect(url).toHaveValue(new URL(`/share#${'A'.repeat(43)}`, window.location.origin).href)
-    const createdLinks = await dialog.findByRole('region', { name: 'Created links' })
-    await expect(await within(createdLinks).findByText(/Expires [A-Za-z0-9]/)).toBeVisible()
-    await userEvent.click(dialog.getByRole('button', { name: 'Revoke link' }))
-    await waitFor(() => expect(url).not.toBeInTheDocument())
+    const panel = await sidebar()
+    const toggle = await panel.findByRole('switch', { name: 'Visible in Keller AG’s portal' })
+    await waitFor(() => expect(toggle).toBeChecked())
+    await expect(panel.queryByText('Linked')).not.toBeInTheDocument()
   },
 }
 

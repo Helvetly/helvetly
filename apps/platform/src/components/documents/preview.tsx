@@ -8,6 +8,7 @@ import { DropdownMenu, DropdownMenuTrigger } from '@helvetly/ui/components/dropd
 import { Panel } from '@helvetly/ui/components/panel'
 import { Popover, PopoverContent, PopoverTrigger } from '@helvetly/ui/components/popover'
 import { Sheet, SheetContent, SheetTitle } from '@helvetly/ui/components/sheet'
+import { Switch } from '@helvetly/ui/components/switch'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@helvetly/ui/components/tooltip'
 import { formatDate } from '@helvetly/ui/lib/format'
 import { cn } from '@helvetly/ui/lib/utils'
@@ -46,6 +47,7 @@ import { lockedAction, offerUpgrade, useFeatureLock } from '@/components/billing
 import { toastError } from '@/components/billing/upgrade-prompt'
 import type { KnownTag } from '@/components/clients/fields'
 import { InlineTagsEditor } from '@/components/clients/inline-tags'
+import { Initials } from '@/components/initials'
 import { PdfView } from '@/components/invoices/pdf-view'
 import { LookupStatus } from '@/components/load-error'
 import { LoadError } from '@/components/load-error'
@@ -69,6 +71,8 @@ import {
   refreshDocuments,
   tagCounts,
   docQuery,
+  useParticipantShares,
+  useShares,
   type DocFile,
   type DocLink,
 } from '@/lib/documents'
@@ -79,6 +83,7 @@ import { folderLabel } from '@/lib/system-folders'
 import { extractBlock } from './extract'
 import { FolderMark } from './folder-art'
 import { KindIcon, KIND_STYLE } from './kind'
+import { ExpiryMenu, useShareActions } from './share-access'
 import { ShareButton, ShareDialog } from './share-dialog'
 
 export type PreviewCommands = {
@@ -491,59 +496,18 @@ function Details({
         </dl>
       </Panel>
       <TagsPanel file={file} canWrite={canWrite && !file.deleted_at} known={known} />
-      <Panel
-        title={translate('linkedTo')}
-        className="grid grid-cols-[minmax(0,1fr)]"
-        action={
-          canWrite &&
-          !file.deleted_at && <AttachClient onPick={(clientId) => commands.link(file, clientId)} />
-        }
-      >
-        {file.links.length === 0 ? (
-          <p className="text-[13px] text-muted-foreground">
-            {translate('notLinkedYetAttachItToAClientTo')}
-          </p>
-        ) : (
-          <ul className="grid grid-cols-[minmax(0,1fr)] gap-1">
-            {file.links.map((link) => {
-              const Icon = LINK_ICONS[link.type]
-              return (
-                <li
-                  key={`${link.type}:${link.id}`}
-                  className="group/link flex h-9 items-center gap-2 rounded-lg px-2 text-[13.5px] hover:bg-muted"
-                >
-                  <Icon className="size-4 shrink-0 stroke-[1.5] text-muted-foreground" />
-                  <RecordLink
-                    href={linkHref(link)}
-                    className="min-w-0 flex-1 truncate underline underline-offset-2 hover:no-underline"
-                  >
-                    {linkLabel(link)}
-                  </RecordLink>
-                  {link.type === 'quote' ? null : link.retains ? (
-                    <Lock
-                      aria-label={translate('keepsThisFile')}
-                      className="size-3.5 text-muted-foreground"
-                    />
-                  ) : (
-                    canWrite &&
-                    !file.deleted_at && (
-                      <button
-                        type="button"
-                        aria-label={translate('unlink', { label: link.label })}
-                        onClick={() => commands.unlink(file, link)}
-                        className="cursor-pointer rounded p-1 text-destructive opacity-0 group-hover/link:opacity-100 hover:bg-destructive/10 focus-visible:opacity-100"
-                      >
-                        <X className="size-3.5" />
-                      </button>
-                    )
-                  )}
-                </li>
-              )
-            })}
-          </ul>
-        )}
-      </Panel>
-      <SharedWithPanel file={file} canShare={canWrite && !file.deleted_at} onShare={onShare} />
+      <ClientsPanel
+        file={file}
+        canWrite={canWrite && !file.deleted_at}
+        onLink={(clientId) => commands.link(file, clientId)}
+        onUnlink={(link) => commands.unlink(file, link)}
+        onShare={onShare}
+      />
+      <LinksPanel
+        file={file}
+        canWrite={canWrite && !file.deleted_at}
+        onUnlink={(link) => commands.unlink(file, link)}
+      />
       {file.sha256 && (
         <Panel title={translate('integrity')} className="grid grid-cols-[minmax(0,1fr)]">
           <button
@@ -738,49 +702,249 @@ function AttachClient({ onPick }: { onPick: (clientId: string) => void }) {
   )
 }
 
-/** The clients that see the file in their portal; managed in the share modal. */
-function SharedWithPanel({
+/** The file's records (invoices, expenses, …): clients have their own panel. */
+function LinksPanel({
   file,
-  canShare,
+  canWrite,
+  onUnlink,
+}: {
+  file: DocFile
+  canWrite: boolean
+  onUnlink: (link: DocLink) => void
+}) {
+  const links = file.links.filter((link) => link.type !== 'client')
+  if (links.length === 0) return null
+  return (
+    <Panel title={translate('linkedTo')} className="grid grid-cols-[minmax(0,1fr)]">
+      <ul className="grid grid-cols-[minmax(0,1fr)] gap-1">
+        {links.map((link) => {
+          const Icon = LINK_ICONS[link.type]
+          return (
+            <li
+              key={`${link.type}:${link.id}`}
+              className="group/link flex h-9 items-center gap-2 rounded-lg px-2 text-[13.5px] hover:bg-muted"
+            >
+              <Icon className="size-4 shrink-0 stroke-[1.5] text-muted-foreground" />
+              <RecordLink
+                href={linkHref(link)}
+                className="min-w-0 flex-1 truncate underline underline-offset-2 hover:no-underline"
+              >
+                {linkLabel(link)}
+              </RecordLink>
+              <UnlinkButton link={link} canWrite={canWrite} onUnlink={onUnlink} />
+            </li>
+          )
+        })}
+      </ul>
+    </Panel>
+  )
+}
+
+function UnlinkButton({
+  link,
+  canWrite,
+  onUnlink,
+}: {
+  link: DocLink
+  canWrite: boolean
+  onUnlink: (link: DocLink) => void
+}) {
+  if (link.type === 'quote') return null
+  if (link.retains)
+    return (
+      <Lock aria-label={translate('keepsThisFile')} className="size-3.5 text-muted-foreground" />
+    )
+  if (!canWrite) return null
+  return (
+    <button
+      type="button"
+      aria-label={translate('unlink', { label: link.label })}
+      onClick={() => onUnlink(link)}
+      className="cursor-pointer rounded p-1 text-destructive opacity-0 group-hover/link:opacity-100 hover:bg-destructive/10 focus-visible:opacity-100"
+    >
+      <X className="size-3.5" />
+    </button>
+  )
+}
+
+/**
+ * The file's clients in one list: those it is linked to and those who see it in their portal, each with a
+ * "Visible in portal" switch (sharing never emails anyone). Expiry is changed from the row; the dialog does the rest.
+ */
+function ClientsPanel({
+  file,
+  canWrite,
+  onLink,
+  onUnlink,
   onShare,
 }: {
   file: DocFile
-  canShare: boolean
+  canWrite: boolean
+  onLink: (clientId: string) => void
+  onUnlink: (link: DocLink) => void
   onShare: () => void
 }) {
-  const shared = file.shared_with ?? []
-  const share = canShare && (
-    <Button variant="ghost" size="sm" className="cursor-pointer gap-1 px-2" onClick={onShare}>
-      <Share2 className="size-3.5" />
-      {translate('share')}
-    </Button>
-  )
+  const shares = useShares(file.id)
+  const participants = useParticipantShares(file.id)
+  const actions = useShareActions(file.id)
+  const blocked = shares.error instanceof ApiError && shares.error.status === 404
+  const shareOf = new Map(shares.data?.map((share) => [share.client_id, share]))
+  const linked = file.links.filter((link) => link.type === 'client')
+  const rows = [
+    ...linked.map((link) => ({ id: link.id, name: link.label, link })),
+    ...(shares.data ?? [])
+      .filter((share) => !linked.some((link) => link.id === share.client_id))
+      .map((share) => ({ id: share.client_id, name: share.client_name, link: undefined })),
+  ]
+  const ready = shares.isSuccess && canWrite
   return (
     <Panel
-      title={translate('sharedWith')}
+      title={translate('clients')}
       className="grid grid-cols-[minmax(0,1fr)]"
-      action={share}
-    >
-      {shared.length === 0 ? (
-        <p className="text-body-sm text-muted-foreground">{translate('notSharedWithAnyClient')}</p>
-      ) : (
-        <ul className="grid grid-cols-[minmax(0,1fr)] gap-1">
-          {shared.map((entry) => (
-            <li
-              key={entry.client_id}
-              className="flex h-9 min-w-0 items-center gap-2 px-2 text-body-sm"
+      action={
+        canWrite && (
+          <span className="flex items-center gap-0.5">
+            <AttachClient onPick={onLink} />
+            <Button
+              variant="ghost"
+              size="sm"
+              className="cursor-pointer gap-1 px-2"
+              onClick={onShare}
             >
-              <Building2 className="size-4 shrink-0 stroke-[1.5] text-muted-foreground" />
-              <span className="min-w-0 flex-1 truncate" title={entry.client_name}>
-                {entry.client_name}
-              </span>
-              <span className="shrink-0 text-caption text-muted-foreground">
-                {formatDate(entry.shared_at)}
-              </span>
-            </li>
-          ))}
+              <Share2 className="size-3.5" />
+              {translate('documentShareMenu')}
+            </Button>
+          </span>
+        )
+      }
+    >
+      {rows.length === 0 && !participants.data?.length ? (
+        <p className="text-[13px] text-muted-foreground">
+          {translate('documentShareClientsEmpty')}
+        </p>
+      ) : (
+        <ul className="grid grid-cols-[minmax(0,1fr)] gap-0.5">
+          {rows.map(({ id, name, link }) => {
+            const share = shareOf.get(id)
+            return (
+              <ClientRow
+                key={id}
+                name={link ? linkLabel(link) : name}
+                href={link ? linkHref(link) : undefined}
+                visible={Boolean(share)}
+                disabled={!ready || blocked || actions.busy(id)}
+                onVisible={(on) =>
+                  on
+                    ? actions.share(id)
+                    : actions.stop({ client_id: id, name, expires_at: share?.expires_at })
+                }
+                meta={
+                  <>
+                    {link && <span>{translate('documentShareLinkedHint')}</span>}
+                    {link && <span aria-hidden>·</span>}
+                    {share ? (
+                      <ExpiryMenu
+                        name={name}
+                        expiresAt={share.expires_at}
+                        disabled={!ready || actions.busy(id)}
+                        onChange={(seconds) => actions.setExpiry(id, seconds)}
+                      />
+                    ) : (
+                      <span>{translate('documentShareNotVisible')}</span>
+                    )}
+                  </>
+                }
+                unlink={
+                  link && <UnlinkButton link={link} canWrite={canWrite} onUnlink={onUnlink} />
+                }
+              />
+            )
+          })}
+          {participants.data?.map((share) => {
+            const name = `${share.participant_name} · ${share.client_name}`
+            return (
+              <ClientRow
+                key={share.participant_id}
+                name={name}
+                visible
+                disabled={!ready || actions.busy(share.participant_id)}
+                onVisible={() =>
+                  actions.stop({
+                    client_id: share.client_id,
+                    participant_id: share.participant_id,
+                    name,
+                  })
+                }
+                meta={<span>{translate('schedParticipant')}</span>}
+              />
+            )
+          })}
         </ul>
       )}
+      {blocked && (
+        <p className="mt-1 flex items-center gap-1.5 text-caption text-muted-foreground">
+          <Lock className="size-3.5 shrink-0" />
+          {translate('documentShareUnavailable')}
+        </p>
+      )}
     </Panel>
+  )
+}
+
+function ClientRow({
+  name,
+  href,
+  visible,
+  disabled,
+  onVisible,
+  meta,
+  unlink,
+}: {
+  name: string
+  href?: string
+  visible: boolean
+  disabled: boolean
+  onVisible: (on: boolean) => void
+  meta: ReactNode
+  unlink?: ReactNode
+}) {
+  return (
+    <li className="group/link flex min-h-12 min-w-0 items-center gap-2.5 rounded-lg px-2 py-1.5 hover:bg-muted/60">
+      <Initials name={name} />
+      <span className="grid min-w-0 flex-1">
+        {href ? (
+          <RecordLink
+            href={href}
+            className="truncate text-body-sm underline underline-offset-2 hover:no-underline"
+          >
+            {name}
+          </RecordLink>
+        ) : (
+          <span className="truncate text-body-sm" title={name}>
+            {name}
+          </span>
+        )}
+        <span className="flex min-w-0 items-center gap-1.5 text-caption text-muted-foreground">
+          {meta}
+        </span>
+      </span>
+      {unlink}
+      <Tooltip>
+        {/* A span: as the trigger itself, the switch would get the tooltip's data-state and lose its own. */}
+        <TooltipTrigger asChild>
+          <span className="inline-flex">
+            <Switch
+              aria-label={translate('documentShareVisibleToggle', { name })}
+              checked={visible}
+              disabled={disabled}
+              onCheckedChange={onVisible}
+            />
+          </span>
+        </TooltipTrigger>
+        <TooltipContent className="max-w-64 text-pretty">
+          {translate('documentShareNoEmail')}
+        </TooltipContent>
+      </Tooltip>
+    </li>
   )
 }
