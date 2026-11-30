@@ -22,7 +22,7 @@ client_enabled client_id client_ids client_name client_number_display client_per
 client_performance_on_invoice client_reminders closed_at closed_by closed_months closing closing_balance code
 collection_rate color completed_at confirmation confirmed conflicts contact contacts content_type contra
 contract_document contract_reference count countries country counts created_at created_by created_folder
-credit credit_account credit_total credited_invoice currencies currency currency_code current current_period
+credit credit_account credit_total credited_invoice currencies currency currency_code current current_period next_period done_on
 current_period_end cutoff_days cutoff_time data date days days_overdue debit debit_account debit_total
 decided_at decided_by decision_note deducted_on deductible_amount deductible_percent deductible_vat deleted_at
 deleted_by description discount_amount discount_percent document document_date document_id documents draft drafts

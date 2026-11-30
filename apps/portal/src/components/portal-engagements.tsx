@@ -47,6 +47,7 @@ export function UsageBar({ engagement }: { engagement: PortalEngagement }) {
       })}
       value={Math.min(Number(period.used), quantity * (1 + MAX_OVER_SHARE))}
       max={quantity}
+      tone="progress"
     />
   )
 }

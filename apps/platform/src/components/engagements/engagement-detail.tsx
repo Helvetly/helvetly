@@ -10,7 +10,7 @@ import { Sheet, SheetContent, SheetDescription, SheetTitle } from '@helvetly/ui/
 import { formatDate } from '@helvetly/ui/lib/format'
 import { cn } from '@helvetly/ui/lib/utils'
 import { useMutation, useQuery } from '@tanstack/react-query'
-import { Ban, Ellipsis, Pencil, RefreshCw, RotateCcw, Trash2, X } from 'lucide-react'
+import { CircleCheck, Ellipsis, Pencil, RefreshCw, Trash2, X } from 'lucide-react'
 import { useState } from 'react'
 import { toast } from 'sonner'
 
@@ -21,12 +21,14 @@ import { SessionsPanel } from '@/components/scheduling/sessions-panel'
 import { ApiError, errorMessage } from '@/lib/api'
 import {
   cancelEngagement,
+  completeEngagement,
   deleteEngagement,
   engagementQuery,
   listEntries,
   listPeriods,
   periodLabel,
   renewEngagement,
+  reopenEngagement,
   resumeEngagement,
   type Engagement,
 } from '@/lib/engagements'
@@ -35,17 +37,25 @@ import { canManage } from '@/lib/members'
 import { useCan } from '@/lib/permissions'
 import { queryKeys, useSession } from '@/lib/queries'
 
-import { approx, AttentionBadges, plain, ProgressBar, withUnit } from './engagement-bits'
+import {
+  approx,
+  AttentionBadges,
+  EngagementStatusBadge,
+  plain,
+  ProgressBar,
+  withUnit,
+} from './engagement-bits'
 import { EngagementForm } from './engagement-form'
+import { EngagementStatusMenu, type StatusChange } from './engagement-status-menu'
 import { EntriesPanel, friendlyError, QuickLog, today, useRefreshEngagement } from './entry-log'
 import { PeriodsPanel } from './periods-panel'
 
-const STATUS = {
-  scheduled: ['blue', translate('scheduled')],
-  active: ['green', translate('active')],
-  ended: ['neutral', translate('ended')],
-  cancelled: ['amber', translate('cancelled')],
-} as const
+const STATUS_CHANGES: Record<StatusChange, (id: string) => Promise<unknown>> = {
+  complete: completeEngagement,
+  reopen: reopenEngagement,
+  cancel: (id) => cancelEngagement(id),
+  resume: resumeEngagement,
+}
 
 const daysLeft = (endsOn: string) =>
   Math.max(0, Math.round((Date.parse(endsOn) - Date.parse(today())) / 86_400_000) + 1)
@@ -134,11 +144,22 @@ function Detail({ engagement, onClose }: { engagement: Engagement; onClose: () =
     },
   })
 
-  const [tone, label] = STATUS[engagement.status]
   const unit = engagement.unit
-  const period = engagement.current_period
-  const current = periods.data?.find((entry) => entry.id === period?.id) ?? null
-  const cancellable = engagement.status === 'active' || engagement.status === 'scheduled'
+  // Before it starts there is no current period: its first one shows, as upcoming.
+  const period = engagement.current_period ?? engagement.next_period
+  const current = periods.data?.find((entry) => entry.id === engagement.current_period?.id) ?? null
+  const changeStatus = (change: StatusChange) =>
+    act.mutate(async () => {
+      await STATUS_CHANGES[change](engagement.id)
+      if (change === 'complete') toast.success(translate('engagementMarkedDone'))
+      if (change === 'reopen') toast.success(translate('engagementReopened'))
+    })
+  // All used and past its end: done is likely, so it is suggested (never set on its own).
+  const suggestDone =
+    writable &&
+    engagement.status === 'ended' &&
+    !!engagement.current_period &&
+    Number(engagement.current_period.remaining) === 0
 
   return (
     <div className="min-h-full">
@@ -161,21 +182,6 @@ function Detail({ engagement, onClose }: { engagement: Engagement; onClose: () =
                   menu={{
                     header: `#${engagement.number} · ${engagement.client.name}`,
                     actions: [
-                      privileged &&
-                        (cancellable || engagement.status === 'cancelled') && {
-                          id: cancellable ? 'cancel' : 'resume',
-                          group: 'status',
-                          tone: cancellable ? 'destructive' : 'success',
-                          icon: cancellable ? <Ban /> : <RotateCcw />,
-                          label: cancellable ? translate('cancelEngagement') : translate('resume'),
-                          disabled: act.isPending,
-                          onSelect: () =>
-                            act.mutate(() =>
-                              cancellable
-                                ? cancelEngagement(engagement.id)
-                                : resumeEngagement(engagement.id),
-                            ),
-                        },
                       {
                         id: 'edit',
                         group: 'edit',
@@ -228,7 +234,16 @@ function Detail({ engagement, onClose }: { engagement: Engagement; onClose: () =
             >
               {engagement.client.name}
             </RecordLink>
-            <Badge tone={tone}>{label}</Badge>
+            {writable ? (
+              <EngagementStatusMenu
+                engagement={engagement}
+                privileged={privileged}
+                pending={act.isPending}
+                onChange={changeStatus}
+              />
+            ) : (
+              <EngagementStatusBadge status={engagement.status} />
+            )}
             {engagement.auto_invoice && (
               <Badge tone="neutral">{translate('draftsAutomatic')}</Badge>
             )}
@@ -240,7 +255,9 @@ function Detail({ engagement, onClose }: { engagement: Engagement; onClose: () =
       <div className="grid content-start gap-3 p-4 sm:p-5">
         {period && (
           <Panel
-            title={translate('currentPeriod')}
+            title={
+              engagement.current_period ? translate('currentPeriod') : translate('upcomingPeriod')
+            }
             action={
               <span className="text-caption text-muted-foreground tabular-nums">
                 {periodLabel(period)}
@@ -266,18 +283,44 @@ function Detail({ engagement, onClose }: { engagement: Engagement; onClose: () =
                 </p>
               )}
               <ProgressBar period={period} unit={unit} size="lg" caption={false} />
-              <dl className="grid grid-cols-3 gap-3">
-                {Number(period.overage) > 0 ? (
-                  <Stat label={translate('over2')} value={withUnit(period.overage, unit)} danger />
-                ) : (
-                  <Stat label={translate('left2')} value={withUnit(period.remaining, unit)} />
-                )}
-                <Stat label={translate('daysLeft')} value={String(daysLeft(period.ends_on))} />
-                <Stat
-                  label={translate('expectedByNow')}
-                  value={withUnit(approx(period.expected), unit)}
-                />
-              </dl>
+              {!engagement.current_period ? (
+                <p className="text-body-sm text-muted-foreground">
+                  {translate('periodStartsOn', {
+                    date: periodLabel({ starts_on: period.starts_on, ends_on: period.starts_on }),
+                  })}
+                </p>
+              ) : (
+                <dl className="grid grid-cols-3 gap-3">
+                  {Number(period.overage) > 0 ? (
+                    <Stat
+                      label={translate('over2')}
+                      value={withUnit(period.overage, unit)}
+                      warning
+                    />
+                  ) : (
+                    <Stat label={translate('left2')} value={withUnit(period.remaining, unit)} />
+                  )}
+                  <Stat label={translate('daysLeft')} value={String(daysLeft(period.ends_on))} />
+                  <Stat
+                    label={translate('expectedByNow')}
+                    value={withUnit(approx(period.expected), unit)}
+                  />
+                </dl>
+              )}
+              {suggestDone && (
+                <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 rounded-lg bg-success-surface/60 px-3 py-2 text-body-sm text-success">
+                  <CircleCheck className="size-3.5 shrink-0" aria-hidden />
+                  <span className="min-w-0 flex-1">{translate('allUsedAndEndedMarkDone')}</span>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    disabled={act.isPending}
+                    onClick={() => changeStatus('complete')}
+                  >
+                    {translate('markAsDone')}
+                  </Button>
+                </div>
+              )}
             </div>
           </Panel>
         )}
@@ -329,11 +372,11 @@ function Detail({ engagement, onClose }: { engagement: Engagement; onClose: () =
 }
 
 /** One figure under the current period's bar: a quiet label over the value. */
-function Stat({ label, value, danger }: { label: string; value: string; danger?: boolean }) {
+function Stat({ label, value, warning }: { label: string; value: string; warning?: boolean }) {
   return (
     <div className="grid gap-0.5">
       <dt className="text-caption text-muted-foreground">{label}</dt>
-      <dd className={cn('text-body font-medium tabular-nums', danger && 'text-destructive')}>
+      <dd className={cn('text-body font-medium tabular-nums', warning && 'text-warning')}>
         {value}
       </dd>
     </div>
