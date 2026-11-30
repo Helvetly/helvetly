@@ -1145,6 +1145,10 @@ export const ReadOnly: Story = {
   play: async () => {
     const page = body()
     await userEvent.click(await page.findByRole('button', { name: /Strategy session/ }))
+    // A click shows the session's short card, as a calendar event's; its button opens the drawer.
+    const peek = within(await page.findByRole('dialog', { name: 'Strategy session' }))
+    await expect(peek.getByText(/\d\d:\d\d–\d\d:\d\d/)).toBeVisible()
+    await userEvent.click(peek.getByRole('button', { name: 'Session details' }))
     const drawer = within(await page.findByRole('dialog'))
     await expect(await drawer.findByRole('heading', { name: 'Strategy session' })).toBeVisible()
     await expect(drawer.queryByRole('button', { name: 'Cancel session' })).not.toBeInTheDocument()

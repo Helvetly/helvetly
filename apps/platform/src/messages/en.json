@@ -5635,6 +5635,7 @@
   "schedRequestBooking": "Booking",
   "schedProposalSent": "Proposal sent",
   "schedOpenSession": "Open session",
+  "schedSessionDetails": "Session details",
   "schedLateRequestText": "Asked after the cancellation deadline: approving cancels it as late.",
   "schedOnTimeRequestText": "Asked in time: approving cancels it without counting.",
   "schedWaitingForClient": "Waiting for the client to answer your proposal: {when}.",

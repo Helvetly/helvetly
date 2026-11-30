@@ -5634,6 +5634,7 @@
   "schedRequestBooking": "Buchung",
   "schedProposalSent": "Vorschlag gesendet",
   "schedOpenSession": "Termin öffnen",
+  "schedSessionDetails": "Termindetails",
   "schedLateRequestText": "Nach der Absagefrist angefragt: Bestätigen sagt kurzfristig ab.",
   "schedOnTimeRequestText": "Rechtzeitig angefragt: Bestätigen sagt ab, ohne zu zählen.",
   "schedWaitingForClient": "Wartet auf die Antwort des Kunden auf Ihren Vorschlag: {when}.",

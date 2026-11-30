@@ -5634,6 +5634,7 @@
   "schedRequestBooking": "Prenotazione",
   "schedProposalSent": "Proposta inviata",
   "schedOpenSession": "Apri la sessione",
+  "schedSessionDetails": "Dettagli della seduta",
   "schedLateRequestText": "Chiesta dopo la scadenza: approvarla la annulla in ritardo.",
   "schedOnTimeRequestText": "Chiesta in tempo: approvarla la annulla senza conteggiarla.",
   "schedWaitingForClient": "In attesa della risposta del cliente alla tua proposta: {when}.",

@@ -5634,6 +5634,7 @@
   "schedRequestBooking": "Réservation",
   "schedProposalSent": "Proposition envoyée",
   "schedOpenSession": "Ouvrir la séance",
+  "schedSessionDetails": "Détails de la séance",
   "schedLateRequestText": "Demandée après le délai : l’approuver l’annule comme tardive.",
   "schedOnTimeRequestText": "Demandée à temps : l’approuver l’annule sans compter.",
   "schedWaitingForClient": "En attente de la réponse du client à votre proposition : {when}.",
