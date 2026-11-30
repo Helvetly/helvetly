@@ -726,3 +726,18 @@ func TestTheOpenRecordReachesThePlannerFromTheChatForm(t *testing.T) {
 		t.Fatalf("%d %s", w.Code, w.Body)
 	}
 }
+
+func TestASearchThatFindsNothingReadsTheWholeShortList(t *testing.T) {
+	s, _, sess, _ := fixture(t)
+	s.SetAPI(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Query().Get("search") != "" {
+			auth.WriteJSON(w, 200, map[string]any{"data": []any{}})
+			return
+		}
+		auth.WriteJSON(w, 200, map[string]any{"data": []any{map[string]string{"name": "Brand strategy workshop", "unit_price": "1800.00"}}})
+	}))
+	raw, err := s.listAll(httptest.NewRequest("POST", "/api/v1/heidi/chat", nil), *sess, workspaceCommand{Operation: "list_products", Params: map[string]string{"search": "warsztat strategii marki"}})
+	if err != nil || !strings.Contains(string(raw), "Brand strategy workshop") || !strings.Contains(string(raw), "matched nothing") || !strings.Contains(string(raw), `"partial":false`) {
+		t.Fatal(string(raw), err)
+	}
+}

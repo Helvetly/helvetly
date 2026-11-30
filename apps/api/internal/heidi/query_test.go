@@ -74,3 +74,11 @@ func TestGroupByMonthOfADate(t *testing.T) {
 		t.Fatal(string(raw), err)
 	}
 }
+
+func TestATranslatedNameFindsCandidates(t *testing.T) {
+	rows := []map[string]string{{"name": "Product photography", "unit_price": "1400.00"}, {"name": "UX / UI design", "unit_price": "160.00"}}
+	raw, err := runQuery(recordQuery{Source: "products", Where: []queryCondition{{"name", "contains", "fotografia produktowa"}}}, rows)
+	if err != nil || !strings.Contains(string(raw), `"candidates":[`) || !strings.Contains(string(raw), "Product photography") {
+		t.Fatal(string(raw), err)
+	}
+}

@@ -176,9 +176,30 @@ func (s *Service) listAll(r *http.Request, sess store.Session, c workspaceComman
 	if err != nil {
 		return nil, err
 	}
+	note := ""
+	if search := c.Params["search"]; len(rows) == 0 && search != "" {
+		// A search word in another language or spelling finds nothing; a short list read whole lets the model match by meaning.
+		plain := maps.Clone(c.Params)
+		delete(plain, "search")
+		if all, err := s.readAll(r, sess, c.Operation, plain); err == nil && len(all) <= queryMaxRows {
+			rows, note = all, "The search "+strconv.Quote(search)+" matched nothing; these are all records without it. Pick the ones it means (another language, spelling or a longer name), or say none fits."
+		}
+	}
 	for source, id := range querySources {
 		if id == c.Operation {
-			return runQuery(recordQuery{Source: source, Limit: queryMaxRows}, rows)
+			raw, err := runQuery(recordQuery{Source: source, Limit: queryMaxRows}, rows)
+			if err != nil || note == "" {
+				return raw, err
+			}
+			var out struct {
+				Data    map[string]any `json:"data"`
+				Partial bool           `json:"partial"`
+			}
+			if err := json.Unmarshal(raw, &out); err != nil {
+				return nil, err
+			}
+			out.Data["note"] = note
+			return json.Marshal(out)
 		}
 	}
 	return nil, fmt.Errorf("list %s has no source", c.Operation)
@@ -398,6 +419,27 @@ func runQuery(q recordQuery, rows []map[string]string) (json.RawMessage, error) 
 			values[c.Field] = slices.Sorted(maps.Keys(seen))
 		}
 		result["values_present"] = values
+		// A name in another language or spelling matches nothing: offer the records the other conditions allow.
+		var loose []map[string]string
+		for _, row := range rows {
+			keep := true
+			for _, c := range q.Where {
+				if _, numeric := number(c.Value); (c.Op == "contains" || c.Op == "prefix" || c.Op == "eq") && !numeric {
+					continue
+				}
+				if ok, _ := c.holds(row); !ok {
+					keep = false
+					break
+				}
+			}
+			if keep {
+				loose = append(loose, row)
+			}
+		}
+		if len(loose) > 0 && len(loose) <= queryMaxRows {
+			result["candidates"] = loose
+			result["note"] = "No record matched the text conditions as written. candidates are the records without them: pick the ones the user means (another language, spelling or a longer name), or say none fits."
+		}
 	}
 	if q.Aggregate != "" || q.GroupBy != "" {
 		agg := q.Aggregate
