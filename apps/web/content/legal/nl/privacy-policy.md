@@ -145,7 +145,21 @@ of voor andere vragen; we kunnen eerst om bevestiging van je identiteit vragen. 
 indienen bij de Zwitserse toezichthouder (FDPIC, www.edoeb.admin.ch) of, in de EU, je nationale
 gegevensbeschermingsautoriteit.
 
-## 7. Beveiliging
+## 7. Inwoners van Californië (CCPA)
+
+Als je in Californië woont, geeft de California Consumer Privacy Act, zoals gewijzigd door de California Privacy Rights Act (CCPA), je de onderstaande rechten voor de persoonlijke informatie die Helvetly als onderneming (business) verwerkt (de gegevens als verwerkingsverantwoordelijke in sectie 3).
+
+**Wat wij verzamelen, van wie en waarom.** In de categorieën van de CCPA: identificatiegegevens (naam, e-mailadres, IP-adres, pseudoniemen van account en werkruimte), commerciële informatie (abonnement, plaatsen en factuurgegevens), internet- of andere elektronische netwerkactiviteit (sessies, bezochte pagina’s op onze website en platform, foutlogs), bij benadering bepaalde locatie afgeleid van het IP-adres en de inhoud van feedback die je ons stuurt. Wij verzamelen die van jou, uit je browser en, als je met Google inlogt, van Google. Wij gebruiken die voor de doeleinden in sectie 3 en bewaren die voor de daar genoemde termijnen.
+
+**Verkoop en delen.** Wij verkopen geen persoonlijke informatie en delen die niet voor cross-context gedragsgerichte reclame. De enige uitzondering zou de optionele advertentiemeting uit sectie 3 zijn, die alleen draait nadat je ermee instemt en die je op elk moment kunt uitzetten onder “Advertentiemeting” in de voettekst van de website. Wij gebruiken of verstrekken geen gevoelige persoonlijke informatie voor doeleinden die je een recht op beperking zouden geven, en wij verzamelen niet bewust persoonlijke informatie van personen jonger dan 16 jaar.
+
+**Verstrekkingen.** Wij verstrekken persoonlijke informatie voor zakelijke doeleinden alleen aan de dienstverleners in [subprocessors.md](subprocessors.md), onder contracten die het gebruik beperken tot het leveren van hun dienst aan ons.
+
+**Klantgegevens.** Voor de zakelijke gegevens die onze klanten in hun werkruimtes bewaren (sectie 2) treedt Helvetly op als dienstverlener (service provider) van die klant. Ben je een klant, contactpersoon, ondertekenaar of werknemer van een klant, stuur je verzoek dan aan die klant; wij helpen hem het te beantwoorden.
+
+**Je rechten.** Je kunt ons vragen je te vertellen welke persoonlijke informatie wij over je hebben verzameld, uit welke bronnen, voor welke doeleinden en aan wie wij die hebben verstrekt; je een kopie te geven; die te verwijderen; en die te corrigeren. Je kunt je ook verzetten tegen elke verkoop of elk delen (opt-out). Schrijf naar [support@helvetly.com](mailto:support@helvetly.com) of gebruik de zelfbedieningsopties in sectie 6. Wij bevestigen je verzoek binnen 10 werkdagen en beantwoorden het binnen 45 dagen (eenmalig te verlengen met nog eens 45 dagen, met bericht). Wij verifiëren je identiteit door je te vragen het verzoek te bevestigen vanaf het e-mailadres van je Helvetly-account. Een gemachtigde kan met je ondertekende toestemming een verzoek namens jou doen; wij kunnen je vragen je identiteit rechtstreeks bij ons te bevestigen. Wij zullen je niet benadelen omdat je een van deze rechten uitoefent.
+
+## 8. Beveiliging
 
 Aanmelden zonder wachtwoord (Google, e-mailcodes, passkeys) met optionele tweefactorauthenticatie;
 sessie- en API-tokens uitsluitend als SHA-256-hashes opgeslagen; versleutelde verbindingen;
@@ -154,6 +168,6 @@ via hashes gekoppeld log; waar de opslag ervoor is ingesteld zijn uitgegeven fac
 bonnen tegen verwijdering vergrendeld (S3 Object Lock); opgeslagen gegevens worden versleuteld en
 regelmatig geback-upt.
 
-## 8. Wijzigingen
+## 9. Wijzigingen
 
-We publiceren wijzigingen hier met hun datum. Laatst gewijzigd: 29 november 2026.
+We publiceren wijzigingen hier met hun datum. Laatst gewijzigd: 30 november 2026.

@@ -175,7 +175,21 @@ demander de confirmer votre identité. Vous pouvez déposer une réclamation aup
 à la protection des données et à la transparence (PFPDT, www.edoeb.admin.ch) ou, dans l’UE, auprès de
 votre autorité nationale de protection des données.
 
-## 7. Sécurité
+## 7. Résidents de Californie (CCPA)
+
+Si vous résidez en Californie, le California Consumer Privacy Act, tel que modifié par le California Privacy Rights Act (CCPA), vous donne les droits ci-dessous sur les informations personnelles que Helvetly traite en tant qu’entreprise (business), c’est-à-dire les données traitées comme responsable (rubrique 3).
+
+**Ce que nous collectons, auprès de qui et pourquoi.** Selon les catégories du CCPA : identifiants (nom, adresse e-mail, adresse IP, pseudonymes de compte et d’espace de travail), informations commerciales (offre, places et données de facturation), activité sur Internet ou autre réseau électronique (sessions, pages consultées sur notre site et notre plateforme, journaux d’erreurs), localisation approximative déduite de l’adresse IP, et contenu des retours que vous nous envoyez. Nous les collectons auprès de vous, de votre navigateur et, si vous vous connectez avec Google, de Google. Nous les utilisons pour les finalités indiquées à la rubrique 3 et les conservons pendant les durées qui y figurent.
+
+**Vente et partage.** Nous ne vendons pas d’informations personnelles et ne les partageons pas à des fins de publicité comportementale intercontextuelle. La seule exception serait la mesure publicitaire facultative décrite à la rubrique 3, qui ne s’exécute qu’avec votre accord et que vous pouvez désactiver à tout moment sous « Mesure publicitaire » en bas de page du site. Nous n’utilisons ni ne divulguons d’informations personnelles sensibles à une fin qui vous donnerait un droit de limitation, et nous ne collectons pas sciemment d’informations personnelles de personnes de moins de 16 ans.
+
+**Communications.** Nous ne communiquons des informations personnelles, à des fins professionnelles, qu’aux prestataires de services listés dans [subprocessors.md](subprocessors.md), en vertu de contrats qui limitent leur utilisation à la fourniture de leur service pour nous.
+
+**Données des clients.** Pour les données professionnelles que nos clients conservent dans leurs espaces de travail (rubrique 2), Helvetly agit comme prestataire de services (service provider) de ce client. Si vous êtes client, contact, signataire ou employé d’un de nos clients, adressez votre demande à ce client ; nous l’aiderons à y répondre.
+
+**Vos droits.** Vous pouvez nous demander de vous indiquer quelles informations personnelles nous avons collectées à votre sujet, auprès de quelles sources, pour quelles finalités et à qui nous les avons communiquées ; de vous en remettre une copie ; de les supprimer ; et de les corriger. Vous pouvez aussi vous opposer à toute vente ou à tout partage (opt-out). Écrivez à [support@helvetly.com](mailto:support@helvetly.com) ou utilisez les options en libre-service de la rubrique 6. Nous accusons réception de votre demande sous 10 jours ouvrables et y répondons sous 45 jours (prolongeable une fois de 45 jours supplémentaires, avec notification). Nous vérifions votre identité en vous demandant de confirmer la demande depuis l’adresse e-mail de votre compte Helvetly. Un mandataire autorisé peut présenter une demande pour vous avec votre autorisation signée ; nous pouvons vous demander de confirmer votre identité directement auprès de nous. Nous ne vous traiterons pas de manière discriminatoire parce que vous exercez l’un de ces droits.
+
+## 8. Sécurité
 
 Connexion sans mot de passe (Google, codes par e-mail, clés d’accès) avec double authentification
 facultative ; jetons de session et d’API conservés uniquement sous forme d’empreintes SHA-256 ;
@@ -184,6 +198,6 @@ financières dans un journal chaîné par hachage en ajout uniquement ; si le st
 cet effet, factures émises et justificatifs comptabilisés protégés contre la suppression (S3 Object
 Lock) ; données au repos chiffrées et sauvegardées régulièrement.
 
-## 8. Modifications
+## 9. Modifications
 
-Nous publions ici les modifications avec leur date. Dernière modification : 29 novembre 2026.
+Nous publions ici les modifications avec leur date. Dernière modification : 30 novembre 2026.

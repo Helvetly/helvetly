@@ -166,7 +166,21 @@ prima chiederti di confermare l’identità. Puoi presentare un reclamo a noi, a
 della protezione dei dati e della trasparenza (IFPDT, www.edoeb.admin.ch) oppure, nell’UE, alla tua
 autorità locale di protezione dei dati.
 
-## 7. Sicurezza
+## 7. Residenti in California (CCPA)
+
+Se vivi in California, il California Consumer Privacy Act, come modificato dal California Privacy Rights Act (CCPA), ti riconosce i diritti seguenti sulle informazioni personali che Helvetly tratta come impresa (business), cioè i dati trattati come titolare (punto 3).
+
+**Cosa raccogliamo, da dove e perché.** Nelle categorie del CCPA: identificativi (nome, indirizzo e-mail, indirizzo IP, pseudonimi di account e spazio di lavoro), informazioni commerciali (piano, posti e dati di fatturazione), attività su Internet o su altra rete elettronica (sessioni, pagine visitate sul nostro sito e sulla piattaforma, log degli errori), posizione approssimativa ricavata dall’indirizzo IP e contenuto dei feedback che ci invii. Le raccogliamo da te, dal tuo browser e, se accedi con Google, da Google. Le usiamo per le finalità elencate al punto 3 e le conserviamo per i periodi ivi indicati.
+
+**Vendita e condivisione.** Non vendiamo informazioni personali e non le condividiamo per pubblicità comportamentale cross-context. L’unica eccezione sarebbe la misurazione pubblicitaria facoltativa descritta al punto 3, che si avvia solo dopo il tuo consenso e che puoi disattivare in qualsiasi momento alla voce «Misurazione pubblicitaria» a piè di pagina del sito. Non usiamo né comunichiamo informazioni personali sensibili per scopi che ti darebbero il diritto di limitarne l’uso e non raccogliamo consapevolmente informazioni personali di persone di età inferiore a 16 anni.
+
+**Comunicazioni.** Comunichiamo informazioni personali per scopi aziendali solo ai fornitori di servizi elencati in [subprocessors.md](subprocessors.md), in base a contratti che ne limitano l’uso alla prestazione del loro servizio a nostro favore.
+
+**Dati dei clienti.** Per i dati aziendali che i nostri clienti tengono nei loro spazi di lavoro (punto 2), Helvetly agisce come fornitore di servizi (service provider) di quel cliente. Se sei cliente, contatto, firmatario o dipendente di un nostro cliente, invia la richiesta a quel cliente; lo aiuteremo a rispondere.
+
+**I tuoi diritti.** Puoi chiederci di indicarti quali informazioni personali abbiamo raccolto su di te, da quali fonti, per quali finalità e a chi le abbiamo comunicate; di darti una copia; di cancellarle; e di correggerle. Puoi anche opporti a qualsiasi vendita o condivisione (opt-out). Scrivi a [support@helvetly.com](mailto:support@helvetly.com) o usa le opzioni self-service del punto 6. Confermiamo la richiesta entro 10 giorni lavorativi e rispondiamo entro 45 giorni (prorogabili una volta di altri 45 giorni, con comunicazione). Verifichiamo la tua identità chiedendoti di confermare la richiesta dall’indirizzo e-mail del tuo account Helvetly. Un rappresentante autorizzato può presentare una richiesta per tuo conto con la tua autorizzazione firmata; possiamo chiederti di confermare direttamente a noi la tua identità. Non ti discrimineremo per l’esercizio di questi diritti.
+
+## 8. Sicurezza
 
 Accesso senza password (Google, codici email, passkey) con autenticazione a due fattori facoltativa;
 token di sessione e API conservati solo come hash SHA-256; connessioni cifrate; dati di ogni spazio
@@ -175,6 +189,6 @@ che consente solo aggiunte; ove lo storage sia configurato per farlo, fatture em
 contabilizzate protette dall’eliminazione (S3 Object Lock); dati a riposo cifrati e sottoposti a
 backup regolari.
 
-## 8. Modifiche
+## 9. Modifiche
 
-Pubblichiamo qui le modifiche con la relativa data. Ultima modifica: 29 novembre 2026.
+Pubblichiamo qui le modifiche con la relativa data. Ultima modifica: 30 novembre 2026.

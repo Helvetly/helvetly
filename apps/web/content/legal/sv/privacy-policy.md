@@ -142,7 +142,21 @@ eller i andra frågor; vi kan först be dig styrka din identitet. Du kan klaga h
 federala dataskydds- och informationskommissionären (FDPIC, www.edoeb.admin.ch) eller i EU hos din
 nationella dataskyddsmyndighet.
 
-## 7. Säkerhet
+## 7. Invånare i Kalifornien (CCPA)
+
+Om du bor i Kalifornien ger California Consumer Privacy Act, ändrad genom California Privacy Rights Act (CCPA), dig rättigheterna nedan för de personuppgifter som Helvetly behandlar som företag (business), det vill säga uppgifterna som personuppgiftsansvarig i avsnitt 3.
+
+**Vad vi samlar in, varifrån och varför.** Enligt CCPA:s kategorier: identifierare (namn, e-postadress, IP-adress, pseudonymer för konto och arbetsyta), kommersiell information (plan, platser och faktureringsuppgifter), internet- eller annan elektronisk nätverksaktivitet (sessioner, besökta sidor på vår webbplats och plattform, felloggar), ungefärlig plats härledd från IP-adressen och innehållet i den feedback du skickar till oss. Vi samlar in dem från dig, från din webbläsare och, om du loggar in med Google, från Google. Vi använder dem för ändamålen i avsnitt 3 och lagrar dem under de tider som anges där.
+
+**Försäljning och delning.** Vi säljer inte personuppgifter och delar dem inte för kontextövergripande beteendebaserad reklam. Det enda undantaget vore den valfria annonsmätningen i avsnitt 3, som bara körs efter att du har samtyckt till den och som du när som helst kan stänga av under ”Annonsmätning” i webbplatsens sidfot. Vi använder eller lämnar inte ut känsliga personuppgifter för något ändamål som skulle ge dig rätt att begränsa det, och vi samlar inte medvetet in personuppgifter från personer under 16 år.
+
+**Utlämnanden.** Vi lämnar ut personuppgifter för affärsändamål endast till de tjänsteleverantörer som förtecknas i [subprocessors.md](subprocessors.md), enligt avtal som begränsar användningen till att tillhandahålla deras tjänst åt oss.
+
+**Kunddata.** För de affärsuppgifter som våra kunder förvarar i sina arbetsytor (avsnitt 2) agerar Helvetly som tjänsteleverantör (service provider) åt den kunden. Om du är en kunds klient, kontakt, undertecknare eller anställd, skicka din begäran till den kunden; vi hjälper kunden att besvara den.
+
+**Dina rättigheter.** Du kan be oss berätta vilka personuppgifter vi har samlat in om dig, från vilka källor, för vilka ändamål och till vem vi har lämnat ut dem; ge dig en kopia av dem; radera dem; och rätta dem. Du kan också välja bort all försäljning eller delning (opt-out). Skriv till [support@helvetly.com](mailto:support@helvetly.com) eller använd självbetjäningsalternativen i avsnitt 6. Vi bekräftar din begäran inom 10 arbetsdagar och svarar inom 45 dagar (kan förlängas en gång med ytterligare 45 dagar, med meddelande). Vi verifierar din identitet genom att be dig bekräfta begäran från e-postadressen till ditt Helvetly-konto. Ett behörigt ombud kan göra en begäran åt dig med din undertecknade fullmakt; vi kan be dig bekräfta din identitet direkt med oss. Vi diskriminerar dig inte för att du utövar någon av dessa rättigheter.
+
+## 8. Säkerhet
 
 Lösenordsfri inloggning (Google, e-postkoder, passkeys) med valfri tvåfaktorsautentisering;
 sessions- och API-token lagras endast som SHA-256-hashar; krypterade anslutningar; varje arbetsytas
@@ -150,6 +164,6 @@ uppgifter separeras i varje databasfråga; ekonomiska poster i en hashkedjad log
 kan läggas till; där lagringen är konfigurerad för det skyddas utfärdade fakturor och bokförda
 kvitton mot radering (S3 Object Lock); lagrade uppgifter krypteras och säkerhetskopieras regelbundet.
 
-## 8. Ändringar
+## 9. Ändringar
 
-Vi publicerar ändringar här med datum. Senast ändrad: 29 november 2026.
+Vi publicerar ändringar här med datum. Senast ändrad: 30 november 2026.
