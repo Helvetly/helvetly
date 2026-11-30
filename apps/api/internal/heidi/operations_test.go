@@ -546,7 +546,7 @@ func TestRecordByNumberIsLookedUpThenRead(t *testing.T) {
 	if w.Code != 200 || !strings.Contains(w.Body.String(), "CHF 1340.00") {
 		t.Fatalf("%d %s paths=%v", w.Code, w.Body, paths)
 	}
-	if len(paths) != 2 || !strings.Contains(paths[0], "search=2026%2FIN%2F034") {
+	if paths[len(paths)-1] != "/api/v1/invoices/inv_34?" || !strings.Contains(paths[0], "search=2026%2FIN%2F034") {
 		t.Fatalf("paths=%v", paths)
 	}
 }
@@ -580,5 +580,93 @@ func TestAFailedLookupEndsInAnAnswerNotAnError(t *testing.T) {
 	w := chat(t, mux, "failed-lookup", "details of 2026/IN/999")
 	if w.Code != 200 || !strings.Contains(w.Body.String(), "Which number do you mean?") || strings.Contains(w.Body.String(), `"type":"error"`) {
 		t.Fatalf("%d %s steps=%v", w.Code, w.Body, steps)
+	}
+}
+
+func TestRecordNumbersInTheRequestAreResolvedBeforeTheModel(t *testing.T) {
+	s, mux, p, _ := modelFixture(t)
+	s.SetAPI(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/api/v1/invoices" && r.URL.Query().Get("search") == "2026/IN/034" {
+			auth.WriteJSON(w, 200, map[string]any{"data": []any{map[string]string{"id": "inv_34", "number": "2026/IN/034", "total": "1340.00"}}, "meta": map[string]int{"total": 1}})
+			return
+		}
+		auth.WriteJSON(w, 200, map[string]any{"data": []any{}})
+	}))
+	p.scope = func(ProviderRequest) (ProviderReply, error) {
+		return structured(map[string]any{"in_scope": true, "operation": "get_invoice"})
+	}
+	p.answer = func(_ context.Context, r ProviderRequest) (ProviderReply, error) {
+		if r.Schema.Name == "heidi_arguments" {
+			if !strings.Contains(r.Message, "inv_34") {
+				t.Error("the invoice found by its number is not in the first planner call")
+			}
+			return structured(map[string]string{"question": "Found inv_34 for 2026/IN/034."})
+		}
+		return structured(map[string]string{"operation": "none", "answer": "?"})
+	}
+	w := chat(t, mux, "number-first", "give ma a details of 2026/IN/034")
+	if w.Code != 200 || !strings.Contains(w.Body.String(), "Found inv_34") {
+		t.Fatalf("%d %s", w.Code, w.Body)
+	}
+}
+
+func TestRecordNumbers(t *testing.T) {
+	for in, want := range map[string]string{
+		"give ma a details of 2026/IN/034":  "2026/IN/034",
+		"compare INV-2026-001 and Q-17 now": "INV-2026-001,Q-17",
+		"what about my invoices?":           "",
+		"rechnung 2026/INV/001.":            "2026/INV/001",
+	} {
+		if got := strings.Join(recordNumbers(in), ","); got != want {
+			t.Errorf("%q: %q, want %q", in, got, want)
+		}
+	}
+}
+
+func TestPersonNames(t *testing.T) {
+	for in, want := range map[string]string{
+		"pokaz mi wszystkie faktury należące do Clark Wang'a": "Clark Wang",
+		"invoices of Maria Isabel de Oliveira":                "Maria Isabel",
+		"what do you know about my invoices?":                 "",
+		"Rechnungen von Sébastien Moerman":                    "Sébastien Moerman",
+	} {
+		if got := strings.Join(personNames(in), ","); got != want {
+			t.Errorf("%q: %q, want %q", in, got, want)
+		}
+	}
+}
+
+func TestARefusedFilterIsDroppedAndTheReadAskedAgain(t *testing.T) {
+	s, mux, p, _ := modelFixture(t)
+	var queries []string
+	s.SetAPI(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		queries = append(queries, r.URL.RawQuery)
+		switch {
+		case r.URL.Path == "/api/v1/clients":
+			auth.WriteJSON(w, 200, map[string]any{"data": []any{map[string]string{"id": "cli_cw", "name": "Clark Wang"}}})
+		case r.URL.Query().Has("status"):
+			auth.WriteJSON(w, 400, map[string]any{"error": map[string]string{"code": "invalid_request", "message": "status must be draft, open, paid, void, replaced, overdue or refund_due."}})
+		default:
+			auth.WriteJSON(w, 200, map[string]any{"data": []any{map[string]string{"id": "inv_33", "number": "2026/IN/033"}}, "meta": map[string]int{"total": 1}})
+		}
+	}))
+	p.scope = func(ProviderRequest) (ProviderReply, error) {
+		return structured(map[string]any{"in_scope": true, "operation": "list_invoices"})
+	}
+	p.answer = func(_ context.Context, r ProviderRequest) (ProviderReply, error) {
+		if r.Schema.Name == "heidi_arguments" {
+			if !strings.Contains(r.Message, "cli_cw") {
+				t.Error("the client named in the request was not looked up first")
+			}
+			return structured(map[string]string{"arguments_json": `{"params":{"client_id":"cli_cw","status":"all"}}`})
+		}
+		if !strings.Contains(r.Message, "2026/IN/033") {
+			t.Error("no invoices after the refused filter")
+		}
+		return structured(map[string]string{"operation": "none", "answer": "Clark Wang: 2026/IN/033"})
+	}
+	w := chat(t, mux, "refused-filter", "pokaz mi wszystkie faktury należące do Clark Wang'a")
+	if w.Code != 200 || !strings.Contains(w.Body.String(), "Clark Wang: 2026/IN/033") {
+		t.Fatalf("%d %s queries=%v", w.Code, w.Body, queries)
 	}
 }

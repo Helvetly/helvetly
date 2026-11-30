@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"maps"
 	"net/http"
+	"regexp"
 	"slices"
 	"strings"
 	"time"
@@ -16,6 +17,44 @@ import (
 	"helvetly.com/api/internal/permissions"
 	"helvetly.com/api/internal/store"
 )
+
+// recordNumber is a document number such as 2026/IN/034, INV-2026-001 or Q-17: letters or digits joined by / - or ., with a digit.
+var recordNumber = regexp.MustCompile(`[\p{L}\p{N}]+(?:[/.\-][\p{L}\p{N}]+)+`)
+
+func recordNumbers(message string) []string {
+	var found []string
+	for _, n := range recordNumber.FindAllString(message, -1) {
+		if len(n) >= 4 && len(n) <= 40 && strings.ContainsAny(n, "0123456789") && !slices.Contains(found, n) && len(found) < 3 {
+			found = append(found, n)
+		}
+	}
+	return found
+}
+
+// personName is two or more capitalised words, such as Clark Wang; a suffix after an apostrophe (Wang'a, Wang's) is dropped.
+var personName = regexp.MustCompile(`\p{Lu}\p{L}+(?:[ -]\p{Lu}\p{L}+)+`)
+
+func personNames(message string) []string {
+	var found []string
+	for _, loc := range personName.FindAllStringIndex(message, -1) {
+		if n := message[loc[0]:loc[1]]; !slices.Contains(found, n) && len(found) < 2 {
+			found = append(found, n)
+		}
+	}
+	return found
+}
+
+// withoutFilters keeps what identifies the records (path values, search, client) and drops every other filter.
+func withoutFilters(op openapi.Operation, c workspaceCommand) workspaceCommand {
+	kept := map[string]string{}
+	for _, p := range op.Params {
+		if v, ok := c.Params[p.Name]; ok && (p.In == "path" || p.Name == "search" || p.Name == "client_id") {
+			kept[p.Name] = v
+		}
+	}
+	c.Params = kept
+	return c
+}
 
 // The catalogue selects an operation first. Only its schema is sent on the next call.
 func objectSchema(name string, props map[string]any) *aimodel.Schema {
@@ -87,6 +126,38 @@ func (s *Service) planOperation(r *http.Request, sess store.Session, budget aimo
 		Error     string           `json:"error,omitempty"`
 	}
 	evidenceSoFar := []evidence{}
+	// Record numbers in the request are found here, not left to the model, which tends to pass a number as an ID.
+	// So are clients named in it: "Clark Wang'a" in Polish is the client Clark Wang.
+	var lookups []workspaceCommand
+	for _, number := range recordNumbers(original.Message) {
+		for _, id := range []string{"list_invoices", "list_quotes", "list_expenses"} {
+			lookups = append(lookups, workspaceCommand{Operation: id, Params: map[string]string{"search": number}})
+		}
+	}
+	for _, name := range personNames(original.Message) {
+		lookups = append(lookups, workspaceCommand{Operation: "list_clients", Params: map[string]string{"search": name}})
+	}
+	{
+		for _, cmd := range lookups {
+			id := cmd.Operation
+			if !canOperate(sess, workspaceOps[id]) {
+				continue
+			}
+			raw, err := s.execute(r, sess, cmd)
+			if err != nil {
+				continue
+			}
+			var found struct{ Data []json.RawMessage }
+			if json.Unmarshal(raw, &found) != nil || len(found.Data) == 0 {
+				continue
+			}
+			facts, err := workspaceFacts(sess, id, raw)
+			if err != nil {
+				continue
+			}
+			evidenceSoFar = append(evidenceSoFar, evidence{Operation: id, Arguments: cmd, Result: facts})
+		}
+	}
 	goal := operation
 	reads := []string{}
 	for _, id := range operationNames(sess) {
@@ -217,6 +288,15 @@ Return arguments_json as one JSON object with params (path and query values as s
 			facts, _ = json.Marshal(map[string]string{"file": file.Name, "id": cmd.Params["id"]})
 		} else {
 			raw, err := s.execute(r, sess, cmd)
+			if status, _ := auth.ErrorStatus(err); status == 400 && !op.Write {
+				// A filter the API refused (a guessed status, sort or date) must not lose the question: ask again without the extra filters.
+				if plain := withoutFilters(op, cmd); len(plain.Params) < len(cmd.Params) {
+					_, message := auth.ErrorStatus(err)
+					evidenceSoFar = append(evidenceSoFar, evidence{Operation: op.ID, Arguments: cmd, Error: message})
+					cmd = plain
+					raw, err = s.execute(r, sess, cmd)
+				}
+			}
 			if err == nil {
 				facts, err = workspaceFacts(sess, op.ID, raw)
 			}
