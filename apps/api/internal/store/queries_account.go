@@ -138,6 +138,7 @@ func (q Q) CloseAccount(ctx context.Context, userID string, now time.Time) ([]st
 	for _, sql := range []string{
 		`DELETE FROM account_login_challenges WHERE user_id=$1`,
 		`DELETE FROM account_recovery_codes WHERE user_id=$1`,
+		`DELETE FROM login_links WHERE user_id=$1`,
 		`DELETE FROM account_two_factor WHERE user_id=$1`,
 		`DELETE FROM sessions WHERE user_id=$1`,
 		`DELETE FROM api_tokens WHERE user_id=$1`,

@@ -46,6 +46,7 @@ type Service struct {
 	codeLimit    *rateLimiter // codes sent per client address
 	passkeyLimit *rateLimiter // passkey sign-in ceremonies per client address
 	factorLimit  *rateLimiter
+	linkLimit    *rateLimiter // login links used per client address
 
 	// BearerRoutes tells whether an API token may call the request's route, the resource its scopes must cover
 	// ("" for none) and whether the route writes (main sets it from the public catalogue). Nil: no route accepts a
@@ -95,6 +96,7 @@ func New(cfg config.Config, db *store.Store, log *slog.Logger) (*Service, error)
 		googleIssuer: "https://accounts.google.com",
 		codeLimit:    newRateLimiter(20, time.Hour), passkeyLimit: newRateLimiter(30, 10*time.Minute)}
 	s.factorLimit = newRateLimiter(10, 10*time.Minute)
+	s.linkLimit = newRateLimiter(10, 10*time.Minute)
 	if cfg.MailConfigured() {
 		s.mail = mail.NewSender(cfg.SMTP, cfg.PublicURL)
 	}
@@ -112,6 +114,7 @@ func (s *Service) Register(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/v1/auth/email/dev-code", s.emailDevCode)
 	mux.HandleFunc("POST /api/v1/auth/passkey/start", s.passkeySignInStart)
 	mux.HandleFunc("POST /api/v1/auth/passkey/finish", s.passkeySignInFinish)
+	mux.HandleFunc("POST /api/v1/auth/login-link", s.useLoginLink)
 
 	mux.HandleFunc("GET /api/v1/session", s.SignedIn(s.getSession))
 	mux.HandleFunc("DELETE /api/v1/session", s.SignedIn(s.deleteSession))

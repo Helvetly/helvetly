@@ -143,6 +143,7 @@ export const api = {
     request<SignInResult>('/auth/passkey/finish', post(body, true)),
   verifyTwoFactor: (body: { challenge_id: string; code: string }) =>
     request<SignedIn>('/auth/two-factor/verify', post(body, true)),
+  signInWithLink: (token: string) => request<SignedIn>('/auth/login-link', post({ token }, true)),
 
   session: () => request<Session>('/session'),
   signOut: () => request<void>('/session', { method: 'DELETE' }),

@@ -247,6 +247,7 @@ var ExportExcluded = map[string]string{
 	"api_request_windows":        "API request counts of the last two minutes, a rate limit's state",
 	"document_share_links":       "share-link secrets (token hashes) and their use; the files they open are exported with the documents",
 	"email_codes":                "sign-in secret (code hashes), minutes long",
+	"login_links":                "an operator's one-use sign-in links (token hashes), not business data",
 	"passkey_challenges":         "sign-in secret, minutes long",
 	"transmission_credentials":   "sealed e-invoice channel credentials",
 	"heidi_confirmations":        "pending confirmations of Heidi actions, minutes long; the conversation is in heidi_messages",
