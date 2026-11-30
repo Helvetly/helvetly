@@ -1,0 +1,91 @@
+package auth
+
+import (
+	"context"
+	"strings"
+	"testing"
+	"time"
+)
+
+func (e *env) loginLink(userID, workspaceID string, ttl time.Duration) string {
+	e.t.Helper()
+	now := e.clock.now()
+	token, err := CreateLoginLink(context.Background(), e.svc.db.Q, userID, workspaceID, "OAuth review", now, now.Add(ttl))
+	if err != nil {
+		e.t.Fatal(err)
+	}
+	return token
+}
+
+func TestLoginLink(t *testing.T) {
+	e := newEnv(t)
+	factorClock(e)
+	ana := e.session(e.emailSignIn("ana@example.com"))
+	bob := e.session(e.emailSignIn("bob@example.com"))
+	used := e.loginLink(ana.User.ID, ana.Workspace.ID, time.Hour)
+	e.do(e.newBrowser(), "POST", "/api/v1/auth/login-link", map[string]string{"token": used}, 201, nil)
+
+	factor := e.emailSignIn("factor@example.com")
+	withFactor := e.session(factor)
+	e.enableTestFactor(factor)
+
+	for _, tc := range []struct {
+		name  string
+		token func() string
+		want  int
+		user  string
+	}{
+		{"valid", func() string { return e.loginLink(ana.User.ID, ana.Workspace.ID, time.Hour) }, 201, ana.User.ID},
+		{"two-factor account signs in without the second step", func() string {
+			return e.loginLink(withFactor.User.ID, withFactor.Workspace.ID, time.Hour)
+		}, 201, withFactor.User.ID},
+		{"used", func() string { return used }, 410, ""},
+		{"expired", func() string { return e.loginLink(ana.User.ID, ana.Workspace.ID, -time.Second) }, 410, ""},
+		{"wrong token", func() string { return "not-a-token" }, 410, ""},
+		{"empty token", func() string { return "" }, 410, ""},
+		{"no longer a member", func() string {
+			token := e.loginLink(bob.User.ID, bob.Workspace.ID, time.Hour)
+			if _, err := e.db.Exec(context.Background(), `DELETE FROM workspace_members WHERE user_id = $1`, bob.User.ID); err != nil {
+				t.Fatal(err)
+			}
+			return token
+		}, 410, ""},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			b := e.newBrowser()
+			var out struct {
+				CSRF  string                `json:"csrf_token"`
+				Next  string                `json:"next"`
+				Error struct{ Code string } `json:"error"`
+			}
+			e.do(b, "POST", "/api/v1/auth/login-link", map[string]string{"token": tc.token()}, tc.want, &out)
+			if tc.want != 201 {
+				if out.Error.Code != "link_invalid" || e.cookie(b, sessionCookie) != "" {
+					t.Fatalf("refusal: %+v", out)
+				}
+				return
+			}
+			if out.CSRF == "" || out.Next != "/" || e.session(b).User.ID != tc.user {
+				t.Fatalf("sign-in: %+v", out)
+			}
+		})
+	}
+
+	if n := e.count(`SELECT count(*) FROM login_links WHERE used_at IS NOT NULL`); n != 3 {
+		t.Fatalf("used links: %d", n)
+	}
+	if n := e.count(`SELECT count(*) FROM login_links WHERE used_at IS NULL AND user_id = $1`, bob.User.ID); n != 1 {
+		t.Fatalf("a refused link stays unused: %d", n)
+	}
+	var payload string
+	if err := e.db.QueryRow(context.Background(), `SELECT payload::text FROM financial_events
+		WHERE kind = 'auth.login_link_used' AND workspace_id = $1 ORDER BY at LIMIT 1`, ana.Workspace.ID).Scan(&payload); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(payload, `"note": "OAuth review"`) || strings.Contains(payload, used) {
+		t.Fatalf("audit payload: %s", payload)
+	}
+	if n := e.count(`SELECT count(*) FROM login_links WHERE token_hash = $1`, used); n != 0 {
+		t.Fatal("the token is stored in clear")
+	}
+}
