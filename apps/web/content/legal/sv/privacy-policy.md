@@ -123,8 +123,10 @@ eller i leverantörens kontoinställningar.
   tillfrågas om motsvarande behörigheter. **Zoom** används bara för att skapa, ändra och ta bort möten för
   onlinesessioner i medlemmens eget Zoom-konto.
 - Helvetly lagrar åtkomsttoken och, för varje importerad händelse, dess tid och detaljer (titel, plats, beskrivning,
-  länk) krypterade. Detaljerna visas för medlemmen som anslöt kalendern, och för arbetsytans andra medlemmar bara om
-  medlemmen delar dem för den kalendern; alla andra ser ”Upptagen”.
+  länk, händelsens färg och dess gäster: namn, e-postadresser och svar) krypterade. Detaljerna visas för medlemmen som
+  anslöt kalendern, och för arbetsytans andra medlemmar bara om medlemmen delar dem för den kalendern; alla andra ser
+  ”Upptagen”. Gästernas e-postadresser jämförs bara med arbetsytans egna kunder, för att visa vilken kund en händelse
+  gäller; kopplingen sparas inte.
 - Uppgifterna används bara för att visa tillgänglighet, undvika dubbelbokningar och synkronisera sessioner med
   medlemmens kalender. De säljs inte, används inte för reklam, delas inte med någon annan om inte lagen kräver det,
   ingår inte i arbetsytans export och skickas aldrig till OpenAI, Heidi eller någon annan AI-modell.

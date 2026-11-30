@@ -45,7 +45,15 @@ type FakeEvent struct {
 	AllDay                         bool
 	Free, Removed                  bool
 	Props                          map[string]string
+	ColorID                        string // Google's event colour
+	Guests                         []FakeGuest
 	version                        int
+}
+
+// FakeGuest is an invited person; Response is accepted, declined, tentative or "" (not answered).
+type FakeGuest struct {
+	Email, Name, Response string
+	Organizer, Room       bool
 }
 
 type fakeGrant struct{ provider, clientID, nonce, scope string }
@@ -392,18 +400,21 @@ func (f *Fake) newEvent(provider, cal string, e FakeEvent) *FakeEvent {
 // Google
 
 type fakeGoogleEvent struct {
-	ID                 string `json:"id"`
-	Status             string `json:"status,omitempty"`
-	Summary            string `json:"summary,omitempty"`
-	Description        string `json:"description,omitempty"`
-	Location           string `json:"location,omitempty"`
-	HTMLLink           string `json:"htmlLink"`
-	Transparency       string `json:"transparency,omitempty"`
-	HangoutLink        string `json:"hangoutLink,omitempty"`
-	ETag               string `json:"etag"`
-	Start              gTime  `json:"start"`
-	End                gTime  `json:"end"`
-	ExtendedProperties gProps `json:"extendedProperties"`
+	ID                 string    `json:"id"`
+	Status             string    `json:"status,omitempty"`
+	Summary            string    `json:"summary,omitempty"`
+	Description        string    `json:"description,omitempty"`
+	Location           string    `json:"location,omitempty"`
+	HTMLLink           string    `json:"htmlLink"`
+	Transparency       string    `json:"transparency,omitempty"`
+	HangoutLink        string    `json:"hangoutLink,omitempty"`
+	ETag               string    `json:"etag"`
+	Start              gTime     `json:"start"`
+	End                gTime     `json:"end"`
+	ExtendedProperties gProps    `json:"extendedProperties"`
+	ColorID            string    `json:"colorId,omitempty"`
+	Attendees          []gPerson `json:"attendees,omitempty"`
+	Organizer          *gPerson  `json:"organizer,omitempty"`
 }
 
 func googleView(e *FakeEvent) fakeGoogleEvent {
@@ -420,6 +431,15 @@ func googleView(e *FakeEvent) fakeGoogleEvent {
 	}
 	if e.Free {
 		v.Transparency = "transparent"
+	}
+	v.ColorID = e.ColorID
+	for _, g := range e.Guests {
+		p := gPerson{Email: g.Email, DisplayName: g.Name, ResponseStatus: cmpOr(g.Response, "needsAction"), Organizer: g.Organizer,
+			Resource: g.Room}
+		if g.Organizer { // Google names the organiser apart too
+			v.Organizer = &gPerson{Email: g.Email, DisplayName: g.Name}
+		}
+		v.Attendees = append(v.Attendees, p)
 	}
 	return v
 }
@@ -557,6 +577,21 @@ func msView(e *FakeEvent) map[string]any {
 	}
 	if e.Meeting != "" {
 		v["onlineMeeting"] = map[string]string{"joinUrl": e.Meeting}
+	}
+	var attendees []map[string]any
+	for _, g := range e.Guests {
+		address := map[string]string{"name": g.Name, "address": g.Email}
+		if g.Organizer { // Graph lists the organiser apart, not among the attendees
+			v["organizer"] = map[string]any{"emailAddress": address}
+			continue
+		}
+		kind := map[bool]string{true: "resource", false: "required"}[g.Room]
+		response := map[string]string{"accepted": "accepted", "declined": "declined", "tentative": "tentativelyAccepted"}[g.Response]
+		attendees = append(attendees, map[string]any{"type": kind, "emailAddress": address,
+			"status": map[string]string{"response": cmpOr(response, "notResponded")}})
+	}
+	if attendees != nil {
+		v["attendees"] = attendees
 	}
 	return v
 }

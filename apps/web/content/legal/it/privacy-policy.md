@@ -140,8 +140,10 @@ momento in Helvetly o nelle impostazioni dell’account del fornitore.
   autorizzazioni equivalenti. **Zoom** serve solo a creare, modificare ed eliminare le riunioni delle sessioni online
   nell’account Zoom del membro.
 - Helvetly conserva, cifrati, i token di accesso e, per ogni evento importato, il suo orario e i dettagli (titolo,
-  luogo, descrizione, link). I dettagli sono visibili al membro che ha collegato il calendario e agli altri membri
-  dell’area di lavoro solo se li condivide per quel calendario; gli altri vedono «Occupato».
+  luogo, descrizione, link, il colore dell’evento e i suoi invitati: nomi, indirizzi e-mail e risposte). I dettagli
+  sono visibili al membro che ha collegato il calendario e agli altri membri dell’area di lavoro solo se li condivide
+  per quel calendario; gli altri vedono «Occupato». Gli indirizzi e-mail degli invitati sono confrontati solo con i
+  clienti dell’area di lavoro, per mostrare con quale cliente è un evento; la corrispondenza non viene salvata.
 - I dati servono solo a mostrare la disponibilità, evitare doppie prenotazioni e sincronizzare le sessioni con il
   calendario del membro. Non sono venduti, né usati per pubblicità, né comunicati a terzi salvo obbligo di legge, né
   inclusi nell’esportazione dell’area di lavoro, e non sono mai inviati a OpenAI, a Heidi o ad altri modelli di IA.

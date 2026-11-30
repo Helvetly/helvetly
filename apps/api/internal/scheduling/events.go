@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"helvetly.com/api/internal/auth"
+	"helvetly.com/api/internal/permissions"
 	"helvetly.com/api/internal/recur"
 	"helvetly.com/api/internal/schedpolicy"
 	"helvetly.com/api/internal/store"
@@ -456,14 +457,24 @@ func (s *Service) listBusy(w http.ResponseWriter, r *http.Request, sess store.Se
 			}
 			hosts = slices.Sorted(maps.Keys(members))
 		}
+		var all []store.BusyBlock
 		for _, h := range hosts {
 			blocks, err := s.cal.BusyFor(ctx, q, sess.Workspace.ID, sess.User.ID, []string{h}, from, to, auth.PersonalSession(r))
 			if err != nil {
 				return err
 			}
-			for _, b := range blocks {
-				out = append(out, busyView(b))
+			all = append(all, blocks...)
+		}
+		// Guests link to the clients their addresses belong to, for a viewer who may read clients: one query for all.
+		clients := map[string]store.GuestClient{}
+		if permissions.Allows(sess.Role, sess.Scopes, "read:clients") {
+			var err error
+			if clients, err = q.SchedClientsByEmail(ctx, sess.Workspace.ID, guestEmails(all)); err != nil {
+				return err
 			}
+		}
+		for _, b := range all {
+			out = append(out, busyView(b, clients))
 		}
 		return nil
 	})
