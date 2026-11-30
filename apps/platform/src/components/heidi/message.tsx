@@ -313,25 +313,25 @@ export function Message({
           {message.state === 'error' && (
             <div
               role="alert"
-              className="mt-2 flex items-start gap-2 rounded-lg bg-destructive-surface/60 px-3 py-2 text-body-sm text-destructive"
+              className="mt-2 flex items-center gap-3 rounded-lg border border-destructive/20 bg-destructive-surface/40 py-2 pr-2 pl-3 text-body-sm"
             >
-              {/* The icon sits on the first line; Retry follows the text, however many lines it takes. */}
-              <AlertCircle className="mt-0.5 size-4 shrink-0" />
-              <div className="flex min-w-0 flex-1 flex-col items-start gap-1">
-                <span className="text-pretty">
+              {/* The icon sits on the first line of the words; Retry stays at the end, centred beside them. */}
+              <span className="flex min-w-0 flex-1 items-start gap-2.5 self-center">
+                <AlertCircle aria-hidden className="mt-0.5 size-4 shrink-0 text-destructive" />
+                <span className="min-w-0 text-pretty text-foreground">
                   {message.error ?? translate('somethingWentWrong2')}
                 </span>
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  className="-ml-2 px-2 text-inherit hover:bg-background/50"
-                  disabled={busy}
-                  onClick={onRetry}
-                >
-                  <RotateCw />
-                  {translate('retry2')}
-                </Button>
-              </div>
+              </span>
+              <Button
+                variant="outline"
+                size="sm"
+                className="shrink-0 gap-1.5 self-center bg-background"
+                disabled={busy}
+                onClick={onRetry}
+              >
+                <RotateCw className="size-3.5" aria-hidden />
+                {translate('retry2')}
+              </Button>
             </div>
           )}
         </div>

@@ -118,6 +118,23 @@ type workspaceCommand struct {
 	Body      json.RawMessage   `json:"body,omitempty"`
 }
 
+// body is the JSON body to send. Models fill the field even when there is none: null, "" or {} for an operation
+// without a body is no body, not an invalid one.
+func (c workspaceCommand) body(op openapi.Operation) json.RawMessage {
+	trimmed := bytes.TrimSpace(c.Body)
+	switch string(trimmed) {
+	case "", "null", `""`:
+		return nil
+	}
+	if len(op.Body) == 0 {
+		var empty map[string]json.RawMessage
+		if json.Unmarshal(trimmed, &empty) == nil && len(empty) == 0 {
+			return nil
+		}
+	}
+	return trimmed
+}
+
 var segment = regexp.MustCompile(`^[A-Za-z0-9_-]{1,128}$`)
 
 func (c workspaceCommand) target(op openapi.Operation) (string, error) {
@@ -142,8 +159,8 @@ func (c workspaceCommand) target(op openapi.Operation) (string, error) {
 			return "", errors.New("missing parameter: " + p.Name)
 		}
 	}
-	if len(c.Body) > 0 {
-		if len(op.Body) == 0 || len(c.Body) > 4096 || !json.Valid(c.Body) || c.Body[0] != '{' {
+	if body := c.body(op); len(body) > 0 {
+		if len(op.Body) == 0 || len(body) > 4096 || !json.Valid(body) || body[0] != '{' {
 			return "", errors.New("invalid operation body")
 		}
 	} else if op.BodyRequired {
@@ -202,7 +219,7 @@ func (s *Service) dispatch(r *http.Request, sess store.Session, c workspaceComma
 	if err != nil {
 		return nil, invalid(err.Error())
 	}
-	inner, err := http.NewRequestWithContext(r.Context(), op.Method, target, bytes.NewReader(c.Body))
+	inner, err := http.NewRequestWithContext(r.Context(), op.Method, target, bytes.NewReader(c.body(op)))
 	if err != nil {
 		return nil, err
 	}
