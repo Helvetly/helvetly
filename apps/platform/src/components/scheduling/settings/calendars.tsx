@@ -16,6 +16,7 @@ import {
 import { DropdownMenu, DropdownMenuTrigger } from '@helvetly/ui/components/dropdown-menu'
 import { FormField, HelpTip } from '@helvetly/ui/components/form-field'
 import { Loader } from '@helvetly/ui/components/loader'
+import { Switch } from '@helvetly/ui/components/switch'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@helvetly/ui/components/tooltip'
 import { TruncatedText } from '@helvetly/ui/components/truncated-text'
 import { CalendarSync, Lock, MoreHorizontal, RefreshCw, Unplug } from 'lucide-react'
@@ -223,13 +224,77 @@ function ConnectionStatus({ connection }: { connection: Connection }) {
   )
 }
 
+type CalendarChange = {
+  push_calendar_id?: string | null
+  busy_calendar_ids?: string[]
+  shared_calendar_ids?: string[]
+}
+
+/** Per imported calendar: whether the workspace's other members see its events' details instead of "Busy". */
+function ShareDetails({
+  connection,
+  pending,
+  onChange,
+}: {
+  connection: Connection
+  pending: boolean
+  onChange: (input: CalendarChange) => void
+}) {
+  const imported = connection.calendars.filter((calendar) =>
+    connection.busy_calendar_ids.includes(calendar.id),
+  )
+  if (imported.length === 0) return null
+  return (
+    <fieldset className="grid w-full min-w-0 gap-1.5">
+      <legend className="mb-1 flex items-center gap-1.5 text-body-sm font-medium">
+        {translate('schedulingSettingsShareDetails')}
+        <HelpTip label={translate('schedulingSettingsShareDetails')}>
+          {translate('schedulingSettingsShareDetailsHint')}
+        </HelpTip>
+      </legend>
+      <ul className="grid w-full divide-y rounded-lg border bg-card">
+        {imported.map((calendar) => {
+          const on = connection.shared_calendar_ids.includes(calendar.id)
+          const id = `share-${connection.id}-${calendar.id}`
+          return (
+            <li key={calendar.id}>
+              <label
+                htmlFor={id}
+                className="flex min-h-10 cursor-pointer items-center gap-3 px-3 py-2 transition-colors hover:bg-muted/50"
+              >
+                <CalendarDot color={calendar.color} />
+                <TruncatedText className="flex-1 text-sm">{calendar.name}</TruncatedText>
+                <Switch
+                  id={id}
+                  checked={on}
+                  disabled={pending}
+                  aria-label={translate('schedulingSettingsShareDetailsFor', {
+                    name: calendar.name,
+                  })}
+                  onCheckedChange={() =>
+                    onChange({
+                      shared_calendar_ids: on
+                        ? connection.shared_calendar_ids.filter((one) => one !== calendar.id)
+                        : [...connection.shared_calendar_ids, calendar.id],
+                    })
+                  }
+                />
+              </label>
+            </li>
+          )
+        })}
+      </ul>
+    </fieldset>
+  )
+}
+
 function ConnectionCard({ connection }: { connection: Connection }) {
   const patch = usePatchCalendar()
   const sync = useSyncCalendar()
   const [disconnecting, setDisconnecting] = useState(false)
   const name = PROVIDER_NAME[connection.provider]()
   const active = connection.status === 'active'
-  const change = (input: { push_calendar_id?: string | null; busy_calendar_ids?: string[] }) =>
+  const change = (input: CalendarChange) =>
     patch.mutate({ id: connection.id, ...input }, { onError: toastError })
   return (
     <section
@@ -378,6 +443,7 @@ function ConnectionCard({ connection }: { connection: Connection }) {
               })}
             </ul>
           </fieldset>
+          <ShareDetails connection={connection} pending={patch.isPending} onChange={change} />
         </div>
       )}
       {disconnecting && (

@@ -1,7 +1,7 @@
 'use client'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@helvetly/ui/components/tooltip'
 import { cn } from '@helvetly/ui/lib/utils'
-import { CalendarClock, Check, ChevronDown, ChevronUp, Lock, Plus } from 'lucide-react'
+import { Check, ChevronDown, ChevronUp, Lock, Plus } from 'lucide-react'
 import {
   useId,
   useLayoutEffect,
@@ -29,6 +29,7 @@ import {
 } from '@/lib/scheduling'
 
 import { hasStarted, HostDot, PAST_HATCH } from './bits'
+import { BusyBlock } from './busy-block'
 import { DAY_OFF_TINT, dayOffHint, type DaysOff } from './day-off'
 import type { Hours } from './hours-menu'
 import { clipToDay, layoutDay, notPast, snapMinutes } from './layout'
@@ -52,7 +53,7 @@ type Drag = {
   moved: boolean
 }
 
-/** Day or week as a time grid: sessions placed by their wall-clock time in `zone`, busy times from now on as grey blocks, `lanes` side by side. */
+/** Day or week as a time grid: sessions placed by their wall-clock time in `zone`, busy times from now on in their calendar's colour, `lanes` side by side. */
 export function TimeGrid({
   days,
   zone,
@@ -67,6 +68,7 @@ export function TimeGrid({
   onCreate,
   onMove,
   onShowAll,
+  hostName,
 }: {
   days: string[]
   zone: string
@@ -85,6 +87,8 @@ export function TimeGrid({
   onMove: (occurrence: Occurrence, startsAt: Date, endsAt: Date) => void
   /** Shows the full day, from an edge's count of hidden sessions. */
   onShowAll: () => void
+  /** A host's name, for whose calendar a busy time is from. */
+  hostName?: (id: string) => string | undefined
 }) {
   const scroller = useRef<HTMLDivElement>(null)
   const firstDay = useRef<HTMLDivElement>(null)
@@ -378,6 +382,7 @@ export function TimeGrid({
                   onPointerDown={pointerDown}
                   onKeyDown={keyDown}
                   onShowAll={onShowAll}
+                  hostName={hostName}
                 />
               ))}
               {day === today.date && nowShown && (
@@ -425,6 +430,7 @@ function DayColumn({
   onPointerDown,
   onKeyDown,
   onShowAll,
+  hostName,
 }: {
   day: string
   zone: string
@@ -451,6 +457,7 @@ function DayColumn({
   ) => void
   onKeyDown: (event: KeyboardEvent<HTMLElement>, occurrence: Occurrence) => void
   onShowAll: () => void
+  hostName?: (id: string) => string | undefined
 }) {
   const first = hours.from * 60
   const last = hours.to * 60
@@ -476,12 +483,14 @@ function DayColumn({
   const later = inDay.filter((span) => span.start >= last).length
   const spans = inDay.flatMap((span) => shown(span) ?? [])
   const placed = layoutDay(spans)
-  const busyBlocks = busy.flatMap((block) => {
+  const busyBlocks = busy.flatMap((block, index) => {
     const start = zoned(block.starts_at, zone)
     const end = zoned(block.ends_at, zone)
     const clipped = clipToDay(start.date, start.minutes, end.date, end.minutes, day)
     const visible = clipped && shown(clipped)
-    return visible ? [{ ...visible, key: `${block.host_id}-${block.starts_at}` }] : []
+    return visible
+      ? [{ ...visible, busy: block, key: `${block.host_id}-${block.starts_at}-${index}` }]
+      : []
   })
 
   return (
@@ -503,37 +512,17 @@ function DayColumn({
               style={{ top: y(i * 30), height: HOUR / 2 }}
             />
           ))}
-      {busyBlocks.map((block) => {
-        const height = ((block.end - block.start) / 60) * HOUR
-        return (
-          <div
-            key={block.key}
-            className="pointer-events-none absolute inset-x-0.5 flex flex-col overflow-hidden rounded-md border-l-[3px] border-muted-foreground/35 bg-muted px-1.5 text-caption leading-tight text-muted-foreground ring-1 ring-border/70 ring-inset"
-            style={{ top: y(block.start), height }}
-          >
-            <span className="sr-only">
-              {translate('schedBusyBlock', { start: clock(block.start), end: clock(block.end) })}
-            </span>
-            {height >= 18 && (
-              <span
-                aria-hidden
-                className={cn(
-                  'flex items-center gap-1 font-medium',
-                  height >= 34 ? 'pt-0.5' : 'my-auto',
-                )}
-              >
-                <CalendarClock aria-hidden className="size-3 shrink-0" />
-                <span className="truncate">{translate('schedBusy')}</span>
-              </span>
-            )}
-            {height >= 34 && (
-              <span aria-hidden className="truncate tabular-nums">
-                {clock(block.start)}–{clock(block.end)}
-              </span>
-            )}
-          </div>
-        )
-      })}
+      {busyBlocks.map((block) => (
+        <BusyBlock
+          key={block.key}
+          block={block.busy}
+          start={block.start}
+          end={block.end}
+          top={y(block.start)}
+          zone={zone}
+          hostName={hostName?.(block.busy.host_id)}
+        />
+      ))}
       {placed.map((block) => {
         const occurrence = spans.find((span) => span.id === block.id)?.occurrence
         if (!occurrence) return null

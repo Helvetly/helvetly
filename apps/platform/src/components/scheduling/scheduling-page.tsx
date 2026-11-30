@@ -413,6 +413,7 @@ export function SchedulingPage({ now: fixedNow }: { now?: Date }) {
             canWrite={canWrite}
             onOpen={(entry) => openSession(entry.id)}
             onShowAll={() => chooseHours({ ...hoursChoice, mode: 'full' })}
+            hostName={(id) => hostOptions.find((option) => option.value === id)?.label}
             onCreate={(day, minutes, hostId) => newAt(day, minutes, hostId)}
             onMove={dayOffMove.move}
           />

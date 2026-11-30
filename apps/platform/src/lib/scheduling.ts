@@ -142,7 +142,24 @@ export type RequestItem = SchedRequest & {
   occurrence: Pick<Occurrence, 'id' | 'title' | 'starts_at' | 'ends_at' | 'client' | 'host'>
 }
 
-export type Busy = { host_id: string; starts_at: string; ends_at: string }
+/** An imported event as its own calendar shows it; the API sends it only to a viewer who may see it. */
+export type BusyDetails = {
+  title: string
+  location?: string
+  description?: string
+  url?: string
+  all_day?: boolean
+  calendar: string
+  provider: 'google' | 'microsoft'
+}
+/** A host's busy time from their own calendar, with the calendar's colour (#rrggbb) and, when allowed, its details. */
+export type Busy = {
+  host_id: string
+  starts_at: string
+  ends_at: string
+  color?: string | null
+  details?: BusyDetails | null
+}
 
 export type EventType = {
   id: string
@@ -737,6 +754,25 @@ export function hostColor(id: string | null | undefined) {
 /** A host's colour mixed into transparency, for a block's fill. */
 export const hostTint = (id: string | null | undefined, percent: number) =>
   `color-mix(in oklab, ${hostColor(id)} ${percent}%, transparent)`
+
+/** An imported calendar's colour, or a soft indigo when the provider gives none. */
+const calendarColor = (color: string | null | undefined) =>
+  color && /^#[0-9a-f]{6}$/i.test(color) ? color : 'var(--color-info-solid)'
+
+/**
+ * An imported event's block in its calendar's colour: a pastel fill over the page, a stronger edge, and text mixed
+ * towards the foreground, so it reads in light and dark mode whatever the colour.
+ */
+export const calendarTint = (color: string | null | undefined) => {
+  const base = calendarColor(color)
+  return {
+    backgroundColor: `color-mix(in oklab, ${base} 14%, var(--background))`,
+    borderColor: base,
+    color: `color-mix(in oklab, ${base} 40%, var(--foreground))`,
+    // A thin outline in the colour sets it apart from sessions, which are filled without one.
+    boxShadow: `inset 0 0 0 1px color-mix(in oklab, ${base} 35%, transparent)`,
+  }
+}
 
 /** Past sessions still open: staff mark them attended or a no-show. */
 export const needsMarking = (occurrence: Occurrence, now = Date.now()) =>

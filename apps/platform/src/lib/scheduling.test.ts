@@ -4,6 +4,7 @@ import { ApiError } from '@/lib/api'
 import { occurrence } from '@/mocks/scheduling'
 
 import {
+  calendarTint,
   changeErrorMessage,
   daysOf,
   defaultCancelAs,
@@ -242,5 +243,19 @@ describe('changeErrorMessage', () => {
       'This time is on a day off.',
     )
     expect(changeErrorMessage(new Error('Offline'))).toBe('Offline')
+  })
+})
+
+describe('calendarTint', () => {
+  it.each([
+    ['#7986CB', '#7986CB'],
+    ['#33b679', '#33b679'],
+    [null, 'var(--color-info-solid)'],
+    ['red', 'var(--color-info-solid)'],
+  ])('colours an imported event from %s', (color, base) => {
+    const tint = calendarTint(color)
+    expect(tint.borderColor).toBe(base)
+    expect(tint.backgroundColor).toBe(`color-mix(in oklab, ${base} 14%, var(--background))`)
+    expect(tint.color).toContain('var(--foreground)')
   })
 })

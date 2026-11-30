@@ -50,6 +50,7 @@ export const googleConnection: Connection = {
   status: 'active',
   push_calendar_id: 'primary',
   busy_calendar_ids: ['primary'],
+  shared_calendar_ids: [],
   calendars: [
     { id: 'primary', name: 'anna@muster.ch', primary: true },
     { id: 'team', name: 'Team', primary: false },

@@ -8,7 +8,9 @@ import { instantOf } from '@/lib/scheduling'
 import {
   emptyState,
   event,
+  LUCA,
   occurrence,
+  sampleBusy,
   sampleState,
   schedulingHandlers,
   STORY_NOW,
@@ -111,8 +113,12 @@ export const Week: Story = {
     await expect(page.queryByRole('button', { name: /Design review/ })).not.toBeInTheDocument()
     // Busy times, requests and sessions to mark are requests of their own: wait for each.
     // Only the one ahead: Tuesday's busy hour is over and not drawn.
-    await expect(await page.findByText('Busy in the calendar, 13:00–14:30')).toBeInTheDocument()
-    await expect(page.getAllByText(/^Busy in the calendar/)).toHaveLength(1)
+    await expect(
+      await page.findByRole('button', {
+        name: 'DDC online Clark from a connected calendar, 13:00–14:30',
+      }),
+    ).toBeVisible()
+    await expect(page.getAllByRole('button', { name: /from a connected calendar/ })).toHaveLength(1)
     await expect(await page.findByRole('button', { name: '2 requests waiting' })).toBeVisible()
     await expect(await page.findByRole('button', { name: '1 session to mark' })).toBeVisible()
     await expect(page.getByRole('button', { name: /^Calendar view:/ })).toHaveTextContent('Week')
@@ -131,6 +137,93 @@ export const Week: Story = {
   },
 }
 export const WeekDark = dark(Week)
+
+const calendarEvent = (name: string) =>
+  body().findByRole('button', { name: `${name} from a connected calendar, 08:00–09:00` })
+const popover = async () => within(await body().findByRole('dialog'))
+/** The busy times with their calendars' colours, as Google gives them. */
+const coloured = () =>
+  sampleState({
+    busy: sampleBusy().map((block) => ({
+      ...block,
+      color: block.host_id === LUCA.id ? '#33b679' : '#7986cb',
+    })),
+  })
+
+/** My own calendar's event: title and place on the block in its calendar's colour, the details in a popover. */
+export const CalendarEventOwner: Story = {
+  parameters: withState(coloured()),
+  play: async () => {
+    const block = await body().findByRole('button', {
+      name: 'DDC online Clark from a connected calendar, 13:00–14:30',
+    })
+    await expect(block).toHaveTextContent('Lüssiweg 2B, 6300 Zug')
+    // The calendar's own colour on the edge, not grey.
+    await expect(getComputedStyle(block).borderLeftColor).toBe('rgb(121, 134, 203)')
+    await userEvent.click(block)
+    const details = await popover()
+    await expect(details.getByText('DDC online Clark')).toBeVisible()
+    await expect(details.getByText(/13:00–14:30/)).toBeVisible()
+    await expect(details.getByText('Lüssiweg 2B, 6300 Zug')).toBeVisible()
+    await expect(details.getByRole('link', { name: 'Open in Maps' })).toHaveAttribute(
+      'href',
+      expect.stringContaining('openstreetmap.org'),
+    )
+    await expect(details.getByText(/Bring the signed offer\./)).toBeVisible()
+    await expect(details.getByText('anna@muster.ch')).toBeVisible()
+    await expect(details.getByRole('link', { name: 'Open in Google Calendar' })).toHaveAttribute(
+      'href',
+      'https://calendar.google.com/calendar/event?eid=ev_story',
+    )
+  },
+}
+export const CalendarEventOwnerDark = dark(CalendarEventOwner)
+
+/** Another host's calendar they do not share: "Busy" in its colour, and whose calendar it is. */
+export const CalendarEventOtherPrivate: Story = {
+  parameters: withState(coloured()),
+  play: async () => {
+    await everyone()
+    const block = await calendarEvent('Busy')
+    await expect(getComputedStyle(block).borderLeftColor).toBe('rgb(51, 182, 121)')
+    await userEvent.click(block)
+    const details = await popover()
+    await expect(
+      details.getByText('Busy in Luca Rossi’s calendar. The details are private.'),
+    ).toBeVisible()
+    await expect(details.queryByRole('link')).not.toBeInTheDocument()
+  },
+}
+
+/** Another host shares their calendar's details: members see them as the host does. */
+export const CalendarEventOtherShared: Story = {
+  parameters: withState(
+    sampleState({
+      busy: [
+        {
+          host_id: LUCA.id,
+          starts_at: instantOf('2026-12-03', 8 * 60, 'Europe/Zurich').toISOString(),
+          ends_at: instantOf('2026-12-03', 9 * 60, 'Europe/Zurich').toISOString(),
+          color: null,
+          details: {
+            title: 'Client workshop',
+            calendar: 'Work',
+            provider: 'microsoft',
+            url: 'https://outlook.office365.com/owa/?itemid=x',
+          },
+        },
+      ],
+    }),
+  ),
+  play: async () => {
+    await everyone()
+    await userEvent.click(await calendarEvent('Client workshop'))
+    const details = await popover()
+    await expect(details.getByText('Client workshop')).toBeVisible()
+    await expect(details.getByText('Work')).toBeVisible()
+    await expect(details.getByRole('link', { name: 'Open in Outlook' })).toBeVisible()
+  },
+}
 
 /** Per day heading: whether its left and right edges are within 1 px of its column's under it. */
 const aligned = () =>

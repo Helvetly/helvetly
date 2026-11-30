@@ -116,6 +116,7 @@ export const AUDIT_KINDS = [
   'scheduling.calendar_connected',
   'scheduling.calendar_disconnected',
   'scheduling.feed_rotated',
+  'scheduling.calendar_sharing_changed',
 ] as const
 
 /** A sentence's parts: plain text, and the record's number as a link where the record still exists. */
