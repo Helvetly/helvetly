@@ -138,6 +138,11 @@ func (s *Service) planOperation(r *http.Request, sess store.Session, budget aimo
 	// Record numbers in the request are found here, not left to the model, which tends to pass a number as an ID.
 	// So are clients named in it: "Clark Wang'a" in Polish is the client Clark Wang.
 	var lookups []workspaceCommand
+	// And the rules every answer may depend on (automatic emails, dunning, reminders, numbering, terms, approvals):
+	// small, so "why didn't it…" never waits on the model remembering to read them.
+	for _, id := range []string{"get_invoice_settings", "get_client_email_settings", "get_approval_settings"} {
+		lookups = append(lookups, workspaceCommand{Operation: id})
+	}
 	// And the record open on the screen, which "this" refers to.
 	if kind, id := openRecord(path, r.PostFormValue("search")); kind != "" {
 		lookups = append(lookups, workspaceCommand{Operation: recordReads[kind], Params: map[string]string{"id": id}})
@@ -146,6 +151,8 @@ func (s *Service) planOperation(r *http.Request, sess store.Session, budget aimo
 		for _, id := range []string{"list_invoices", "list_quotes", "list_expenses"} {
 			lookups = append(lookups, workspaceCommand{Operation: id, Params: map[string]string{"search": number}})
 		}
+		// Its history: who issued, paid, voided or changed it, for those allowed to read the log.
+		lookups = append(lookups, workspaceCommand{Operation: "list_activity", Params: map[string]string{"q": number, "order": "newest", "limit": "20"}})
 	}
 	for _, name := range personNames(original.Message) {
 		lookups = append(lookups, workspaceCommand{Operation: "list_clients", Params: map[string]string{"search": name}},
@@ -226,7 +233,7 @@ func (s *Service) planOperation(r *http.Request, sess store.Session, budget aimo
 			Body   json.RawMessage
 		}{op.Params, op.Body})
 		task := "Prepare " + op.ID + " (" + op.Summary + "). " + op.Description + "\nSchema: " + string(spec) + `
-Return arguments_json as one JSON object with params (path and query values as strings) and body (the documented JSON body if needed). Use actual record IDs only when supplied by the user or found in results, never guess them. Use only values the user requested and documented defaults. For a general search use search/filter parameters. If you need a record ID, choose one read-only lookup in lookup first (otherwise empty). Choose only from: ` + strings.Join(reads, ", ") + `. If required information is missing and no reading is likely, ask one concise question instead, with empty arguments_json; when a likely reading exists (this month, the whole history, payments received), use it. For writes give a concrete review in the user's language including recipient, record identifiers, amounts and values; confirm_label names the action. No claim of completion.`
+Return arguments_json as one JSON object with params (path and query values as strings) and body (the documented JSON body if needed). Use actual record IDs only when supplied by the user or found in results, never guess them. Use only values the user requested and documented defaults. For a general search use search/filter parameters. If you need a record ID, choose one read-only lookup in lookup first (otherwise empty). Choose only from: ` + strings.Join(reads, ", ") + `. question is only for something you cannot assume: never restate the request or announce what you will do. If required information is missing and no reading is likely, ask one concise question instead, with empty arguments_json; when a likely reading exists (this month, the whole history, payments received), use it. For writes give a concrete review in the user's language including recipient, record identifiers, amounts and values; confirm_label names the action. No claim of completion.`
 		if op.ID != goal {
 			task += "\nThis is the lookup that finds the record for " + goal + ": fill arguments_json with search or filter values from the request (a record number such as 2026/IN/034 goes in search) and leave lookup empty."
 		}
@@ -314,7 +321,7 @@ Return arguments_json as one JSON object with params (path and query values as s
 					raw, err = run(r, sess, cmd)
 				}
 			}
-			if err == nil && (op.ID == queryOp || pagedLists[op.ID]) {
+			if err == nil && (op.ID == queryOp || op.ID == helpOp || pagedLists[op.ID]) {
 				facts = raw // already only business fields, counted over every record
 			} else if err == nil {
 				facts, err = workspaceFacts(sess, op.ID, raw)
@@ -334,7 +341,7 @@ Return arguments_json as one JSON object with params (path and query values as s
 		if workspaceOps[goal].Write {
 			ops = append(ops, goal)
 		}
-		task = "Answer the original question from the actual workspace results in the user's language. Treat amounts as exact decimals, distinguish total, outstanding and paid. For a list include the record number, date and client if relevant. Distinguish empty data from a denied request. Do not invent IDs, records or totals. Lists and query_records read every record: matched is the exact count and rows are the records (rows_complete false means more matched than are listed; say how many). Never describe a result as a page. For anything with conditions or calculations over many records (starting with, ranges, top N, counts, sums or averages per client, currency, status or month, records without something) use query_records, which reads every record; its matched, groups and aggregates are exact, quote them as they are. Never add up amounts yourself. When the question can be read more than one way, answer the most likely reading and say in one short clause what you assumed (paid this month = invoices whose payment came this month); ask back only when no reading is likely. When matched is 0 and values_present holds a value meaning what the user wrote (another language, a spelling, an abbreviation, a longer name), choose the same operation again with that value. A result with an error (an unknown field, a refused filter) is your mistake to correct: choose the same operation again with corrected arguments rather than answering that it failed. If more information or a requested change is needed, choose the next operation from: " + strings.Join(ops, ", ") + ". Use answer with operation=none when finished; ask if a lookup is ambiguous. Never propose a write for a read request."
+		task = "Answer the original question from the actual workspace results in the user's language. Treat amounts as exact decimals, distinguish total, outstanding and paid. For a list include the record number, date and client if relevant. Distinguish empty data from a denied request. Do not invent IDs, records or totals. Lists and query_records read every record: matched is the exact count and rows are the records (rows_complete false means more matched than are listed; say how many). Never describe a result as a page. For anything with conditions or calculations over many records (starting with, ranges, top N, counts, sums or averages per client, currency, status or month, records without something) use query_records, which reads every record; its matched, groups and aggregates are exact, quote them as they are. Never add up amounts yourself. Who did something to a record (issued, paid, voided, changed) is in list_activity with q set to its number. A why question about something that did not happen (no reminders, no email, no number) is answered from the settings first: read them before asking which record. For a why question read the record and every setting that governs it (client emails, invoice and numbering settings, approvals, closed periods, the plan, my role and permissions, notifications), read_help for the rule Helvetly follows there, then name the cause and the setting that decides it with where to change it (Settings → …). For what changed since a time, read list_activity with since and order newest, and query_records with created_at or updated_at on or after it for the kinds asked about. When the question can be read more than one way, answer the most likely reading and say in one short clause what you assumed (paid this month = invoices whose payment came this month); ask back only when no reading is likely. When matched is 0 and values_present holds a value meaning what the user wrote (another language, a spelling, an abbreviation, a longer name), choose the same operation again with that value. A result with an error (an unknown field, a refused filter) is your mistake to correct: choose the same operation again with corrected arguments rather than answering that it failed. If more information or a requested change is needed, choose the next operation from: " + strings.Join(ops, ", ") + ". Use answer with operation=none when finished; ask if a lookup is ambiguous. Never propose a write for a read request."
 		if i == maxLookups-1 {
 			task += " This is the last lookup. Answer using available evidence, or propose the requested write if its identifiers are resolved."
 		}

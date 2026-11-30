@@ -90,17 +90,14 @@ func workspaceFacts(sess store.Session, operation string, raw json.RawMessage) (
 			}
 		}
 	}
+	if settingsReads[operation] {
+		return settingsFacts(raw)
+	}
 	allowed := factFields
 	// Billing includes HR usage, and signatures include events and signer IPs; only the settings/status a question needs leave these handlers.
 	switch operation {
-	case "get_invoice_settings":
-		allowed = strings.Fields("data seller name street street_number apt zip city country vat_number email phone registration_number legal_form vat_registered default_vat_mode default_vat_rate currency language default_terms_days number_format show_footer_phone show_footer_email qr_bill_enabled revolut_enabled instalments dunning payment_confirmation is_complete enabled")
-	case "get_vat_settings":
-		allowed = strings.Fields("data method period basis net_rates label rate")
 	case "get_document_usage":
 		allowed = strings.Fields("data files size by_kind kind trash")
-	case "get_engagement_settings":
-		allowed = strings.Fields("data digest")
 	case "list_document_templates", "get_document_template":
 		allowed = strings.Fields("data id name description document signers fields label fill kind signer page used_count last_used_at created_at updated_at")
 	case "get_quote_contracts":
@@ -115,8 +112,8 @@ func workspaceFacts(sess store.Session, operation string, raw json.RawMessage) (
 		allowed = strings.Fields("data enabled plan features status interval paid_seats seats current_period_end cancel_at_period_end trial_end currency")
 	case "list_signature_requests":
 		allowed = strings.Fields("data id title document name signers status signed_at completed_at expires_at sent_at")
-	case "list_workspace_members":
-		allowed = strings.Fields("data user_id name role email is_you")
+	case "list_activity":
+		allowed = strings.Fields("data seq kind category subject_type subject_id subject number party currency actor name email origin at meta next_cursor has_more")
 	}
 	fields := make(map[string]bool, len(allowed))
 	for _, key := range allowed {
