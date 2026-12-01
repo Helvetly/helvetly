@@ -329,8 +329,8 @@ func (r *renderer) invoicePages() {
 	}
 	r.contact = contactLine(email, phone, website)
 	r.setFooter(inv.Footer) // before any page closes: each page's footer prints it
-	// the parties sit a little closer to the header, so the lines table can stand clear of them
-	y = r.parties(max(y+4, 44), issuer, recipient) + 9
+	// clear room under the header's dates, and the lines table clear of the addresses
+	y = r.parties(max(y+10, 49), issuer, recipient) + 9
 
 	var subtitles []string
 	if f := l.Preceding[inv.Kind]; f != "" && inv.CreditedInvoice != nil {
