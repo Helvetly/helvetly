@@ -1166,6 +1166,7 @@
   "cmpPaidAddOn": "Option payante",
   "cmpDashMeans": " ; un tiret signifie que ce n’est pas proposé ou que nous ne l’avons pas trouvé, et « Non comparé » que nous ne l’avons pas encore vérifié sur son site. ",
   "cmpCostEyebrow": "Coût",
+  "cmpPlansTitle": "Formules et prix comparés",
   "cmpCostTitle": "Ce que cela coûte pour votre équipe",
   "cmpCostLead": "Choisissez la taille de votre équipe et le mode de paiement. Chaque personne de l’espace de travail paie le prix de la formule, TVA incluse. {name} facture à sa manière : ses prix sont cités tels que publiés, sans recalcul.",
   "cmpTeamOf": "{count, plural, one {Équipe de # personne} other {Équipe de # personnes}}",

@@ -7,6 +7,7 @@ import { planComparison, planFootnote } from '@helvetly/ui/lib/plan-features'
 
 import { useOfferStatus, usePricingCurrency } from '@/components/offer-provider'
 import { PlanCta, publishedPrices } from '@/components/pricing-cards'
+import { Caption } from '@/components/section'
 import { useWebTranslate } from '@/components/web-messages'
 import { useBillingInterval } from '@/lib/billing-interval'
 import { planCatalogue } from '@/lib/offer'
@@ -30,7 +31,7 @@ export function PlanTable() {
   const translate = useWebTranslate(language)
   const { PLANS, planById } = plansIn(language, translate)
   return (
-    <div className="flex flex-col gap-6">
+    <>
       <PlanComparison
         groups={planComparison(
           planCatalogue(language, translate),
@@ -51,12 +52,7 @@ export function PlanTable() {
           ),
         }))}
       />
-      <p
-        data-slot="allowance-legend"
-        className="mx-auto max-w-3xl text-center text-body-sm text-muted-foreground"
-      >
-        {planFootnote(language)}
-      </p>
-    </div>
+      <Caption data-slot="allowance-legend">{planFootnote(language)}</Caption>
+    </>
   )
 }

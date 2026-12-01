@@ -1166,6 +1166,7 @@
   "cmpPaidAddOn": "Kostenpflichtige Erweiterung",
   "cmpDashMeans": "; ein Strich heisst, dass es nicht angeboten wird oder wir es dort nicht gefunden haben, und «Nicht verglichen», dass wir es auf ihrer Website noch nicht geprüft haben. ",
   "cmpCostEyebrow": "Kosten",
+  "cmpPlansTitle": "Tarife und Preise im Vergleich",
   "cmpCostTitle": "Was es für Ihr Team kostet",
   "cmpCostLead": "Wählen Sie die Grösse Ihres Teams und wie Sie zahlen. Jede Person im Arbeitsbereich zahlt den Preis des Plans, inklusive MWST. {name} rechnet anders ab, daher zitieren wir die veröffentlichten Preise, statt sie umzurechnen.",
   "cmpTeamOf": "{count, plural, one {Team mit # Person} other {Team mit # Personen}}",

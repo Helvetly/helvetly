@@ -11,7 +11,7 @@ import { CompareTable, PriceBlock } from '@/components/comparison'
 import { Cta } from '@/components/cta'
 import { OfferProvider } from '@/components/offer-provider'
 import { PageHero } from '@/components/page-hero'
-import { Container, SectionHeading } from '@/components/section'
+import { BlockHeading, Caption, Container, SectionHeading } from '@/components/section'
 import { TeamCost } from '@/components/team-cost'
 import { cellOf } from '@/lib/compare'
 import { compareIn } from '@/lib/compare'
@@ -104,18 +104,19 @@ export default async function ComparePage({ params }: Props) {
               eyebrow={translate('cmpGroupPrice')}
               title={translate('cmpYearByTeamSize')}
             />
-            <div className="mx-auto mt-8 max-w-3xl">
+            <div className="mt-10">
               <PriceBlock lang={lang} them={them} />
-              <p className="mt-3 text-center text-body-sm text-muted-foreground">
+              <Caption>
                 {translate('cmpPriceBlockNote', {
                   name: them.name,
                   date: them.pricesChecked,
                   percent: YEARLY_DISCOUNT_PERCENT,
                 })}
-              </p>
+              </Caption>
             </div>
+            <BlockHeading>{translate('cmpPlansTitle')}</BlockHeading>
             <CompareTable lang={lang} them={them} prices />
-            <h2 className="mt-10 mb-4 text-title font-semibold">{translate('cmpCostTitle')}</h2>
+            <BlockHeading>{translate('cmpCostTitle')}</BlockHeading>
             <TeamCost
               them={{
                 name: them.name,
@@ -137,9 +138,7 @@ export default async function ComparePage({ params }: Props) {
             <div className="mt-10">
               <CompareTable lang={lang} them={them} />
             </div>
-            <p className="mx-auto mt-4 max-w-3xl text-center text-body-sm text-muted-foreground">
-              {translate('cmpLegend', { name: them.name })}
-            </p>
+            <Caption>{translate('cmpLegend', { name: them.name })}</Caption>
           </Container>
         </section>
       </OfferProvider>

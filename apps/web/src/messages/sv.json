@@ -1166,6 +1166,7 @@
   "cmpPaidAddOn": "Betalt tillägg",
   "cmpDashMeans": "; ett streck betyder att det inte erbjuds eller att vi inte hittade det, och ”Inte jämfört” att vi ännu inte har kontrollerat det på deras webbplats. ",
   "cmpCostEyebrow": "Kostnad",
+  "cmpPlansTitle": "Planer och priser jämförda",
   "cmpCostTitle": "Vad det kostar för ditt team",
   "cmpCostLead": "Välj hur stort ditt team är och hur du betalar. Varje person i arbetsytan betalar planens pris, moms ingår. {name} tar betalt på sitt eget sätt, så vi anger deras publicerade priser utan att räkna om dem.",
   "cmpTeamOf": "{count, plural, one {Team med # person} other {Team med # personer}}",
