@@ -9,6 +9,7 @@ import (
 	"encoding/hex"
 	"fmt"
 	"io/fs"
+	"log/slog"
 	"strings"
 	"time"
 
@@ -93,8 +94,18 @@ func Open(ctx context.Context, url string) (*Store, error) {
 	return &Store{Q: Q{db: pool}, pool: pool}, nil
 }
 
+// The numbered migrations 00001 to lastLegacyVersion were squashed into the migration baselineVersion, which creates
+// the same schema and reference data. lastLegacyRelease is the last release that has them: a database must reach
+// lastLegacyVersion through it before this binary can take it over.
+const (
+	lastLegacyVersion = 130
+	baselineVersion   = 20261201143301
+	lastLegacyRelease = "v0.10.96"
+)
+
 // migrate applies the migrations under a session advisory lock, so instances starting at once take turns. The lock
-// id is the schema's, so separate schemas (the tests') do not wait on each other.
+// id is the schema's, so separate schemas (the tests') do not wait on each other. Migrations are named by their UTC
+// creation time and applied out of order: one merged after a later one was released still runs.
 func migrate(ctx context.Context, pool *pgxpool.Pool) error {
 	files, err := fs.Sub(migrations, "migrations")
 	if err != nil {
@@ -104,13 +115,17 @@ func migrate(ctx context.Context, pool *pgxpool.Pool) error {
 	if err := pool.QueryRow(ctx, `SELECT hashtextextended('goose:' || current_schema(), 0)`).Scan(&lockID); err != nil {
 		return fmt.Errorf("migrations: %w", err)
 	}
+	if err := adoptBaseline(ctx, pool, lockID); err != nil {
+		return fmt.Errorf("migrations: %w", err)
+	}
 	locker, err := lock.NewPostgresSessionLocker(lock.WithLockID(lockID), lock.WithLockTimeout(1, 300))
 	if err != nil {
 		return fmt.Errorf("migrations: %w", err)
 	}
 	db := stdlib.OpenDBFromPool(pool)
 	defer db.Close()
-	p, err := goose.NewProvider(goose.DialectPostgres, db, files, goose.WithSessionLocker(locker))
+	p, err := goose.NewProvider(goose.DialectPostgres, db, files, goose.WithSessionLocker(locker),
+		goose.WithAllowOutofOrder(true))
 	if err != nil {
 		return fmt.Errorf("migrations: %w", err)
 	}
@@ -118,6 +133,46 @@ func migrate(ctx context.Context, pool *pgxpool.Pool) error {
 		return fmt.Errorf("migrations: %w", err)
 	}
 	return nil
+}
+
+// adoptBaseline records the baseline as applied, without running it, on a database the numbered migrations brought to
+// lastLegacyVersion: its schema is already the baseline's. A database without them (new) runs the baseline; one at an
+// earlier numbered version cannot, and is refused. It holds goose's lock id for its transaction, so instances
+// starting at once record it once.
+func adoptBaseline(ctx context.Context, pool *pgxpool.Pool, lockID int64) error {
+	return pgx.BeginFunc(ctx, pool, func(tx pgx.Tx) error {
+		if _, err := tx.Exec(ctx, `SELECT pg_advisory_xact_lock($1)`, lockID); err != nil {
+			return err
+		}
+		var exists bool
+		if err := tx.QueryRow(ctx, `SELECT to_regclass('goose_db_version') IS NOT NULL`).Scan(&exists); err != nil || !exists {
+			return err
+		}
+		var legacy int64
+		var adopted bool
+		if err := tx.QueryRow(ctx, `SELECT coalesce(max(version_id) FILTER (WHERE version_id < $1), 0),
+				coalesce(bool_or(version_id = $1), false)
+			FROM goose_db_version WHERE is_applied AND version_id > 0`, baselineVersion).Scan(&legacy, &adopted); err != nil {
+			return err
+		}
+		switch {
+		case adopted || legacy == 0:
+			return nil
+		case legacy < lastLegacyVersion:
+			return fmt.Errorf("this database is at migration %05d; upgrade to Helvetly %s (migration %05d) first",
+				legacy, lastLegacyRelease, lastLegacyVersion)
+		case legacy > lastLegacyVersion:
+			return fmt.Errorf("this database is at migration %05d, which no release has (the numbered migrations end at %05d)",
+				legacy, lastLegacyVersion)
+		}
+		if _, err := tx.Exec(ctx, `INSERT INTO goose_db_version (version_id, is_applied) VALUES ($1, true)`,
+			baselineVersion); err != nil {
+			return err
+		}
+		slog.Info("migrations: recorded the baseline for a database at the last numbered migration",
+			"baseline", baselineVersion, "numbered", legacy)
+		return nil
+	})
 }
 
 func (s *Store) Close() { s.pool.Close() }
