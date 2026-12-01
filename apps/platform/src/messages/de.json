@@ -6807,5 +6807,7 @@
   "auditDocumentsFolderShared": "Ordner geteilt",
   "auditDocumentsFolderUnshared": "Teilen des Ordners beendet",
   "auditSentenceDocumentsFolderShared": "{via, select, link {Link zum Ordner {folder} erstellt} other {Ordner {folder} mit {client} geteilt}}",
-  "auditSentenceDocumentsFolderUnshared": "{via, select, link {Link zum Ordner {folder} widerrufen} other {Teilen des Ordners {folder} mit {client} beendet}}"
+  "auditSentenceDocumentsFolderUnshared": "{via, select, link {Link zum Ordner {folder} widerrufen} other {Teilen des Ordners {folder} mit {client} beendet}}",
+  "importDocumentsDiscarded": "Import verworfen",
+  "importDocumentsDiscardedBody": "Es wurde nichts erstellt. Lesen Sie {count, plural, one {das ausgewählte Dokument} other {die # ausgewählten Dokumente}} erneut mit KI ein oder schließen Sie."
 }
