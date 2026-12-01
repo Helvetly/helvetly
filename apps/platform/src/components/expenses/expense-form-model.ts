@@ -324,14 +324,17 @@ function conversionAndPaymentErrors(values: FormValues, today: string): FieldErr
   return errors
 }
 
-/** A private deduction is never booked: it needs its category to be saved, the rest when it is known. */
+/** A private deduction is never booked: it needs its category, amount and date (its tax year) to be saved. */
 function validatePrivate(values: FormValues, today: string): FieldErrors {
   const errors: FieldErrors = conversionAndPaymentErrors(values, today)
   const amount = values.lines[0]?.amount.trim() ?? ''
-  if (amount && (parseDecimalInput(amount, 2) === null || amount.startsWith('-')))
+  if (!amount) errors['lines.0.amount'] = translate('enterTheAmount')
+  else if (parseDecimalInput(amount, 2) === null || amount.startsWith('-'))
     errors['lines.0.amount'] = translate('enterAnAmountSuchAs4990')
   if (!values.deduction_category) errors.deduction_category = translate('chooseADeductionCategory')
-  if (values.document_date > today) errors.document_date = translate('theDateCannotBeInTheFuture')
+  if (!values.document_date) errors.document_date = translate('enterTheReceiptDate')
+  else if (values.document_date > today)
+    errors.document_date = translate('theDateCannotBeInTheFuture')
   if (values.note.length > NOTE_MAX)
     errors.note = translate('useAtMostCharacters2', { NOTE_MAX: NOTE_MAX })
   return errors

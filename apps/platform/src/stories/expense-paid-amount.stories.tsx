@@ -110,7 +110,7 @@ export const AmountPaid: Story = {
     await userEvent.type(await paidField(), '132.56')
     await expect(await body.findByText('= 0.872105 CHF per 1 USD')).toBeVisible()
     await waitFor(() => expect(totals()).toHaveTextContent(/In CHF.*132\.56/))
-    await expect(body.queryByRole('textbox', { name: /CHF per 1 USD/ })).toBeNull()
+    await expect(body.queryByRole('textbox', { name: /^Exchange rate/ })).toBeNull()
     await userEvent.click(body.getByRole('button', { name: 'Save draft' }))
     await waitFor(() => expect(saved).toHaveBeenCalledTimes(1))
     const input = saved.mock.calls[0]?.[0]
@@ -129,7 +129,7 @@ export const AmountPaidPhone = phone(AmountPaid)
 export const SwitchingKeepsEntries: Story = {
   play: async () => {
     await inUSD()
-    await userEvent.type(body.getByRole('textbox', { name: /CHF per 1 USD/ }), '0.87')
+    await userEvent.type(body.getByRole('textbox', { name: /^Exchange rate/ }), '0.87')
     await paidMode()
     const paid = await paidField()
     // The rate hint has its line before it shows: the field below does not move when it appears.
@@ -138,7 +138,7 @@ export const SwitchingKeepsEntries: Story = {
     await body.findByText('= 0.872105 CHF per 1 USD')
     await expect(paid.getBoundingClientRect().bottom).toBe(before)
     await userEvent.click(body.getByRole('radio', { name: 'Exchange rate' }))
-    await expect(body.getByRole('textbox', { name: /CHF per 1 USD/ })).toHaveValue('0.87')
+    await expect(body.getByRole('textbox', { name: /^Exchange rate/ })).toHaveValue('0.87')
     await waitFor(() => expect(totals()).toHaveTextContent(/In CHF.*132\.24/))
     await paidMode()
     await expect(await paidField()).toHaveValue('132.56')

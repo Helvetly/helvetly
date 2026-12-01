@@ -42,10 +42,10 @@ export const Data: Story = {
   play: async () => {
     const view = await drawer()
     await expect(await view.findByText('Pillar 3a contribution 2026')).toBeVisible()
-    await expect(view.getByText(/^VIAC · Pillar 3a \/ private pension/)).toBeVisible()
+    await expect(view.getByText(/^VIAC · Private pension \(Pillar 3a, IRA, PER\)/)).toBeVisible()
     await expect(view.getByText('3 deductions')).toBeVisible()
     await expect(view.getByRole('button', { name: 'Download for tax return' })).toBeEnabled()
-    await expect(view.getByText(/check with your tax adviser/)).toBeVisible()
+    await expect(view.getByText(/check with your tax adviser/i)).toBeVisible()
     await expect(asked).toHaveBeenCalledWith(String(new Date().getFullYear()))
   },
 }

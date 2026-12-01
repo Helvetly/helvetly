@@ -195,10 +195,10 @@ export const PrivateDeduction: Story = {
     await expect(view.queryByText('Reclaimable VAT')).toBeNull()
     await expect(view.queryByRole('button', { name: 'Save and book' })).toBeNull()
     // Paid or not, as a business expense, but nobody pays it back.
-    await userEvent.click(view.getByRole('radio', { name: 'Paid' }))
+    await userEvent.click(view.getByRole('switch', { name: /^Paid/ }))
     await expect(await view.findByLabelText('Paid on')).toBeVisible()
     await expect(view.queryByRole('switch', { name: /paid this myself|out of pocket/i })).toBeNull()
-    await expect(view.getByRole('textbox', { name: 'No receipt?' })).toBeVisible()
+    await expect(view.getByRole('textbox', { name: 'Why no receipt?' })).toBeVisible()
     await expect(view.getByRole('textbox', { name: 'Internal note' })).toBeVisible()
     // A novice reads what a field means behind its (?), also from the keyboard.
     await expect(await tipOf(view, 'Supplier')).toBe(
@@ -207,7 +207,7 @@ export const PrivateDeduction: Story = {
     await expect(await tipOf(view, 'What for')).toBe(
       'What you bought or paid for, in your own words.',
     )
-    await expect(view.getByText(/check with your tax adviser/)).toBeVisible()
+    await expect(view.getByText(/check with your tax adviser/i)).toBeVisible()
     await userEvent.click(view.getByRole('button', { name: 'Save' }))
     await expect(await view.findByText('Choose a deduction category.')).toBeVisible()
     await expect(previews).not.toHaveBeenCalled()
@@ -246,15 +246,16 @@ export const PrivateDeductionForeign: Story = {
     await userEvent.click(await view.findByRole('button', { name: /^Deduction category/ }))
     await userEvent.click(await body.findByRole('option', { name: /Training/ }))
     await userEvent.type(view.getByRole('textbox', { name: /^Amount/ }), '200.00')
+    await userEvent.type(view.getByLabelText(/^Receipt date/), '2026-11-03')
     await userEvent.click(view.getByRole('button', { name: /^Currency/ }))
     await userEvent.click(await body.findByRole('option', { name: /EUR/ }))
     await expect(await view.findByText('Conversion to CHF')).toBeVisible()
     await expect(view.getByRole('radio', { name: 'Exchange rate' })).toBeChecked()
-    await userEvent.type(view.getByRole('textbox', { name: /^CHF per 1 EUR/ }), '0.95')
+    await userEvent.type(view.getByRole('textbox', { name: /^Exchange rate/ }), '0.95')
     await userEvent.type(view.getByLabelText('Rate date'), '2026-11-03')
-    await userEvent.click(view.getByRole('radio', { name: 'Paid' }))
+    await userEvent.click(view.getByRole('switch', { name: /^Paid/ }))
     await userEvent.type(
-      view.getByRole('textbox', { name: 'No receipt?' }),
+      view.getByRole('textbox', { name: 'Why no receipt?' }),
       'Course fee paid online',
     )
     await userEvent.click(view.getByRole('button', { name: 'Save' }))

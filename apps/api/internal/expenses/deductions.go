@@ -6,9 +6,11 @@ import (
 )
 
 // A private deduction's category: data, never rules; nothing here says what any country lets a person deduct.
+// Countries only order the platform's list (the seller's country first); any category is accepted anywhere.
 type deductionCategory struct {
-	ID    string `json:"id"`
-	Label string `json:"label"` // English; the platform translates by id (lib/deduction-categories.ts)
+	ID        string   `json:"id"`
+	Label     string   `json:"label"` // English; the platform translates by id (lib/deduction-categories.ts)
+	Countries []string `json:"countries,omitempty"`
 }
 
 //go:embed deductions.json
