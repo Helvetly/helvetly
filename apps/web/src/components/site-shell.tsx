@@ -35,6 +35,16 @@ export function SiteShell({ lang, children }: { lang: Locale; children: ReactNod
     <html lang={lang} suppressHydrationWarning className={fontClassName}>
       {/* Browser extensions (Grammarly, ColorZilla…) add attributes to <body> before hydration; not our markup. */}
       <body className="min-h-svh" suppressHydrationWarning>
+        {/* Cookieless Ahrefs Web Analytics in the static HTML (React puts an async script in <head>), so Ahrefs'
+            installation check finds it. Its public key is set only by the production build
+            (NEXT_PUBLIC_AHREFS_ANALYTICS_KEY; empty = none). */}
+        {process.env.NEXT_PUBLIC_AHREFS_ANALYTICS_KEY && (
+          <script
+            async
+            src="https://analytics.ahrefs.com/analytics.js"
+            data-key={process.env.NEXT_PUBLIC_AHREFS_ANALYTICS_KEY}
+          />
+        )}
         <TranslatorSafeDom />
         <ThemeProvider>
           <LanguageProvider language={lang}>
