@@ -812,14 +812,16 @@ function CodeField({
         onChange={(event) => onChange(event.target.value.trim())}
         className={cn(inputClass, 'tabular-nums')}
       />
-      {/* a line kept even without a name, so typing never moves the fields below */}
-      <p
-        lang={chart.language}
-        title={name || undefined}
-        className="truncate text-xs text-muted-foreground"
-      >
-        {name || '\u00a0'}
-      </p>
+      {/* a line kept even without a name, so typing never moves the fields below; an error takes its place */}
+      {!error && (
+        <p
+          lang={chart.language}
+          title={name || undefined}
+          className="truncate text-xs text-muted-foreground"
+        >
+          {name || '\u00a0'}
+        </p>
+      )}
     </FormField>
   )
 }
