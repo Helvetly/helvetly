@@ -83,9 +83,12 @@ export function ArticleView({
     <main className="pt-32 pb-24 sm:pt-40">
       <script
         type="application/ld+json"
-        // JSON.stringify output is safe in a script once "<" cannot close it.
+        // JSON.stringify output is safe in a script once no "<", ">" or "&" is left as markup.
         dangerouslySetInnerHTML={{
-          __html: JSON.stringify(articleSchema(lang, path, article)).replaceAll('<', '\\u003c'),
+          __html: JSON.stringify(articleSchema(lang, path, article)).replace(
+            /[<>&]/g,
+            (c) => `\\u${c.charCodeAt(0).toString(16).padStart(4, '0')}`,
+          ),
         }}
       />
       <Container className="grid gap-12 lg:grid-cols-[240px_1fr]">
