@@ -12,6 +12,7 @@ import {
   expandDates,
   instantOf,
   localOf,
+  matchSummary,
   needsMarking,
   occurrencesCsv,
   periodLabel,
@@ -192,6 +193,32 @@ describe('recurrenceSummary', () => {
     ],
   ])('%j from %s', (rule, start, text) => {
     expect(recurrenceSummary(rule, start)).toBe(text)
+  })
+})
+
+describe('matchSummary', () => {
+  const first = '2026-12-01T09:00:00Z' // Tuesday, 10:00 in Zurich
+  it.each<[Parameters<typeof matchSummary>[0], string]>([
+    [
+      {
+        repeats: { freq: 'weekly', interval: 1, by_day: ['TU'], until: null },
+        count: 12,
+        first_starts_at: first,
+      },
+      'Every week on Tue at 10:00 · 12 events',
+    ],
+    [
+      {
+        repeats: { freq: 'weekly', interval: 2, by_day: ['TU', 'TH'], until: '2027-03-01' },
+        count: 1,
+        first_starts_at: first,
+      },
+      'Every 2 weeks on Tue and Thu at 10:00 · 1 event',
+    ],
+    [{ repeats: null, count: 3, first_starts_at: first }, '3 events from Tue 1 Dec'],
+    [{ repeats: null, count: 1, first_starts_at: first }, 'Tue 1 Dec, 10:00'],
+  ])('%j', (match, text) => {
+    expect(matchSummary(match, 'Europe/Zurich')).toBe(text)
   })
 })
 

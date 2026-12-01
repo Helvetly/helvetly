@@ -109,6 +109,7 @@ export const AUDIT_KINDS = [
   'scheduling.attendance_changed',
   'scheduling.waived',
   'scheduling.moved_from_calendar',
+  'scheduling.calendar_event_linked',
   'scheduling.request_decided',
   'scheduling.booking_link_created',
   'scheduling.booking_link_revoked',
@@ -425,6 +426,7 @@ function words(event: FinancialEvent): { line: string; amount: string | null } {
         change: text(event.payload.change),
         provider: text(event.payload.provider),
         count: Number(event.payload.count) || 1,
+        sessions: Number(event.payload.sessions) || 1,
       }),
       amount: null,
     }
