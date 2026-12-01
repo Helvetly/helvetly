@@ -35,6 +35,7 @@ export default async function GuidePage({ params }: Props) {
   return (
     <ArticleView
       lang={lang}
+      path={`/guides/${guide.slug}`}
       article={guide}
       kicker={
         <>

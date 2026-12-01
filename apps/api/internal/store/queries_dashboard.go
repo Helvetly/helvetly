@@ -109,3 +109,24 @@ func (s *Store) DashboardRead(ctx context.Context, fn func(Q) error) error {
 		return fn(q)
 	})
 }
+
+// DashboardEngagementSpan is one engagement's person (its participant, else its client) and the days it ran: from its
+// start to the first of its end, cancellation and done dates (none: still running).
+type DashboardEngagementSpan struct {
+	Person, Start string
+	End           *string
+}
+
+func (q Q) DashboardEngagementSpans(ctx context.Context, workspaceID string) ([]DashboardEngagementSpan, error) {
+	rows, err := q.db.Query(ctx, `SELECT COALESCE(participant_contact_id, client_id), to_char(start_date,'YYYY-MM-DD'),
+		to_char(LEAST(end_date, cancelled_on, done_on),'YYYY-MM-DD')
+		FROM engagements WHERE workspace_id=$1 AND deleted_at IS NULL`, workspaceID)
+	if err != nil {
+		return nil, err
+	}
+	return pgx.CollectRows(rows, func(r pgx.CollectableRow) (DashboardEngagementSpan, error) {
+		var s DashboardEngagementSpan
+		err := r.Scan(&s.Person, &s.Start, &s.End)
+		return s, err
+	})
+}

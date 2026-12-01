@@ -14,7 +14,7 @@ import type { Product } from '@/lib/products'
 import type { Template } from '@/lib/templates'
 import type { VATReturn } from '@/lib/vat-return'
 import { clientArchiveHandlers } from '@/mocks/clients'
-import { dashboard, sampleActivity } from '@/mocks/data'
+import { activeClientMonths, dashboard, sampleActivity } from '@/mocks/data'
 import { employeesHandlers } from '@/mocks/employees'
 import { heidiHandlers } from '@/mocks/heidi'
 import { notificationHandlers } from '@/mocks/notifications'
@@ -811,6 +811,9 @@ export const shellHandlers = [
   http.get('/api/v1/products/:id', one(products)),
   http.get('/api/v1/products', () => HttpResponse.json(page(products))),
   http.get('/api/v1/reports/key-figures', () => HttpResponse.json(dashboard)),
+  http.get('/api/v1/reports/active-clients', () =>
+    HttpResponse.json({ months: activeClientMonths }),
+  ),
   ...employeesHandlers,
   ...notificationHandlers,
   ...heidiHandlers,
