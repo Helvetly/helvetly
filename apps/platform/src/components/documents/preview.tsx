@@ -72,6 +72,7 @@ import {
   tagCounts,
   docQuery,
   useParticipantShares,
+  useRecordShares,
   useShares,
   type DocFile,
   type DocLink,
@@ -786,15 +787,22 @@ function ClientsPanel({
 }) {
   const shares = useShares(file.id)
   const participants = useParticipantShares(file.id)
+  const records = useRecordShares(file.id)
   const actions = useShareActions(file.id)
   const blocked = shares.error instanceof ApiError && shares.error.status === 404
   const shareOf = new Map(shares.data?.map((share) => [share.client_id, share]))
+  const recordOf = new Map(records.data?.map((record) => [record.client_id, record.via]))
   const linked = file.links.filter((link) => link.type === 'client')
+  const others = [
+    ...(shares.data ?? []).map((share) => ({ id: share.client_id, name: share.client_name })),
+    ...(records.data ?? []).map((record) => ({ id: record.client_id, name: record.client_name })),
+  ]
   const rows = [
     ...linked.map((link) => ({ id: link.id, name: link.label, link })),
-    ...(shares.data ?? [])
-      .filter((share) => !linked.some((link) => link.id === share.client_id))
-      .map((share) => ({ id: share.client_id, name: share.client_name, link: undefined })),
+    ...others
+      .filter((row) => !linked.some((link) => link.id === row.id))
+      .filter((row, i, all) => all.findIndex((other) => other.id === row.id) === i)
+      .map((row) => ({ ...row, link: undefined })),
   ]
   const ready = shares.isSuccess && canWrite
   return (
@@ -826,13 +834,16 @@ function ClientsPanel({
         <ul className="grid grid-cols-[minmax(0,1fr)] gap-0.5">
           {rows.map(({ id, name, link }) => {
             const share = shareOf.get(id)
+            // Shown with its record whatever the shares say: the switch only stands for that, it cannot hide it.
+            const via = share ? undefined : recordOf.get(id)
             return (
               <ClientRow
                 key={id}
                 name={link ? linkLabel(link) : name}
                 href={link ? linkHref(link) : clientHref(id)}
-                visible={Boolean(share)}
-                disabled={!ready || blocked || actions.busy(id)}
+                visible={Boolean(share ?? via)}
+                disabled={!ready || blocked || actions.busy(id) || Boolean(via)}
+                hint={via && translate('documentShareRecordHint')}
                 onVisible={(on) =>
                   on
                     ? actions.share(id)
@@ -842,7 +853,9 @@ function ClientsPanel({
                   <>
                     {link && <span>{translate('documentShareLinkedHint')}</span>}
                     {link && <span aria-hidden>·</span>}
-                    {share ? (
+                    {via ? (
+                      <span>{translate(RECORD_VIA[via])}</span>
+                    ) : share ? (
                       <ExpiryMenu
                         name={name}
                         expiresAt={share.expires_at}
@@ -894,6 +907,12 @@ function ClientsPanel({
 
 const clientHref = (id: string) => `/clients?id=${encodeURIComponent(id)}`
 
+const RECORD_VIA = {
+  invoice: 'documentShareViaInvoice',
+  quote: 'documentShareViaQuote',
+  signature: 'documentShareViaSignature',
+} as const
+
 function ClientRow({
   name,
   href,
@@ -902,6 +921,7 @@ function ClientRow({
   onVisible,
   meta,
   unlink,
+  hint,
 }: {
   name: string
   href: string
@@ -910,6 +930,7 @@ function ClientRow({
   onVisible: (on: boolean) => void
   meta: ReactNode
   unlink?: ReactNode
+  hint?: string
 }) {
   return (
     <li className="group/link flex min-h-12 min-w-0 items-center gap-2.5 rounded-lg px-2 py-1.5 hover:bg-muted/60">
@@ -940,7 +961,7 @@ function ClientRow({
           </span>
         </TooltipTrigger>
         <TooltipContent className="max-w-64 text-pretty">
-          {translate('documentShareNoEmail')}
+          {hint ?? translate('documentShareNoEmail')}
         </TooltipContent>
       </Tooltip>
     </li>

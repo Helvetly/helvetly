@@ -826,6 +826,10 @@ func (s *Service) contractCreate(w http.ResponseWriter, r *http.Request, sess st
 				"The contract is in Documents, but the email could not be sent. Try again in a minute.", map[string]any{"document_id": file.ID})
 		}
 		out.EmailedTo = &to
+		// Sent to the client, so it is in the client's portal too: the only portal list an emailed contract has.
+		if err := s.db.ShareDocument(ctx, ws, file.ID, src.client.ID, sess.User.ID, s.now()); err != nil {
+			s.log.ErrorContext(ctx, "share emailed contract", "document", file.ID, "error", err)
+		}
 	case "signature":
 		id, err := s.sign.Create(r, sess, contractSigning(in, title, file.ID, printed))
 		if err != nil { // the contract stays in Documents: a retry names it (document_id) to send it again

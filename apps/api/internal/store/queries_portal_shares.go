@@ -100,6 +100,51 @@ func (q Q) DocumentShares(ctx context.Context, workspaceID, documentID string) (
 	return out, rows.Err()
 }
 
+// RecordShare: a client who sees the document in the portal with its record (the invoice on the Invoices page, the
+// sent quote's PDF among the documents, the signature request), not as a file shared by hand. The portal shows it
+// there whatever its shares say, so it is never shared as well: the client would see it twice.
+type RecordShare struct {
+	ClientID   string `json:"client_id"`
+	ClientName string `json:"client_name"`
+	Via        string `json:"via"` // invoice, quote or signature
+}
+
+// DocumentRecordShares: the clients who see the document with its record, as the portal decides it: a non-draft
+// invoice whose PDF or imported original it is, a sent quote revision's PDF (to the client it went to), a signature
+// request's original or completed signed copy (its quote's client, else the original's linked client; shortcut: a
+// request owned only by the Clients/<client> folder it was sent from is not named, the portal's own query is).
+func (q Q) DocumentRecordShares(ctx context.Context, workspaceID, documentID string) ([]RecordShare, error) {
+	rows, err := q.db.Query(ctx, `SELECT DISTINCT ON (c.id) c.id, c.name, x.via FROM documents d
+		CROSS JOIN LATERAL (
+			SELECT i.client_id AS client, 'invoice' AS via, 1 AS rank FROM invoices i
+			WHERE i.workspace_id = d.workspace_id AND i.status <> 'draft' AND (i.source_document_id = d.id OR i.pdf_key = d.object_key)
+			UNION ALL
+			SELECT coalesce(qr.snapshot->>'client_id', t.client_id), 'quote', 2 FROM quote_revisions qr JOIN quotes t ON t.id = qr.quote_id
+			WHERE qr.workspace_id = d.workspace_id AND qr.pdf_key = d.object_key
+			UNION ALL
+			SELECT coalesce((SELECT t.client_id FROM quote_contracts qc JOIN quotes t ON t.id = qc.quote_id
+					WHERE qc.workspace_id = r.workspace_id AND qc.document_id = r.document_id ORDER BY qc.created_at DESC LIMIT 1),
+				(SELECT min(l.target_id) FROM document_links l WHERE l.document_id = r.document_id AND l.target_type = 'client')), 'signature', 3
+			FROM signature_requests r WHERE r.workspace_id = d.workspace_id AND r.status <> 'revoked'
+				AND (r.document_id = d.id OR (r.status = 'completed' AND r.signed_document_id = d.id))) x
+		JOIN clients c ON c.workspace_id = d.workspace_id AND c.id = x.client AND c.deleted_at IS NULL
+		WHERE d.workspace_id = $1 AND d.id = $2 AND d.deleted_at IS NULL AND NOT d.hr_private
+		ORDER BY c.id, x.rank`, workspaceID, documentID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := []RecordShare{}
+	for rows.Next() {
+		var s RecordShare
+		if err := rows.Scan(&s.ClientID, &s.ClientName, &s.Via); err != nil {
+			return nil, err
+		}
+		out = append(out, s)
+	}
+	return out, rows.Err()
+}
+
 // sentQuotePDFs: the documents holding the PDF of a quote revision as sent to client $2 of workspace $1. A revision
 // keeps the client it went to in its snapshot (a later revision may go to another).
 const sentQuotePDFs = `SELECT d.id, coalesce(qr.sent_at, qr.created_at) AS at, t.number, qr.revision

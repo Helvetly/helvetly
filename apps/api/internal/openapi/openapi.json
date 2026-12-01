@@ -13060,6 +13060,19 @@
             "items": {
               "$ref": "#/components/schemas/DocumentShare"
             }
+          },
+          "records": {
+            "type": "array",
+            "description": "Clients who see the document in the portal with its record (an issued invoice, a sent quote, a signature request), whatever its shares say.",
+            "items": {
+              "type": "object",
+              "properties": {
+                "client_id": { "type": "string" },
+                "client_name": { "type": "string" },
+                "via": { "type": "string", "enum": ["invoice", "quote", "signature"] }
+              },
+              "required": ["client_id", "client_name", "via"]
+            }
           }
         },
         "required": ["data"]

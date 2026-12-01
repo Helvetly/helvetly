@@ -237,6 +237,14 @@ are the reference.
   scope. The checks cover document reads, lists, grouped archives and shares, including staff previews and
   signed-in members redeeming existing links. Previously queued ZIPs without a file manifest must be regenerated.
   External recipients keep their existing grants. The workspace export omits public share credentials.
+  A record's file (a non-draft invoice's PDF or imported original, credit notes included; a sent quote's PDF; a
+  contract and its signed copy; an engagement's document) is linked to the record's client by `store.AutoTag` when it is
+  filed, and the files from before by the start-up backfill (00126); `documents.auto_linked_client` keeps a link a
+  person removed from coming back. Such a file is never also shared, since the portal already shows it with its record:
+  invoices on its Invoices page (one addressed to a participant to them as well), sent quotes' PDFs among the documents,
+  signature requests with their signed copies. `GET /api/v1/documents/{id}/shares` names those clients in `records`
+  (`via` invoice, quote or signature), and the viewer's Clients card shows them visible and locked. A contract emailed
+  from a quote is shared with its client.
 - **Documents grouped views** (`store/queries_document_groups.go`, `documents/groups.go`): Group by type, year or
   client is computed from each file, never stored, and moves nothing. Type: the record it belongs to (an invoice's or
   quote's PDF, an imported original, a receipt's expense, a signature's PDF), then its system folder (`Tax Documents`
