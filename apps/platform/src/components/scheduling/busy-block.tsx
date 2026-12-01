@@ -169,6 +169,12 @@ function BusyDetailsView({
             {details?.title || translate('schedBusy')}
           </p>
           <p className="text-body-sm text-muted-foreground tabular-nums">{when(block, zone)}</p>
+          {details?.calendar && (
+            <p className="flex min-w-0 items-center gap-1.5 text-caption text-muted-foreground">
+              <CalendarClock aria-hidden className="size-3.5 shrink-0" />
+              <span className="truncate">{details.calendar}</span>
+            </p>
+          )}
         </div>
       </div>
       {details ? (
@@ -191,45 +197,35 @@ function BusyDetailsView({
             </p>
           )}
           {details.guests?.length ? <Guests guests={details.guests} onLeave={onLeave} /> : null}
-          {block.link && (
-            <div className="grid gap-2">
-              {suggested && (
-                <p className="text-caption text-muted-foreground">
-                  {translate('schedLooksLikeSession', {
-                    name: suggested.participant
-                      ? `${suggested.participant.name} · ${suggested.name}`
-                      : suggested.name,
-                  })}
-                </p>
+          {block.link && suggested && (
+            <p className="text-caption text-muted-foreground">
+              {translate('schedLooksLikeSession', {
+                name: suggested.participant
+                  ? `${suggested.participant.name} · ${suggested.name}`
+                  : suggested.name,
+              })}
+            </p>
+          )}
+          {(block.link || details.url) && (
+            <div className="grid gap-2 border-t pt-3">
+              {block.link && (
+                <Button type="button" size="sm" onClick={onLink}>
+                  <CalendarPlus aria-hidden />
+                  {translate('schedMakeItSession')}
+                </Button>
               )}
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                className="justify-self-start"
-                onClick={onLink}
-              >
-                <CalendarPlus aria-hidden />
-                {translate('schedMakeItSession')}
-              </Button>
+              {details.url && (
+                <Button asChild variant="outline" size="sm">
+                  <a href={details.url} target="_blank" rel="noreferrer">
+                    {translate(
+                      details.provider === 'microsoft' ? 'schedOpenInOutlook' : 'schedOpenInGoogle',
+                    )}
+                    <ArrowUpRight aria-hidden />
+                  </a>
+                </Button>
+              )}
             </div>
           )}
-          <div className="flex flex-wrap items-center justify-between gap-2 border-t pt-3">
-            <span className="flex min-w-0 items-center gap-1.5 text-caption text-muted-foreground">
-              <CalendarClock aria-hidden className="size-3.5 shrink-0" />
-              <span className="truncate">{details.calendar}</span>
-            </span>
-            {details.url && (
-              <Button asChild variant="outline" size="sm">
-                <a href={details.url} target="_blank" rel="noreferrer">
-                  {translate(
-                    details.provider === 'microsoft' ? 'schedOpenInOutlook' : 'schedOpenInGoogle',
-                  )}
-                  <ArrowUpRight aria-hidden />
-                </a>
-              </Button>
-            )}
-          </div>
         </>
       ) : (
         <p className="text-body-sm text-muted-foreground">
