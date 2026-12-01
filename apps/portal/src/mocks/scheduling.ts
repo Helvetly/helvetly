@@ -213,7 +213,8 @@ export const tomorrowSession: ClientSession = session({
   location: null,
   host_name: 'Renata Giannini',
   client_note: null,
-  deadline: iso(noon - 24 * HOUR),
+  // Free cancellation already over at any hour, so the overview lists it as the next session, not a deadline.
+  deadline: iso(noon - 48 * HOUR),
 })
 
 export const upcomingSessions: ClientSession[] = [
