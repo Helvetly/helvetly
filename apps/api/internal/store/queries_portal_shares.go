@@ -51,7 +51,7 @@ func (q Q) ShareDocument(ctx context.Context, workspaceID, documentID, clientID,
 		WHERE d.workspace_id = $1 AND d.id = $2 AND d.deleted_at IS NULL AND NOT d.hr_private
 		  AND c.workspace_id = $1 AND c.id = $3 AND c.deleted_at IS NULL
 		ON CONFLICT (document_id, client_id) DO UPDATE
-		SET expires_at = EXCLUDED.expires_at, created_at = EXCLUDED.created_at, shared_by = EXCLUDED.shared_by
+		SET expires_at = EXCLUDED.expires_at, created_at = EXCLUDED.created_at, shared_by = EXCLUDED.shared_by, auto = false
 		WHERE document_shares.expires_at <= EXCLUDED.created_at`, workspaceID, documentID, clientID, userID, now, expiry)
 	if err != nil || tag.RowsAffected() > 0 {
 		return err
@@ -62,9 +62,10 @@ func (q Q) ShareDocument(ctx context.Context, workspaceID, documentID, clientID,
 		workspaceID, documentID, clientID).Scan(&one)
 }
 
-// SetDocumentShareExpiry changes an active share's expiry (nil: never); ErrNotFound when there is no active share.
+// SetDocumentShareExpiry changes an active share's expiry (nil: never); ErrNotFound when there is no active share. An
+// automatic share becomes the person's: it stays when the file leaves the folder that shared it.
 func (q Q) SetDocumentShareExpiry(ctx context.Context, workspaceID, documentID, clientID string, now time.Time, expiresAt *time.Time) error {
-	tag, err := q.db.Exec(ctx, `UPDATE document_shares SET expires_at = $4
+	tag, err := q.db.Exec(ctx, `UPDATE document_shares SET expires_at = $4, auto = false
 		WHERE workspace_id = $1 AND document_id = $2 AND client_id = $3 AND (expires_at IS NULL OR expires_at > $5)`,
 		workspaceID, documentID, clientID, expiresAt, now)
 	if err != nil {

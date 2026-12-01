@@ -6742,6 +6742,7 @@
   "documentShareNoEmail": "Viditelné v portálu klienta — žádný e-mail se neodesílá.",
   "documentShareVisibleToggle": "Viditelné v portálu {name}",
   "documentShareNotVisible": "Není v portálu",
+  "documentShareInPortal": "V portálu",
   "documentShareViaInvoice": "V portálu u faktury",
   "documentShareViaQuote": "V portálu u nabídky",
   "documentShareViaSignature": "V portálu u žádosti o podpis",

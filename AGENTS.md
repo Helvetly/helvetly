@@ -232,7 +232,15 @@ are the reference.
   keep them, and they take no room of a person's 10. The platform's kind labels (`lib/document-tags.ts`) are held to
   `tags.Kinds` by a Go test.
 - **Document sharing** (`internal/documents/shares.go`, `share_links.go`): client portal shares optionally expire.
-  The portal checks expiry for lists and downloads, and streams time-limited shares directly. Public share links are
+  The portal checks expiry for lists and downloads, and streams time-limited shares directly. A client's contract is
+  shared with its portal by the app (`store.AutoTag` → `shareContract`, 00129, also the start-up backfill): a file in
+  the client's `Contracts` system folder, not a record's file (a contract made from a quote reaches the portal when
+  emailed), not sent for signature and not named like a template, sample or draft (`tags.TemplateWords`); in
+  participants mode the one participant whose name the file name holds gets it (`document_participant_shares`), else
+  the company. Such shares carry `auto`; `documents.auto_shared_with` remembers whom, so a share a person stops never
+  comes back while that stays the same, and leaving the folder removes only an `auto` share (a person changing its
+  expiry makes it theirs). Never automatic: bank statements (they hold other clients' and the business's own
+  movements), payment confirmations, plain folders, HR files. Not audited, like a person's share of a file. Public share links are
   session-managed and revocable (`document_share_links`), with only a hash of the random token stored. The link puts
   the token in a URL fragment. The recipient opens the download page and chooses Download, which submits the token
   in a POST body and streams the complete file without a separate storage URL. A one-time link is claimed atomically

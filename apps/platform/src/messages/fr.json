@@ -6742,6 +6742,7 @@
   "documentShareNoEmail": "Visible dans le portail du client — aucun e-mail n’est envoyé.",
   "documentShareVisibleToggle": "Visible dans le portail de {name}",
   "documentShareNotVisible": "Pas dans le portail",
+  "documentShareInPortal": "Dans le portail",
   "documentShareViaInvoice": "Dans le portail avec la facture",
   "documentShareViaQuote": "Dans le portail avec le devis",
   "documentShareViaSignature": "Dans le portail avec la demande de signature",

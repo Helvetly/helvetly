@@ -6742,6 +6742,7 @@
   "documentShareNoEmail": "Visible in the client’s portal — no email is sent.",
   "documentShareVisibleToggle": "Visible in {name}’s portal",
   "documentShareNotVisible": "Not in portal",
+  "documentShareInPortal": "In portal",
   "documentShareViaInvoice": "In the portal with the invoice",
   "documentShareViaQuote": "In the portal with the quote",
   "documentShareViaSignature": "In the portal with the signature request",

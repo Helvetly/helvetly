@@ -6742,6 +6742,7 @@
   "documentShareNoEmail": "Im Portal des Kunden sichtbar – es wird keine E-Mail gesendet.",
   "documentShareVisibleToggle": "Im Portal von {name} sichtbar",
   "documentShareNotVisible": "Nicht im Portal",
+  "documentShareInPortal": "Im Portal",
   "documentShareViaInvoice": "Im Portal bei der Rechnung",
   "documentShareViaQuote": "Im Portal bei der Offerte",
   "documentShareViaSignature": "Im Portal bei der Signaturanfrage",
