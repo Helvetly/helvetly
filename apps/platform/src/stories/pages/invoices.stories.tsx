@@ -178,6 +178,43 @@ export const DetailSendOptional: Story = {
 }
 export const DetailSendOptionalPhone = phone(DetailSendOptional)
 
+const skipBodies: unknown[] = []
+
+/** Skip records that it won't be sent through Helvetly: Sent shows Skipped with a dash, and Undo takes it back. */
+export const DetailSkipSend: Story = {
+  parameters: pageParameters('/invoices', { id: unsent.id }, [
+    http.get(`/api/v1/invoices/${unsent.id}`, () => HttpResponse.json({ data: unsent })),
+    http.post(`/api/v1/invoices/${unsent.id}/send`, async ({ request }) => {
+      const body: unknown = await request.json()
+      skipBodies.push(body)
+      const skipped = typeof body === 'object' && body !== null && 'skipped' in body && body.skipped
+      return HttpResponse.json({
+        data: { ...unsent, send_skipped_at: skipped ? '2026-11-20T09:00:00Z' : null },
+      })
+    }),
+  ]),
+  play: async ({ canvasElement }) => {
+    skipBodies.length = 0
+    const body = within(canvasElement.ownerDocument.body)
+    const sheet = within(await body.findByRole('dialog'))
+    await userEvent.click(await sheet.findByRole('button', { name: 'Skip' }))
+    await waitFor(() => expect(skipBodies).toEqual([{ email: false, skipped: true }]))
+    await expect(await sheet.findByText(/^Skipped ·/)).toBeVisible()
+    await expect(sheet.queryByRole('button', { name: 'Mark as sent' })).toBeNull()
+    await expect(sheet.queryByText(/· optional/)).toBeNull()
+    await expect(sheet.getByText('Next')).toBeVisible()
+    await userEvent.click(sheet.getByRole('button', { name: 'Undo' }))
+    await waitFor(() =>
+      expect(skipBodies).toEqual([
+        { email: false, skipped: true },
+        { email: false, skipped: false },
+      ]),
+    )
+    await expect(await sheet.findByRole('button', { name: 'Mark as sent' })).toBeVisible()
+  },
+}
+export const DetailSkipSendPhone = phone(DetailSkipSend)
+
 const paidUnsent: Invoice = {
   ...scheduledInvoice,
   status: 'paid',

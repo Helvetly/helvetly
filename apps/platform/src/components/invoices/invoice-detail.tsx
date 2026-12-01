@@ -24,6 +24,7 @@ import {
   ExternalLink,
   FolderOpen,
   Mail,
+  Minus,
   Pencil,
   Send,
   Stamp,
@@ -77,6 +78,7 @@ import {
   UNITS,
   useDeletePayment,
   useDeleteRefund,
+  useSendInvoice,
   useInvoice,
   useInvoiceAction,
   useInvoiceDeliveries,
@@ -225,7 +227,7 @@ const approvedAt = (approval: Approval) =>
 
 /**
  * Created → (Approval →) Issued → Sent → Paid, with the dates each step happened. Sent is optional (the PDF may go by
- * post, by hand or through the portal), so it can be marked from here and never blocks Paid.
+ * post, by hand or through the portal), so it can be marked from here, or skipped, and never blocks Paid.
  */
 function Timeline({
   invoice,
@@ -239,14 +241,36 @@ function Timeline({
   const credit = invoice.kind === 'credit_note'
   const proforma = invoice.kind === 'proforma'
   const markSent = useMarkSent()
+  const send = useSendInvoice()
+  const setSkipped = (skipped: boolean) =>
+    send.mutate(
+      { id: invoice.id, input: { email: false, skipped } },
+      { onError: (error) => toast.error(errorMessage(error)) },
+    )
   const steps = [
-    { label: translate('created3'), at: invoice.created_at, optional: false },
+    { label: translate('created3'), at: invoice.created_at, optional: false, chosenSkip: false },
     ...(showsApproval(approval)
-      ? [{ label: translate('approval'), at: approvedAt(approval), optional: false }]
+      ? [
+          {
+            label: translate('approval'),
+            at: approvedAt(approval),
+            optional: false,
+            chosenSkip: false,
+          },
+        ]
       : []),
-    { label: translate('issued4'), at: invoice.issued_at, optional: false },
+    { label: translate('issued4'), at: invoice.issued_at, optional: false, chosenSkip: false },
     // A proforma ends when it is sent, so there it is the last step, not an optional one.
-    ...(credit ? [] : [{ label: translate('sent3'), at: invoice.sent_at, optional: !proforma }]),
+    ...(credit
+      ? []
+      : [
+          {
+            label: translate('sent3'),
+            at: invoice.sent_at,
+            optional: !proforma,
+            chosenSkip: !proforma && !invoice.sent_at && Boolean(invoice.send_skipped_at),
+          },
+        ]),
     ...(proforma
       ? []
       : [
@@ -260,22 +284,38 @@ function Timeline({
                   : translate('paid'),
             at: ['paid', 'void', 'replaced'].includes(invoice.status) ? invoice.updated_at : null,
             optional: false,
+            chosenSkip: false,
           },
         ]),
   ]
   const current = steps.findIndex((step) => !step.at && !step.optional)
   const canMark = canManage && invoice.status === 'open'
+  const busy = markSent.pending || send.isPending
+  const quietLink =
+    'rounded-sm underline underline-offset-2 hover:text-foreground disabled:opacity-50'
   return (
-    <ol className="grid" style={{ gridTemplateColumns: `repeat(${steps.length}, minmax(0, 1fr))` }}>
+    // The last step takes only its own width, so the line runs across the whole drawer.
+    <ol
+      className="grid"
+      style={{ gridTemplateColumns: `repeat(${steps.length - 1}, minmax(0, 1fr)) auto` }}
+    >
       {steps.map((step, i) => {
         const done = Boolean(step.at)
-        const skippable = step.optional && !done
+        const skippable = step.optional && !done && !step.chosenSkip
         const skippedAt = (j: number) =>
-          Boolean(steps[j]?.optional && !steps[j]?.at && steps.slice(j + 1).some((s) => s.at))
+          Boolean(
+            steps[j]?.optional &&
+            !steps[j]?.at &&
+            !steps[j]?.chosenSkip &&
+            steps.slice(j + 1).some((s) => s.at),
+          )
         // An optional step the document went past without it: amber, with its lines to and from it.
         const skipped = skippedAt(i)
         return (
-          <li key={step.label} className="relative grid gap-1.5 pr-2">
+          <li
+            key={step.label}
+            className={cn('relative grid gap-1.5', i < steps.length - 1 && 'pr-2')}
+          >
             <span className="flex items-center">
               {skipped ? (
                 <Tooltip>
@@ -293,18 +333,22 @@ function Timeline({
                 </Tooltip>
               ) : (
                 <span
+                  data-step-state={step.chosenSkip ? 'not-sent' : undefined}
                   className={cn(
                     'z-10 flex size-[18px] shrink-0 items-center justify-center rounded-full',
                     done
                       ? 'bg-success-solid text-white'
-                      : skippable
-                        ? 'border border-dashed border-muted-foreground/50 bg-card'
-                        : i === current
-                          ? 'bg-card ring-[1.5px] ring-brand-solid ring-inset'
-                          : 'bg-card ring-1 ring-border ring-inset',
+                      : step.chosenSkip
+                        ? 'bg-muted text-muted-foreground'
+                        : skippable
+                          ? 'border border-dashed border-muted-foreground/50 bg-card'
+                          : i === current
+                            ? 'bg-card ring-[1.5px] ring-brand-solid ring-inset'
+                            : 'bg-card ring-1 ring-border ring-inset',
                   )}
                 >
                   {done && <Check className="size-3" strokeWidth={3} />}
+                  {step.chosenSkip && <Minus className="size-3" strokeWidth={2.5} />}
                 </span>
               )}
               {i < steps.length - 1 && (
@@ -334,20 +378,55 @@ function Timeline({
             <span className="-mt-1 text-[12px] text-muted-foreground tabular-nums">
               {step.at ? (
                 formatDate(step.at)
+              ) : step.chosenSkip ? (
+                <>
+                  {translate('skipped2')}
+                  {canMark && (
+                    <>
+                      {' · '}
+                      <button
+                        type="button"
+                        disabled={busy}
+                        onClick={() => setSkipped(false)}
+                        className={quietLink}
+                      >
+                        {translate('undo')}
+                      </button>
+                    </>
+                  )}
+                </>
               ) : skippable && canMark ? (
-                <Tooltip>
-                  <TooltipTrigger asChild>
-                    <button
-                      type="button"
-                      disabled={markSent.pending}
-                      onClick={() => markSent.mark(invoice)}
-                      className="rounded-sm underline underline-offset-2 hover:text-foreground disabled:opacity-50"
-                    >
-                      {translate('markAsSent')}
-                    </button>
-                  </TooltipTrigger>
-                  <TooltipContent className="max-w-64">{translate('markAsSentTip')}</TooltipContent>
-                </Tooltip>
+                <>
+                  <Tooltip>
+                    <TooltipTrigger asChild>
+                      <button
+                        type="button"
+                        disabled={busy}
+                        onClick={() => markSent.mark(invoice)}
+                        className={quietLink}
+                      >
+                        {translate('markAsSent')}
+                      </button>
+                    </TooltipTrigger>
+                    <TooltipContent className="max-w-64">
+                      {translate('markAsSentTip')}
+                    </TooltipContent>
+                  </Tooltip>
+                  {' · '}
+                  <Tooltip>
+                    <TooltipTrigger asChild>
+                      <button
+                        type="button"
+                        disabled={busy}
+                        onClick={() => setSkipped(true)}
+                        className={quietLink}
+                      >
+                        {translate('skip')}
+                      </button>
+                    </TooltipTrigger>
+                    <TooltipContent className="max-w-64">{translate('skipSendTip')}</TooltipContent>
+                  </Tooltip>
+                </>
               ) : i === current ? (
                 translate('next2')
               ) : (

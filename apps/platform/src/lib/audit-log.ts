@@ -29,6 +29,8 @@ export const AUDIT_KINDS = [
   'invoice.replaced',
   'invoice.payment_file_attached',
   'invoice.payment_file_removed',
+  'invoice.send_skipped',
+  'invoice.send_unskipped',
   'payment.added',
   'payment.deleted',
   'refund.added',
@@ -243,6 +245,10 @@ function words(event: FinancialEvent): { line: string; amount: string | null } {
         ),
         amount: null,
       }
+    case 'invoice.send_skipped':
+      return { line: translate('auditSentenceSendSkipped', { record: RECORD }), amount: null }
+    case 'invoice.send_unskipped':
+      return { line: translate('auditSentenceSendUnskipped', { record: RECORD }), amount: null }
     case 'payment.added':
     case 'payment.deleted':
       return {

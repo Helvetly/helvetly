@@ -251,7 +251,7 @@ func (q Q) UnsentPlanPartials(ctx context.Context, now time.Time) ([]UnsentParti
 	rows, err := q.db.Query(ctx, `SELECT i.workspace_id, w.name, w.timezone, i.id
 		FROM invoices i JOIN instalment_plans p ON p.id = i.plan_id JOIN workspaces w ON w.id = i.workspace_id
 			JOIN clients c ON c.id = i.client_id
-		WHERE i.status = 'open' AND i.plan_id IS NOT NULL AND i.sent_at IS NULL AND i.send_uncertain_at IS NULL AND i.send_started_at IS NULL AND i.issued_at > $1::timestamptz - interval '7 days'
+		WHERE i.status = 'open' AND i.plan_id IS NOT NULL AND i.sent_at IS NULL AND i.send_skipped_at IS NULL AND i.send_uncertain_at IS NULL AND i.send_started_at IS NULL AND i.issued_at > $1::timestamptz - interval '7 days'
 			AND p.auto_send AND p.status IN ('active', 'done') AND w.deleted_at IS NULL
 			AND COALESCE(c.billing_email, c.email, i.buyer->>'email') IS NOT NULL
 		ORDER BY i.issued_at, i.id`, now)

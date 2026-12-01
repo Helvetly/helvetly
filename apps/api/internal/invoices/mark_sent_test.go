@@ -3,6 +3,7 @@ package invoices
 import (
 	"context"
 	"net/http"
+	"slices"
 	"testing"
 	"time"
 )
@@ -111,4 +112,66 @@ func TestUnmarkSent(t *testing.T) {
 			}
 		})
 	}
+}
+
+var (
+	skip   = map[string]any{"email": false, "skipped": true}
+	unskip = map[string]any{"email": false, "skipped": false}
+)
+
+// sendSkippedAt is the invoice's send_skipped_at as the API answers it.
+func (e *env) sendSkippedAt(b *browser, id string) *time.Time {
+	e.t.Helper()
+	var out struct {
+		Data struct {
+			SendSkippedAt *time.Time `json:"send_skipped_at"`
+		}
+	}
+	e.do(b, "GET", path(id), nil, http.StatusOK, &out)
+	return out.Data.SendSkippedAt
+}
+
+// Skipping the Sent step records it once (a repeat is no new event), sends nothing, and Undo takes it back; an
+// invoice sent already has nothing to skip.
+func TestSkipSend(t *testing.T) {
+	e := newEnv(t)
+	b, clientID := e.ready()
+	inv := e.issued(b, clientID, nil)
+	e.do(b, "POST", path(inv.ID, "send"), skip, http.StatusOK, nil)
+	e.do(b, "POST", path(inv.ID, "send"), skip, http.StatusOK, nil)
+	if e.sendSkippedAt(b, inv.ID) == nil || e.sentAt(b, inv.ID) != nil {
+		t.Fatal("skip not recorded, or the invoice was marked sent")
+	}
+	if len(e.mail.sent) != 0 {
+		t.Fatalf("%d mails sent", len(e.mail.sent))
+	}
+	e.do(b, "POST", path(inv.ID, "send"), unskip, http.StatusOK, nil)
+	e.do(b, "POST", path(inv.ID, "send"), unskip, http.StatusOK, nil)
+	if at := e.sendSkippedAt(b, inv.ID); at != nil {
+		t.Fatalf("undo left send_skipped_at %v", at)
+	}
+	var kinds []string
+	rows, err := e.raw.Query(context.Background(), `SELECT kind FROM financial_events WHERE subject_id = $1
+		AND kind LIKE 'invoice.send_%' ORDER BY seq`, inv.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for rows.Next() {
+		var k string
+		if err := rows.Scan(&k); err != nil {
+			t.Fatal(err)
+		}
+		kinds = append(kinds, k)
+	}
+	rows.Close()
+	if !slices.Equal(kinds, []string{"invoice.send_skipped", "invoice.send_unskipped"}) {
+		t.Fatalf("audit %v", kinds)
+	}
+
+	sent := e.issued(b, clientID, nil)
+	e.do(b, "POST", path(sent.ID, "send"), noEmail, http.StatusOK, nil)
+	e.fails(b, "POST", path(sent.ID, "send"), skip, http.StatusConflict, "invalid_state")
+	voided := e.issued(b, clientID, nil)
+	e.invoice(b, "POST", path(voided.ID, "void"), map[string]any{"reason": "Falscher Kunde"}, http.StatusOK)
+	e.fails(b, "POST", path(voided.ID, "send"), skip, http.StatusConflict, "invalid_state")
 }
