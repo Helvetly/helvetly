@@ -512,7 +512,7 @@ func (q Q) PeriodActivity(ctx context.Context, workspaceID, from, to string, inv
 				AND issue_date >= ($2 || '-01')::date AND issue_date < ($3 || '-01')::date + interval '1 month'
 			UNION ALL
 			SELECT document_date, 'expenses', currency, status = 'booked', status = 'draft', status = 'booked', total
-			FROM expenses WHERE $5 AND workspace_id = $1 AND deleted_at IS NULL
+			FROM expenses WHERE $5 AND workspace_id = $1 AND deleted_at IS NULL AND kind = 'business'
 				AND document_date >= ($2 || '-01')::date AND document_date < ($3 || '-01')::date + interval '1 month'
 		) activity GROUP BY 1, 2, 3 ORDER BY 1, 2, 3`, workspaceID, from, to, invoices, expenses)
 	if err != nil {

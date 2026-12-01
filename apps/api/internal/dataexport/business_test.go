@@ -172,7 +172,7 @@ func TestWorkspaceBusinessArchiveExpensesTimeAndEmployees(t *testing.T) {
 	files := zipEntries(t, w.Body.String())
 	for name, wants := range map[string][]string{
 		"data/products.json":                                {"Workbook", "Consultation"},
-		"data/expenses.json":                                {"Supplies AG"},
+		"data/expenses.json":                                {"Supplies AG", `"kind": "business"`, `"deduction_category": null`},
 		"data/expense_receipts.json":                        {"rcp_a"},
 		"data/engagements.json":                             {"Consulting project"},
 		"data/engagement_entries.json":                      {"entry_a"},

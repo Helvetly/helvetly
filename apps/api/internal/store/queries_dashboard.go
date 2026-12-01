@@ -38,7 +38,7 @@ func (q Q) DashboardMovements(ctx context.Context, workspaceID, currency, from, 
 func (q Q) DashboardCurrencies(ctx context.Context, workspaceID string, invoices, expenses bool) ([]string, error) {
 	rows, err := q.db.Query(ctx, `SELECT currency FROM (
 		SELECT currency FROM invoices WHERE $2 AND workspace_id=$1 AND status<>'replaced' AND kind IN `+receivableKinds+`
-		UNION SELECT currency FROM expenses WHERE $3 AND workspace_id=$1 AND deleted_at IS NULL AND status<>'void'
+		UNION SELECT currency FROM expenses WHERE $3 AND workspace_id=$1 AND deleted_at IS NULL AND status<>'void' AND kind='business'
 	) currencies ORDER BY currency`, workspaceID, invoices, expenses)
 	if err != nil {
 		return nil, err
@@ -64,7 +64,7 @@ func (q Q) DashboardExpenseSummary(ctx context.Context, workspaceID, currency, t
 		CASE WHEN count(*) FILTER(WHERE e.status='booked')=0 THEN 0 ELSE
 		count(*) FILTER(WHERE e.status='booked' AND EXISTS(SELECT 1 FROM expense_receipts r WHERE r.expense_id=e.id))::float8
 		/count(*) FILTER(WHERE e.status='booked') END
-		FROM expenses e WHERE e.workspace_id=$1 AND e.currency=$2 AND e.deleted_at IS NULL AND e.status<>'void'`,
+		FROM expenses e WHERE e.workspace_id=$1 AND e.currency=$2 AND e.deleted_at IS NULL AND e.status<>'void' AND e.kind='business'`,
 		workspaceID, currency, today).Scan(&m.Spent, &m.DeductibleVAT, &m.Pending, &m.Count, &m.ReceiptsMatched)
 	return m, err
 }

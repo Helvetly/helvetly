@@ -14,7 +14,7 @@ import (
 
 // System folders (migrations 00040, 00044, 00082): Clients/<client>/<record type>/<year> (with
 // Documents/<year>/Contracts and Documents/<year>/Bank Statements), Expenses/<year>/<category> and Tax
-// Documents/<year>. The
+// Documents/<year> (with Private Deductions). The
 // app makes them on demand and nobody renames, moves or deletes them; the stored name of a typed one is English, shown
 // translated.
 
@@ -32,6 +32,10 @@ const BankStatementsFolderName = "Bank Statements"
 // TaxDocumentsFolderName: the stored name of the top-level folder of tax documents.
 const TaxDocumentsFolderName = "Tax Documents"
 
+// PrivateDeductionsFolderName: the stored name of Tax Documents/<year>/Private Deductions, the receipts of the year's
+// private deductions (expenses of kind private).
+const PrivateDeductionsFolderName = "Private Deductions"
+
 // SystemRootKinds: the top-level system folders' kinds, in the order they are made.
 var SystemRootKinds = []string{"clients", "expenses", "tax_documents"}
 
@@ -40,6 +44,7 @@ var SystemRootKinds = []string{"clients", "expenses", "tax_documents"}
 var adoptedNames = map[string][]string{
 	"client_bank_statements": {"bank statements", "kontoauszüge", "relevés bancaires", "estratti conto"},
 	"tax_documents":          {"tax documents", "steuerunterlagen", "documents fiscaux", "documenti fiscali"},
+	"private_deductions":     {"private deductions", "private abzüge", "déductions privées", "deduzioni private"},
 }
 
 // taxFolderNames: short names of a tax folder (lower case); a plain top-level one becomes Tax Documents only when it
@@ -150,6 +155,33 @@ func (q Q) TaxDocumentsFolder(ctx context.Context, workspaceID string, year int,
 		return "", err
 	}
 	return q.systemFolder(ctx, workspaceID, &root, "year", "", strconv.Itoa(year), userID, now)
+}
+
+// PrivateDeductionsFolder: Tax Documents/<year>/Private Deductions, made where missing (adopting a plain sibling
+// named in another of the app's languages). Run it in a transaction.
+func (q Q) PrivateDeductionsFolder(ctx context.Context, workspaceID string, year int, userID string, now time.Time) (string, error) {
+	yearFolder, err := q.TaxDocumentsFolder(ctx, workspaceID, year, userID, now)
+	if err != nil {
+		return "", err
+	}
+	if err := q.adopt(ctx, workspaceID, &yearFolder, "private_deductions", PrivateDeductionsFolderName, now); err != nil {
+		return "", err
+	}
+	return q.systemFolder(ctx, workspaceID, &yearFolder, "private_deductions", "", PrivateDeductionsFolderName, userID, now)
+}
+
+// ExistingPrivateDeductionsFolder: like PrivateDeductionsFolder but makes nothing; "" when it is missing.
+func (q Q) ExistingPrivateDeductionsFolder(ctx context.Context, workspaceID string, year int) (string, error) {
+	var id string
+	err := q.db.QueryRow(ctx, `SELECT p.id FROM document_folders p
+		JOIN document_folders y ON y.id = p.parent_id AND y.system_kind = 'year' AND y.name = $2 AND y.deleted_at IS NULL
+		JOIN document_folders r ON r.id = y.parent_id AND r.system_kind = 'tax_documents' AND r.parent_id IS NULL AND r.deleted_at IS NULL
+		WHERE p.workspace_id = $1 AND p.system_kind = 'private_deductions' AND p.deleted_at IS NULL
+		ORDER BY p.created_at, p.id LIMIT 1`, workspaceID, strconv.Itoa(year)).Scan(&id)
+	if errors.Is(err, ErrNotFound) {
+		return "", nil
+	}
+	return id, err
 }
 
 // ClientBankStatementsFolder: Clients/<client>/Documents/<year>/Bank Statements, made where missing (adopting a

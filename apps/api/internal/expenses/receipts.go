@@ -286,25 +286,28 @@ func (s *Service) uploadReceipts(w http.ResponseWriter, r *http.Request, sess st
 }
 
 // fileCopy keeps the receipt in Documents, linked to the expense. A live Document with the same bytes is reused (Documents
-// hold no duplicates): moved to Expenses/<year>/<category> only while no person has placed it. Otherwise the stored
+// hold no duplicates): moved to the expense's folder (receiptFolder) only while no person has placed it. Otherwise the stored
 // copy becomes the Document. Returns the copy's key when it turned out unneeded.
 func (s *Service) fileCopy(ctx context.Context, q store.Q, sess store.Session, e store.Expense, u upload) (unused string, err error) {
 	ws, now := sess.Workspace.ID, s.now()
-	folder, err := q.ExpenseYearFolder(ctx, ws, e.CategoryID, store.ExpenseYear(e.DocumentDate, s.today(sess.Workspace)), sess.User.ID, now)
+	folder, err := s.receiptFolder(ctx, q, sess, e)
 	if err != nil {
 		return "", err
 	}
 	id, at, unplaced, err := q.LiveDocumentBySum(ctx, ws, u.receipt.SHA256)
 	switch {
 	case err == nil:
+		move := unplaced && (at == nil || *at != folder)
+		var doc store.Document
+		if move { // read before the link: a private deduction's link locks the file itself
+			if doc, err = q.Document(ctx, ws, id); err != nil {
+				return "", err
+			}
+		}
 		if err := q.AddDocumentLink(ctx, ws, id, "expense", e.ID, sess.User.ID, now); err != nil {
 			return "", err
 		}
-		if unplaced && (at == nil || *at != folder) {
-			doc, err := q.Document(ctx, ws, id)
-			if err != nil {
-				return "", err
-			}
+		if move {
 			if doc.MoveLocked(now.Format(time.DateOnly)) {
 				return u.docKey(ws), nil
 			}

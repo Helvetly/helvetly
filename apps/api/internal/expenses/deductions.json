@@ -1,0 +1,12 @@
+[
+  { "id": "commute", "label": "Commute" },
+  { "id": "radio-tv-licence", "label": "Radio & TV licence" },
+  { "id": "insurance", "label": "Insurance premiums" },
+  { "id": "pension", "label": "Pillar 3a / private pension" },
+  { "id": "health-costs", "label": "Health costs" },
+  { "id": "training", "label": "Training & education" },
+  { "id": "donations", "label": "Donations" },
+  { "id": "childcare", "label": "Childcare" },
+  { "id": "home-office", "label": "Home office" },
+  { "id": "other", "label": "Other" }
+]

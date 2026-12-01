@@ -13,7 +13,7 @@ var AuditKinds = []string{
 	"invoice.payment_file_attached", "invoice.payment_file_removed", "invoice.send_skipped", "invoice.send_unskipped",
 	"payment.added", "payment.deleted", "refund.added", "refund.deleted", "credit.issued",
 	"plan.created", "plan.cancelled",
-	"expense.booked", "expense.voided", "expense.payment_changed",
+	"expense.booked", "expense.voided", "expense.payment_changed", "expense.private_deductions_exported",
 	"period.closed", "period.reopened", "ledger.exported",
 	"approval.submitted", "approval.approved", "approval.rejected", "approval.withdrawn", "approval.reset",
 	"approvals.group_saved", "approvals.group_deleted", "approvals.policy_saved",

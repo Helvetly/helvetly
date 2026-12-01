@@ -33,7 +33,7 @@ const autoTagSQL = `WITH RECURSIVE up AS (
 			WHERE up.system_kind = 'expense_category' ORDER BY depth LIMIT 1) AS category)
 	SELECT d.tags, d.auto_tags, d.removed_auto_tags, coalesce(inv.kind, ''), coalesce(d.filed_kind, ''),
 		CASE WHEN inv.kind IS NOT NULL THEN ''
-			WHEN qt.found THEN 'quote' WHEN qc.number IS NOT NULL THEN 'contract' WHEN ex.found THEN 'receipt' WHEN eg.start_date IS NOT NULL THEN 'engagement'
+			WHEN qt.found THEN 'quote' WHEN qc.number IS NOT NULL THEN 'contract' WHEN ex.found THEN CASE ex.kind WHEN 'private' THEN 'tax-document' ELSE 'receipt' END WHEN eg.start_date IS NOT NULL THEN 'engagement'
 			ELSE CASE fx.kind WHEN 'invoices' THEN 'invoice' WHEN 'quotes' THEN 'quote' WHEN 'engagements' THEN 'engagement'
 				WHEN 'contracts' THEN 'contract' WHEN 'expenses' THEN 'receipt' WHEN 'tax_documents' THEN 'tax-document'
 				-- a client's Bank Statements also holds payment confirmations: the folder says bank statement only without a filed kind
@@ -68,7 +68,7 @@ const autoTagSQL = `WITH RECURSIVE up AS (
 		WHERE c.workspace_id = d.workspace_id AND (c.document_id = d.id OR c.document_id IN (SELECT s.document_id
 			FROM signature_requests s WHERE s.workspace_id = d.workspace_id AND s.signed_document_id = d.id))
 		ORDER BY c.created_at DESC LIMIT 1) qc ON true
-	LEFT JOIN LATERAL (SELECT true AS found, ec.name AS category, e.document_date
+	LEFT JOIN LATERAL (SELECT true AS found, ec.name AS category, e.document_date, e.kind
 		FROM document_links l JOIN expenses e ON e.id = l.target_id AND e.workspace_id = d.workspace_id
 		LEFT JOIN expense_categories ec ON ec.id = e.category_id
 		WHERE l.document_id = d.id AND l.target_type = 'expense' ORDER BY e.created_at DESC, e.id LIMIT 1) ex ON true

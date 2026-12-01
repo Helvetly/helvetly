@@ -320,7 +320,7 @@ func (q Q) ApprovalDraftsByID(ctx context.Context, workspaceID string, ids []str
 		UNION ALL
 		SELECT e.id, 'expense', COALESCE(e.supplier_name, e.description, ''), e.total, e.currency, COALESCE(e.document_date::text, '')
 		FROM expenses e
-		WHERE e.workspace_id = $1 AND e.id = ANY($2) AND e.status = 'draft' AND e.deleted_at IS NULL`, workspaceID, ids)
+		WHERE e.workspace_id = $1 AND e.id = ANY($2) AND e.status = 'draft' AND e.kind = 'business' AND e.deleted_at IS NULL`, workspaceID, ids)
 	if err != nil {
 		return nil, err
 	}
