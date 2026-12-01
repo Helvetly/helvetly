@@ -4,7 +4,7 @@ import { useNavTarget } from './app-sidebar'
 
 let pathname = '/settings/scheduling'
 vi.mock('next/navigation', () => ({
-  useRouter: () => ({ prefetch: vi.fn() }),
+  useRouter: () => ({ prefetch: vi.fn<(href: string) => void>() }),
   usePathname: () => pathname,
 }))
 vi.mock('@tanstack/react-query', () => ({ useQueryClient: () => ({}) }))
