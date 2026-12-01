@@ -138,7 +138,13 @@ are the reference.
   and SKR 04, AT, FR, …, GB, US, and a generic one for any other country) gives every posting role its number and local
   name, the number format and the income-statement classes; a workspace that never saved its accounts gets its seller
   country's default chart, a saving keeps its `chart` (none = KMU, saved before charts) and never changes by itself, and
-  the trial balance's names, the opening carry and payroll booking defaults follow it.
+  the trial balance's names, the opening carry and payroll booking defaults follow it. Its `expense_roles` group the
+  expense category catalogue (`store.CategoryPresets`, whose numbers are the KMU's) under the categories list's headings
+  (`group` of a category), and a chart's `expenses` give each role its account (else the chart's role account, else its
+  `other`; a chart without them, KMU and generic, keeps the catalogue's). A catalogue category whose account no person
+  changed (`expense_categories.chart_account`, 00125) follows the chart (`SyncCategoryAccounts`: on listing, on import
+  and when the ledger's accounts are saved), unless an expense of it is booked; a new or changed category account must
+  be of the chart's format (an unchanged one stays).
 - **Financial records**: issuing and payments check closed periods and write the hash-chained `financial_events`
   log in the same transaction; a database trigger refuses edits. Signatures keep their own append-only trail.
 - **Documents system folders** (`store/queries_system_folders.go`, `documents/system.go`): every workspace has the

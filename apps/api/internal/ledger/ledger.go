@@ -291,6 +291,10 @@ func (s *Service) saveSettings(w http.ResponseWriter, r *http.Request, sess stor
 	if err := s.db.SaveLedgerAccounts(r.Context(), sess.Workspace.ID, sess.User.ID, in, s.now()); err != nil {
 		return err
 	}
+	// The catalogue's expense categories nobody changed move onto the new chart's accounts.
+	if err := s.db.SyncCategoryAccounts(r.Context(), sess.Workspace.ID); err != nil {
+		return err
+	}
 	auth.WriteJSON(w, http.StatusOK, data(in))
 	return nil
 }

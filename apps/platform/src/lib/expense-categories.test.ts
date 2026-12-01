@@ -49,7 +49,12 @@ test.each([
   ['8900', 'Finance & taxes'],
   ['1520', 'Other'],
 ])('account %s sits under %s', (code, heading) => {
-  expect(categoryGroup(code)).toBe(heading)
+  expect(categoryGroup({ account_code: code })).toBe(heading)
+})
+
+test('a catalogue category sits under its own heading, whatever its chart’s number', () => {
+  expect(categoryGroup({ account_code: '623000', group: 'marketing' })).toBe('Marketing & travel')
+  expect(categoryGroup({ account_code: '623000' })).toBe('Vehicles')
 })
 
 test.each([
@@ -86,10 +91,20 @@ test.each([
   ['66400', false],
   ['66a0', false],
   [' 6640', false],
-])('%s is a free account number: %s', (value, ok) => {
+])('%s is a free account number while the chart is not known: %s', (value, ok) => {
   expect(isAccountNumber(value)).toBe(ok)
 })
 
+test.each([
+  ['^[0-9]{6,10}$', '613200', true],
+  ['^[0-9]{6,10}$', '6132', false],
+  ['^[0-9]{3,10}$', '664', true],
+  ['^[0-9]{2}(\\.[0-9]{2,3}){1,2}$', '33.01', true],
+  ['^[0-9]{2}(\\.[0-9]{2,3}){1,2}$', '3301', false],
+])('on a chart of %s, %s is an account number: %s', (pattern, value, ok) => {
+  expect(isAccountNumber(value, { pattern })).toBe(ok)
+})
+
 test('every chart account is a valid number', () => {
-  expect(Object.keys(CHART_ACCOUNTS).every(isAccountNumber)).toBe(true)
+  expect(Object.keys(CHART_ACCOUNTS).every((code) => isAccountNumber(code))).toBe(true)
 })

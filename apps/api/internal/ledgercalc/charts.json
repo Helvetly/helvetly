@@ -1,5 +1,76 @@
 {
-  "about": "Charts of accounts by seller country: for every posting role the account number and its name in the chart's language. The default chart of a country is the one marked default; generic is for every country not listed. A role in verify (or all of them, \"all\") is a documented fallback still to be confirmed against the published chart. Rounding posts to the chart's sales-deductions account where one exists, as the Swiss KMU default does.",
+  "about": "Charts of accounts by seller country: for every posting role the account number and its name in the chart's language. The default chart of a country is the one marked default; generic is for every country not listed. A role in verify (or all of them, \"all\") is a documented fallback still to be confirmed against the published chart. Rounding posts to the chart's sales-deductions account where one exists, as the Swiss KMU default does. Expense roles group the expense category catalogue (store.CategoryPresets) and give each its heading in the categories list (group); a chart's expenses give a role its account (else the chart's account of that role, else its expense account other), and a chart without expenses keeps the catalogue's own numbers, which are the Swiss KMU's. verify naming expenses: those numbers are still to be confirmed.",
+  "expense_roles": {
+    "materials": { "group": "goods", "presets": ["materials", "customs"] },
+    "goods": { "group": "goods", "presets": ["goods_resale"] },
+    "subcontractors": { "group": "goods", "presets": ["subcontractors"] },
+    "salary": { "group": "staff", "presets": ["wages"] },
+    "employer_costs": {
+      "group": "staff",
+      "presets": [
+        "social_security",
+        "family_allowances",
+        "pension_bvg",
+        "accident_insurance",
+        "sickness_insurance"
+      ]
+    },
+    "staff": {
+      "group": "staff",
+      "presets": [
+        "staff_other",
+        "training",
+        "staff_expenses",
+        "recruiting",
+        "staff_meals",
+        "temp_staff"
+      ]
+    },
+    "rent": {
+      "group": "premises",
+      "presets": ["rent", "premises_ancillary", "cleaning", "home_office"]
+    },
+    "repairs": { "group": "premises", "presets": ["repairs", "equipment_leasing", "tools"] },
+    "vehicles": {
+      "group": "vehicles",
+      "presets": [
+        "vehicles",
+        "fuel",
+        "vehicle_insurance",
+        "vehicle_tax",
+        "vehicle_leasing",
+        "vehicle_repairs"
+      ]
+    },
+    "freight": { "group": "vehicles", "presets": ["freight"] },
+    "insurance": {
+      "group": "insurance",
+      "presets": ["insurance", "property_insurance", "liability_insurance"]
+    },
+    "taxes": { "group": "insurance", "presets": ["duties_permits"] },
+    "energy": { "group": "insurance", "presets": ["energy", "waste"] },
+    "office": {
+      "group": "administration",
+      "presets": ["office", "office_supplies", "books_subscriptions"]
+    },
+    "telecom": { "group": "administration", "presets": ["telecom", "postage"] },
+    "memberships": { "group": "administration", "presets": ["memberships", "donations"] },
+    "fees": { "group": "administration", "presets": ["professional_fees", "consulting", "audit"] },
+    "it": {
+      "group": "administration",
+      "presets": ["software_saas", "it_services", "hardware_small", "web_hosting"]
+    },
+    "marketing": { "group": "marketing", "presets": ["marketing", "gifts", "trade_fairs"] },
+    "travel": {
+      "group": "marketing",
+      "presets": ["travel", "lodging", "meals_entertainment", "public_transport", "entertainment"]
+    },
+    "other": { "group": "other", "presets": ["other_operating", "licences"] },
+    "depreciation": { "group": "finance", "presets": ["depreciation"] },
+    "interest": { "group": "finance", "presets": ["interest"] },
+    "bank_fees": { "group": "finance", "presets": ["bank_fees", "payment_fees"] },
+    "income_taxes": { "group": "finance", "presets": ["direct_taxes"] }
+  },
   "charts": [
     {
       "id": "ch-kmu",
@@ -62,6 +133,31 @@
         },
         "retained_earnings": { "code": "0860", "name": "Gewinnvortrag vor Verwendung" }
       },
+      "expenses": {
+        "materials": "3000",
+        "goods": "3200",
+        "subcontractors": "3100",
+        "staff": "4140",
+        "rent": "4210",
+        "repairs": "4805",
+        "vehicles": "4530",
+        "freight": "4730",
+        "insurance": "4360",
+        "taxes": "4390",
+        "energy": "4240",
+        "office": "4930",
+        "telecom": "4920",
+        "memberships": "4380",
+        "fees": "4950",
+        "it": "4806",
+        "marketing": "4600",
+        "travel": "4660",
+        "other": "4900",
+        "depreciation": "4830",
+        "interest": "2100",
+        "bank_fees": "4970",
+        "income_taxes": "2200"
+      },
       "verify": ["deductions_payable"]
     },
     {
@@ -90,6 +186,31 @@
           "name": "Verbindlichkeiten im Rahmen der sozialen Sicherheit"
         },
         "retained_earnings": { "code": "2970", "name": "Gewinnvortrag vor Verwendung" }
+      },
+      "expenses": {
+        "materials": "5100",
+        "goods": "5200",
+        "subcontractors": "5900",
+        "staff": "6130",
+        "rent": "6310",
+        "repairs": "6470",
+        "vehicles": "6530",
+        "freight": "6740",
+        "insurance": "6400",
+        "taxes": "6430",
+        "energy": "6325",
+        "office": "6815",
+        "telecom": "6805",
+        "memberships": "6420",
+        "fees": "6825",
+        "it": "6495",
+        "marketing": "6600",
+        "travel": "6650",
+        "other": "6300",
+        "depreciation": "6220",
+        "interest": "7300",
+        "bank_fees": "6855",
+        "income_taxes": "7600"
       },
       "verify": ["deductions_payable"]
     },
@@ -121,12 +242,34 @@
         },
         "retained_earnings": { "code": "9390", "name": "Bilanzgewinn (Bilanzverlust)" }
       },
+      "expenses": {
+        "materials": "5100",
+        "goods": "5000",
+        "subcontractors": "5800",
+        "rent": "7400",
+        "repairs": "7200",
+        "vehicles": "7320",
+        "freight": "7300",
+        "insurance": "7700",
+        "taxes": "7100",
+        "office": "7600",
+        "telecom": "7380",
+        "fees": "7750",
+        "marketing": "7650",
+        "travel": "7360",
+        "other": "7890",
+        "depreciation": "7000",
+        "interest": "8280",
+        "bank_fees": "7790",
+        "income_taxes": "8500"
+      },
       "verify": [
         "rounding",
         "member_payable",
         "net_payable",
         "deductions_payable",
-        "retained_earnings"
+        "retained_earnings",
+        "expenses"
       ]
     },
     {
@@ -166,6 +309,31 @@
         "deductions_payable": { "code": "431000", "name": "Sécurité sociale" },
         "retained_earnings": { "code": "110000", "name": "Report à nouveau (solde créditeur)" }
       },
+      "expenses": {
+        "materials": "601000",
+        "goods": "607000",
+        "subcontractors": "611000",
+        "staff": "647000",
+        "rent": "613200",
+        "repairs": "615000",
+        "vehicles": "625100",
+        "freight": "624000",
+        "insurance": "616000",
+        "taxes": "635000",
+        "energy": "606100",
+        "office": "606400",
+        "telecom": "626000",
+        "memberships": "628100",
+        "fees": "622600",
+        "it": "651000",
+        "marketing": "623000",
+        "travel": "625100",
+        "other": "628000",
+        "depreciation": "681100",
+        "interest": "661100",
+        "bank_fees": "627000",
+        "income_taxes": "695000"
+      },
       "verify": ["member_payable", "deductions_payable"]
     },
     {
@@ -199,7 +367,24 @@
         "deductions_payable": { "code": "454000", "name": "Office national de sécurité sociale" },
         "retained_earnings": { "code": "140000", "name": "Bénéfice reporté" }
       },
-      "verify": ["rounding", "member_payable", "deductions_payable"]
+      "expenses": {
+        "materials": "600000",
+        "goods": "604000",
+        "subcontractors": "603000",
+        "staff": "623000",
+        "rent": "610000",
+        "repairs": "611000",
+        "energy": "612000",
+        "fees": "613000",
+        "marketing": "614000",
+        "taxes": "640000",
+        "other": "643000",
+        "depreciation": "630200",
+        "interest": "650000",
+        "bank_fees": "657000",
+        "income_taxes": "670000"
+      },
+      "verify": ["rounding", "member_payable", "deductions_payable", "expenses"]
     },
     {
       "id": "lu-pcn",
@@ -229,6 +414,18 @@
         },
         "retained_earnings": { "code": "141000", "name": "Résultats reportés" }
       },
+      "expenses": {
+        "materials": "601000",
+        "goods": "607000",
+        "rent": "611000",
+        "fees": "613000",
+        "insurance": "614000",
+        "marketing": "615000",
+        "freight": "616000",
+        "other": "618000",
+        "depreciation": "632000",
+        "income_taxes": "671000"
+      },
       "verify": ["all"]
     },
     {
@@ -256,6 +453,19 @@
         "deductions_payable": { "code": "1660", "name": "Af te dragen loonheffingen" },
         "retained_earnings": { "code": "0600", "name": "Overige reserves" }
       },
+      "expenses": {
+        "materials": "7000",
+        "goods": "7000",
+        "staff": "4090",
+        "rent": "4200",
+        "repairs": "4300",
+        "vehicles": "4400",
+        "office": "4500",
+        "marketing": "4600",
+        "other": "4700",
+        "depreciation": "4800",
+        "interest": "4900"
+      },
       "verify": [
         "output_vat",
         "rounding",
@@ -264,7 +474,8 @@
         "input_vat_other",
         "net_payable",
         "deductions_payable",
-        "retained_earnings"
+        "retained_earnings",
+        "expenses"
       ]
     },
     {
@@ -291,6 +502,14 @@
         "net_payable": { "code": "15.08", "name": "Personale c/retribuzioni" },
         "deductions_payable": { "code": "15.10", "name": "Debiti v/istituti previdenziali" },
         "retained_earnings": { "code": "10.05", "name": "Utili portati a nuovo" }
+      },
+      "expenses": {
+        "materials": "30.01",
+        "goods": "30.02",
+        "fees": "31.01",
+        "rent": "33.01",
+        "depreciation": "34.01",
+        "other": "36.01"
       },
       "verify": ["all"]
     },
@@ -325,6 +544,25 @@
         },
         "retained_earnings": { "code": "120", "name": "Remanente" }
       },
+      "expenses": {
+        "materials": "601",
+        "goods": "600",
+        "subcontractors": "607",
+        "staff": "649",
+        "rent": "621",
+        "repairs": "622",
+        "freight": "624",
+        "insurance": "625",
+        "taxes": "631",
+        "energy": "628",
+        "fees": "623",
+        "marketing": "627",
+        "other": "629",
+        "depreciation": "681",
+        "interest": "662",
+        "bank_fees": "626",
+        "income_taxes": "630"
+      },
       "verify": ["rounding", "member_payable", "deductions_payable"]
     },
     {
@@ -352,7 +590,28 @@
         "deductions_payable": { "code": "245", "name": "Contribuições para a Segurança Social" },
         "retained_earnings": { "code": "56", "name": "Resultados transitados" }
       },
-      "verify": ["rounding", "deductions_payable"]
+      "expenses": {
+        "materials": "612",
+        "goods": "611",
+        "subcontractors": "621",
+        "staff": "638",
+        "rent": "6261",
+        "repairs": "6226",
+        "vehicles": "6242",
+        "freight": "6253",
+        "insurance": "6263",
+        "taxes": "681",
+        "energy": "6241",
+        "office": "6233",
+        "telecom": "6262",
+        "fees": "6224",
+        "marketing": "6222",
+        "travel": "6251",
+        "other": "6268",
+        "depreciation": "642",
+        "interest": "691"
+      },
+      "verify": ["rounding", "deductions_payable", "expenses"]
     },
     {
       "id": "ie-common",
@@ -379,7 +638,28 @@
         "deductions_payable": { "code": "2210", "name": "PAYE" },
         "retained_earnings": { "code": "3200", "name": "Profit and Loss Account" }
       },
-      "verify": ["member_payable", "deductions_payable"]
+      "expenses": {
+        "materials": "5000",
+        "goods": "5000",
+        "staff": "8203",
+        "rent": "7100",
+        "repairs": "7800",
+        "vehicles": "7300",
+        "freight": "5100",
+        "insurance": "8204",
+        "energy": "7200",
+        "office": "7504",
+        "telecom": "7502",
+        "memberships": "8201",
+        "fees": "7600",
+        "marketing": "6201",
+        "travel": "7400",
+        "other": "8250",
+        "depreciation": "8000",
+        "interest": "7900",
+        "bank_fees": "7901"
+      },
+      "verify": ["member_payable", "deductions_payable", "expenses"]
     },
     {
       "id": "gb-common",
@@ -406,7 +686,28 @@
         "deductions_payable": { "code": "2210", "name": "PAYE" },
         "retained_earnings": { "code": "3200", "name": "Profit and Loss Account" }
       },
-      "verify": ["member_payable", "deductions_payable"]
+      "expenses": {
+        "materials": "5000",
+        "goods": "5000",
+        "staff": "8203",
+        "rent": "7100",
+        "repairs": "7800",
+        "vehicles": "7300",
+        "freight": "5100",
+        "insurance": "8204",
+        "energy": "7200",
+        "office": "7504",
+        "telecom": "7502",
+        "memberships": "8201",
+        "fees": "7600",
+        "marketing": "6201",
+        "travel": "7400",
+        "other": "8250",
+        "depreciation": "8000",
+        "interest": "7900",
+        "bank_fees": "7901"
+      },
+      "verify": ["member_payable", "deductions_payable", "expenses"]
     },
     {
       "id": "cy-common",
@@ -432,6 +733,27 @@
         "net_payable": { "code": "2220", "name": "Net Wages" },
         "deductions_payable": { "code": "2210", "name": "PAYE and Social Insurance" },
         "retained_earnings": { "code": "3200", "name": "Retained Earnings" }
+      },
+      "expenses": {
+        "materials": "5000",
+        "goods": "5000",
+        "staff": "8203",
+        "rent": "7100",
+        "repairs": "7800",
+        "vehicles": "7300",
+        "freight": "5100",
+        "insurance": "8204",
+        "energy": "7200",
+        "office": "7504",
+        "telecom": "7502",
+        "memberships": "8201",
+        "fees": "7600",
+        "marketing": "6201",
+        "travel": "7400",
+        "other": "8250",
+        "depreciation": "8000",
+        "interest": "7900",
+        "bank_fees": "7901"
       },
       "verify": ["all"]
     },
@@ -460,6 +782,27 @@
         "deductions_payable": { "code": "2210", "name": "FSS and Social Security Payable" },
         "retained_earnings": { "code": "3200", "name": "Retained Earnings" }
       },
+      "expenses": {
+        "materials": "5000",
+        "goods": "5000",
+        "staff": "8203",
+        "rent": "7100",
+        "repairs": "7800",
+        "vehicles": "7300",
+        "freight": "5100",
+        "insurance": "8204",
+        "energy": "7200",
+        "office": "7504",
+        "telecom": "7502",
+        "memberships": "8201",
+        "fees": "7600",
+        "marketing": "6201",
+        "travel": "7400",
+        "other": "8250",
+        "depreciation": "8000",
+        "interest": "7900",
+        "bank_fees": "7901"
+      },
       "verify": ["all"]
     },
     {
@@ -487,7 +830,31 @@
         "deductions_payable": { "code": "229", "name": "Pozostałe rozrachunki publicznoprawne" },
         "retained_earnings": { "code": "820", "name": "Rozliczenie wyniku finansowego" }
       },
-      "verify": ["rounding", "deductions_payable"]
+      "expenses": {
+        "materials": "401",
+        "goods": "731",
+        "subcontractors": "402",
+        "staff": "405",
+        "rent": "402",
+        "repairs": "402",
+        "vehicles": "402",
+        "freight": "402",
+        "insurance": "409",
+        "taxes": "403",
+        "energy": "401",
+        "office": "401",
+        "telecom": "402",
+        "memberships": "409",
+        "fees": "402",
+        "it": "402",
+        "marketing": "402",
+        "travel": "409",
+        "other": "409",
+        "depreciation": "400",
+        "interest": "751",
+        "bank_fees": "402"
+      },
+      "verify": ["rounding", "deductions_payable", "expenses"]
     },
     {
       "id": "cz-suo",
@@ -516,6 +883,31 @@
           "name": "Zúčtování s institucemi sociálního zabezpečení a zdravotního pojištění"
         },
         "retained_earnings": { "code": "428", "name": "Nerozdělený zisk minulých let" }
+      },
+      "expenses": {
+        "materials": "501",
+        "goods": "504",
+        "subcontractors": "518",
+        "staff": "527",
+        "rent": "518",
+        "repairs": "511",
+        "vehicles": "501",
+        "freight": "518",
+        "insurance": "548",
+        "taxes": "538",
+        "energy": "502",
+        "office": "501",
+        "telecom": "518",
+        "memberships": "548",
+        "fees": "518",
+        "it": "518",
+        "marketing": "518",
+        "travel": "512",
+        "other": "548",
+        "depreciation": "551",
+        "interest": "562",
+        "bank_fees": "568",
+        "income_taxes": "591"
       },
       "verify": ["rounding", "deductions_payable"]
     },
@@ -547,6 +939,31 @@
         },
         "retained_earnings": { "code": "428", "name": "Nerozdelený zisk minulých rokov" }
       },
+      "expenses": {
+        "materials": "501",
+        "goods": "504",
+        "subcontractors": "518",
+        "staff": "527",
+        "rent": "518",
+        "repairs": "511",
+        "vehicles": "501",
+        "freight": "518",
+        "insurance": "548",
+        "taxes": "538",
+        "energy": "502",
+        "office": "501",
+        "telecom": "518",
+        "memberships": "548",
+        "fees": "518",
+        "it": "518",
+        "marketing": "518",
+        "travel": "512",
+        "other": "548",
+        "depreciation": "551",
+        "interest": "562",
+        "bank_fees": "568",
+        "income_taxes": "591"
+      },
       "verify": ["rounding", "deductions_payable"]
     },
     {
@@ -573,6 +990,30 @@
         "net_payable": { "code": "2820", "name": "Kortfristiga skulder till anställda" },
         "deductions_payable": { "code": "2710", "name": "Personalens källskatt" },
         "retained_earnings": { "code": "2091", "name": "Balanserad vinst eller förlust" }
+      },
+      "expenses": {
+        "materials": "4010",
+        "goods": "4010",
+        "subcontractors": "4600",
+        "staff": "7690",
+        "rent": "5010",
+        "repairs": "5500",
+        "vehicles": "5610",
+        "freight": "5700",
+        "insurance": "6310",
+        "energy": "5020",
+        "office": "6110",
+        "telecom": "6210",
+        "memberships": "6981",
+        "fees": "6550",
+        "it": "6540",
+        "marketing": "5910",
+        "travel": "5800",
+        "other": "6990",
+        "depreciation": "7830",
+        "interest": "8410",
+        "bank_fees": "6570",
+        "income_taxes": "8910"
       },
       "verify": ["deductions_payable"]
     },
@@ -601,6 +1042,13 @@
         "deductions_payable": { "code": "7330", "name": "Skyldig A-skat og AM-bidrag" },
         "retained_earnings": { "code": "6300", "name": "Overført resultat" }
       },
+      "expenses": {
+        "materials": "1310",
+        "goods": "1310",
+        "other": "2790",
+        "depreciation": "3110",
+        "interest": "4210"
+      },
       "verify": ["all"]
     },
     {
@@ -627,6 +1075,29 @@
         "net_payable": { "code": "2930", "name": "Skyldig lønn" },
         "deductions_payable": { "code": "2600", "name": "Forskuddstrekk" },
         "retained_earnings": { "code": "2050", "name": "Annen egenkapital" }
+      },
+      "expenses": {
+        "materials": "4000",
+        "goods": "4300",
+        "subcontractors": "4500",
+        "staff": "5990",
+        "rent": "6300",
+        "repairs": "6600",
+        "vehicles": "7000",
+        "freight": "6100",
+        "insurance": "7500",
+        "energy": "6340",
+        "office": "6800",
+        "telecom": "6900",
+        "memberships": "7400",
+        "fees": "6700",
+        "marketing": "7320",
+        "travel": "7140",
+        "other": "7790",
+        "depreciation": "6000",
+        "interest": "8150",
+        "bank_fees": "7770",
+        "income_taxes": "8300"
       },
       "verify": ["rounding", "deductions_payable"]
     },
@@ -655,6 +1126,14 @@
         "deductions_payable": { "code": "2935", "name": "Ennakonpidätysvelka" },
         "retained_earnings": { "code": "2250", "name": "Edellisten tilikausien voitto (tappio)" }
       },
+      "expenses": {
+        "materials": "4000",
+        "goods": "4000",
+        "subcontractors": "4450",
+        "depreciation": "6800",
+        "other": "8380",
+        "interest": "9440"
+      },
       "verify": ["all"]
     },
     {
@@ -682,6 +1161,7 @@
         "deductions_payable": { "code": "2320", "name": "Maksuvõlad" },
         "retained_earnings": { "code": "2950", "name": "Eelmiste perioodide jaotamata kasum" }
       },
+      "expenses": { "materials": "4000", "goods": "4000", "depreciation": "6000", "other": "4900" },
       "verify": ["all"]
     },
     {
@@ -712,6 +1192,7 @@
         "deductions_payable": { "code": "5730", "name": "VSAOI un IIN saistības" },
         "retained_earnings": { "code": "3420", "name": "Iepriekšējo gadu nesadalītā peļņa" }
       },
+      "expenses": { "other": "7590" },
       "verify": ["all"]
     },
     {
@@ -742,6 +1223,7 @@
         },
         "retained_earnings": { "code": "3410", "name": "Ankstesnių metų nepaskirstytasis pelnas" }
       },
+      "expenses": { "materials": "6000", "goods": "6000", "other": "6390" },
       "verify": ["all"]
     },
     {
@@ -778,7 +1260,26 @@
         "deductions_payable": { "code": "463", "name": "Költségvetési befizetési kötelezettségek" },
         "retained_earnings": { "code": "413", "name": "Eredménytartalék" }
       },
-      "verify": ["rounding", "employer_costs", "deductions_payable"]
+      "expenses": {
+        "materials": "511",
+        "goods": "814",
+        "subcontractors": "817",
+        "rent": "522",
+        "repairs": "523",
+        "freight": "521",
+        "insurance": "533",
+        "taxes": "531",
+        "energy": "512",
+        "office": "511",
+        "marketing": "524",
+        "travel": "526",
+        "other": "529",
+        "depreciation": "571",
+        "interest": "875",
+        "bank_fees": "532",
+        "income_taxes": "891"
+      },
+      "verify": ["rounding", "employer_costs", "deductions_payable", "expenses"]
     },
     {
       "id": "ro-pcg",
@@ -808,6 +1309,30 @@
         "deductions_payable": { "code": "431", "name": "Asigurări sociale" },
         "retained_earnings": { "code": "117", "name": "Rezultatul reportat" }
       },
+      "expenses": {
+        "materials": "601",
+        "goods": "607",
+        "subcontractors": "628",
+        "staff": "6458",
+        "rent": "612",
+        "repairs": "611",
+        "vehicles": "6022",
+        "freight": "624",
+        "insurance": "613",
+        "taxes": "635",
+        "energy": "605",
+        "office": "604",
+        "telecom": "626",
+        "fees": "628",
+        "it": "628",
+        "marketing": "623",
+        "travel": "625",
+        "other": "658",
+        "depreciation": "6811",
+        "interest": "666",
+        "bank_fees": "627",
+        "income_taxes": "691"
+      },
       "verify": ["rounding", "deductions_payable"]
     },
     {
@@ -835,7 +1360,25 @@
         "deductions_payable": { "code": "461", "name": "Задължения към осигурителни предприятия" },
         "retained_earnings": { "code": "122", "name": "Неразпределена печалба" }
       },
-      "verify": ["rounding", "deductions_payable"]
+      "expenses": {
+        "materials": "601",
+        "subcontractors": "602",
+        "rent": "602",
+        "repairs": "602",
+        "vehicles": "601",
+        "freight": "602",
+        "energy": "601",
+        "office": "601",
+        "telecom": "602",
+        "fees": "602",
+        "it": "602",
+        "marketing": "602",
+        "other": "609",
+        "depreciation": "603",
+        "interest": "621",
+        "bank_fees": "629"
+      },
+      "verify": ["rounding", "deductions_payable", "expenses"]
     },
     {
       "id": "hr-rrif",
@@ -862,7 +1405,15 @@
         "deductions_payable": { "code": "2410", "name": "Obveze za doprinose i poreze iz plaća" },
         "retained_earnings": { "code": "9400", "name": "Zadržana dobit" }
       },
-      "verify": ["revenue", "rounding", "member_payable", "salary", "deductions_payable"]
+      "expenses": { "materials": "4000", "goods": "7100", "depreciation": "4300", "other": "4690" },
+      "verify": [
+        "revenue",
+        "rounding",
+        "member_payable",
+        "salary",
+        "deductions_payable",
+        "expenses"
+      ]
     },
     {
       "id": "si-skn",
@@ -895,7 +1446,25 @@
         },
         "retained_earnings": { "code": "930", "name": "Preneseni čisti dobiček" }
       },
-      "verify": ["rounding", "member_payable", "employer_costs", "deductions_payable"]
+      "expenses": {
+        "materials": "400",
+        "goods": "702",
+        "subcontractors": "410",
+        "rent": "413",
+        "repairs": "412",
+        "freight": "411",
+        "insurance": "415",
+        "energy": "402",
+        "fees": "416",
+        "marketing": "417",
+        "travel": "414",
+        "other": "419",
+        "depreciation": "430",
+        "interest": "742",
+        "bank_fees": "415",
+        "income_taxes": "810"
+      },
+      "verify": ["rounding", "member_payable", "employer_costs", "deductions_payable", "expenses"]
     },
     {
       "id": "gr-egls",
@@ -925,7 +1494,24 @@
         "deductions_payable": { "code": "55.00", "name": "Ασφαλιστικοί οργανισμοί" },
         "retained_earnings": { "code": "42.00", "name": "Υπόλοιπο κερδών εις νέο" }
       },
-      "verify": ["rounding", "deductions_payable"]
+      "expenses": {
+        "fees": "61.00",
+        "energy": "62.00",
+        "telecom": "62.03",
+        "rent": "62.04",
+        "insurance": "62.05",
+        "repairs": "62.07",
+        "taxes": "63.98",
+        "vehicles": "64.00",
+        "travel": "64.01",
+        "marketing": "64.02",
+        "memberships": "64.05",
+        "office": "64.07",
+        "other": "64.98",
+        "depreciation": "66.00",
+        "interest": "65.00"
+      },
+      "verify": ["rounding", "deductions_payable", "expenses"]
     },
     {
       "id": "us-common",
@@ -951,7 +1537,31 @@
         "net_payable": { "code": "2110", "name": "Wages Payable" },
         "deductions_payable": { "code": "2120", "name": "Payroll Taxes Payable" },
         "retained_earnings": { "code": "3900", "name": "Retained Earnings" }
-      }
+      },
+      "expenses": {
+        "materials": "5000",
+        "goods": "5000",
+        "subcontractors": "5100",
+        "rent": "6400",
+        "repairs": "6450",
+        "vehicles": "6500",
+        "freight": "5200",
+        "insurance": "6300",
+        "taxes": "6800",
+        "energy": "6420",
+        "office": "6600",
+        "telecom": "6620",
+        "memberships": "6650",
+        "fees": "6700",
+        "it": "6630",
+        "marketing": "6200",
+        "travel": "6900",
+        "other": "7900",
+        "depreciation": "7000",
+        "interest": "7100",
+        "bank_fees": "6050"
+      },
+      "verify": ["expenses"]
     },
     {
       "id": "us-quickbooks",
@@ -977,7 +1587,28 @@
         "deductions_payable": { "code": "24000", "name": "Payroll Liabilities" },
         "retained_earnings": { "code": "32000", "name": "Retained Earnings" }
       },
-      "verify": ["rounding", "member_payable", "employer_costs"]
+      "expenses": {
+        "materials": "50000",
+        "goods": "50000",
+        "rent": "67100",
+        "repairs": "67200",
+        "vehicles": "60200",
+        "insurance": "63300",
+        "taxes": "61000",
+        "energy": "68600",
+        "office": "64900",
+        "telecom": "68100",
+        "memberships": "62500",
+        "fees": "66700",
+        "it": "61700",
+        "marketing": "60000",
+        "travel": "68400",
+        "other": "69000",
+        "depreciation": "62400",
+        "interest": "63400",
+        "bank_fees": "60400"
+      },
+      "verify": ["rounding", "member_payable", "employer_costs", "expenses"]
     },
     {
       "id": "generic",

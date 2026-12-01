@@ -46,6 +46,7 @@ import { apiFieldErrors, type FieldErrors } from '@/components/section-form'
 import { errorMessage } from '@/lib/api'
 import {
   categoryGroupKey,
+  categoryGroupOf,
   categoryLabel,
   CHART_ACCOUNTS,
   GROUP_KEYS,
@@ -66,6 +67,7 @@ import {
 } from '@/lib/expenses'
 import { translate } from '@/lib/i18n'
 import { today } from '@/lib/invoices'
+import { useLedgerChart, type LedgerChart } from '@/lib/ledger'
 
 /** Each group's icon, tile and row accent: soft tints on the theme's tokens, so dark mode follows. */
 const GROUP_STYLE: Record<CategoryGroupKey, { icon: LucideIcon; tile: string; accent: string }> = {
@@ -120,7 +122,7 @@ export function ExpenseCategoriesSheet({ onClose }: { onClose: () => void }) {
   const list = categories.data ?? []
   const shown = list.filter((c) => (showArchived || !c.is_archived) && matches(c, query))
   const groups = GROUP_KEYS.map((key) => {
-    const rows = shown.filter((c) => categoryGroupKey(c.account_code) === key)
+    const rows = shown.filter((c) => categoryGroupOf(c) === key)
     // Active ones first; the API's account order within each.
     return [key, rows.toSorted((a, b) => Number(a.is_archived) - Number(b.is_archived))] as const
   }).filter(([, rows]) => rows.length > 0)
@@ -451,11 +453,22 @@ export function categoryChanges(
   return changes
 }
 
+/** Why an account number is refused: not of the chart's format (four digits while the chart is not known). */
+export function accountNumberError(chart?: LedgerChart) {
+  return chart
+    ? translate('enterAnAccountNumberInTheFormatOf', {
+        chart: chart.name,
+        example: chart.expenses?.other ?? '6700',
+      })
+    : translate('accountFourDigits')
+}
+
 /** What is wrong with a draft before it is sent; the API checks again. */
 export function draftErrors(
   draft: CategoryDraft,
   categories: ExpenseCategory[],
   category?: ExpenseCategory,
+  chart?: LedgerChart,
 ): FieldErrors {
   const errors: FieldErrors = {}
   const name = draft.name.trim().toLowerCase()
@@ -470,22 +483,50 @@ export function draftErrors(
   )
     errors.name = translate('categoryNameTaken')
   const account = draft.account.trim()
-  if (account !== category?.account_code && !isAccountNumber(account))
-    errors.account_code = translate('accountFourDigits')
+  if (account !== category?.account_code && !isAccountNumber(account, chart))
+    errors.account_code = accountNumberError(chart)
   return errors
 }
 
-/** The SME chart's accounts under their groups, plus a number the category already has. */
-function accountOptions(group: CategoryGroupKey, extra: string): Option[] {
-  const codes = Object.keys(CHART_ACCOUNTS)
-  if (extra && !codes.includes(extra)) codes.push(extra)
+type ChartAccount = { label: string; group: CategoryGroupKey }
+
+/**
+ * The accounts a category may pick, with a label and heading: the SME chart's on a chart without expense accounts (the
+ * Swiss KMU and the generic one), else the chart's numbers the workspace's categories already have.
+ */
+export function chartAccounts(chart: LedgerChart | undefined, categories: ExpenseCategory[]) {
+  const accounts = new Map<string, ChartAccount>()
+  if (!chart?.expenses) {
+    for (const [code, label] of Object.entries(CHART_ACCOUNTS))
+      accounts.set(code, { label: label(), group: categoryGroupKey(code) })
+    return accounts
+  }
+  for (const c of categories)
+    if (!accounts.has(c.account_code) && isAccountNumber(c.account_code, chart))
+      accounts.set(c.account_code, { label: categoryLabel(c), group: categoryGroupOf(c) })
+  return accounts
+}
+
+/** The heading an account sits under: its own, else the SME chart's by its first digits (Other on another chart). */
+const accountGroup = (accounts: Map<string, ChartAccount>, code: string, chart?: LedgerChart) =>
+  accounts.get(code)?.group ?? (chart?.expenses ? 'other' : categoryGroupKey(code))
+
+/** The chart's accounts under their groups, plus a number the category already has. */
+function accountOptions(
+  accounts: Map<string, ChartAccount>,
+  group: CategoryGroupKey,
+  extra: string,
+  chart?: LedgerChart,
+): Option[] {
+  const codes = [...accounts.keys()]
+  if (extra && !accounts.has(extra)) codes.push(extra)
   return codes
     .toSorted()
-    .filter((code) => group === 'other' || categoryGroupKey(code) === group)
+    .filter((code) => group === 'other' || accountGroup(accounts, code, chart) === group)
     .map((code) => ({
       value: code,
-      label: `${code} · ${CHART_ACCOUNTS[code]?.() ?? translate('accountCode')}`,
-      group: GROUP_LABELS[categoryGroupKey(code)](),
+      label: `${code} · ${accounts.get(code)?.label ?? translate('accountCode')}`,
+      group: GROUP_LABELS[accountGroup(accounts, code, chart)](),
     }))
 }
 
@@ -501,13 +542,15 @@ function CategoryForm({
 }) {
   const create = useCreateExpenseCategory()
   const update = useUpdateExpenseCategory()
+  const chart = useLedgerChart()
+  const accounts = chartAccounts(chart, categories)
   const [draft, setDraft] = useState<CategoryDraft>(() => ({
     name: category ? categoryLabel(category) : '',
     account: category?.account_code ?? '',
     vat: category ? (category.vat_treatment ?? '') : 'standard',
   }))
   const [group, setGroup] = useState<CategoryGroupKey>(() =>
-    category ? categoryGroupKey(category.account_code) : 'other',
+    category ? categoryGroupOf(category) : 'other',
   )
   const [errors, setErrors] = useState<FieldErrors>({})
   const id = `category-${category?.id ?? 'new'}`
@@ -523,7 +566,7 @@ function CategoryForm({
   }
   const submit = (event: FormEvent) => {
     event.preventDefault()
-    const found = draftErrors(draft, categories, category)
+    const found = draftErrors(draft, categories, category, chart)
     setErrors(found)
     if (Object.keys(found).length > 0) return
     if (!category)
@@ -541,7 +584,7 @@ function CategoryForm({
   }
   const pickAccount = (account: string) => {
     setDraft((d) => ({ ...d, account }))
-    setGroup(categoryGroupKey(account))
+    setGroup(accountGroup(accounts, account, chart))
     setErrors((e) => ({ ...e, account_code: undefined }))
   }
   return (
@@ -578,7 +621,9 @@ function CategoryForm({
             setGroup(next)
             // An account of another group would put the category there; choose again.
             setDraft((d) =>
-              next === 'other' || categoryGroupKey(d.account) === next ? d : { ...d, account: '' },
+              next === 'other' || accountGroup(accounts, d.account, chart) === next
+                ? d
+                : { ...d, account: '' },
             )
           }}
         />
@@ -587,7 +632,8 @@ function CategoryForm({
         id={`${id}-account`}
         label={translate('accountCode')}
         required
-        tip={translate('accountCodeTip')}
+        // The tip explains the Swiss SME chart's numbers.
+        tip={chart?.expenses ? undefined : translate('accountCodeTip')}
         error={errors.account_code}
       >
         <Combobox
@@ -596,13 +642,13 @@ function CategoryForm({
           invalid={Boolean(errors.account_code)}
           placeholder={translate('chooseAccount')}
           searchable
-          options={accountOptions(group, draft.account)}
+          options={accountOptions(accounts, group, draft.account, chart)}
           onChange={pickAccount}
           createLabel={translate('useAccountNumber')}
           onCreate={(term) => {
             const account = term.trim()
-            if (isAccountNumber(account)) pickAccount(account)
-            else setErrors((e) => ({ ...e, account_code: translate('accountFourDigits') }))
+            if (isAccountNumber(account, chart)) pickAccount(account)
+            else setErrors((e) => ({ ...e, account_code: accountNumberError(chart) }))
           }}
         />
       </FormField>

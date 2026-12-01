@@ -1,4 +1,6 @@
 // The general ledger, typed by hand from docs/ledger-contract.md.
+import { useQuery } from '@tanstack/react-query'
+
 import { request } from '@/lib/api'
 import type { Sort, SortValue } from '@/lib/list-sort'
 
@@ -25,6 +27,8 @@ export type LedgerChart = {
   /** The account numbers it allows, as a regular expression. */
   pattern: string
   accounts: Record<string, { code: string; name: string }>
+  /** Each expense role's account; none: the expense categories keep the catalogue's (Swiss KMU) numbers. */
+  expenses?: Record<string, string>
   ledger: LedgerAccounts
 }
 
@@ -96,6 +100,19 @@ export const fetchLedgerSettings = async () =>
 
 export const fetchLedgerCharts = async () =>
   (await request<One<LedgerChart[]>>('/ledger/charts')).data
+
+/** The workspace's chart of accounts, once its settings and the charts have loaded (an unknown one reads as generic). */
+export function useLedgerChart() {
+  const settings = useQuery({ queryKey: ['ledger', 'settings'], queryFn: fetchLedgerSettings })
+  const charts = useQuery({
+    queryKey: ['ledger', 'charts'],
+    queryFn: fetchLedgerCharts,
+    staleTime: Infinity,
+  })
+  if (!settings.data || !charts.data) return undefined
+  const id = settings.data.chart
+  return charts.data.find((c) => c.id === id) ?? charts.data.find((c) => c.id === 'generic')
+}
 
 export const saveLedgerSettings = async (accounts: LedgerAccounts) =>
   (await request<One<LedgerAccounts>>('/ledger/settings', { method: 'PUT', json: accounts })).data
