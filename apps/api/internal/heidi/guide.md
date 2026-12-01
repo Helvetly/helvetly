@@ -502,7 +502,6 @@ Pages: /account, /settings/security
 
 ## Change the language of Helvetly
 
-Keywords: language, change language, interface language, sprache, langue, lingua, translate, english, german, deutsch, french, italian, number format, date format
 Pages: /account, /settings/workspace
 
 1. Click your name at the bottom left and choose **Settings**, or go to **Settings → Account settings**.
