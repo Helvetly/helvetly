@@ -44,6 +44,7 @@ export function KindChoice({
   return (
     <ChoiceCards
       label={translate('expenseKind')}
+      sideBySide
       value={value}
       options={[
         {

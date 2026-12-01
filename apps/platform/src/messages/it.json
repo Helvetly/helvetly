@@ -6948,5 +6948,6 @@
   "privateWhatForExample": "ad es. Abbonamento annuale del treno",
   "turnOnToAddWhenAndHowItWasPaid": "Attiva per indicare quando e come è stato pagato.",
   "enterTheAmount": "Inserisci l’importo.",
-  "enterTheReceiptDate": "Inserisci la data della ricevuta."
+  "enterTheReceiptDate": "Inserisci la data della ricevuta.",
+  "whatYouPaidInWhichCurrency": "Quanto hai pagato, e in quale valuta."
 }

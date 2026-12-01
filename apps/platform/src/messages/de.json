@@ -6948,5 +6948,6 @@
   "privateWhatForExample": "z.B. Jahresabo für den Zug",
   "turnOnToAddWhenAndHowItWasPaid": "Einschalten, um anzugeben, wann und wie bezahlt wurde.",
   "enterTheAmount": "Geben Sie den Betrag ein.",
-  "enterTheReceiptDate": "Geben Sie das Belegdatum ein."
+  "enterTheReceiptDate": "Geben Sie das Belegdatum ein.",
+  "whatYouPaidInWhichCurrency": "Was Sie bezahlt haben, und in welcher Währung."
 }

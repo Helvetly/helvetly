@@ -6948,5 +6948,6 @@
   "privateWhatForExample": "bijv. Jaarabonnement trein",
   "turnOnToAddWhenAndHowItWasPaid": "Zet aan om toe te voegen wanneer en hoe er betaald is.",
   "enterTheAmount": "Vul het bedrag in.",
-  "enterTheReceiptDate": "Vul de datum van de bon in."
+  "enterTheReceiptDate": "Vul de datum van de bon in.",
+  "whatYouPaidInWhichCurrency": "Wat je hebt betaald, en in welke valuta."
 }

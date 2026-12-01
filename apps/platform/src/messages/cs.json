@@ -6948,5 +6948,6 @@
   "privateWhatForExample": "např. Roční jízdenka na vlak",
   "turnOnToAddWhenAndHowItWasPaid": "Zapněte a doplňte, kdy a jak bylo zaplaceno.",
   "enterTheAmount": "Zadejte částku.",
-  "enterTheReceiptDate": "Zadejte datum dokladu."
+  "enterTheReceiptDate": "Zadejte datum dokladu.",
+  "whatYouPaidInWhichCurrency": "Kolik jste zaplatili a v jaké měně."
 }

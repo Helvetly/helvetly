@@ -6948,5 +6948,6 @@
   "privateWhatForExample": "e.g. Annual train pass",
   "turnOnToAddWhenAndHowItWasPaid": "Turn on to add when and how it was paid.",
   "enterTheAmount": "Enter the amount.",
-  "enterTheReceiptDate": "Enter the receipt’s date."
+  "enterTheReceiptDate": "Enter the receipt’s date.",
+  "whatYouPaidInWhichCurrency": "What you paid, and in which currency."
 }

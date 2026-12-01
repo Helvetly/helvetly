@@ -8,7 +8,7 @@ import { Kbd } from '@helvetly/ui/components/kbd'
 import { Segmented } from '@helvetly/ui/components/segmented'
 import { cn } from '@helvetly/ui/lib/utils'
 import { Copy, Ellipsis, Plus, Tag, Trash2 } from 'lucide-react'
-import { useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
+import { useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react'
 
 import { inputClass } from '@/components/clients/fields'
 import { keepFocus } from '@/components/invoices/lines-editor'
@@ -31,7 +31,8 @@ import {
 const RATE_CHOICES = [...VAT_RATES, '0']
 const MAX_LINES = 20
 // One amount: amount | VAT; several rates add a label and a remove button.
-const SINGLE_GRID = 'grid-cols-[minmax(0,1fr)_92px] sm:grid-cols-[minmax(0,14rem)_92px]'
+// The amount as wide as the currency above it (half the column, less half its gap), the VAT beside it.
+const SINGLE_GRID = 'grid-cols-[minmax(0,1fr)_92px] sm:grid-cols-[calc(50%-0.5rem)_92px]'
 const RATES_GRID =
   'grid-cols-[minmax(0,1fr)_136px_92px_32px] max-sm:grid-cols-[minmax(0,1fr)_120px_84px_32px]'
 // Items, sized by the form's column (not the screen): a table row each where it fits, # | item | qty | unit price |
@@ -72,12 +73,9 @@ export function ExpenseLines({
   describe,
   onValues,
   onLine,
-  aside,
 }: {
   values: FormValues
   errors: FieldErrors
-  /** Beside the entry choice, e.g. the currency the amounts are in. */
-  aside?: ReactNode
   /** The VAT rate a new line starts with. */
   newRate: string
   describe: Describe
@@ -95,18 +93,15 @@ export function ExpenseLines({
 
   return (
     <div className="@container grid gap-3">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <Segmented
-          label={translate('enterAs')}
-          value={values.entry_mode}
-          options={[
-            { value: 'single', label: translate('oneAmount') },
-            { value: 'itemised', label: translate('itemised') },
-          ]}
-          onChange={switchTo}
-        />
-        {aside}
-      </div>
+      <Segmented
+        label={translate('enterAs')}
+        value={values.entry_mode}
+        options={[
+          { value: 'single', label: translate('oneAmount') },
+          { value: 'itemised', label: translate('itemised') },
+        ]}
+        onChange={switchTo}
+      />
       {itemised ? (
         <ItemTable
           values={values}
@@ -163,7 +158,7 @@ const lineError = (errors: FieldErrors, index: number) => {
 function RateLines({ values, errors, newRate, describe, onValues, onLine }: LinesProps) {
   const several = values.lines.length > 1
   return (
-    <>
+    <div className="grid gap-1.5">
       <div
         aria-hidden
         className={cn('grid gap-2 text-body-sm font-medium', several ? RATES_GRID : SINGLE_GRID)}
@@ -249,7 +244,7 @@ function RateLines({ values, errors, newRate, describe, onValues, onLine }: Line
         <Plus />
         {translate('addALineForAnotherVATRate')}
       </Button>
-    </>
+    </div>
   )
 }
 
