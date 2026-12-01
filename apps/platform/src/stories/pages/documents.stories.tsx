@@ -1855,19 +1855,20 @@ export const AIDocumentTypes: Story = {
     await expect(narrow).toBeLessThanOrEqual(880)
     // The longest type name of every language takes at most two lines on a tile, without being cut.
     const nda = drawer.getByRole('button', { name: 'Non-disclosure agreement (NDA)' })
-    for (const label of longestTypeLabels) {
+    const lines = longestTypeLabels.map((label) => {
       const tile = nda.cloneNode(true) as HTMLElement
       const text = tile.querySelector<HTMLElement>('[data-slot="type-label"]')
       if (!text) throw new Error('A type tile has no label.')
       text.textContent = label
       text.classList.remove('line-clamp-2')
       nda.parentElement?.append(tile)
-      const lines = Math.round(
+      const count = Math.round(
         text.getBoundingClientRect().height / parseFloat(getComputedStyle(text).lineHeight),
       )
       tile.remove()
-      await expect({ label, lines }).toEqual({ label, lines: Math.min(lines, 2) })
-    }
+      return { label, lines: count }
+    })
+    await expect(lines.filter((one) => one.lines > 2)).toEqual([])
     await userEvent.click(nda)
     await expect(nda).toHaveAttribute('aria-pressed', 'true')
     await userEvent.click(drawer.getByRole('button', { name: 'Next' }))
