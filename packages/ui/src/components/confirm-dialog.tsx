@@ -55,7 +55,7 @@ export function ConfirmDialog({
     <Dialog open onOpenChange={(open) => !open && decide(false)}>
       <DialogContent
         showCloseButton={false}
-        className="w-[min(380px,calc(100vw-2rem))] max-w-none! gap-0 rounded-2xl p-6 text-center shadow-[0_24px_64px_-12px_rgb(0_0_0/0.25),0_4px_12px_rgb(0_0_0/0.06)]"
+        className="w-[min(440px,calc(100vw-2rem))] max-w-none! gap-0 rounded-2xl p-6 text-center shadow-[0_24px_64px_-12px_rgb(0_0_0/0.25),0_4px_12px_rgb(0_0_0/0.06)]"
       >
         <span
           aria-hidden
@@ -75,7 +75,8 @@ export function ConfirmDialog({
           {body}
         </DialogDescription>
         {children}
-        <div className="mt-6 grid grid-cols-2 gap-2">
+        {/* Two equal buttons side by side; a label too long for half the width puts its button on a row of its own. */}
+        <div className="mt-6 flex flex-wrap gap-2 *:min-w-fit *:flex-1 *:px-5">
           <Button variant="outline" size="xl" onClick={() => decide(false)}>
             {cancelLabel ?? (destructive ? translate('keepIt') : translate('notNow'))}
           </Button>
@@ -91,7 +92,7 @@ export function ConfirmDialog({
             <Button
               variant="outline"
               size="xl"
-              className="col-span-2"
+              className="basis-full"
               onClick={() => {
                 if (decided.current) return
                 decided.current = true

@@ -29,14 +29,14 @@ func TestQRPerInstalmentAmountsAndReferences(t *testing.T) {
 		doc                Document
 		wantType, wantRefs []string
 	}{
-		{"issued QRR", withInstalments(sample("de", 3), qrr...), []string{"QRR", "QRR", "QRR"},
+		{"issued QRR", withInstalments(sample("de", 2), qrr...), []string{"QRR", "QRR", "QRR"},
 			[]string{*qrr[0], *qrr[1], *qrr[2]}},
 		{"issued SCOR on a NON bill", func() Document {
-			d := withInstalments(sample("en", 3), scor)
+			d := withInstalments(sample("en", 2), scor)
 			d.Bill.ReferenceType, d.Bill.Reference = "NON", ""
 			return d
 		}(), []string{"SCOR", "NON", "NON"}, []string{*scor, "", ""}},
-		{"draft keeps the bill's reference", withInstalments(sample("de", 3)), []string{"QRR", "QRR", "QRR"},
+		{"draft keeps the bill's reference", withInstalments(sample("de", 2)), []string{"QRR", "QRR", "QRR"},
 			[]string{"000000000000000000202600000", "000000000000000000202600000", "000000000000000000202600000"}},
 	}
 	for _, tt := range tests {
@@ -63,7 +63,7 @@ func TestQRPerInstalmentAmountsAndReferences(t *testing.T) {
 			}
 		})
 	}
-	if text := pageText(t, withInstalments(sample("de", 3), qrr...)); !shows(text, "360.30") || !shows(text, "Rate 3 von 3 · fällig 01.02.2027") {
+	if text := pageText(t, withInstalments(sample("de", 2), qrr...)); !shows(text, "360.30") || !shows(text, "Rate 3 von 3 · fällig 01.02.2027") {
 		t.Error("the third slip does not show its amount and instalment")
 	}
 }

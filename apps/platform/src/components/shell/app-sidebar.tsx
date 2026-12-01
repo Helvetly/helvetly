@@ -72,6 +72,10 @@ export const isCurrent = (pathname: string, href: string) => {
   return href === '/' ? path === '/' : path === href || path.startsWith(`${href}/`)
 }
 
+/** The item's own page is open (not one below it, such as an invoice's). */
+export const onPage = (pathname: string, href: string) =>
+  (pathname.replace(/\/$/, '') || '/') === href
+
 /**
  * The path a nav marks current: a clicked item lights up at once, not when its page has loaded, and a
  * later route change wins. Resting the pointer on an item starts loading its page's list.
@@ -215,7 +219,14 @@ export function AppSidebar({ session }: { session: Session }) {
                                 : () => toast(translate('isComingSoon', { label: label }))
                           }
                         >
-                          {href ? (
+                          {href && onPage(current, href) ? (
+                            // The page already open: nothing to go to, so no link.
+                            <span aria-current="page" className="cursor-default">
+                              <Icon />
+                              <span>{label}</span>
+                              {tag}
+                            </span>
+                          ) : href ? (
                             <Link
                               href={href}
                               {...linkProps(href)}
