@@ -6807,5 +6807,7 @@
   "auditDocumentsFolderShared": "Dossier partagé",
   "auditDocumentsFolderUnshared": "Partage du dossier arrêté",
   "auditSentenceDocumentsFolderShared": "{via, select, link {Lien vers le dossier {folder} créé} other {Dossier {folder} partagé avec {client}}}",
-  "auditSentenceDocumentsFolderUnshared": "{via, select, link {Lien vers le dossier {folder} révoqué} other {Partage du dossier {folder} avec {client} arrêté}}"
+  "auditSentenceDocumentsFolderUnshared": "{via, select, link {Lien vers le dossier {folder} révoqué} other {Partage du dossier {folder} avec {client} arrêté}}",
+  "importDocumentsDiscarded": "Import abandonné",
+  "importDocumentsDiscardedBody": "Rien n’a été créé. Relisez {count, plural, one {le document choisi} other {les # documents choisis}} avec l’IA, ou fermez."
 }

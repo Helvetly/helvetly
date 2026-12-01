@@ -368,3 +368,34 @@ export const ProblemFileFirst: Story = {
     await expect(bad).toHaveAttribute('aria-expanded', 'false')
   },
 }
+
+/**
+ * Discarding an import started from files in Documents keeps the drawer useful: it says the import was discarded
+ * and the chosen documents can be read again, never a blank sheet.
+ */
+export const DiscardFromDocuments: Story = {
+  render: () => <ImportDrawer kind="auto" documents={['doc_1']} onClose={() => {}} />,
+  beforeEach: () => {
+    current = batch([invoice])
+  },
+  parameters: {
+    msw: {
+      handlers: [
+        sessionHandler(),
+        http.get('/api/v1/imports', () => HttpResponse.json({ data: [] })),
+        http.post('/api/v1/imports/documents', () => HttpResponse.json({ data: current })),
+        http.get('/api/v1/imports/:id', () => HttpResponse.json({ data: current })),
+        http.delete('/api/v1/imports/:id', () => new HttpResponse(null, { status: 204 })),
+      ],
+    },
+  },
+  play: async () => {
+    await body().findByRole('region', { name: 'invoices.zip › 2025-IN-001.pdf' })
+    await userEvent.click(body().getByRole('button', { name: 'Discard' }))
+    const confirm = await body().findByRole('dialog', { name: 'Discard this import?' })
+    await userEvent.click(within(confirm).getByRole('button', { name: 'Discard' }))
+    await expect(await body().findByText('Import discarded')).toBeVisible()
+    await expect(body().getByText(/Read the chosen document again with AI/)).toBeVisible()
+    await expect(body().getByRole('button', { name: 'Process with AI' })).toBeEnabled()
+  },
+}

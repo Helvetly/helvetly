@@ -6807,5 +6807,7 @@
   "auditDocumentsFolderShared": "Cartella condivisa",
   "auditDocumentsFolderUnshared": "Condivisione della cartella interrotta",
   "auditSentenceDocumentsFolderShared": "{via, select, link {Creato un link alla cartella {folder}} other {Cartella {folder} condivisa con {client}}}",
-  "auditSentenceDocumentsFolderUnshared": "{via, select, link {Revocato un link alla cartella {folder}} other {Interrotta la condivisione della cartella {folder} con {client}}}"
+  "auditSentenceDocumentsFolderUnshared": "{via, select, link {Revocato un link alla cartella {folder}} other {Interrotta la condivisione della cartella {folder} con {client}}}",
+  "importDocumentsDiscarded": "Importazione scartata",
+  "importDocumentsDiscardedBody": "Non è stato creato nulla. Rileggi {count, plural, one {il documento scelto} other {i # documenti scelti}} con l’IA, oppure chiudi."
 }
