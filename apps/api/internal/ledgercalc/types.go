@@ -4,8 +4,9 @@ package ledgercalc
 
 import "helvetly.com/api/internal/invoicecalc"
 
-// Accounts maps each posting role to a Swiss KMU account code.
+// Accounts maps each posting role to an account code of Chart (charts.json).
 type Accounts struct {
+	Chart            string            `json:"chart"`
 	Receivables      string            `json:"receivables"`
 	Revenue          string            `json:"revenue"`
 	OutputVAT        string            `json:"output_vat"`
@@ -17,53 +18,9 @@ type Accounts struct {
 	Bank             map[string]string `json:"bank"`
 }
 
-// DefaultAccounts returns the KMU defaults; the map is fresh on each call so callers may change it.
-func DefaultAccounts() Accounts {
-	return Accounts{
-		Receivables:      "1100",
-		Revenue:          "3200",
-		OutputVAT:        "2200",
-		Rounding:         "3800",
-		Payables:         "2000",
-		MemberPayable:    "2210",
-		InputVATMaterial: "1170",
-		InputVATOther:    "1171",
-		Bank: map[string]string{
-			"bank_transfer": "1020",
-			"card":          "1020",
-			"twint":         "1020",
-			"other":         "1020",
-			"cash":          "1000",
-		},
-	}
-}
-
-// AccountName returns the German KMU name of a default account code, or "" for any other code.
-func AccountName(code string) string {
-	switch code {
-	case "1000":
-		return "Kasse"
-	case "1020":
-		return "Bank"
-	case "1100":
-		return "Debitoren"
-	case "1170":
-		return "Vorsteuer Material und Dienstleistungen"
-	case "1171":
-		return "Vorsteuer Investitionen und übriger Betriebsaufwand"
-	case "2000":
-		return "Kreditoren"
-	case "2200":
-		return "Geschuldete MWST"
-	case "2210":
-		return "Übrige kurzfristige Verbindlichkeiten"
-	case "3200":
-		return "Dienstleistungserlöse"
-	case "3800":
-		return "Erlösminderungen"
-	}
-	return ""
-}
+// DefaultAccounts returns the Swiss KMU accounts, the defaults of every setting saved before charts existed; the map
+// is fresh on each call so callers may change it.
+func DefaultAccounts() Accounts { return ChartFor(LegacyChart).Ledger() }
 
 // Row is one balanced posting: Amount is above 0 and moves from Credit to Debit in Currency.
 // Empty date strings mean none.

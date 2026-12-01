@@ -18,16 +18,26 @@ import (
 // LedgerUnposted is a document the ledger cannot post, with why (docs/ledger-contract.md).
 type LedgerUnposted struct{ Ref, Reason string }
 
+// LedgerAccounts is the workspace's saved accounts, else its seller country's default chart. A saving keeps every
+// field over its chart's defaults; one from before charts (no chart) is the Swiss KMU's.
 func (q Q) LedgerAccounts(ctx context.Context, workspaceID string) (ledgercalc.Accounts, error) {
 	var raw []byte
 	err := q.db.QueryRow(ctx, `SELECT accounts FROM ledger_settings WHERE workspace_id = $1`, workspaceID).Scan(&raw)
 	if errors.Is(err, pgx.ErrNoRows) {
-		return ledgercalc.DefaultAccounts(), nil
+		country, err := q.SellerCountry(ctx, workspaceID)
+		if err != nil {
+			return ledgercalc.Accounts{}, err
+		}
+		return ledgercalc.CountryChart(country).Ledger(), nil
 	}
 	if err != nil {
 		return ledgercalc.Accounts{}, err
 	}
-	a := ledgercalc.DefaultAccounts()
+	var saved struct{ Chart string }
+	if err := json.Unmarshal(raw, &saved); err != nil {
+		return ledgercalc.Accounts{}, fmt.Errorf("ledger accounts: %w", err)
+	}
+	a := ledgercalc.ChartFor(saved.Chart).Ledger()
 	if err := json.Unmarshal(raw, &a); err != nil {
 		return a, fmt.Errorf("ledger accounts: %w", err)
 	}

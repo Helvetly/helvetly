@@ -3,6 +3,8 @@ import { http, HttpResponse } from 'msw'
 
 import type { LedgerAccounts, LedgerBalance, LedgerReport, LedgerStatement } from '@/lib/ledger'
 
+import { findChart, ledgerCharts } from './ledger-charts'
+
 const error = (status: number, code: string, message: string, details?: unknown) =>
   HttpResponse.json({ error: { code, message, ...(details ? { details } : {}) } }, { status })
 
@@ -19,6 +21,7 @@ const balances: LedgerBalance[] = [
 ]
 
 let accounts: LedgerAccounts = {
+  chart: 'ch-kmu',
   receivables: '1100',
   revenue: '3200',
   output_vat: '2200',
@@ -30,8 +33,6 @@ let accounts: LedgerAccounts = {
   bank: { bank_transfer: '1020', card: '1020', twint: '1020', other: '1020', cash: '1000' },
 }
 
-const validCode = (v: unknown) => typeof v === 'string' && /^\d{3,10}$/.test(v)
-
 export const ledgerHandlers = [
   http.get('/api/v1/ledger', ({ request }) => {
     const url = new URL(request.url)
@@ -39,6 +40,7 @@ export const ledgerHandlers = [
       from: url.searchParams.get('from') ?? '2026-01-01',
       to: url.searchParams.get('to') ?? '2026-12-31',
       currency: 'CHF',
+      chart: accounts.chart,
       balances,
       unposted: [],
     }
@@ -68,18 +70,26 @@ export const ledgerHandlers = [
     return HttpResponse.json({ data })
   }),
   http.get('/api/v1/ledger/settings', () => HttpResponse.json({ data: accounts })),
+  http.get('/api/v1/ledger/charts', () => HttpResponse.json({ data: ledgerCharts })),
   http.put<never, Partial<LedgerAccounts>>('/api/v1/ledger/settings', async ({ request }) => {
     if (request.headers.get('x-test-role') === 'member')
       return error(403, 'forbidden', 'Only an owner or admin can change the accounts.')
     const body = await request.json()
+    const chart = findChart(body.chart ?? accounts.chart)
+    if (!chart)
+      return error(422, 'validation_failed', 'Check the fields.', {
+        fields: { chart: 'Choose a chart of accounts from the list.' },
+      })
+    const validCode = (v: unknown) => typeof v === 'string' && new RegExp(chart.pattern).test(v)
+    const message = `Enter an account number in the format of ${chart.name}.`
     const fields: Record<string, string> = {}
     for (const [key, value] of Object.entries(body))
-      if (key !== 'bank' && !validCode(value)) fields[key] = 'Use 3 to 10 digits.'
+      if (key !== 'bank' && key !== 'chart' && !validCode(value)) fields[key] = message
     for (const [method, code] of Object.entries(body.bank ?? {}))
-      if (!validCode(code)) fields[`bank.${method}`] = 'Use 3 to 10 digits.'
+      if (!validCode(code)) fields[`bank.${method}`] = message
     if (Object.keys(fields).length)
       return error(422, 'validation_failed', 'Check the fields.', { fields })
-    accounts = { ...accounts, ...body }
+    accounts = { ...chart.ledger, ...body, chart: chart.id }
     return HttpResponse.json({ data: accounts })
   }),
 ]

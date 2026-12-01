@@ -134,6 +134,11 @@ are the reference.
   `/api/v1/public/portal/…` and the health checks as API, never the platform. Any other foreign host (not ours, not
   loopback) gets 404 for everything but the health checks. `/w/<slug>/` pages 302 to the active domain, and
   `CanonicalURL` returns it. Cookies stay host-only and named per workspace.
+- **Ledger charts of accounts** (`internal/ledgercalc/charts.json`, data, never code): each chart (CH/LI KMU, DE SKR 03
+  and SKR 04, AT, FR, …, GB, US, and a generic one for any other country) gives every posting role its number and local
+  name, the number format and the income-statement classes; a workspace that never saved its accounts gets its seller
+  country's default chart, a saving keeps its `chart` (none = KMU, saved before charts) and never changes by itself, and
+  the trial balance's names, the opening carry and payroll booking defaults follow it.
 - **Financial records**: issuing and payments check closed periods and write the hash-chained `financial_events`
   log in the same transaction; a database trigger refuses edits. Signatures keep their own append-only trail.
 - **Documents system folders** (`store/queries_system_folders.go`, `documents/system.go`): every workspace has the

@@ -6,41 +6,26 @@ import (
 
 type accountKey struct{ account, currency string }
 
-// carryAccount takes over the result of earlier years: income-statement accounts (KMU classes 3-8) open each year at zero.
-const (
-	carryAccount = "2970"
-	carryName    = "Gewinnvortrag / Verlustvortrag"
-)
-
-func accountName(code string, names map[string]string) string {
+func accountName(code string, c Chart, names map[string]string) string {
 	if n, ok := names[code]; ok {
 		return n
 	}
-	if n := AccountName(code); n != "" {
-		return n
-	}
-	if code == carryAccount {
-		return carryName
-	}
-	return ""
-}
-
-func isIncomeStatement(code string) bool {
-	return code != "" && code[0] >= '3' && code[0] <= '8'
+	return c.AccountName(code)
 }
 
 // openingSides names the accounts a row dated before from moves in the opening: a row from before from's year moves its
-// income-statement side into the carry account.
-func openingSides(r Row, from string) (debit, credit string) {
+// income-statement side into the chart's retained earnings.
+func openingSides(r Row, from string, c Chart) (debit, credit string) {
 	debit, credit = r.Debit, r.Credit
 	if r.Date >= from[:4]+"-01-01" {
 		return
 	}
-	if isIncomeStatement(debit) {
-		debit = carryAccount
+	carry := c.Accounts["retained_earnings"].Code
+	if c.isIncomeStatement(debit) {
+		debit = carry
 	}
-	if isIncomeStatement(credit) {
-		credit = carryAccount
+	if c.isIncomeStatement(credit) {
+		credit = carry
 	}
 	return
 }
@@ -57,12 +42,12 @@ func InRange(rows []Row, from, to string) []Row {
 }
 
 // Balances sums every account and currency: Opening before from, Debit and Credit within from..to; rows after to are ignored.
-func Balances(rows []Row, from, to string, names map[string]string) []Balance {
+func Balances(rows []Row, from, to string, c Chart, names map[string]string) []Balance {
 	acc := map[accountKey]*Balance{}
-	get := func(a, c string) *Balance {
-		k := accountKey{a, c}
+	get := func(a, cur string) *Balance {
+		k := accountKey{a, cur}
 		if acc[k] == nil {
-			acc[k] = &Balance{Account: a, Name: accountName(a, names), Currency: c}
+			acc[k] = &Balance{Account: a, Name: accountName(a, c, names), Currency: cur}
 		}
 		return acc[k]
 	}
@@ -70,14 +55,14 @@ func Balances(rows []Row, from, to string, names map[string]string) []Balance {
 		if r.Date > to {
 			continue
 		}
-		d, c := get(r.Debit, r.Currency), get(r.Credit, r.Currency)
+		d, cr := get(r.Debit, r.Currency), get(r.Credit, r.Currency)
 		if r.Date < from {
-			da, ca := openingSides(r, from)
+			da, ca := openingSides(r, from, c)
 			get(da, r.Currency).Opening += r.Amount
 			get(ca, r.Currency).Opening -= r.Amount
 		} else {
 			d.Debit += r.Amount
-			c.Credit += r.Amount
+			cr.Credit += r.Amount
 		}
 	}
 	out := make([]Balance, 0, len(acc))
@@ -95,15 +80,15 @@ func Balances(rows []Row, from, to string, names map[string]string) []Balance {
 }
 
 // AccountStatement is the Hauptbuch of one account and currency over from..to, lines in date order with a running balance.
-func AccountStatement(rows []Row, account, currency, from, to string, names map[string]string) Statement {
-	st := Statement{Account: account, Name: accountName(account, names), Currency: currency, Lines: []StatementLine{}}
+func AccountStatement(rows []Row, account, currency, from, to string, c Chart, names map[string]string) Statement {
+	st := Statement{Account: account, Name: accountName(account, c, names), Currency: currency, Lines: []StatementLine{}}
 	var inRange []Row
 	for _, r := range rows {
 		if r.Currency != currency || r.Date > to {
 			continue
 		}
 		if r.Date < from {
-			da, ca := openingSides(r, from)
+			da, ca := openingSides(r, from, c)
 			if da == account {
 				st.Opening += r.Amount
 			}

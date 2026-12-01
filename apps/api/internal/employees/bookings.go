@@ -98,9 +98,19 @@ func (s *Service) preview(w http.ResponseWriter, r *http.Request, sess store.Ses
 			out[i].PaidBefore = c.PaidBefore.String()
 		}
 	}
+	accounts, err := s.payrollAccounts(r, sess)
+	if err != nil {
+		return err
+	}
 	auth.WriteJSON(w, http.StatusOK, data(map[string]any{"up_to": to, "base_currency": base, "items": out,
-		"accounts": ledgercalc.DefaultPayrollAccounts()}))
+		"accounts": accounts}))
 	return nil
+}
+
+// payrollAccounts are the defaults of a booking: the payroll accounts of the workspace's chart.
+func (s *Service) payrollAccounts(r *http.Request, sess store.Session) (ledgercalc.PayrollAccounts, error) {
+	a, err := s.db.LedgerAccounts(r.Context(), sess.Workspace.ID)
+	return ledgercalc.ChartFor(a.Chart).Payroll(), err
 }
 
 func (s *Service) bookings(w http.ResponseWriter, r *http.Request, sess store.Session) error {
@@ -130,7 +140,10 @@ func (s *Service) book(w http.ResponseWriter, r *http.Request, sess store.Sessio
 	if err != nil {
 		return err
 	}
-	accounts := ledgercalc.DefaultPayrollAccounts()
+	accounts, err := s.payrollAccounts(r, sess)
+	if err != nil {
+		return err
+	}
 	if raw, ok := body["accounts"]; ok {
 		if err := json.Unmarshal(raw, &accounts); err != nil {
 			return badRequest("accounts must name the salary, employer_costs, net_payable, deductions_payable and bank accounts.")
