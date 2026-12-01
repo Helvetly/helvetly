@@ -52,6 +52,8 @@ about you by automated means alone (nDSG Art. 21, GDPR Art. 22).
 
 **Optional ad measurement.** If you agree, Google Ads can link an ad click to a new Helvetly registration. Google receives the ad click identifier, browser and network information and a random conversion ID. The event contains no email address or workspace content. Google uses first-party attribution cookies (`_gcl_*`). Helvetly stores your choice for 180 days and the registration marker for up to ten minutes. You can decline or withdraw consent in “Ad measurement” in the website footer (GDPR Art. 6(1)(a)).
 
+**Cookieless visit statistics.** The website also uses Ahrefs Web Analytics (Ahrefs Pte. Ltd., Singapore) to count visits and see which pages and search queries bring visitors. It sets no cookies and stores nothing in your browser. Ahrefs receives the page address, the referring page, the browser, device type and language, and the IP address, which it uses only to derive the country and does not store (legitimate interest, Art. 6(1)(f); transfer under standard contractual clauses). Blocking scripts in your browser turns it off.
+
 **Cookies and browser storage.** The website (www.helvetly.com) uses Google Analytics 4 to count visits and see
 which pages and channels bring visitors; it sets Google's `_ga` cookies (up to 2 years) and sends page views and device
 data to Google, which uses the IP address only to derive an approximate location and does not store it (legitimate interest, Art. 6(1)(f)). Blocking
@@ -233,4 +235,4 @@ data at rest is encrypted and backed up regularly.
 
 ## 10. Changes
 
-We publish changes here with their date. Last change: 30 November 2026.
+We publish changes here with their date. Last change: 1 December 2026.

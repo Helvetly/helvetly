@@ -39,18 +39,33 @@ function startGtag(gaId: string) {
   document.head.append(script)
 }
 
+const onHelvetly = () => {
+  const { hostname } = window.location
+  return hostname === 'helvetly.com' || hostname.endsWith('.helvetly.com')
+}
+
+// Ahrefs Web Analytics: cookieless, a few KiB and loaded at once, so it also counts visitors who leave without
+// interacting. Its key is public, baked in at build time (NEXT_PUBLIC_AHREFS_ANALYTICS_KEY; empty = off).
+function startAhrefs(key: string | undefined) {
+  if (!key || document.querySelector('script[src="https://analytics.ahrefs.com/analytics.js"]'))
+    return
+  const script = document.createElement('script')
+  script.async = true
+  script.src = 'https://analytics.ahrefs.com/analytics.js'
+  script.dataset.key = key
+  document.head.append(script)
+}
+
 // Google Analytics (GA4) of www.helvetly.com, the measurement id baked in at build time (NEXT_PUBLIC_GA_ID; empty =
 // off, so another installation sends nothing). Off on any other host too (local dev, previews). Google's 175 KiB
 // script waits for the first interaction or FALLBACK_MS, so it never competes with the first paint; page views of
 // client-side navigation come from its enhanced measurement (history changes). The same as staqly.ai's.
 export function Analytics() {
   useEffect(() => {
+    if (!onHelvetly()) return
+    startAhrefs(process.env.NEXT_PUBLIC_AHREFS_ANALYTICS_KEY)
     const gaId = process.env.NEXT_PUBLIC_GA_ID
-    const { hostname } = window.location
-
-    if (!gaId || (hostname !== 'helvetly.com' && !hostname.endsWith('.helvetly.com'))) {
-      return
-    }
+    if (!gaId) return
 
     const start = () => {
       stop()
