@@ -41,13 +41,13 @@ func runLoginLink(ctx context.Context, db *store.Store, publicURL string, args [
 	fs.SetOutput(io.Discard)
 	email := fs.String("email", "", "the person's email address")
 	workspace := fs.String("workspace", "", "the workspace to sign in to (default: the person's first)")
-	ttl := fs.Duration("ttl", 24*time.Hour, "how long the link stays usable, 1m to 168h")
+	ttl := fs.Duration("ttl", 24*time.Hour, "how long the link stays usable, 1m to 720h")
 	note := fs.String("note", "", "why the link was made, kept with it and in the workspace's audit log")
 	if err := fs.Parse(args); err != nil || fs.NArg() > 0 || strings.TrimSpace(*email) == "" {
 		return errors.New(loginLinkUsage)
 	}
-	if *ttl < time.Minute || *ttl > 7*24*time.Hour {
-		return fmt.Errorf("-ttl must be between 1m and 168h (7 days), not %s", *ttl)
+	if *ttl < time.Minute || *ttl > 30*24*time.Hour {
+		return fmt.Errorf("-ttl must be between 1m and 720h (30 days), not %s", *ttl)
 	}
 	user, err := db.UserByEmail(ctx, strings.ToLower(strings.TrimSpace(*email)))
 	if errors.Is(err, store.ErrNotFound) {
