@@ -1,9 +1,11 @@
+import { locales } from '@helvetly/i18n'
 import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { useRef, useState } from 'react'
 
 import { DropdownMenu, DropdownMenuContent } from './dropdown-menu'
 import { Flag } from './flag'
+import { languageFlags } from './language-select'
 import {
   LanguageDialog,
   LanguageDialogButton,
@@ -64,6 +66,12 @@ test('keeps the Swiss country flag for the origin badge', () => {
   expect(container.querySelector('svg')).toHaveAttribute('viewBox', '0 0 32 32')
   expect(container.querySelector('.fill-flag-swiss-red')).not.toBeNull()
   expect(container.querySelector('path')).toHaveClass('fill-white')
+})
+
+test.each(Object.keys(locales))('language %s has a flag', (code) => {
+  const { container } = render(<Flag region={languageFlags[code] ?? ''} />)
+
+  expect(container.querySelector('svg')).not.toBeNull()
 })
 
 test('omits unsupported country flags', () => {

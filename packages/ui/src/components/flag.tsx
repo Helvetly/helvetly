@@ -47,5 +47,31 @@ export function Flag({ region, className }: { region: string; className?: string
       </svg>
     )
   }
+  if (region === 'NL') {
+    return (
+      <svg aria-hidden viewBox="0 0 30 20" className={className}>
+        <rect width="30" height="20" className="fill-flag-dutch-blue" />
+        <rect width="30" height="13.333" className="fill-white" />
+        <rect width="30" height="6.667" className="fill-flag-dutch-red" />
+      </svg>
+    )
+  }
+  if (region === 'CZ') {
+    return (
+      <svg aria-hidden viewBox="0 0 30 20" className={className}>
+        <rect width="30" height="20" className="fill-flag-czech-red" />
+        <rect width="30" height="10" className="fill-white" />
+        <path d="M0 0l15 10L0 20z" className="fill-flag-czech-blue" />
+      </svg>
+    )
+  }
+  if (region === 'SE') {
+    return (
+      <svg aria-hidden viewBox="0 0 16 10" className={className}>
+        <rect width="16" height="10" className="fill-flag-swedish-blue" />
+        <path d="M5 0h2v10H5zM0 4h16v2H0z" className="fill-flag-swedish-yellow" />
+      </svg>
+    )
+  }
   return null
 }
