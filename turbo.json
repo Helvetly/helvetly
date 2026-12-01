@@ -34,7 +34,8 @@
         "S3_PROXY_DOWNLOADS",
         "NEXT_PUBLIC_PLATFORM_URL",
         "NEXT_PUBLIC_DOCS_URL",
-        "NEXT_PUBLIC_GA_ID"
+        "NEXT_PUBLIC_GA_ID",
+        "NEXT_PUBLIC_AHREFS_ANALYTICS_KEY"
       ]
     },
     "@helvetly/i18n#test": {

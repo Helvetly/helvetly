@@ -53,6 +53,8 @@ prendiamo decisioni su di te con mezzi esclusivamente automatizzati (art. 21 nLP
 
 **Misurazione pubblicitaria facoltativa.** Con il tuo consenso, Google Ads può collegare il clic su un annuncio alla creazione di un account Helvetly. Google riceve l’identificativo del clic, dati sul browser e sulla rete e un identificativo di conversione casuale. L’evento non contiene indirizzi e-mail o dati dello spazio di lavoro. Google utilizza cookie di attribuzione di prima parte (`_gcl_*`). Helvetly conserva la scelta per 180 giorni e l’indicatore di registrazione per un massimo di dieci minuti. Puoi rifiutare o revocare il consenso alla voce «Misurazione pubblicitaria» a piè di pagina (art. 6, par. 1, lett. a RGPD).
 
+**Statistiche di visita senza cookie.** Il sito usa anche Ahrefs Web Analytics (Ahrefs Pte. Ltd., Singapore) per contare le visite e capire quali pagine e ricerche portano visitatori. Non imposta cookie e non salva nulla nel browser. Ahrefs riceve l’indirizzo della pagina, la pagina di provenienza, browser, tipo di dispositivo e lingua, e l’indirizzo IP, usato solo per ricavare il paese e non conservato (legittimo interesse, art. 6(1)(f); trasferimento in base alle clausole contrattuali standard). Bloccare gli script nel browser lo disattiva.
+
 **Cookie e archiviazione nel browser.** Il sito (www.helvetly.com) usa Google Analytics 4 per contare
 le visite e capire quali pagine e canali portano visitatori; imposta i cookie Google `_ga` (fino a
 2 anni) e invia a Google visualizzazioni di pagina e dati del dispositivo. Google usa l’indirizzo IP
@@ -219,4 +221,4 @@ backup regolari.
 
 ## 10. Modifiche
 
-Pubblichiamo qui le modifiche con la relativa data. Ultima modifica: 30 novembre 2026.
+Pubblichiamo qui le modifiche con la relativa data. Ultima modifica: 1 dicembre 2026.
