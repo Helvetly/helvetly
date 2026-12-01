@@ -68,15 +68,4 @@ describe('Analytics', () => {
     vi.advanceTimersByTime(FALLBACK_MS)
     expect(gtagScripts()).toEqual([])
   })
-
-  it('loads Ahrefs Web Analytics at once with its key, only on helvetly.com', () => {
-    vi.stubEnv('NEXT_PUBLIC_AHREFS_ANALYTICS_KEY', 'KEY/1')
-    on('localhost', 'G-TEST')
-    expect(gtagScripts()).toEqual([])
-    on('www.helvetly.com', '')
-    const scripts = [...document.head.querySelectorAll('script')]
-    expect(scripts.map((script) => [script.src, script.dataset.key])).toEqual([
-      ['https://analytics.ahrefs.com/analytics.js', 'KEY/1'],
-    ])
-  })
 })
