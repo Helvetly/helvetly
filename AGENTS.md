@@ -693,7 +693,7 @@ artifact. A step added to `check` goes into a CI job too. Rules:
 - Background loops run under a supervisor in `cmd/helvetly/jobs.go` (a panic restarts the loop after a minute);
   SIGTERM drains requests, then waits for ticks in flight within the 15 s budget.
 - Login link for support or an OAuth reviewer: `docker exec helvetly-<slot> helvetly login-link -email ADDRESS
-  [-workspace wsp_…] [-ttl 24h] [-note TEXT]` (TTL 1m to 7 days; the workspace defaults to the person's first and must
+  [-workspace wsp_…] [-ttl 24h] [-note TEXT]` (TTL 1m to 14 days; the workspace defaults to the person's first and must
   be one they belong to) prints `<PUBLIC_URL>/signin/link#<token>`, usable once until it expires.
 - Self-hosting: README, "Self-hosting" (image contract, settings, releases, PostgreSQL, object storage).
 - Operator bot (`internal/admintelegram`, with `TELEGRAM_BOT_TOKEN`/`TELEGRAM_ADMIN_CHAT_ID`): besides the queued
