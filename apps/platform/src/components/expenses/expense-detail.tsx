@@ -14,6 +14,7 @@ import { HeidiSparkle } from '@helvetly/ui/components/heidi-mark'
 import { Loader } from '@helvetly/ui/components/loader'
 import { Panel } from '@helvetly/ui/components/panel'
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from '@helvetly/ui/components/sheet'
+import { Tooltip, TooltipContent, TooltipTrigger } from '@helvetly/ui/components/tooltip'
 import { formatDate } from '@helvetly/ui/lib/format'
 import { cn } from '@helvetly/ui/lib/utils'
 import {
@@ -266,15 +267,6 @@ function Detail({
                     label: translate('duplicate'),
                     onSelect: () => onCommand('duplicate', expense),
                   },
-                  rereadable && {
-                    id: 'reread',
-                    group: 'edit',
-                    tone: 'ai',
-                    icon: <HeidiSparkle />,
-                    label: translate('readAgainWithAI'),
-                    disabledReason: aiBlock ?? undefined,
-                    onSelect: () => setRereading(true),
-                  },
                   draft && {
                     id: 'delete',
                     group: 'danger',
@@ -286,6 +278,26 @@ function Detail({
               }}
             />
           </DropdownMenu>
+          {rereadable && (
+            <Tooltip>
+              <TooltipTrigger asChild>
+                {/* A span keeps the tooltip working while the button is disabled. */}
+                <span tabIndex={aiBlock === null ? undefined : 0}>
+                  <Button
+                    variant="ai"
+                    disabled={aiBlock !== null}
+                    className="cursor-pointer gap-1.5"
+                    onClick={() => setRereading(true)}
+                  >
+                    <HeidiSparkle />
+                    {/* Phones keep the header to one row: the label stays for screen readers. */}
+                    <span className="max-sm:sr-only">{translate('readAgainWithAI')}</span>
+                  </Button>
+                </span>
+              </TooltipTrigger>
+              <TooltipContent>{aiBlock ?? translate('readAgainWithAI')}</TooltipContent>
+            </Tooltip>
+          )}
           {expense.status !== 'void' && (
             <Button
               variant="outline"
@@ -378,19 +390,6 @@ function Detail({
             <h3 className="text-xs font-medium tracking-wide text-muted-foreground uppercase">
               {translate('receipt')}
             </h3>
-            {rereadable && (
-              <Button
-                variant="ai"
-                size="sm"
-                disabled={aiBlock !== null}
-                title={aiBlock ?? undefined}
-                className="cursor-pointer"
-                onClick={() => setRereading(true)}
-              >
-                <HeidiSparkle />
-                {translate('readAgainWithAI')}
-              </Button>
-            )}
           </div>
           <ExpenseReceipts
             expenseId={expense.id}
