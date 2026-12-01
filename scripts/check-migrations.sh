@@ -47,16 +47,20 @@ fi
 
 git diff --no-renames --diff-filter=DMT --name-only -z "$comparison" -- "$sql" |
   while IFS= read -r -d '' path; do
-    # Repair the unreleased collision after v0.10.90 by moving only the unchanged calendar migration.
-    replacement="$dir/00123_calendar_event_colours_guests.sql"
-    calendar_blob=ea6971a9a90e44cb9f35e59e7ed7cdeda407b888
-    if [[ $path == "$dir/00122_calendar_event_colours_guests.sql" && ! -e $path &&
-          -f $replacement && ! -L $replacement ]] &&
-      git cat-file -e "$comparison:$dir/00122_cancel_policy.sql" &&
-      [[ $(git rev-parse "$comparison:$path") == "$calendar_blob" &&
-         $(git hash-object "$replacement") == "$calendar_blob" ]]; then
-      continue
-    fi
+    # Unreleased migrations moved, unchanged, to a free version: "merged path|new path|blob|path that must exist on base".
+    # 122: collided with the cancel policy after v0.10.90. 127: merged after 128 had been released in v0.10.93.
+    repaired=false
+    for repair in \
+      "00122_calendar_event_colours_guests.sql|00123_calendar_event_colours_guests.sql|ea6971a9a90e44cb9f35e59e7ed7cdeda407b888|00122_cancel_policy.sql" \
+      "00127_calendar_event_linking.sql|00130_calendar_event_linking.sql|464c3064f42a68cae6d414e843a610cb8078a479|00128_folder_shares.sql"; do
+      IFS='|' read -r from to blob witness <<<"$repair"
+      if [[ $path == "$dir/$from" && ! -e $path && -f $dir/$to && ! -L $dir/$to ]] &&
+        git cat-file -e "$comparison:$dir/$witness" 2>/dev/null &&
+        [[ $(git rev-parse "$comparison:$path") == "$blob" && $(git hash-object "$dir/$to") == "$blob" ]]; then
+        repaired=true
+      fi
+    done
+    $repaired && continue
     fail "Migration ${path##*/} is already merged. Restore the original file and add a new migration instead."
   done
 
