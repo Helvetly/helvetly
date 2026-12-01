@@ -449,6 +449,8 @@ export const AccountsSwiss: Story = {
       within(help).getByText('Use the number from your accountant’s chart of accounts.'),
     ).toBeVisible()
     await userEvent.keyboard('{Escape}')
+    // the closing popover still covers the drawer until it is gone
+    await waitFor(() => expect(help).not.toBeInTheDocument())
     await userEvent.click(drawer.getByRole('button', { name: 'About TWINT' }))
     await expect(
       await body(canvasElement).findByText(/Usually the bank account TWINT pays out to/),
