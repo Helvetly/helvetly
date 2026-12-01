@@ -89,15 +89,17 @@ jobs:
           go-version-file: apps/api/go.mod
           cache: false
       # PRs restore the Go cache but never save it: saving a cache per commit cost upload time on
-      # every job and evicted main's caches. Main, merge groups and manual runs save it.
+      # every job and evicted main's caches. Main, merge groups and manual runs save it, after go-cache-trim.
+      # One cache per job (and per shard of the Go tests, which compile different packages); the E2E shards
+      # build the same binaries and share one.
       - if: needs.changes.outputs.backend == 'true' && github.event_name == 'pull_request'
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with: &go-cache-config
           path: |
             ~/.cache/go-build
             ~/go/pkg/mod
-          key: go-${{ github.job }}-${{ strategy.job-index }}-${{ hashFiles('apps/api/go.sum') }}-${{ github.sha }}
-          restore-keys: go-${{ github.job }}-${{ strategy.job-index }}-${{ hashFiles('apps/api/go.sum') }}-
+          key: go-${{ github.job }}-${{ github.job == 'go' && strategy.job-index || 0 }}-${{ hashFiles('apps/api/go.sum') }}-${{ github.sha }}
+          restore-keys: go-${{ github.job }}-${{ github.job == 'go' && strategy.job-index || 0 }}-${{ hashFiles('apps/api/go.sum') }}-
       - if: needs.changes.outputs.backend == 'true' && github.event_name != 'pull_request'
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with: *go-cache-config
@@ -111,6 +113,18 @@ jobs:
       # for advisories published while the code does not change.
       - if: needs.changes.outputs.backend == 'true'
         run: pnpm --filter @helvetly/api vulncheck
+      # Each save starts from the restored cache, so without this the build cache only grew (E2E's to 2.4 GB) and
+      # every job downloaded all of it. Go sets an entry's mtime to now when it uses it unless that mtime is under an
+      # hour old (markUsed in cmd/go/internal/cache), and a job runs at most 20 minutes: an entry older than 90 minutes
+      # was not used by this job. Removed like Go's own trim, xx/*-a and xx/*-d; runs before the cache's post step saves.
+      - &go-cache-trim
+        if: github.event_name != 'pull_request'
+        shell: bash
+        run: |
+          [ -d ~/.cache/go-build ] || exit 0
+          du -sh ~/.cache/go-build ~/go/pkg/mod || true
+          find ~/.cache/go-build -mindepth 2 -maxdepth 2 \( -name '*-a' -o -name '*-d' \) -mmin +90 -exec rm -rf {} +
+          du -sh ~/.cache/go-build
       - run: pnpm lint:ui
       - run: pnpm typecheck
       - run: pnpm test:tooling
@@ -154,6 +168,7 @@ jobs:
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with: *next-cache-config
       - run: pnpm build
+      - *go-cache-trim
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: helvetly-${{ github.sha }}
@@ -202,6 +217,7 @@ jobs:
       - run: |
           IFS=/ read -r shard shards <<< '${{ matrix.shard }}'
           go list ./... | awk -v s="$shard" -v n="$shards" 'NR % n == s % n' | xargs go test -race
+      - *go-cache-trim
 
   einvoice:
     name: XSD and KoSIT validation
@@ -243,6 +259,7 @@ jobs:
       - run: bash scripts/validate-einvoice.sh
         env:
           TMPDIR: ${{ runner.temp }}
+      - *go-cache-trim
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
@@ -309,8 +326,14 @@ jobs:
       - *install
       # gh, not actions/download-artifact: the action's unzip dependency calls the deprecated Buffer() (DEP0005,
       # actions/download-artifact#283, unfixed in v8.0.2). One folder per artifact, merged into .vitest/blob.
+      # Three tries: artifact storage answers 503 now and then. gh does not overwrite, so each try starts empty.
       - run: |
-          gh run download '${{ github.run_id }}' --pattern 'vitest-blob-*' --dir "$RUNNER_TEMP/vitest-blob"
+          for try in 1 2 3; do
+            rm -rf "$RUNNER_TEMP/vitest-blob"
+            gh run download '${{ github.run_id }}' --pattern 'vitest-blob-*' --dir "$RUNNER_TEMP/vitest-blob" && break
+            [ "$try" = 3 ] && exit 1
+            sleep $((try * 30))
+          done
           mkdir -p .vitest/blob
           mv "$RUNNER_TEMP"/vitest-blob/*/* .vitest/blob/
         env: &gh-download-env
@@ -381,9 +404,19 @@ jobs:
     steps:
       - *checkout
       - *pnpm
-      - *node
+      # No pnpm store cache: this install takes ~160 packages from the registry instead of the whole 257 MB store
+      # from Actions' storage, whose transfer is limited, in each of up to ten shards.
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
       - run: pnpm --filter @helvetly/e2e... install --frozen-lockfile
-      - run: gh run download '${{ github.run_id }}' --name 'storybook-${{ github.sha }}' # gh: see the coverage job
+      - run: | # gh and its tries: see the coverage job
+          for try in 1 2 3; do
+            rm -rf apps/platform/storybook-static apps/portal/storybook-static e2e/visual/affected.json
+            gh run download '${{ github.run_id }}' --name 'storybook-${{ github.sha }}' && break
+            [ "$try" = 3 ] && exit 1
+            sleep $((try * 30))
+          done
         env: *gh-download-env
       - run: pnpm test:visual # Playwright inside the pinned mcr.microsoft.com/playwright image
         env:
@@ -421,6 +454,7 @@ jobs:
       - *playwright-cache
       - *playwright
       - run: pnpm test:e2e
+      - *go-cache-trim
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
