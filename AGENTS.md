@@ -332,10 +332,14 @@ are the reference.
   (`POST /api/v1/public/portal/scheduling/occurrences/cancel`, `scheduling/cancel_many.go`): all or nothing, a reason
   required, each session asked about as a single cancel (on time and auto-approved cancels, else a request; started
   refuses the batch, closed or already asked is skipped); the client gets one email per series, each host one
-  notification for the batch. A series may offer make-up sessions at its end (`scheduling_settings.make_up_offer`,
-  per series `scheduling_events.make_up`, never one-offs or open-ended series): its COUNT grows or its UNTIL moves by
-  as many sessions, days off skipped as the series skips them; a late request keeps the wish (`scheduling_requests.make_up`)
-  and approving adds it. Cancelling every remaining session of a series that would go on ends its rule there.
+  notification for the batch. The cancellation policy (`scheduling_settings.cancel_policy`: `move_to_end`, the default,
+  or `cancel`; per series `scheduling_events.make_up` on/off overrides it; never one-offs or open-ended series) says
+  whether a cancelled session of a series moves to its end as a make-up session: its COUNT grows or its UNTIL moves by
+  as many sessions, days off skipped as the series skips them. In the portal a client offered it picks "Move to the end"
+  (preselected) or "Just cancel"; a late request keeps the wish (`scheduling_requests.make_up`) and approving adds it.
+  A member cancelling one session of a series with an end picks the same, preselected to the policy and previewed
+  (`GET /api/v1/scheduling/occurrences/{id}/make-up`), applied at once (`make_up` on the cancel, scope `this`). Both
+  audit `scheduling.make_up_added`, and the client's cancellation email names the added session. Cancelling every remaining session of a series that would go on ends its rule there.
   Booking links for new clients exist only once a member makes one (expiry or none, revocable); a booking
   through one creates the client. Calendar sync (Google, Microsoft; each pair of settings both or neither; feature `calendar_sync`,
   every paid plan, not Free, whose sessions keep the iCal feed) is per workspace and member: tokens sealed (HKDF of `SECRET_KEY`, AAD workspace + connection + field), each occurrence

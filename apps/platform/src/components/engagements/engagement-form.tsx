@@ -1,5 +1,6 @@
 'use client'
 import { Button } from '@helvetly/ui/components/button'
+import { ChoiceCards } from '@helvetly/ui/components/choice-cards'
 import { Combobox as Picker } from '@helvetly/ui/components/combobox'
 import { ConfirmDialog } from '@helvetly/ui/components/confirm-dialog'
 import { FormField as SharedField } from '@helvetly/ui/components/form-field'
@@ -29,7 +30,7 @@ import { toast } from 'sonner'
 
 import { AIWrite } from '@/components/ai/ai-write'
 import { Combobox, CURRENCY_OPTIONS, inputClass } from '@/components/clients/fields'
-import { FormChoiceCards, FormSection } from '@/components/form-section'
+import { FormSection } from '@/components/form-section'
 import { FormSheetLoading, settled } from '@/components/form-sheet-loading'
 import { useImportSubmit, type FormImport } from '@/components/import/form-import'
 import { clientFromDocument, ImportClientField } from '@/components/import/import-client-field'
@@ -560,7 +561,7 @@ function FormSheetBody({
                 title={translate('schedule')}
                 description={translate('aFixedPeriodOrOneThatRepeatsWithThe')}
               >
-                <FormChoiceCards
+                <ChoiceCards
                   label={translate('schedule')}
                   error={errors.recurrence}
                   value={recurring ? 'recurring' : 'once'}
@@ -656,7 +657,7 @@ function FormSheetBody({
                 title={translate('invoicing')}
                 description={translate('invoicingSectionText')}
               >
-                <FormChoiceCards
+                <ChoiceCards
                   label={translate('billing')}
                   error={errors.billing}
                   value={values.billing}

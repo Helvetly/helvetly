@@ -557,7 +557,7 @@ func (s *Service) cancelOccurrence(w http.ResponseWriter, r *http.Request, sess 
 	if !s.auth.Decode(w, r, &body) {
 		return nil
 	}
-	if err := decode(body, "scope", "as", "reason", "notify"); err != nil {
+	if err := decode(body, "scope", "as", "reason", "notify", "make_up"); err != nil {
 		return err
 	}
 	scope, err := scopeOf(body)
@@ -573,12 +573,19 @@ func (s *Service) cancelOccurrence(w http.ResponseWriter, r *http.Request, sess 
 	if raw, ok := body["reason"]; ok {
 		reason = f.text("reason", raw, 0, 500)
 	}
+	makeUp := false
+	if raw, ok := body["make_up"]; ok && json.Unmarshal(raw, &makeUp) != nil {
+		f.fail("make_up", "Use true or false.")
+	}
+	if makeUp && scope != "this" {
+		f.fail("make_up", "Only a single cancelled session moves to the end of its series.")
+	}
 	if err := f.err(); err != nil {
 		return err
 	}
 	ctx, now := r.Context(), s.now()
 	var out Occurrence
-	var cancelled []string
+	var cancelled, added []string
 	err = s.db.Tx(ctx, func(q store.Q) error {
 		if err := q.RequireFeature(ctx, sess.Workspace.ID, store.FeatureScheduling); err != nil {
 			return err
@@ -607,6 +614,14 @@ func (s *Service) cancelOccurrence(w http.ResponseWriter, r *http.Request, sess 
 			return err
 		}
 		cancelled = append(cancelled, o.ID)
+		if makeUp {
+			if !hasEnd(e) {
+				return validationFailed(map[string]string{"make_up": "Only a series with an end can gain a session at its end."})
+			}
+			if added, err = s.addMakeUps(ctx, q, e, 1, actor.id); err != nil {
+				return err
+			}
+		}
 		if e.RRule != nil && scope != "this" {
 			more, err := s.endSeries(ctx, q, actor.id, e, o, scope)
 			if err != nil {
@@ -618,7 +633,8 @@ func (s *Service) cancelOccurrence(w http.ResponseWriter, r *http.Request, sess 
 			return err
 		}
 		if err := s.audit(ctx, q, sess.Workspace.ID, &actor.id, "scheduling.cancelled", o.ID, map[string]any{"occurrence_id": o.ID,
-			"as": map[bool]string{true: "late", false: "on_time"}[late], "by": "staff", "scope": scope, "reason": reason}); err != nil {
+			"as": map[bool]string{true: "late", false: "on_time"}[late], "by": "staff", "scope": scope, "reason": reason,
+			"make_up": makeUp}); err != nil {
 			return err
 		}
 		if err := s.cal.Enqueue(ctx, q, e.WorkspaceID, cancelled); err != nil {
@@ -630,8 +646,13 @@ func (s *Service) cancelOccurrence(w http.ResponseWriter, r *http.Request, sess 
 	if err != nil {
 		return err
 	}
-	s.tell(ctx, changes{{Kind: ChangeCancelled, WorkspaceID: sess.Workspace.ID, EventID: out.EventID,
-		OccurrenceIDs: cancelled, ActorID: sess.User.ID, Notify: notifyOf(body), CancelReason: deref(reason)}})
+	cs := changes{{Kind: ChangeCancelled, WorkspaceID: sess.Workspace.ID, EventID: out.EventID,
+		OccurrenceIDs: cancelled, ActorID: sess.User.ID, Notify: notifyOf(body), CancelReason: deref(reason), MakeUpIDs: added}}
+	if len(added) > 0 {
+		cs.add(Change{Kind: ChangeInvited, WorkspaceID: sess.Workspace.ID, EventID: out.EventID, OccurrenceIDs: added,
+			ActorID: sess.User.ID, Notify: notifyOf(body)})
+	}
+	s.tell(ctx, cs)
 	auth.WriteJSON(w, http.StatusOK, data(out))
 	return nil
 }

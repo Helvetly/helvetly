@@ -3,6 +3,7 @@ import { Badge } from '@helvetly/ui/components/badge'
 import { Button } from '@helvetly/ui/components/button'
 import { Callout } from '@helvetly/ui/components/callout'
 import { Checkbox } from '@helvetly/ui/components/checkbox'
+import { ChoiceCards } from '@helvetly/ui/components/choice-cards'
 import {
   Dialog,
   DialogContent,
@@ -17,7 +18,7 @@ import { Input } from '@helvetly/ui/components/input'
 import { Textarea } from '@helvetly/ui/components/textarea'
 import { errorMessage } from '@helvetly/ui/lib/http'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { CalendarX, LoaderCircle } from 'lucide-react'
+import { CalendarPlus, CalendarX, LoaderCircle } from 'lucide-react'
 import { useRef, useState } from 'react'
 import { toast } from 'sonner'
 
@@ -109,55 +110,65 @@ function SessionRow({
   )
 }
 
-function MakeUpField({
+/** The client's choice for the sessions of series that move to their end by default: move them, or just cancel. */
+function MakeUpChoice({
   makeUps,
-  checked,
-  onCheck,
+  moves,
+  onMoves,
   supplier,
   zone,
-  disabled,
 }: {
   makeUps: MakeUp[]
   zone: string
-  checked: boolean
-  onCheck: (checked: boolean) => void
+  moves: boolean
+  onMoves: (moves: boolean) => void
   supplier: string
-  disabled: boolean
 }) {
   return (
-    <div className="grid gap-2 rounded-lg bg-muted/50 px-3 py-2.5">
-      <div className="flex items-start gap-3">
-        <Checkbox
-          id="cancel-make-up"
-          className="mt-0.5"
-          checked={checked}
-          disabled={disabled}
-          onCheckedChange={(value) => onCheck(value === true)}
-        />
-        <label htmlFor="cancel-make-up" className="text-body-sm font-medium text-pretty">
-          {translate('cancelMakeUp', { count: makeUps.length })}
-        </label>
-      </div>
-      {checked && makeUps.length > 0 && (
-        <ul
-          aria-label={translate('cancelMakeUpDates')}
-          className="ml-7 grid gap-0.5 text-body-sm text-muted-foreground tabular-nums"
-        >
-          {makeUps.map((m) => (
-            <li key={`${m.series_id}-${m.starts_at}`}>
-              {formatDay(m.starts_at, zone)}, {formatClock(m.starts_at, zone)}
-              {m.pending && ` · ${translate('cancelMakeUpPending', { supplier })}`}
-            </li>
-          ))}
-        </ul>
-      )}
+    <div className="grid gap-1.5">
+      <span className="text-body-sm font-medium">{translate('cancelOutcome')}</span>
+      <ChoiceCards
+        label={translate('cancelOutcome')}
+        value={moves ? 'move_to_end' : 'cancel'}
+        onChange={(value) => onMoves(value === 'move_to_end')}
+        options={[
+          {
+            value: 'move_to_end',
+            icon: CalendarPlus,
+            title: translate('cancelMakeUp', { count: Math.max(makeUps.length, 1) }),
+            text:
+              makeUps.length === 0 ? (
+                translate('cancelMakeUpText')
+              ) : (
+                <ul
+                  aria-label={translate('cancelMakeUpDates')}
+                  className="grid max-h-32 gap-0.5 overflow-y-auto tabular-nums"
+                >
+                  {makeUps.map((m) => (
+                    <li key={`${m.series_id}-${m.starts_at}`}>
+                      {formatDay(m.starts_at, zone)}, {formatClock(m.starts_at, zone)}
+                      {m.pending && ` · ${translate('cancelMakeUpPending', { supplier })}`}
+                    </li>
+                  ))}
+                </ul>
+              ),
+          },
+          {
+            value: 'cancel',
+            icon: CalendarX,
+            title: translate('cancelJustCancel', { count: Math.max(makeUps.length, 1) }),
+            text: translate('cancelJustCancelText'),
+          },
+        ]}
+      />
     </div>
   )
 }
 
 /**
  * One dialog for every cancellation: the sessions (each free or late by the policy; a series' or a period's can be
- * unticked), a reason the business reads, and the make-up sessions a series offers at its end.
+ * unticked), a reason the business reads, and, where the cancellation policy moves them to the end of their series, a
+ * choice between that (preselected) and just cancelling.
  */
 export function CancelSessionsDialog({
   ask,
@@ -372,13 +383,12 @@ export function CancelSessionsDialog({
           </FormField>
 
           {offered && preview.data && (
-            <MakeUpField
+            <MakeUpChoice
               makeUps={preview.data.make_ups}
-              checked={makeUp}
-              onCheck={setMakeUp}
+              moves={makeUp}
+              onMoves={setMakeUp}
               supplier={supplier}
               zone={chosen[0]?.time_zone ?? browserZone()}
-              disabled={send.isPending}
             />
           )}
 

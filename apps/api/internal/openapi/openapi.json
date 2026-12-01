@@ -15943,6 +15943,10 @@
           "notify": {
             "type": "boolean",
             "description": "Email the client (default true)."
+          },
+          "make_up": {
+            "type": "boolean",
+            "description": "With scope this, for a series with an end: add a session at the series' end in its place (default false). The client's cancellation email names it."
           }
         }
       },

@@ -48,6 +48,8 @@ func TestSchedulingEmailsGolden(t *testing.T) {
 			join: link}, ical.Request},
 		{"update-few", "en", en.update, series, letter{lead: "Dein Deutsch Coach changed Deutsch 60 min.", sessions: weekly(2), where: place}, ical.Request},
 		{"cancellation", "fr", wordsOf("fr").cancellation, series, letter{lead: "Dein Deutsch Coach a annulé Deutsch 60 min.", sessions: weekly(1)}, ical.Cancel},
+		{"cancellation-make-up", "en", en.cancellation, series, letter{lead: "Dein Deutsch Coach cancelled Deutsch 60 min.", sessions: weekly(1),
+			cancelReason: "Ill", makeUps: weekly(5)[4:]}, ical.Cancel},
 		{"proposal", "de", de.proposed, series, letter{lead: "Dein Deutsch Coach schlägt einen anderen Termin für Deutsch 60 min vor.",
 			sessions: weekly(1), proposal: &proposal, portalLine: true}, ""},
 		{"declined", "it", wordsOf("it").declined, series, letter{lead: "Dein Deutsch Coach ha rifiutato la sua richiesta per Deutsch 60 min.",

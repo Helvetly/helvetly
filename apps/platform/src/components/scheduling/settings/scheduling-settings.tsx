@@ -1,11 +1,12 @@
 'use client'
 import { Callout } from '@helvetly/ui/components/callout'
+import { ChoiceCards } from '@helvetly/ui/components/choice-cards'
 import { describedBy, FormField } from '@helvetly/ui/components/form-field'
 import { Input } from '@helvetly/ui/components/input'
 import { Loader } from '@helvetly/ui/components/loader'
 import { Segmented } from '@helvetly/ui/components/segmented'
 import { SwitchRow } from '@helvetly/ui/components/switch-row'
-import { Bell, CalendarDays, CalendarX2, MapPin } from 'lucide-react'
+import { Bell, CalendarDays, CalendarPlus, CalendarX2, MapPin } from 'lucide-react'
 import { useState } from 'react'
 
 import { apiFieldErrors, useSectionForm } from '@/components/section-form'
@@ -55,7 +56,7 @@ const SECTIONS: { id: SectionId; fields: (keyof SchedulingSettings & string)[] }
       'late_cancel_counts',
       'no_show_counts',
       'late_reschedule_counts',
-      'make_up_offer',
+      'cancel_policy',
     ],
   },
   { id: 'reminders', fields: ['client_reminders', 'host_reminders', 'auto_attended_after_hours'] },
@@ -202,6 +203,32 @@ function SettingsForm({ saved, canEdit }: { saved: SchedulingSettings; canEdit: 
         section={footer('policy')}
       >
         <fieldset disabled={!canEdit} className="grid max-w-[var(--settings-form,44rem)] gap-4">
+          <FormField
+            id="policy-outcome"
+            label={translate('schedulingSettingsCancelOutcome')}
+            tip={translate('schedulingSettingsCancelOutcomeTip')}
+            group
+          >
+            <ChoiceCards
+              label={translate('schedulingSettingsCancelOutcome')}
+              value={v.cancel_policy}
+              onChange={(policy) => form.set('cancel_policy', policy)}
+              options={[
+                {
+                  value: 'move_to_end',
+                  icon: CalendarPlus,
+                  title: translate('schedulingSettingsMoveToEnd'),
+                  text: translate('schedulingSettingsMoveToEndText'),
+                },
+                {
+                  value: 'cancel',
+                  icon: CalendarX2,
+                  title: translate('schedulingSettingsJustCancel'),
+                  text: translate('schedulingSettingsJustCancelText'),
+                },
+              ]}
+            />
+          </FormField>
           <FieldGrid>
             <FormField
               id="policy-notice"
@@ -297,12 +324,6 @@ function SettingsForm({ saved, canEdit }: { saved: SchedulingSettings; canEdit: 
             description={translate('schedulingSettingsAutoApproveDescription')}
             checked={v.auto_approve_on_time}
             onCheckedChange={(on) => form.set('auto_approve_on_time', on)}
-          />
-          <SwitchRow
-            label={translate('schedulingSettingsMakeUp')}
-            description={translate('schedulingSettingsMakeUpHelp')}
-            checked={v.make_up_offer}
-            onCheckedChange={(on) => form.set('make_up_offer', on)}
           />
         </fieldset>
       </SettingsSection>

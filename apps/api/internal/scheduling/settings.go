@@ -77,6 +77,9 @@ func validSettings(set store.SchedSettings) error {
 	if set.FeedDetails != "full" && set.FeedDetails != "busy" {
 		f.fail("feed_details", "Choose full or busy.")
 	}
+	if set.CancelPolicy != "move_to_end" && set.CancelPolicy != "cancel" {
+		f.fail("cancel_policy", "Choose move_to_end or cancel.")
+	}
 	if l := set.DefaultLocation; l != nil && len([]rune(*l)) > 500 {
 		f.fail("default_location", "Use at most 500 characters.")
 	}

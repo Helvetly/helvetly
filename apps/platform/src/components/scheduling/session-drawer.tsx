@@ -448,9 +448,9 @@ function EditSession({
 
 const FOLLOW_WORKSPACE = 'default'
 
-/** A bounded series' make-up choice: the workspace's default, or on or off for this series alone. */
+/** A bounded series' cancellation policy: the workspace's, or move to the end or just cancel for this series alone. */
 function MakeUpRow({ event }: { event: SchedEvent }) {
-  const workspace = useSchedSettings().data?.make_up_offer ?? false
+  const workspace = (useSchedSettings().data?.cancel_policy ?? 'move_to_end') === 'move_to_end'
   const save = useSchedulingWrite(schedulingApi.setMakeUp)
   return (
     <Row icon={CalendarPlus} label={translate('schedMakeUp')}>
@@ -611,7 +611,12 @@ function SessionDetails({
             </Button>
           </div>
         </div>
-        <StatusActions occurrence={occurrence} recurring={Boolean(event.recurrence)} now={now} />
+        <StatusActions
+          occurrence={occurrence}
+          recurring={Boolean(event.recurrence)}
+          zone={zone}
+          now={now}
+        />
       </header>
 
       <div className="grid min-h-0 flex-1 content-start gap-3 overflow-y-auto p-4 sm:p-5">

@@ -118,15 +118,16 @@ export const PolicySummary: Story = {
     await expect(callout).toHaveTextContent('A later cancellation is still free.')
     await expect(callout).toHaveAttribute('data-tone', 'info')
 
-    const makeUp = canvas.getByRole('switch', { name: 'Offer make-up sessions' })
-    await expect(makeUp).not.toBeChecked()
-    await expect(callout).not.toHaveTextContent(/make-up|end of the series/)
-    await userEvent.click(makeUp)
+    // New workspaces move a cancelled session of a series to its end; just cancelling drops it from the summary.
+    const moveToEnd = canvas.getByRole('radio', { name: 'Move it to the end of the series' })
+    await expect(moveToEnd).toBeChecked()
     await expect(callout).toHaveTextContent(
-      'A client who cancels a session of a series in the portal can add it at the end of the series instead.',
+      'A cancelled session of a series moves to the end of the series.',
     )
-    await userEvent.click(makeUp)
+    await userEvent.click(canvas.getByRole('radio', { name: 'Just cancel it' }))
+    await expect(moveToEnd).not.toBeChecked()
     await expect(callout).not.toHaveTextContent(/end of the series/)
+    await userEvent.click(moveToEnd)
 
     await userEvent.click(canvas.getByRole('switch', { name: 'Weekday cut-off' }))
     await expect(callout).toHaveAttribute('data-tone', 'warning')

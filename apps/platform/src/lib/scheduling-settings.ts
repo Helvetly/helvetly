@@ -34,11 +34,14 @@ export type SchedulingSettings = {
   auto_attended_after_hours: number | null
   feed_details: FeedDetails
   default_location: string | null
-  /** Clients who cancel a session of a series in the portal may add it at the end of the series. */
-  make_up_offer: boolean
+  /** What a cancelled session of a series becomes by default, for the client and the member alike. */
+  cancel_policy: CancelPolicy
   /** The unit the owner gave the window in; null: days once it is several whole days (the portal words it alike). */
   notice_unit: NoticeUnit | null
 }
+
+/** move_to_end: a make-up session at the series' end; cancel: just cancelled. */
+export type CancelPolicy = 'move_to_end' | 'cancel'
 
 type SchedulingSettingsResponse = SchedulingSettings & { policy_text?: string }
 
@@ -286,7 +289,7 @@ export const DEFAULT_SETTINGS: SchedulingSettings = {
   auto_attended_after_hours: null,
   feed_details: 'full',
   default_location: null,
-  make_up_offer: false,
+  cancel_policy: 'move_to_end',
   notice_unit: null,
 }
 
@@ -425,7 +428,7 @@ export function policySummary(
       }),
     translate('schedulingPolicyNoShow', { counts: yes(settings.no_show_counts) }),
     translate('schedulingPolicyApproval', { auto: yes(settings.auto_approve_on_time) }),
-    settings.make_up_offer && translate('schedulingPolicyMakeUp'),
+    settings.cancel_policy === 'move_to_end' && translate('schedulingPolicyMakeUp'),
   ]
     .filter(Boolean)
     .join(' ')
