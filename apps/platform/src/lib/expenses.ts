@@ -14,6 +14,7 @@ import {
 import { type ApiError, request } from '@/lib/api'
 import type { ApprovalState } from '@/lib/approvals'
 import type { ClientFile, Page } from '@/lib/clients'
+import type { CategoryGroupKey } from '@/lib/expense-categories'
 import { translate } from '@/lib/i18n'
 import type { Decimal, PaymentMethod } from '@/lib/invoices'
 import { amountParam } from '@/lib/list-query'
@@ -47,6 +48,8 @@ export type ExpenseCategory = CategoryRef & {
   vat_treatment: VatTreatment | null
   is_archived: boolean
   expenses_count: number
+  /** The heading a catalogue category is listed under, whatever its chart's number; none for one someone named. */
+  group?: CategoryGroupKey
 }
 
 export type ExpenseLine = {

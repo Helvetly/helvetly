@@ -41,6 +41,7 @@ import { ariaSort, SortButton } from '@/components/data/sort-header'
 import { FormSection } from '@/components/form-section'
 import { apiFieldErrors, type FieldErrors } from '@/components/section-form'
 import { errorMessage } from '@/lib/api'
+import { expenseKeys } from '@/lib/expenses'
 import { translate } from '@/lib/i18n'
 import { formatAmount, PAYMENT_METHODS, today, useInvoiceSettings } from '@/lib/invoices'
 import {
@@ -897,6 +898,8 @@ function AccountsForm({
     onSuccess: async (data) => {
       queryClient.setQueryData(['ledger', 'settings'], data)
       await queryClient.invalidateQueries({ queryKey: ['ledger'] })
+      // The expense categories nobody changed moved onto the saved chart's accounts.
+      await queryClient.invalidateQueries({ queryKey: expenseKeys.categories })
       toast.success(translate('accountsSaved'))
       onClose()
     },

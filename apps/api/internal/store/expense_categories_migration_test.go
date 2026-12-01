@@ -2,6 +2,7 @@ package store
 
 import (
 	"context"
+	"strconv"
 	"testing"
 	"time"
 )
@@ -173,5 +174,44 @@ func TestExpenseCategoryCatalogueMoreMigration(t *testing.T) {
 		if _, err := p.DownTo(ctx, 46); err != nil {
 			t.Fatal(err)
 		}
+	}
+}
+
+// TestExpenseCategoryChartAccountMigration: 00125 lets a catalogue category that still has its entry's KMU account
+// follow the chart (every entry of store.CategoryPresets), never one a person gave another account or one without an
+// entry.
+func TestExpenseCategoryChartAccountMigration(t *testing.T) {
+	ctx := context.Background()
+	p, pool := migrationProvider(t)
+	if _, err := p.UpTo(ctx, 124); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := pool.Exec(ctx, `INSERT INTO workspaces (id, name, created_at) VALUES ('ws_a', 'A AG', now()), ('ws_b', 'B AG', now())`); err != nil {
+		t.Fatal(err)
+	}
+	for i, c := range CategoryPresets {
+		if _, err := pool.Exec(ctx, `INSERT INTO expense_categories (id, workspace_id, name, account_code, preset, created_at, updated_at)
+			VALUES ($1, 'ws_a', $2, $3, $4, now(), now())`, "a"+strconv.Itoa(i), c.Name, c.Account, c.Key); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, err := pool.Exec(ctx, `INSERT INTO expense_categories (id, workspace_id, name, account_code, preset, created_at, updated_at) VALUES
+		('b1', 'ws_b', 'Rent & premises', '6010', 'rent', now(), now()),
+		('b2', 'ws_b', 'Coworking', '6000', NULL, now(), now())`); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := p.UpTo(ctx, 125); err != nil {
+		t.Fatal(err)
+	}
+	var following, kept int
+	if err := pool.QueryRow(ctx, `SELECT count(*) FILTER (WHERE chart_account AND workspace_id = 'ws_a'),
+		count(*) FILTER (WHERE NOT chart_account AND workspace_id = 'ws_b') FROM expense_categories`).Scan(&following, &kept); err != nil {
+		t.Fatal(err)
+	}
+	if following != len(CategoryPresets) || kept != 2 {
+		t.Errorf("%d of %d catalogue categories follow the chart, %d of 2 others keep their account", following, len(CategoryPresets), kept)
+	}
+	if _, err := p.DownTo(ctx, 124); err != nil {
+		t.Fatal(err)
 	}
 }
