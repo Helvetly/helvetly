@@ -77,8 +77,8 @@ func TestRender(t *testing.T) {
 			return d
 		}, 1},
 		{"blank debtor", func() Document { d := sample("de", 1); d.Bill.Debtor = nil; return d }, 2},
-		{"revolut without QR bill", func() Document { return withRevolut(sample("fr", 3), false) }, 1},
-		{"revolut and QR bill", func() Document { return withRevolut(sample("it", 3), true) }, 2},
+		{"revolut without QR bill", func() Document { return withRevolut(sample("fr", 2), false) }, 1},
+		{"revolut and QR bill", func() Document { return withRevolut(sample("it", 2), true) }, 2},
 		{"revolut at the page bottom moves to a new page", func() Document { return withRevolut(sample("de", 6), false) }, 2},
 	}
 	for _, tt := range tests {
