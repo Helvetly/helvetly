@@ -329,7 +329,7 @@ function EditorFrame({
 
 /** A plan's source draft is its template: locked while the plan issues partials from it. */
 function Planned({ invoice, onClose }: { invoice: Invoice; onClose: () => void }) {
-  const canManage = canManageInvoices(useSession().data?.role)
+  const canWriteInvoices = useCan('write:invoices')
   return (
     <EditorFrame
       title={translate('draft3', { value1: kindInfo(invoice.kind).label.toLowerCase() })}
@@ -349,7 +349,7 @@ function Planned({ invoice, onClose }: { invoice: Invoice; onClose: () => void }
             </Button>
           }
         />
-        {invoice.plan && <PlanCard planId={invoice.plan.id} canManage={canManage} />}
+        {invoice.plan && <PlanCard planId={invoice.plan.id} canManage={canWriteInvoices} />}
       </div>
     </EditorFrame>
   )

@@ -9,7 +9,9 @@ import { setupServer } from 'msw/node'
 import { billingFixture } from '@/components/billing/billing-fixture'
 import { settingsPageAt } from '@/components/settings/settings-tabs'
 import type { Session } from '@/lib/api'
+import type { HeidiUsage } from '@/lib/heidi'
 import { accountHandlers, resetAccountMock } from '@/mocks/account'
+import { aiConsent } from '@/mocks/ai-notice'
 
 import { AccountSettings } from './account-settings'
 
@@ -19,6 +21,16 @@ vi.mock('next/navigation', () => ({
   useRouter: () => ({ push, replace }),
   usePathname: () => '/account',
 }))
+
+const usage = (provider: boolean, granted: boolean): HeidiUsage => ({
+  period: '2026-11',
+  tokens_used: 0,
+  tokens_included: 500_000,
+  tokens_purchased: 0,
+  tokens_remaining: 500_000,
+  provider_available: provider,
+  consent: aiConsent(granted),
+})
 
 const session: Session = {
   user: { id: 'usr_1', email: 'pete@helvetly.example', name: 'Pete K.', avatar_url: null },
@@ -36,6 +48,8 @@ const server = setupServer(
     HttpResponse.json({ data: billingFixture({ plan: 'business', status: 'active' }) }),
   ),
   http.get('/api/v1/account/passkeys', () => HttpResponse.json({ data: [] })),
+  // No AI model unless a test says so: the AI approval section stays away.
+  http.get('/api/v1/heidi/usage', () => HttpResponse.json(usage(false, false))),
   ...accountHandlers,
 )
 beforeAll(() => server.listen({ onUnhandledFrame: 'error' }))
@@ -255,4 +269,44 @@ test('existing memory can be cleared when the AI provider is disabled', async ()
   expect(await within(memory).findByText('Recent invoices · 2 uses')).toBeVisible()
   await userEvent.click(within(memory).getByRole('button', { name: 'Clear memory' }))
   await waitFor(() => expect(screen.queryByRole('region', { name: 'Heidi memory' })).toBeNull())
+})
+
+test('withdraws AI approval for this workspace only after confirming what stops', async () => {
+  let granted = true
+  const puts: unknown[] = []
+  server.use(
+    http.get('/api/v1/heidi/usage', () => HttpResponse.json(usage(true, granted))),
+    http.put('/api/v1/heidi/consent', async ({ request }) => {
+      const body = (await request.json()) as { granted: boolean }
+      puts.push(body)
+      granted = body.granted
+      return HttpResponse.json({ data: aiConsent(granted) })
+    }),
+  )
+  renderPage()
+  const approval = await screen.findByRole('region', { name: 'AI approval' })
+  const controls = within(approval)
+  expect(await controls.findByText('Approved')).toBeVisible()
+
+  // Keeping it sends nothing.
+  await userEvent.click(controls.getByRole('button', { name: 'Withdraw approval' }))
+  let dialog = await screen.findByRole('dialog', { name: 'Withdraw AI approval?' })
+  expect(dialog).toHaveTextContent('Nothing already processed is undone.')
+  await userEvent.click(within(dialog).getByRole('button', { name: 'Keep it' }))
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+  expect(puts).toEqual([])
+
+  await userEvent.click(controls.getByRole('button', { name: 'Withdraw approval' }))
+  dialog = await screen.findByRole('dialog', { name: 'Withdraw AI approval?' })
+  await userEvent.click(within(dialog).getByRole('button', { name: 'Withdraw approval' }))
+  expect(await controls.findByText('Not approved')).toBeVisible()
+  expect(controls.getByText('You are asked before you next use an AI feature.')).toBeVisible()
+  expect(controls.queryByRole('button', { name: 'Withdraw approval' })).toBeNull()
+  expect(puts).toEqual([{ granted: false, version: '' }])
+})
+
+test('no AI approval section without an AI model', async () => {
+  renderPage()
+  await screen.findByRole('region', { name: 'Profile' })
+  await waitFor(() => expect(screen.queryByRole('region', { name: 'AI approval' })).toBeNull())
 })

@@ -629,7 +629,8 @@ export function DocumentsPage() {
         config.ai_available === false
           ? undefined
           : await queryClient.fetchQuery({ queryKey: usageKey, queryFn: heidiApi.usage })
-      uploads.add(picked, target, folderName(target), aiUsage?.consent?.granted === true)
+      // AI smart grouping needs the plan's AI import (the API's filing gate) as well as the person's approval.
+      uploads.add(picked, target, folderName(target), !aiLock && aiUsage?.consent?.granted === true)
     } catch (error) {
       docError(error)
     }
@@ -1107,16 +1108,19 @@ export function DocumentsPage() {
   const loading = list.isPending || (needsFolders && folders.isPending)
   const listError = list.error ?? (needsFolders ? folders.error : null)
 
-  // The header's solid button: Upload for files, "New" in Templates and Signatures (locked: says why).
+  // The header's solid button: Upload for files, "New" in Templates and Signatures (locked: says why); all three
+  // write documents, so a read-only member gets none.
   const sectionLock =
     view.section === 'templates' ? templateLock : view.section === 'signatures' ? signLock : null
-  const primaryLabel = listing
-    ? translate('upload2')
-    : view.section === 'templates'
-      ? translate('newTemplate')
-      : view.section === 'signatures' && canWrite
-        ? translate('sendForSignature2')
-        : undefined
+  const primaryLabel = !canWrite
+    ? undefined
+    : listing
+      ? translate('upload2')
+      : view.section === 'templates'
+        ? translate('newTemplate')
+        : view.section === 'signatures'
+          ? translate('sendForSignature2')
+          : undefined
 
   return (
     <DropProvider value={canWrite ? dropActions : null}>

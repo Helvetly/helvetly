@@ -17,6 +17,7 @@ import {
   periodLabel,
 } from '@/lib/engagements'
 import { translate } from '@/lib/i18n'
+import { useCan } from '@/lib/permissions'
 import { queryKeys } from '@/lib/queries'
 
 /**
@@ -25,6 +26,7 @@ import { queryKeys } from '@/lib/queries'
  */
 export function ClientEngagements({ clientId }: { clientId: string }) {
   const [creating, setCreating] = useState(false)
+  const canWrite = useCan('write:engagements')
   const list = useQuery({
     queryKey: [...queryKeys.engagements, 'client', clientId],
     queryFn: () => listEngagements({ client_id: clientId, status: ALL_STATUSES, page_size: 50 }),
@@ -35,10 +37,12 @@ export function ClientEngagements({ clientId }: { clientId: string }) {
     <div className="grid gap-3">
       <div className="flex items-center justify-between">
         <h2 className="text-[14px] font-medium">{translate('engagements')}</h2>
-        <Button onClick={() => setCreating(true)}>
-          <Plus />
-          {translate('newEngagement')}
-        </Button>
+        {canWrite && (
+          <Button onClick={() => setCreating(true)}>
+            <Plus />
+            {translate('newEngagement')}
+          </Button>
+        )}
       </div>
       {list.error ? (
         <p className="px-1 py-8 text-center text-sm text-muted-foreground">

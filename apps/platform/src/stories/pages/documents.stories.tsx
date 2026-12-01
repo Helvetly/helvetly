@@ -111,6 +111,18 @@ export const Signatures: Story = {
 
 const noTemplates = http.get('/api/v1/templates', () => HttpResponse.json({ data: [] }))
 
+/** A member who only reads documents gets the templates without New template (the API refuses it). */
+export const TemplatesReadOnly: Story = {
+  parameters: pageParameters('/documents', { view: 'templates' }, [
+    sessionHandler({ role: 'member', scopes: ['read:*'] }),
+  ]),
+  play: async (context) => {
+    await shows('Power of attorney')?.(context)
+    const body = within(context.canvasElement.ownerDocument.body)
+    await waitFor(() => expect(body.queryByRole('button', { name: 'New template' })).toBeNull())
+  },
+}
+
 /** No templates yet: New template stays in the header, the empty state only explains. */
 export const TemplatesEmpty: Story = {
   parameters: pageParameters('/documents', { view: 'templates' }, [noTemplates]),

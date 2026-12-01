@@ -38,6 +38,16 @@ describe('ruleSummary', () => {
   ])('%j reads "%s"', (rules, sentence) => {
     expect(ruleSummary(rules, groupName)).toBe(sentence)
   })
+
+  // The API asks an expense's "anyone" to read expenses, not invoices.
+  it('names expenses for an expense policy', () => {
+    expect(ruleSummary([{ group_id: null, min: 2 }], groupName, 'expense')).toBe(
+      '2 people who can see expenses must approve.',
+    )
+    expect(ruleSummary([{ group_id: null, min: 1 }], groupName, 'quote')).toBe(
+      '1 person who can see invoices must approve.',
+    )
+  })
 })
 
 const conflict = (code: string) => new ApiError(409, code, 'x', {})

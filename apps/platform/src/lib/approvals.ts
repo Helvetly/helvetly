@@ -27,7 +27,8 @@ export type ApprovalDoc = 'invoices' | 'quotes' | 'expenses'
 export type ApprovalTarget = { doc: ApprovalDoc; id: string }
 
 export type ApprovalGroup = { id: string; name: string; member_ids: string[] }
-/** At least `min` approvals from the group; `group_id` null: from anyone who can see invoices. */
+/** At least `min` approvals from the group; `group_id` null: from anyone who can read the documents (expenses for an
+ * expense policy, else invoices). */
 export type ApprovalRule = { group_id: string | null; min: number }
 export type ApprovalPolicy = {
   doc_type: DocType
@@ -250,12 +251,16 @@ export const ruleSource = (groupId: string | null, groupName: (id: string) => st
 export function ruleSummary(
   rules: readonly ApprovalRule[],
   groupName: (id: string) => string | undefined,
+  type: DocType = 'invoice',
 ): string {
   if (rules.length === 0) return ''
   const parts = rules.map(({ group_id, min }, i) => {
     if (group_id === null)
       return i === 0
-        ? translate('approvalRuleFirstAnyone', { count: min })
+        ? translate(
+            type === 'expense' ? 'approvalRuleFirstAnyoneExpenses' : 'approvalRuleFirstAnyone',
+            { count: min },
+          )
         : translate('approvalRuleNextAnyone', { count: min })
     const group = ruleSource(group_id, groupName)
     return i === 0
