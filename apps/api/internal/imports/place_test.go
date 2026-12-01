@@ -181,7 +181,7 @@ func TestInvoiceImportPlacesTheDocument(t *testing.T) {
 		t.Fatal(err)
 	}
 	d := inFolder(t, st, sess, original, "Clients", "Kunde AG", "Invoices", "2025")
-	if !d.RecordFile || !slices.Contains(d.AutoTags, "year-2025-10") || len(d.Links) != 1 || d.Links[0].ID != invoiceID {
+	if !d.RecordFile || !slices.Contains(d.AutoTags, "year-2025-10") || len(d.Links) != 2 || d.Links[0].Type != "client" || d.Links[1].ID != invoiceID {
 		t.Fatalf("issued original: %+v", d)
 	}
 

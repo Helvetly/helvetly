@@ -452,10 +452,18 @@ func TestContractEmailRetryReusesTheFiledContract(t *testing.T) {
 	if got.Code != "mail_failed" || got.Details.DocumentID == "" {
 		t.Fatalf("email failure: %+v", got)
 	}
+	// Only a contract the client received is in the client's portal.
+	const shared = `SELECT count(*) FROM document_shares s JOIN quotes q ON q.client_id = s.client_id AND q.id = $2 WHERE s.document_id = $1`
+	if n := e.count(shared, got.Details.DocumentID, quoteID); n != 0 {
+		t.Fatalf("an unsent contract is shared: %d", n)
+	}
 	e.mail.fail = false
 	body["document_id"] = got.Details.DocumentID
 	var out struct{ Data generatedOut }
 	e.do(b, "POST", path, body, http.StatusCreated, &out)
+	if n := e.count(shared, got.Details.DocumentID, quoteID); n != 1 {
+		t.Fatalf("the emailed contract is not shared with the client: %d", n)
+	}
 	want := fmt.Sprintf("C-%d-001", time.Now().UTC().Year())
 	if out.Data.Document.ID != got.Details.DocumentID || out.Data.ContractNumber == nil || *out.Data.ContractNumber != want {
 		t.Fatalf("retry: %+v", out.Data)

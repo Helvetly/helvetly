@@ -1,6 +1,6 @@
 ---
 title: Envoyer une facture par e-mail
-description: Envoyez une facture émise à votre client avec copie, objet et message, et consultez tous les e-mails envoyés.
+description: Envoyez une facture émise par e-mail avec copie, objet et message, ou téléchargez le PDF, puis retrouvez chaque envoi dans l’onglet Courriels.
 category: Invoices and getting paid
 categoryLabel: Factures et encaissements
 order: 6

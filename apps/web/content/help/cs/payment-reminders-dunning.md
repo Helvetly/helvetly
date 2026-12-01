@@ -1,6 +1,6 @@
 ---
 title: Odesílání upomínek plateb (dunning)
-description: Nastavte až deset platebních upomínek. Podle potřeby můžete přidat poplatky, úroky a QR fakturu.
+description: Nastavte až deset kroků automatických upomínek s termínem, poplatky, úroky a QR fakturou, nebo upomínku k faktuře pošlete či pozastavte ručně.
 category: Invoices and getting paid
 order: 12
 updated: 2026-11-28

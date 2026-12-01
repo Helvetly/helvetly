@@ -1,6 +1,6 @@
 ---
 title: Utiliser Heidi, l’assistante
-description: Interrogez Heidi sur les factures, dépenses, clients et mandats, et joignez des fichiers.
+description: Interrogez Heidi, l’assistante de Helvetly, sur vos factures, dépenses, clients et mandats, joignez des images ou des PDF et confirmez chaque action proposée.
 category: Heidi
 categoryLabel: Heidi
 order: 1

@@ -1,6 +1,6 @@
 ---
 title: Inviare una fattura via email
-description: Invia una fattura emessa al cliente via email con Cc, oggetto e messaggio e consulta tutte le email inviate.
+description: Invia al cliente una fattura emessa via email con il PDF allegato, aggiungi destinatari in Cc, oggetto e messaggio e ritrova ogni invio nella scheda E-mail.
 category: Invoices and getting paid
 categoryLabel: Fatture e incassi
 order: 6

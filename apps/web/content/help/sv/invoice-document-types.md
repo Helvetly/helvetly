@@ -1,6 +1,6 @@
 ---
 title: Kreditnotor, proforma, förskott och andra dokumenttyper
-description: Skapa del-, förskotts-, proforma- och självfakturor samt kreditnotor, debetnotor och rättade fakturor.
+description: Skapa del-, förskotts-, proforma- och självfakturor samt kreditnotor, debetnotor och rättade fakturor, och gör om en proforma till en riktig faktura.
 category: Invoices and getting paid
 categoryLabel: Fakturor och betalningar
 order: 4

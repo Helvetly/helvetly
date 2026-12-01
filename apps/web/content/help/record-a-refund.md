@@ -1,6 +1,6 @@
 ---
 title: Record a refund
-description: Record money you paid back when a client paid more than they owe, for example after a credit note.
+description: When a client paid more than they owe, for example after a credit note, record the refund with its date and method, and find open refunds with a filter.
 category: Invoices and getting paid
 order: 8
 updated: 2026-11-11

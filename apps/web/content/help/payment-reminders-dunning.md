@@ -1,6 +1,6 @@
 ---
 title: Send payment reminders (dunning)
-description: Send payment reminders in up to ten steps, with optional fees, interest and a QR bill.
+description: Chase overdue invoices in up to ten automatic reminder steps, each with its own timing, wording, fees, interest and optional QR bill.
 category: Invoices and getting paid
 order: 12
 updated: 2026-11-28

@@ -1,6 +1,6 @@
 ---
 title: Ricevere assistenza o inviare un feedback
-description: Chiedi a Heidi come fare, segnala un problema o suggerisci un’idea al team Helvetly, anche con screenshot.
+description: Chiedi a Heidi come usare Helvetly, segnala un problema o proponi un’idea al nostro team allegando fino a cinque screenshot, direttamente da Aiuto e feedback.
 category: Getting started
 categoryLabel: Primi passi
 order: 4

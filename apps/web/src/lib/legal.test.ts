@@ -35,6 +35,7 @@ describe('legal', () => {
   it('maps links between the files to the pages', () => {
     expect(legalHref('dpa.md')).toBe('/dpa')
     expect(legalHref('privacy-policy.md#2-two-roles')).toBe('/privacy#2-two-roles')
+    expect(legalHref('http://www.helvetly.com')).toBe('https://www.helvetly.com')
     expect(legalHref('https://example.com')).toBe('https://example.com')
     expect(legalHref('#3-plans')).toBe('#3-plans')
   })

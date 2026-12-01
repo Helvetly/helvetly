@@ -1,6 +1,6 @@
 ---
 title: Die Schweizer QR-Rechnung
-description: Was ist die Swiss QR-Rechnung, welche IBAN und Referenz ist zu verwenden, wie ist der Zahlungsteil aufgebaut und welche Fehler führen zur Ablehnung von Rechnungen?
+description: Was die Schweizer QR-Rechnung ist, welche IBAN und Referenz Sie brauchen, wie der Zahlteil aufgebaut ist und welche Fehler zur Ablehnung führen.
 category: Getting paid
 categoryLabel: Bezahlt werden
 updated: 2026-11-11

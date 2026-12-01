@@ -1,6 +1,6 @@
 ---
 title: Mark expenses paid or reimbursed
-description: Track unpaid and out-of-pocket expenses, mark them paid or unpaid, and record when they were reimbursed.
+description: Find expenses to review, unpaid or awaiting reimbursement, mark them paid or unpaid in bulk, and record the date an out-of-pocket expense was paid back.
 category: Expenses
 order: 3
 updated: 2026-11-24

@@ -1,6 +1,6 @@
 ---
 title: Odeslání nabídky a vytvoření faktury
-description: Ve všech tarifech můžete vytvořit nabídku, zaznamenat souhlas klienta a vyfakturovat dohodnutou práci.
+description: Vytvořte nabídku s pracemi, cenami a platností, odešlete ji klientovi, po jeho souhlasu ji označte jako přijatou a připravte z ní návrh faktury.
 category: Invoices and getting paid
 order: 15
 updated: 2026-11-24

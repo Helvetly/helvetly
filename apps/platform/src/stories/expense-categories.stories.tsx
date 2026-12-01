@@ -3,7 +3,9 @@ import { http, HttpResponse } from 'msw'
 import { expect, fireEvent, fn, userEvent, waitFor, within } from 'storybook/test'
 
 import { ExpenseCategoriesSheet } from '@/components/expenses/expense-categories-sheet'
+import type { CategoryGroupKey } from '@/lib/expense-categories'
 import type { ExpenseCategory, VatTreatment } from '@/lib/expenses'
+import { findChart, ledgerCharts } from '@/mocks/ledger-charts'
 
 const fixture: [string, string, string, VatTreatment | null, number, boolean][] = [
   // In the API's order: account, then name.
@@ -29,6 +31,8 @@ const initial = (): ExpenseCategory[] =>
 const treatments: VatTreatment[] = ['standard', 'reduced', 'lodging', 'exempt', 'none']
 let categories = initial()
 let writes: { method: string; body: Record<string, unknown> }[] = []
+// The workspace's chart of accounts, as the ledger's settings name it.
+let chart = 'ch-kmu'
 
 const meta = {
   title: 'Expenses/Categories drawer',
@@ -36,6 +40,10 @@ const meta = {
     layout: 'fullscreen',
     msw: {
       handlers: [
+        http.get('/api/v1/ledger/settings', () =>
+          HttpResponse.json({ data: findChart(chart)?.ledger }),
+        ),
+        http.get('/api/v1/ledger/charts', () => HttpResponse.json({ data: ledgerCharts })),
         http.get('/api/v1/expense-categories', () => HttpResponse.json({ data: categories })),
         http.post<never, Record<string, unknown>>(
           '/api/v1/expense-categories',
@@ -70,6 +78,7 @@ const meta = {
   beforeEach: () => {
     categories = initial()
     writes = []
+    chart = 'ch-kmu'
   },
   render: () => <ExpenseCategoriesSheet onClose={fn()} />,
 } satisfies Meta
@@ -220,7 +229,9 @@ export const Create: Story = {
     await userEvent.type(name, 'rent')
     await userEvent.click(within(form).getByRole('button', { name: 'Save category' }))
     await expect(within(form).getByText('Another category already has this name.')).toBeVisible()
-    await expect(within(form).getByText(/4-digit number/)).toBeVisible()
+    await expect(
+      within(form).getByText(/in the format of Kontenrahmen KMU, such as 6700/),
+    ).toBeVisible()
     await expect(writes).toEqual([])
 
     await userEvent.clear(name)
@@ -254,6 +265,74 @@ export const Create: Story = {
     await expect(made).toHaveAttribute('data-highlighted', 'true')
     await expect(made.closest('section')?.querySelector('h3')?.textContent).toBe(
       'Premises & equipment',
+    )
+  },
+}
+
+/** A catalogue category on the French chart's number, under its catalogue heading. */
+const french = (
+  id: string,
+  name: string,
+  account_code: string,
+  preset: string,
+  group: CategoryGroupKey,
+): ExpenseCategory => ({
+  id,
+  name,
+  account_code,
+  preset,
+  group,
+  vat_treatment: 'standard',
+  is_archived: false,
+  expenses_count: 0,
+})
+
+/**
+ * A French workspace: the catalogue categories carry the PCG's numbers under their usual headings, the accounts offered
+ * are those numbers, and a new account must have the chart's six digits or more.
+ */
+export const FrenchChart: Story = {
+  beforeEach: () => {
+    chart = 'fr-pcg'
+    categories = [
+      french('exc_rent', 'Rent & premises', '613200', 'rent', 'premises'),
+      french('exc_marketing', 'Marketing & advertising', '623000', 'marketing', 'marketing'),
+      french('exc_telecom', 'Phone & internet', '626000', 'telecom', 'administration'),
+    ]
+  },
+  play: async () => {
+    // 623000 would read as the SME chart's vehicles (62); the catalogue's heading wins.
+    await expect(await body().findByRole('heading', { name: 'Marketing & travel' })).toBeVisible()
+    await expect(
+      within(row('Rent & premises')).getByText('613200', { selector: 'code' }),
+    ).toBeVisible()
+    await expect(body().queryByRole('heading', { name: 'Vehicles' })).toBeNull()
+
+    await userEvent.click(body().getByRole('button', { name: 'Add category' }))
+    const form = body().getByRole('form', { name: 'Add category' })
+    await userEvent.type(within(form).getByRole('textbox', { name: /Category name/ }), 'Coworking')
+    await userEvent.click(within(form).getByRole('button', { name: /^Account code/ }))
+    await expect(await body().findByRole('option', { name: /613200 · Rent/ })).toBeVisible()
+    await expect(body().queryByRole('option', { name: /^6000 ·/ })).toBeNull()
+    // A Swiss four-digit number is not one of the French chart's.
+    await userEvent.keyboard('6015')
+    await userEvent.click(await body().findByRole('option', { name: /6015/ }))
+    await expect(
+      await within(form).findByText(
+        /in the format of Plan comptable général \(PCG\), such as 628000/,
+      ),
+    ).toBeVisible()
+    await userEvent.click(within(form).getByRole('button', { name: /^Account code/ }))
+    await userEvent.keyboard('613500')
+    await userEvent.click(await body().findByRole('option', { name: /613500/ }))
+    await userEvent.click(within(form).getByRole('button', { name: 'Save category' }))
+    await waitFor(() =>
+      expect(writes).toEqual([
+        {
+          method: 'POST',
+          body: { name: 'Coworking', account_code: '613500', vat_treatment: 'standard' },
+        },
+      ]),
     )
   },
 }

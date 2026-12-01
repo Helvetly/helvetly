@@ -1,6 +1,6 @@
 ---
 title: Wegwijs in Helvetly
-description: Vind je weg met de zijbalk, Quick Actions, de mobiele +-knop en Heidi, de ingebouwde assistent.
+description: Vind je weg met de zijbalk, Quick Actions (⌘K), de mobiele +-knop en Heidi, de ingebouwde assistent, en bereik elke pagina of klant in een paar tikken.
 category: Getting started
 order: 1
 updated: 2026-11-24

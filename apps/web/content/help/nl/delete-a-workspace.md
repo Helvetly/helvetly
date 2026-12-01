@@ -1,6 +1,6 @@
 ---
 title: Een werkruimte verwijderen
-description: Verwijder een werkruimte en herstel deze binnen 30 dagen vanuit je account.
+description: Verwijder als eigenaar een werkruimte en iedereen verliest direct de toegang. Herstel is 30 dagen mogelijk, daarna worden de gegevens definitief gewist.
 category: Team and workspace
 order: 3
 updated: 2026-11-24

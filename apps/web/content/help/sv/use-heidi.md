@@ -1,6 +1,6 @@
 ---
 title: Använd assistenten Heidi
-description: Fråga Heidi om fakturor, utgifter, kunder och uppdrag och bifoga filer.
+description: Fråga Heidi om fakturor, utgifter, kunder och uppdrag, bifoga bilder eller PDF-filer och låt henne registrera arbete eller starta en faktura när du bekräftat.
 category: Heidi
 categoryLabel: Heidi
 order: 1

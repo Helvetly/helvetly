@@ -1,6 +1,6 @@
 ---
 title: Stornování faktury
-description: Zrušte vystavenou fakturu úplným dobropisem a zjistěte, jak namísto toho smazat návrh.
+description: Stornujte vystavenou fakturu úplným dobropisem, aby nebylo nic dlužné, a zjistěte, kdy storno nejde a proč se návrh místo toho jednoduše smaže.
 category: Invoices and getting paid
 order: 9
 updated: 2026-11-24

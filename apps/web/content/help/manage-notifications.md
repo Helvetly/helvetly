@@ -1,6 +1,6 @@
 ---
 title: Manage notifications
-description: Read notifications in the bell, mark them as read and choose which events reach you by email or in the bell.
+description: Read and clear notifications in the bell, choose per event whether it reaches you by email or in the app, and turn on a daily email digest on Pro or Business.
 category: Account and security
 order: 5
 updated: 2026-11-28

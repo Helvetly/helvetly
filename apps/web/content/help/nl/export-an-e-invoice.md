@@ -1,5 +1,5 @@
 ---
-title: Een e-factuur exporteren (XRechnung, Peppol, ZUGFeRD / Factur-X, e-Factura, KSeF)
+title: Een e-factuur exporteren (XRechnung, Peppol, ZUGFeRD)
 description: Download uitgegeven facturen als XRechnung, Peppol BIS 3.0, ZUGFeRD / Factur-X, e-Factura of KSeF en voeg de XML aan factuurmails toe.
 category: Invoices and getting paid
 order: 13

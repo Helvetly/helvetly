@@ -1,6 +1,6 @@
 ---
 title: Rename a workspace or change its time zone
-description: Change your workspace's name or time zone, which sets today's date, due dates and engagement periods.
+description: Rename your workspace or change its time zone, which decides today's date, due dates and engagement periods. Invoices already issued keep their dates.
 category: Team and workspace
 order: 2
 updated: 2026-11-11

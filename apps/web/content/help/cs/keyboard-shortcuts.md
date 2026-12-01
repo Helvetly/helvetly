@@ -1,6 +1,6 @@
 ---
 title: Klávesové zkratky
-description: Pracujte rychleji se zkratkami pro Quick Actions, Heidi, postranní panel, vzhled a nové záznamy.
+description: Přehled klávesových zkratek Helvetly. ⌘K otevře Quick Actions, ⌘J Heidi, ⌘B skryje postranní panel, D přepne motiv a další klávesy založí záznam.
 category: Getting started
 order: 2
 updated: 2026-11-28

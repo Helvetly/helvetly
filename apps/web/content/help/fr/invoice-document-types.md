@@ -1,5 +1,5 @@
 ---
-title: Notes de crédit, pro forma, acomptes et autres types de documents
+title: Notes de crédit, pro forma, acomptes et autres documents
 description: Créez des factures partielles, d’acompte, pro forma et en autofacturation, ainsi que des notes de crédit, notes de débit et factures corrigées.
 category: Invoices and getting paid
 categoryLabel: Factures et encaissements

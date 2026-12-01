@@ -11,6 +11,7 @@ import (
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -338,5 +339,31 @@ func TestLedgerCharts(t *testing.T) {
 	}
 	if c := out.Data[0]; c.ID != "ch-kmu" || c.Accounts["receivables"] != (ledgercalc.ChartAccount{Code: "1100", Name: "Debitoren"}) || c.Pattern == "" || c.Ledger.Receivables != "1100" {
 		t.Errorf("first chart %+v", c)
+	}
+}
+
+// TestSavingAChartMovesCatalogueCategories: saving another chart moves the expense categories nobody changed onto its
+// accounts, and back.
+func TestSavingAChartMovesCatalogueCategories(t *testing.T) {
+	e := newEnv(t)
+	b := e.workspace()
+	n := 0
+	if err := e.st.SeedExpenseCategories(t.Context(), b.workspace, func() string { n++; return "exc_" + strconv.Itoa(n) }, time.Now()); err != nil {
+		t.Fatal(err)
+	}
+	rent := func() string {
+		var code string
+		if err := e.pool.QueryRow(t.Context(), `SELECT account_code FROM expense_categories WHERE workspace_id = $1 AND preset = 'rent'`, b.workspace).Scan(&code); err != nil {
+			t.Fatal(err)
+		}
+		return code
+	}
+	for _, tc := range []struct{ chart, rent string }{{"de-skr04", "6310"}, {"ch-kmu", "6000"}} {
+		if resp, raw := e.send(b, "PUT", "/api/v1/ledger/settings", map[string]any{"chart": tc.chart}); resp.StatusCode != 200 {
+			t.Fatalf("%s: %d %s", tc.chart, resp.StatusCode, raw)
+		}
+		if got := rent(); got != tc.rent {
+			t.Errorf("%s: rent on %s, want %s", tc.chart, got, tc.rent)
+		}
 	}
 }

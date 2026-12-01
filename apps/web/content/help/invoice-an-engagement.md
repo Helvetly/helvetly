@@ -1,6 +1,6 @@
 ---
 title: Invoice an engagement and send a service report
-description: Invoice an engagement period upfront or by usage, and download or email a service report of the work done.
+description: Turn an engagement period into a draft invoice, upfront or by usage, then download or email a PDF service report that shows the client the work behind it.
 category: Engagements
 order: 3
 updated: 2026-11-28

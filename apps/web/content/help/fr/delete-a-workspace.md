@@ -1,6 +1,6 @@
 ---
 title: Supprimer un espace de travail
-description: Supprimez un espace de travail et restaurez-le depuis votre compte sous 30 jours.
+description: Supprimez un espace de travail Helvetly en tant que propriétaire, téléchargez d’abord son ZIP et restaurez-le depuis votre compte dans les 30 jours.
 category: Team and workspace
 categoryLabel: Équipe et espace de travail
 order: 3

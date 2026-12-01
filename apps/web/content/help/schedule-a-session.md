@@ -1,6 +1,6 @@
 ---
 title: Schedule a client session and record attendance
-description: Book a one-off or recurring session on any plan. Link it to an engagement to count the client’s attendance.
+description: Book one-off or recurring client sessions with a host, location and optional email, mark attendance, and count attended sessions against an engagement.
 category: Engagements
 order: 6
 updated: 2026-11-28

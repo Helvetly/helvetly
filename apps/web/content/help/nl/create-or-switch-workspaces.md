@@ -1,6 +1,6 @@
 ---
 title: Werkruimtes maken of wisselen
-description: Beheer meerdere bedrijven in Helvetly door extra werkruimtes te maken en ertussen te wisselen.
+description: Beheer meerdere bedrijven vanuit één Helvetly-account. Maak extra werkruimtes met eigen leden, gegevens en abonnement en wissel er via de zijbalk tussen.
 category: Team and workspace
 order: 1
 updated: 2026-11-11

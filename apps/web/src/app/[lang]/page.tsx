@@ -1,4 +1,4 @@
-import { localeDetails, locales } from '@helvetly/i18n'
+import { locales } from '@helvetly/i18n'
 import { publicHref } from '@helvetly/i18n/public-href'
 
 import { FaqSection } from '@/components/faq'
@@ -14,14 +14,13 @@ import { PricingCards } from '@/components/pricing-cards'
 import { Container, SectionHeading } from '@/components/section'
 import { languageOf, translatorFor } from '@/lib/i18n'
 import { SITE_URL } from '@/lib/metadata'
-import { plansIn, YEARLY_DISCOUNT_PERCENT } from '@/lib/plans'
+import { YEARLY_DISCOUNT_PERCENT } from '@/lib/plans'
 
 type Props = { params: Promise<{ lang?: string }> }
 
 export default async function HomePage({ params }: Props) {
   const lang = await languageOf(params)
   const translate = translatorFor(lang)
-  const { PLANS } = plansIn(lang)
   const structuredData = {
     '@context': 'https://schema.org',
     '@graph': [
@@ -31,6 +30,8 @@ export default async function HomePage({ params }: Props) {
         name: 'Helvetly',
         url: SITE_URL,
         logo: `${SITE_URL}/apple-icon.png`,
+        // No SoftwareApplication node: Google's Software App result needs ratings or reviews, which we do not have.
+        description: translate('whatIsHelvetlyAnswer'),
         sameAs: ['https://github.com/Helvetly/helvetly'],
       },
       {
@@ -40,45 +41,6 @@ export default async function HomePage({ params }: Props) {
         url: SITE_URL,
         inLanguage: Object.values(locales).map(({ languageTag }) => languageTag),
         publisher: { '@id': `${SITE_URL}/#organization` },
-      },
-      {
-        '@type': 'SoftwareApplication',
-        '@id': `${SITE_URL}${publicHref('/', lang)}#software`,
-        name: 'Helvetly',
-        url: `${SITE_URL}${publicHref('/', lang)}`,
-        description: translate('whatIsHelvetlyAnswer'),
-        featureList: [
-          translate('clients'),
-          translate('featureGroupInvoicing'),
-          translate('expenses'),
-          translate('documents'),
-          translate('electronicSignatures'),
-          translate('clientPortal'),
-          translate('featureGroupBooks'),
-          translate('employeesAndPayrollRegister'),
-          translate('heidi'),
-        ],
-        publisher: { '@id': `${SITE_URL}/#organization` },
-        applicationCategory: 'BusinessApplication',
-        operatingSystem: 'Web',
-        inLanguage: localeDetails(lang).languageTag,
-        offers: PLANS.map((plan) => ({
-          '@type': 'Offer',
-          name: plan.name,
-          price: plan.monthly,
-          priceCurrency: 'CHF',
-          priceSpecification: {
-            '@type': 'UnitPriceSpecification',
-            price: plan.monthly,
-            priceCurrency: 'CHF',
-            // The base price covers the plan's included people; each further person costs extra.
-            unitText:
-              plan.includedPeople === 1
-                ? 'per month, 1 person included'
-                : `per month, ${plan.includedPeople} people included`,
-            valueAddedTaxIncluded: true,
-          },
-        })),
       },
     ],
   }

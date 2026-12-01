@@ -1,6 +1,6 @@
 ---
 title: Registrera en återbetalning
-description: Registrera pengar du betalat tillbaka när en kund betalat för mycket, till exempel efter en kreditnota.
+description: Registrera pengar du betalat tillbaka när en kund betalat för mycket, till exempel efter en kreditnota, och hitta fakturor som väntar med filtret Refund due.
 category: Invoices and getting paid
 categoryLabel: Fakturor och betalningar
 order: 8

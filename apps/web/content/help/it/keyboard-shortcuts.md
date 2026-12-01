@@ -1,6 +1,6 @@
 ---
 title: Scorciatoie da tastiera
-description: Lavora più velocemente con le scorciatoie per Quick Actions, Heidi, barra laterale, tema e nuovi record.
+description: Apri Azioni rapide, Heidi, le impostazioni e le notifiche, cambia tema e crea nuovi record in Helvetly con le scorciatoie da tastiera, senza usare il mouse.
 category: Getting started
 categoryLabel: Primi passi
 order: 2

@@ -1,6 +1,6 @@
 ---
 title: Partager un document avec un client
-description: Rendez un fichier de Documents visible dans le portail d’un client et cessez de le partager à tout moment.
+description: Rendez un fichier de Documents visible dans le portail client plutôt que de l’envoyer en pièce jointe, et retirez le partage à tout moment. Formule Business.
 category: Documents and signatures
 categoryLabel: Documents et signatures
 order: 3

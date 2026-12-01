@@ -1,6 +1,6 @@
 ---
 title: Orientace v Helvetly
-description: Najděte vše pomocí postranního panelu, Quick Actions, mobilního tlačítka + a vestavěné asistentky Heidi.
+description: Postranní panel, Quick Actions přes ⌘K, asistentka Heidi přes ⌘J a na telefonu spodní lišta s tlačítkem +. Takto v Helvetly najdete vše rychle.
 category: Getting started
 order: 1
 updated: 2026-11-24

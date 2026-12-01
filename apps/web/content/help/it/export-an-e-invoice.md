@@ -1,5 +1,5 @@
 ---
-title: Esportare una fattura elettronica (XRechnung, Peppol, Factur-X / ZUGFeRD, e-Factura, KSeF)
+title: Esportare una fattura elettronica (XRechnung, Peppol, KSeF)
 description: Scarica le fatture emesse come XML XRechnung, Peppol BIS 3.0, e-Factura o KSeF e allega l’XML alle email delle fatture.
 category: Invoices and getting paid
 categoryLabel: Fatture e incassi

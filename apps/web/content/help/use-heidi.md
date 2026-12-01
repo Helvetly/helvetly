@@ -1,6 +1,6 @@
 ---
 title: Use Heidi, the assistant
-description: Ask Heidi about invoices, expenses, clients and engagements, and attach files.
+description: Ask Heidi, Helvetly's assistant, about invoices, expenses, clients and engagements, attach images or PDFs, and confirm before she logs work or sends an invoice.
 category: Heidi
 order: 1
 updated: 2026-11-16

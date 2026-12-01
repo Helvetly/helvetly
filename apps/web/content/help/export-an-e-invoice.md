@@ -1,5 +1,5 @@
 ---
-title: Export an e-invoice (XRechnung, Peppol, ZUGFeRD / Factur-X, e-Factura, KSeF)
+title: Export an e-invoice (XRechnung, Peppol, ZUGFeRD, KSeF)
 description: Download issued invoices as XRechnung, Peppol BIS 3.0, ZUGFeRD / Factur-X, e-Factura or KSeF, and attach the XML to invoice emails.
 category: Invoices and getting paid
 order: 13

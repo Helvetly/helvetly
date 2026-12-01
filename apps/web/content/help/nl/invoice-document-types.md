@@ -1,5 +1,5 @@
 ---
-title: Creditnota's, proforma's, vooruitbetalingen en andere documenttypen
+title: Creditnota's, proforma's, vooruitbetalingen en andere typen
 description: Maak deel-, vooruitbetalings-, proforma- en self-billingfacturen, plus creditnota's, debetnota's en gecorrigeerde facturen.
 category: Invoices and getting paid
 order: 4

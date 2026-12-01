@@ -1,6 +1,6 @@
 ---
 title: Create or switch workspaces
-description: Run more than one company in Helvetly by creating extra workspaces and switching between them.
+description: Run more than one company from one Helvetly account: create a separate workspace for each business and switch between them from the top of the sidebar.
 category: Team and workspace
 order: 1
 updated: 2026-11-11

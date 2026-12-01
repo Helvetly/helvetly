@@ -1,6 +1,6 @@
 ---
 title: Contactpersonen aan een klant toevoegen
-description: Bewaar de mensen met wie je bij elke klant werkt, met e-mail, telefoon en één hoofdcontactpersoon.
+description: Leg per klant de contactpersonen vast met naam, e-mail en telefoon, kies één hoofdcontactpersoon en voeg bij bedrijven deelnemers toe.
 category: Clients
 order: 2
 updated: 2026-11-28

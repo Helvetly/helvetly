@@ -1,6 +1,6 @@
 ---
 title: Send a quote and turn it into an invoice
-description: Prepare a quote on any plan, record the client’s decision and invoice the agreed work.
+description: Prepare a quote with work, prices and a validity date, send it, record the client's acceptance and turn the agreed quote into a draft invoice.
 category: Invoices and getting paid
 order: 15
 updated: 2026-11-24

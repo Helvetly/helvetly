@@ -1,6 +1,6 @@
 ---
 title: Send an invoice by email
-description: Email an issued invoice to your client with Cc, subject and message, and see every email sent.
+description: Email an issued invoice with its PDF attached, set To, Cc, subject and message, and check the Emails tab to see when it went out and who sent it.
 category: Invoices and getting paid
 order: 6
 updated: 2026-11-11

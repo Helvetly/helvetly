@@ -1,6 +1,6 @@
 ---
 title: Låt kunden betala i delar
-description: Ge en faktura flera förfallodagar med ett betalningsschema och valfria automatiska betalningspåminnelser.
+description: Fördela en faktura på flera förfallodagar med ett betalningsschema, behåll en enda faktura och skicka valfria automatiska påminnelser för varje delbetalning.
 category: Invoices and getting paid
 categoryLabel: Fakturor och betalningar
 order: 10

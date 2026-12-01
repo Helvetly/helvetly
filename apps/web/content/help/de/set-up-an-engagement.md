@@ -1,6 +1,6 @@
 ---
 title: Auftrag einrichten
-description: Richten Sie für einen Kunden eine Honorarvereinbarung, ein Stundenpaket oder wiederkehrende Arbeiten ein, die im Voraus oder im Nachhinein in Rechnung gestellt werden.
+description: Richten Sie für einen Kunden eine Honorarvereinbarung, ein Stundenpaket oder wiederkehrende Arbeit ein, abgerechnet im Voraus oder im Nachhinein.
 category: Engagements
 categoryLabel: Engagements
 order: 1

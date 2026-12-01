@@ -1,5 +1,5 @@
 ---
-title: Fatturare un incarico e inviare un rapporto sulle prestazioni
+title: Fatturare un incarico e inviare un rapporto sulle attività
 description: Fattura un periodo di incarico in anticipo o in base all’utilizzo e scarica o invia via email un rapporto sul lavoro svolto.
 category: Engagements
 categoryLabel: Incarichi

@@ -1,6 +1,6 @@
 ---
 title: Pozvání člena týmu
-description: Pozvěte kolegy nebo účetního e-mailem či odkazem a zvolte jejich roli a přístup.
+description: Pozvěte kolegu nebo účetního do pracovního prostoru e-mailem či odkazem, zvolte roli správce nebo člena a nastavte přístup k jednotlivým oblastem.
 category: Team and workspace
 order: 4
 updated: 2026-11-28

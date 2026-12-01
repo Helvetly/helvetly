@@ -1,6 +1,6 @@
 ---
 title: Mit der Assistentin Heidi arbeiten
-description: Fragen Sie Heidi nach Rechnungen, Ausgaben, Kunden und Aufträgen, und hängen Sie Dateien an.
+description: Fragen Sie Heidi, die Assistentin in Helvetly, nach Rechnungen, Ausgaben, Kunden und Aufträgen, hängen Sie Dateien an und bestätigen Sie jede Aktion.
 category: Heidi
 categoryLabel: Heidi
 order: 1

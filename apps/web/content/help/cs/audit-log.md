@@ -1,6 +1,6 @@
 ---
 title: Zobrazení auditního záznamu
-description: Prohlédněte si finanční události pracovního prostoru v pořadí, jejich autory a ověřte neporušenost historie.
+description: Prohlédněte si v pořadí všechny finanční události pracovního prostoru i jejich autory a ověřte, že řetězec záznamů nikdo nezměnil ani nesmazal.
 category: VAT and books
 order: 3
 updated: 2026-11-28

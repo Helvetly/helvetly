@@ -1,6 +1,6 @@
 ---
 title: Záznam vratky
-description: Zaznamenejte peníze vrácené klientovi po přeplatku, například po vystavení dobropisu.
+description: Zaplatil klient víc, než dlužil, třeba po dobropisu? Zaznamenejte na faktuře vrácenou částku, datum a způsob vratky a najděte faktury s přeplatkem.
 category: Invoices and getting paid
 order: 8
 updated: 2026-11-11

@@ -1,6 +1,6 @@
 ---
 title: Je profiel bijwerken
-description: Wijzig de naam van je Helvetly-account en bekijk waar je e-mailadres en foto vandaan komen.
+description: Wijzig de naam van je Helvetly-account, upload of vervang je profielfoto en lees waarom je e-mailadres ook je aanmeldadres is.
 category: Account and security
 order: 1
 updated: 2026-11-24

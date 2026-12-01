@@ -1,6 +1,6 @@
 ---
 title: Choisir une formule ou en changer
-description: Utilisez Helvetly gratuitement ou choisissez Basic, Pro ou Business, commencez un essai, utilisez un code promotionnel et gérez votre carte et vos factures Helvetly.
+description: Utilisez Helvetly gratuitement ou passez à Basic, Pro ou Business, lancez un essai, saisissez un code promo et gérez votre carte et vos factures.
 category: Team and workspace
 categoryLabel: Équipe et espace de travail
 order: 6

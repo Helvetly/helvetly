@@ -1,6 +1,6 @@
 ---
 title: Aktive Sitzungen prüfen und beenden
-description: Überprüfen Sie, welche Browser und Geräte bei Ihrem Konto angemeldet sind, und melden Sie sich von allen ab.
+description: Prüfen Sie, in welchen Browsern und auf welchen Geräten Ihr Helvetly-Konto angemeldet ist, und melden Sie einzelne oder alle anderen Sitzungen ab.
 category: Account and security
 categoryLabel: Konto und Sicherheit
 order: 4

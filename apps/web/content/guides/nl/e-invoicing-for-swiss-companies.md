@@ -1,5 +1,5 @@
 ---
-title: E-facturatie voor Zwitserse bedrijven die internationaal verkopen
+title: E-facturatie voor Zwitserse bedrijven met klanten in de EU
 description: Waarom EU-klanten Zwitserse leveranciers om e-facturen vragen en wat XRechnung, ZUGFeRD, Peppol, het Poolse KSeF en het Roemeense e-Factura betekenen.
 category: E-invoicing
 updated: 2026-11-11

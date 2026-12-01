@@ -1,6 +1,6 @@
 ---
 title: Sdílení dokumentu s klientem
-description: Zpřístupněte soubor z Documents v klientském portálu a sdílení kdykoli ukončete.
+description: Zpřístupněte klientovi soubor z Documents v jeho klientském portálu místo posílání příloh a sdílení kdykoli ukončete. Vyžaduje tarif Business.
 category: Documents and signatures
 order: 3
 updated: 2026-11-15

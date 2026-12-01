@@ -1,6 +1,6 @@
 ---
 title: Usare Heidi, l’assistente
-description: Chiedi a Heidi informazioni su fatture, spese, clienti e incarichi e allega file.
+description: Chiedi a Heidi, l’assistente IA di Helvetly, di fatture scadute, spese, clienti e saldi degli incarichi, allega PDF o immagini e conferma ogni azione proposta.
 category: Heidi
 categoryLabel: Heidi
 order: 1

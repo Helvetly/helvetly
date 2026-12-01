@@ -1,6 +1,6 @@
 ---
 title: Invitare un membro del team
-description: Invita colleghi o il tuo contabile via email o link e scegli ruolo e autorizzazioni.
+description: Invita colleghi o il tuo contabile via email o link, scegli ruolo e accesso per area e scopri quante persone include ogni piano prima dei costi extra.
 category: Team and workspace
 categoryLabel: Team e spazio di lavoro
 order: 4

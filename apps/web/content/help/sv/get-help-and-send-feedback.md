@@ -1,6 +1,6 @@
 ---
 title: Få hjälp eller lämna feedback
-description: Fråga Heidi hur du gör, rapportera problem eller föreslå idéer till Helvetly-teamet med skärmbilder.
+description: Fråga Heidi hur något fungerar, rapportera ett problem eller föreslå en idé till Helvetly-teamet med beskrivning och skärmbilder direkt från appen.
 category: Getting started
 categoryLabel: Kom igång
 order: 4

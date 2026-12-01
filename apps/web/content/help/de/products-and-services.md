@@ -1,6 +1,6 @@
 ---
 title: Produkte und Dienstleistungen zum Katalog hinzufügen
-description: Führen Sie einen Katalog von Produkten und Dienstleistungen mit Preisen, Mehrwertsteuer, Einheiten und SKUs und fügen Sie diese mit einem Klick zu Rechnungen hinzu.
+description: Führen Sie einen Katalog von Produkten und Dienstleistungen mit Preisen, MWST, Einheiten und SKUs und fügen Sie sie mit einem Klick zu Rechnungen hinzu.
 category: Invoices and getting paid
 categoryLabel: Rechnungen und Bezahlung
 order: 3

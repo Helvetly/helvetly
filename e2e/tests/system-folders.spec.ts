@@ -40,9 +40,20 @@ test('an issued invoice’s PDF is filed in Clients/<client>/Invoices/<year>', a
   expect(files).toHaveLength(1)
   const pdf = object(files[0])
   expect(text(pdf.name)).toContain(text(invoice.number).replaceAll('/', '-'))
+  // linked to its invoice and, so the client's page and the viewer's Clients card show it, to the invoice's client
   expect(pdf.links).toEqual([
+    expect.objectContaining({ type: 'client', id: client.id }),
     expect.objectContaining({ type: 'invoice', id: invoice.id, retains: true }),
   ])
+  const shares = await api.request.get(`/api/v1/documents/${text(pdf.id)}/shares`)
+  await expect(shares).toBeOK()
+  // the portal shows it with the invoice, never as a second shared file
+  expect(object(await shares.json())).toEqual(
+    expect.objectContaining({
+      data: [],
+      records: [expect.objectContaining({ client_id: client.id, via: 'invoice' })],
+    }),
+  )
 
   // the same folders in German, made once
   const german = await folders(api, 'de-CH')

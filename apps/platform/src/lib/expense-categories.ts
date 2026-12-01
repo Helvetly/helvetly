@@ -1,5 +1,6 @@
-import type { CategoryRef, VatTreatment } from '@/lib/expenses'
+import type { CategoryRef, ExpenseCategory, VatTreatment } from '@/lib/expenses'
 import { translate } from '@/lib/i18n'
+import type { LedgerChart } from '@/lib/ledger'
 
 /** The catalogue's categories (the API's store.CategoryPresets) in the user's language. */
 export const PRESET_LABELS: Record<string, () => string> = {
@@ -123,9 +124,13 @@ export function categoryGroupKey(accountCode: string): CategoryGroupKey {
   return GROUPS.find(([prefix]) => accountCode.startsWith(prefix))?.[1] ?? 'other'
 }
 
-/** The heading a category's account sits under. */
-export function categoryGroup(accountCode: string) {
-  return GROUP_LABELS[categoryGroupKey(accountCode)]()
+/** The heading a category sits under: its catalogue entry's, else its account's. */
+export const categoryGroupOf = (category: Pick<ExpenseCategory, 'account_code' | 'group'>) =>
+  category.group ?? categoryGroupKey(category.account_code)
+
+/** The heading a category sits under, in the user's language. */
+export function categoryGroup(category: Pick<ExpenseCategory, 'account_code' | 'group'>) {
+  return GROUP_LABELS[categoryGroupOf(category)]()
 }
 
 /** The expense accounts of the Swiss SME chart of accounts a category usually books to, in the user's language. */
@@ -158,8 +163,9 @@ export const CHART_ACCOUNTS: Record<string, () => string> = {
   '8900': () => translate('kmu8900'),
 }
 
-/** A free account number someone types: four digits, as in the SME chart. */
-export const isAccountNumber = (value: string) => /^\d{4}$/.test(value)
+/** A free account number someone types: of the chart's format, four digits while the chart is not known. */
+export const isAccountNumber = (value: string, chart?: Pick<LedgerChart, 'pattern'>) =>
+  new RegExp(chart?.pattern ?? '^\\d{4}$').test(value)
 
 /** The Swiss rates of each treatment, from 2024 and before (the document's date decides). */
 const RATES: Record<VatTreatment, [since2024: string, before: string]> = {
