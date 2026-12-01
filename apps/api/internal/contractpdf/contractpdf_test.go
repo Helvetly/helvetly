@@ -200,3 +200,37 @@ func TestRenderPrintsTheNumberOnce(t *testing.T) {
 		}
 	}
 }
+
+// A letter has no "Contract <number>" line; its recipient prints only when it has one, and the signature block only
+// when asked for.
+func TestRenderLetter(t *testing.T) {
+	cases := []struct {
+		name       string
+		client     bool
+		signatures bool
+		want, not  []string
+	}{
+		{"to a client, signed", true, true, []string{"Absender", "Empfänger", "Müller AG", "Unterschriften"}, []string{"Vertrag 2026", "Auftraggeber"}},
+		{"to nobody, unsigned", false, false, []string{"Seite 1 von"}, []string{"Vertrag 2026", "Empfänger", "Unterschriften", "Müller AG"}},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			d := sample("de", 2)
+			d.Letter, d.NoSignatures, d.Rows, d.Schedule, d.Total, d.VAT, d.Subtotal, d.Quote = true, !tc.signatures, nil, nil, "", "", "", ""
+			if !tc.client {
+				d.Client = store.Party{}
+			}
+			out := render(t, d)
+			for _, s := range tc.want {
+				if !bytes.Contains(out.PDF, text(s)) {
+					t.Errorf("lacks %q", s)
+				}
+			}
+			for _, s := range tc.not {
+				if bytes.Contains(out.PDF, text(s)) {
+					t.Errorf("prints %q", s)
+				}
+			}
+		})
+	}
+}

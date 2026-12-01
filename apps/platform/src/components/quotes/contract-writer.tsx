@@ -15,14 +15,12 @@ import {
   LayoutTemplate,
   Loader2,
   Mail,
-  Plus,
   RefreshCw,
   ScrollText,
   Sparkles,
-  Trash2,
 } from 'lucide-react'
 import Image from 'next/image'
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useState } from 'react'
 
 import { useAIApproval } from '@/components/ai/ai-approval'
 import { AIBudgetUsedUp } from '@/components/ai/ai-budget'
@@ -31,6 +29,12 @@ import { PdfView } from '@/components/invoices/pdf-view'
 import { SesLine } from '@/components/signatures/parts'
 import { DocPreview, PdfPicker } from '@/components/signatures/pdf-parts'
 import { Choice, TemplatePicker } from '@/components/templates/fill-parts'
+import {
+  keyed,
+  SectionsEditor,
+  usePdfUrl,
+  type Keyed,
+} from '@/components/templates/sections-editor'
 import { failed, Split, StepTitle, WizardSheet } from '@/components/wizard-sheet'
 import { useAI } from '@/lib/ai'
 import { ApiError } from '@/lib/api'
@@ -47,7 +51,6 @@ import {
   templatesApi,
   useContractLaw,
   useTemplateMutation,
-  type ContractClause,
   type ContractCreateRequest,
   type ContractDelivery,
   type ContractSections,
@@ -103,23 +106,7 @@ export function sendProblem(delivery: DeliveryType, emailTo: string, signers: Dr
 /** Today, for the date printed beside your signature. */
 const today = () => new Date().toISOString()
 
-/** The base64 PDF as a URL the viewer can load; revoked when it changes. */
-function usePdfUrl(base64: string | null) {
-  const url = useMemo(() => {
-    if (!base64) return null
-    const bytes = Uint8Array.from(atob(base64), (char) => char.charCodeAt(0))
-    return URL.createObjectURL(new Blob([bytes], { type: 'application/pdf' }))
-  }, [base64])
-  useEffect(() => () => (url ? URL.revokeObjectURL(url) : undefined), [url])
-  return url
-}
-
-/** A section as edited: its key keeps the row while headings and texts change. */
-type Keyed = ContractClause & { key: string }
 type Draft = Omit<ContractSections, 'clauses'> & { clauses: Keyed[] }
-
-let nextKey = 0
-const keyed = (clause: ContractClause): Keyed => ({ ...clause, key: `section-${nextKey++}` })
 
 /** The draft as the API takes it. */
 export function toSections(draft: Draft): ContractSections {
@@ -127,7 +114,7 @@ export function toSections(draft: Draft): ContractSections {
 }
 
 /** The governing laws to choose from: Switzerland and the EU member states first, then the US states. */
-function LawSelect({
+export function LawSelect({
   options,
   value,
   onChange,
@@ -290,15 +277,6 @@ export function ContractWriter({
       setWriting(false)
     }
   }
-
-  const setClause = (index: number, clause: Keyed) =>
-    setSections(
-      (current) =>
-        current && {
-          ...current,
-          clauses: current.clauses.map((old, at) => (at === index ? clause : old)),
-        },
-    )
 
   // Anything the text is written from changed: the next "Next" writes it again.
   const restart = () => setSections(null)
@@ -623,100 +601,12 @@ export function ContractWriter({
               <TooltipContent>{translate('regenerateTip')}</TooltipContent>
             </Tooltip>
           </div>
-          {warnings.length > 0 && (
-            <Callout tone="warning" title={translate('checkTheseDetails')}>
-              <ul className="grid gap-0.5">
-                {warnings.map((warning) => (
-                  <li key={`${warning.kind}:${warning.clause}:${warning.text}`}>
-                    {warning.clause >= 0 &&
-                      `${translate('sectionN', { number: warning.clause + 1 })}: `}
-                    {warningText(warning)}
-                  </li>
-                ))}
-              </ul>
-            </Callout>
-          )}
-          <FormField id="contract-title" label={translate('title')} required>
-            <Input
-              id="contract-title"
-              value={sections.title}
-              maxLength={200}
-              onChange={(event) => setSections({ ...sections, title: event.target.value })}
-            />
-          </FormField>
-          <FormField id="contract-intro" label={translate('introduction')}>
-            <Textarea
-              id="contract-intro"
-              value={sections.intro}
-              rows={2}
-              maxLength={4000}
-              onChange={(event) => setSections({ ...sections, intro: event.target.value })}
-            />
-          </FormField>
-          <ol className="grid gap-4">
-            {sections.clauses.map((clause, index) => (
-              <li
-                key={clause.key}
-                aria-label={translate('sectionN', { number: index + 1 })}
-                className="grid gap-2 rounded-xl border p-3"
-              >
-                <div className="flex items-center gap-2">
-                  <span className="w-6 shrink-0 text-body-sm text-muted-foreground tabular-nums">
-                    {index + 1}.
-                  </span>
-                  <Input
-                    aria-label={translate('sectionHeading', { number: index + 1 })}
-                    value={clause.heading}
-                    maxLength={200}
-                    onChange={(event) =>
-                      setClause(index, { ...clause, heading: event.target.value })
-                    }
-                  />
-                  <Tooltip>
-                    <TooltipTrigger asChild>
-                      <Button
-                        variant="ghost"
-                        size="icon-sm"
-                        aria-label={translate('removeSection')}
-                        onClick={() =>
-                          setSections({
-                            ...sections,
-                            clauses: sections.clauses.filter((_, at) => at !== index),
-                          })
-                        }
-                      >
-                        <Trash2 className="size-4" />
-                      </Button>
-                    </TooltipTrigger>
-                    <TooltipContent>{translate('removeSection')}</TooltipContent>
-                  </Tooltip>
-                </div>
-                <Textarea
-                  aria-label={translate('sectionText', { number: index + 1 })}
-                  value={clause.body}
-                  rows={4}
-                  maxLength={8000}
-                  onChange={(event) => setClause(index, { ...clause, body: event.target.value })}
-                />
-              </li>
-            ))}
-          </ol>
-          <Button
-            variant="outline"
-            size="sm"
-            className="w-fit gap-1.5"
-            disabled={sections.clauses.length >= 40}
-            onClick={() =>
-              setSections({
-                ...sections,
-                clauses: [...sections.clauses, keyed({ heading: '', body: '' })],
-              })
-            }
-          >
-            <Plus className="size-3.5" />
-            {translate('addSection')}
-          </Button>
-          <p className="text-caption text-muted-foreground">{translate('notLegalAdviceNote')}</p>
+          <SectionsEditor
+            value={sections}
+            onChange={setSections}
+            warnings={warnings}
+            describe={warningText}
+          />
         </Split>
       )}
       {stage === 'send' && (

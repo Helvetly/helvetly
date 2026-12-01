@@ -435,3 +435,6 @@ func ChatAttachment(name string, data []byte, textBudget int) (string, aimodel.F
 	file.ContentType, file.Bytes = typeText, []byte(content)
 	return kind, file, nil
 }
+
+// DocxText is docxText for other packages: a Word document's text (templates' reference documents).
+func DocxText(b []byte) (string, error) { return docxText(b) }

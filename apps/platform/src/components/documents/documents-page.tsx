@@ -156,6 +156,7 @@ import { folderLabel, isSystemFolder, withoutEmptySystem } from '@/lib/system-fo
 import { useTemplates, type Template } from '@/lib/templates'
 import { setUrlQuery } from '@/lib/url-query'
 
+import { AIDocumentDrawer } from './ai-document-drawer'
 import { useAIFilingToast } from './ai-filing'
 import { NewFolderDialog, FolderPickerDialog } from './dialogs'
 import { DropProvider, useDropTarget, type DropActions } from './drop-target'
@@ -339,6 +340,7 @@ export function DocumentsPage() {
     { template: Template | null; document: DocFile | null } | undefined
   >(undefined)
   const [filling, setFilling] = useState<Template | null | undefined>(undefined)
+  const [writingAI, setWritingAI] = useState(false)
   const uploads = useUploads()
   useAIFilingToast(uploads.uploads, uploads.clear)
   const importDrawer = useImportDrawer()
@@ -1176,8 +1178,14 @@ export function DocumentsPage() {
               <CreateMenu
                 templateLock={templateLock}
                 signLock={signLock}
+                ai={ai.available ? { usedUp: ai.usedUp } : null}
                 noTemplates={templates.data?.length === 0}
+                onAI={() => setWritingAI(true)}
                 onFromTemplate={() => setFilling(null)}
+                onNewTemplate={() => {
+                  openSection('templates')
+                  setEditing({ template: null, document: null })
+                }}
                 onSign={() => setSignFrom(null)}
                 onFolder={() => setNewFolderIn(current)}
               />
@@ -1647,6 +1655,21 @@ export function DocumentsPage() {
           onSaved={() => {
             setEditing(undefined)
             if (view.section !== 'templates') openSection('templates')
+          }}
+        />
+      )}
+      {writingAI && (
+        <AIDocumentDrawer
+          folderId={view.section === 'files' ? current : null}
+          folderName={view.section === 'files' && current ? folderName(current) : null}
+          onClose={() => setWritingAI(false)}
+          onSign={(id) => {
+            setWritingAI(false)
+            void docsApi.get(id).then(({ data }) => setSignFrom(data), docError)
+          }}
+          onOpen={(id) => {
+            setWritingAI(false)
+            navigate({ file: id })
           }}
         />
       )}
@@ -2333,21 +2356,28 @@ function LoadingTree() {
 }
 
 /**
- * "Create" next to Upload: a document from a template, a PDF for signature, or a folder. Templates
- * themselves are made in the Templates view; with none yet, the first item says so instead.
+ * "Create" next to Upload: a new document written with AI (with AI on the installation), one from a template, a PDF
+ * for signature, or a folder. With no template yet, the template item starts the first one instead.
  */
 function CreateMenu({
   templateLock,
   signLock,
+  ai,
   noTemplates,
+  onAI,
   onFromTemplate,
+  onNewTemplate,
   onSign,
   onFolder,
 }: {
   templateLock: FeatureLock
   signLock: FeatureLock
+  /** null: no AI on this installation, the item is not offered. */
+  ai: { usedUp: boolean } | null
   noTemplates: boolean
+  onAI: () => void
   onFromTemplate: () => void
+  onNewTemplate: () => void
   onSign: () => void
   onFolder: () => void
 }) {
@@ -2360,9 +2390,31 @@ function CreateMenu({
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="min-w-60">
+        {ai && (
+          <DropdownMenuItem
+            disabled={!templateLock && ai.usedUp}
+            onSelect={templateLock ? () => offerUpgrade(templateLock) : onAI}
+            className="items-start py-2"
+          >
+            <HeidiSparkle className="mt-0.5" />
+            <span className="grid gap-0.5">
+              <span className="font-medium">{translate('aiDocNewWithAI')}</span>
+              <span className="max-w-64 text-caption text-muted-foreground">
+                {ai.usedUp && !templateLock
+                  ? translate('aiBudgetUsedUp')
+                  : translate('aiDocNewWithAIHint')}
+              </span>
+            </span>
+          </DropdownMenuItem>
+        )}
         <DropdownMenuItem
-          disabled={!templateLock && noTemplates}
-          onSelect={templateLock ? () => offerUpgrade(templateLock) : onFromTemplate}
+          onSelect={
+            templateLock
+              ? () => offerUpgrade(templateLock)
+              : noTemplates
+                ? onNewTemplate
+                : onFromTemplate
+          }
           className="items-start py-2"
         >
           <LayoutTemplate className="mt-0.5" />

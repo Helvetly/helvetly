@@ -355,41 +355,16 @@ func (s *Service) contractWrite(w http.ResponseWriter, r *http.Request, sess sto
 	if len(bad) > 0 {
 		return validationFailed(bad)
 	}
-	if s.model == nil {
-		return errAIUnavailable
-	}
-	if !s.limit.AllowKey(ws + ":" + sess.User.ID) {
-		return auth.Error(http.StatusTooManyRequests, "rate_limited", "Wait a moment before asking again.", nil)
-	}
 	req.Message = m.String()
-
-	budget := s.budget
-	budget.Gate = func(ctx context.Context, q store.Q, ws string) error {
-		return auth.RequireAIConsent(ctx, q, ws, sess.User.ID)
-	}
-	call := aimodel.Call{Kind: "contract", Operation: auth.NewID("ctr"), Step: in.Mode, MaxOutput: req.MaxOutputTokens, Caps: writeCaps}
-	reply, err := budget.Generate(ctx, s.model, sess.Workspace, req, call)
+	written, err := s.ask(ctx, sess, req, "contract", in.Mode)
 	if err != nil {
-		return aiError(err)
+		return err
 	}
-	out := writtenDraft{sections: sections{Language: lang}}
-	known := src.personalData()
-	if json.Unmarshal([]byte(strings.TrimSpace(reply.Text)), &out.sections) != nil || len(out.Clauses) == 0 {
-		return errAIUnreadable
-	}
+	out := writtenDraft{sections: written}
 	if _, ok := languageNames[out.Language]; !ok {
 		out.Language = lang // the wishes asked for none the app prints
 	}
-	out.Clauses = out.Clauses[:min(len(out.Clauses), maxClauses)]
-	var removed []warning
-	out.Title, removed = redact(out.Title, -1, known)
-	out.Warnings = append(out.Warnings, removed...)
-	out.Intro, removed = redact(out.Intro, -1, known)
-	out.Warnings = append(out.Warnings, removed...)
-	for i, c := range out.Clauses {
-		out.Clauses[i], removed = guardClause(c, i, known)
-		out.Warnings = append(out.Warnings, removed...)
-	}
+	out.Warnings = guard(&out.sections, src.personalData())
 	out.GoverningLaw = src.law.Code
 	// Never null: the platform reads the warnings as a list.
 	out.Warnings = nonNilWarnings(append(out.Warnings, src.check(out.sections)...))
@@ -427,6 +402,45 @@ func aiError(err error) error {
 	return err
 }
 
+// ask writes sections with the model: the automation pool under the person's AI approval, spaced per person.
+func (s *Service) ask(ctx context.Context, sess store.Session, req aimodel.Request, kind, step string) (sections, error) {
+	var out sections
+	if s.model == nil {
+		return out, errAIUnavailable
+	}
+	if !s.limit.AllowKey(sess.Workspace.ID + ":" + sess.User.ID) {
+		return out, auth.Error(http.StatusTooManyRequests, "rate_limited", "Wait a moment before asking again.", nil)
+	}
+	budget := s.budget
+	budget.Gate = func(ctx context.Context, q store.Q, ws string) error {
+		return auth.RequireAIConsent(ctx, q, ws, sess.User.ID)
+	}
+	call := aimodel.Call{Kind: kind, Operation: auth.NewID("ctr"), Step: step, MaxOutput: req.MaxOutputTokens, Caps: writeCaps}
+	reply, err := budget.Generate(ctx, s.model, sess.Workspace, req, call)
+	if err != nil {
+		return out, aiError(err)
+	}
+	if json.Unmarshal([]byte(strings.TrimSpace(reply.Text)), &out) != nil || len(out.Clauses) == 0 {
+		return out, errAIUnreadable
+	}
+	out.Clauses = out.Clauses[:min(len(out.Clauses), maxClauses)]
+	return out, nil
+}
+
+// guard removes the contact data nobody gave from the model's text, with a warning for each.
+func guard(sec *sections, known map[string]bool) []warning {
+	var out, removed []warning
+	sec.Title, removed = redact(sec.Title, -1, known)
+	out = append(out, removed...)
+	sec.Intro, removed = redact(sec.Intro, -1, known)
+	out = append(out, removed...)
+	for i, c := range sec.Clauses {
+		sec.Clauses[i], removed = guardClause(c, i, known)
+		out = append(out, removed...)
+	}
+	return out
+}
+
 func guardClause(c contractpdf.Clause, i int, known map[string]bool) (contractpdf.Clause, []warning) {
 	var a, b []warning
 	c.Heading, a = redact(strings.TrimSpace(c.Heading), i, known)
@@ -450,6 +464,11 @@ func (src contractSource) personalData() map[string]bool {
 	for _, p := range c.Contacts {
 		values = append(values, str(p.Email), str(p.Phone))
 	}
+	return knownData(values)
+}
+
+// knownData: the contact data in values, keyed as redact compares it.
+func knownData(values []string) map[string]bool {
 	known := map[string]bool{}
 	for _, v := range values {
 		if v != "" {
@@ -549,6 +568,30 @@ func (src contractSource) check(sec sections) []warning {
 			money[int64(it.Amount)], dates[it.DueDate] = true, true
 		}
 	}
+	return checkProse(sec, money, dates, src.law, src.format)
+}
+
+// isoDates: each date written in s ("01.03.2026", "2026-03-01", US "03/01/2026" under a US format) as ISO, with its text.
+func isoDates(s string, format contractlaw.Format) [][2]string {
+	var out [][2]string
+	for _, m := range datePattern.FindAllStringSubmatch(s, -1) {
+		iso := m[4] + "-" + m[5] + "-" + m[6]
+		if m[1] != "" {
+			month, _ := strconv.Atoi(m[2])
+			day, _ := strconv.Atoi(m[1])
+			if strings.HasPrefix(format.Date, "01/") && strings.Contains(m[0], "/") { // US: month first
+				month, day = day, month
+			}
+			iso = fmt.Sprintf("%s-%02d-%02d", m[3], month, day)
+		}
+		out = append(out, [2]string{iso, m[0]})
+	}
+	return out
+}
+
+// checkProse flags each amount and date in the prose that is not among those given, and each statute the law does
+// not let it cite (none checked without a law).
+func checkProse(sec sections, money map[int64]bool, dates map[string]bool, law contractlaw.Law, format contractlaw.Format) []warning {
 	var out []warning
 	scan := func(i int, s string) {
 		for _, a := range amounts(datePattern.ReplaceAllString(s, " ")) { // "01.03.2026" is no amount
@@ -556,24 +599,15 @@ func (src contractSource) check(sec sections) []warning {
 				out = append(out, warning{Clause: i, Kind: "amount", Text: a.text})
 			}
 		}
-		for _, m := range datePattern.FindAllStringSubmatch(s, -1) {
-			iso := m[4] + "-" + m[5] + "-" + m[6]
-			if m[1] != "" {
-				month, _ := strconv.Atoi(m[2])
-				day, _ := strconv.Atoi(m[1])
-				if strings.HasPrefix(src.format.Date, "01/") && strings.Contains(m[0], "/") { // US: month first
-					month, day = day, month
-				}
-				iso = fmt.Sprintf("%s-%02d-%02d", m[3], month, day)
-			}
-			if !dates[iso] {
-				out = append(out, warning{Clause: i, Kind: "date", Text: m[0]})
+		for _, d := range isoDates(s, format) {
+			if !dates[d[0]] {
+				out = append(out, warning{Clause: i, Kind: "date", Text: d[1]})
 			}
 		}
-		if src.law.Code == "" {
+		if law.Code == "" {
 			return // no law chosen: nothing to check statutes against
 		}
-		for _, ref := range contractlaw.UnknownStatutes(s, src.law) {
+		for _, ref := range contractlaw.UnknownStatutes(s, law) {
 			out = append(out, warning{Clause: i, Kind: "statute", Text: ref})
 		}
 	}

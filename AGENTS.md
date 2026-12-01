@@ -319,6 +319,22 @@ are the reference.
   (`contract_counters`, in the filing transaction, the workspace's format when it prints `{TYPE}` and a year, else
   `C-{YYYY}-{NNN}`), names its file after the number and links it (`quote_contracts`: several per quote, newest
   first, gone with the document).
+- **New documents with AI** (`templates/ai_document.go`, types in `templates/ai_types.json`, feature
+  `document_templates`): Documents' Create → "New document with AI…" (only with AI) reuses the contract writer (its
+  model call, `guard`, `checkProse`, `readSections`, `contractpdf`, the platform's `SectionsEditor`). A type from the
+  JSON (data: its group, filed kind, whether a governing law applies and whether it is signed, and the outline the
+  model follows; the platform names it by id) and the person's description give the title, intro and sections
+  (`POST /api/v1/documents/ai/drafts`; with `draft` and `change` it rewrites the reviewed text with only that change),
+  optionally after up to three reference documents read through `store.Document` (the member's access, never HR; PDFs
+  attached, Word and text as fenced text) and with the details of the chosen clients (`read:clients`; a company's
+  participant as addressee) only. Contact data nobody gave is removed; amounts and dates not in the description and
+  statutes the law (legal types only) does not list are flagged. `…/preview` prints it, `…/documents` files it
+  (audited `documents.ai_written`): a contract kind numbered as contracts are and printed as one, the rest as a letter
+  (`contractpdf.Document.Letter`, signature block only for signed types). With clients it goes to the first one's
+  `Documents/<year>` (a consent or power of attorney to its folder there, `filed_kind` for the kind tag) linked to
+  the others, never to `Contracts` (not completed, so not shared with the portal); else to the folder Documents was
+  in. Afterwards the drawer offers the usual signature request for signed types. Automation pool, AI approval,
+  session-only.
 - **Approvals** (`internal/approvals`, Business feature `document_approvals`): an optional approval before a draft is
   issued, sent or booked, per document type (`invoice` for every invoice kind without its own, `credit_note`,
   `debit_note`, `corrected`: before issuing; `quote`: before a draft or revision is first sent, a revision resets it;
