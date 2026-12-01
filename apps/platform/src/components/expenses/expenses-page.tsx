@@ -191,8 +191,9 @@ export function ExpensesPage() {
   const filtered = Boolean(params.search) || activeFilters(queryFields, params) > 0
   // A workspace without expenses gets the welcome, not a band of zeros.
   const empty = rows.length === 0 && Boolean(list.data) && !filtered && params.view === 'all'
-  // Whether the workspace has any expense at all, whatever is typed in the filters: the figures show only then.
-  const noExpenses = unfiltered.data !== undefined && unfiltered.data.data.length === 0
+  // Whether the workspace has any expense at all, whatever is typed in the filters: the figures show only then, and
+  // not while that is still unknown, so an empty workspace never sees a flash of zeros.
+  const hasExpenses = (unfiltered.data?.data.length ?? 0) > 0
   const viewIndex = VIEWS.findIndex((entry) => entry.view === params.view)
   const allSelected = rows.length > 0 && rows.every((row) => selected.has(row.id))
   const toggleRow = (id: string) =>
@@ -386,7 +387,7 @@ export function ExpensesPage() {
       />
       <SwissScopeNotice area="expenses" className="mx-4 mt-4 sm:mx-6" />
       <ApprovalInbox doc="expenses" onOpen={openExpense} />
-      {!empty && !noExpenses && <ExpenseKpis />}
+      {!empty && hasExpenses && <ExpenseKpis />}
       {dropping && <DropOverlay title={translate('dropToReadTheseReceiptsIntoDraftExpenses')} />}
       <PageContextMenu
         title={translate('expenses')}
