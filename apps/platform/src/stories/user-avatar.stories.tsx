@@ -75,7 +75,16 @@ export const RingAllSizes: Story = {
     const rings = canvasElement.querySelectorAll('[data-slot="avatar"]')
     expect(rings.length).toBeGreaterThan(10)
     for (const avatar of rings) {
-      expect(getComputedStyle(avatar, '::after').borderTopWidth).toBe('1px')
+      // Every avatar is round, with a 1px ring and a 1px gap around the photo or initials.
+      const face = avatar.querySelector<HTMLElement>(
+        '[data-slot="avatar-image"], [data-slot="avatar-fallback"]',
+      )
+      if (!face) throw new Error('avatar without a photo or initials')
+      const style = getComputedStyle(face)
+      expect(style.borderTopWidth).toBe('1px')
+      expect(style.paddingTop).toBe('1px')
+      expect(getComputedStyle(avatar).borderTopLeftRadius).toBe(style.borderTopLeftRadius)
+      expect(parseFloat(style.borderTopLeftRadius)).toBeGreaterThanOrEqual(face.offsetWidth / 2)
     }
   },
 }
