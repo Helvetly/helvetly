@@ -47,6 +47,16 @@ fi
 
 git diff --no-renames --diff-filter=DMT --name-only -z "$comparison" -- "$sql" |
   while IFS= read -r -d '' path; do
+    # Repair the unreleased collision after v0.10.90 by moving only the unchanged calendar migration.
+    replacement="$dir/00123_calendar_event_colours_guests.sql"
+    calendar_blob=ea6971a9a90e44cb9f35e59e7ed7cdeda407b888
+    if [[ $path == "$dir/00122_calendar_event_colours_guests.sql" && ! -e $path &&
+          -f $replacement && ! -L $replacement ]] &&
+      git cat-file -e "$comparison:$dir/00122_cancel_policy.sql" &&
+      [[ $(git rev-parse "$comparison:$path") == "$calendar_blob" &&
+         $(git hash-object "$replacement") == "$calendar_blob" ]]; then
+      continue
+    fi
     fail "Migration ${path##*/} is already merged. Restore the original file and add a new migration instead."
   done
 
