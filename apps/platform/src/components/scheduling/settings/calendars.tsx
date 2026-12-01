@@ -31,6 +31,7 @@ import { SettingsEmpty, SettingsRow, SettingsSection } from '@/components/settin
 import { ApiError, errorMessage } from '@/lib/api'
 import { useLockedFeature } from '@/lib/billing'
 import { translate } from '@/lib/i18n'
+import { useCalendarCheck } from '@/lib/scheduling'
 import {
   useCalendars,
   useConnectZoom,
@@ -108,6 +109,7 @@ export function useCalendarCallbackToast() {
 /** Settings → Scheduling, your own part: the person's calendar connections, iCal feed and weekly hours in this workspace. */
 export function Calendars({ userId }: { userId: string }) {
   useCalendarCallbackToast()
+  useCalendarCheck()
   const calendars = useCalendars()
   // Free schedules sessions without Google or Microsoft calendars or the iCal feed (the API refuses both).
   const locked = useLockedFeature('calendar_sync')
@@ -441,7 +443,7 @@ function ConnectionCard({ connection }: { connection: Connection }) {
                   disabled={sync.isPending}
                   onClick={() =>
                     sync.mutate(connection.id, {
-                      onSuccess: () => toast.success(translate('schedulingSettingsSyncStarted')),
+                      onSuccess: () => toast.success(translate('schedulingSettingsSyncDone')),
                       onError: toastError,
                     })
                   }

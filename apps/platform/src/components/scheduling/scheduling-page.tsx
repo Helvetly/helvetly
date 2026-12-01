@@ -26,6 +26,7 @@ import {
   rangeOf,
   step,
   useBusy,
+  useCalendarCheck,
   useHostProfile,
   useOccurrences,
   useRequests,
@@ -77,6 +78,7 @@ const MAX_LANES = 4
 /** The calendar: Day, Week, Month and List of the workspace's sessions, with requests and sessions to mark on top. */
 export function SchedulingPage({ now: fixedNow }: { now?: Date }) {
   const [now] = useState(() => fixedNow ?? new Date())
+  useCalendarCheck()
   const params = useSearchParams()
   const pathname = usePathname() ?? '/scheduling'
   const session = useSession().data

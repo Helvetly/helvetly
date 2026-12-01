@@ -5,6 +5,7 @@
 import { dateLocale, languageTag } from '@helvetly/i18n'
 import { apiUrl } from '@helvetly/ui/lib/http'
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useEffect } from 'react'
 
 import { ApiError, errorMessage, request } from '@/lib/api'
 import { translate } from '@/lib/i18n'
@@ -403,6 +404,9 @@ export const schedulingApi = {
   host: async (userId: string) =>
     (await request<One<HostProfile>>(`/scheduling/hosts/${enc(userId)}`)).data,
   calendars: () => request<Calendars>('/scheduling/calendars'),
+  /** Asks the providers about the person's calendars; `revoked` counts those whose access was withdrawn there. */
+  checkCalendars: () =>
+    request<{ revoked: number }>('/scheduling/calendars/check', { method: 'POST' }),
   createEvent: async (input: EventInput) =>
     (
       await request<One<{ event: SchedEvent; occurrences: Occurrence[]; conflicts: Conflict[] }>>(
@@ -574,6 +578,24 @@ export const useHostProfile = (userId: string | undefined) =>
   })
 export const useCalendars = () =>
   useQuery({ queryKey: schedulingKeys.calendars, queryFn: schedulingApi.calendars })
+
+/**
+ * On opening Scheduling or its settings: a calendar whose access was withdrawn at Google or Microsoft is found now,
+ * and its busy times, its status and the bell refetch.
+ */
+export function useCalendarCheck() {
+  const queryClient = useQueryClient()
+  useEffect(() => {
+    schedulingApi.checkCalendars().then(
+      ({ revoked }) => {
+        if (revoked === 0) return
+        void queryClient.invalidateQueries({ queryKey: schedulingKeys.all })
+        void queryClient.invalidateQueries({ queryKey: ['notifications'] })
+      },
+      () => {}, // no scheduling for the plan or role, or offline: the page shows what it has
+    )
+  }, [queryClient])
+}
 
 /** A scheduling write: afterwards every scheduling read and the engagements (counted sessions) refetch. */
 export function useSchedulingWrite<A, R>(write: (args: A) => Promise<R>) {

@@ -108,6 +108,8 @@ func TestImportDetailsVisibility(t *testing.T) {
 			e.fake.Describe(c.provider, primary, id, "DDC online Clark", "Lüssiweg 2B, 6300 Zug", "<p>Agenda</p><br>Bring notes")
 			day := e.fake.AddEvent(c.provider, primary, start.Add(48*time.Hour), start.Add(72*time.Hour), false)
 			e.fake.change(c.provider, primary, day, func(ev *FakeEvent) { ev.AllDay = true })
+			// connecting imported already: what was added since is due at the next turn
+			e.makeDue()
 			e.svc.ImportTick(context.Background())
 
 			if n := e.count(`SELECT count(*) FROM calendar_busy WHERE connection_id = $1 AND details IS NOT NULL
@@ -205,6 +207,8 @@ func TestImportColourAndGuests(t *testing.T) {
 					{Email: c.account, Response: "accepted"},
 				}
 			})
+			// connecting imported already: what was added since is due at the next turn
+			e.makeDue()
 			e.svc.ImportTick(context.Background())
 
 			if n := e.count(`SELECT count(*) FROM calendar_busy WHERE connection_id = $1 AND position('tarun'::bytea IN details) = 0`,

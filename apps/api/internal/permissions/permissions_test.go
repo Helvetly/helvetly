@@ -150,6 +150,7 @@ func TestRequired(t *testing.T) {
 		{"GET", "/api/v1/scheduling/calendars/google/callback", []string{"read:scheduling"}},
 		{"PATCH", "/api/v1/scheduling/calendars/cal_1", []string{"read:scheduling"}},
 		{"POST", "/api/v1/scheduling/calendars/cal_1/sync", []string{"read:scheduling"}},
+		{"POST", "/api/v1/scheduling/calendars/check", []string{"read:scheduling"}},
 		{"DELETE", "/api/v1/scheduling/calendars/cal_1", []string{"read:scheduling"}},
 		{"POST", "/api/v1/scheduling/feed", []string{"read:scheduling"}},
 		{"PUT", "/api/v1/scheduling/hosts/usr_1", []string{"read:scheduling"}},

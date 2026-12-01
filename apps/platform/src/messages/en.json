@@ -5891,7 +5891,7 @@
   "schedulingSettingsNeverSynced": "Not synced yet",
   "schedulingSettingsSynced": "Synced {time}",
   "schedulingSettingsSyncNow": "Sync now",
-  "schedulingSettingsSyncStarted": "Sync started.",
+  "schedulingSettingsSyncDone": "Calendar synced.",
   "schedulingSettingsDisconnect": "Disconnect",
   "schedulingSettingsZoomHelp": "Your online sessions on Zoom get their meeting in this Zoom account. Disconnecting keeps the meetings already made.",
   "schedulingSettingsZoomConnected": "Zoom connected.",

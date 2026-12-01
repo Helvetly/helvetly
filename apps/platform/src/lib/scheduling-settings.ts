@@ -231,7 +231,8 @@ export const useDeleteEventType = () =>
   useWrite(schedulingApi.deleteEventType, schedulingKeys.eventTypes)
 export const usePatchCalendar = () =>
   useWrite(schedulingApi.patchCalendar, schedulingKeys.calendars)
-export const useSyncCalendar = () => useWrite(schedulingApi.syncCalendar, schedulingKeys.calendars)
+/** Sync now imports before it answers: the connections ("Synced …") and the calendar's busy times refetch. */
+export const useSyncCalendar = () => useWrite(schedulingApi.syncCalendar, ['scheduling'])
 export const useDisconnectCalendar = () =>
   useWrite(schedulingApi.disconnect, schedulingKeys.calendars)
 export const useDisconnectZoom = () =>

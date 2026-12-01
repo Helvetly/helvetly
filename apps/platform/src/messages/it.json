@@ -5890,7 +5890,7 @@
   "schedulingSettingsNeverSynced": "Non ancora sincronizzato",
   "schedulingSettingsSynced": "Sincronizzato {time}",
   "schedulingSettingsSyncNow": "Sincronizza ora",
-  "schedulingSettingsSyncStarted": "Sincronizzazione avviata.",
+  "schedulingSettingsSyncDone": "Calendario sincronizzato.",
   "schedulingSettingsDisconnect": "Scollega",
   "schedulingSettingsZoomHelp": "Le tue sessioni online su Zoom ricevono la riunione in questo account Zoom. Scollegandolo, le riunioni già create restano.",
   "schedulingSettingsZoomConnected": "Zoom collegato.",

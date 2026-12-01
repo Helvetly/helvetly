@@ -179,5 +179,9 @@ func (s *Service) complete(ctx context.Context, p provider, sess store.Session, 
 	case err != nil:
 		return failed("store", err)
 	}
+	// its events show at once, not at the import job's next turn
+	if err := s.importNow(ctx, c.ID); err != nil {
+		s.log.WarnContext(ctx, "calendar first import failed", "connection", c.ID, "error", err)
+	}
 	return ""
 }

@@ -55,8 +55,10 @@ type Service struct {
 	// async runs work that outlives a request (removing a disconnected calendar's events); tests run it inline.
 	async     func(func())
 	syncLimit *auth.RateLimiter
-	feedLimit *auth.RateLimiter
-	hookLimit *auth.RateLimiter
+	// checkLimit: the page-load check asks the provider about a connection at most once a minute.
+	checkLimit *auth.RateLimiter
+	feedLimit  *auth.RateLimiter
+	hookLimit  *auth.RateLimiter
 }
 
 const (
@@ -73,7 +75,7 @@ const (
 func New(db *store.Store, a Auth, cfg config.Config, log *slog.Logger) *Service {
 	s := &Service{db: db, auth: a, providers: map[string]provider{}, seal: newSealer(cfg.SecretKey), publicURL: cfg.PublicURL,
 		cookieSecure: cfg.CookieSecure, log: log, now: func() time.Time { return time.Now().UTC() }, async: func(f func()) { go f() },
-		syncLimit: auth.NewRateLimiter(1, 10*time.Second), feedLimit: auth.NewRateLimiter(60, time.Minute),
+		syncLimit: auth.NewRateLimiter(1, 10*time.Second), checkLimit: auth.NewRateLimiter(1, time.Minute), feedLimit: auth.NewRateLimiter(60, time.Minute),
 		hookLimit: auth.NewRateLimiter(600, time.Minute)}
 	s.uidHost = "helvetly" // as Scheduling names its UIDs
 	if u, err := url.Parse(cfg.PublicURL); err == nil && u.Hostname() != "" {
@@ -129,6 +131,7 @@ func (s *Service) Register(mux *http.ServeMux) {
 	handle("GET /api/v1/scheduling/calendars/{provider}/connect", s.connect)
 	handle("GET /api/v1/scheduling/calendars/{provider}/callback", s.callback)
 	handle("PATCH /api/v1/scheduling/calendars/{id}", s.patch)
+	handle("POST /api/v1/scheduling/calendars/check", s.check)
 	handle("POST /api/v1/scheduling/calendars/{id}/sync", s.syncNow)
 	handle("DELETE /api/v1/scheduling/calendars/{id}", s.disconnect)
 	handle("GET "+zoomPath+"/connect", s.zoomConnect)
@@ -397,7 +400,8 @@ var openStatuses = []string{"requested", "scheduled", "rescheduled"}
 
 func isOpen(status string) bool { return slices.Contains(openStatuses, status) }
 
-// syncNow refreshes the account's calendar list and makes every imported calendar due at once.
+// syncNow refreshes the account's calendar list and imports every busy calendar before it answers (what the time
+// budget leaves is due at once for the import job).
 func (s *Service) syncNow(w http.ResponseWriter, r *http.Request, sess store.Session) error {
 	c, err := s.own(r.Context(), sess, r.PathValue("id"))
 	if err != nil {
@@ -411,18 +415,13 @@ func (s *Service) syncNow(w http.ResponseWriter, r *http.Request, sess store.Ses
 	}
 	if c.Status == "active" {
 		ctx, cancel := context.WithTimeout(r.Context(), meetingTimeout)
-		defer cancel()
-		if err := s.refreshCalendars(ctx, c); err != nil {
+		err := s.refreshCalendars(ctx, c)
+		cancel()
+		if err != nil {
 			s.log.WarnContext(r.Context(), "calendar list refresh failed", "connection", c.ID, "error", err)
 		}
-	}
-	sources, err := s.db.CalendarSources(r.Context(), c.ID)
-	if err != nil {
-		return err
-	}
-	for _, src := range sources {
-		if src.Busy {
-			if err := s.db.MarkSourceDue(r.Context(), c.ID, src.CalendarID, false, s.now()); err != nil {
+		if !errors.Is(err, errAuth) {
+			if err := s.importNow(r.Context(), c.ID); err != nil {
 				return err
 			}
 		}
@@ -431,11 +430,71 @@ func (s *Service) syncNow(w http.ResponseWriter, r *http.Request, sess store.Ses
 	return nil
 }
 
+// importNowBudget bounds an import a person waits for (Sync now, connecting).
+const importNowBudget = 15 * time.Second
+
+// importNow imports the connection's busy calendars at once, within importNowBudget; a calendar not reached in time
+// stays due now for the import job. A refused grant marks the connection revoked (importSource).
+func (s *Service) importNow(ctx context.Context, connectionID string) error {
+	sources, err := s.db.CalendarSources(ctx, connectionID)
+	if err != nil {
+		return err
+	}
+	ictx, cancel := context.WithTimeout(ctx, importNowBudget)
+	defer cancel()
+	for _, src := range sources {
+		if !src.Busy {
+			continue
+		}
+		if ictx.Err() == nil {
+			err := s.importSource(ictx, src)
+			if err == nil {
+				continue
+			}
+			s.log.WarnContext(ctx, "calendar import failed", "connection", connectionID, "error", err)
+			if ictx.Err() == nil {
+				continue // importSource already set its retry
+			}
+		}
+		if err := s.db.MarkSourceDue(context.WithoutCancel(ctx), connectionID, src.CalendarID, false, s.now()); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// check asks the provider about each of the person's active connections (each at most once a minute), so a grant
+// revoked outside is found as soon as Scheduling or its settings open: such a connection is marked revoked, its busy
+// times go and its member is told. revoked counts those found now.
+func (s *Service) check(w http.ResponseWriter, r *http.Request, sess store.Session) error {
+	conns, err := s.db.CalendarConnections(r.Context(), sess.Workspace.ID, sess.User.ID)
+	if err != nil {
+		return err
+	}
+	revoked := 0
+	for _, c := range conns {
+		if c.Status != "active" || s.providers[c.Provider] == nil || !s.checkLimit.AllowKey(c.ID) {
+			continue
+		}
+		ctx, cancel := context.WithTimeout(r.Context(), meetingTimeout)
+		err := s.refreshCalendars(ctx, c)
+		cancel()
+		switch {
+		case errors.Is(err, errAuth):
+			revoked++
+		case err != nil:
+			s.log.WarnContext(r.Context(), "calendar check failed", "connection", c.ID, "error", err)
+		}
+	}
+	auth.WriteJSON(w, http.StatusOK, map[string]any{"revoked": revoked})
+	return nil
+}
+
 func (s *Service) refreshCalendars(ctx context.Context, c store.CalendarConnection) error {
 	p := s.providers[c.Provider]
 	sess, err := s.session(ctx, c, true)
 	if err != nil {
-		return err
+		return s.failed(ctx, c, err)
 	}
 	cals, err := p.calendars(ctx, sess)
 	if err != nil {
@@ -587,11 +646,11 @@ func (s *Service) failed(ctx context.Context, c store.CalendarConnection, err er
 	return err
 }
 
-// markRevoked stops a connection whose grant the provider refused, drops its tokens and tells its member.
+// markRevoked stops a connection whose grant the provider refused, drops its tokens and imported busy times and tells
+// its member, once however many paths find it.
 func (s *Service) markRevoked(ctx context.Context, c store.CalendarConnection) error {
-	reason := "revoked"
 	return s.db.Tx(ctx, func(q store.Q) error {
-		if err := q.SetCalendarStatus(ctx, c.ID, "revoked", &reason, s.now()); err != nil {
+		if revoked, err := q.RevokeCalendarConnection(ctx, c.ID, s.now()); err != nil || !revoked {
 			return err
 		}
 		return s.notify(ctx, q, c, "scheduling.calendar_disconnected", map[string]any{"provider": c.Provider, "account_email": c.AccountEmail}, true)
