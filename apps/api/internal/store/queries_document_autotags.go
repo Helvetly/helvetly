@@ -83,8 +83,16 @@ func (q Q) AutoTag(ctx context.Context, workspaceID, documentID string, now time
 	var invoiceKind, filedKind string
 	var r tags.Record
 	var client, linked string
-	err := q.db.QueryRow(ctx, autoTagSQL, workspaceID, documentID).Scan(&have, &auto, &removed, &invoiceKind, &filedKind, &r.Kind,
-		&r.Period, &r.Client, &r.Number, &r.Category, &r.FromQuote, &r.Signed, &client, &linked)
+	scan := func() error {
+		return q.db.QueryRow(ctx, autoTagSQL, workspaceID, documentID).Scan(&have, &auto, &removed, &invoiceKind, &filedKind, &r.Kind,
+			&r.Period, &r.Client, &r.Number, &r.Category, &r.FromQuote, &r.Signed, &client, &linked)
+	}
+	err := scan()
+	if err == nil && client != linked { // the client links first: the client's tag falls back on them
+		if err = q.linkRecordClient(ctx, workspaceID, documentID, client, linked, now); err == nil {
+			err = scan()
+		}
+	}
 	if errors.Is(err, ErrNotFound) {
 		return nil
 	} else if err != nil {
@@ -101,19 +109,20 @@ func (q Q) AutoTag(ctx context.Context, workspaceID, documentID string, now time
 	_, err = q.db.Exec(ctx, `UPDATE documents SET tags = $3, auto_tags = $4, auto_tagged_at = $5, record_tags_current = true,
 		locked_tags = $7, removed_auto_tags = ARRAY(SELECT t FROM unnest(removed_auto_tags) a(t) WHERE t !~ $6 AND NOT t = ANY($7))
 		WHERE workspace_id = $1 AND id = $2`, workspaceID, documentID, next, nextAuto, now, tags.ProtectedPattern, locked)
-	if err != nil || client == "" || client == linked {
-		return err
-	}
-	return q.linkRecordClient(ctx, workspaceID, documentID, client, now)
+	return err
 }
 
-// linkRecordClient links a record's file to the record's client once: auto_linked_client remembers it, so a link a
-// person removed stays removed (a new client, after a merge, is linked again).
-func (q Q) linkRecordClient(ctx context.Context, workspaceID, documentID, clientID string, now time.Time) error {
-	_, err := q.db.Exec(ctx, `WITH link AS (INSERT INTO document_links (document_id, workspace_id, target_type, target_id, created_at)
+// linkRecordClient moves a file's automatic client link from the client it linked before (was, "" for none) to its
+// record's client now (client, "" once it is no record's): auto_linked_client remembers the link, so one a person
+// removed is not added again while the record's client stays the same.
+func (q Q) linkRecordClient(ctx context.Context, workspaceID, documentID, client, was string, now time.Time) error {
+	_, err := q.db.Exec(ctx, `WITH gone AS (DELETE FROM document_links WHERE workspace_id = $1 AND document_id = $2
+			AND target_type = 'client' AND target_id = $5),
+		link AS (INSERT INTO document_links (document_id, workspace_id, target_type, target_id, created_at)
 			SELECT $2, $1, 'client', c.id, $4 FROM clients c WHERE c.workspace_id = $1 AND c.id = $3 AND c.deleted_at IS NULL
 			ON CONFLICT DO NOTHING)
-		UPDATE documents SET auto_linked_client = $3 WHERE workspace_id = $1 AND id = $2`, workspaceID, documentID, clientID, now)
+		UPDATE documents SET auto_linked_client = nullif($3, '') WHERE workspace_id = $1 AND id = $2`,
+		workspaceID, documentID, client, now, was)
 	return err
 }
 

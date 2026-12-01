@@ -246,7 +246,8 @@ are the reference.
   A record's file (a non-draft invoice's PDF or imported original, credit notes included; a sent quote's PDF; a
   contract and its signed copy; an engagement's document) is linked to the record's client by `store.AutoTag` when it is
   filed, and the files from before by the start-up backfill (00126); `documents.auto_linked_client` keeps a link a
-  person removed from coming back. Such a file is never also shared, since the portal already shows it with its record:
+  person removed from coming back, and the link leaves when the file is no longer the record's. That link is no source
+  of its own for access (the record's permission decides, not `read:clients`). Such a file is never also shared, since the portal already shows it with its record:
   invoices on its Invoices page (one addressed to a participant to them as well), sent quotes' PDFs among the documents,
   signature requests with their signed copies. `GET /api/v1/documents/{id}/shares` names those clients in `records`
   (`via` invoice, quote or signature), and the viewer's Clients card shows them visible and locked. A contract emailed
