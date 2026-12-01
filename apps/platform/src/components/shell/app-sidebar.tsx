@@ -85,6 +85,12 @@ export function useNavTarget() {
   const pathname = usePathname()
   const queryClient = useQueryClient()
   const [clicked, setClicked] = useState<{ href: string; from: string } | null>(null)
+  // A click counts only until the route changes: coming back to the page it was made on later must not light it up.
+  const [seen, setSeen] = useState(pathname)
+  if (seen !== pathname) {
+    setSeen(pathname)
+    setClicked(null)
+  }
   return {
     current: clicked?.from === pathname ? clicked.href : pathname,
     linkProps: (href: string) => ({
