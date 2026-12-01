@@ -5,16 +5,37 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"helvetly.com/api/internal/store"
 )
 
 func (e *env) loginLink(userID, workspaceID string, ttl time.Duration) string {
+	return e.link(store.LoginLink{UserID: userID, WorkspaceID: workspaceID, Note: "OAuth review"}, ttl)
+}
+
+func (e *env) link(l store.LoginLink, ttl time.Duration) string {
 	e.t.Helper()
 	now := e.clock.now()
-	token, err := CreateLoginLink(context.Background(), e.svc.db.Q, userID, workspaceID, "OAuth review", now, now.Add(ttl))
+	token, err := CreateLoginLink(context.Background(), e.svc.db.Q, l, now, now.Add(ttl))
 	if err != nil {
 		e.t.Fatal(err)
 	}
 	return token
+}
+
+func TestReusableLoginLink(t *testing.T) {
+	e := newEnv(t)
+	ana := e.session(e.emailSignIn("ana@example.com"))
+	token := e.link(store.LoginLink{UserID: ana.User.ID, WorkspaceID: ana.Workspace.ID, Note: "OAuth review", Reusable: true}, time.Hour)
+	for range 3 {
+		b := e.newBrowser()
+		e.do(b, "POST", "/api/v1/auth/login-link", map[string]string{"token": token}, 201, nil)
+		if e.session(b).User.ID != ana.User.ID {
+			t.Fatal("not signed in")
+		}
+	}
+	e.clock.add(time.Hour)
+	e.do(e.newBrowser(), "POST", "/api/v1/auth/login-link", map[string]string{"token": token}, 410, nil)
 }
 
 func TestLoginLink(t *testing.T) {

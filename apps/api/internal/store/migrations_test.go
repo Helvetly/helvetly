@@ -106,7 +106,8 @@ func legacySchema(t *testing.T, version int) *pgxpool.Pool {
 	t.Helper()
 	ctx := t.Context()
 	p, pool := migrationProvider(t)
-	if _, err := p.Up(ctx); err != nil {
+	// Only the baseline: what the numbered migrations made. Later migrations run when the instance starts.
+	if _, err := p.UpTo(ctx, baselineVersion); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := pool.Exec(ctx, `DELETE FROM goose_db_version WHERE version_id > 0`); err != nil {
@@ -146,7 +147,7 @@ func TestAdoptBaseline(t *testing.T) {
 	}
 	var rows, baseline int
 	if err := pool.QueryRow(ctx, `SELECT count(*), count(*) FILTER (WHERE version_id = $1 AND is_applied)
-		FROM goose_db_version`, baselineVersion).Scan(&rows, &baseline); err != nil || rows != lastLegacyVersion+2 || baseline != 1 {
+		FROM goose_db_version WHERE version_id <= $1`, baselineVersion).Scan(&rows, &baseline); err != nil || rows != lastLegacyVersion+2 || baseline != 1 {
 		t.Fatalf("%d rows, baseline recorded %d times: %v", rows, baseline, err)
 	}
 }

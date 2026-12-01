@@ -693,8 +693,8 @@ artifact. A step added to `check` goes into a CI job too. Rules:
 - Background loops run under a supervisor in `cmd/helvetly/jobs.go` (a panic restarts the loop after a minute);
   SIGTERM drains requests, then waits for ticks in flight within the 15 s budget.
 - Login link for support or an OAuth reviewer: `docker exec helvetly-<slot> helvetly login-link -email ADDRESS
-  [-workspace wsp_…] [-ttl 24h] [-note TEXT]` (TTL 1m to 30 days; the workspace defaults to the person's first and must
-  be one they belong to) prints `<PUBLIC_URL>/signin/link#<token>`, usable once until it expires.
+  [-workspace wsp_…] [-ttl 24h] [-note TEXT] [-reusable]` (TTL 1m to 30 days; `-reusable` keeps it usable until it expires; the workspace defaults to the person's first and must
+  be one they belong to) prints `<PUBLIC_URL>/signin/link#<token>`, usable once (any number of times with `-reusable`) until it expires.
 - Audit chains: `docker exec helvetly-<slot> helvetly verify-chain [-workspace wsp_…]` recomputes every hash of
   `financial_events` without migrating and in a READ ONLY transaction, prints each workspace and exits non-zero when
   a chain is broken.

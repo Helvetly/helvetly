@@ -66,6 +66,13 @@ func TestLoginLinkCommand(t *testing.T) {
 	if !strings.HasPrefix(l.ID, "lnk_") || l.UserID != "usr_a" || l.WorkspaceID != "wsp_a" || l.Note != "OAuth review" || !expires.Equal(now.Add(2*time.Hour)) {
 		t.Fatalf("link: %+v %s", l, expires)
 	}
+	out.Reset()
+	if err := runLoginLink(ctx, db, "https://app.example.com", []string{"-email", "ana@example.com", "-reusable"}, &out, now); err != nil || !strings.Contains(out.String(), ", any number of times, until ") {
+		t.Fatalf("reusable: %q %v", out.String(), err)
+	}
+	if n := 0; raw.QueryRow(ctx, `SELECT count(*) FROM login_links WHERE reusable`).Scan(&n) != nil || n != 1 {
+		t.Fatalf("reusable links: %d", n)
+	}
 	var clear int
 	if err := raw.QueryRow(ctx, `SELECT count(*) FROM login_links WHERE token_hash = $1`, token).Scan(&clear); err != nil || clear != 0 {
 		t.Fatalf("the token is stored in clear: %d %v", clear, err)

@@ -17,7 +17,7 @@ import (
 	"helvetly.com/api/internal/store"
 )
 
-const loginLinkUsage = `usage: helvetly login-link -email ADDRESS [-workspace wsp_…] [-ttl 24h] [-note TEXT]`
+const loginLinkUsage = `usage: helvetly login-link -email ADDRESS [-workspace wsp_…] [-ttl 24h] [-note TEXT] [-reusable]`
 
 // loginLinkCommand runs `helvetly login-link …`: the operator's one-use link that signs a person in (support, an
 // OAuth reviewer). Only shell access to the server makes one; the app has no way to.
@@ -42,6 +42,7 @@ func runLoginLink(ctx context.Context, db *store.Store, publicURL string, args [
 	email := fs.String("email", "", "the person's email address")
 	workspace := fs.String("workspace", "", "the workspace to sign in to (default: the person's first)")
 	ttl := fs.Duration("ttl", 24*time.Hour, "how long the link stays usable, 1m to 720h")
+	reusable := fs.Bool("reusable", false, "usable any number of times until it expires (an OAuth reviewer), not once")
 	note := fs.String("note", "", "why the link was made, kept with it and in the workspace's audit log")
 	if err := fs.Parse(args); err != nil || fs.NArg() > 0 || strings.TrimSpace(*email) == "" {
 		return errors.New(loginLinkUsage)
@@ -69,11 +70,16 @@ func runLoginLink(ctx context.Context, db *store.Store, publicURL string, args [
 		return fmt.Errorf("%s is not a member of the workspace %s", user.Email, ws)
 	}
 	expires := now.Add(*ttl)
-	token, err := auth.CreateLoginLink(ctx, db.Q, user.ID, ws, strings.TrimSpace(*note), now, expires)
+	token, err := auth.CreateLoginLink(ctx, db.Q,
+		store.LoginLink{UserID: user.ID, WorkspaceID: ws, Note: strings.TrimSpace(*note), Reusable: *reusable}, now, expires)
 	if err != nil {
 		return err
 	}
-	fmt.Fprintf(out, "%s/signin/link#%s\nsigns in %s to %s, once, until %s\n",
-		strings.TrimRight(publicURL, "/"), token, user.Email, ws, expires.Format(time.RFC3339))
+	uses := "once"
+	if *reusable {
+		uses = "any number of times"
+	}
+	fmt.Fprintf(out, "%s/signin/link#%s\nsigns in %s to %s, %s, until %s\n",
+		strings.TrimRight(publicURL, "/"), token, user.Email, ws, uses, expires.Format(time.RFC3339))
 	return nil
 }
