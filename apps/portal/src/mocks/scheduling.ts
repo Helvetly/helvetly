@@ -196,13 +196,14 @@ export const yogaCancelled: ClientSession[] = [0, 1, 2].map((i) =>
   }),
 )
 
-/** Tomorrow at 12:00 (the browser's day), online, its Zoom meeting already made: the link shows at once. */
-const noon = (() => {
-  const d = new Date()
-  d.setDate(d.getDate() + 1)
-  d.setHours(12, 0, 0, 0)
-  return d.getTime()
-})()
+/**
+ * Tomorrow in Zurich at 11:00 UTC (12:00 or 13:00 there), online, its Zoom meeting already made: the link shows
+ * at once. Zurich's day, not the browser's: the portal says "tomorrow" by the session's zone.
+ */
+const noon =
+  // en-CA writes YYYY-MM-DD, which Date.parse reads as that day's UTC midnight.
+  Date.parse(new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Zurich' }).format(new Date())) +
+  35 * HOUR
 export const tomorrowSession: ClientSession = session({
   id: 'soc_tomorrow',
   title: 'Coaching session',
@@ -213,7 +214,8 @@ export const tomorrowSession: ClientSession = session({
   location: null,
   host_name: 'Renata Giannini',
   client_note: null,
-  deadline: iso(noon - 24 * HOUR),
+  // No cancellation deadline: one within a day would make the overview show it instead of the session.
+  deadline: null,
 })
 
 export const upcomingSessions: ClientSession[] = [
