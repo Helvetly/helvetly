@@ -38,7 +38,7 @@ var WorkspaceExportTables = []ExportTable{
 	child("engagement_entry_allocations", "invoices", "invoice_id"), child("engagement_entries", "engagements", "engagement_id"), child("engagement_notices", "engagements", "engagement_id"),
 	{"engagement_invoices", `SELECT to_jsonb(c) FROM engagement_invoices c JOIN engagement_periods ep ON ep.id = c.period_id
 		JOIN engagements p ON p.id = ep.engagement_id WHERE p.workspace_id = $1`},
-	{"documents", `SELECT to_jsonb(t) FROM documents t WHERE t.workspace_id = $1 AND NOT t.hr_private`}, own("document_folders"), own("document_links"), own("document_shares"), own("document_participant_shares"),
+	{"documents", `SELECT to_jsonb(t) FROM documents t WHERE t.workspace_id = $1 AND NOT t.hr_private`}, own("document_folders"), own("document_links"), own("document_shares"), own("document_participant_shares"), own("folder_shares"),
 	own("client_change_requests"),
 	own("signature_requests"),
 	{"signature_signers", `SELECT to_jsonb(c) - 'token_hash' FROM signature_signers c JOIN signature_requests p ON p.id = c.request_id WHERE p.workspace_id = $1`},
@@ -246,6 +246,7 @@ var ExportExcluded = map[string]string{
 	"account_recovery_codes":     "sign-in secret (code hashes)",
 	"api_request_windows":        "API request counts of the last two minutes, a rate limit's state",
 	"document_share_links":       "share-link secrets (token hashes) and their use; the files they open are exported with the documents",
+	"folder_share_links":         "share-link secrets (token hashes) of whole folders; the folders and files they open are exported with the documents",
 	"email_codes":                "sign-in secret (code hashes), minutes long",
 	"login_links":                "an operator's one-use sign-in links (token hashes), not business data",
 	"passkey_challenges":         "sign-in secret, minutes long",

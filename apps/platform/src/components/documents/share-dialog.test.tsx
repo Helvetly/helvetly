@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { render, screen, waitFor } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 import { setupServer } from 'msw/node'
@@ -10,6 +10,7 @@ import type { DocFile } from '@/lib/documents'
 import { ShareDialog } from './share-dialog'
 
 let shares: { client_id: string; client_name: string; shared_at: string }[] = []
+let owners: { client_id: string; client_name: string }[] = []
 let clients = [
   { id: 'cli_1', name: 'Keller AG', contacts: [] },
   { id: 'cli_2', name: 'Meier GmbH', contacts: [] },
@@ -18,7 +19,7 @@ const posted: unknown[] = []
 const deleted: string[] = []
 
 const server = setupServer(
-  http.get('/api/v1/documents/doc_1/shares', () => HttpResponse.json({ data: shares })),
+  http.get('/api/v1/documents/doc_1/shares', () => HttpResponse.json({ data: shares, owners })),
   http.get('/api/v1/clients', () => HttpResponse.json({ data: clients })),
   http.post('/api/v1/documents/doc_1/shares', async ({ request }) => {
     const body = {
@@ -44,6 +45,7 @@ beforeAll(() => server.listen({ onUnhandledFrame: 'error' }))
 afterEach(() => {
   server.resetHandlers()
   shares = []
+  owners = []
   clients = [
     { id: 'cli_1', name: 'Keller AG', contacts: [] },
     { id: 'cli_2', name: 'Meier GmbH', contacts: [] },
@@ -79,6 +81,30 @@ describe('ShareDialog', () => {
     expect(
       await screen.findByRole('button', { name: 'Stop sharing with Meier GmbH' }),
     ).toBeEnabled()
+  })
+
+  it('preselects the client the file belongs to, before a linked one', async () => {
+    owners = [{ client_id: 'cli_1', client_name: 'Keller AG' }]
+    open(file([{ type: 'client', id: 'cli_2', label: 'Meier GmbH', retains: false }]))
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: /^Client/ })).toHaveTextContent('Keller AG'),
+    )
+    await userEvent.click(screen.getByRole('button', { name: 'Share' }))
+    await waitFor(() => expect(posted).toEqual([{ client_id: 'cli_1' }]))
+  })
+
+  it('asks before sharing with a client the file does not belong to', async () => {
+    owners = [{ client_id: 'cli_1', client_name: 'Keller AG' }]
+    open(file())
+    const picker = screen.getByRole('button', { name: /^Client/ })
+    await waitFor(() => expect(picker).toHaveTextContent('Keller AG'))
+    await userEvent.click(picker)
+    await userEvent.click(await screen.findByRole('option', { name: /Meier GmbH/ }))
+    await userEvent.click(screen.getByRole('button', { name: 'Share' }))
+    const confirm = await screen.findByRole('dialog', { name: 'Share with Meier GmbH?' })
+    expect(confirm).toHaveTextContent('This file belongs to Keller AG.')
+    await userEvent.click(within(confirm).getByRole('button', { name: 'Share' }))
+    await waitFor(() => expect(posted).toEqual([{ client_id: 'cli_2' }]))
   })
 
   it('stops sharing at once, without a confirmation', async () => {

@@ -76,6 +76,8 @@ export const AUDIT_KINDS = [
   'documents.folder_repaired',
   'documents.upload_filed',
   'documents.import_sources_removed',
+  'documents.folder_shared',
+  'documents.folder_unshared',
   'imports.expired',
   'email_template.ai_written',
   'quote.contract_drafted',
@@ -335,6 +337,21 @@ function words(event: FinancialEvent): { line: string; amount: string | null } {
           count: Number(event.payload.files) || 0,
           placed: Number(event.payload.placed_by_ai) || 0,
         }),
+        amount: null,
+      }
+    case 'documents.folder_shared':
+    case 'documents.folder_unshared':
+      return {
+        line: translate(
+          event.kind === 'documents.folder_shared'
+            ? 'auditSentenceDocumentsFolderShared'
+            : 'auditSentenceDocumentsFolderUnshared',
+          {
+            folder: text(event.payload.folder),
+            client: text(event.payload.client),
+            via: event.payload.link_id ? 'link' : 'client',
+          },
+        ),
         amount: null,
       }
     case 'documents.import_sources_removed':

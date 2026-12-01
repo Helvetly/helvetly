@@ -243,6 +243,19 @@ are the reference.
   scope. The checks cover document reads, lists, grouped archives and shares, including staff previews and
   signed-in members redeeming existing links. Previously queued ZIPs without a file manifest must be regenerated.
   External recipients keep their existing grants. The workspace export omits public share credentials.
+  A whole folder can be shared too (`documents/folder_shares.go`, `store/queries_folder_shares.go`, 00126,
+  session-only): with a client's portal or one participant of it (`folder_shares`, expiry as for files, a participant's
+  never), or by a public link (`folder_share_links`, hash only, expiry, revocable, never one-time). It is live and
+  recursive: every live general file in the folder and its live subfolders when read, so one added later appears and
+  one moved out or trashed is gone; never HR files. Each share keeps its sharer's source-record restrictions of the
+  moment it was made (`denied`, `store.storedAccessSQL`), so it never opens a file its sharer could not share alone; a
+  signed-in member reading a link is held to their own as well. The portal lists those files with the client's
+  others; the longest grant decides a download's expiry. A link's page (`/share/folder#<token>`) gets the tree from
+  `POST /api/v1/public/folder-share` and downloads each file by `POST …/folder-share/download` (token and
+  `document_id` in the body, streamed); invalid, expired, revoked and outside files answer the same 404. Sharing and
+  stopping are audited (`documents.folder_shared|unshared`); the export keeps `folder_shares`, never the links'
+  hashes. A share's `owners` (`store.DocumentOwners`, `FolderOwners`: the record's client, else its `Clients/<client>`
+  folder's, else linked ones) preselect the dialog's client, and sharing with another client asks first.
 - **Documents grouped views** (`store/queries_document_groups.go`, `documents/groups.go`): Group by type, year or
   client is computed from each file, never stored, and moves nothing. Type: the record it belongs to (an invoice's or
   quote's PDF, an imported original, a receipt's expense, a signature's PDF), then its system folder (`Tax Documents`

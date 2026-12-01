@@ -978,31 +978,44 @@ export type ParticipantShare = {
   shared_at: string
 }
 
-type SharesAnswer = { data: DocumentShare[]; participants?: ParticipantShare[] }
+/** A client a file or folder belongs to (its record's, its Clients/<client> folder's, a linked one). */
+export type ShareOwner = { client_id: string; client_name: string }
 
-export const listShares = (id: string) => request<SharesAnswer>(`${path(id)}/shares`)
+type SharesAnswer = {
+  data: DocumentShare[]
+  participants?: ParticipantShare[]
+  /** The record's client first, then the folder's, then linked ones (absent from an older API). */
+  owners?: ShareOwner[]
+}
+
+/** What a share is of: a file's id, or `folderShareId(id)` for a whole folder (its files and subfolders, live). */
+export const folderShareId = (folderId: string) => `folder:${folderId}`
+const sharePath = (id: string) =>
+  id.startsWith('folder:') ? `/documents/folders/${encodeURIComponent(id.slice(7))}` : path(id)
+
+export const listShares = (id: string) => request<SharesAnswer>(`${sharePath(id)}/shares`)
 export const shareWithParticipant = (id: string, clientId: string, participantId: string) =>
-  request<void>(`${path(id)}/shares`, {
+  request<void>(`${sharePath(id)}/shares`, {
     method: 'POST',
     json: { client_id: clientId, participant_id: participantId },
   })
 export const unshareWithParticipant = (id: string, participantId: string) =>
-  request<void>(`${path(id)}/shares?participant_id=${encodeURIComponent(participantId)}`, {
+  request<void>(`${sharePath(id)}/shares?participant_id=${encodeURIComponent(participantId)}`, {
     method: 'DELETE',
   })
 export const shareDocument = (id: string, clientId: string, expiresInSeconds?: number) =>
-  request<void>(`${path(id)}/shares`, {
+  request<void>(`${sharePath(id)}/shares`, {
     method: 'POST',
     json: { client_id: clientId, expires_in_seconds: expiresInSeconds },
   })
 /** Sets an active share's expiry in place; null: it never expires. */
 export const changeShareExpiry = (id: string, clientId: string, expiresInSeconds: number | null) =>
-  request<void>(`${path(id)}/shares?client_id=${encodeURIComponent(clientId)}`, {
+  request<void>(`${sharePath(id)}/shares?client_id=${encodeURIComponent(clientId)}`, {
     method: 'PUT',
     json: { expires_in_seconds: expiresInSeconds },
   })
 export const unshareDocument = (id: string, clientId: string) =>
-  request<void>(`${path(id)}/shares?client_id=${encodeURIComponent(clientId)}`, {
+  request<void>(`${sharePath(id)}/shares?client_id=${encodeURIComponent(clientId)}`, {
     method: 'DELETE',
   })
 
@@ -1026,6 +1039,15 @@ export function useParticipantShares(id: string, enabled = true) {
   })
 }
 
+export function useShareOwners(id: string, enabled = true) {
+  return useQuery({
+    queryKey: shareKeys(id),
+    queryFn: () => listShares(id),
+    enabled,
+    select: (answer: SharesAnswer) => answer.owners ?? [],
+  })
+}
+
 export const shareLinkKeys = (id: string) => [...queryKeys.documents, 'share-links', id] as const
 
 export function useShareLinks(id: string, enabled: boolean) {
@@ -1033,20 +1055,23 @@ export function useShareLinks(id: string, enabled: boolean) {
     queryKey: shareLinkKeys(id),
     enabled,
     queryFn: async () =>
-      (await request<{ data: DocumentShareLink[] }>(`${path(id)}/share-links`)).data,
+      (await request<{ data: DocumentShareLink[] }>(`${sharePath(id)}/share-links`)).data,
   })
 }
 
 export const createShareLink = async (id: string, singleUse: boolean, expiresInSeconds?: number) =>
   (
-    await request<{ data: DocumentShareLink & { token: string } }>(`${path(id)}/share-links`, {
+    await request<{ data: DocumentShareLink & { token: string } }>(`${sharePath(id)}/share-links`, {
       method: 'POST',
-      json: { single_use: singleUse, expires_in_seconds: expiresInSeconds },
+      // A folder link is never one-time, so it takes no single_use.
+      json: { ...(singleUse && { single_use: true }), expires_in_seconds: expiresInSeconds },
     })
   ).data
 
 export const revokeShareLink = (id: string, linkId: string) =>
-  request<void>(`${path(id)}/share-links?id=${encodeURIComponent(linkId)}`, { method: 'DELETE' })
+  request<void>(`${sharePath(id)}/share-links?id=${encodeURIComponent(linkId)}`, {
+    method: 'DELETE',
+  })
 
 /** Active clients for the share picker (the portal is per client; 200 covers a normal book). */
 export function useShareClients(enabled = true) {

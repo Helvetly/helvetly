@@ -6,9 +6,7 @@ import (
 	"encoding/base64"
 	"errors"
 	"io"
-	"mime"
 	"net/http"
-	"strconv"
 	"time"
 
 	"helvetly.com/api/internal/auth"
@@ -81,15 +79,13 @@ func (s *Service) createShareLink(w http.ResponseWriter, r *http.Request, sess s
 	if err != nil {
 		return err
 	}
-	var secret [32]byte
-	if _, err := rand.Read(secret[:]); err != nil {
+	token, hash, err := newShareToken()
+	if err != nil {
 		return err
 	}
-	token := base64.RawURLEncoding.EncodeToString(secret[:])
-	hash := sha256.Sum256(secret[:])
 	link := store.DocumentShareLink{ID: auth.NewID("dsl"), CreatedAt: now, ExpiresAt: expiry, SingleUse: body.SingleUse}
 	ctx, ws, id := r.Context(), sess.Workspace.ID, r.PathValue("id")
-	if err := s.db.CreateDocumentShareLink(ctx, ws, id, link, hash[:]); err != nil {
+	if err := s.db.CreateDocumentShareLink(ctx, ws, id, link, hash); err != nil {
 		return err
 	}
 	w.Header().Set("Cache-Control", "private, no-store")
@@ -98,6 +94,16 @@ func (s *Service) createShareLink(w http.ResponseWriter, r *http.Request, sess s
 		Token string `json:"token"`
 	}{DocumentShareLink: link, Token: token}))
 	return nil
+}
+
+// newShareToken: a random link token for the URL fragment and the hash of it the server keeps.
+func newShareToken() (string, []byte, error) {
+	var secret [32]byte
+	if _, err := rand.Read(secret[:]); err != nil {
+		return "", nil, err
+	}
+	hash := sha256.Sum256(secret[:])
+	return base64.RawURLEncoding.EncodeToString(secret[:]), hash[:], nil
 }
 
 func (s *Service) deleteShareLink(w http.ResponseWriter, r *http.Request, sess store.Session) error {
@@ -138,20 +144,24 @@ func (s *Service) downloadShareLink(w http.ResponseWriter, r *http.Request) erro
 	if err := s.db.ClaimDocumentShareDownload(ctx, hash[:], s.now(), d.ObjectKey); err != nil {
 		return err
 	}
-	w.Header().Set("Content-Type", "application/octet-stream")
-	w.Header().Set("Content-Length", strconv.FormatInt(d.Size, 10))
-	w.Header().Set("Content-Disposition", mime.FormatMediaType("attachment", map[string]string{"filename": d.Name}))
-	w.Header().Set("X-Content-Type-Options", "nosniff")
-	w.Header().Set("Content-Security-Policy", "default-src 'none'; sandbox")
+	writeShareDownload(w, d)
 	if _, err := io.Copy(w, file); err != nil {
 		s.log.WarnContext(ctx, "document share stream interrupted", "error", err)
 	}
 	return nil
 }
 
-// A public link still serves an external recipient. A live member of the workspace must use
-// the same access rights as anywhere else in Documents.
 func (s *Service) checkMemberShare(r *http.Request, d store.DocumentShareDownload) error {
+	r, err := s.memberShareRequest(r, d.WorkspaceID)
+	if err != nil {
+		return err
+	}
+	return s.db.CheckDocumentAccess(r.Context(), d.WorkspaceID, d.ID)
+}
+
+// memberShareRequest: r with the reader's access to workspaceID's files. A public link still serves an external
+// recipient. A live member of the workspace must use the same access rights as anywhere else in Documents.
+func (s *Service) memberShareRequest(r *http.Request, workspaceID string) (*http.Request, error) {
 	ctx := r.Context()
 	bearer := r.Header.Get("Authorization") != ""
 	var sess store.Session
@@ -164,28 +174,28 @@ func (s *Service) checkMemberShare(r *http.Request, d store.DocumentShareDownloa
 	}
 	if status, _, _, ok := auth.Describe(err); ok && status == http.StatusUnauthorized {
 		if bearer {
-			return store.ErrNotFound
+			return r, store.ErrNotFound
 		}
-		return nil
+		return r, nil
 	}
 	if err != nil {
-		return err
+		return r, err
 	}
-	if sess.Workspace.ID != d.WorkspaceID {
-		sess, err = s.db.DocumentMember(ctx, d.WorkspaceID, sess.User.ID)
+	if sess.Workspace.ID != workspaceID {
+		sess, err = s.db.DocumentMember(ctx, workspaceID, sess.User.ID)
 		if errors.Is(err, store.ErrNotFound) {
-			return nil
+			return r, nil
 		}
 		if err != nil {
-			return err
+			return r, err
 		}
 		if bearer {
-			return store.ErrNotFound
+			return r, store.ErrNotFound
 		}
 	}
 	if !permissions.Allows(sess.Role, sess.Scopes, "read:documents") ||
 		bearer && (!permissions.MayUseAPI(sess) || !auth.TokenAllows(r, "documents", false)) {
-		return store.ErrNotFound
+		return r, store.ErrNotFound
 	}
-	return s.db.CheckDocumentAccess(permissions.DocumentContext(ctx, r, sess), d.WorkspaceID, d.ID)
+	return r.WithContext(permissions.DocumentContext(ctx, r, sess)), nil
 }

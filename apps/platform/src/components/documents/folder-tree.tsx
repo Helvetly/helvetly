@@ -13,6 +13,7 @@ import {
   HardDrive,
   Pencil,
   Plus,
+  Share2,
   Trash2,
 } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
@@ -39,6 +40,7 @@ export type TreeActions = {
   /** Creates a top-level folder by name (the one-click suggestions). */
   create: (name: string) => void
   star: (folder: Folder) => void
+  share: (folder: Folder) => void
 }
 
 const SUGGESTED = [translate('contracts'), translate('tax2026')]
@@ -465,6 +467,13 @@ function TreeNode({
                   label: translate('rename2'),
                   onSelect: onRenameStart,
                 },
+              canWrite && {
+                id: 'share',
+                group: 'send',
+                icon: <Share2 />,
+                label: translate('documentShareMenu'),
+                onSelect: () => actions.share(folder),
+              },
               canWrite && {
                 id: 'new-folder',
                 group: 'create',

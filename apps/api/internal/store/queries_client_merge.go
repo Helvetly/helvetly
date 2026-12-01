@@ -79,6 +79,11 @@ func (q Q) MergeClientIntoParticipant(ctx context.Context, workspaceID, source, 
 				AND (expires_at IS NULL OR expires_at > now())
 			ON CONFLICT (document_id, contact_id) DO NOTHING`,
 		`DELETE FROM document_shares WHERE workspace_id = $1 AND client_id = $2`,
+		`INSERT INTO folder_shares (folder_id, client_id, contact_id, workspace_id, shared_by, denied, created_at)
+			SELECT folder_id, $3, $4, $1, shared_by, denied, created_at FROM folder_shares
+			WHERE workspace_id = $1 AND client_id = $2 AND contact_id IS NULL AND (expires_at IS NULL OR expires_at > now())
+			ON CONFLICT (folder_id, client_id, contact_id) DO NOTHING`,
+		`DELETE FROM folder_shares WHERE workspace_id = $1 AND client_id = $2`,
 		`DELETE FROM portal_sessions WHERE workspace_id = $1 AND client_id = $2`,
 	}
 	args := []any{workspaceID, source, target, participant}

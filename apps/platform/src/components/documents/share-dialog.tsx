@@ -3,6 +3,7 @@ import { dateLocale } from '@helvetly/i18n'
 import { Button } from '@helvetly/ui/components/button'
 import { Callout } from '@helvetly/ui/components/callout'
 import { Combobox } from '@helvetly/ui/components/combobox'
+import { ConfirmDialog } from '@helvetly/ui/components/confirm-dialog'
 import {
   Dialog,
   DialogContent,
@@ -45,6 +46,7 @@ import { ApiError, errorMessage } from '@/lib/api'
 import { peopleWith, useStartPortalPreview } from '@/lib/clients'
 import {
   createShareLink,
+  folderShareId,
   revokeShareLink,
   shareDocument,
   shareLinkKeys,
@@ -53,12 +55,16 @@ import {
   useShareClients,
   useShareLinks,
   useShareMutation,
+  useShareOwners,
   useShares,
   type DocFile,
   type DocumentShareLink,
+  type Folder,
 } from '@/lib/documents'
 import { translate } from '@/lib/i18n'
+import { folderLabel } from '@/lib/system-folders'
 
+import { FolderMark } from './folder-art'
 import { KindIcon } from './kind'
 import {
   accessKey,
@@ -71,14 +77,20 @@ import {
 
 const linkDate = new Intl.DateTimeFormat(dateLocale, { dateStyle: 'medium', timeStyle: 'short' })
 
-/** The same share dialog serves cards, menus, previews and client files. */
-export function ShareDialog({
-  file,
-  onClose,
-}: {
-  file: Pick<DocFile, 'id' | 'name' | 'kind' | 'links'> & { size?: number }
-  onClose: () => void
-}) {
+type ShareFile = Pick<DocFile, 'id' | 'name' | 'kind' | 'links'> & { size?: number }
+type ShareFolder = Pick<Folder, 'id' | 'name' | 'system_kind'>
+
+/** The same share dialog serves cards, menus, previews and client files, and whole folders (every file in them and
+ *  their subfolders, as they are when the client or the link opens them). */
+export function ShareDialog(
+  props: ({ file: ShareFile } | { folder: ShareFolder }) & { onClose: () => void },
+) {
+  const { onClose } = props
+  const folder = 'folder' in props ? props.folder : null
+  const file = 'file' in props ? props.file : null
+  const subject: Subject = folder
+    ? { id: folderShareId(folder.id), folder: true, links: [] }
+    : { id: file?.id ?? '', folder: false, links: file?.links ?? [] }
   const [mode, setMode] = useState<'client' | 'link'>('client')
   return (
     <Dialog open onOpenChange={(open) => !open && onClose()}>
@@ -86,7 +98,9 @@ export function ShareDialog({
         <TooltipProvider>
           <DialogHeader className="gap-2">
             <div className="flex items-center gap-1.5">
-              <DialogTitle>{translate('documentShareTitle')}</DialogTitle>
+              <DialogTitle>
+                {translate(folder ? 'documentShareFolderTitle' : 'documentShareTitle')}
+              </DialogTitle>
               <Tooltip>
                 <TooltipTrigger asChild>
                   <button
@@ -98,17 +112,28 @@ export function ShareDialog({
                   </button>
                 </TooltipTrigger>
                 <TooltipContent className="max-w-72 text-pretty">
-                  {translate('documentShareExplained')}
+                  {translate(folder ? 'documentShareFolderExplained' : 'documentShareExplained')}
                 </TooltipContent>
               </Tooltip>
             </div>
             <DialogDescription asChild>
               <div className="flex min-w-0 items-center gap-2 self-start rounded-lg bg-muted/60 py-1 pr-2.5 pl-1 text-body-sm text-foreground max-sm:self-stretch">
-                <KindIcon kind={file.kind} className="size-6 rounded-md [&_svg]:size-3.5" />
-                <span className="min-w-0 truncate" title={file.name}>
-                  {file.name}
+                {folder ? (
+                  <span className="flex size-6 shrink-0 items-center justify-center">
+                    <FolderMark className="size-5" />
+                  </span>
+                ) : (
+                  file && (
+                    <KindIcon kind={file.kind} className="size-6 rounded-md [&_svg]:size-3.5" />
+                  )
+                )}
+                <span
+                  className="min-w-0 truncate"
+                  title={folder ? folderLabel(folder) : file?.name}
+                >
+                  {folder ? folderLabel(folder) : file?.name}
                 </span>
-                {file.size !== undefined && (
+                {file?.size !== undefined && (
                   <span className="shrink-0 text-caption text-muted-foreground">
                     {formatSize(file.size)}
                   </span>
@@ -127,9 +152,9 @@ export function ShareDialog({
             onChange={setMode}
           />
           {mode === 'client' ? (
-            <ClientMode file={file} onClose={onClose} />
+            <ClientMode subject={subject} onClose={onClose} />
           ) : (
-            <LinkMode fileId={file.id} />
+            <LinkMode subject={subject} />
           )}
         </TooltipProvider>
       </DialogContent>
@@ -148,47 +173,54 @@ function Unshareable() {
   )
 }
 
-function ClientMode({
-  file,
-  onClose,
-}: {
-  file: Pick<DocFile, 'id' | 'links'>
-  onClose: () => void
-}) {
-  const shares = useShares(file.id)
-  const participantShares = useParticipantShares(file.id)
+/** What is shared: a file, or a whole folder (`folderShareId`). */
+type Subject = { id: string; folder: boolean; links: DocFile['links'] }
+
+function ClientMode({ subject, onClose }: { subject: Subject; onClose: () => void }) {
+  const shares = useShares(subject.id)
+  const participantShares = useParticipantShares(subject.id)
+  const owners = useShareOwners(subject.id).data ?? []
   const clients = useShareClients()
-  const actions = useShareActions(file.id)
+  const actions = useShareActions(subject.id)
   const [chosen, setChosen] = useState<string | null>(null)
   const [participant, setParticipant] = useState('')
   const [expiry, setExpiry] = useState('never')
+  // Sharing with a client other than the one it belongs to waits for a yes.
+  const [confirming, setConfirming] = useState<{ client: string; owner: string } | null>(null)
   // With a participant chosen, the file goes to that person of the company only (never expiring).
-  const add = useShareMutation(file.id, (clientId: string) =>
+  const add = useShareMutation(subject.id, (clientId: string) =>
     participant
-      ? shareWithParticipant(file.id, clientId, participant)
+      ? shareWithParticipant(subject.id, clientId, participant)
       : shareDocument(
-          file.id,
+          subject.id,
           clientId,
           expiryChoices().find((choice) => choice.value === expiry)?.seconds ?? undefined,
         ),
   )
   const blocked = unshareable(shares.error)
-  const linked = new Set(file.links.filter((link) => link.type === 'client').map((l) => l.id))
+  const owned = new Set(owners.map((owner) => owner.client_id))
+  const linked = new Set(subject.links.filter((link) => link.type === 'client').map((l) => l.id))
   const shared = new Set(shares.data?.map((share) => share.client_id))
+  // Its own clients first, in the owners' order (its record's, its folder's, linked ones): the likely audience.
+  const rank = (id: string) => {
+    const at = owners.findIndex((owner) => owner.client_id === id)
+    return at >= 0 ? at : linked.has(id) ? owners.length : owners.length + 1
+  }
   const options = (clients.data ?? [])
     .filter((client) => !shared.has(client.id) || peopleWith(client, 'participant').length > 0)
-    // The file's own clients first: they are the likely audience.
-    .toSorted((a, b) => Number(linked.has(b.id)) - Number(linked.has(a.id)))
+    .toSorted((a, b) => rank(a.id) - rank(b.id))
     .map((client) => ({
       value: client.id,
       label: client.name,
-      hint: linked.has(client.id)
-        ? translate('documentShareLinkedHint')
-        : (client.city ?? undefined),
+      hint: owned.has(client.id)
+        ? translate('documentShareOwnerHint')
+        : linked.has(client.id)
+          ? translate('documentShareLinkedHint')
+          : (client.city ?? undefined),
       adornment: <Initials name={client.name} className="size-5 text-micro" />,
     }))
-  const firstLinked = options.find((option) => linked.has(option.value))?.value ?? ''
-  const value = chosen ?? (blocked ? '' : firstLinked)
+  const preselected = options.find((option) => rank(option.value) <= owners.length)?.value ?? ''
+  const value = chosen ?? (blocked ? '' : preselected)
   const chosenClient = clients.data?.find((client) => client.id === value)
   const participantOptions = chosenClient?.is_company
     ? peopleWith(chosenClient, 'participant').map((person) => ({
@@ -210,6 +242,13 @@ function ClientMode({
   ]
   const error = add.error ?? (blocked ? null : (shares.error ?? clients.error))
   const disabled = blocked || add.isPending
+  const submit = (clientId: string) =>
+    add.mutate(clientId, {
+      onSuccess: () => {
+        setChosen(null)
+        setParticipant('')
+      },
+    })
 
   return (
     <>
@@ -220,12 +259,11 @@ function ClientMode({
         onSubmit={(event) => {
           event.preventDefault()
           if (!value || disabled) return
-          add.mutate(value, {
-            onSuccess: () => {
-              setChosen(null)
-              setParticipant('')
-            },
-          })
+          const owner = owners[0]
+          if (owner && !owned.has(value)) {
+            const name = clients.data?.find((client) => client.id === value)?.name ?? ''
+            setConfirming({ client: name, owner: owner.client_name })
+          } else submit(value)
         }}
       >
         <span className="text-body-sm font-medium">{translate('documentShareAddClient')}</span>
@@ -267,13 +305,30 @@ function ClientMode({
           />
         )}
       </form>
+      {confirming && (
+        <ConfirmDialog
+          tone="default"
+          title={translate('documentShareOtherClientTitle', { client: confirming.client })}
+          body={translate(
+            subject.folder ? 'documentShareOtherClientFolder' : 'documentShareOtherClientFile',
+            { owner: confirming.owner },
+          )}
+          confirmLabel={translate('share')}
+          onDecide={(approved) => {
+            setConfirming(null)
+            if (approved) submit(value)
+          }}
+        />
+      )}
       {error && <InlineError>{errorMessage(error)}</InlineError>}
       {!blocked && (
         <section className="grid gap-2" aria-label={translate('documentShareWithAccess')}>
           <h3 className="text-body-sm font-medium">{translate('documentShareWithAccess')}</h3>
           {shares.isSuccess && access.length === 0 ? (
             <p className="rounded-lg bg-muted/50 px-3 py-3 text-center text-body-sm text-muted-foreground">
-              {translate('documentShareNobodyYet')}
+              {translate(
+                subject.folder ? 'documentShareFolderNobodyYet' : 'documentShareNobodyYet',
+              )}
             </p>
           ) : (
             <ul className="grid max-h-64 overflow-y-auto rounded-lg border">
@@ -388,7 +443,8 @@ function AccessRow({
   )
 }
 
-function LinkMode({ fileId }: { fileId: string }) {
+function LinkMode({ subject }: { subject: Subject }) {
+  const fileId = subject.id
   const queryClient = useQueryClient()
   const links = useShareLinks(fileId, true)
   const [singleUse, setSingleUse] = useState(false)
@@ -399,8 +455,9 @@ function LinkMode({ fileId }: { fileId: string }) {
     gcTime: 0,
     mutationFn: async () => {
       const seconds = expiryChoices(true).find((choice) => choice.value === expiry)?.seconds
-      const link = await createShareLink(fileId, singleUse, seconds ?? undefined)
-      return { id: link.id, url: new URL(`/share#${link.token}`, window.location.origin).href }
+      const link = await createShareLink(fileId, singleUse && !subject.folder, seconds ?? undefined)
+      const page = subject.folder ? '/share/folder' : '/share'
+      return { id: link.id, url: new URL(`${page}#${link.token}`, window.location.origin).href }
     },
     onSuccess: (link) => {
       setCreated(link)
@@ -433,17 +490,26 @@ function LinkMode({ fileId }: { fileId: string }) {
         <span className="text-body-sm font-medium">{translate('documentShareNewLink')}</span>
         <div className="grid gap-2 sm:grid-cols-[minmax(0,1fr)_auto_auto] sm:items-center">
           <ExpiryPicker value={expiry} onChange={setExpiry} disabled={disabled} withHour />
-          <label className="flex h-9 cursor-pointer items-center gap-2 px-1 text-body-sm has-disabled:cursor-not-allowed has-disabled:opacity-50">
-            <Switch checked={singleUse} onCheckedChange={setSingleUse} disabled={disabled} />
-            {translate('documentShareSingleUse')}
-          </label>
+          {/* A folder's link opens many files, so it is never one-time. */}
+          {!subject.folder && (
+            <label className="flex h-9 cursor-pointer items-center gap-2 px-1 text-body-sm has-disabled:cursor-not-allowed has-disabled:opacity-50">
+              <Switch checked={singleUse} onCheckedChange={setSingleUse} disabled={disabled} />
+              {translate('documentShareSingleUse')}
+            </label>
+          )}
           <Button type="submit" size="lg" disabled={disabled}>
             <Link2 />
             {translate('documentShareCreateLink')}
           </Button>
         </div>
         <p className="text-caption text-muted-foreground">
-          {translate(singleUse ? 'documentShareSingleUseHint' : 'documentShareLinkHint')}
+          {translate(
+            subject.folder
+              ? 'documentShareFolderLinkHint'
+              : singleUse
+                ? 'documentShareSingleUseHint'
+                : 'documentShareLinkHint',
+          )}
         </p>
       </form>
       {error && <InlineError>{errorMessage(error)}</InlineError>}
