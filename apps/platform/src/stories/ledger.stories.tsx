@@ -6,6 +6,7 @@ import { expect, userEvent, waitFor, within } from 'storybook/test'
 
 import { LedgerPage } from '@/components/settings/ledger'
 import type { LedgerAccounts, LedgerBalance, LedgerReport } from '@/lib/ledger'
+import { findChart, ledgerCharts } from '@/mocks/ledger-charts'
 import { sampleSettings } from '@/test/invoice-api'
 
 const session = (role: string) => ({
@@ -29,17 +30,7 @@ const balances = [
   bal('3200', 'Dienstleistungserlöse', '0.00', '1000.00', '-1000.00'),
 ]
 
-const accounts: LedgerAccounts = {
-  receivables: '1100',
-  revenue: '3200',
-  output_vat: '2200',
-  rounding: '3800',
-  payables: '2000',
-  member_payable: '2210',
-  input_vat_material: '1170',
-  input_vat_other: '1171',
-  bank: { bank_transfer: '1020', cash: '1000' },
-}
+const accounts: LedgerAccounts = findChart('ch-kmu')?.ledger ?? ledgerCharts[0]!.ledger
 
 const line = (
   date: string,
@@ -51,7 +42,12 @@ const line = (
   balance: string,
 ) => ({ date, ref, description, contra, debit, credit, balance })
 
-const handlers = (role: string, report: Partial<LedgerReport> = {}, fail = false) => [
+const handlers = (
+  role: string,
+  report: Partial<LedgerReport> = {},
+  fail = false,
+  settings = accounts,
+) => [
   http.get('/api/v1/session', () => HttpResponse.json(session(role))),
   http.get('/api/v1/ledger', () =>
     fail
@@ -64,6 +60,7 @@ const handlers = (role: string, report: Partial<LedgerReport> = {}, fail = false
             from: '2026-01-01',
             to: '2026-12-31',
             currency: 'CHF',
+            chart: settings.chart,
             balances,
             unposted: [],
             ...report,
@@ -119,7 +116,8 @@ const handlers = (role: string, report: Partial<LedgerReport> = {}, fail = false
       },
     }),
   ),
-  http.get('/api/v1/ledger/settings', () => HttpResponse.json({ data: accounts })),
+  http.get('/api/v1/ledger/settings', () => HttpResponse.json({ data: settings })),
+  http.get('/api/v1/ledger/charts', () => HttpResponse.json({ data: ledgerCharts })),
   http.put('/api/v1/ledger/settings', () =>
     HttpResponse.json(
       {
@@ -134,12 +132,20 @@ const handlers = (role: string, report: Partial<LedgerReport> = {}, fail = false
   ),
 ]
 
-/** A seller in the United States: its invoice settings say so. */
-const usSeller = http.get('/api/v1/invoice-settings', () =>
-  HttpResponse.json({
-    data: sampleSettings({ seller: { ...sampleSettings().seller, country: 'US' } }),
-  }),
-)
+/** A seller in that country: its invoice settings say so. */
+const sellerIn = (country: string) =>
+  http.get('/api/v1/invoice-settings', () =>
+    HttpResponse.json({
+      data: sampleSettings({ seller: { ...sampleSettings().seller, country } }),
+    }),
+  )
+const usSeller = sellerIn('US')
+
+/** A seller of that country whose workspace never saved its accounts: the API answers its default chart. */
+const unsaved = (country: string, chart: string) => [
+  ...handlers('owner', {}, false, findChart(chart)?.ledger),
+  sellerIn(country),
+]
 
 const page = (
   <TooltipProvider>
@@ -320,12 +326,16 @@ export const SaveInvalid: Story = {
     const revenue = await drawer.findByLabelText(/^Revenue/)
     await expect(drawer.getByText('Sales')).toBeVisible()
     await expect(drawer.getByText('Bank and cash')).toBeVisible()
-    await expect(drawer.getByLabelText(/^TWINT|^Bank transfer/)).toBeVisible()
+    await expect(drawer.getByLabelText(/^TWINT/)).toBeVisible()
     await userEvent.clear(revenue)
     await userEvent.type(revenue, '32')
     await userEvent.click(drawer.getByRole('button', { name: 'Save changes' }))
     await waitFor(() =>
-      expect(drawer.getByText('Enter an account code of 3 to 10 digits.')).toBeVisible(),
+      expect(
+        drawer.getByText(
+          'Enter an account number in the format of Kontenrahmen KMU, such as 1100.',
+        ),
+      ).toBeVisible(),
     )
     await expect(revenue).toHaveAttribute('aria-invalid', 'true')
     await expect(revenue).toHaveFocus()
@@ -396,5 +406,149 @@ export const Dark: Story = {
   parameters: { msw: { handlers: handlers('owner') }, dark: true },
   play: async ({ canvasElement }) => {
     await expect(await within(canvasElement).findByText('Kasse')).toBeVisible()
+  },
+}
+
+const phone = {
+  viewport: { options: { phone: { name: 'Phone', styles: { width: '390px', height: '844px' } } } },
+}
+
+/** Opens the accounts drawer and answers it and the chart picker. */
+async function openAccounts(canvasElement: HTMLElement) {
+  await userEvent.click(await within(canvasElement).findByRole('button', { name: 'Accounts' }))
+  // the form replaces the loading drawer once the settings and the charts are in
+  const picker = await body(canvasElement).findByRole('combobox', { name: /^Chart/ })
+  const dialog = picker.closest<HTMLElement>('[role="dialog"]')
+  if (!dialog) throw new globalThis.Error('the chart picker is outside the drawer')
+  return { drawer: within(dialog), picker }
+}
+
+/** The name the chart gives the number in a field, on the line under it. */
+const nameUnder = (field: HTMLElement) =>
+  field.closest('[data-slot="form-field"]')?.querySelector('p')?.textContent
+
+/** A Swiss workspace: the KMU chart, its German names under the numbers and a full help on every field. */
+export const AccountsSwiss: Story = {
+  parameters: { msw: { handlers: handlers('owner') } },
+  play: async ({ canvasElement }) => {
+    const { drawer, picker } = await openAccounts(canvasElement)
+    await expect(picker).toHaveValue('ch-kmu')
+    // the seller's country comes first in the picker
+    await expect(picker.querySelector('optgroup')?.label).toBe('Switzerland, Liechtenstein')
+    await expect(nameUnder(drawer.getByLabelText(/^Receivables/))).toBe('Debitoren')
+    await expect(nameUnder(drawer.getByLabelText(/^Cash/))).toBe('Kasse')
+    // every account, the bank ones too, explains itself
+    const helps = drawer.getAllByRole('button', { name: /^About / })
+    await expect(helps).toHaveLength(14)
+    await userEvent.click(drawer.getByRole('button', { name: 'About Receivables' }))
+    const help = await body(canvasElement).findByRole('dialog', { name: 'Receivables' })
+    await expect(
+      within(help).getByText(/Issuing an invoice debits its full amount here/),
+    ).toBeVisible()
+    await expect(
+      within(help).getByText('Use the number from your accountant’s chart of accounts.'),
+    ).toBeVisible()
+    await userEvent.keyboard('{Escape}')
+    await userEvent.click(drawer.getByRole('button', { name: 'About TWINT' }))
+    await expect(
+      await body(canvasElement).findByText(/Usually the bank account TWINT pays out to/),
+    ).toBeVisible()
+  },
+}
+
+export const AccountsSwissDark: Story = {
+  ...AccountsSwiss,
+  parameters: { ...AccountsSwiss.parameters, dark: true },
+}
+
+export const AccountsSwissPhone: Story = {
+  ...AccountsSwiss,
+  parameters: { ...AccountsSwiss.parameters, ...phone },
+  globals: { viewport: { value: 'phone' } },
+}
+
+/** A German workspace saved on SKR 04: its numbers and names, and the trial balance without KMU class names. */
+export const AccountsGermanSKR04: Story = {
+  parameters: {
+    msw: {
+      handlers: [...handlers('owner', {}, false, findChart('de-skr04')?.ledger), sellerIn('DE')],
+    },
+  },
+  play: async ({ canvasElement }) => {
+    const c = within(canvasElement)
+    await expect(await c.findByText('Debits equal credits')).toBeVisible()
+    await expect(c.queryByText('Operating revenue')).toBeNull()
+    const { drawer, picker } = await openAccounts(canvasElement)
+    await expect(picker).toHaveValue('de-skr04')
+    await expect(drawer.getByLabelText(/^Receivables/)).toHaveValue('1200')
+    await expect(nameUnder(drawer.getByLabelText(/^Receivables/))).toBe(
+      'Forderungen aus Lieferungen und Leistungen',
+    )
+    await expect(nameUnder(drawer.getByLabelText(/^Input VAT, materials/i))).toBe(
+      'Abziehbare Vorsteuer 19 %',
+    )
+  },
+}
+
+/** A French workspace that never saved: the PCG's six-digit numbers and French names. */
+export const AccountsFrench: Story = {
+  parameters: { msw: { handlers: unsaved('FR', 'fr-pcg') } },
+  play: async ({ canvasElement }) => {
+    const { drawer, picker } = await openAccounts(canvasElement)
+    await expect(picker).toHaveValue('fr-pcg')
+    await expect(picker.querySelector('optgroup')?.label).toBe('France')
+    await expect(drawer.getByLabelText(/^Receivables/)).toHaveValue('411000')
+    await expect(nameUnder(drawer.getByLabelText(/^Revenue/))).toBe('Prestations de services')
+    const revenue = drawer.getByLabelText(/^Revenue/)
+    await userEvent.clear(revenue)
+    await userEvent.type(revenue, '3200')
+    await userEvent.click(drawer.getByRole('button', { name: 'Save changes' }))
+    await expect(
+      await drawer.findByText(
+        'Enter an account number in the format of Plan comptable général (PCG), such as 411000.',
+      ),
+    ).toBeVisible()
+  },
+}
+
+/** A US workspace: the small-business chart, with the QuickBooks numbering one choice away. */
+export const AccountsUS: Story = {
+  parameters: { msw: { handlers: unsaved('US', 'us-common') } },
+  play: async ({ canvasElement }) => {
+    const { drawer, picker } = await openAccounts(canvasElement)
+    await expect(picker).toHaveValue('us-common')
+    await expect(nameUnder(drawer.getByLabelText(/^Receivables/))).toBe('Accounts Receivable')
+    await expect(
+      [...(picker.querySelector('optgroup')?.querySelectorAll('option') ?? [])].map((o) => o.value),
+    ).toEqual(['us-common', 'us-quickbooks'])
+    // nothing was changed, so another chart fills in at once
+    await userEvent.selectOptions(picker, 'us-quickbooks')
+    await expect(drawer.getByLabelText(/^Receivables/)).toHaveValue('11000')
+    await expect(body(canvasElement).queryByText(/Use the numbers of/)).toBeNull()
+  },
+}
+
+/** Numbers someone changed are asked about before another chart replaces them; keeping them keeps the chart. */
+export const ChartSwitchConfirm: Story = {
+  parameters: { msw: { handlers: handlers('owner') } },
+  play: async ({ canvasElement }) => {
+    const { drawer, picker } = await openAccounts(canvasElement)
+    const revenue = drawer.getByLabelText(/^Revenue/)
+    await userEvent.clear(revenue)
+    await userEvent.type(revenue, '3400')
+    await userEvent.selectOptions(picker, 'de-skr04')
+    await expect(
+      await body(canvasElement).findByText('Use the numbers of DATEV SKR 04?'),
+    ).toBeVisible()
+    await userEvent.click(body(canvasElement).getByRole('button', { name: 'Keep my numbers' }))
+    await waitFor(() => expect(picker).toHaveValue('ch-kmu'))
+    await expect(revenue).toHaveValue('3400')
+    await userEvent.selectOptions(picker, 'de-skr04')
+    await userEvent.click(
+      await body(canvasElement).findByRole('button', { name: 'Replace numbers' }),
+    )
+    await waitFor(() => expect(picker).toHaveValue('de-skr04'))
+    await expect(drawer.getByLabelText(/^Revenue/)).toHaveValue('4400')
+    await expect(nameUnder(drawer.getByLabelText(/^Revenue/))).toBe('Erlöse 19 % USt')
   },
 }

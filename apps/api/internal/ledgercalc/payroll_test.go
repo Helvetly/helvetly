@@ -7,7 +7,7 @@ import (
 )
 
 func TestPostPayroll(t *testing.T) {
-	a := DefaultPayrollAccounts()
+	a := ChartFor(LegacyChart).Payroll()
 	accrual := PayrollItem{EntryID: "pay_1", Kind: "accrual", Ref: "2026-10", Party: "Anna Muster", Date: "2026-10-31",
 		Currency: "CHF", Gross: 600000, Deductions: 82000, Net: 518000, EmployerCosts: 71000}
 	reversal := accrual

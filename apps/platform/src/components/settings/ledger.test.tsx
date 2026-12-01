@@ -7,12 +7,22 @@ import { http, HttpResponse } from 'msw'
 import { setupServer } from 'msw/node'
 
 import { billingFixture } from '@/components/billing/billing-fixture'
-import { ledgerExportUrl } from '@/lib/ledger'
+import { chartAccountName, ledgerExportUrl } from '@/lib/ledger'
 import { queryKeys } from '@/lib/queries'
 import { handlers } from '@/mocks/handlers'
+import { findChart, ledgerCharts } from '@/mocks/ledger-charts'
 import { sampleSettings } from '@/test/invoice-api'
 
-import { groupByClass, LedgerPage, rangeOf, sumAmounts, validateAccounts } from './ledger'
+import {
+  chartGroups,
+  groupByClass,
+  LedgerPage,
+  rangeOf,
+  sumAmounts,
+  validateAccounts,
+} from './ledger'
+
+const FIELDS = 8
 
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ push: vi.fn<() => void>() }),
@@ -75,6 +85,15 @@ test('groupByClass puts balances under their Swiss SME account class, in chart o
   ])
 })
 
+test('groupByClass names only the classes of a KMU-numbered chart', () => {
+  const groups = groupByClass(['411000', '706000'].map(row), undefined, 'fr-pcg')
+  expect(groups.map((g) => [g.key, g.name])).toEqual([
+    ['4', ''],
+    ['7', ''],
+  ])
+  expect(groupByClass([row('1100')], undefined, 'generic')[0]?.name).toBe('Assets')
+})
+
 test('groupByClass sorts the rows inside each class and never moves a class', () => {
   const rows = [
     { ...row('1020'), closing: '5.00' },
@@ -92,28 +111,43 @@ test.each([
   [[], '0.00'],
 ])('sumAmounts(%j) is %s', (values, sum) => expect(sumAmounts(values)).toBe(sum))
 
-test('validateAccounts flags every code that is not 3 to 10 digits, banks keyed as the API keys them', () => {
-  const good = {
-    receivables: '1100',
-    revenue: '3200',
-    output_vat: '2200',
-    rounding: '3800',
-    payables: '2000',
-    member_payable: '2210',
-    input_vat_material: '1170',
-    input_vat_other: '1171',
-    bank: { bank_transfer: '1020', cash: '1000' },
-  }
-  expect(validateAccounts(good)).toEqual({})
-  const bad = validateAccounts({
-    ...good,
-    revenue: '32',
-    rounding: '38a0',
-    bank: { ...good.bank, cash: '' },
-  })
+const kmu = findChart('ch-kmu')!
+const pcg = findChart('fr-pcg')!
+
+test('validateAccounts flags every number not of the chart’s format, banks keyed as the API keys them', () => {
+  const good = kmu.ledger
+  expect(validateAccounts(good, kmu)).toEqual({})
+  const bad = validateAccounts(
+    { ...good, revenue: '32', rounding: '38a0', bank: { ...good.bank, cash: '' } },
+    kmu,
+  )
   expect(Object.keys(bad).toSorted()).toEqual(['bank.cash', 'revenue', 'rounding'])
-  expect(bad.revenue).toBe('Enter an account code of 3 to 10 digits.')
-  expect(validateAccounts({ ...good, revenue: '12345678901' }).revenue).toBeDefined()
+  expect(bad.revenue).toBe(
+    'Enter an account number in the format of Kontenrahmen KMU, such as 1100.',
+  )
+  expect(validateAccounts({ ...good, revenue: '12345678901' }, kmu).revenue).toBeDefined()
+  // Swiss numbers are too short for the French chart, whose own pass
+  expect(Object.keys(validateAccounts(good, pcg))).toHaveLength(
+    FIELDS + Object.keys(good.bank).length,
+  )
+  expect(validateAccounts(pcg.ledger, pcg)).toEqual({})
+})
+
+test('chartGroups puts the seller’s country first and the generic chart last', () => {
+  const groups = chartGroups(ledgerCharts, 'FR')
+  expect(groups[0]?.charts.map((c) => c.id)).toEqual(['fr-pcg'])
+  expect(groups.at(-1)?.charts.map((c) => c.id)).toEqual(['generic'])
+  expect(groups.find((g) => g.key === 'DE')?.charts.map((c) => c.id)).toEqual([
+    'de-skr03',
+    'de-skr04',
+  ])
+  expect(groups.find((g) => g.key === 'CH,LI')?.label).toBe('Switzerland, Liechtenstein')
+})
+
+test('chartAccountName names a number the chart knows', () => {
+  expect(chartAccountName(pcg, '411000')).toBe('Clients')
+  expect(chartAccountName(pcg, '1100')).toBe('')
+  expect(chartAccountName(undefined, '1100')).toBe('')
 })
 
 test('rangeOf covers a year, a quarter and a month', () => {

@@ -259,3 +259,84 @@ func TestLedgerSettingsNullBankRejected(t *testing.T) {
 		t.Errorf("%d %s", resp.StatusCode, raw)
 	}
 }
+
+// TestLedgerSettingsFollowTheSellerCountry: an unsaved workspace gets its country's chart, which names its accounts in
+// the trial balance; a chart is saved with numbers of its own format only.
+func TestLedgerSettingsFollowTheSellerCountry(t *testing.T) {
+	e := newEnv(t)
+	b := e.workspace()
+	e.exec(`INSERT INTO invoice_settings (workspace_id, settings, updated_at) VALUES ($1, '{"seller":{"country":"FR"}}', now())`, b.workspace)
+	e.sale(b.workspace)
+	var got struct{ Data ledgercalc.Accounts }
+	if resp, raw := e.send(b, "GET", "/api/v1/ledger/settings", nil); resp.StatusCode != 200 || json.Unmarshal(raw, &got) != nil || got.Data.Chart != "fr-pcg" || got.Data.Receivables != "411000" {
+		t.Fatalf("settings %d %s", resp.StatusCode, raw)
+	}
+	var report struct {
+		Data struct {
+			Chart    string
+			Balances []ledgercalc.Balance
+		}
+	}
+	resp, raw := e.send(b, "GET", "/api/v1/ledger?from=2026-01-01&to=2026-12-31", nil)
+	if resp.StatusCode != 200 || json.Unmarshal(raw, &report) != nil || report.Data.Chart != "fr-pcg" {
+		t.Fatalf("report %d %s", resp.StatusCode, raw)
+	}
+	names := map[string]string{}
+	for _, bal := range report.Data.Balances {
+		names[bal.Account] = bal.Name
+	}
+	if names["411000"] != "Clients" || names["706000"] != "Prestations de services" || names["530000"] != "Caisse" {
+		t.Errorf("names %v", names)
+	}
+	if resp, raw := e.send(b, "GET", "/api/v1/ledger/accounts/411000?from=2026-01-01&to=2026-12-31", nil); resp.StatusCode != 200 || !strings.Contains(string(raw), `"Clients"`) {
+		t.Errorf("statement %d %s", resp.StatusCode, raw)
+	}
+
+	for _, tc := range []struct {
+		name   string
+		body   any
+		status int
+		field  string
+	}{
+		{"swiss numbers on the French chart", map[string]any{"chart": "fr-pcg", "receivables": "1100"}, 422, "receivables"},
+		{"unknown chart", map[string]any{"chart": "xx-none"}, 422, "chart"},
+		{"unknown field", map[string]any{"chart": "fr-pcg", "debtors": "411000"}, 400, ""},
+		{"not an object", []string{"fr-pcg"}, 400, ""},
+		{"another chart's defaults", map[string]any{"chart": "de-skr04"}, 200, ""},
+	} {
+		resp, raw := e.send(b, "PUT", "/api/v1/ledger/settings", tc.body)
+		if resp.StatusCode != tc.status || tc.field != "" && !strings.Contains(string(raw), `"`+tc.field+`"`) {
+			t.Errorf("%s: %d %s", tc.name, resp.StatusCode, raw)
+		}
+	}
+	// a body naming no chart (a platform from before charts) keeps the saved one
+	a := ledgercalc.ChartFor("de-skr04").Ledger()
+	a.Revenue = "4401"
+	body := map[string]any{"receivables": a.Receivables, "revenue": a.Revenue, "output_vat": a.OutputVAT, "rounding": a.Rounding,
+		"payables": a.Payables, "member_payable": a.MemberPayable, "input_vat_material": a.InputVATMaterial,
+		"input_vat_other": a.InputVATOther, "bank": a.Bank}
+	if resp, raw := e.send(b, "PUT", "/api/v1/ledger/settings", body); resp.StatusCode != 200 {
+		t.Fatalf("no chart %d %s", resp.StatusCode, raw)
+	}
+	if resp, raw := e.send(b, "GET", "/api/v1/ledger/settings", nil); json.Unmarshal(raw, &got) != nil || got.Data.Chart != "de-skr04" || got.Data.Revenue != "4401" {
+		t.Errorf("saved %d %s", resp.StatusCode, raw)
+	}
+}
+
+func TestLedgerCharts(t *testing.T) {
+	e := newEnv(t)
+	b := e.workspace()
+	var out struct {
+		Data []struct {
+			ledgercalc.Chart
+			Ledger ledgercalc.Accounts
+		}
+	}
+	resp, raw := e.send(b, "GET", "/api/v1/ledger/charts", nil)
+	if resp.StatusCode != 200 || json.Unmarshal(raw, &out) != nil || len(out.Data) != len(ledgercalc.Charts()) {
+		t.Fatalf("%d %s", resp.StatusCode, raw)
+	}
+	if c := out.Data[0]; c.ID != "ch-kmu" || c.Accounts["receivables"] != (ledgercalc.ChartAccount{Code: "1100", Name: "Debitoren"}) || c.Pattern == "" || c.Ledger.Receivables != "1100" {
+		t.Errorf("first chart %+v", c)
+	}
+}

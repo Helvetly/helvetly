@@ -5370,7 +5370,7 @@
         "operationId": "get_ledger_balances",
         "tags": ["Books"],
         "summary": "Get the ledger's trial balance",
-        "description": "The Swiss KMU double-entry ledger, derived on read: balances per account and currency for the period (opening balance includes everything before from), plus the documents that could not be posted. A member needs the settings permission.",
+        "description": "The double-entry ledger in the workspace's chart of accounts (its seller country's default until the accounts are saved), derived on read: balances per account and currency for the period (opening balance includes everything before from), plus the documents that could not be posted. A member needs the settings permission.",
         "parameters": [
           {
             "name": "from",
@@ -5421,10 +5421,10 @@
             "name": "code",
             "in": "path",
             "required": true,
-            "description": "The account code, 3 to 10 digits.",
+            "description": "The account code in the format of the workspace's chart of accounts (e.g. 3 to 10 digits, or 05.01 in the Italian chart).",
             "schema": {
               "type": "string",
-              "pattern": "^[0-9]{3,10}$"
+              "pattern": "^[0-9A-Za-z.]{2,20}$"
             }
           },
           {
@@ -12128,6 +12128,10 @@
             "type": "string",
             "description": "The workspace's base currency."
           },
+          "chart": {
+            "type": "string",
+            "description": "The chart of accounts the balances are named in, e.g. ch-kmu, de-skr03, fr-pcg or us-common."
+          },
           "balances": {
             "type": "array",
             "items": {
@@ -12142,7 +12146,7 @@
             "description": "Documents that could not be posted, e.g. self-billed invoices and expenses without a category."
           }
         },
-        "required": ["from", "to", "currency", "balances", "unposted"],
+        "required": ["from", "to", "currency", "chart", "balances", "unposted"],
         "description": "The trial balance (Saldenliste) per account and currency; no conversion between currencies."
       },
       "LedgerEntryList": {

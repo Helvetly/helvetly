@@ -2,6 +2,7 @@ package ledger
 
 import (
 	"bytes"
+	"encoding/json"
 	"net/http"
 	"regexp"
 	"strconv"
@@ -45,6 +46,7 @@ func (s *Service) Register(mux *http.ServeMux) {
 	handle("GET /api/v1/ledger/export", s.export)
 	handle("GET /api/v1/ledger/quickbooks", s.quickbooks)
 	handle("GET /api/v1/ledger/1099", s.form1099)
+	handle("GET /api/v1/ledger/charts", s.charts)
 	handle("GET /api/v1/ledger/settings", s.settings)
 	handle("PUT /api/v1/ledger/settings", s.saveSettings)
 }
@@ -52,9 +54,9 @@ func (s *Service) Register(mux *http.ServeMux) {
 var (
 	errDate     = auth.Error(http.StatusBadRequest, "invalid_request", "from and to must be dates (YYYY-MM-DD).", nil)
 	errOrder    = auth.Error(http.StatusBadRequest, "invalid_request", "from must not be after to.", nil)
-	errAccount  = auth.Error(http.StatusBadRequest, "invalid_request", "The account code must be 3 to 10 digits.", nil)
+	errAccount  = auth.Error(http.StatusBadRequest, "invalid_request", "The account code is not one of the chart's format.", nil)
 	errFormat   = auth.Error(http.StatusBadRequest, "invalid_request", "format must be banana, bexio, abacus or csv.", nil)
-	codePattern = regexp.MustCompile(`^[0-9]{3,10}$`)
+	codePattern = regexp.MustCompile(`^[0-9]{3,10}$`) // an expense category's account, whatever the chart
 )
 
 func data(v any) map[string]any { return map[string]any{"data": v} }
@@ -80,22 +82,29 @@ func (s *Service) period(r *http.Request, sess store.Session) (from, to string, 
 	return from, to, nil
 }
 
-// rows posts every source document up to `to`; names label the accounts.
-func (s *Service) rows(r *http.Request, sess store.Session, to string) ([]ledgercalc.Row, []store.LedgerUnposted, map[string]string, error) {
+// books is the journal of every source document up to a day, with what labels its accounts.
+type books struct {
+	rows     []ledgercalc.Row
+	unposted []store.LedgerUnposted
+	chart    ledgercalc.Chart
+	names    map[string]string // expense categories' names by account, ahead of the chart's
+}
+
+func (s *Service) books(r *http.Request, sess store.Session, to string) (books, error) {
 	ctx, ws := r.Context(), sess.Workspace.ID
 	accounts, err := s.db.LedgerAccounts(ctx, ws)
 	if err != nil {
-		return nil, nil, nil, err
+		return books{}, err
 	}
 	src, unposted, err := s.db.LedgerSources(ctx, ws, to)
 	if err != nil {
-		return nil, nil, nil, err
+		return books{}, err
 	}
 	names, err := s.db.LedgerAccountNames(ctx, ws)
 	if err != nil {
-		return nil, nil, nil, err
+		return books{}, err
 	}
-	return ledgercalc.Post(accounts, src), unposted, names, nil
+	return books{ledgercalc.Post(accounts, src), unposted, ledgercalc.ChartFor(accounts.Chart), names}, nil
 }
 
 func (s *Service) baseCurrency(r *http.Request, sess store.Session) (string, error) {
@@ -108,7 +117,7 @@ func (s *Service) report(w http.ResponseWriter, r *http.Request, sess store.Sess
 	if err != nil {
 		return err
 	}
-	rows, unposted, names, err := s.rows(r, sess, to)
+	b, err := s.books(r, sess, to)
 	if err != nil {
 		return err
 	}
@@ -121,12 +130,12 @@ func (s *Service) report(w http.ResponseWriter, r *http.Request, sess store.Sess
 		Reason string `json:"reason"`
 	}
 	out := []unpostedOut{}
-	for _, u := range unposted {
+	for _, u := range b.unposted {
 		out = append(out, unpostedOut{u.Ref, u.Reason})
 	}
 	auth.WriteJSON(w, http.StatusOK, data(map[string]any{
-		"from": from, "to": to, "currency": base,
-		"balances": ledgercalc.Balances(rows, from, to, names), "unposted": out,
+		"from": from, "to": to, "currency": base, "chart": b.chart.ID,
+		"balances": ledgercalc.Balances(b.rows, from, to, b.chart, b.names), "unposted": out,
 	}))
 	return nil
 }
@@ -136,11 +145,11 @@ func (s *Service) journal(w http.ResponseWriter, r *http.Request, sess store.Ses
 	if err != nil {
 		return err
 	}
-	rows, _, _, err := s.rows(r, sess, to)
+	b, err := s.books(r, sess, to)
 	if err != nil {
 		return err
 	}
-	in := ledgercalc.InRange(rows, from, to)
+	in := ledgercalc.InRange(b.rows, from, to)
 	if in == nil {
 		in = []ledgercalc.Row{}
 	}
@@ -150,12 +159,16 @@ func (s *Service) journal(w http.ResponseWriter, r *http.Request, sess store.Ses
 
 func (s *Service) statement(w http.ResponseWriter, r *http.Request, sess store.Session) error {
 	code := r.PathValue("code")
-	if !codePattern.MatchString(code) {
-		return errAccount
-	}
 	from, to, err := s.period(r, sess)
 	if err != nil {
 		return err
+	}
+	b, err := s.books(r, sess, to)
+	if err != nil {
+		return err
+	}
+	if !b.chart.Valid(code) && !codePattern.MatchString(code) {
+		return errAccount
 	}
 	currency := r.URL.Query().Get("currency")
 	if currency == "" {
@@ -163,11 +176,7 @@ func (s *Service) statement(w http.ResponseWriter, r *http.Request, sess store.S
 			return err
 		}
 	}
-	rows, _, names, err := s.rows(r, sess, to)
-	if err != nil {
-		return err
-	}
-	auth.WriteJSON(w, http.StatusOK, data(ledgercalc.AccountStatement(rows, code, currency, from, to, names)))
+	auth.WriteJSON(w, http.StatusOK, data(ledgercalc.AccountStatement(b.rows, code, currency, from, to, b.chart, b.names)))
 	return nil
 }
 
@@ -181,7 +190,7 @@ func (s *Service) export(w http.ResponseWriter, r *http.Request, sess store.Sess
 	if !ok {
 		return errFormat
 	}
-	rows, _, _, err := s.rows(r, sess, to)
+	b, err := s.books(r, sess, to)
 	if err != nil {
 		return err
 	}
@@ -190,7 +199,7 @@ func (s *Service) export(w http.ResponseWriter, r *http.Request, sess store.Sess
 		return err
 	}
 	var buf bytes.Buffer
-	skipped, err := WriteExport(&buf, format, ledgercalc.InRange(rows, from, to), base)
+	skipped, err := WriteExport(&buf, format, ledgercalc.InRange(b.rows, from, to), base)
 	if err != nil {
 		return err
 	}
@@ -210,15 +219,58 @@ func (s *Service) settings(w http.ResponseWriter, r *http.Request, sess store.Se
 	return nil
 }
 
+// charts lists every chart of accounts the settings may name: its accounts with their local names, and the settings it
+// fills in (ledger).
+func (s *Service) charts(w http.ResponseWriter, r *http.Request, sess store.Session) error {
+	type chart struct {
+		ledgercalc.Chart
+		Ledger ledgercalc.Accounts `json:"ledger"`
+	}
+	out := []chart{}
+	for _, c := range ledgercalc.Charts() {
+		out = append(out, chart{c, c.Ledger()})
+	}
+	auth.WriteJSON(w, http.StatusOK, data(out))
+	return nil
+}
+
+// saveSettings stores the accounts of a chart (the saved one when the body names none); a field or bank method left
+// out keeps that chart's default, and every number must be of the chart's format.
 func (s *Service) saveSettings(w http.ResponseWriter, r *http.Request, sess store.Session) error {
-	in := ledgercalc.DefaultAccounts() // a field or bank method left out keeps its default
-	if !s.auth.Decode(w, r, &in) {
+	var raw json.RawMessage
+	if !s.auth.Decode(w, r, &raw) {
 		return nil
 	}
+	var named struct{ Chart *string }
+	if err := json.Unmarshal(raw, &named); err != nil {
+		return auth.Error(http.StatusBadRequest, "invalid_request", "The request body must be one JSON object.", nil)
+	}
+	id := ""
+	if named.Chart != nil {
+		id = *named.Chart
+	} else {
+		current, err := s.db.LedgerAccounts(r.Context(), sess.Workspace.ID)
+		if err != nil {
+			return err
+		}
+		id = current.Chart
+	}
+	chart, ok := ledgercalc.FindChart(id)
+	if !ok {
+		return auth.Error(http.StatusUnprocessableEntity, "validation_failed", "Check the highlighted fields.",
+			map[string]any{"fields": map[string]string{"chart": "Choose a chart of accounts from the list."}})
+	}
+	in := chart.Ledger()
+	dec := json.NewDecoder(bytes.NewReader(raw))
+	dec.DisallowUnknownFields()
+	if err := dec.Decode(&in); err != nil {
+		return auth.Error(http.StatusBadRequest, "invalid_request", "The request body is not valid: "+err.Error()+".", nil)
+	}
+	in.Chart = chart.ID
 	fields := map[string]string{}
 	check := func(key, code string) {
-		if !codePattern.MatchString(code) {
-			fields[key] = "Enter an account code of 3 to 10 digits."
+		if !chart.Valid(code) {
+			fields[key] = "Enter an account number in the format of " + chart.Name + "."
 		}
 	}
 	for key, code := range map[string]string{

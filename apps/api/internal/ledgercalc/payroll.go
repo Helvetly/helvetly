@@ -2,18 +2,14 @@ package ledgercalc
 
 import "helvetly.com/api/internal/invoicecalc"
 
-// PayrollAccounts are the accounts a payroll booking posts to. The defaults follow the Swiss KMU chart; they are
-// stored with each booking and are for the accountant to confirm, not a statement of what a jurisdiction requires.
+// PayrollAccounts are the accounts a payroll booking posts to. The defaults follow the workspace's chart (Chart.Payroll);
+// they are stored with each booking and are for the accountant to confirm, not a statement of what a jurisdiction requires.
 type PayrollAccounts struct {
 	Salary            string `json:"salary"`             // wage expense: gross pay
 	EmployerCosts     string `json:"employer_costs"`     // employer contributions and costs expense
 	NetPayable        string `json:"net_payable"`        // owed to employees: net pay
 	DeductionsPayable string `json:"deductions_payable"` // owed to authorities and insurers: deductions and employer costs
 	Bank              string `json:"bank"`               // the account net pay is paid from
-}
-
-func DefaultPayrollAccounts() PayrollAccounts {
-	return PayrollAccounts{Salary: "5000", EmployerCosts: "5700", NetPayable: "2279", DeductionsPayable: "2270", Bank: "1020"}
 }
 
 // PayrollItem is one approved, complete payroll entry to book: its accrual, the reversal of an accrual a correction

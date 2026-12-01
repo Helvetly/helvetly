@@ -186,6 +186,35 @@ func TestSaveLedgerAccountsRoundTrip(t *testing.T) {
 	}
 }
 
+// TestLedgerAccountsByCountry: a workspace that never saved gets its seller country's chart; a saving from before
+// charts (no chart in it) stays exactly what it was, whatever the country.
+func TestLedgerAccountsByCountry(t *testing.T) {
+	db, raw := ledgerStore(t)
+	ctx := context.Background()
+	for _, ws := range []string{"lg-a", "lg-b"} {
+		mustExec(t, raw, `INSERT INTO invoice_settings (workspace_id, settings, updated_at) VALUES ($1, '{"seller": {"country": "DE"}}', now())`, ws)
+	}
+	if a, err := db.LedgerAccounts(ctx, "lg-a"); err != nil || !reflect.DeepEqual(a, ledgercalc.CountryChart("DE").Ledger()) || a.Chart != "de-skr03" {
+		t.Fatalf("German default = %+v, %v", a, err)
+	}
+	legacy := `{"receivables":"1100","revenue":"3400","output_vat":"2200","rounding":"3800","payables":"2000","member_payable":"2210",
+		"input_vat_material":"1170","input_vat_other":"1171","bank":{"bank_transfer":"1020","card":"1020","twint":"1020","other":"1020","cash":"1000"}}`
+	mustExec(t, raw, `INSERT INTO users (id,email,name,created_at,updated_at) VALUES ('u1','u@x.ch','U',now(),now())`)
+	mustExec(t, raw, `INSERT INTO ledger_settings (workspace_id, accounts, updated_by, updated_at) VALUES ('lg-b', $1, 'u1', now())`, legacy)
+	want := ledgercalc.DefaultAccounts()
+	want.Revenue = "3400"
+	if b, err := db.LedgerAccounts(ctx, "lg-b"); err != nil || !reflect.DeepEqual(b, want) {
+		t.Fatalf("saved before charts = %+v, %v", b, err)
+	}
+	skr04 := ledgercalc.ChartFor("de-skr04").Ledger()
+	if err := db.SaveLedgerAccounts(ctx, "lg-a", "u1", skr04, t0); err != nil {
+		t.Fatal(err)
+	}
+	if a, err := db.LedgerAccounts(ctx, "lg-a"); err != nil || !reflect.DeepEqual(a, skr04) {
+		t.Fatalf("saved SKR 04 = %+v, %v", a, err)
+	}
+}
+
 // A final invoice's breakdown already has its prepayments deducted, so nothing reverses them again.
 func TestLedgerFinalAfterPrepaymentOwesItsAmountDue(t *testing.T) {
 	db, raw := ledgerStore(t)
@@ -198,7 +227,7 @@ func TestLedgerFinalAfterPrepaymentOwesItsAmountDue(t *testing.T) {
 		t.Fatal(err)
 	}
 	rows := ledgercalc.Post(ledgercalc.DefaultAccounts(), src)
-	for _, b := range ledgercalc.Balances(rows, "2026-01-01", "2026-12-31", nil) {
+	for _, b := range ledgercalc.Balances(rows, "2026-01-01", "2026-12-31", ledgercalc.ChartFor(""), nil) {
 		if b.Account == "1100" && b.Closing != 10810 {
 			t.Fatalf("1100 = %v; want the final's amount due 108.10", b.Closing)
 		}

@@ -3,6 +3,8 @@ import { request } from '@/lib/api'
 import type { Sort, SortValue } from '@/lib/list-sort'
 
 export type LedgerAccounts = {
+  /** The chart of accounts the numbers come from (a LedgerChart's id). */
+  chart: string
   receivables: string
   revenue: string
   output_vat: string
@@ -13,6 +15,23 @@ export type LedgerAccounts = {
   input_vat_other: string
   bank: Record<string, string>
 }
+/** A chart of accounts: each posting role's account with its local name, and the settings it fills in. */
+export type LedgerChart = {
+  id: string
+  name: string
+  countries: string[]
+  default: boolean
+  language: string
+  /** The account numbers it allows, as a regular expression. */
+  pattern: string
+  accounts: Record<string, { code: string; name: string }>
+  ledger: LedgerAccounts
+}
+
+/** The chart's name for an account number, or '' when the chart does not name it. */
+export const chartAccountName = (chart: LedgerChart | undefined, code: string) =>
+  Object.values(chart?.accounts ?? {}).find((account) => account.code === code)?.name ?? ''
+
 export type LedgerBalance = {
   account: string
   name: string
@@ -51,6 +70,8 @@ export type LedgerReport = {
   from: string
   to: string
   currency: string
+  /** The chart the balances are named in. */
+  chart: string
   balances: LedgerBalance[]
   unposted: { ref: string; reason: string }[]
 }
@@ -72,6 +93,9 @@ export const fetchStatement = async (code: string, currency: string, from: strin
 
 export const fetchLedgerSettings = async () =>
   (await request<One<LedgerAccounts>>('/ledger/settings')).data
+
+export const fetchLedgerCharts = async () =>
+  (await request<One<LedgerChart[]>>('/ledger/charts')).data
 
 export const saveLedgerSettings = async (accounts: LedgerAccounts) =>
   (await request<One<LedgerAccounts>>('/ledger/settings', { method: 'PUT', json: accounts })).data

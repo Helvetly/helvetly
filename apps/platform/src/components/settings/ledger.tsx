@@ -11,6 +11,7 @@ import { FormField } from '@helvetly/ui/components/form-field'
 import { HelpPopover } from '@helvetly/ui/components/help-popover'
 import { Loader } from '@helvetly/ui/components/loader'
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from '@helvetly/ui/components/sheet'
+import { countryName } from '@helvetly/ui/lib/countries'
 import { formatDate } from '@helvetly/ui/lib/format'
 import { cn } from '@helvetly/ui/lib/utils'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
@@ -44,8 +45,10 @@ import { translate } from '@/lib/i18n'
 import { formatAmount, PAYMENT_METHODS, today, useInvoiceSettings } from '@/lib/invoices'
 import {
   balanceSortValue,
+  chartAccountName,
   DEFAULT_SORT,
   fetchLedger,
+  fetchLedgerCharts,
   fetchLedgerSettings,
   fetchStatement,
   form1099Url,
@@ -55,6 +58,7 @@ import {
   SORT_FIELDS,
   type LedgerAccounts,
   type LedgerBalance,
+  type LedgerChart,
   type SortField,
 } from '@/lib/ledger'
 import { nextSort, parseSort, sortParam, sortRows, type Sort } from '@/lib/list-sort'
@@ -102,6 +106,9 @@ const quarter = (part: string): [number, number] => {
 }
 const month = (part: string): [number, number] => [Number(part), Number(part)]
 
+/** The account classes of the Swiss SME chart (Kontenrahmen KMU), by an account's first digit; the generic chart keeps
+ * its numbering. Other charts number their classes otherwise, so their groups show the digit alone. */
+const KMU_NUMBERED = new Set(['ch-kmu', 'generic'])
 /** The account classes of the Swiss SME chart (Kontenrahmen KMU), by an account's first digit. */
 const CLASSES: Record<string, string> = {
   '1': translate('assets'),
@@ -116,7 +123,11 @@ const CLASSES: Record<string, string> = {
 }
 
 /** Balances under their account class, in chart order; the rows of a class in `sort` order. */
-export function groupByClass(balances: LedgerBalance[], sort: Sort<SortField> = DEFAULT_SORT) {
+export function groupByClass(
+  balances: LedgerBalance[],
+  sort: Sort<SortField> = DEFAULT_SORT,
+  chart = 'ch-kmu',
+) {
   const groups = new Map<string, LedgerBalance[]>()
   for (const row of balances.toSorted((a, b) => a.account.localeCompare(b.account))) {
     const key = row.account.charAt(0)
@@ -124,7 +135,7 @@ export function groupByClass(balances: LedgerBalance[], sort: Sort<SortField> = 
   }
   return [...groups].map(([key, rows]) => ({
     key,
-    name: CLASSES[key] ?? '',
+    name: KMU_NUMBERED.has(chart) ? (CLASSES[key] ?? '') : '',
     rows: sortRows(rows, (row) => balanceSortValue(row, sort.field), sort.desc),
   }))
 }
@@ -311,7 +322,12 @@ export function LedgerPage() {
             />
           </section>
         ) : (
-          <TrialBalance balances={data.balances} currency={data.currency} onOpen={setOpen} />
+          <TrialBalance
+            balances={data.balances}
+            currency={data.currency}
+            chart={data.chart}
+            onOpen={setOpen}
+          />
         )}
       </SettingsPage>
       {open && data && (
@@ -335,10 +351,12 @@ export function LedgerPage() {
 function TrialBalance({
   balances,
   currency,
+  chart,
   onOpen,
 }: {
   balances: LedgerBalance[]
   currency: string
+  chart: string
   onOpen: (row: LedgerBalance) => void
 }) {
   const pathname = usePathname()
@@ -384,7 +402,7 @@ function TrialBalance({
               <th className="w-10" aria-hidden />
             </tr>
           </thead>
-          {groupByClass(balances, sort).map((group) => (
+          {groupByClass(balances, sort, chart).map((group) => (
             <tbody key={group.key} className="border-b border-border/60 last:border-0">
               <tr className="bg-muted/40">
                 <th
@@ -638,14 +656,17 @@ function StatementDrawer({
   )
 }
 
-type AccountKey = Exclude<keyof LedgerAccounts, 'bank'>
+type AccountKey = Exclude<keyof LedgerAccounts, 'bank' | 'chart'>
+
+/** What a field is, what Helvetly posts to it and when; every help ends with where its number comes from. */
+type Field = { key: AccountKey; label: string; help: string }
 
 /** The posting accounts by what they are for, each with what posts to it. */
 const SECTIONS: {
   icon: typeof Receipt
   title: string
   description: string
-  fields: { key: AccountKey; label: string; tip: string }[]
+  fields: Field[]
 }[] = [
   {
     icon: Receipt,
@@ -655,23 +676,11 @@ const SECTIONS: {
       {
         key: 'receivables',
         label: translate('receivables'),
-        tip: translate('anIssuedInvoiceWaitsHereUntilItIsPaid'),
+        help: translate('ledgerHelpReceivables'),
       },
-      {
-        key: 'revenue',
-        label: translate('revenue'),
-        tip: translate('theNetAmountOfEveryIssuedInvoice'),
-      },
-      {
-        key: 'output_vat',
-        label: translate('outputVAT'),
-        tip: translate('theVATYouChargeOnInvoicesAndOweTheTaxOffice'),
-      },
-      {
-        key: 'rounding',
-        label: translate('rounding'),
-        tip: translate('roundingToTheNearest5Centimes'),
-      },
+      { key: 'revenue', label: translate('revenue'), help: translate('ledgerHelpRevenue') },
+      { key: 'output_vat', label: translate('outputVAT'), help: translate('ledgerHelpOutputVAT') },
+      { key: 'rounding', label: translate('rounding'), help: translate('ledgerHelpRounding') },
     ],
   },
   {
@@ -679,41 +688,73 @@ const SECTIONS: {
     title: translate('purchases'),
     description: translate('whereBookedExpensesAndTheirVATArePosted'),
     fields: [
-      {
-        key: 'payables',
-        label: translate('payables'),
-        tip: translate('aSupplierBillWaitsHereUntilItIsPaid'),
-      },
+      { key: 'payables', label: translate('payables'), help: translate('ledgerHelpPayables') },
       {
         key: 'member_payable',
         label: translate('owedToMembers'),
-        tip: translate('anExpenseAMemberPaidFromTheirOwnPocket'),
+        help: translate('ledgerHelpMemberPayable'),
       },
       {
         key: 'input_vat_material',
         label: translate('inputVATMaterialsAndServices'),
-        tip: translate('vATOnPurchasesYouCanReclaimMaterialsAndServices'),
+        help: translate('ledgerHelpInputVATMaterial'),
       },
       {
         key: 'input_vat_other',
         label: translate('inputVATInvestmentsAndOtherCosts'),
-        tip: translate('vATOnPurchasesYouCanReclaimInvestmentsAndOther'),
+        help: translate('ledgerHelpInputVATOther'),
       },
     ],
   },
 ]
 
-const CODE = /^\d{3,10}$/
+/** What lands on each payment method's account; a method without its own help gets Other's. */
+const BANK_HELP: Record<string, string> = {
+  bank_transfer: translate('ledgerHelpBankTransfer'),
+  card: translate('ledgerHelpCard'),
+  twint: translate('ledgerHelpTwint'),
+  cash: translate('ledgerHelpCash'),
+  other: translate('ledgerHelpOther'),
+}
 
-/** A message for each account code that is not 3 to 10 digits, keyed as the API keys them. */
-export function validateAccounts(draft: LedgerAccounts): FieldErrors {
+const FIELD_KEYS = SECTIONS.flatMap((section) => section.fields.map((field) => field.key))
+
+/** The numbers of a setting, to tell whether someone changed any of a chart's. */
+const numbers = (accounts: LedgerAccounts) =>
+  JSON.stringify([
+    FIELD_KEYS.map((key) => accounts[key]),
+    Object.entries(accounts.bank).toSorted(([a], [b]) => a.localeCompare(b)),
+  ])
+
+/** A message for each account number not of the chart's format, keyed as the API keys them. */
+export function validateAccounts(draft: LedgerAccounts, chart: LedgerChart): FieldErrors {
   const errors: FieldErrors = {}
-  const message = translate('enterAnAccountCodeOf3To10Digits')
-  for (const section of SECTIONS)
-    for (const { key } of section.fields) if (!CODE.test(draft[key])) errors[key] = message
-  for (const [method, code] of Object.entries(draft.bank))
-    if (!CODE.test(code)) errors[`bank.${method}`] = message
+  const code = new RegExp(chart.pattern)
+  const message = translate('enterAnAccountNumberInTheFormatOf', {
+    chart: chart.name,
+    example: chart.ledger.receivables,
+  })
+  for (const key of FIELD_KEYS) if (!code.test(draft[key])) errors[key] = message
+  for (const [method, value] of Object.entries(draft.bank))
+    if (!code.test(value)) errors[`bank.${method}`] = message
   return errors
+}
+
+const groupLabel = (key: string) =>
+  key ? key.split(',').map(countryName).join(', ') : translate('otherCountries')
+
+/** The charts under their countries' names, the seller's country first and the generic chart last. */
+export function chartGroups(charts: LedgerChart[], sellerCountry?: string) {
+  const groups = new Map<string, LedgerChart[]>()
+  for (const chart of charts) {
+    const key = chart.countries.join(',')
+    groups.set(key, [...(groups.get(key) ?? []), chart])
+  }
+  const rank = (key: string) =>
+    sellerCountry && key.split(',').includes(sellerCountry) ? 0 : key ? 1 : 2
+  return [...groups]
+    .map(([key, list]) => ({ key, label: groupLabel(key), charts: list }))
+    .toSorted((a, b) => rank(a.key) - rank(b.key) || a.label.localeCompare(b.label))
 }
 
 const methodLabel = (method: string) =>
@@ -722,37 +763,63 @@ const methodLabel = (method: string) =>
 
 const fieldId = (key: string) => `ledger-${key.replace('.', '-')}`
 
+/** The keyboard that types the chart's numbers: digits, digits with a dot, or letters too. */
+const inputModeOf = (chart: LedgerChart) =>
+  chart.pattern.includes('A-Z') ? 'text' : chart.pattern.includes('\\.') ? 'decimal' : 'numeric'
+
 function CodeField({
   id,
   label,
-  tip,
+  help,
   value,
+  chart,
   error,
   disabled,
   onChange,
 }: {
   id: string
   label: string
-  tip?: string
+  help: string
   value: string
+  chart: LedgerChart
   error?: string
   disabled: boolean
   onChange: (value: string) => void
 }) {
+  const name = chartAccountName(chart, value)
   return (
-    <FormField id={fieldId(id)} label={label} tip={tip} error={error} required>
+    <FormField
+      id={fieldId(id)}
+      label={label}
+      error={error}
+      required
+      mark={
+        <HelpPopover label={translate('about', { children: label })} title={label}>
+          <p>{help}</p>
+          <p className="text-muted-foreground">{translate('ledgerHelpUseYourAccountantsNumber')}</p>
+        </HelpPopover>
+      }
+    >
       <input
         id={fieldId(id)}
         aria-invalid={error ? true : undefined}
         aria-describedby={error ? `${fieldId(id)}-error` : undefined}
-        inputMode="numeric"
+        inputMode={inputModeOf(chart)}
         autoComplete="off"
-        maxLength={10}
+        maxLength={20}
         value={value}
         disabled={disabled}
         onChange={(event) => onChange(event.target.value.trim())}
         className={cn(inputClass, 'tabular-nums')}
       />
+      {/* a line kept even without a name, so typing never moves the fields below */}
+      <p
+        lang={chart.language}
+        title={name || undefined}
+        className="truncate text-xs text-muted-foreground"
+      >
+        {name || '\u00a0'}
+      </p>
     </FormField>
   )
 }
@@ -760,8 +827,19 @@ function CodeField({
 function AccountsDrawer({ onClose }: { onClose: () => void }) {
   const canEdit = useCan('write:ledger')
   const settings = useQuery({ queryKey: ['ledger', 'settings'], queryFn: fetchLedgerSettings })
-  return settings.data ? (
-    <AccountsForm initial={settings.data} canEdit={canEdit} onClose={onClose} />
+  const charts = useQuery({
+    queryKey: ['ledger', 'charts'],
+    queryFn: fetchLedgerCharts,
+    staleTime: Infinity,
+  })
+  const error = settings.error ?? charts.error
+  return settings.data && charts.data ? (
+    <AccountsForm
+      initial={settings.data}
+      charts={charts.data}
+      canEdit={canEdit}
+      onClose={onClose}
+    />
   ) : (
     <Sheet open onOpenChange={(next) => !next && onClose()}>
       <SheetContent side="right" showCloseButton={false} className={formDrawer}>
@@ -770,10 +848,8 @@ function AccountsDrawer({ onClose }: { onClose: () => void }) {
           description={translate('theChartOfAccountsNumbersThatInvoicesPaymentsAnd')}
           onClose={onClose}
         />
-        {settings.error ? (
-          <p className="p-5 text-body text-muted-foreground md:px-8">
-            {errorMessage(settings.error)}
-          </p>
+        {error ? (
+          <p className="p-5 text-body text-muted-foreground md:px-8">{errorMessage(error)}</p>
         ) : (
           <Loader className="flex-1" />
         )}
@@ -795,17 +871,24 @@ function focusFirst(found: FieldErrors) {
 
 function AccountsForm({
   initial,
+  charts,
   canEdit,
   onClose,
 }: {
   initial: LedgerAccounts
+  charts: LedgerChart[]
   canEdit: boolean
   onClose: () => void
 }) {
   const queryClient = useQueryClient()
+  const sellerCountry = useInvoiceSettings().data?.seller.country
   const [draft, setDraft] = useState(initial)
   const [errors, setErrors] = useState<FieldErrors>({})
   const [discarding, setDiscarding] = useState(false)
+  const [replacing, setReplacing] = useState<LedgerChart | null>(null)
+  // a saving names a known chart; anything else reads as the generic one, as the API does
+  const chart =
+    charts.find((c) => c.id === draft.chart) ?? charts.find((c) => c.id === 'generic') ?? charts[0]
   const dirty = JSON.stringify(draft) !== JSON.stringify(initial)
   const save = useMutation({
     mutationFn: () => saveLedgerSettings(draft),
@@ -831,6 +914,17 @@ function AccountsForm({
         : { ...draft, [key]: value },
     )
   }
+  const applyChart = (next: LedgerChart) => {
+    setErrors({})
+    setDraft(next.ledger)
+  }
+  // another chart replaces every number; numbers someone typed are asked about first
+  const choose = (id: string) => {
+    const next = charts.find((c) => c.id === id)
+    if (!next || next.id === draft.chart) return
+    if (chart && numbers(draft) !== numbers(chart.ledger)) setReplacing(next)
+    else applyChart(next)
+  }
   const requestClose = () => {
     if (save.isPending) return
     if (dirty) setDiscarding(true)
@@ -846,7 +940,7 @@ function AccountsForm({
           className="flex min-h-0 flex-1 flex-col"
           onSubmit={(event) => {
             event.preventDefault()
-            const found = validateAccounts(draft)
+            const found = chart ? validateAccounts(draft, chart) : {}
             setErrors(found)
             if (Object.keys(found).length) return focusFirst(found)
             save.mutate()
@@ -858,48 +952,91 @@ function AccountsForm({
             onClose={requestClose}
           />
           <div className="min-h-0 flex-1 overflow-y-auto">
-            {SECTIONS.map((section) => (
+            <FormSection
+              icon={BookOpen}
+              title={translate('chartOfAccounts')}
+              description={translate('theNumbersBelowComeFromThisChart')}
+            >
+              <FormField
+                id="ledger-chart"
+                label={translate('chart')}
+                error={errors.chart}
+                mark={
+                  <HelpPopover
+                    label={translate('about', { children: translate('chartOfAccounts') })}
+                    title={translate('chartOfAccounts')}
+                  >
+                    <p>{translate('ledgerHelpChart')}</p>
+                    <p className="text-muted-foreground">{translate('ledgerHelpChartFallback')}</p>
+                  </HelpPopover>
+                }
+              >
+                <NativeSelect
+                  id="ledger-chart"
+                  value={chart?.id}
+                  disabled={disabled}
+                  onChange={(event) => choose(event.target.value)}
+                >
+                  {chartGroups(charts, sellerCountry).map((group) => (
+                    <optgroup key={group.key} label={group.label}>
+                      {group.charts.map((c) => (
+                        <option key={c.id} value={c.id}>
+                          {c.name}
+                        </option>
+                      ))}
+                    </optgroup>
+                  ))}
+                </NativeSelect>
+              </FormField>
+            </FormSection>
+            {chart &&
+              SECTIONS.map((section) => (
+                <FormSection
+                  key={section.title}
+                  icon={section.icon}
+                  title={section.title}
+                  description={section.description}
+                >
+                  <div className="grid gap-5 sm:grid-cols-2">
+                    {section.fields.map(({ key, label, help }) => (
+                      <CodeField
+                        key={key}
+                        id={key}
+                        label={label}
+                        help={help}
+                        value={draft[key]}
+                        chart={chart}
+                        error={errors[key]}
+                        disabled={disabled}
+                        onChange={(value) => set(key, value)}
+                      />
+                    ))}
+                  </div>
+                </FormSection>
+              ))}
+            {chart && (
               <FormSection
-                key={section.title}
-                icon={section.icon}
-                title={section.title}
-                description={section.description}
+                icon={Landmark}
+                title={translate('bankAndCash')}
+                description={translate('whereAPaymentLandsByHowItWasPaid')}
               >
                 <div className="grid gap-5 sm:grid-cols-2">
-                  {section.fields.map(({ key, label, tip }) => (
+                  {Object.entries(draft.bank).map(([method, code]) => (
                     <CodeField
-                      key={key}
-                      id={key}
-                      label={label}
-                      tip={tip}
-                      value={draft[key]}
-                      error={errors[key]}
+                      key={method}
+                      id={`bank.${method}`}
+                      label={methodLabel(method)}
+                      help={BANK_HELP[method] ?? translate('ledgerHelpOther')}
+                      value={code}
+                      chart={chart}
+                      error={errors[`bank.${method}`]}
                       disabled={disabled}
-                      onChange={(value) => set(key, value)}
+                      onChange={(value) => set(`bank.${method}`, value)}
                     />
                   ))}
                 </div>
               </FormSection>
-            ))}
-            <FormSection
-              icon={Landmark}
-              title={translate('bankAndCash')}
-              description={translate('whereAPaymentLandsByHowItWasPaid')}
-            >
-              <div className="grid gap-5 sm:grid-cols-2">
-                {Object.entries(draft.bank).map(([method, code]) => (
-                  <CodeField
-                    key={method}
-                    id={`bank.${method}`}
-                    label={methodLabel(method)}
-                    value={code}
-                    error={errors[`bank.${method}`]}
-                    disabled={disabled}
-                    onChange={(value) => set(`bank.${method}`, value)}
-                  />
-                ))}
-              </div>
-            </FormSection>
+            )}
           </div>
           <div className="flex shrink-0 items-center gap-2 border-t px-5 py-3 md:px-7">
             {canEdit ? (
@@ -917,6 +1054,19 @@ function AccountsForm({
               </p>
             )}
           </div>
+          {replacing && (
+            <ConfirmDialog
+              title={translate('useTheNumbersOfChart', { chart: replacing.name })}
+              body={translate('everyAccountNumberIsReplacedWithTheChartsOwn')}
+              confirmLabel={translate('replaceNumbers')}
+              cancelLabel={translate('keepMyNumbers')}
+              tone="default"
+              onDecide={(approved) => {
+                if (approved) applyChart(replacing)
+                setReplacing(null)
+              }}
+            />
+          )}
           {discarding && (
             <ConfirmDialog
               title={translate('discardYourChanges')}
