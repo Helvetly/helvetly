@@ -154,8 +154,26 @@ export type BusyDetails = {
   description?: string
   url?: string
   all_day?: boolean
+  /** The event's own colour (#rrggbb), else its calendar's applies. */
+  color?: string
+  /** Invited people, the organiser first; `client` is the workspace's client their address belongs to. */
+  guests?: BusyGuest[]
   calendar: string
   provider: 'google' | 'microsoft'
+}
+export type BusyGuest = {
+  email: string
+  name?: string
+  response: 'accepted' | 'declined' | 'tentative' | 'needs_action'
+  organizer?: boolean
+  /** The calendar's own account. */
+  self?: boolean
+  client?: {
+    id: string
+    name: string
+    archived: boolean
+    participant?: { id: string; name: string } | null
+  } | null
 }
 /** A host's busy time from their own calendar, with the calendar's colour (#rrggbb) and, when allowed, its details. */
 export type Busy = {

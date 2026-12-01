@@ -4,7 +4,10 @@ import (
 	"context"
 	"encoding/json"
 	"html"
+	"net/mail"
+	"reflect"
 	"regexp"
+	"slices"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -12,7 +15,7 @@ import (
 	"helvetly.com/api/internal/store"
 )
 
-// An imported event's details (title, location, description, link) are stored sealed per event and shown to the
+// An imported event's details (title, location, description, link, colour, guests) are stored sealed per event and shown to the
 // calendar's own member, and to the workspace's other members only for a calendar its member shares
 // (calendar_sources.share_details). Never in the export, an API token's or Heidi's answer, the audit log or logs.
 
@@ -20,6 +23,8 @@ const (
 	maxTitle       = 200
 	maxLocation    = 300
 	maxDescription = 2000
+	maxGuests      = 50
+	maxGuestName   = 200
 )
 
 var (
@@ -29,15 +34,51 @@ var (
 )
 
 // cleanDetails makes a provider's event fields safe to keep and show: plain text (Google's description may be
-// HTML), trimmed, capped, and the link only an https URL.
-func cleanDetails(d store.BusyDetails) store.BusyDetails {
+// HTML), trimmed, capped, the link only an https URL, the colour only #rrggbb, and the guests (at most 50) only with an
+// email address each, once, the organiser first, the calendar's own account (account) marked as itself.
+func cleanDetails(d store.BusyDetails, account string) store.BusyDetails {
 	d.Title = capped(oneLine(d.Title), maxTitle)
 	d.Location = capped(oneLine(d.Location), maxLocation)
 	d.Description = capped(plainText(d.Description), maxDescription)
 	if !strings.HasPrefix(d.URL, "https://") || len(d.URL) > 2000 {
 		d.URL = ""
 	}
+	d.Color = hexColor(d.Color)
+	d.Guests = cleanGuests(d.Guests, strings.ToLower(account))
 	return d
+}
+
+func cleanGuests(in []store.BusyGuest, account string) []store.BusyGuest {
+	var out []store.BusyGuest
+	for _, g := range in {
+		g.Email = strings.ToLower(strings.TrimSpace(g.Email))
+		if a, err := mail.ParseAddress(g.Email); err != nil || a.Address != g.Email || len(g.Email) > 254 ||
+			slices.ContainsFunc(out, func(o store.BusyGuest) bool { return o.Email == g.Email }) {
+			continue
+		}
+		g.Name = capped(oneLine(g.Name), maxGuestName)
+		if strings.EqualFold(g.Name, g.Email) {
+			g.Name = ""
+		}
+		if g.Response != "accepted" && g.Response != "declined" && g.Response != "tentative" {
+			g.Response = "needs_action"
+		}
+		g.Self = g.Self || g.Email == account
+		if out = append(out, g); len(out) == maxGuests {
+			break
+		}
+	}
+	// the organiser first, the others as the provider lists them
+	slices.SortStableFunc(out, func(a, b store.BusyGuest) int {
+		switch {
+		case a.Organizer == b.Organizer:
+			return 0
+		case a.Organizer:
+			return -1
+		}
+		return 1
+	})
+	return out
 }
 
 func oneLine(s string) string { return strings.Join(strings.Fields(s), " ") }
@@ -62,7 +103,7 @@ func capped(s string, n int) string {
 func detailsField(externalID string) string { return "event details|" + externalID }
 
 func (s sealer) sealDetails(workspaceID, connectionID, externalID string, d store.BusyDetails) ([]byte, error) {
-	if d == (store.BusyDetails{}) {
+	if reflect.ValueOf(d).IsZero() {
 		return nil, nil
 	}
 	raw, err := json.Marshal(d)

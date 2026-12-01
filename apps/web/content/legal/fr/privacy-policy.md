@@ -148,8 +148,11 @@ Helvetly ou dans les paramètres du compte du fournisseur.
   d’autorisations équivalentes. **Zoom** sert uniquement à créer, modifier et supprimer les réunions des séances en
   ligne dans le compte Zoom du membre.
 - Helvetly stocke, chiffrés, les jetons d’accès et, pour chaque événement importé, son horaire et ses détails (titre,
-  lieu, description, lien). Les détails sont visibles par le membre qui a connecté l’agenda, et par les autres membres
-  de l’espace de travail seulement s’il les partage pour cet agenda ; les autres voient « Occupé ».
+  lieu, description, lien, la couleur de l’événement et ses invités : leurs noms, adresses e-mail et réponses). Les
+  détails sont visibles par le membre qui a connecté l’agenda, et par les autres membres de l’espace de travail
+  seulement s’il les partage pour cet agenda ; les autres voient « Occupé ». Les adresses e-mail des invités sont
+  comparées uniquement aux clients de l’espace de travail, pour indiquer avec quel client a lieu un événement ; cette
+  correspondance n’est pas enregistrée.
 - Ces données servent uniquement à afficher les disponibilités, éviter les doubles réservations et synchroniser les
   séances avec l’agenda du membre. Elles ne sont ni vendues, ni utilisées à des fins publicitaires, ni communiquées à
   des tiers sauf obligation légale, ni incluses dans l’export de l’espace de travail, et jamais envoyées à OpenAI, à

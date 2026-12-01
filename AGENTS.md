@@ -344,9 +344,12 @@ are the reference.
   through one creates the client. Calendar sync (Google, Microsoft; each pair of settings both or neither; feature `calendar_sync`,
   every paid plan, not Free, whose sessions keep the iCal feed) is per workspace and member: tokens sealed (HKDF of `SECRET_KEY`, AAD workspace + connection + field), each occurrence
   pushed as its own event through `calendar_push_queue`, busy times imported with their event's details (title,
-  location, plain-text description, link, all-day) sealed per event like the tokens (`calendar_busy.details`), shown
-  in the calendar's colour: to the calendar's own member always, to the workspace's other members only for a calendar
-  its member shares (`calendar_sources.share_details`, audited `scheduling.calendar_sharing_changed`), else "Busy";
+  location, plain-text description, link, all-day, Google's event colour, at most 50 guests with their responses;
+  Microsoft's category colours need a mailbox scope we do not ask for) sealed per event like the tokens
+  (`calendar_busy.details`), shown in the event's colour, else the calendar's: to the calendar's own member always, to
+  the workspace's other members only for a calendar its member shares (`calendar_sources.share_details`, audited
+  `scheduling.calendar_sharing_changed`), else "Busy"; a guest's address links to the workspace's live client (its
+  own email or a person's, archived marked) at read time for a viewer with `read:clients`, never stored;
   `GET /api/v1/scheduling/busy` opens them per viewer and only in a personal session (`auth.PersonalSession`: never
   for an API token, MCP or Heidi), and never into the audit log, logs or the export, a move outside applied as
   the host's `this` reschedule (`MoveFromCalendar`), a delete outside only detaches. Webhooks on `PUBLIC_URL` (https

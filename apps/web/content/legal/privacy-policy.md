@@ -133,9 +133,11 @@ Helvetly or in the provider's account settings.
   and `calendar.calendarlist.readonly`, to list the member's calendars so the member can choose them. Microsoft is
   asked for the equivalent permissions. **Zoom** is used only to create, change and delete meetings for online
   sessions in the member's own Zoom account.
-- Helvetly stores the access tokens and, for each imported event, its time and details (title, location,
-  description, link), encrypted. The details are shown to the member who connected the calendar, and to other
-  members of the workspace only if that member shares them for that calendar; everyone else sees "Busy".
+- Helvetly stores the access tokens and, for each imported event, its time and details (title, location, description,
+  link, the event's colour and its guests: their names, email addresses and responses), encrypted. The details are
+  shown to the member who connected the calendar, and to other members of the workspace only if that member shares
+  them for that calendar; everyone else sees "Busy". Guests' email addresses are compared only with the workspace's
+  own clients, to show which client an event is with; the match is not stored.
 - The data is used only to show availability, prevent double bookings and keep sessions in sync with the member's
   calendar. It is not sold, not used for advertising, not shared with anyone else unless the law requires it, not
   included in the workspace export, and never sent to OpenAI, Heidi or any other AI model.

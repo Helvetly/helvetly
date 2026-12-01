@@ -3,6 +3,7 @@ package scheduling
 import (
 	"cmp"
 	"context"
+	"slices"
 	"strconv"
 	"time"
 
@@ -160,17 +161,61 @@ type BusyBlock struct {
 // BusyDetails is the imported event as its calendar shows it, and which calendar that is.
 type BusyDetails struct {
 	store.BusyDetails
-	Calendar string `json:"calendar"`
-	Provider string `json:"provider"`
+	Guests   []BusyGuest `json:"guests"`
+	Calendar string      `json:"calendar"`
+	Provider string      `json:"provider"`
 }
 
-func busyView(b store.BusyBlock) BusyBlock {
+// BusyGuest is an invited person of the event, with the client their address belongs to for a viewer who may read
+// clients.
+type BusyGuest struct {
+	store.BusyGuest
+	Client *GuestClient `json:"client"`
+}
+
+// GuestClient is a guest's client: archived ones are still found, and the participant when found through one.
+type GuestClient struct {
+	ID          string `json:"id"`
+	Name        string `json:"name"`
+	Archived    bool   `json:"archived"`
+	Participant *Ref   `json:"participant"`
+}
+
+// guestEmails is the addresses of the blocks' guests that may be a client's: not the calendar's own account.
+func guestEmails(blocks []store.BusyBlock) []string {
+	var out []string
+	for _, b := range blocks {
+		if b.Details == nil {
+			continue
+		}
+		for _, g := range b.Details.Guests {
+			if !g.Self && !slices.Contains(out, g.Email) {
+				out = append(out, g.Email)
+			}
+		}
+	}
+	return out
+}
+
+// busyView is the block as the API answers it; clients are the guests' clients by address (none to link).
+func busyView(b store.BusyBlock, clients map[string]store.GuestClient) BusyBlock {
 	v := BusyBlock{HostID: b.UserID, StartsAt: b.StartsAt, EndsAt: b.EndsAt}
 	if b.Color != "" {
 		v.Color = &b.Color
 	}
-	if b.Details != nil {
-		v.Details = &BusyDetails{BusyDetails: *b.Details, Calendar: b.CalendarName, Provider: b.Provider}
+	if b.Details == nil {
+		return v
+	}
+	v.Details = &BusyDetails{BusyDetails: *b.Details, Guests: []BusyGuest{}, Calendar: b.CalendarName, Provider: b.Provider}
+	for _, g := range b.Details.Guests {
+		guest := BusyGuest{BusyGuest: g}
+		if c, ok := clients[g.Email]; ok && !g.Self {
+			guest.Client = &GuestClient{ID: c.ClientID, Name: c.ClientName, Archived: c.Archived}
+			if c.ParticipantID != "" {
+				guest.Client.Participant = &Ref{ID: c.ParticipantID, Name: c.ParticipantName}
+			}
+		}
+		v.Details.Guests = append(v.Details.Guests, guest)
 	}
 	return v
 }

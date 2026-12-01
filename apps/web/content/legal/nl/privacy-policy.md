@@ -125,8 +125,10 @@ accountinstellingen van de aanbieder.
   worden de overeenkomstige machtigingen gevraagd. **Zoom** wordt alleen gebruikt om vergaderingen voor online sessies
   in het eigen Zoom-account van het lid te maken, te wijzigen en te verwijderen.
 - Helvetly bewaart de toegangstokens en, per geïmporteerde afspraak, de tijd en details (titel, locatie, beschrijving,
-  link) versleuteld. De details ziet het lid dat de agenda koppelde, en andere leden van de werkruimte alleen als het
-  lid ze voor die agenda deelt; anderen zien „Bezet”.
+  link, de kleur van de afspraak en de gasten: hun namen, e-mailadressen en antwoorden) versleuteld. De details ziet
+  het lid dat de agenda koppelde, en andere leden van de werkruimte alleen als het lid ze voor die agenda deelt;
+  anderen zien „Bezet”. De e-mailadressen van gasten worden alleen vergeleken met de eigen klanten van de werkruimte,
+  om te tonen met welke klant een afspraak is; die koppeling wordt niet opgeslagen.
 - De gegevens dienen alleen om beschikbaarheid te tonen, dubbele boekingen te voorkomen en sessies met de agenda van
   het lid te synchroniseren. Ze worden niet verkocht, niet voor reclame gebruikt, met niemand gedeeld tenzij de wet dat
   eist, niet opgenomen in de export van de werkruimte en nooit naar OpenAI, Heidi of een ander AI-model gestuurd.
