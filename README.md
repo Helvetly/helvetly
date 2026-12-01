@@ -76,26 +76,22 @@ TanStack Query, Turborepo, Vitest, Storybook and Playwright.
 
 All interfaces keep their English source catalogs (`src/messages/en.json`) in each app and `packages/ui`.
 The public website, signed-in application and client portal support English (`en-GB`), Swiss Standard
-German (`de-CH`), French (`fr-CH`) and Italian (`it-CH`). The applications' enabled languages are listed
-in `browserLocales` in `packages/i18n/src/locales.json`; enable another language there only after
-translating both applications.
-The public website additionally supports Dutch (`nl-NL`), Czech (`cs-CZ`) and Swedish (`sv-SE`),
-including help, guides and legal texts. These languages are public-only; platform and portal language
-selection falls back to an existing preference, a supported browser language or English.
+German (`de-CH`), French (`fr-CH`), Italian (`it-CH`), Dutch (`nl-NL`), Czech (`cs-CZ`) and Swedish (`sv-SE`).
+The applications' enabled languages are listed in `browserLocales` in `packages/i18n/src/locales.json`;
+enable another language there once both applications have complete catalogs.
 The shared `packages/i18n` runtime provides typed keys, ICU messages, interpolation and English fallback.
 User data, API identifiers and the language of issued financial documents remain separate from interface language.
 
 To enable another language, add it to `packages/i18n/src/locales.json`, add its JSON catalogs next to
-`en.json`, and import them into each `src/lib/i18n.ts` (`createMessages({ en, de, fr, it })` in platform and portal,
-`createTranslators` with all public catalogs on the website). Public-only languages stay out of `browserLocales`.
+`en.json`, and import them in the corresponding `src/lib/i18n.ts` files.
 Translate complete messages; ICU plural rules are available for counts.
 Marketing and documentation keep English at the existing URLs; other languages use prefixes such as `/de/`.
 The website is one static export and one `next dev` server for every configured language: English pages live in
 `apps/web/src/app/(default)` at the root, the others in `app/[lang]`, and both render the same page components.
 
 Platform and portal keep all routes unprefixed. Open a link with `?lang=en` to select a supported language and save it
-under `helvetly.language` in that origin's `localStorage`. Without a supported query parameter, the saved
-language is used, then English. The language menu changes `?lang` while preserving other query parameters
+under `helvetly.language` in that origin's `localStorage`. Without a supported query parameter, the apps use the saved preference, then the first supported browser
+language, then English. The language menu changes `?lang` while preserving other query parameters
 and the fragment; switching reloads the page so module-level labels use the selected language too.
 Blocked storage still allows explicit language links. Each origin keeps its own preference.
 The menu appears only when more than one language is enabled. Adding languages requires a rebuild.
