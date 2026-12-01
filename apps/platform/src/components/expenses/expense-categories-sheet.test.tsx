@@ -4,8 +4,14 @@ import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 
 import type { ExpenseCategory } from '@/lib/expenses'
+import { findChart } from '@/mocks/ledger-charts'
 
-import { categoryChanges, draftErrors, ExpenseCategoriesSheet } from './expense-categories-sheet'
+import {
+  categoryChanges,
+  chartAccounts,
+  draftErrors,
+  ExpenseCategoriesSheet,
+} from './expense-categories-sheet'
 
 afterEach(() => vi.unstubAllGlobals())
 
@@ -45,6 +51,36 @@ test.each([
   ['a 3-digit account', 'Coworking', '600', { account_code: expect.stringMatching(/4-digit/) }],
 ])('a draft with %s', (_, name, account, want) => {
   expect(draftErrors({ name, account, vat: 'standard' }, [travel, old])).toEqual(want)
+})
+
+test.each([
+  ['fr-pcg', '613500', {}],
+  [
+    'fr-pcg',
+    '6000',
+    { account_code: expect.stringMatching(/format of Plan comptable général.*628000/) },
+  ],
+  ['ch-kmu', '6000', {}],
+  ['ch-kmu', '60a0', { account_code: expect.stringMatching(/format of Kontenrahmen KMU.*6700/) }],
+])('on %s, account %s', (id, account, want) => {
+  expect(
+    draftErrors({ name: 'Coworking', account, vat: '' }, [travel], undefined, findChart(id)),
+  ).toEqual(want)
+})
+
+test('a chart with expense accounts offers the numbers of its categories, under their headings', () => {
+  const rent = {
+    ...travel,
+    id: 'exc_3',
+    name: 'Rent',
+    account_code: '613200',
+    preset: 'rent',
+    group: 'premises' as const,
+  }
+  const accounts = chartAccounts(findChart('fr-pcg'), [travel, rent])
+  // Travel's Swiss number is not of the French chart's format: booked on it, it is not offered for new ones.
+  expect([...accounts]).toEqual([['613200', { label: 'Rent & premises', group: 'premises' }]])
+  expect(chartAccounts(findChart('ch-kmu'), [rent]).get('6000')?.group).toBe('premises')
 })
 
 test('an edit keeps its own name and a legacy account', () => {

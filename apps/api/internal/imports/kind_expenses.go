@@ -45,6 +45,9 @@ var expensesKind = Kind{
 		if err := q.SeedExpenseCategories(ctx, workspaceID, func() string { return auth.NewID("exc") }, time.Now().UTC()); err != nil {
 			return "", err
 		}
+		if err := q.SyncCategoryAccounts(ctx, workspaceID); err != nil {
+			return "", err
+		}
 		list, err := q.ExpenseCategories(ctx, workspaceID, false)
 		if err != nil {
 			return "", err
@@ -382,6 +385,9 @@ var (
 // resolving the answer. The key is the catalogue preset when the category has one, else its id.
 func receiptCategories(ctx context.Context, q store.Q, workspaceID string) ([]receiptCategory, string, error) {
 	if err := q.SeedExpenseCategories(ctx, workspaceID, func() string { return auth.NewID("exc") }, time.Now().UTC()); err != nil {
+		return nil, "", err
+	}
+	if err := q.SyncCategoryAccounts(ctx, workspaceID); err != nil {
 		return nil, "", err
 	}
 	list, err := q.ExpenseCategories(ctx, workspaceID, false)

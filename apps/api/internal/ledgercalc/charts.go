@@ -30,7 +30,10 @@ type Chart struct {
 	Pattern   string                  `json:"pattern"`
 	Income    string                  `json:"income"`
 	Accounts  map[string]ChartAccount `json:"accounts"`
-	// Verify names the roles whose number is a documented fallback still to be confirmed ("all": every role).
+	// Expenses is the account of each expense role (ExpenseRoles); none keeps the catalogue's own (KMU) numbers.
+	Expenses map[string]string `json:"expenses,omitempty"`
+	// Verify names the roles whose number is a documented fallback still to be confirmed ("all": every role,
+	// "expenses": the expense accounts).
 	Verify  []string `json:"verify,omitempty"`
 	pattern *regexp.Regexp
 }
@@ -44,17 +47,56 @@ const (
 //go:embed charts.json
 var chartsJSON []byte
 
-var charts = loadCharts()
+// ExpenseRole is a kind of expense of the category catalogue: the heading its categories are listed under (Group) and
+// the catalogue entries (store.CategoryPresets keys) it covers.
+type ExpenseRole struct {
+	Group   string   `json:"group"`
+	Presets []string `json:"presets"`
+}
 
-func loadCharts() []Chart {
-	var f struct{ Charts []Chart }
+var charts, ExpenseRoles = loadCharts()
+
+func loadCharts() ([]Chart, map[string]ExpenseRole) {
+	var f struct {
+		Charts       []Chart
+		ExpenseRoles map[string]ExpenseRole `json:"expense_roles"`
+	}
 	if err := json.Unmarshal(chartsJSON, &f); err != nil {
 		panic("ledgercalc: charts.json: " + err.Error())
 	}
 	for i := range f.Charts {
 		f.Charts[i].pattern = regexp.MustCompile(f.Charts[i].Pattern)
 	}
-	return f.Charts
+	return f.Charts, f.ExpenseRoles
+}
+
+// expenseRole is the role of a catalogue entry, "" for none.
+func expenseRole(preset string) string {
+	for role, r := range ExpenseRoles {
+		if slices.Contains(r.Presets, preset) {
+			return role
+		}
+	}
+	return ""
+}
+
+// ExpenseGroup is the heading a catalogue entry's category is listed under, "" for none.
+func ExpenseGroup(preset string) string { return ExpenseRoles[expenseRole(preset)].Group }
+
+// ExpenseAccount is the chart's account for a catalogue entry: its role's expense account, else the chart's account of
+// that role (wages, social security), else its expense account "other"; "" when the chart keeps the catalogue's own.
+func (c Chart) ExpenseAccount(preset string) string {
+	if len(c.Expenses) == 0 {
+		return ""
+	}
+	role := expenseRole(preset)
+	if code, ok := c.Expenses[role]; ok {
+		return code
+	}
+	if a, ok := c.Accounts[role]; ok {
+		return a.Code
+	}
+	return c.Expenses["other"]
 }
 
 // Charts lists every chart in the order of charts.json.

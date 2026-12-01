@@ -48,7 +48,7 @@ export function ExpenseCategoryField({
     value: key(category),
     label: categoryLabel(category),
     hint: category.account_code,
-    group: categoryGroup(category.account_code),
+    group: categoryGroup(category),
   }))
   const suggested =
     by === 'name' &&
@@ -58,9 +58,13 @@ export function ExpenseCategoryField({
       ? value.trim()
       : ''
 
+  // Other operating costs, on the workspace's chart once its catalogue category follows it.
+  const defaultAccount =
+    categories.data?.find((category) => category.preset === 'other_operating')?.account_code ??
+    DEFAULT_ACCOUNT
   const openWith = (next: string) => {
     setName(next)
-    setAccount(DEFAULT_ACCOUNT)
+    setAccount(defaultAccount)
     create.reset()
     setOpen(true)
   }

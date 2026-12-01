@@ -34,13 +34,66 @@ func TestChartsCoverEveryRole(t *testing.T) {
 			names[a.Code] = a.Name
 		}
 		for _, v := range c.Verify {
-			if v != "all" && !slices.Contains(Roles, v) {
+			if v != "all" && v != "expenses" && !slices.Contains(Roles, v) {
 				t.Errorf("%s: verify names unknown role %q", c.ID, v)
 			}
 		}
 	}
 	if c, ok := FindChart(GenericChart); !ok || len(c.Countries) != 0 {
 		t.Errorf("generic chart %+v", c)
+	}
+}
+
+// TestExpenseAccounts: each expense role is listed under a heading of the categories list, a catalogue entry has one
+// role, and a chart's expense accounts are income-statement accounts of its format with one for "other".
+func TestExpenseAccounts(t *testing.T) {
+	groups := []string{"goods", "staff", "premises", "vehicles", "insurance", "administration", "marketing", "finance", "other"}
+	seen := map[string]string{}
+	for role, r := range ExpenseRoles {
+		if !slices.Contains(groups, r.Group) || len(r.Presets) == 0 {
+			t.Errorf("role %s: group %q, %d presets", role, r.Group, len(r.Presets))
+		}
+		for _, p := range r.Presets {
+			if other, dup := seen[p]; dup {
+				t.Errorf("preset %s is in %s and %s", p, other, role)
+			}
+			seen[p] = role
+		}
+	}
+	for _, c := range Charts() {
+		if len(c.Expenses) == 0 {
+			continue
+		}
+		if _, ok := c.Expenses["other"]; !ok {
+			t.Errorf("%s: no expense account other", c.ID)
+		}
+		for role, code := range c.Expenses {
+			if _, ok := ExpenseRoles[role]; !ok {
+				t.Errorf("%s: unknown expense role %q", c.ID, role)
+			}
+			if !c.Valid(code) || !c.isIncomeStatement(code) {
+				t.Errorf("%s: %s = %q is not an income-statement account of the format %s", c.ID, role, code, c.Pattern)
+			}
+		}
+	}
+}
+
+func TestExpenseAccount(t *testing.T) {
+	for _, tc := range []struct{ chart, preset, code string }{
+		{"ch-kmu", "rent", ""}, {GenericChart, "rent", ""},
+		{"fr-pcg", "rent", "613200"}, {"fr-pcg", "telecom", "626000"},
+		{"fr-pcg", "wages", "641000"}, {"fr-pcg", "pension_bvg", "645000"}, // the chart's payroll accounts
+		{"us-quickbooks", "freight", "69000"}, // no freight account: the chart's other expenses
+		{"pl-zpk", "travel", "409"}, {"it-common", "rent", "33.01"},
+	} {
+		if got := ChartFor(tc.chart).ExpenseAccount(tc.preset); got != tc.code {
+			t.Errorf("%s %s: %q, want %q", tc.chart, tc.preset, got, tc.code)
+		}
+	}
+	for preset, group := range map[string]string{"telecom": "administration", "direct_taxes": "finance", "temp_staff": "staff", "nope": ""} {
+		if got := ExpenseGroup(preset); got != group {
+			t.Errorf("%s: group %q, want %q", preset, got, group)
+		}
 	}
 }
 

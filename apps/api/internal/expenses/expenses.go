@@ -3,6 +3,7 @@
 package expenses
 
 import (
+	"cmp"
 	"context"
 	"encoding/csv"
 	"encoding/json"
@@ -19,6 +20,7 @@ import (
 
 	"helvetly.com/api/internal/approvals"
 	"helvetly.com/api/internal/auth"
+	"helvetly.com/api/internal/ledgercalc"
 	"helvetly.com/api/internal/notifications"
 	"helvetly.com/api/internal/retention"
 	"helvetly.com/api/internal/storage"
@@ -923,6 +925,9 @@ func (s *Service) categories(w http.ResponseWriter, r *http.Request, sess store.
 	if err := s.db.SeedExpenseCategories(r.Context(), sess.Workspace.ID, func() string { return auth.NewID("exc") }, s.now()); err != nil {
 		return err
 	}
+	if err := s.db.SyncCategoryAccounts(r.Context(), sess.Workspace.ID); err != nil {
+		return err
+	}
 	list, err := s.db.ExpenseCategories(r.Context(), sess.Workspace.ID, r.URL.Query().Get("include_archived") == "1")
 	if err != nil {
 		return err
@@ -943,7 +948,8 @@ type categoryInput struct {
 	IsArchived   *bool   `json:"is_archived"`
 }
 
-func (c *categoryInput) validate(create bool) error {
+// validate checks an account number against the workspace's chart, as the ledger's Accounts do.
+func (c *categoryInput) validate(create bool, chart ledgercalc.Chart) error {
 	invalid := map[string]string{}
 	if c.Name != nil {
 		*c.Name = strings.TrimSpace(*c.Name)
@@ -954,8 +960,9 @@ func (c *categoryInput) validate(create bool) error {
 	if (create && c.Name == nil) || (c.Name != nil && (*c.Name == "" || len([]rune(*c.Name)) > 100)) {
 		invalid["name"] = "Enter a name of up to 100 characters."
 	}
-	if (create && c.AccountCode == nil) || (c.AccountCode != nil && !accountCode(*c.AccountCode)) {
-		invalid["account_code"] = "Enter the account number: 3 to 10 digits, such as 6640."
+	if (create && c.AccountCode == nil) || (c.AccountCode != nil && !chart.Valid(*c.AccountCode)) {
+		example := cmp.Or(chart.ExpenseAccount("other_operating"), "6700")
+		invalid["account_code"] = "Enter an account number in the format of " + chart.Name + ", such as " + example + "."
 	}
 	if c.VATTreatment != nil && !slices.Contains([]string{"standard", "reduced", "lodging", "exempt", "none"}, *c.VATTreatment) {
 		invalid["vat_treatment"] = "Choose standard, reduced, accommodation, no VAT or exempt."
@@ -966,16 +973,10 @@ func (c *categoryInput) validate(create bool) error {
 	return nil
 }
 
-func accountCode(v string) bool {
-	if len(v) < 3 || len(v) > 10 {
-		return false
-	}
-	for _, r := range v {
-		if r < '0' || r > '9' {
-			return false
-		}
-	}
-	return true
+// expenseChart is the workspace's chart of accounts, whose format a category's account takes.
+func (s *Service) expenseChart(r *http.Request, sess store.Session) (ledgercalc.Chart, error) {
+	a, err := s.db.LedgerAccounts(r.Context(), sess.Workspace.ID)
+	return ledgercalc.ChartFor(a.Chart), err
 }
 
 var errCategoryTaken = validationFailed(map[string]string{"name": "Another category already has this name."})
@@ -988,7 +989,11 @@ func (s *Service) createCategory(w http.ResponseWriter, r *http.Request, sess st
 	if !s.auth.Decode(w, r, &in) {
 		return nil
 	}
-	if err := in.validate(true); err != nil {
+	chart, err := s.expenseChart(r, sess)
+	if err != nil {
+		return err
+	}
+	if err := in.validate(true, chart); err != nil {
 		return err
 	}
 	id := auth.NewID("exc")
@@ -1015,11 +1020,21 @@ func (s *Service) updateCategory(w http.ResponseWriter, r *http.Request, sess st
 	if !s.auth.Decode(w, r, &in) {
 		return nil
 	}
-	if err := in.validate(false); err != nil {
+	chart, err := s.expenseChart(r, sess)
+	if err != nil {
+		return err
+	}
+	if in.AccountCode != nil {
+		// A category keeps the account it has, of whatever format: only a new one must be of the chart's.
+		if current, err := s.db.ExpenseCategory(r.Context(), sess.Workspace.ID, r.PathValue("id")); err == nil && current.AccountCode == strings.TrimSpace(*in.AccountCode) {
+			in.AccountCode = nil
+		}
+	}
+	if err := in.validate(false, chart); err != nil {
 		return err
 	}
 	var found bool
-	err := s.db.Tx(r.Context(), func(q store.Q) error {
+	err = s.db.Tx(r.Context(), func(q store.Q) error {
 		var err error
 		found, err = q.UpdateExpenseCategory(r.Context(), sess.Workspace.ID, r.PathValue("id"), in.Name, in.AccountCode, in.VATTreatment, in.IsArchived, s.now())
 		if err != nil || !found || in.Name == nil {

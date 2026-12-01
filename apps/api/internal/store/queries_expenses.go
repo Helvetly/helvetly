@@ -14,6 +14,7 @@ import (
 	"github.com/jackc/pgx/v5/pgconn"
 
 	"helvetly.com/api/internal/invoicecalc"
+	"helvetly.com/api/internal/ledgercalc"
 )
 
 // Expenses, their lines, receipts and categories (docs/expenses-contract.md). The structs are the API's JSON.
@@ -43,6 +44,8 @@ type ExpenseCategory struct {
 	VATTreatment  *string `json:"vat_treatment"`
 	IsArchived    bool    `json:"is_archived"`
 	ExpensesCount int     `json:"expenses_count"`
+	// Group: the heading a catalogue category is listed under (ledgercalc.ExpenseGroup), whatever its chart's number.
+	Group string `json:"group,omitempty"`
 }
 
 // ExpenseLine is one amount at one VAT rate, or one item; an item's own category (null: the expense's) takes its
@@ -264,12 +267,40 @@ func (q Q) SeedExpenseCategories(ctx context.Context, workspaceID string, newID 
 	return err
 }
 
+// SyncCategoryAccounts moves the catalogue categories whose account no person changed onto the accounts of the
+// workspace's chart (ledgercalc.Chart.ExpenseAccount; the catalogue's own on a chart without expense accounts). One
+// with a booked expense keeps its account, as an edit would: the ledger posts it with the category's.
+func (q Q) SyncCategoryAccounts(ctx context.Context, workspaceID string) error {
+	accounts, err := q.LedgerAccounts(ctx, workspaceID)
+	if err != nil {
+		return err
+	}
+	chart := ledgercalc.ChartFor(accounts.Chart)
+	keys, codes := make([]string, len(CategoryPresets)), make([]string, len(CategoryPresets))
+	for i, p := range CategoryPresets {
+		keys[i], codes[i] = p.Key, p.Account
+		if code := chart.ExpenseAccount(p.Key); code != "" {
+			codes[i] = code
+		}
+	}
+	_, err = q.db.Exec(ctx, `UPDATE expense_categories c SET account_code = d.code
+		FROM unnest($2::text[], $3::text[]) AS d(key, code)
+		WHERE c.workspace_id = $1 AND c.preset = d.key AND c.chart_account AND c.account_code <> d.code
+		AND NOT EXISTS (SELECT 1 FROM expenses e WHERE e.category_id = c.id AND e.status <> 'draft')
+		AND NOT EXISTS (SELECT 1 FROM expense_lines l JOIN expenses e ON e.id = l.expense_id
+			WHERE l.category_id = c.id AND e.status <> 'draft')`, workspaceID, keys, codes)
+	return err
+}
+
 const categoryColumns = `c.id, c.name, c.account_code, c.preset, c.vat_treatment, c.archived_at IS NOT NULL,
 	(SELECT count(*) FROM expenses e WHERE e.category_id = c.id AND e.deleted_at IS NULL)`
 
 func scanCategory(row interface{ Scan(...any) error }) (ExpenseCategory, error) {
 	var c ExpenseCategory
 	err := row.Scan(&c.ID, &c.Name, &c.AccountCode, &c.Preset, &c.VATTreatment, &c.IsArchived, &c.ExpensesCount)
+	if c.Preset != nil {
+		c.Group = ledgercalc.ExpenseGroup(*c.Preset)
+	}
 	return c, err
 }
 
@@ -311,7 +342,8 @@ func (q Q) CreateExpenseCategory(ctx context.Context, workspaceID, id, name, cod
 	return categoryErr(err)
 }
 
-// UpdateExpenseCategory runs in a transaction; booked categories keep their name and account. A new name ends the preset.
+// UpdateExpenseCategory runs in a transaction; booked categories keep their name and account. A new name ends the preset,
+// another account its following the chart (SyncCategoryAccounts).
 // Nil leaves a field alone; false means there is no such category.
 func (q Q) UpdateExpenseCategory(ctx context.Context, workspaceID, id string, name, code, vat *string, archived *bool, now time.Time) (bool, error) {
 	var currentName, currentCode string
@@ -334,6 +366,7 @@ func (q Q) UpdateExpenseCategory(ctx context.Context, workspaceID, id string, na
 		}
 	}
 	tag, err := q.db.Exec(ctx, `UPDATE expense_categories SET name = COALESCE($3, name), account_code = COALESCE($4, account_code),
+		chart_account = chart_account AND ($4::text IS NULL OR $4 = account_code),
 		preset = CASE WHEN $3::text IS NULL OR $3 = name THEN preset END,
 		archived_at = CASE WHEN $5::boolean IS NULL THEN archived_at WHEN $5 THEN COALESCE(archived_at, $6) END, updated_at = $6,
 		vat_treatment = COALESCE($7, vat_treatment)

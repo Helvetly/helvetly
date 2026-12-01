@@ -13908,11 +13908,26 @@
           },
           "account_code": {
             "type": "string",
-            "description": "Account of the chart of accounts (Swiss KMU-Kontenrahmen by default), e.g. 6640."
+            "description": "Account of the workspace's chart of accounts (its seller country's by default), e.g. 6640 in the Swiss KMU-Kontenrahmen. A catalogue category whose account nobody changed follows the chart."
           },
           "preset": {
             "type": ["string", "null"],
             "description": "The catalogue entry the category is, such as travel; its name is then in the asker's language (?lang, else Accept-Language: en, de, fr or it). Null for a category someone named."
+          },
+          "group": {
+            "type": "string",
+            "enum": [
+              "goods",
+              "staff",
+              "premises",
+              "vehicles",
+              "insurance",
+              "administration",
+              "marketing",
+              "finance",
+              "other"
+            ],
+            "description": "The heading a catalogue category is listed under; absent for a category someone named."
           },
           "vat_treatment": {
             "type": ["string", "null"],
