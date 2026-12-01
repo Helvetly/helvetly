@@ -50,6 +50,8 @@ import {
 import { useEffect, useState, type ComponentProps, type ReactNode } from 'react'
 import { toast } from 'sonner'
 
+import { offerUpgrade, useFeatureLock } from '@/components/billing/feature-lock'
+import { PlanChip } from '@/components/billing/upgrade'
 import { ListSearch, ListToolbar } from '@/components/data/list-toolbar'
 import { RecordLink } from '@/components/record-link'
 import { Person, type PersonRef } from '@/components/user-avatar'
@@ -127,16 +129,27 @@ export function eventLook(event: Pick<FinancialEvent, 'kind' | 'category'>): {
 }
 
 export function AuditLogSettings() {
+  const lock = useFeatureLock('data_export')
   return (
     <>
       <SettingsHeader
         actions={
-          <Button asChild variant="outline" size="sm">
-            <a href={localizedHref(exportUrl())} download>
-              <Download />
-              {translate('exportCSV2')}
-            </a>
-          </Button>
+          lock ? (
+            <span className="flex items-center gap-2">
+              <PlanChip feature={lock.feature} plan={lock.plan} />
+              <Button variant="outline" size="sm" onClick={() => offerUpgrade(lock)}>
+                <Download />
+                {translate('exportCSV2')}
+              </Button>
+            </span>
+          ) : (
+            <Button asChild variant="outline" size="sm">
+              <a href={localizedHref(exportUrl())} download>
+                <Download />
+                {translate('exportCSV2')}
+              </a>
+            </Button>
+          )
         }
       />
       <SettingsPage

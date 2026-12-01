@@ -366,3 +366,25 @@ export const ListPhone: Story = {
     )
   },
 }
+
+/** Uploading and deleting are client edits: a member who can only see clients gets the files without either. */
+export const ReadOnly: Story = {
+  parameters: {
+    msw: {
+      handlers: [
+        sessionHandler({ role: 'member', scopes: ['read:clients', 'read:documents'] }),
+        ...handlers([receipt]),
+      ],
+    },
+  },
+  play: async () => {
+    const files = await panel()
+    await expect(await files.findByText('Receipt Migros.pdf')).toBeVisible()
+    await expect(
+      files.getByRole('link', { name: 'Download Receipt Migros.pdf' }),
+    ).toBeInTheDocument()
+    await waitFor(() => expect(files.queryByRole('button', { name: 'Upload' })).toBeNull())
+    await expect(files.queryByRole('button', { name: 'Delete Receipt Migros.pdf' })).toBeNull()
+    await expect(files.queryByText('or drop files here')).toBeNull()
+  },
+}

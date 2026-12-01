@@ -454,6 +454,8 @@ function Detail({
   busy: boolean
 }) {
   const primary = primaryFor(invoice)
+  // Reminders, plan pause/resume/cancel and marking as sent are invoice edits in the API, not owner/admin only.
+  const canWriteInvoices = useCan('write:invoices')
   // Only a draft has something to approve; a plan's source draft is never issued itself.
   const approvalQuery = useInvoiceApproval(
     invoice.id,
@@ -580,7 +582,7 @@ function Detail({
             </Callout>
           )}
 
-          <Timeline invoice={invoice} canManage={canManage} approval={approval} />
+          <Timeline invoice={invoice} canManage={canWriteInvoices} approval={approval} />
 
           <TabsList variant="line" className="-mb-px h-10 gap-4 p-0">
             {[
@@ -695,8 +697,8 @@ function Detail({
         </Panel>
 
         <InstalmentSchedule invoice={invoice} />
-        {invoice.plan && <PlanCard planId={invoice.plan.id} canManage={canManage} />}
-        {dunnable(invoice) && <DunningCard invoice={invoice} canManage={canManage} />}
+        {invoice.plan && <PlanCard planId={invoice.plan.id} canManage={canWriteInvoices} />}
+        {dunnable(invoice) && <DunningCard invoice={invoice} canManage={canWriteInvoices} />}
         {invoice.status !== 'draft' && (
           <TransmissionsCard invoiceId={invoice.id} canManage={canManage} />
         )}

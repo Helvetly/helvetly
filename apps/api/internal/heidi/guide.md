@@ -87,7 +87,7 @@ Pages: /clients
 2. Click **Upload**, or drop files onto the tab: PDF, images, Office, CSV or text, up to 10 at once and 25 MB each.
 3. Each file can be previewed in Documents, shared, downloaded or deleted. Deleted files go to the Trash in Documents for 30 days.
 4. The **Invoices**, **Quotes** and **Engagements** tabs list the client's records, each with a **New …** button. **Prepare document** fills a template for this client.
-   Files linked to a booked invoice or expense are kept and can't be deleted. Prepare document needs the Pro or Business plan.
+   Uploading and deleting files need Edit access to clients, and a **New …** button needs Edit access to its records. Files linked to a booked invoice or expense are kept and can't be deleted. Prepare document needs the Pro or Business plan.
 
 ## Give a client access to the client portal
 
@@ -321,7 +321,7 @@ Pages: /invoices/edit
 3. Set **Instalments** (2 to 12), **Every**, **First due date** and **Issue days before due**. Choose whether to **Send automatically**.
 4. Click **Create plan**. Helvetly issues one partial invoice per instalment on schedule.
 5. Manage the plan from the **Instalment plan** card on the invoice: pause, resume or cancel.
-   Cancelling a plan leaves already issued invoices as they are. While a plan exists, its source draft can't be edited or issued. Instalment plans need the Pro or Business plan, and only owners and admins see **Pause**, **Resume** and **Cancel plan**.
+   Cancelling a plan leaves already issued invoices as they are. While a plan exists, its source draft can't be edited or issued. Instalment plans need the Pro or Business plan, and **Pause**, **Resume** and **Cancel plan** need Edit access to invoices.
 
 ## Send payment reminders (dunning)
 
@@ -331,7 +331,7 @@ Pages: /invoices, /settings/documents, /settings/emails
 1. Go to **Settings → Documents → Dunning**, click **Add a reminder** and set its **Name**, **When** (days before the due date, after it, or after the previous reminder), **Fee** and whether to **Attach to the letter** a QR bill, then **Add reminder**. You can add up to ten. Optionally turn on **Default interest**, then save the section.
 2. Turn on **Reminders for overdue invoices** in **Settings → Client emails**.
 3. Overdue invoices then get each reminder once, by email to the client's billing address. The wording is Helvetly's standard text in the client's language.
-4. To act on one invoice, open it. The reminders card has **Send reminder** (or **Send final reminder**), **Pause** and **Resume**. Each sent letter opens as a PDF.
+4. To act on one invoice, open it. The reminders card has **Send reminder** (or **Send final reminder**), **Pause** and **Resume** for anyone with Edit access to invoices. Each sent letter opens as a PDF.
 5. To leave a client out, edit the client and turn off **Payment reminders**.
    Dunning applies only to invoices without instalments. Reminders need the Pro or Business plan. You can send a reminder by hand even when automatic sending is off.
 
@@ -663,7 +663,7 @@ Pages: /settings/approvals
 
 1. Go to **Settings → Approvals** (owners and admins, on the Business plan).
 2. Under **Approver groups**, create groups such as Accountants or Management and add team members to them.
-3. Each document type has its own policy: **Invoices**, **Credit notes**, **Debit notes** and **Corrections** (before issuing), **Quotes** (before sending; a revised quote needs approval again) and **Expenses** (before booking). Turn it on, optionally only from a minimum total, and add who must approve: at least a number of people from a group, or from anyone who can see those documents. Every rule must be met.
+3. Each document type has its own policy: **Invoices**, **Credit notes**, **Debit notes** and **Corrections** (before issuing), **Quotes** (before sending; a revised quote needs approval again) and **Expenses** (before booking). Turn it on, optionally only from a minimum total, and add who must approve: at least a number of people from a group, or from anyone who can see those documents (expenses for the **Expenses** policy, invoices for the others). Every rule must be met.
 4. A draft then shows **Submit for approval** instead of **Issue** or **Send**. Approvers are notified and find it under **Needs my approval** on the **Invoices**, **Quotes** or **Expenses** page. They click **Approve**, or **Request changes** with a comment and **Send back**. Once approved, the author (or anyone who can edit those documents) issues, sends or books it.
    The author never approves their own document, one person counts once, and any change to the draft ends the request so it is submitted again. **Withdraw request** cancels a submission. Every step is kept in the audit log.
 
@@ -957,13 +957,14 @@ Pages: /settings/workspace, /account
 
 ## Use Heidi, the assistant
 
-Keywords: heidi, assistant, ai, chat, ask, chatbot, openai, consent, allow ai, token budget, ai allowance, what can heidi do
+Keywords: heidi, assistant, ai, chat, ask, chatbot, openai, consent, allow ai, withdraw ai approval, revoke ai consent, token budget, ai allowance, what can heidi do
 Pages: /account
 
 1. Press ⌘J (Ctrl+J) or click **Ask Heidi**. Ask in your own language and include the client, record or date range when relevant. For example, “What was our latest issued invoice?” returns the invoice from this workspace.
 2. Heidi looks up permitted records such as clients, invoices, quotes, expenses, documents and sessions. For a change, review the proposed operation and its values before confirming. The same permissions, plan limits and approval rules apply as on the corresponding page. When Heidi offers a button for the current screen, you choose whether to activate it.
 3. Add up to four PDFs, images, text or CSV files, Word documents (.docx) or Excel workbooks (.xlsx) per message, up to 8 MiB each. Heidi can also read a supported file already in Documents when you ask. To import records from attached files, start your message with "Import". Employee and payroll records are excluded from AI lookups.
 4. Each member approves model use for themselves in the current workspace (**Approve and continue**) before requests go to the AI provider. Without approval, local lookups and the built-in guide remain available. The footer shows the chat token allowance, which is separate from AI import and filing.
+   To withdraw it, go to **Settings → Account → AI approval** and click **Withdraw approval**. Heidi's AI answers, AI import, reading receipts and automatic filing of your uploads then stop for you in this workspace; nothing already processed is undone, and you are asked again before your next AI use.
 5. **Chats** lists your earlier chats and searches them; the search icon finds words in the open chat. **New chat** starts a conversation with its own history. **Max view** widens the panel, or drag its edge. **Stop** ends an answer.
 6. Right-click a message for **Quote in reply**, **Copy message** or **Copy as Markdown**, or select text and click **Quote**.
 7. **Settings → Account → Heidi memory** shows your frequently used topics in this workspace. They personalise **Try asking** across chats. Clear memory or switch learning off there.

@@ -4,6 +4,7 @@ import { delay, http, HttpResponse } from 'msw'
 import type { ReactNode } from 'react'
 import { expect, userEvent, waitFor, within } from 'storybook/test'
 
+import { billingFixture } from '@/components/billing/billing-fixture'
 import { AuditLogSettings } from '@/components/settings/audit-log'
 import { endedMonths, monthLabel, PeriodsSettings } from '@/components/settings/periods-settings'
 import type { FinancialEvent, Period } from '@/lib/books'
@@ -57,7 +58,15 @@ const periodHandlers = [
   }),
 ]
 
-const auditHandlers = (events: FinancialEvent[], ok = true) => [
+const auditHandlers = (
+  events: FinancialEvent[],
+  ok = true,
+  plan: 'free' | 'business' = 'business',
+) => [
+  // Its CSV export is a paid feature (data_export), locked on Free.
+  http.get('/api/v1/billing', () =>
+    HttpResponse.json({ data: billingFixture({ plan, status: plan === 'free' ? '' : 'active' }) }),
+  ),
   http.get('/api/v1/audit-log', ({ request }) => {
     const query = new URL(request.url).searchParams
     const data = filterAudit(events, query)
@@ -410,6 +419,10 @@ export const AuditLog: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement)
     await expect(await canvas.findByText('Chain verified · 19 entries intact')).toBeVisible()
+    await expect(canvas.getByRole('link', { name: 'Export CSV' })).toHaveAttribute(
+      'href',
+      expect.stringContaining('/api/v1/audit-log/export'),
+    )
     const todays = await canvas.findByRole('region', { name: 'Today' })
     await expect(within(todays).getByText('3 entries')).toBeVisible()
     await expect(canvas.getByRole('region', { name: 'Yesterday' })).toBeVisible()
@@ -650,6 +663,20 @@ export const AuditLogBroken: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement)
     await expect(await canvas.findByText(/Chain broken at entry #7/)).toBeVisible()
+  },
+}
+
+/** On Free the CSV export names the plan that has it and offers the upgrade instead of a download the API refuses. */
+export const AuditLogExportLocked: Story = {
+  parameters: page('owner', auditHandlers(auditEvents, true, 'free')),
+  render: AuditLog.render,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement)
+    await canvas.findByText('Chain verified · 19 entries intact')
+    await waitFor(() => expect(canvas.getByRole('button', { name: 'Export CSV' })).toBeVisible())
+    await expect(canvas.queryByRole('link', { name: 'Export CSV' })).toBeNull()
+    await userEvent.click(canvas.getByRole('button', { name: 'Export CSV' }))
+    await expect(await body(canvasElement).findByRole('dialog')).toBeVisible()
   },
 }
 

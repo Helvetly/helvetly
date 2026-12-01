@@ -36,6 +36,7 @@ import { changeSession, type User } from '@/lib/api'
 import { translate } from '@/lib/i18n'
 import { useSession } from '@/lib/queries'
 
+import { AIApprovalSettings } from './ai-approval-settings'
 import { DeletedWorkspaces } from './deleted-workspaces'
 import { HeidiMemorySettings } from './heidi-memory'
 import { ProfilePhoto } from './profile-photo'
@@ -62,6 +63,7 @@ export function AccountSettings() {
           <>
             <Profile user={user} />
             <Language />
+            <AIApprovalSettings />
             <HeidiMemorySettings />
             <SignInMethods email={user.email} />
             <TwoFactor />
