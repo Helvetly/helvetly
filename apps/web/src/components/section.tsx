@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react'
+import type { ComponentProps, ReactNode } from 'react'
 
 import { cn } from '@/lib/cn'
 import { type Tone, TONES } from '@/lib/tones'
@@ -62,4 +62,22 @@ export function SectionHeading({
       {lead && <p className="text-lead text-balance text-muted-foreground">{lead}</p>}
     </div>
   )
+}
+
+/** The muted note under a table: close to what it explains, centred, a readable measure. */
+export function Caption({ className, ...props }: ComponentProps<'p'>) {
+  return (
+    <p
+      {...props}
+      className={cn(
+        'mx-auto mt-4 max-w-3xl text-center text-body-sm text-balance text-muted-foreground',
+        className,
+      )}
+    />
+  )
+}
+
+/** The heading of a further block inside a section, set well apart from the block above. */
+export function BlockHeading({ children }: { children: ReactNode }) {
+  return <h2 className="mt-16 mb-5 text-title font-semibold">{children}</h2>
 }

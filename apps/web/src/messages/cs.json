@@ -1166,6 +1166,7 @@
   "cmpPaidAddOn": "Placený doplněk",
   "cmpDashMeans": "; pomlčka znamená, že to nenabízí nebo jsme to tam nenašli, a „Neporovnáno“, že jsme to na jejich webu zatím neověřili. ",
   "cmpCostEyebrow": "Náklady",
+  "cmpPlansTitle": "Srovnání tarifů a cen",
   "cmpCostTitle": "Kolik to stojí váš tým",
   "cmpCostLead": "Zvolte velikost týmu a způsob platby. Každá osoba v pracovním prostoru platí cenu tarifu včetně DPH. {name} účtuje po svém, proto uvádíme jeho zveřejněné ceny bez přepočtu.",
   "cmpTeamOf": "{count, plural, one {Tým s # osobou} few {Tým s # osobami} other {Tým s # osobami}}",

@@ -1166,6 +1166,7 @@
   "cmpPaidAddOn": "Componente aggiuntivo a pagamento",
   "cmpDashMeans": "; un trattino significa che non è offerto o che non l’abbiamo trovato, e «Non confrontato» che non l’abbiamo ancora verificato sul suo sito. ",
   "cmpCostEyebrow": "Costi",
+  "cmpPlansTitle": "Piani e prezzi a confronto",
   "cmpCostTitle": "Quanto costa per il tuo team",
   "cmpCostLead": "Scegli la dimensione del team e come paghi. Ogni persona nello spazio di lavoro paga il prezzo del piano, IVA inclusa. {name} fattura a modo suo, quindi i suoi prezzi sono citati come pubblicati, senza ricalcolarli.",
   "cmpTeamOf": "{count, plural, one {Team di # persona} other {Team di # persone}}",

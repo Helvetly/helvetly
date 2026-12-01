@@ -86,74 +86,120 @@ function CompareValue({
   )
 }
 
-/** What a year costs for 1, 3 and 5 people, Helvetly's plans beside the other product's package. */
+/** What a year costs for 1, 3 and 5 people, Helvetly's plans beside the other product's package. A phone gets
+ * one row per plan with its three prices beneath, since no language's labels fit four columns there. */
 export function PriceBlock({ lang, them }: { lang: Locale; them: Competitor }) {
   const translate = translatorFor(lang)
   const { HELVETLY_YEARLY } = compareIn(lang)
   const cell = 'px-4 py-3 text-right tabular-nums'
+  const ours = HELVETLY_YEARLY.map(({ id, plan, prices }) => ({
+    id,
+    mark: (
+      <span className="flex items-center gap-2">
+        <Logo className={logoClass} />
+        {translate('helvetly')} {plan}
+      </span>
+    ),
+    prices: prices.map((price, i) => <OfferPrice key={TEAM_SIZES[i]}>{price}</OfferPrice>),
+  }))
+  const theirMark = (
+    <span className="flex items-center gap-2">
+      <Image src={them.logo} alt="" width={24} height={24} className={logoClass} />
+      {them.name} {them.yearly.plan}
+      <HelpPopover
+        label={translate('cmpAbout', { label: them.name })}
+        title={`${them.name} ${them.yearly.plan}`}
+      >
+        <p className="text-muted-foreground">{them.yearly.note}</p>
+      </HelpPopover>
+    </span>
+  )
+  const theirPrices = them.yearly.prices.map(
+    (price) =>
+      price ?? (
+        <>
+          <Minus aria-hidden className="inline-block size-4 text-placeholder" />
+          <span className="sr-only">{translate('notFoundOnTheirWebsite')}</span>
+        </>
+      ),
+  )
+  const people = TEAM_SIZES.map((count) => translate('cmpPeople', { count }))
   return (
     <section
       data-reveal
       aria-label={translate('cmpYearByTeamSize')}
-      tabIndex={0}
-      className="border-site-line relative overflow-x-auto rounded-3xl border"
+      className="border-site-line relative overflow-hidden rounded-3xl border"
     >
-      <table className="w-full min-w-[520px] border-collapse text-left text-body">
+      <table className="hidden w-full border-collapse text-left text-body sm:table">
         <caption className="sr-only">{translate('cmpYearByTeamSize')}</caption>
         <thead className="bg-site-tint text-body-sm text-muted-foreground">
           <tr>
             <th scope="col" className="px-4 py-3 font-medium">
               {translate('cmpAYear')}
             </th>
-            {TEAM_SIZES.map((people) => (
-              <th key={people} scope="col" className={cn(cell, 'font-medium')}>
-                {translate('cmpPeople', { count: people })}
+            {people.map((label) => (
+              <th key={label} scope="col" className={cn(cell, 'font-medium')}>
+                {label}
               </th>
             ))}
           </tr>
         </thead>
         <tbody>
-          {HELVETLY_YEARLY.map(({ id, plan, prices }) => (
+          {ours.map(({ id, mark, prices }) => (
             <tr key={id} className="border-site-line bg-mint/25 border-t">
               <th scope="row" className="px-4 py-3 font-medium">
-                <span className="flex items-center gap-2">
-                  <Logo className={logoClass} />
-                  {translate('helvetly')} {plan}
-                </span>
+                {mark}
               </th>
               {prices.map((price, i) => (
                 <td key={TEAM_SIZES[i]} className={cn(cell, 'font-medium')}>
-                  <OfferPrice>{price}</OfferPrice>
+                  {price}
                 </td>
               ))}
             </tr>
           ))}
           <tr className="border-site-line border-t text-muted-foreground">
             <th scope="row" className="px-4 py-3 font-normal">
-              <span className="flex items-center gap-2">
-                <Image src={them.logo} alt="" width={24} height={24} className={logoClass} />
-                {them.name} {them.yearly.plan}
-                <HelpPopover
-                  label={translate('cmpAbout', { label: them.name })}
-                  title={`${them.name} ${them.yearly.plan}`}
-                >
-                  <p className="text-muted-foreground">{them.yearly.note}</p>
-                </HelpPopover>
-              </span>
+              {theirMark}
             </th>
-            {them.yearly.prices.map((price, i) => (
+            {theirPrices.map((price, i) => (
               <td key={TEAM_SIZES[i]} className={cell}>
-                {price ?? (
-                  <>
-                    <Minus aria-hidden className="ml-auto size-4 text-placeholder" />
-                    <span className="sr-only">{translate('notFoundOnTheirWebsite')}</span>
-                  </>
-                )}
+                {price}
               </td>
             ))}
           </tr>
         </tbody>
       </table>
+
+      <ul className="text-body sm:hidden">
+        <li
+          aria-hidden
+          className="bg-site-tint px-4 py-2.5 text-body-sm font-medium text-muted-foreground"
+        >
+          {translate('cmpAYear')}
+        </li>
+        {[
+          ...ours.map((row) => ({ ...row, theirs: false })),
+          { id: 'theirs', mark: theirMark, prices: theirPrices, theirs: true },
+        ].map(({ id, mark, prices, theirs }) => (
+          <li
+            key={id}
+            className={cn(
+              'border-site-line border-t px-4 py-3',
+              theirs ? 'text-muted-foreground' : 'bg-mint/25 font-medium',
+            )}
+          >
+            {mark}
+            <dl className="mt-2 grid grid-cols-3 gap-3">
+              {prices.map((price, i) => (
+                <div key={TEAM_SIZES[i]}>
+                  <dt className="text-body-sm font-normal text-muted-foreground">{people[i]}</dt>
+                  <dd className="tabular-nums">{price}</dd>
+                </div>
+              ))}
+            </dl>
+          </li>
+        ))}
+      </ul>
     </section>
   )
 }

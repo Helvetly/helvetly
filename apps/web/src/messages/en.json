@@ -1166,6 +1166,7 @@
   "cmpPaidAddOn": "Paid add-on",
   "cmpDashMeans": "; a dash means it is not offered or we could not find it there, and “Not compared” means we have not checked it on their site yet. ",
   "cmpCostEyebrow": "Cost",
+  "cmpPlansTitle": "Plans and prices compared",
   "cmpCostTitle": "What it costs for your team",
   "cmpCostLead": "Pick your team size and how you pay. Every person in the workspace pays the plan’s price, VAT included. {name} charges in its own way, so its prices are quoted as published, not recalculated.",
   "cmpTeamOf": "{count, plural, one {Team of # person} other {Team of # people}}",
