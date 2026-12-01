@@ -395,7 +395,8 @@ var openStatuses = []string{"requested", "scheduled", "rescheduled"}
 
 func isOpen(status string) bool { return slices.Contains(openStatuses, status) }
 
-// syncNow refreshes the account's calendar list and makes every imported calendar due at once.
+// syncNow refreshes the account's calendar list and imports every busy calendar before it answers (what the time
+// budget leaves is due at once for the import job).
 func (s *Service) syncNow(w http.ResponseWriter, r *http.Request, sess store.Session) error {
 	c, err := s.own(r.Context(), sess, r.PathValue("id"))
 	if err != nil {
@@ -409,23 +410,51 @@ func (s *Service) syncNow(w http.ResponseWriter, r *http.Request, sess store.Ses
 	}
 	if c.Status == "active" {
 		ctx, cancel := context.WithTimeout(r.Context(), meetingTimeout)
-		defer cancel()
-		if err := s.refreshCalendars(ctx, c); err != nil {
+		err := s.refreshCalendars(ctx, c)
+		cancel()
+		if err != nil {
 			s.log.WarnContext(r.Context(), "calendar list refresh failed", "connection", c.ID, "error", err)
 		}
-	}
-	sources, err := s.db.CalendarSources(r.Context(), c.ID)
-	if err != nil {
-		return err
-	}
-	for _, src := range sources {
-		if src.Busy {
-			if err := s.db.MarkSourceDue(r.Context(), c.ID, src.CalendarID, false, s.now()); err != nil {
+		if !errors.Is(err, errAuth) {
+			if err := s.importNow(r.Context(), c.ID); err != nil {
 				return err
 			}
 		}
 	}
 	w.WriteHeader(http.StatusAccepted)
+	return nil
+}
+
+// importNowBudget bounds an import a person waits for (Sync now, connecting).
+const importNowBudget = 15 * time.Second
+
+// importNow imports the connection's busy calendars at once, within importNowBudget; a calendar not reached in time
+// stays due now for the import job. A refused grant marks the connection revoked (importSource).
+func (s *Service) importNow(ctx context.Context, connectionID string) error {
+	sources, err := s.db.CalendarSources(ctx, connectionID)
+	if err != nil {
+		return err
+	}
+	ictx, cancel := context.WithTimeout(ctx, importNowBudget)
+	defer cancel()
+	for _, src := range sources {
+		if !src.Busy {
+			continue
+		}
+		if ictx.Err() == nil {
+			err := s.importSource(ictx, src)
+			if err == nil {
+				continue
+			}
+			s.log.WarnContext(ctx, "calendar import failed", "connection", connectionID, "error", err)
+			if ictx.Err() == nil {
+				continue // importSource already set its retry
+			}
+		}
+		if err := s.db.MarkSourceDue(context.WithoutCancel(ctx), connectionID, src.CalendarID, false, s.now()); err != nil {
+			return err
+		}
+	}
 	return nil
 }
 

@@ -674,6 +674,8 @@ export const YourCalendars: Story = {
     await waitFor(() =>
       expect(schedulingCalls()).toContain('POST /scheduling/calendars/cal_google/sync'),
     )
+    // the import is done when it answers: the card says so at once
+    await expect(await canvas.findByText('Synced now')).toBeVisible()
     // Long calendar names are cut, each calendar shows its own colour.
     await expect(
       canvasElement.querySelectorAll('[data-slot="calendar-dot"]').length,

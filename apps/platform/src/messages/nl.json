@@ -5892,7 +5892,7 @@
   "schedulingSettingsNeverSynced": "Nog niet gesynchroniseerd",
   "schedulingSettingsSynced": "Gesynchroniseerd {time}",
   "schedulingSettingsSyncNow": "Nu synchroniseren",
-  "schedulingSettingsSyncStarted": "Synchronisatie gestart.",
+  "schedulingSettingsSyncDone": "Agenda gesynchroniseerd.",
   "schedulingSettingsDisconnect": "Verbinding verbreken",
   "schedulingSettingsZoomHelp": "Je online sessies op Zoom krijgen hun vergadering in dit Zoom-account. Als je de verbinding verbreekt, blijven de al gemaakte vergaderingen bestaan.",
   "schedulingSettingsZoomConnected": "Zoom verbonden.",

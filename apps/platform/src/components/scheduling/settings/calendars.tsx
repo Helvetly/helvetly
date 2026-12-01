@@ -443,7 +443,7 @@ function ConnectionCard({ connection }: { connection: Connection }) {
                   disabled={sync.isPending}
                   onClick={() =>
                     sync.mutate(connection.id, {
-                      onSuccess: () => toast.success(translate('schedulingSettingsSyncStarted')),
+                      onSuccess: () => toast.success(translate('schedulingSettingsSyncDone')),
                       onError: toastError,
                     })
                   }

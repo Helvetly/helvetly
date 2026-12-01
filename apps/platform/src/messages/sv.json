@@ -5892,7 +5892,7 @@
   "schedulingSettingsNeverSynced": "Inte synkroniserad än",
   "schedulingSettingsSynced": "Synkroniserad {time}",
   "schedulingSettingsSyncNow": "Synkronisera nu",
-  "schedulingSettingsSyncStarted": "Synkronisering startade.",
+  "schedulingSettingsSyncDone": "Kalendern synkroniserad.",
   "schedulingSettingsDisconnect": "Koppla från",
   "schedulingSettingsZoomHelp": "Dina onlinesessioner på Zoom får sitt möte i det här Zoom-kontot. Om du kopplar från behålls möten som redan har skapats.",
   "schedulingSettingsZoomConnected": "Zoom anslutet.",

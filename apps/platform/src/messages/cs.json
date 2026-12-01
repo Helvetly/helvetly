@@ -5892,7 +5892,7 @@
   "schedulingSettingsNeverSynced": "Zatím nesynchronizováno",
   "schedulingSettingsSynced": "Synchronizováno {time}",
   "schedulingSettingsSyncNow": "Synchronizovat nyní",
-  "schedulingSettingsSyncStarted": "Synchronizace zahájena.",
+  "schedulingSettingsSyncDone": "Kalendář synchronizován.",
   "schedulingSettingsDisconnect": "Odpojit",
   "schedulingSettingsZoomHelp": "Vaše online schůzky v Zoomu mají svou schůzku v tomto účtu Zoom. Po odpojení zůstanou již vytvořené schůzky zachovány.",
   "schedulingSettingsZoomConnected": "Zoom připojen.",

@@ -382,6 +382,8 @@ func TestImportBusyMovesAndDeletes(t *testing.T) {
 			busy := e.fake.AddEvent(provider, primary, start.Add(-3*time.Hour), start.Add(-2*time.Hour), false)
 			e.fake.AddEvent(provider, primary, start.Add(5*time.Hour), start.Add(6*time.Hour), true) // free: not busy
 			e.fake.AddEvent(provider, "AAMk-work", start, start.Add(time.Hour), false)               // not imported
+			// connecting imported already: what was added since is due at the next turn
+			e.makeDue()
 			e.svc.ImportTick(context.Background())
 			blocks, err := e.svc.Busy(context.Background(), e.st.Q, b.ws, []string{b.userID}, e.clock, e.clock.Add(horizon))
 			if err != nil || len(blocks) != 1 || !blocks[0].Start.Equal(start.Add(-3*time.Hour)) {
@@ -453,6 +455,8 @@ func TestImportFullResyncAndRefusedMove(t *testing.T) {
 	primary := e.fake.PrimaryCalendar("google")
 	start := e.clock.Add(24 * time.Hour)
 	first := e.fake.AddEvent("google", primary, start, start.Add(time.Hour), false)
+	// connecting imported already: what was added since is due at the next turn
+	e.makeDue()
 	e.svc.ImportTick(context.Background())
 	// the sync token expired and an event went meanwhile: the full sync drops it
 	e.fake.ExpireSync()
@@ -493,6 +497,8 @@ func TestImportPausedWithoutPlan(t *testing.T) {
 	billingtest.Without(t, e.st, b.ws, store.FeatureCalendarSync)
 	primary := e.fake.PrimaryCalendar("google")
 	e.fake.AddEvent("google", primary, e.clock.Add(time.Hour), e.clock.Add(2*time.Hour), false)
+	// connecting imported already: what was added since is due at the next turn
+	e.makeDue()
 	e.svc.ImportTick(context.Background())
 	if n := e.count(`SELECT count(*) FROM calendar_busy WHERE workspace_id = $1`, b.ws); n != 0 {
 		t.Fatalf("imported without the feature: %d", n)

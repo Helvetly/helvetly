@@ -237,8 +237,16 @@ export const schedulingSettingsHandlers = [
     return new HttpResponse(null, { status: 204 })
   }),
   http.post('/api/v1/scheduling/calendars/check', () => HttpResponse.json({ revoked: 0 })),
-  http.post('/api/v1/scheduling/calendars/:id/sync', ({ request }) => {
+  http.post('/api/v1/scheduling/calendars/:id/sync', ({ request, params }) => {
     note(request)
+    // the import runs before the answer: the connection was synced just now
+    const now = new Date().toISOString()
+    connections = {
+      ...connections,
+      data: connections.data.map((one) =>
+        one.id === params.id ? { ...one, last_synced_at: now } : one,
+      ),
+    }
     return new HttpResponse(null, { status: 202 })
   }),
   http.delete('/api/v1/scheduling/calendars/:id', ({ request, params }) => {

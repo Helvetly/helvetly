@@ -32,6 +32,7 @@ func TestRevokedGrantFound(t *testing.T) {
 			c := e.connection(b, "google")
 			start := e.clock.Add(24 * time.Hour)
 			e.fake.AddEvent("google", e.fake.PrimaryCalendar("google"), start, start.Add(time.Hour), false)
+			e.makeDue()
 			e.svc.ImportTick(context.Background())
 			if n := e.count(`SELECT count(*) FROM calendar_busy WHERE connection_id = $1`, c.ID); n != 1 {
 				t.Fatalf("imported %d", n)
@@ -63,8 +64,7 @@ func TestRevokedGrantFound(t *testing.T) {
 			if got := e.connect(b, "google"); got != "/settings/scheduling?calendar=connected" {
 				t.Fatal(got)
 			}
-			e.svc.ImportTick(context.Background())
-			if n := e.count(`SELECT count(*) FROM calendar_busy WHERE connection_id = $1`, c.ID); n != 1 {
+			if n := e.count(`SELECT count(*) FROM calendar_busy WHERE connection_id = $1`, c.ID); n != 1 { // imported on reconnecting
 				t.Fatalf("after reconnecting %d", n)
 			}
 		})
@@ -93,4 +93,31 @@ func checkRevoked(t *testing.T, e *env, b *browser) int {
 	}
 	n, _ := out["revoked"].(float64)
 	return int(n)
+}
+
+// Connecting imports the calendar's events at once, and Sync now imports a new one before it answers, with the time
+// of that import as the connection's last sync.
+func TestImportNow(t *testing.T) {
+	e := newEnv(t)
+	b := e.workspace(pro, "member")
+	primary := e.fake.PrimaryCalendar("google")
+	start := e.clock.Add(24 * time.Hour)
+	e.fake.AddEvent("google", primary, start, start.Add(time.Hour), false)
+	e.connect(b, "google")
+	c := e.connection(b, "google")
+	busy := func() int { return e.count(`SELECT count(*) FROM calendar_busy WHERE connection_id = $1`, c.ID) }
+	if n := busy(); n != 1 {
+		t.Fatalf("after connecting %d", n)
+	}
+	e.fake.AddEvent("google", primary, start.Add(2*time.Hour), start.Add(3*time.Hour), false)
+	e.clock = e.clock.Add(time.Minute)
+	if status, out := e.do(b, "POST", "/api/v1/scheduling/calendars/"+c.ID+"/sync", nil); status != http.StatusAccepted {
+		t.Fatalf("sync now: %d %v", status, out)
+	}
+	if n := busy(); n != 2 {
+		t.Fatalf("after Sync now %d", n)
+	}
+	if got := e.connection(b, "google").LastSyncedAt; got == nil || !got.Equal(e.clock) {
+		t.Fatalf("last synced %v, want %v", got, e.clock)
+	}
 }
