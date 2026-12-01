@@ -37,7 +37,7 @@ func TestTheScreenReachesClassifierAndAnswer(t *testing.T) {
 	}
 	tests := []struct{ path, want string }{
 		{"/books/", `screen /books, described in the guide sections "Close a month (month-end close, periods)"`},
-		{"/", `screen /, described in the guide sections "Read the dashboard"`},
+		{"/", `screen /, described in the guide sections "Get around Helvetly (sidebar, Quick Actions, + button, Heidi)", "Keyboard shortcuts", "Get help or send feedback", "Read the dashboard"`},
 		{"", ""},
 		// a well-formed path the guide does not list is ignored, not passed on: it is the caller's text
 		{"/no-such-screen", ""},
