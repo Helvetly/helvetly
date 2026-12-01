@@ -134,11 +134,9 @@ export const ForeignBusiness: Story = {
       notice && views.compareDocumentPosition(notice) & Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy()
     await userEvent.click(body.getAllByRole('button', { name: 'New expense' })[0] ?? document.body)
-    // The receipt comes first; typing it in skips to the form. The loading sheet gives way to the form's own sheet:
+    // The receipt comes first; Continue without one skips to the form. The loading sheet gives way to the form's own sheet:
     // look the dialog up again each time.
-    await userEvent.click(
-      await body.findByRole('button', { name: 'Enter manually' }, { timeout: 8000 }),
-    )
+    await userEvent.click(await body.findByRole('button', { name: 'Continue' }, { timeout: 8000 }))
     await waitFor(
       () => expect(within(body.getByRole('dialog')).getByText(SCOPE_NOTICE)).toBeVisible(),
       { timeout: 8000 },
@@ -194,3 +192,36 @@ export const Filters: Story = {
     cleared: ['receipt', 'min', 'currency'],
   }),
 }
+
+/** The Private tab lists private deductions only, each with a quiet "Private" badge instead of a status. */
+export const PrivateView: Story = {
+  parameters: pageParameters('/expenses', { view: 'private' }),
+  play: async (context) => {
+    await shows('VIAC')?.(context)
+    const body = within(document.body)
+    const views = body.getByRole('navigation', { name: 'Views' })
+    expect(within(views).getByRole('button', { current: 'page' })).toHaveTextContent('Private')
+    expect(body.queryByText('Swisscom (Schweiz) AG')).toBeNull()
+    expect(
+      body.getAllByText('Private', { selector: '[data-slot="badge"]' }).length,
+    ).toBeGreaterThan(0)
+    expect(body.queryByText('Ready to book')).toBeNull()
+  },
+}
+export const PrivateViewDark = dark(PrivateView)
+export const PrivateViewPhone = phone(PrivateView)
+
+/** "Tax deductions" in the page's menu opens the year's report in a drawer, with its download. */
+export const TaxDeductions: Story = {
+  play: async (context) => {
+    await shows('Swisscom (Schweiz) AG')?.(context)
+    const body = within(document.body)
+    await userEvent.click(body.getByRole('button', { name: 'More' }))
+    await userEvent.click(await body.findByRole('menuitem', { name: 'Tax deductions' }))
+    const drawer = within(await body.findByRole('dialog'))
+    await expect(await drawer.findByText('Pillar 3a contribution 2026')).toBeVisible()
+    await expect(drawer.getByText('Totals by category')).toBeVisible()
+    await expect(drawer.getByRole('button', { name: 'Download for tax return' })).toBeEnabled()
+  },
+}
+export const TaxDeductionsDark = dark(TaxDeductions)

@@ -14,6 +14,7 @@ type SystemLabelKey =
   | 'uncategorisedFolder'
   | 'bankStatementsFolder'
   | 'taxDocumentsFolder'
+  | 'privateDeductionsFolder'
 
 // The stored name of the folder in Expenses for expenses without a category (store.UncategorisedFolder).
 const UNCATEGORISED = 'Uncategorised'
@@ -30,6 +31,7 @@ const LABEL_KEYS: Partial<Record<SystemKind, SystemLabelKey>> = {
   documents: 'documents',
   contracts: 'contracts',
   client_bank_statements: 'bankStatementsFolder',
+  private_deductions: 'privateDeductionsFolder',
 }
 
 const RECORD_KEYS: Record<string, SystemLabelKey> = {
@@ -57,7 +59,11 @@ export function folderLabel(
 /** A canonical "/"-joined path (organize proposals) with its system segments translated. */
 export function pathLabel(path: string, t: Translate = translate) {
   const parts = path.split('/')
-  if (parts[0] === 'Tax Documents') return [t('taxDocumentsFolder'), ...parts.slice(1)].join('/')
+  if (parts[0] === 'Tax Documents') {
+    const shown = [t('taxDocumentsFolder'), ...parts.slice(1)]
+    if (parts[2] === 'Private Deductions') shown[2] = t('privateDeductionsFolder')
+    return shown.join('/')
+  }
   const root = parts[0] === 'Clients' ? 'clients' : parts[0] === 'Expenses' ? 'expenses' : null
   if (!root) return path
   const shown = [...parts]
@@ -79,6 +85,7 @@ const HIDEABLE = new Set<SystemKind>([
   'documents',
   'contracts',
   'client_bank_statements',
+  'private_deductions',
   'expense_category',
   'year',
 ])

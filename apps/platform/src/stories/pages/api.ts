@@ -143,6 +143,8 @@ export const expense = (change: Partial<Expense>): Expense => ({
   id: 'exp_1',
   number: 1,
   status: 'booked',
+  kind: 'business',
+  deduction_category: null,
   source: 'manual',
   supplier_name: 'SBB CFF FFS',
   supplier_vat_number: 'CHE-102.909.703 MWST',
@@ -237,6 +239,52 @@ export const expenses = [
     receipts_count: 0,
     is_complete: false,
     missing_fields: ['category', 'receipt'],
+    booked_at: null,
+    booked_by: null,
+  }),
+]
+/** A private deduction: never booked, no VAT, category or payment. */
+export const privateDeductions = [
+  expense({
+    id: 'exp_p1',
+    number: 4,
+    status: 'draft',
+    kind: 'private',
+    deduction_category: 'pension',
+    supplier_name: 'VIAC',
+    supplier_vat_number: null,
+    description: 'Pillar 3a contribution 2026',
+    category: null,
+    document_date: '2026-11-20',
+    lines: [
+      {
+        id: 'eln_p1',
+        position: 1,
+        description: null,
+        amount: '7258.00',
+        vat_rate: '0',
+        category: null,
+        quantity: null,
+        unit_price: null,
+      },
+    ],
+    net_total: '7258.00',
+    vat_total: '0.00',
+    total: '7258.00',
+    vat_breakdown: [],
+    input_tax: 'none',
+    deductible_percent: '0',
+    deductible_vat: '0.00',
+    base: {
+      currency: 'CHF',
+      net_total: '7258.00',
+      vat_total: '0.00',
+      total: '7258.00',
+      deductible_vat: '0.00',
+    },
+    payment_status: 'unpaid',
+    paid_on: null,
+    payment_method: null,
     booked_at: null,
     booked_by: null,
   }),
@@ -693,9 +741,26 @@ export const shellHandlers = [
     return HttpResponse.json(page(attention ? rows.filter((row) => row.status === 'open') : rows))
   }),
   http.get('/api/v1/expenses/summary', () => HttpResponse.json({ data: expenseSummary })),
+  http.get('/api/v1/expenses/private-deductions', ({ request }) => {
+    // Any year has the one deduction, so the story does not depend on today's date.
+    const year = Number(new URL(request.url).searchParams.get('year'))
+    return HttpResponse.json({
+      data: {
+        year,
+        totals: [{ deduction_category: 'pension', currency: 'CHF', amount: '7258.00', count: 1 }],
+        rows: privateDeductions,
+      },
+    })
+  }),
   http.get('/api/v1/expenses/:id/receipts', () => HttpResponse.json({ data: [] })),
-  http.get('/api/v1/expenses/:id', one(expenses)),
-  http.get('/api/v1/expenses', () => HttpResponse.json(page(expenses))),
+  http.get('/api/v1/expenses/:id', one([...expenses, ...privateDeductions])),
+  http.get('/api/v1/expenses', ({ request }) =>
+    HttpResponse.json(
+      page(
+        new URL(request.url).searchParams.get('kind') === 'private' ? privateDeductions : expenses,
+      ),
+    ),
+  ),
   http.get('/api/v1/expense-categories', () => HttpResponse.json({ data: categories })),
   http.get('/api/v1/engagements/summary', () =>
     HttpResponse.json({

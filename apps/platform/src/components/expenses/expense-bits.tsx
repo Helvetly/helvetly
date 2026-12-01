@@ -9,7 +9,9 @@ export function ExpenseBadge({ expense }: { expense: Expense }) {
   return (
     <span className="inline-flex flex-wrap items-center gap-1.5">
       <Badge tone={tone}>{label}</Badge>
-      {expense.status === 'draft' && <ApprovalBadge state={expense.approval_state} />}
+      {expense.status === 'draft' && expense.kind === 'business' && (
+        <ApprovalBadge state={expense.approval_state} />
+      )}
     </span>
   )
 }

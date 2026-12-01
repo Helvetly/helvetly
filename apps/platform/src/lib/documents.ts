@@ -30,6 +30,7 @@ export type SystemKind =
   | 'expense_category'
   | 'contracts'
   | 'client_bank_statements'
+  | 'private_deductions'
   | 'year'
 
 /** A folder named inside a file, filing or Trash row. */
