@@ -38,8 +38,9 @@ function goMap(name: string): Record<string, number> {
   )
 }
 
-// The offer document migration 00065 seeds: its records, and its trial.
-const sql = readFileSync(join(api, 'store/migrations/00065_offer_reset.sql'), 'utf8')
+// The document of the offer on sale, helvetly-v2, as the baseline migration seeds it: its records, and its trial.
+const sql = readFileSync(join(api, 'store/migrations/20261201143301_init.sql'), 'utf8')
+const row = /^ {4}\('helvetly-v2', \d+, '[0-9a-f]+', '(.*)', now\(\)\)[,;]$/m.exec(sql)?.[1] ?? ''
 const document: {
   trial: { days: number; seats: number; access_plan: string }
   records: {
@@ -47,7 +48,7 @@ const document: {
     type: string
     values: Record<string, { state: string; value?: number }>
   }[]
-} = JSON.parse(sql.slice(sql.indexOf("now(), '") + "now(), '".length, sql.indexOf("\n}')") + 2))
+} = JSON.parse(row.replaceAll("''", "'"))
 
 const access = new Map(
   document.records

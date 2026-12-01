@@ -7,7 +7,7 @@ import (
 	"github.com/pressly/goose/v3"
 )
 
-// Two pull requests can pick the same next number; goose then refuses to start, so CI must catch it before main does.
+// Two migrations with the same timestamp make goose refuse to start, so CI must catch it before main does.
 func TestMigrationVersionsAreUnique(t *testing.T) {
 	entries, err := fs.ReadDir(migrations, "migrations")
 	if err != nil {
@@ -21,7 +21,7 @@ func TestMigrationVersionsAreUnique(t *testing.T) {
 			continue
 		}
 		if other, dup := seen[version]; dup {
-			t.Errorf("migration version %05d used by %s and %s", version, other, e.Name())
+			t.Errorf("migration version %d used by %s and %s", version, other, e.Name())
 		}
 		seen[version] = e.Name()
 	}

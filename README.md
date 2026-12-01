@@ -147,7 +147,7 @@ client portal) and passes the `Host` header through.
 | Hosts          | `PORTAL_URL`'s host and workspaces' active custom domains get the client portal, any other host the platform; `/api/*` is the API on both                                     |
 | Health         | `GET /api/health` (process), `GET /api/ready` (also the database); `helvetly healthcheck [ready\|health]`                                                                     |
 | Settings       | environment only, validated at start; a bad value stops the start with a message naming it                                                                                    |
-| Migrations     | applied at start, forward only                                                                                                                                                |
+| Migrations     | applied at start, forward only; a database older than v0.10.96 must run v0.10.96 first (the last release with numbered migrations)                                            |
 | Stop           | SIGTERM drains requests and background work within 15 s; allow at least 30 s                                                                                                  |
 | Client address | `X-Forwarded-For` is believed only from `TRUSTED_PROXY_CIDRS` (set it to your proxy; `cloudflare` adds Cloudflare's ranges and lets `CF-IPCountry` pick the billing currency) |
 

@@ -51,51 +51,6 @@ func migrationProvider(t *testing.T, options ...goose.ProviderOption) (*goose.Pr
 	return p, pool
 }
 
-func TestMigrateFromDocumentRecordTags(t *testing.T) {
-	ctx := context.Background()
-	// The document record tags release went directly from version 70 to 74.
-	released, pool := migrationProvider(t, goose.WithExcludeVersions([]int64{71, 72, 73}))
-	if _, err := released.UpTo(ctx, 74); err != nil {
-		t.Fatal(err)
-	}
-	if err := migrate(ctx, pool); err != nil {
-		t.Fatal(err)
-	}
-}
-
-// Before version 105, only a non-null date without a rule was a manual choice.
-func TestMigrateEmployeeDocumentManualRetention(t *testing.T) {
-	ctx := t.Context()
-	p, pool := migrationProvider(t)
-	if _, err := p.UpTo(ctx, 104); err != nil {
-		t.Fatal(err)
-	}
-	_, err := pool.Exec(ctx, `INSERT INTO workspaces (id, name, created_at) VALUES ('w', 'Example', now());
-		INSERT INTO employees (id, workspace_id, first_name, last_name, employment_type, employment_start,
-			employing_entity, employer_country, work_country, created_at, updated_at)
-		VALUES ('emp', 'w', 'A', 'Example', 'permanent', '2024-01-01', 'Example', 'CH', 'CH', now(), now());
-		INSERT INTO documents (id, workspace_id, name, size, content_type, object_key, created_at, updated_at, employee_id, hr_private)
-		SELECT id, 'w', id, 1, 'application/pdf', id, now(), now(), 'emp', true FROM unnest(ARRAY['manual','rule','unknown']) id;
-		INSERT INTO employee_documents (document_id, workspace_id, employee_id, type, retain_until, retention_rule)
-		VALUES ('manual','w','emp','payroll_record','2036-01-31',NULL), ('rule','w','emp','payroll_record','2035-12-31','CH-RET-PAYROLL-001'),
-			('unknown','w','emp','other',NULL,NULL)`)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if _, err := p.UpTo(ctx, 105); err != nil {
-		t.Fatal(err)
-	}
-	var retained, manual int
-	err = pool.QueryRow(ctx, `SELECT count(*), count(*) FILTER (WHERE manual_retain_until IS NOT NULL)
-		FROM employee_documents WHERE
-			(document_id = 'manual' AND manual_retain_until = '2036-01-31' AND retain_until = manual_retain_until AND retention_rule IS NULL)
-			OR (document_id = 'rule' AND retain_until = '2035-12-31' AND retention_rule = 'CH-RET-PAYROLL-001' AND manual_retain_until IS NULL)
-			OR (document_id = 'unknown' AND retain_until IS NULL AND manual_retain_until IS NULL)`).Scan(&retained, &manual)
-	if err != nil || retained != 3 || manual != 1 {
-		t.Fatalf("retention migration: %d preserved rows, %d manual choices, %v", retained, manual, err)
-	}
-}
-
 // TestConcurrentMigrateEmptySchema: the first deploy, where instances with their own pools (processes) all find an
 // empty schema, still comes up with every migration applied once.
 func TestConcurrentMigrateEmptySchema(t *testing.T) {
@@ -142,5 +97,115 @@ func TestDownUp(t *testing.T) {
 	var n int
 	if err := pool.QueryRow(ctx, `SELECT count(*) FROM limits`).Scan(&n); err != nil || n == 0 {
 		t.Fatalf("limits has %d rows after Down and Up: %v", n, err)
+	}
+}
+
+// legacySchema: a schema with the baseline's tables whose goose history reads as the numbered migrations up to
+// version, as on a database those migrations made.
+func legacySchema(t *testing.T, version int) *pgxpool.Pool {
+	t.Helper()
+	ctx := t.Context()
+	p, pool := migrationProvider(t)
+	if _, err := p.Up(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := pool.Exec(ctx, `DELETE FROM goose_db_version WHERE version_id > 0`); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := pool.Exec(ctx, `INSERT INTO goose_db_version (version_id, is_applied)
+		SELECT v, true FROM generate_series(1, $1::int) v`, version); err != nil {
+		t.Fatal(err)
+	}
+	return pool
+}
+
+// TestAdoptBaseline: instances starting together on a database at the last numbered migration record the baseline
+// once and never run it (its CREATE TABLEs would fail on the existing tables); a later start changes nothing.
+func TestAdoptBaseline(t *testing.T) {
+	ctx := t.Context()
+	pool := legacySchema(t, lastLegacyVersion)
+	errs := make(chan error, 3)
+	for range cap(errs) {
+		go func() {
+			own, err := pgxpool.New(ctx, pool.Config().ConnString())
+			if err != nil {
+				errs <- err
+				return
+			}
+			defer own.Close()
+			errs <- migrate(ctx, own)
+		}()
+	}
+	for range cap(errs) {
+		if err := <-errs; err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := migrate(ctx, pool); err != nil {
+		t.Fatal(err)
+	}
+	var rows, baseline int
+	if err := pool.QueryRow(ctx, `SELECT count(*), count(*) FILTER (WHERE version_id = $1 AND is_applied)
+		FROM goose_db_version`, baselineVersion).Scan(&rows, &baseline); err != nil || rows != lastLegacyVersion+2 || baseline != 1 {
+		t.Fatalf("%d rows, baseline recorded %d times: %v", rows, baseline, err)
+	}
+}
+
+// TestAdoptBaselineRefusesEarlierVersion: a database short of the last numbered migration cannot take the baseline and
+// is told which release to run first, its history untouched.
+func TestAdoptBaselineRefusesEarlierVersion(t *testing.T) {
+	ctx := t.Context()
+	pool := legacySchema(t, lastLegacyVersion-2)
+	err := migrate(ctx, pool)
+	if err == nil || !strings.Contains(err.Error(), "this database is at migration 00128; upgrade to Helvetly "+lastLegacyRelease) {
+		t.Fatalf("migrate: %v", err)
+	}
+	var rows int
+	if err := pool.QueryRow(ctx, `SELECT count(*) FROM goose_db_version WHERE version_id > 0`).Scan(&rows); err != nil ||
+		rows != lastLegacyVersion-2 {
+		t.Fatalf("%d rows: %v", rows, err)
+	}
+}
+
+// TestBaselineSchemaRules: rules the baseline keeps from the numbered migrations (00007: published offers and their
+// audit never change; 00023: an approval of AI names its notice version, a withdrawal need not).
+func TestBaselineSchemaRules(t *testing.T) {
+	ctx := t.Context()
+	p, pool := migrationProvider(t)
+	if _, err := p.Up(ctx); err != nil {
+		t.Fatal(err)
+	}
+	var offers, plans, keys int
+	if err := pool.QueryRow(ctx, `SELECT (SELECT count(*) FROM offer_versions), (SELECT count(*) FROM limit_plans),
+		(SELECT count(*) FROM limits)`).Scan(&offers, &plans, &keys); err != nil || offers != 2 || plans == 0 || keys == 0 {
+		t.Fatalf("reference data: %d offers, %d plan values, %d limits: %v", offers, plans, keys, err)
+	}
+	if o, err := (Q{db: pool}).CurrentOffer(ctx); err != nil || o.ID != "helvetly-v2" {
+		t.Fatalf("offer on sale: %+v %v", o, err)
+	}
+	for _, sql := range []string{
+		`UPDATE limit_plans SET value = 1 WHERE limit_key = 'clients'`,
+		`DELETE FROM limit_plans WHERE limit_key = 'clients'`,
+		`INSERT INTO limit_plans (offer_id, plan_id, limit_key, state, value) VALUES ('helvetly-v1', 'basic', 'clients', 'limited', 1)`,
+		`UPDATE offer_versions SET checksum = 'x'`,
+		`DELETE FROM offer_versions`,
+		`TRUNCATE limit_plans`,
+		`UPDATE offer_audit SET reason = 'x'`,
+		`DELETE FROM offer_audit`,
+	} {
+		if _, err := pool.Exec(ctx, sql); err == nil || !strings.Contains(err.Error(), "immutable") &&
+			!strings.Contains(err.Error(), "append-only") && !strings.Contains(err.Error(), "duplicate key") {
+			t.Errorf("%s: %v", sql, err)
+		}
+	}
+	if _, err := pool.Exec(ctx, `INSERT INTO workspaces (id, name, created_at) VALUES ('ws_1', 'A', now());
+		INSERT INTO users (id, email, name, created_at, updated_at) VALUES ('usr_a', 'a@x.ch', 'A', now(), now())`); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := pool.Exec(ctx, `INSERT INTO workspace_ai_consents (workspace_id, granted, user_id, at) VALUES ('ws_1', true, 'usr_a', now())`); err == nil {
+		t.Error("an approval without a version was accepted")
+	}
+	if _, err := pool.Exec(ctx, `INSERT INTO workspace_ai_consents (workspace_id, granted, user_id, at) VALUES ('ws_1', false, 'usr_a', now())`); err != nil {
+		t.Errorf("a withdrawal without a version: %v", err)
 	}
 }

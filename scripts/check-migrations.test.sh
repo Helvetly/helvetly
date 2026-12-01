@@ -13,23 +13,30 @@ export GIT_CONFIG_KEY_0=commit.gpgsign GIT_CONFIG_VALUE_0=false
 export GIT_CONFIG_KEY_1=core.hooksPath GIT_CONFIG_VALUE_1=/dev/null
 
 dir=apps/api/internal/store/migrations
+baseline=20261201143301_init.sql
 git init -q -b main "$tmp/origin"
 cd "$tmp/origin"
 mkdir -p "$dir"
-touch "$dir/00092_original.sql"
+touch "$dir/00129_numbered.sql" "$dir/00130_numbered.sql"
 git add .
-git commit -qm 'Initial migration'
+git commit -qm 'Numbered migrations'
+numbered_sha=$(git rev-parse HEAD)
+git clone -q "file://$tmp/origin" "$tmp/squash"
+git rm -q "$dir/00129_numbered.sql" "$dir/00130_numbered.sql"
+mkdir -p "$dir"
+touch "$dir/$baseline"
+git add .
+git commit -qm 'Squash into the baseline'
 base_sha=$(git rev-parse HEAD)
 git switch -qc feature
-touch "$dir/00095_new.sql"
+touch "$dir/20261201143310_new.sql"
 git add .
 git commit -qm 'Add migration'
 git clone -q --depth=1 -b feature "file://$tmp/origin" "$tmp/feature"
 git switch -q main
-touch "$dir/00094_new_on_main.sql"
+touch "$dir/20261201143320_new_on_main.sql"
 git add .
 git commit -qm 'Advance main after the PR checkout'
-cd "$tmp/feature"
 
 expect_failure() {
   local expected=$1 output
@@ -40,49 +47,44 @@ expect_failure() {
   fi
 }
 
+# The squash: numbered migrations may go only while the baseline is there.
+cd "$tmp/squash"
+git rm -q "$dir/00129_numbered.sql" "$dir/00130_numbered.sql"
+expect_failure 'Migration 00129_numbered.sql is already merged.' main "$numbered_sha"
+mkdir -p "$dir"
+touch "$dir/$baseline"
+bash "$guard" main "$numbered_sha"
+
+cd "$tmp/feature"
 bash "$guard" refs/heads/main "$base_sha"
-touch "$dir/95_duplicate.sql"
-expect_failure 'Migration version 00095 is used by 00095_new.sql and 95_duplicate.sql.' main "$base_sha"
-rm "$dir/95_duplicate.sql"
+touch "$dir/20261201143310_duplicate.sql"
+expect_failure 'Migration version 20261201143310 is used by 20261201143310_duplicate.sql and 20261201143310_new.sql.' main "$base_sha"
+rm "$dir/20261201143310_duplicate.sql"
+touch "$dir/00131_numbered.sql"
+expect_failure 'Invalid migration filename: 00131_numbered.sql.' main "$base_sha"
+rm "$dir/00131_numbered.sql"
+touch "$dir/20261201143310-Dash.sql"
+expect_failure 'Invalid migration filename: 20261201143310-Dash.sql.' main "$base_sha"
+rm "$dir/20261201143310-Dash.sql"
+touch "$dir/20261130090000_before_baseline.sql"
+expect_failure 'Migration 20261130090000_before_baseline.sql must be dated after the baseline' main "$base_sha"
+rm "$dir/20261130090000_before_baseline.sql"
+touch "$dir/29991231235959_future.sql"
+expect_failure 'Migration 29991231235959_future.sql is dated in the future' main "$base_sha"
+rm "$dir/29991231235959_future.sql"
 
-git mv "$dir/00095_new.sql" "$dir/00093_x.sql"
-expect_failure 'Migration 00093_x.sql must be numbered above 00094 (highest on main). Rename it to 00095_x.sql and update test pins.' main "$base_sha"
-git restore --staged --worktree -- "$dir"
-
-printf 'edited\n' > "$dir/00092_original.sql"
-expect_failure 'Migration 00092_original.sql is already merged. Restore the original file and add a new migration instead.' main "$base_sha"
-rm "$dir/00092_original.sql"
-expect_failure 'Migration 00092_original.sql is already merged.' main "$base_sha"
-git restore -- "$dir/00092_original.sql"
-
+# Out of order is fine: dated before a migration main gained since.
+touch "$dir/20261201143305_earlier.sql"
 bash "$guard"
-touch "$dir/00094_collision.sql"
-expect_failure 'Migration 00094_collision.sql must be numbered above 00094 (highest on main). Rename it to 00096_collision.sql and update test pins.'
-cd "$tmp/origin"
-touch "$dir/00122_cancel_policy.sql"
-cp "$(dirname -- "$(dirname -- "$guard")")/$dir/00123_calendar_event_colours_guests.sql" "$dir/00122_calendar_event_colours_guests.sql"
-git add "$dir"
-git commit -qm 'Merge conflicting migration versions'
-collision_sha=$(git rev-parse HEAD)
-git clone -q "file://$tmp/origin" "$tmp/repair"
-cd "$tmp/repair"
-git mv "$dir/00122_calendar_event_colours_guests.sql" "$dir/00123_calendar_event_colours_guests.sql"
-bash "$guard" main "$collision_sha"
-printf '\n-- changed SQL\n' >> "$dir/00123_calendar_event_colours_guests.sql"
-expect_failure 'Migration 00122_calendar_event_colours_guests.sql is already merged.' main "$collision_sha"
+rm "$dir/20261201143305_earlier.sql"
 
-cd "$tmp/origin"
-git mv "$dir/00122_calendar_event_colours_guests.sql" "$dir/00123_calendar_event_colours_guests.sql"
-touch "$dir/00128_folder_shares.sql"
-cp "$(dirname -- "$(dirname -- "$guard")")/$dir/00130_calendar_event_linking.sql" "$dir/00127_calendar_event_linking.sql"
-git add "$dir"
-git commit -qm 'Merge a migration below the released version'
-released_sha=$(git rev-parse HEAD)
-git clone -q "file://$tmp/origin" "$tmp/repair-released"
-cd "$tmp/repair-released"
-git mv "$dir/00127_calendar_event_linking.sql" "$dir/00130_calendar_event_linking.sql"
-bash "$guard" main "$released_sha"
-printf '\n-- changed SQL\n' >> "$dir/00130_calendar_event_linking.sql"
-expect_failure 'Migration 00127_calendar_event_linking.sql is already merged.' main "$released_sha"
+printf 'edited\n' > "$dir/$baseline"
+expect_failure "Migration $baseline is already merged. Restore the original file and add a new migration instead." main "$base_sha"
+rm "$dir/$baseline"
+expect_failure "Migration $baseline is already merged." main "$base_sha"
+git restore -- "$dir/$baseline"
+git mv "$dir/20261201143310_new.sql" "$dir/20261201143311_new.sql"
+bash "$guard" main "$base_sha" # not merged yet: renaming it is fine
+git mv "$dir/20261201143311_new.sql" "$dir/20261201143310_new.sql"
 
-printf 'ok - migration guard checks live base, immutable migrations, and numeric versions\n'
+printf 'ok - migration guard checks timestamped names, unique versions and immutable merged migrations\n'

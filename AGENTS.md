@@ -46,8 +46,12 @@ are the reference.
 - **API mocks** (`src/mocks` in platform and portal) are test fixtures only: Vitest (`msw/node`) and Storybook.
 - **Go API**: standard library first (`net/http`, `log/slog`, `embed`); `cmd/helvetly` wires, `internal/<area>` is
   one package per concern; handlers depend on interfaces passed in from `main`. PostgreSQL through `internal/store`
-  (pgx, hand-written SQL, goose migrations embedded and applied at start). Files through `internal/storage` (any
-  S3 API). Money only through the pure calculators (`internal/invoicecalc`, `vatcalc`, `ledgercalc`, `instalcalc`,
+  (pgx, hand-written SQL, goose migrations embedded and applied at start). Migrations are named by their UTC creation
+  time (`touch apps/api/internal/store/migrations/$(date -u +%Y%m%d%H%M%S)_<name>.sql`) and applied out of order, so one
+  merged after a later one was released still runs; a merged migration never changes. `20261201143301_init.sql` is the
+  baseline that replaced the numbered migrations 00001 to 00130 (same schema and reference data): a database they
+  made is recorded at the baseline without running it (`store.adoptBaseline`); one short of 00130 must first run
+  v0.10.96, the last release with them. Files through `internal/storage` (any S3 API). Money only through the pure calculators (`internal/invoicecalc`, `vatcalc`, `ledgercalc`, `instalcalc`,
   `dunningcalc`), PDFs through `internal/invoicepdf` and `internal/pdffont`.
 - **Auth** (`internal/auth`): passwordless (Google OIDC, email code, passkeys), sessions bound to one workspace,
   `SignedIn` wraps signed-in routes and requires `X-CSRF-Token` on non-GET requests; personal API tokens
@@ -609,6 +613,9 @@ Selected browser tests start alongside quick checks and run in parallel jobs (un
 E2E specs sharded with `HELVETLY_E2E_SHARD`). The build job uploads the `helvetly` binary as an
 artifact. A step added to `check` goes into a CI job too. Rules:
 
+- `scripts/check-migrations.sh` (in CI's quick checks; its own test is `scripts/check-migrations.test.sh`) refuses a
+  migration not named `<UTC YYYYMMDDHHMMSS>_<name>.sql`, a version used twice, one dated before the baseline or in the
+  future, and any change to a merged migration.
 - Fix the cause, never silence it: no `any`, no unchecked `as`, no `oxlint-disable`,
   no `@ts-expect-error`, no skipped tests, no lowered thresholds.
 - New logic gets a test next to it: `*.test.ts(x)` in `src/` for TS, `*_test.go` for Go
