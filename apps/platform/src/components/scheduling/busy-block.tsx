@@ -1,18 +1,30 @@
 'use client'
 import { Button } from '@helvetly/ui/components/button'
 import { Popover, PopoverContent, PopoverTrigger } from '@helvetly/ui/components/popover'
-import { ArrowUpRight, CalendarClock, MapPin } from 'lucide-react'
-import { useId } from 'react'
+import {
+  ArrowUpRight,
+  CalendarClock,
+  Check,
+  CircleHelp,
+  Clock,
+  MapPin,
+  User,
+  Users,
+  X,
+} from 'lucide-react'
+import { useId, useState } from 'react'
 
+import { RecordLink } from '@/components/record-link'
 import { translate } from '@/lib/i18n'
-import { calendarTint, clock, dayLabel, zoned, type Busy } from '@/lib/scheduling'
+import { calendarTint, clock, dayLabel, zoned, type Busy, type BusyGuest } from '@/lib/scheduling'
 
 import { MapLink } from './address-input'
 import { LinkedText } from './linked-text'
 
 /**
- * A busy time from a host's own calendar, in its calendar's colour: the event's title and place when the viewer may
- * see them (the API decides), else "Busy". Opens a popover with the event, or whose calendar it is busy in.
+ * A busy time from a host's own calendar, in the event's own colour or else its calendar's: the event's title and
+ * place when the viewer may see them (the API decides), else "Busy". Opens a popover with the event and its guests,
+ * or whose calendar it is busy in.
  */
 export function BusyBlock({
   block,
@@ -34,10 +46,11 @@ export function BusyBlock({
 }) {
   const details = block.details ?? null
   const title = details?.title || translate('schedBusy')
-  const tint = calendarTint(block.color)
+  const tint = calendarTint(details?.color || block.color)
   const titleId = useId()
+  const [open, setOpen] = useState(false)
   return (
-    <Popover>
+    <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
         <button
           type="button"
@@ -76,7 +89,13 @@ export function BusyBlock({
         className="w-80 gap-3 p-4"
         data-slot="busy-details"
       >
-        <BusyDetailsView block={block} zone={zone} hostName={hostName} titleId={titleId} />
+        <BusyDetailsView
+          block={block}
+          zone={zone}
+          hostName={hostName}
+          titleId={titleId}
+          onLeave={() => setOpen(false)}
+        />
       </PopoverContent>
     </Popover>
   )
@@ -104,18 +123,21 @@ function BusyDetailsView({
   zone,
   hostName,
   titleId,
+  onLeave,
 }: {
   block: Busy
   zone: string
   hostName?: string
   titleId: string
+  /** A client opened from a guest: the popover closes under its drawer. */
+  onLeave: () => void
 }) {
   const details = block.details
   const dot = (
     <span
       aria-hidden
       className="mt-1.5 size-2.5 shrink-0 rounded-full"
-      style={{ backgroundColor: calendarTint(block.color).borderColor }}
+      style={{ backgroundColor: calendarTint(details?.color || block.color).borderColor }}
     />
   )
   return (
@@ -148,6 +170,7 @@ function BusyDetailsView({
               <LinkedText text={details.description} />
             </p>
           )}
+          {details.guests?.length ? <Guests guests={details.guests} onLeave={onLeave} /> : null}
           <div className="flex flex-wrap items-center justify-between gap-2 border-t pt-3">
             <span className="flex min-w-0 items-center gap-1.5 text-caption text-muted-foreground">
               <CalendarClock aria-hidden className="size-3.5 shrink-0" />
@@ -173,5 +196,65 @@ function BusyDetailsView({
         </p>
       )}
     </>
+  )
+}
+
+const RESPONSES = {
+  accepted: { icon: Check, label: 'schedGuestAccepted', tone: 'text-success' },
+  declined: { icon: X, label: 'schedGuestDeclined', tone: 'text-destructive' },
+  tentative: { icon: CircleHelp, label: 'schedGuestTentative', tone: 'text-muted-foreground' },
+  needs_action: { icon: Clock, label: 'schedGuestNeedsAction', tone: 'text-muted-foreground' },
+} as const
+
+/** The event's guests, the organiser first, each guest who is a client of the workspace linked to its drawer. */
+function Guests({ guests, onLeave }: { guests: BusyGuest[]; onLeave: () => void }) {
+  return (
+    <div className="grid gap-2">
+      <p className="flex items-center gap-2 text-body-sm font-medium">
+        <Users aria-hidden className="size-4 shrink-0 text-muted-foreground" />
+        {translate('schedGuests', { count: guests.length })}
+      </p>
+      <ul className="grid max-h-48 gap-2 overflow-y-auto" data-slot="busy-guests">
+        {guests.map((guest) => {
+          const response = RESPONSES[guest.response] ?? RESPONSES.needs_action
+          const Icon = response.icon
+          return (
+            <li key={guest.email} className="flex items-start gap-2 text-body-sm">
+              <Icon aria-hidden className={`mt-0.5 size-4 shrink-0 ${response.tone}`} />
+              <div className="grid min-w-0 flex-1 gap-0.5">
+                <p className="truncate">
+                  <span className="sr-only">{translate(response.label)}: </span>
+                  {guest.name || guest.email}
+                  {guest.organizer && (
+                    <span className="text-muted-foreground"> · {translate('schedOrganizer')}</span>
+                  )}
+                </p>
+                {guest.name && (
+                  <p className="truncate text-caption text-muted-foreground">{guest.email}</p>
+                )}
+                {guest.client && (
+                  <RecordLink
+                    href={`/clients?id=${encodeURIComponent(guest.client.id)}`}
+                    onClick={onLeave}
+                    className="mt-0.5 inline-flex max-w-full items-center gap-1 justify-self-start rounded-full bg-muted px-2 py-0.5 text-caption focus-visible:ring-2 focus-visible:ring-ring/60 focus-visible:outline-none"
+                  >
+                    <User aria-hidden className="size-3 shrink-0 text-muted-foreground" />
+                    <span className="sr-only">{translate('schedGuestClient')}</span>{' '}
+                    <span className="truncate underline decoration-muted-foreground/40 underline-offset-2">
+                      {guest.client.name}
+                    </span>{' '}
+                    {guest.client.archived && (
+                      <span className="shrink-0 text-muted-foreground">
+                        · {translate('archived')}
+                      </span>
+                    )}
+                  </RecordLink>
+                )}
+              </div>
+            </li>
+          )
+        })}
+      </ul>
+    </div>
   )
 }

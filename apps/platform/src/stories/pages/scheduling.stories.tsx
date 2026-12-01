@@ -9,6 +9,7 @@ import {
   emptyState,
   event,
   LUCA,
+  ME,
   occurrence,
   sampleBusy,
   sampleState,
@@ -228,6 +229,112 @@ export const CalendarEventOtherShared: Story = {
     await expect(details.getByText('Client workshop')).toBeVisible()
     await expect(details.getByText('Work')).toBeVisible()
     await expect(details.getByRole('link', { name: 'Open in Outlook' })).toBeVisible()
+  },
+}
+
+/** An event in its own colour (Google's Tangerine over its calendar's Lavender) with its guests. */
+const withGuests = () =>
+  withState(
+    sampleState({
+      busy: [
+        {
+          host_id: ME.id,
+          starts_at: instantOf('2026-12-03', 8 * 60, 'Europe/Zurich').toISOString(),
+          ends_at: instantOf('2026-12-03', 9 * 60, 'Europe/Zurich').toISOString(),
+          color: '#7986cb',
+          details: {
+            title: 'DDC online Marco',
+            color: '#f4511e',
+            calendar: 'anna@muster.ch',
+            provider: 'google',
+            url: 'https://calendar.google.com/calendar/event?eid=ev_marco',
+            guests: [
+              {
+                email: 'anna@muster.ch',
+                name: 'Anna Muster',
+                response: 'accepted',
+                organizer: true,
+                self: true,
+              },
+              {
+                email: 'marco@keller-holzbau.ch',
+                name: 'Marco Keller',
+                response: 'accepted',
+                client: {
+                  id: 'cli_2',
+                  name: 'Keller Holzbau AG',
+                  archived: false,
+                  participant: null,
+                },
+              },
+              {
+                email: 'lorenzo@eurochem.example',
+                name: 'Lorenzo Percic',
+                response: 'tentative',
+                client: {
+                  id: 'cli_eurochem',
+                  name: 'EuroChem Group AG',
+                  archived: false,
+                  participant: { id: 'con_lorenzo', name: 'Lorenzo Percic' },
+                },
+              },
+              {
+                email: 'old@example.com',
+                response: 'declined',
+                client: {
+                  id: 'cli_old',
+                  name: 'Old Client GmbH',
+                  archived: true,
+                  participant: null,
+                },
+              },
+            ],
+          },
+        },
+      ],
+    }),
+  )
+
+/** The event's card lists its guests: the organiser first, each one's answer, and the guests who are clients linked. */
+export const CalendarEventGuests: Story = {
+  parameters: withGuests(),
+  play: async () => {
+    const block = await calendarEvent('DDC online Marco')
+    // The event's own colour, not its calendar's.
+    await expect(getComputedStyle(block).borderLeftColor).toBe('rgb(244, 81, 30)')
+    await userEvent.click(block)
+    const details = await popover()
+    await expect(details.getByText('4 guests')).toBeVisible()
+    await expect(details.getByText('· Organizer')).toBeVisible()
+    // Each guest's answer, read out before the name.
+    await expect(details.getByText('Maybe:')).toBeInTheDocument()
+    await expect(details.getByText('Declined:')).toBeInTheDocument()
+    await expect(
+      details.getByRole('link', { name: 'Client: Old Client GmbH · Archived' }),
+    ).toBeVisible()
+    await expect(details.getByRole('link', { name: 'Client: EuroChem Group AG' })).toBeVisible()
+    // The organiser is no client: three links for four guests.
+    await expect(details.getAllByRole('link', { name: /^Client:/ })).toHaveLength(3)
+  },
+}
+export const CalendarEventGuestsDark = dark(CalendarEventGuests)
+
+/** A guest's client opens in its drawer over the calendar, in place: the card closes, the page stays. */
+export const CalendarEventGuestOpensClient: Story = {
+  parameters: withGuests(),
+  play: async () => {
+    await userEvent.click(await calendarEvent('DDC online Marco'))
+    const details = await popover()
+    const path = window.location.pathname
+    await userEvent.click(details.getByRole('link', { name: 'Client: Keller Holzbau AG' }))
+    await waitFor(() =>
+      expect(new URLSearchParams(window.location.search).getAll('drawer')).toEqual([
+        'client:cli_2',
+      ]),
+    )
+    await expect(window.location.pathname).toBe(path)
+    await expect(await body().findByRole('dialog', { name: 'Keller Holzbau AG' })).toBeVisible()
+    await expect(body().queryByText('4 guests')).not.toBeInTheDocument()
   },
 }
 

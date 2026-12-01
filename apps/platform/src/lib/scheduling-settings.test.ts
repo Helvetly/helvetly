@@ -176,10 +176,10 @@ describe('policySummary', () => {
       late_reschedule_counts: true,
       no_show_counts: false,
       auto_approve_on_time: false,
-      make_up_offer: true,
+      cancel_policy: 'move_to_end',
     })
     expect(text).toBe(
-      'Free cancellation up to 24 hours before the session. A later cancellation is still free. A later reschedule counts as used. A no-show doesn’t count as used. You review every cancellation request. A client who cancels a session of a series in the portal can add it at the end of the series instead.',
+      'Free cancellation up to 24 hours before the session. A later cancellation is still free. A later reschedule counts as used. A no-show doesn’t count as used. You review every cancellation request. A cancelled session of a series moves to the end of the series.',
     )
   })
 })

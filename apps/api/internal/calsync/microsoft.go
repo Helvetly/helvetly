@@ -142,6 +142,47 @@ type msEvent struct {
 	Location    *struct {
 		DisplayName string `json:"displayName"`
 	} `json:"location"`
+	Attendees []struct {
+		Type   string `json:"type"`
+		Status *struct {
+			Response string `json:"response"`
+		} `json:"status"`
+		EmailAddress msAddress `json:"emailAddress"`
+	} `json:"attendees"`
+	Organizer *struct {
+		EmailAddress msAddress `json:"emailAddress"`
+	} `json:"organizer"`
+}
+
+type msAddress struct {
+	Name    string `json:"name"`
+	Address string `json:"address"`
+}
+
+var msResponses = map[string]string{"accepted": "accepted", "organizer": "accepted", "declined": "declined",
+	"tentativelyAccepted": "tentative"}
+
+// guests is the event's organiser and attendees (Graph lists the organiser apart); rooms and equipment are no one.
+// An event's categories are left out: their colours are the mailbox's master categories, which the calendar scope
+// cannot read, so a Microsoft event keeps its calendar's colour.
+func (e msEvent) guests() []store.BusyGuest {
+	var out []store.BusyGuest
+	for _, a := range e.Attendees {
+		if a.Type == "resource" {
+			continue
+		}
+		g := store.BusyGuest{Email: a.EmailAddress.Address, Name: a.EmailAddress.Name}
+		if a.Status != nil {
+			g.Response = msResponses[a.Status.Response]
+		}
+		out = append(out, g)
+	}
+	if o := e.Organizer; o != nil && len(out) > 0 {
+		out = slices.DeleteFunc(out, func(g store.BusyGuest) bool { return strings.EqualFold(g.Email, o.EmailAddress.Address) })
+		out = append([]store.BusyGuest{{Email: o.EmailAddress.Address, Name: o.EmailAddress.Name, Response: "accepted",
+			Organizer: true}}, out...)
+	}
+	return out
 }
 
 func (m *microsoft) body(ev event) map[string]any {
@@ -214,7 +255,8 @@ func (m *microsoft) changes(ctx context.Context, s session, cal, token string, n
 		}
 		for _, e := range res.Value {
 			c := change{ID: e.ID, Removed: e.Removed != nil || e.IsCancelled,
-				Details: store.BusyDetails{Title: e.Subject, Description: e.BodyPreview, URL: e.WebLink, AllDay: e.IsAllDay}}
+				Details: store.BusyDetails{Title: e.Subject, Description: e.BodyPreview, URL: e.WebLink, AllDay: e.IsAllDay,
+					Guests: e.guests()}}
 			if e.Location != nil {
 				c.Details.Location = e.Location.DisplayName
 			}

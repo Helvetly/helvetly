@@ -78,6 +78,7 @@ type letter struct {
 	where, join  string
 	note, reason string
 	cancelReason string
+	makeUps      []store.SchedOccurrence // sessions added at the series' end in place of the cancelled ones
 	proposal     *time.Time
 	portalLine   bool // "Accept or decline it in the client portal."
 }
@@ -208,6 +209,15 @@ func (e *Emails) event(ctx context.Context, c Change, eventID string, occs []sto
 		subject, l.lead = w.update, fmt.Sprintf(w.updated, m.brand.Name, title)
 	case ChangeCancelled:
 		subject, l.lead, l.where, l.join, l.note = w.cancellation, fmt.Sprintf(w.cancelled, m.brand.Name, title), "", "", ""
+		for _, id := range c.MakeUpIDs {
+			o, err := e.s.db.Q.SchedOccurrence(ctx, c.WorkspaceID, id, false)
+			if err != nil {
+				return err
+			}
+			if o.EventID == eventID {
+				l.makeUps = append(l.makeUps, o)
+			}
+		}
 		if c.CancelReason != "" {
 			l.cancelReason = strings.NewReplacer("\r\n", "\n", "\r", "\n").Replace(c.CancelReason)
 			description := w.reason + ": " + l.cancelReason
@@ -472,6 +482,13 @@ func compose(m mailCtx, l letter, method ical.Method) (text, body string) {
 		}
 	}
 	lt.Summary(rows...).Note(l.note)
+	if len(l.makeUps) > 0 {
+		var added []string
+		for _, o := range l.makeUps {
+			added = append(added, formatWhen(m.lang, o.StartsAt, o.EndsAt, m.zone, m.ws.Location()))
+		}
+		lt.Lead(w.makeUpLead).Summary(mail.Row{Label: w.makeUp, Value: strings.Join(added, "\n")})
+	}
 	if l.portalLine {
 		lt.Lead(w.answerInPortal)
 	}
@@ -670,6 +687,7 @@ type words struct {
 	hostReminded                                                   string // title, client
 	declinedLead, bookingDeclined, proposedLead                    string // company, title
 	when, newTime, where, join, note, reason, open, answerInPortal string
+	makeUp, makeUpLead                                             string // a cancellation's sessions added at the end
 	session, host, price, maps, next, calendarAdd, calendarRemove  string
 	more, count                                                    string // %d further sessions; %d sessions
 	from                                                           string // the first date
@@ -705,7 +723,8 @@ var allWords = map[string]words{
 		reminded: "A reminder of your session %s with %s.", hostReminded: "Your session %s with %s starts soon.",
 		declinedLead: "%s declined your request about %s.", bookingDeclined: "%s could not confirm your booking of %s.",
 		proposedLead: "%s proposes another time for %s.",
-		when:         "When", newTime: "Proposed time", where: "Where", join: "Join online", note: "Note", reason: "Reason",
+		makeUp:       "Added at the end", makeUpLead: "In its place, a session is added at the end of the series.",
+		when: "When", newTime: "Proposed time", where: "Where", join: "Join online", note: "Note", reason: "Reason",
 		open: "View your sessions", answerInPortal: "Accept or decline it in the client portal.", more: "and %d more sessions",
 		date:   "%s, %d %s %d",
 		days:   [7]string{"Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"},
@@ -723,7 +742,8 @@ var allWords = map[string]words{
 		reminded: "Eine Erinnerung an Ihren Termin %s mit %s.", hostReminded: "Ihr Termin %s mit %s beginnt bald.",
 		declinedLead: "%s hat Ihre Anfrage zu %s abgelehnt.", bookingDeclined: "%s konnte Ihre Buchung von %s nicht bestätigen.",
 		proposedLead: "%s schlägt einen anderen Termin für %s vor.",
-		when:         "Wann", newTime: "Vorgeschlagener Termin", where: "Wo", join: "Online teilnehmen", note: "Hinweis", reason: "Grund",
+		makeUp:       "Am Ende ergänzt", makeUpLead: "Dafür wird am Ende der Serie ein Termin ergänzt.",
+		when: "Wann", newTime: "Vorgeschlagener Termin", where: "Wo", join: "Online teilnehmen", note: "Hinweis", reason: "Grund",
 		open: "Ihre Termine ansehen", answerInPortal: "Nehmen Sie ihn im Kundenportal an oder lehnen Sie ihn ab.", more: "und %d weitere Termine",
 		date:   "%s, %d. %s %d",
 		days:   [7]string{"So", "Mo", "Di", "Mi", "Do", "Fr", "Sa"},
@@ -741,7 +761,8 @@ var allWords = map[string]words{
 		reminded: "Un rappel de votre rendez-vous %s avec %s.", hostReminded: "Votre rendez-vous %s avec %s commence bientôt.",
 		declinedLead: "%s a refusé votre demande concernant %s.", bookingDeclined: "%s n’a pas pu confirmer votre réservation de %s.",
 		proposedLead: "%s propose un autre horaire pour %s.",
-		when:         "Quand", newTime: "Horaire proposé", where: "Où", join: "Rejoindre en ligne", note: "Remarque", reason: "Motif",
+		makeUp:       "Ajouté à la fin", makeUpLead: "En remplacement, un rendez-vous est ajouté à la fin de la série.",
+		when: "Quand", newTime: "Horaire proposé", where: "Où", join: "Rejoindre en ligne", note: "Remarque", reason: "Motif",
 		open: "Voir vos rendez-vous", answerInPortal: "Acceptez-le ou refusez-le dans le portail client.", more: "et %d autres rendez-vous",
 		date:   "%s %d %s %d",
 		days:   [7]string{"dim.", "lun.", "mar.", "mer.", "jeu.", "ven.", "sam."},
@@ -759,7 +780,8 @@ var allWords = map[string]words{
 		reminded: "Un promemoria del suo appuntamento %s con %s.", hostReminded: "Il suo appuntamento %s con %s inizia a breve.",
 		declinedLead: "%s ha rifiutato la sua richiesta per %s.", bookingDeclined: "%s non ha potuto confermare la sua prenotazione di %s.",
 		proposedLead: "%s propone un altro orario per %s.",
-		when:         "Quando", newTime: "Orario proposto", where: "Dove", join: "Partecipa online", note: "Nota", reason: "Motivo",
+		makeUp:       "Aggiunto alla fine", makeUpLead: "Al suo posto, un appuntamento viene aggiunto alla fine della serie.",
+		when: "Quando", newTime: "Orario proposto", where: "Dove", join: "Partecipa online", note: "Nota", reason: "Motivo",
 		open: "Vedi i suoi appuntamenti", answerInPortal: "Lo accetti o lo rifiuti nel portale clienti.", more: "e altri %d appuntamenti",
 		date:   "%s %d %s %d",
 		days:   [7]string{"dom", "lun", "mar", "mer", "gio", "ven", "sab"},

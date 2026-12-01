@@ -882,6 +882,47 @@ export const StatusActionNotYet: Story = {
   },
 }
 
+/**
+ * Cancelling a session of a series with an end: the policy preselects "Move to the end", with the date it adds; the
+ * member may just cancel instead; cancelling several sessions has no such choice. The choice is sent with the cancel.
+ */
+const cancelBodies: unknown[] = []
+export const CancelMovesToEnd: Story = {
+  render: () => <Drawer start={{ kind: 'view', id: 'soc_series_2' }} />,
+  parameters: {
+    msw: {
+      handlers: [
+        http.post('/api/v1/scheduling/occurrences/:id/cancel', async ({ request }) => {
+          cancelBodies.push(await request.clone().json())
+          return undefined
+        }),
+        team,
+        clients,
+        ...schedulingHandlers(state),
+        plainClient,
+      ],
+    },
+  },
+  play: async () => {
+    cancelBodies.length = 0
+    const sheet = await drawer()
+    await userEvent.click(await sheet.findByRole('button', { name: 'Cancel session' }))
+    const dialog = within(await screen.findByRole('dialog', { name: 'Cancel this session?' }))
+    const move = await dialog.findByRole('radio', { name: 'Move to the end of the series' })
+    await expect(move).toBeChecked()
+    await expect(move).toHaveAccessibleDescription(/^Adds a session on /)
+    await userEvent.click(dialog.getByRole('radio', { name: 'Just cancel' }))
+    await expect(move).not.toBeChecked()
+    await userEvent.click(dialog.getByRole('radio', { name: 'This and following' }))
+    await expect(dialog.queryByRole('radio', { name: 'Just cancel' })).toBeNull()
+    await userEvent.click(dialog.getByRole('radio', { name: 'This session' }))
+    await userEvent.click(dialog.getByRole('radio', { name: 'Move to the end of the series' }))
+    await userEvent.click(dialog.getByRole('button', { name: 'Cancel session' }))
+    await toastShows('Session cancelled and added at the end of the series.')
+    await expect(cancelBodies).toEqual([expect.objectContaining({ scope: 'this', make_up: true })])
+  },
+}
+
 /** The series dialog alone: the three scopes, each with what it does; a rule change leaves out "This session". */
 const chosen = fn()
 export const SeriesScopes: Story = {
@@ -1012,21 +1053,21 @@ export const ParticipantPicker: Story = {
   },
 }
 
-/** A series with an end: its own make-up choice overrides the workspace's, in a compact select with a (?). */
+/** A series with an end: its own cancellation setting overrides the workspace's, in a compact select with a (?). */
 export const MakeUpOverride: Story = {
   render: () => <Drawer start={{ kind: 'view', id: 'soc_series_2' }} />,
   play: async () => {
     const sheet = await drawer()
-    const select = await sheet.findByRole('button', { name: /^Make-up sessions/ })
-    await expect(select).toHaveTextContent('Workspace default (Off)')
-    await expect(sheet.getByRole('button', { name: /^About Make-up sessions/ })).toBeVisible()
+    const select = await sheet.findByRole('button', { name: /^If cancelled/ })
+    await expect(select).toHaveTextContent('Workspace default (move to end)')
+    await expect(sheet.getByRole('button', { name: /^About If cancelled/ })).toBeVisible()
     await userEvent.click(select)
-    await userEvent.click(await screen.findByRole('option', { name: 'On' }))
-    await toastShows('Make-up sessions updated.')
+    await userEvent.click(await screen.findByRole('option', { name: 'Just cancel' }))
+    await toastShows('Cancellation setting updated.')
     await waitFor(() =>
-      expect(sheet.getByRole('button', { name: /^Make-up sessions/ })).toHaveTextContent('On'),
+      expect(sheet.getByRole('button', { name: /^If cancelled/ })).toHaveTextContent('Just cancel'),
     )
-    await expect(state.events.find((event) => event.id === 'sev_series')?.make_up).toBe('on')
+    await expect(state.events.find((event) => event.id === 'sev_series')?.make_up).toBe('off')
   },
 }
 
@@ -1036,7 +1077,7 @@ export const MakeUpHiddenForOneOff: Story = {
   play: async () => {
     const sheet = await drawer()
     await sheet.findByRole('heading', { name: 'Strategy session' })
-    await expect(sheet.queryByRole('button', { name: /^Make-up sessions/ })).not.toBeInTheDocument()
+    await expect(sheet.queryByRole('button', { name: /^If cancelled/ })).not.toBeInTheDocument()
   },
 }
 
@@ -1057,7 +1098,7 @@ export const MakeUpHiddenOpenEnded: Story = {
   play: async () => {
     const sheet = await drawer()
     await sheet.findByText(/^Every week on Tue and Fri/)
-    await expect(sheet.queryByRole('button', { name: /^Make-up sessions/ })).not.toBeInTheDocument()
+    await expect(sheet.queryByRole('button', { name: /^If cancelled/ })).not.toBeInTheDocument()
   },
 }
 

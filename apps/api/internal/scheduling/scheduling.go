@@ -75,7 +75,8 @@ type Change struct {
 	// HostTold: the hosts hear of this client's change once for its whole batch (ChangeClientCancelled), not here.
 	HostTold bool
 	// MakeUp (ChangeClientCancelled): "added" when the client took the make-up sessions offered, "declined" when they
-	// did not, "" when none was offered; MakeUpIDs are the sessions added.
+	// did not, "" when none was offered. MakeUpIDs are the sessions added at the series' end; with ChangeCancelled the
+	// client's cancellation email names them.
 	MakeUp    string
 	MakeUpIDs []string
 }
@@ -143,6 +144,7 @@ func (s *Service) Register(mux *http.ServeMux) {
 	handle("GET /api/v1/scheduling/occurrences/{id}", s.getOccurrence)
 	handle("PATCH /api/v1/scheduling/occurrences/{id}", s.patchOccurrence)
 	handle("POST /api/v1/scheduling/occurrences/{id}/cancel", s.cancelOccurrence)
+	handle("GET /api/v1/scheduling/occurrences/{id}/make-up", s.getMakeUp)
 	handle("POST /api/v1/scheduling/occurrences/{id}/attendance", s.setAttendance)
 	handle("GET /api/v1/scheduling/occurrences/{id}/ics", s.occurrenceICS)
 	handle("POST /api/v1/scheduling/occurrences/invoice", s.invoiceOccurrences)

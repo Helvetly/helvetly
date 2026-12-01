@@ -66,7 +66,7 @@ export const settings = (over: Partial<Settings> = {}): Settings => ({
   auto_attended_after_hours: null,
   feed_details: 'full',
   default_location: 'Bahnhofstrasse 1, 8001 Zürich',
-  make_up_offer: false,
+  cancel_policy: 'move_to_end',
   notice_unit: null,
   ...over,
 })
@@ -581,6 +581,36 @@ export function schedulingHandlers(state: SchedulingState = sampleState(), now =
         return HttpResponse.json({ data: next, details: body.scope === 'all' ? { kept: 1 } : {} })
       },
     ),
+    http.get<{ id: string }>('/api/v1/scheduling/occurrences/:id/make-up', ({ params }) => {
+      const found = find(params.id)
+      if (!found) return notFound()
+      const series = eventOf(found)
+      const recurrence = series?.recurrence
+      if (
+        !series ||
+        !recurrence ||
+        (!recurrence.count && !recurrence.until) ||
+        !isOpen(found.status)
+      )
+        return HttpResponse.json({
+          data: { available: false, default: false, starts_at: null, ends_at: null },
+        })
+      // The fake's end is a week after the series' last session.
+      const last = state.occurrences
+        .filter((entry) => entry.event_id === series.id)
+        .reduce((a, b) => (a.starts_at > b.starts_at ? a : b))
+      const week = 7 * 24 * 3600 * 1000
+      return HttpResponse.json({
+        data: {
+          available: true,
+          default: series.make_up
+            ? series.make_up === 'on'
+            : state.settings.cancel_policy === 'move_to_end',
+          starts_at: new Date(Date.parse(last.starts_at) + week).toISOString(),
+          ends_at: new Date(Date.parse(last.ends_at) + week).toISOString(),
+        },
+      })
+    }),
     http.post<{ id: string }>(
       '/api/v1/scheduling/occurrences/:id/cancel',
       async ({ params, request }) => {

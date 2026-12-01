@@ -194,7 +194,7 @@ func TestCancelManyMakeUp(t *testing.T) {
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			x := newBatch(t)
-			x.settings(map[string]any{"make_up_offer": c.offer})
+			x.settings(map[string]any{"cancel_policy": policyOf2(c.offer)})
 			if c.holiday != "" {
 				x.do(x.b, "PUT", "/api/v1/scheduling/holidays", map[string]any{"days": []map[string]any{{"date": c.holiday, "name": "Off"}}}, http.StatusOK, nil)
 			}
@@ -255,7 +255,7 @@ func TestCancelManyMakeUp(t *testing.T) {
 // A late request keeps the client's wish; approving it adds the make-up session.
 func TestMakeUpOnApproval(t *testing.T) {
 	x := newBatch(t)
-	x.settings(map[string]any{"make_up_offer": true})
+	x.settings(map[string]any{"cancel_policy": "move_to_end"})
 	made := x.series("2026-11-17T09:00", map[string]any{"freq": "weekly", "count": 2}, nil) // 17 and 24 Nov
 	res, err := x.cancel([]string{made.Data.Occurrences[0].ID}, true, false)
 	if err != nil || len(res.MakeUps) != 1 || !res.MakeUps[0].Pending || res.Sessions[0].Result != "requested" {

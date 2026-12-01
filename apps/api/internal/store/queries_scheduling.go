@@ -30,8 +30,10 @@ type SchedSettings struct {
 	AutoAttendedAfterHours *int    `json:"auto_attended_after_hours"`
 	FeedDetails            string  `json:"feed_details"` // full | busy
 	DefaultLocation        *string `json:"default_location"`
-	// MakeUpOffer: a client who cancels a session of a series may add one at its end instead (a series may override).
-	MakeUpOffer bool `json:"make_up_offer"`
+	// CancelPolicy is what a cancelled session of a series becomes by default, for the client and the member alike:
+	// "move_to_end" (a make-up session at the series' end) or "cancel"; a series may override it, and whoever cancels
+	// may pick the other.
+	CancelPolicy string `json:"cancel_policy"`
 	// NoticeUnit is the unit the window was given in ("hours" | "days"), so every text words it alike; nil: days once
 	// it is several whole days.
 	NoticeUnit *string    `json:"notice_unit"`
@@ -44,7 +46,7 @@ type SchedSettings struct {
 func DefaultSchedSettings() SchedSettings {
 	return SchedSettings{BookingMode: "staff", Confirmation: "auto", NoticeMinutes: 1440, CutoffDays: []int{1, 2, 3, 4, 5},
 		CutoffSkipsHolidays: true, AutoApproveOnTime: true, LateCancelCounts: true, NoShowCounts: true,
-		ClientReminders: []int{1440, 60}, HostReminders: []int{}, FeedDetails: "full"}
+		ClientReminders: []int{1440, 60}, HostReminders: []int{}, FeedDetails: "full", CancelPolicy: "move_to_end"}
 }
 
 // SchedulingSettings is the workspace's saved policy, else DefaultSchedSettings.
@@ -52,11 +54,11 @@ func (q Q) SchedulingSettings(ctx context.Context, workspaceID string) (SchedSet
 	var s SchedSettings
 	err := q.db.QueryRow(ctx, `SELECT booking_mode, confirmation, notice_minutes, to_char(cutoff_time, 'HH24:MI'), cutoff_days,
 		cutoff_skips_holidays, auto_approve_on_time, late_cancel_counts, no_show_counts, late_reschedule_counts, client_reminders,
-		host_reminders, auto_attended_after_hours, feed_details, default_location, updated_by, updated_at, make_up_offer, notice_unit
+		host_reminders, auto_attended_after_hours, feed_details, default_location, updated_by, updated_at, cancel_policy, notice_unit
 		FROM scheduling_settings WHERE workspace_id = $1`, workspaceID).Scan(&s.BookingMode, &s.Confirmation, &s.NoticeMinutes,
 		&s.CutoffTime, &s.CutoffDays, &s.CutoffSkipsHolidays, &s.AutoApproveOnTime, &s.LateCancelCounts, &s.NoShowCounts,
 		&s.LateRescheduleCounts, &s.ClientReminders, &s.HostReminders, &s.AutoAttendedAfterHours, &s.FeedDetails,
-		&s.DefaultLocation, &s.UpdatedBy, &s.UpdatedAt, &s.MakeUpOffer, &s.NoticeUnit)
+		&s.DefaultLocation, &s.UpdatedBy, &s.UpdatedAt, &s.CancelPolicy, &s.NoticeUnit)
 	if errors.Is(err, ErrNotFound) {
 		return DefaultSchedSettings(), nil
 	}
@@ -66,15 +68,15 @@ func (q Q) SchedulingSettings(ctx context.Context, workspaceID string) (SchedSet
 func (q Q) SaveSchedulingSettings(ctx context.Context, workspaceID string, s SchedSettings, by string, now time.Time) error {
 	_, err := q.db.Exec(ctx, `INSERT INTO scheduling_settings (workspace_id, booking_mode, confirmation, notice_minutes, cutoff_time,
 		cutoff_days, cutoff_skips_holidays, auto_approve_on_time, late_cancel_counts, no_show_counts, late_reschedule_counts,
-		client_reminders, host_reminders, auto_attended_after_hours, feed_details, default_location, updated_by, updated_at, make_up_offer, notice_unit)
+		client_reminders, host_reminders, auto_attended_after_hours, feed_details, default_location, updated_by, updated_at, cancel_policy, notice_unit)
 		VALUES ($1, $2, $3, $4, $5::time, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20)
 		ON CONFLICT (workspace_id) DO UPDATE SET booking_mode = $2, confirmation = $3, notice_minutes = $4, cutoff_time = $5::time,
 		cutoff_days = $6, cutoff_skips_holidays = $7, auto_approve_on_time = $8, late_cancel_counts = $9, no_show_counts = $10,
 		late_reschedule_counts = $11, client_reminders = $12, host_reminders = $13, auto_attended_after_hours = $14,
-		feed_details = $15, default_location = $16, updated_by = $17, updated_at = $18, make_up_offer = $19, notice_unit = $20`,
+		feed_details = $15, default_location = $16, updated_by = $17, updated_at = $18, cancel_policy = $19, notice_unit = $20`,
 		workspaceID, s.BookingMode, s.Confirmation, s.NoticeMinutes, s.CutoffTime, nonNil(s.CutoffDays), s.CutoffSkipsHolidays,
 		s.AutoApproveOnTime, s.LateCancelCounts, s.NoShowCounts, s.LateRescheduleCounts, nonNil(s.ClientReminders),
-		nonNil(s.HostReminders), s.AutoAttendedAfterHours, s.FeedDetails, s.DefaultLocation, by, now, s.MakeUpOffer, s.NoticeUnit)
+		nonNil(s.HostReminders), s.AutoAttendedAfterHours, s.FeedDetails, s.DefaultLocation, by, now, s.CancelPolicy, s.NoticeUnit)
 	return err
 }
 

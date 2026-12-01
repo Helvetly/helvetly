@@ -361,6 +361,31 @@ export const RereadDiff = story(rereadApi(), async ({ canvasElement }) => {
 export const RereadDiffDark = dark(RereadDiff)
 export const RereadDiffPhone = phone(RereadDiff)
 
+/**
+ * Read again sits in the header beside Edit, not over the receipt; on a phone it is the sparkle alone, named for screen
+ * readers and in its tooltip, and the header keeps to one row.
+ */
+export const RereadInHeader = story(rereadApi(), async ({ canvasElement }) => {
+  const sheet = await drawer(canvasElement)
+  const reread = await sheet.findByRole('button', { name: 'Read again with AI' })
+  const header = reread.closest('header')
+  if (!header) throw new Error('Read again is not in the header')
+  const buttons = within(header).getAllByRole('button')
+  const edit = within(header).getByRole('button', { name: 'Edit' })
+  await expect(buttons.indexOf(reread) + 1).toBe(buttons.indexOf(edit))
+  await expect(sheet.getByRole('heading', { name: 'Receipt' }).parentElement).not.toContainElement(
+    reread,
+  )
+  await expect(header.scrollWidth).toBeLessThanOrEqual(header.clientWidth)
+  await userEvent.hover(reread)
+  await waitFor(() =>
+    expect(within(canvasElement.ownerDocument.body).getByRole('tooltip')).toHaveTextContent(
+      'Read again with AI',
+    ),
+  )
+})
+export const RereadInHeaderPhone = phone(RereadInHeader)
+
 /** Applying saves only what is ticked, as an ordinary edit, and goes back to the expense. */
 export const RereadDiffApply = story(rereadApi(), async (context) => {
   await RereadDiff.play?.(context)

@@ -70,7 +70,7 @@ export type SchedEvent = {
   duration_minutes: number
   recurrence: Recurrence | null
   skip_holidays: boolean
-  /** A series' own make-up choice; null follows the workspace's `make_up_offer`. */
+  /** A series' own cancellation policy (on: move to the end); null follows the workspace's `cancel_policy`. */
   make_up: MakeUp | null
   attendees: string[]
   units_per_session: Decimal | null
@@ -154,8 +154,26 @@ export type BusyDetails = {
   description?: string
   url?: string
   all_day?: boolean
+  /** The event's own colour (#rrggbb), else its calendar's applies. */
+  color?: string
+  /** Invited people, the organiser first; `client` is the workspace's client their address belongs to. */
+  guests?: BusyGuest[]
   calendar: string
   provider: 'google' | 'microsoft'
+}
+export type BusyGuest = {
+  email: string
+  name?: string
+  response: 'accepted' | 'declined' | 'tentative' | 'needs_action'
+  organizer?: boolean
+  /** The calendar's own account. */
+  self?: boolean
+  client?: {
+    id: string
+    name: string
+    archived: boolean
+    participant?: { id: string; name: string } | null
+  } | null
 }
 /** A host's busy time from their own calendar, with the calendar's colour (#rrggbb) and, when allowed, its details. */
 export type Busy = {
@@ -197,7 +215,7 @@ export type Settings = {
   auto_attended_after_hours: number | null
   feed_details: 'full' | 'busy'
   default_location: string | null
-  make_up_offer: boolean
+  cancel_policy: 'move_to_end' | 'cancel'
   notice_unit: 'hours' | 'days' | null
 }
 
@@ -282,6 +300,17 @@ export type OccurrenceQuery = {
   to_mark?: boolean
 }
 
+/**
+ * What cancelling one session of a series offers the member: `available` for a series with an end, `default` the
+ * policy's answer (the series', else the workspace's), and the session it would add at the series' end.
+ */
+export type MakeUpChoice = {
+  available: boolean
+  default: boolean
+  starts_at: string | null
+  ends_at: string | null
+}
+
 type One<T> = { data: T }
 const send = (method: 'POST' | 'PATCH' | 'PUT', json: unknown) => ({ method, json }) as const
 const enc = encodeURIComponent
@@ -344,7 +373,14 @@ export const schedulingApi = {
     ).data,
   cancel: async (
     id: string,
-    body: { scope: Scope; as: 'on_time' | 'late'; reason?: string; notify?: boolean },
+    body: {
+      scope: Scope
+      as: 'on_time' | 'late'
+      reason?: string
+      notify?: boolean
+      /** Adds a session at the series' end in its place (scope this only). */
+      make_up?: boolean
+    },
   ) =>
     (
       await request<One<Occurrence>>(
@@ -352,6 +388,8 @@ export const schedulingApi = {
         send('POST', body),
       )
     ).data,
+  makeUp: async (id: string) =>
+    (await request<One<MakeUpChoice>>(`/scheduling/occurrences/${enc(id)}/make-up`)).data,
   attendance: async (
     id: string,
     /** Waiving sends `waive` (and a reason) without a status. */
@@ -388,6 +426,7 @@ export const schedulingKeys = {
   all: ['scheduling'] as const,
   occurrences: (query: OccurrenceQuery) => ['scheduling', 'occurrences', query] as const,
   occurrence: (id: string) => ['scheduling', 'occurrence', id] as const,
+  makeUp: (id: string) => ['scheduling', 'make-up', id] as const,
   event: (id: string) => ['scheduling', 'event', id] as const,
   busy: (query: object) => ['scheduling', 'busy', query] as const,
   conflicts: (query: object) => ['scheduling', 'conflicts', query] as const,
@@ -430,6 +469,15 @@ export function useOccurrence(id: string | null) {
     queryKey: schedulingKeys.occurrence(id ?? ''),
     queryFn: () => schedulingApi.occurrence(id ?? ''),
     enabled: id !== null,
+  })
+}
+
+/** The make-up choice for cancelling one session; only asked for a series. */
+export function useMakeUpChoice(id: string, enabled: boolean) {
+  return useQuery({
+    queryKey: schedulingKeys.makeUp(id),
+    queryFn: () => schedulingApi.makeUp(id),
+    enabled,
   })
 }
 

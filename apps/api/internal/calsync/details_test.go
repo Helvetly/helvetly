@@ -3,6 +3,8 @@ package calsync
 import (
 	"bytes"
 	"context"
+	"fmt"
+	"reflect"
 	"strings"
 	"testing"
 	"time"
@@ -12,13 +14,15 @@ import (
 
 func TestDetailsSealing(t *testing.T) {
 	s := newSealer(bytes.Repeat([]byte{3}, 32))
-	d := store.BusyDetails{Title: "DDC online Clark", Location: "Lüssiweg 2B, 6300 Zug", URL: "https://calendar.google.com/x"}
+	d := store.BusyDetails{Title: "DDC online Clark", Location: "Lüssiweg 2B, 6300 Zug", URL: "https://calendar.google.com/x",
+		Color: "#f4511e", Guests: []store.BusyGuest{{Email: "tarun@example.test", Name: "Tarun Buxani", Response: "accepted"}}}
 	sealed, err := s.sealDetails("wsp_a", "cal_1", "primary|ev1", d)
-	if err != nil || bytes.Contains(sealed, []byte("Clark")) || bytes.Contains(sealed, []byte("Zug")) {
+	if err != nil || bytes.Contains(sealed, []byte("Clark")) || bytes.Contains(sealed, []byte("Zug")) ||
+		bytes.Contains(sealed, []byte("tarun")) || bytes.Contains(sealed, []byte("f4511e")) {
 		t.Fatalf("sealed %q %v", sealed, err)
 	}
 	block := store.BusyBlock{ConnectionID: "cal_1", ExternalID: "primary|ev1", Sealed: sealed}
-	if got, err := s.openDetails("wsp_a", block); err != nil || got == nil || *got != d {
+	if got, err := s.openDetails("wsp_a", block); err != nil || got == nil || !reflect.DeepEqual(*got, d) {
 		t.Fatalf("open %+v %v", got, err)
 	}
 	for _, c := range []struct {
@@ -44,6 +48,10 @@ func TestDetailsSealing(t *testing.T) {
 
 func TestCleanDetails(t *testing.T) {
 	long := strings.Repeat("a", maxDescription+10)
+	many := make([]store.BusyGuest, maxGuests+5)
+	for i := range many {
+		many[i] = store.BusyGuest{Email: fmt.Sprintf("g%d@x.test", i), Response: "accepted"}
+	}
 	for _, c := range []struct {
 		name string
 		in   store.BusyDetails
@@ -57,9 +65,24 @@ func TestCleanDetails(t *testing.T) {
 		{"capped", store.BusyDetails{Title: strings.Repeat("t", maxTitle+1), Description: long},
 			store.BusyDetails{Title: strings.Repeat("t", maxTitle-1) + "…", Description: long[:maxDescription-1] + "…"}},
 		{"all day kept", store.BusyDetails{Title: "Holiday", AllDay: true}, store.BusyDetails{Title: "Holiday", AllDay: true}},
+		{"colour", store.BusyDetails{Title: "T", Color: "#F4511E"}, store.BusyDetails{Title: "T", Color: "#f4511e"}},
+		{"not a colour", store.BusyDetails{Title: "T", Color: "red;background:url(x)"}, store.BusyDetails{Title: "T"}},
+		{"guests", store.BusyDetails{Title: "T", Guests: []store.BusyGuest{
+			{Email: "tarun@example.test", Name: "tarun@example.test", Response: "maybe"},
+			{Email: " Renata@Example.TEST ", Name: "Renata  Giannini", Response: "accepted", Organizer: true},
+			{Email: "renata@example.test", Name: "Twice", Organizer: true},
+			{Email: "not an address"},
+			{Email: "Tarun <x@example.test>"},
+			{Email: "host@gmail.test", Response: "declined"},
+		}}, store.BusyDetails{Title: "T", Guests: []store.BusyGuest{
+			{Email: "renata@example.test", Name: "Renata Giannini", Response: "accepted", Organizer: true},
+			{Email: "tarun@example.test", Response: "needs_action"},
+			{Email: "host@gmail.test", Response: "declined", Self: true},
+		}}},
+		{"at most 50 guests", store.BusyDetails{Title: "T", Guests: many}, store.BusyDetails{Title: "T", Guests: many[:maxGuests]}},
 	} {
 		t.Run(c.name, func(t *testing.T) {
-			if got := cleanDetails(c.in); got != c.want {
+			if got := cleanDetails(c.in, "Host@Gmail.test"); !reflect.DeepEqual(got, c.want) {
 				t.Fatalf("got %+v\nwant %+v", got, c.want)
 			}
 		})
@@ -107,7 +130,7 @@ func TestImportDetailsVisibility(t *testing.T) {
 			got := busy(owner.userID, true)
 			want := store.BusyDetails{Title: "DDC online Clark", Location: "Lüssiweg 2B, 6300 Zug", Description: "Agenda\n\nBring notes",
 				URL: c.link + id}
-			if got[0].Details == nil || *got[0].Details != want || got[0].CalendarName == "" || got[0].Provider != c.provider {
+			if got[0].Details == nil || !reflect.DeepEqual(*got[0].Details, want) || got[0].CalendarName == "" || got[0].Provider != c.provider {
 				t.Fatalf("owner sees %+v", got[0])
 			}
 			if got[1].Details == nil || !got[1].Details.AllDay {
@@ -151,6 +174,56 @@ func TestImportDetailsVisibility(t *testing.T) {
 			e.do(owner, "PATCH", path, map[string]any{"shared_calendar_ids": []string{}})
 			if got := busy(other.userID, true); got[0].Details != nil {
 				t.Fatal("details shown after sharing was turned off")
+			}
+		})
+	}
+}
+
+// TestImportColourAndGuests: an event's own colour (Google's colorId; Microsoft's categories are not readable, so none)
+// and its guests come in sealed, the organiser first however the provider lists them, rooms left out and the
+// calendar's own account marked as itself.
+func TestImportColourAndGuests(t *testing.T) {
+	for _, c := range []struct{ provider, account, color string }{
+		{"google", "host@gmail.test", "#f4511e"},
+		{"microsoft", "host@outlook.test", ""},
+	} {
+		t.Run(c.provider, func(t *testing.T) {
+			e := newEnv(t)
+			owner := e.workspace(pro, "member")
+			e.connect(owner, c.provider)
+			conn := e.connection(owner, c.provider)
+			primary := e.fake.PrimaryCalendar(c.provider)
+			start := e.clock.Add(24 * time.Hour)
+			id := e.fake.AddEvent(c.provider, primary, start, start.Add(time.Hour), false)
+			e.fake.Describe(c.provider, primary, id, "DDC online Tarun", "", "")
+			e.fake.change(c.provider, primary, id, func(ev *FakeEvent) {
+				ev.ColorID = "6"
+				ev.Guests = []FakeGuest{
+					{Email: "tarun@example.test", Name: "Tarun Buxani"},
+					{Email: "renata@example.test", Name: "Renata Giannini", Response: "accepted", Organizer: true},
+					{Email: "room-1@resource.example.test", Name: "Room 1", Room: true},
+					{Email: c.account, Response: "accepted"},
+				}
+			})
+			e.svc.ImportTick(context.Background())
+
+			if n := e.count(`SELECT count(*) FROM calendar_busy WHERE connection_id = $1 AND position('tarun'::bytea IN details) = 0`,
+				conn.ID); n != 1 {
+				t.Fatalf("guests not stored sealed: %d", n)
+			}
+			list, err := e.svc.BusyFor(context.Background(), e.st.Q, owner.ws, owner.userID, []string{owner.userID}, e.clock,
+				e.clock.Add(horizon), true)
+			if err != nil || len(list) != 1 || list[0].Details == nil {
+				t.Fatalf("busy %+v %v", list, err)
+			}
+			want := []store.BusyGuest{
+				{Email: "renata@example.test", Name: "Renata Giannini", Response: "accepted", Organizer: true},
+				{Email: "tarun@example.test", Name: "Tarun Buxani", Response: "needs_action"},
+				{Email: c.account, Response: "accepted", Self: true},
+			}
+			got := list[0].Details
+			if got.Color != c.color || !reflect.DeepEqual(got.Guests, want) {
+				t.Fatalf("colour %q, guests %+v", got.Color, got.Guests)
 			}
 		})
 	}

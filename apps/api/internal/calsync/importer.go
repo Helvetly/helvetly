@@ -9,7 +9,7 @@ import (
 )
 
 // Importing: each due calendar is read incrementally (Google's syncToken, Microsoft's delta link; an expired one
-// starts a full sync). Other events become busy blocks (start, end, id, and their details sealed: details.go); our
+// starts a full sync). Other events become busy blocks (start, end, id, and their details, colour and guests sealed: details.go); our
 // own pushed events are watched for the host moving or deleting them.
 
 const (
@@ -123,7 +123,7 @@ func (s *Service) apply(ctx context.Context, p provider, c store.CalendarConnect
 			gone = append(gone, key)
 			continue
 		}
-		sealed, err := s.seal.sealDetails(c.WorkspaceID, c.ID, key, cleanDetails(it.Details))
+		sealed, err := s.seal.sealDetails(c.WorkspaceID, c.ID, key, cleanDetails(it.Details, c.AccountEmail))
 		if err != nil {
 			return err
 		}

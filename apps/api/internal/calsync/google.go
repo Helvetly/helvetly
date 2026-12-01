@@ -140,6 +140,41 @@ type gEvent struct {
 	ConferenceData     *gConference `json:"conferenceData,omitempty"`
 	HangoutLink        string       `json:"hangoutLink,omitempty"`
 	HTMLLink           string       `json:"htmlLink,omitempty"` // read only: the event in Google Calendar
+	// Read only, never pushed: the event's own colour and its guests.
+	ColorID   string    `json:"colorId,omitempty"`
+	Attendees []gPerson `json:"attendees,omitempty"`
+	Organizer *gPerson  `json:"organizer,omitempty"`
+}
+
+type gPerson struct {
+	Email          string `json:"email"`
+	DisplayName    string `json:"displayName,omitempty"`
+	ResponseStatus string `json:"responseStatus,omitempty"`
+	Organizer      bool   `json:"organizer,omitempty"`
+	Self           bool   `json:"self,omitempty"`
+	Resource       bool   `json:"resource,omitempty"`
+}
+
+// googleEventColors is Google Calendar's fixed event palette by colorId (Lavender … Tomato) as its own pages show
+// it; the Colors API still answers the older pastel shades for the same ids.
+var googleEventColors = map[string]string{"1": "#7986cb", "2": "#33b679", "3": "#8e24aa", "4": "#e67c73", "5": "#f6bf26",
+	"6": "#f4511e", "7": "#039be5", "8": "#616161", "9": "#3f51b5", "10": "#0b8043", "11": "#d50000"}
+
+var googleResponses = map[string]string{"accepted": "accepted", "declined": "declined", "tentative": "tentative"}
+
+// guests is the event's people, the organiser among them when Google lists them apart; rooms and resources are no one.
+func (e gEvent) guests() []store.BusyGuest {
+	var out []store.BusyGuest
+	for _, a := range e.Attendees {
+		if !a.Resource {
+			out = append(out, store.BusyGuest{Email: a.Email, Name: a.DisplayName, Response: googleResponses[a.ResponseStatus],
+				Organizer: a.Organizer, Self: a.Self})
+		}
+	}
+	if o := e.Organizer; o != nil && len(out) > 0 && !slices.ContainsFunc(out, func(g store.BusyGuest) bool { return g.Organizer }) {
+		out = append([]store.BusyGuest{{Email: o.Email, Name: o.DisplayName, Response: "accepted", Organizer: true, Self: o.Self}}, out...)
+	}
+	return out
 }
 
 type gProps struct {
@@ -282,7 +317,8 @@ func (g *google) changes(ctx context.Context, s session, cal, token string, now 
 func (e gEvent) change(zone *time.Location) change {
 	c := change{ID: e.ID, Removed: e.Status == "cancelled", Busy: e.Transparency != "transparent",
 		Details: store.BusyDetails{Title: e.Summary, Location: e.Location, Description: e.Description, URL: e.HTMLLink,
-			AllDay: e.Start != nil && e.Start.DateTime == "" && e.Start.Date != ""}}
+			AllDay: e.Start != nil && e.Start.DateTime == "" && e.Start.Date != "", Color: googleEventColors[e.ColorID],
+			Guests: e.guests()}}
 	if e.ExtendedProperties != nil {
 		c.Workspace, c.Occurrence = e.ExtendedProperties.Private[propWorkspace], e.ExtendedProperties.Private[propOccurrence]
 	}

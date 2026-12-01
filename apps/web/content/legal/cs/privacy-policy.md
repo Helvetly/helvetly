@@ -118,8 +118,10 @@ poskytovatele.
   `calendar.calendarlist.readonly`, aby mohl vypsat kalendáře člena k výběru. Microsoft je žádán o odpovídající
   oprávnění. **Zoom** slouží jen k vytváření, změnám a mazání schůzek online sezení ve vlastním účtu Zoom člena.
 - Helvetly ukládá šifrovaně přístupové tokeny a u každé importované události její čas a podrobnosti (název, místo,
-  popis, odkaz). Podrobnosti vidí člen, který kalendář propojil, a ostatní členové pracovního prostoru jen tehdy, když
-  je pro daný kalendář sdílí; ostatní vidí „Obsazeno“.
+  popis, odkaz, barva události a její hosté: jejich jména, e-mailové adresy a odpovědi). Podrobnosti vidí člen, který
+  kalendář propojil, a ostatní členové pracovního prostoru jen tehdy, když je pro daný kalendář sdílí; ostatní vidí
+  „Obsazeno“. E-mailové adresy hostů se porovnávají jen s vlastními klienty pracovního prostoru, aby bylo vidět, s
+  kterým klientem událost je; propojení se neukládá.
 - Údaje slouží jen k zobrazení dostupnosti, zabránění dvojí rezervaci a synchronizaci sezení s kalendářem člena.
   Neprodávají se, nepoužívají k reklamě, nikomu se nepředávají, pokud to nevyžaduje zákon, nejsou součástí exportu
   pracovního prostoru a nikdy se neodesílají OpenAI, Heidi ani jinému modelu AI.

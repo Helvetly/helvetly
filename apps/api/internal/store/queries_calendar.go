@@ -291,6 +291,18 @@ type BusyDetails struct {
 	Description string `json:"description,omitempty"`
 	URL         string `json:"url,omitempty"`
 	AllDay      bool   `json:"all_day,omitempty"`
+	// Color is the event's own colour as "#rrggbb" (Google's colorId), else empty: its calendar's colour applies.
+	Color  string      `json:"color,omitempty"`
+	Guests []BusyGuest `json:"guests,omitempty"`
+}
+
+// BusyGuest is an invited person of an imported event, the organiser among them.
+type BusyGuest struct {
+	Email     string `json:"email"` // lower case
+	Name      string `json:"name,omitempty"`
+	Response  string `json:"response"` // accepted | declined | tentative | needs_action
+	Organizer bool   `json:"organizer,omitempty"`
+	Self      bool   `json:"self,omitempty"` // the calendar's own account
 }
 
 // SaveCalendarBusy upserts the connection's busy blocks and deletes those in gone (cancelled or freed outside).

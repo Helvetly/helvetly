@@ -112,6 +112,45 @@ func (q Q) LiveClientByEmail(ctx context.Context, workspaceID, email string) (st
 	return id, err
 }
 
+// GuestClient is the live client an imported event's guest address belongs to: its own email, or one of its people's
+// (named when that person is a participant).
+type GuestClient struct {
+	ClientID, ClientName           string
+	Archived                       bool
+	ParticipantID, ParticipantName string
+}
+
+// SchedClientsByEmail finds the workspace's live clients by these lower-case addresses, one per address: a live client
+// before an archived one, its own email before its people's, then the oldest. A member's own address finds none.
+func (q Q) SchedClientsByEmail(ctx context.Context, workspaceID string, emails []string) (map[string]GuestClient, error) {
+	out := map[string]GuestClient{}
+	if len(emails) == 0 {
+		return out, nil
+	}
+	rows, err := q.db.Query(ctx, `SELECT DISTINCT ON (m.email) m.email, c.id, c.name, c.archived_at IS NOT NULL, m.pid, m.pname
+		FROM (SELECT lower(email) AS email, id AS client_id, '' AS pid, '' AS pname, 0 AS via FROM clients
+				WHERE workspace_id = $1 AND lower(email) = ANY ($2)
+			UNION ALL
+			SELECT lower(email), client_id, CASE WHEN 'participant' = ANY (roles) THEN id ELSE '' END,
+				CASE WHEN 'participant' = ANY (roles) THEN name ELSE '' END, 1 FROM client_contacts
+				WHERE workspace_id = $1 AND lower(email) = ANY ($2)) m
+		JOIN clients c ON c.id = m.client_id AND c.workspace_id = $1 AND c.deleted_at IS NULL
+		WHERE m.email NOT IN (SELECT lower(u.email) FROM workspace_members wm JOIN users u ON u.id = wm.user_id
+			WHERE wm.workspace_id = $1)
+		ORDER BY m.email, c.archived_at IS NOT NULL, m.via, c.created_at, c.id`, workspaceID, emails)
+	if err != nil {
+		return nil, err
+	}
+	var email string
+	var g GuestClient
+	_, err = pgx.ForEachRow(rows, []any{&email, &g.ClientID, &g.ClientName, &g.Archived, &g.ParticipantID, &g.ParticipantName},
+		func() error {
+			out[email] = g
+			return nil
+		})
+	return out, err
+}
+
 // SchedClientEngagementIDs lists the client's engagements started from the product, oldest first.
 func (q Q) SchedClientEngagementIDs(ctx context.Context, workspaceID, clientID, productID string) ([]string, error) {
 	rows, err := q.db.Query(ctx, `SELECT id FROM engagements WHERE workspace_id = $1 AND client_id = $2 AND product_id = $3

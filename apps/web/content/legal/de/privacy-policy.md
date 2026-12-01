@@ -74,8 +74,11 @@ in Helvetly oder in den Kontoeinstellungen des Anbieters getrennt werden.
   werden die entsprechenden Berechtigungen angefragt. **Zoom** dient nur dazu, Meetings für Online-Sitzungen im
   eigenen Zoom-Konto des Mitglieds anzulegen, zu ändern und zu löschen.
 - Helvetly speichert die Zugriffstoken und zu jedem importierten Termin dessen Zeit und Details (Titel, Ort,
-  Beschreibung, Link) verschlüsselt. Die Details sieht das Mitglied, das den Kalender verbunden hat, und andere
-  Mitglieder des Arbeitsbereichs nur, wenn es sie für diesen Kalender freigibt; alle anderen sehen „Belegt“.
+  Beschreibung, Link, die Farbe des Termins und seine Gäste: deren Namen, E-Mail-Adressen und Antworten)
+  verschlüsselt. Die Details sieht das Mitglied, das den Kalender verbunden hat, und andere Mitglieder des
+  Arbeitsbereichs nur, wenn es sie für diesen Kalender freigibt; alle anderen sehen „Belegt“. Die E-Mail-Adressen der
+  Gäste werden nur mit den eigenen Kunden des Arbeitsbereichs abgeglichen, um zu zeigen, mit welchem Kunden ein Termin
+  ist; der Abgleich wird nicht gespeichert.
 - Die Daten dienen nur dazu, Verfügbarkeit anzuzeigen, Doppelbuchungen zu vermeiden und Sitzungen mit dem Kalender
   des Mitglieds abzugleichen. Sie werden nicht verkauft, nicht für Werbung genutzt, an niemanden weitergegeben, sofern
   das Gesetz es nicht verlangt, nicht in den Export des Arbeitsbereichs aufgenommen und nie an OpenAI, Heidi oder ein
