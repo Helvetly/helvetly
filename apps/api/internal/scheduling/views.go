@@ -156,6 +156,21 @@ type BusyBlock struct {
 	EndsAt   time.Time    `json:"ends_at"`
 	Color    *string      `json:"color"`
 	Details  *BusyDetails `json:"details"`
+	Link     *BusyLink    `json:"link,omitempty"` // the viewer's own event: how to make it a session (calendar_link.go)
+}
+
+// BusyLink offers the viewer's own event for linking: just it, or its whole series, and the client it looks like.
+type BusyLink struct {
+	EventKey        string           `json:"event_key"`
+	SeriesKey       *string          `json:"series_key"`
+	SeriesCount     int              `json:"series_count"`
+	SuggestedClient *SuggestedClient `json:"suggested_client"`
+}
+
+// SuggestedClient is the client (and participant) an event looks like a session of.
+type SuggestedClient struct {
+	Ref
+	Participant *Ref `json:"participant"`
 }
 
 // BusyDetails is the imported event as its calendar shows it, and which calendar that is.

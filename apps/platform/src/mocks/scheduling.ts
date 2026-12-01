@@ -9,6 +9,8 @@ import {
   isOpen,
   minutesOf,
   type Busy,
+  type CalendarLinkInput,
+  type CalendarMatch,
   type EventInput,
   type EventType,
   type Occurrence,
@@ -278,6 +280,69 @@ export const ownEvent = {
   provider: 'google' as const,
 }
 
+/** A client whose lessons are only in my Google calendar so far: a weekly "DDC online Fatima". */
+export const FATIMA = { id: 'cli_fatima', name: 'Fatima Umer' }
+
+/** Thursday's lesson of that weekly series, suggested as Fatima's session. */
+export const fatimaBusy = (): Busy => ({
+  host_id: ME.id,
+  starts_at: at('2026-12-03', '10:00'),
+  ends_at: at('2026-12-03', '11:00'),
+  color: null,
+  details: { ...ownEvent, title: 'DDC online Fatima', location: undefined, description: undefined },
+  link: {
+    event_key: 'gev_fatima_1203',
+    series_key: 'gser_fatima',
+    series_count: 12,
+    suggested_client: { ...FATIMA, participant: null },
+  },
+})
+
+const match = (
+  over: Partial<CalendarMatch> & Pick<CalendarMatch, 'key' | 'title'>,
+): CalendarMatch => ({
+  provider: 'google',
+  calendar: 'anna@muster.ch',
+  location: null,
+  recurring: false,
+  repeats: null,
+  count: 1,
+  first_starts_at: at('2026-12-09', '15:00'),
+  last_starts_at: at('2026-12-09', '15:00'),
+  duration_minutes: 60,
+  starts: [at('2026-12-09', '15:00')],
+  client: FATIMA,
+  participant: null,
+  matched_by: 'email',
+  ...over,
+})
+
+/** What `calendar-matches` finds: Fatima's weekly series and one extra lesson, and the unmatched Clark event. */
+export const sampleMatches = (): CalendarMatch[] => [
+  match({
+    key: 'gser_fatima',
+    title: 'DDC online Fatima',
+    recurring: true,
+    repeats: { freq: 'weekly', interval: 1, by_day: ['TH'], until: null },
+    count: 12,
+    first_starts_at: at('2026-12-03', '10:00'),
+    last_starts_at: at('2027-02-18', '10:00'),
+    starts: ['03', '10', '17', '24', '31'].map((day) => at(`2026-12-${day}`, '10:00')),
+    matched_by: 'name',
+  }),
+  match({ key: 'gev_fatima_extra', title: 'Fatima – extra lesson' }),
+  match({
+    key: 'gev_clark',
+    title: 'DDC online Clark',
+    first_starts_at: at('2026-12-02', '13:00'),
+    last_starts_at: at('2026-12-02', '13:00'),
+    starts: [at('2026-12-02', '13:00')],
+    duration_minutes: 90,
+    client: null,
+    matched_by: null,
+  }),
+]
+
 export const sampleBusy = (): Busy[] => [
   // Over before STORY_NOW: the grid leaves it out.
   { host_id: ME.id, starts_at: at('2026-12-01', '10:00'), ends_at: at('2026-12-01', '11:00') },
@@ -287,6 +352,7 @@ export const sampleBusy = (): Busy[] => [
     ends_at: at('2026-12-02', '14:30'),
     color: null,
     details: ownEvent,
+    link: { event_key: 'gev_clark', series_key: null, series_count: 1, suggested_client: null },
   },
   // Luca's calendar, not shared with me: busy only, in its colour.
   {
@@ -302,6 +368,9 @@ export type SchedulingState = {
   occurrences: Occurrence[]
   events: SchedEvent[]
   busy: Busy[]
+  /** Calendar groups `calendar-matches` answers; dismissed ones keep their entry and leave the suggestions. */
+  matches?: CalendarMatch[]
+  dismissed?: string[]
   requests: RequestItem[]
   settings: Settings
   eventTypes: EventType[]
@@ -331,6 +400,7 @@ export const sampleState = (over: Partial<SchedulingState> = {}): SchedulingStat
     }),
   ],
   busy: sampleBusy(),
+  matches: sampleMatches(),
   requests: sampleRequests(),
   settings: settings(),
   eventTypes: [
@@ -346,6 +416,7 @@ export const emptyState = (): SchedulingState =>
     occurrences: [],
     events: [],
     busy: [],
+    matches: [],
     requests: [],
     eventTypes: [],
     connected: [],
@@ -461,6 +532,63 @@ export function schedulingHandlers(state: SchedulingState = sampleState(), now =
           ),
       )
       return HttpResponse.json({ data })
+    }),
+    http.get('/api/v1/scheduling/calendar-matches', ({ request }) => {
+      const query = new URL(request.url).searchParams
+      const key = query.get('key')
+      const clientId = query.get('client_id')
+      const matches = state.matches ?? []
+      if (key) {
+        const found = matches.find((entry) => entry.key === key)
+        // One event of a series is a group of its own.
+        const block = state.busy.find((entry) => entry.link?.event_key === key)
+        const single = block?.details && {
+          ...match({ key, title: block.details.title, client: null }),
+          first_starts_at: block.starts_at,
+          last_starts_at: block.starts_at,
+          starts: [block.starts_at],
+        }
+        return HttpResponse.json({ data: found ? [found] : single ? [single] : [] })
+      }
+      const data = matches.filter(
+        (entry) =>
+          entry.client &&
+          !state.dismissed?.includes(entry.key) &&
+          (!clientId || entry.client.id === clientId),
+      )
+      return HttpResponse.json({ data })
+    }),
+    http.post('/api/v1/scheduling/calendar-links', async ({ request }) => {
+      const input = (await request.json()) as CalendarLinkInput
+      if (!input.client_id)
+        return fail(422, 'validation_failed', 'Check the fields.', {
+          fields: { client_id: 'Choose a client.' },
+        })
+      const found = state.matches?.find((entry) => entry.key === input.key)
+      const block = state.busy.find(
+        (entry) => entry.link?.event_key === input.key || entry.link?.series_key === input.key,
+      )
+      if (!found && !block) return notFound()
+      const series = block?.link?.series_key === input.key
+      state.matches = state.matches?.filter((entry) => entry.key !== input.key)
+      state.busy = state.busy.filter(
+        (entry) => entry.link?.event_key !== input.key && entry.link?.series_key !== input.key,
+      )
+      return HttpResponse.json(
+        {
+          data: {
+            event_id: `sev_${input.key}`,
+            sessions: found?.count ?? (series ? (block?.link?.series_count ?? 1) : 1),
+            as_series: Boolean(found?.repeats) || series,
+          },
+        },
+        { status: 201 },
+      )
+    }),
+    http.post('/api/v1/scheduling/calendar-matches/dismiss', async ({ request }) => {
+      const { key } = (await request.json()) as { key: string }
+      state.dismissed = [...(state.dismissed ?? []), key]
+      return new HttpResponse(null, { status: 204 })
     }),
     http.get('/api/v1/scheduling/conflicts', ({ request }) => {
       const query = new URL(request.url).searchParams

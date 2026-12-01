@@ -385,7 +385,17 @@ are the reference.
   own email or a person's, archived marked) at read time for a viewer with `read:clients`, never stored;
   `GET /api/v1/scheduling/busy` opens them per viewer and only in a personal session (`auth.PersonalSession`: never
   for an API token, MCP or Heidi), and never into the audit log, logs or the export, a move outside applied as
-  the host's `this` reschedule (`MoveFromCalendar`), a delete outside only detaches. Webhooks on `PUBLIC_URL` (https
+  the host's `this` reschedule (`MoveFromCalendar`), a delete outside only detaches. A member's own imported events can become
+  sessions ("Connect existing events", `scheduling/calendar_link.go`, session-only, `read:clients` for the suggestions):
+  the server groups them by provider series (`calendar_busy.series_id`) and matches them to a client by a guest's
+  address, else the title naming a client or participant in full, else a person's first or last name no other client
+  or participant has, and suggests them on the calendar's events, the engagement drawer and the client drawer
+  (`GET /api/v1/scheduling/calendar-matches`; a dismissal is kept per event or series in `calendar_link_dismissals`).
+  `POST /api/v1/scheduling/calendar-links` makes a weekly series of a provider series that is one weekly rule (else a
+  session per event, each counted like a new one) and adopts the provider's events (`calendar_event_links.adopted`,
+  `calendar_adopted_series`): no push, no email, the busy blocks go; pushes update an adopted event in its own
+  calendar, a later instance links to the series' session when imported instead of a push making one, a disconnect
+  never deletes one; audited `scheduling.calendar_event_linked`. Webhooks on `PUBLIC_URL` (https
   only; else polling every 15 min). Each member has a private iCal feed (token hashed, rotatable). A deleted client's
   future open sessions are cancelled quietly and leave the calendars; a member leaving or a deleted workspace revokes
   the calendar grants (`calsync.Leaving`). The export carries every `scheduling_*` table, never a `calendar_*` one.

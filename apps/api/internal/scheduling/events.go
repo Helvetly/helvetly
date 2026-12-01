@@ -220,38 +220,13 @@ func (s *Service) createEvent(w http.ResponseWriter, r *http.Request, sess store
 	}
 	notify := notifyOf(body)
 	allowDayOff := flagOf(body, "allow_day_off")
-	ctx, now := r.Context(), s.now()
+	ctx := r.Context()
 	var out map[string]any
 	var occIDs []string
 	var eventID string
 	err := s.db.Tx(ctx, func(q store.Q) error {
-		if err := q.RequireFeature(ctx, sess.Workspace.ID, store.FeatureScheduling); err != nil {
-			return err
-		}
-		e := store.SchedEvent{ID: auth.NewID("sev"), WorkspaceID: sess.Workspace.ID, CreatedBy: &sess.User.ID, CreatedAt: now, UpdatedAt: now}
-		if _, err := s.applyEvent(ctx, q, sess, &e, body, true); err != nil {
-			return err
-		}
-		// A series keeps its own skip_holidays rule; a one-off on a day off is a deliberate special request.
-		if e.RRule == nil && !allowDayOff {
-			if err := refuseDayOff(ctx, q, sess.Workspace, startsLocal(e).In(loadZone(e.TimeZone))); err != nil {
-				return err
-			}
-		}
-		if err := q.CreateSchedEvent(ctx, e); err != nil {
-			return err
-		}
-		if _, err := s.materialise(ctx, q, e, time.Time{}, nil, store.SchedScheduled); err != nil {
-			return err
-		}
-		occs, err := q.SchedOccurrences(ctx, e.WorkspaceID, store.SchedOccurrenceFilter{EventID: e.ID})
+		e, occs, err := s.newEvent(ctx, q, sess, body, allowDayOff)
 		if err != nil {
-			return err
-		}
-		if len(occs) == 0 {
-			return validationFailed(map[string]string{"recurrence": "No session falls within the series: check its start, end and holidays."})
-		}
-		if err := s.makeMeeting(ctx, q, &e, occs[0]); err != nil {
 			return err
 		}
 		eventID = e.ID
@@ -284,6 +259,40 @@ func (s *Service) createEvent(w http.ResponseWriter, r *http.Request, sess store
 		ActorID: sess.User.ID, Notify: notify}})
 	auth.WriteJSON(w, http.StatusCreated, data(out))
 	return nil
+}
+
+// newEvent creates the event of body with its sessions and its meeting link, in the caller's transaction.
+func (s *Service) newEvent(ctx context.Context, q store.Q, sess store.Session, body map[string]json.RawMessage,
+	allowDayOff bool) (store.SchedEvent, []store.SchedOccurrence, error) {
+	if err := q.RequireFeature(ctx, sess.Workspace.ID, store.FeatureScheduling); err != nil {
+		return store.SchedEvent{}, nil, err
+	}
+	now := s.now()
+	e := store.SchedEvent{ID: auth.NewID("sev"), WorkspaceID: sess.Workspace.ID, CreatedBy: &sess.User.ID, CreatedAt: now, UpdatedAt: now}
+	if _, err := s.applyEvent(ctx, q, sess, &e, body, true); err != nil {
+		return e, nil, err
+	}
+	// A series keeps its own skip_holidays rule; a one-off on a day off is a deliberate special request.
+	if e.RRule == nil && !allowDayOff {
+		if err := refuseDayOff(ctx, q, sess.Workspace, startsLocal(e).In(loadZone(e.TimeZone))); err != nil {
+			return e, nil, err
+		}
+	}
+	if err := q.CreateSchedEvent(ctx, e); err != nil {
+		return e, nil, err
+	}
+	if _, err := s.materialise(ctx, q, e, time.Time{}, nil, store.SchedScheduled); err != nil {
+		return e, nil, err
+	}
+	occs, err := q.SchedOccurrences(ctx, e.WorkspaceID, store.SchedOccurrenceFilter{EventID: e.ID})
+	if err != nil {
+		return e, nil, err
+	}
+	if len(occs) == 0 {
+		return e, nil, validationFailed(map[string]string{"recurrence": "No session falls within the series: check its start, end and holidays."})
+	}
+	err = s.makeMeeting(ctx, q, &e, occs[0])
+	return e, occs, err
 }
 
 func notifyOf(body map[string]json.RawMessage) bool {
@@ -473,8 +482,14 @@ func (s *Service) listBusy(w http.ResponseWriter, r *http.Request, sess store.Se
 				return err
 			}
 		}
-		for _, b := range all {
-			out = append(out, busyView(b, clients))
+		links, err := s.busyLinks(ctx, q, sess, all, r)
+		if err != nil {
+			return err
+		}
+		for i, b := range all {
+			v := busyView(b, clients)
+			v.Link = links[i]
+			out = append(out, v)
 		}
 		return nil
 	})

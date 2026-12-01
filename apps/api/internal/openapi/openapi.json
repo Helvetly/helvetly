@@ -15580,6 +15580,10 @@
           "details": {
             "type": ["object", "null"],
             "description": "Always null for an API token: an event's details are shown only in a signed-in session."
+          },
+          "link": {
+            "type": "object",
+            "description": "Never sent to an API token: in a signed-in session, how the viewer's own event can become a session."
           }
         },
         "required": ["host_id", "starts_at", "ends_at"],

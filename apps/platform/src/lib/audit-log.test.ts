@@ -217,6 +217,16 @@ describe('eventSentence', () => {
       'Google calendar connected',
     ],
     [
+      'a calendar series connected as sessions',
+      {
+        kind: 'scheduling.calendar_event_linked',
+        subject_type: 'scheduling',
+        subject: null,
+        payload: { provider: 'google', sessions: 12, series: true, events: 12 },
+      },
+      'Calendar events connected as 12 sessions',
+    ],
+    [
       'an unknown kind',
       { kind: 'something.new', category: 'settings', subject: null },
       'Entry recorded',
