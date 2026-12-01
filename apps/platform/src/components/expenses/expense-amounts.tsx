@@ -5,11 +5,10 @@ import { Button } from '@helvetly/ui/components/button'
 import { ConfirmDialog } from '@helvetly/ui/components/confirm-dialog'
 import { DropdownMenu, DropdownMenuTrigger } from '@helvetly/ui/components/dropdown-menu'
 import { Kbd } from '@helvetly/ui/components/kbd'
-import { Panel } from '@helvetly/ui/components/panel'
 import { Segmented } from '@helvetly/ui/components/segmented'
 import { cn } from '@helvetly/ui/lib/utils'
 import { Copy, Ellipsis, Plus, Tag, Trash2 } from 'lucide-react'
-import { useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react'
+import { useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 
 import { inputClass } from '@/components/clients/fields'
 import { keepFocus } from '@/components/invoices/lines-editor'
@@ -73,9 +72,12 @@ export function ExpenseLines({
   describe,
   onValues,
   onLine,
+  aside,
 }: {
   values: FormValues
   errors: FieldErrors
+  /** Beside the entry choice, e.g. the currency the amounts are in. */
+  aside?: ReactNode
   /** The VAT rate a new line starts with. */
   newRate: string
   describe: Describe
@@ -92,16 +94,19 @@ export function ExpenseLines({
   }
 
   return (
-    <div className="@container grid gap-2">
-      <Segmented
-        label={translate('enterAs')}
-        value={values.entry_mode}
-        options={[
-          { value: 'single', label: translate('oneAmount') },
-          { value: 'itemised', label: translate('itemised') },
-        ]}
-        onChange={switchTo}
-      />
+    <div className="@container grid gap-3">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <Segmented
+          label={translate('enterAs')}
+          value={values.entry_mode}
+          options={[
+            { value: 'single', label: translate('oneAmount') },
+            { value: 'itemised', label: translate('itemised') },
+          ]}
+          onChange={switchTo}
+        />
+        {aside}
+      </div>
       {itemised ? (
         <ItemTable
           values={values}
@@ -591,41 +596,39 @@ export function ExpenseTotals({
       })),
   ]
   return (
-    <Panel>
-      <div
-        aria-live="polite"
-        aria-busy={loading}
-        data-testid="expense-totals"
-        className="grid gap-1.5 text-body-sm"
-      >
-        {rows.map((row) => (
-          <div key={row.label} className="flex justify-between gap-4 text-muted-foreground">
-            <span>{row.label}</span>
-            <span className="tabular-nums">{row.value}</span>
-          </div>
-        ))}
-        <div className="flex justify-between gap-4 border-t border-border/70 pt-1.5 text-body font-medium">
-          <span>{translate('total')}</span>
-          <span className="tabular-nums">{formatMoney(expense.total, expense.currency)}</span>
+    <div
+      aria-live="polite"
+      aria-busy={loading}
+      data-testid="expense-totals"
+      className="grid gap-1.5 text-body-sm"
+    >
+      {rows.map((row) => (
+        <div key={row.label} className="flex justify-between gap-4 text-muted-foreground">
+          <span>{row.label}</span>
+          <span className="tabular-nums">{row.value}</span>
         </div>
-        {foreign && (
-          <div className="flex justify-between gap-4 text-muted-foreground">
-            <span>
-              {translate('in2')}
-              {expense.base.currency}
-            </span>
-            <span className="tabular-nums">
-              {formatMoney(expense.base.total, expense.base.currency)}
-            </span>
-          </div>
-        )}
-        <div className="flex justify-between gap-4 text-success">
-          <span>{translate('reclaimableInputTax2')}</span>
+      ))}
+      <div className="flex justify-between gap-4 border-t border-border/70 pt-1.5 text-body font-medium">
+        <span>{translate('total')}</span>
+        <span className="tabular-nums">{formatMoney(expense.total, expense.currency)}</span>
+      </div>
+      {foreign && (
+        <div className="flex justify-between gap-4 text-muted-foreground">
+          <span>
+            {translate('in2')}
+            {expense.base.currency}
+          </span>
           <span className="tabular-nums">
-            {formatMoney(expense.base.deductible_vat, expense.base.currency)}
+            {formatMoney(expense.base.total, expense.base.currency)}
           </span>
         </div>
+      )}
+      <div className="flex justify-between gap-4 text-success">
+        <span>{translate('reclaimableInputTax2')}</span>
+        <span className="tabular-nums">
+          {formatMoney(expense.base.deductible_vat, expense.base.currency)}
+        </span>
       </div>
-    </Panel>
+    </div>
   )
 }

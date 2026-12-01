@@ -191,7 +191,7 @@ test('a new expense waits for the workspace settings and categories before takin
     json({ data: { currency: 'EUR', vat_registered: false, default_vat_rate: '8.1' } }),
   )
   await rendered
-  expect(screen.getByRole('button', { name: 'Currency' })).toHaveTextContent('EUR')
+  expect(screen.getByRole('button', { name: /^Currency/ })).toHaveTextContent('EUR')
 })
 
 const session = (id: string) => ({
@@ -297,7 +297,7 @@ test('what the person typed or cleared while reading is kept, and the amounts ar
   )
   expect(supplier()).toHaveValue('')
   expect(amount()).toHaveValue('5')
-  expect(screen.getByRole('button', { name: 'Currency' })).toHaveTextContent('CHF')
+  expect(screen.getByRole('button', { name: /^Currency/ })).toHaveTextContent('CHF')
   expect(screen.getByText(/Kept what you entered: Supplier, Amounts/)).toBeInTheDocument()
 })
 

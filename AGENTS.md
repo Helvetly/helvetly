@@ -359,7 +359,7 @@ are the reference.
   `expenses/deductions.json`, data held to the platform's `lib/deduction-categories.ts` by a Go test): a person's own
   costs for their tax return, collected with receipts and never in the books. A private one has a deduction category
   and no VAT, account, expense category, due date or reimbursement (`kindRules`); it keeps its payment (paid or not,
-  when and how), its "No receipt?" reason and, in another currency, its exchange rate and base amounts as a business
+  when and how), its "Why no receipt?" reason and, in another currency, its exchange rate and base amounts as a business
   expense does (the form's same conversion card; incomplete without its rate); it stays `draft`
   forever (the database refuses booking it, `expenses_private_never_booked`), so booking, bulk payment actions and
   approvals refuse or skip it, and kind changes only on a draft. Every business reader leaves it out: the list and CSV
@@ -371,8 +371,10 @@ are the reference.
   `GET /api/v1/expenses/private-deductions?year=` totals them per category in the workspace's currency (one in another
   currency still without its rate in its own, never 1:1), paid or not, with the rows (an unpaid one marked), and
   `…/private-deductions/export?year=` streams a ZIP of a CSV and the receipts, audited `expense.private_deductions_exported`.
-  Both are session-only (`read:expenses`); the workspace export carries `kind` in `expenses.json`. No per-country
-  catalogue or rule: the app says to check with a tax adviser.
+  Both are session-only (`read:expenses`); the workspace export carries `kind` in `expenses.json`. One catalogue for
+  every country: a category's `countries` (CH, EU states, US) only order the form's list, the seller's country and the
+  common ones first, the rest under "Other countries" with their codes; any category is accepted anywhere, and no rule
+  says what is deductible: the app says to check with a tax adviser.
 - **Workspace deletion and export**: deleting ends members' access, sessions and open invitations immediately.
   The owner who deleted the workspace can restore it and its members for 30 days. `dataexport.RunBackups` makes a
   private business ZIP plus `deletion.json` during that period. From the deadline, `workspaces.RunPurge` deletes the

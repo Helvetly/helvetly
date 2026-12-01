@@ -356,23 +356,35 @@ func TestPrivateDeductionEndpointsNeedReadExpenses(t *testing.T) {
 	}
 }
 
-// The platform translates the catalogue by id: its list (lib/deduction-categories.ts) is the API's, in order.
+// The platform translates the catalogue by id: its list (lib/deduction-categories.ts) is the API's, in order, with the
+// same countries.
 func TestPlatformDeductionCategories(t *testing.T) {
 	src, err := os.ReadFile("../../../platform/src/lib/deduction-categories.ts")
 	if err != nil {
 		t.Fatal(err)
 	}
 	body := string(src)
-	start := strings.Index(body, "export const DEDUCTION_CATEGORIES = [")
+	start := strings.Index(body, "const CATALOGUE = [")
 	end := strings.Index(body[max(start, 0):], "] as const")
 	if start < 0 || end < 0 {
 		t.Fatal("the platform's deduction categories are gone")
 	}
-	var platform []string
-	for _, m := range regexp.MustCompile(`'([a-z-]+)',`).FindAllStringSubmatch(body[start:start+end], -1) {
-		platform = append(platform, m[1])
+	entry := regexp.MustCompile(`\{ id: '([a-z-]+)'(?:, countries: \[([^\]]*)\])? \}`)
+	var platform, api []string
+	for _, m := range entry.FindAllStringSubmatch(body[start:start+end], -1) {
+		platform = append(platform, m[1]+" "+strings.NewReplacer("'", "", " ", "").Replace(m[2]))
 	}
-	if !slices.Equal(platform, deductionIDs()) {
-		t.Fatalf("platform %v, API %v", platform, deductionIDs())
+	for _, c := range deductionCategories {
+		api = append(api, c.ID+" "+strings.Join(c.Countries, ","))
+	}
+	if !slices.Equal(platform, api) {
+		t.Fatalf("platform %v, API %v", platform, api)
+	}
+	for _, c := range deductionCategories {
+		for _, country := range c.Countries {
+			if !regexp.MustCompile(`^[A-Z]{2}$`).MatchString(country) {
+				t.Fatalf("%s: country %q is not an ISO code", c.ID, country)
+			}
+		}
 	}
 }
