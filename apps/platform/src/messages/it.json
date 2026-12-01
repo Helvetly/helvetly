@@ -6795,5 +6795,13 @@
   "auditDocumentsFolderShared": "Cartella condivisa",
   "auditDocumentsFolderUnshared": "Condivisione della cartella interrotta",
   "auditSentenceDocumentsFolderShared": "{via, select, link {Creato un link alla cartella {folder}} other {Cartella {folder} condivisa con {client}}}",
-  "auditSentenceDocumentsFolderUnshared": "{via, select, link {Revocato un link alla cartella {folder}} other {Interrotta la condivisione della cartella {folder} con {client}}}"
+  "auditSentenceDocumentsFolderUnshared": "{via, select, link {Revocato un link alla cartella {folder}} other {Interrotta la condivisione della cartella {folder} con {client}}}",
+  "activeClientsHelp": "Le persone con un incarico in corso in ogni mese: dall’inizio alla fine, all’annullamento o alla chiusura. I partecipanti di un’azienda contano uno per uno, una persona con più incarichi una volta sola.",
+  "activeClientsActive": "Attivi",
+  "activeClientsNew": "Nuovi",
+  "activeClientsEnded": "Terminati",
+  "activeClientsThisMonth": "questo mese",
+  "activeClientsThisMonthVs": "questo mese · {change} rispetto al {year}",
+  "activeClientsCouldNotLoad": "Non è stato possibile caricare i clienti attivi. ",
+  "activeClientsEmpty": "Il grafico si riempie mese dopo mese, man mano che i tuoi incarichi procedono."
 }

@@ -6795,5 +6795,13 @@
   "auditDocumentsFolderShared": "Dossier partagé",
   "auditDocumentsFolderUnshared": "Partage du dossier arrêté",
   "auditSentenceDocumentsFolderShared": "{via, select, link {Lien vers le dossier {folder} créé} other {Dossier {folder} partagé avec {client}}}",
-  "auditSentenceDocumentsFolderUnshared": "{via, select, link {Lien vers le dossier {folder} révoqué} other {Partage du dossier {folder} avec {client} arrêté}}"
+  "auditSentenceDocumentsFolderUnshared": "{via, select, link {Lien vers le dossier {folder} révoqué} other {Partage du dossier {folder} avec {client} arrêté}}",
+  "activeClientsHelp": "Les personnes avec un mandat en cours chaque mois : de son début à sa fin, son annulation ou sa clôture. Les participants d’une entreprise comptent un par un, une personne avec plusieurs mandats une seule fois.",
+  "activeClientsActive": "Actifs",
+  "activeClientsNew": "Nouveaux",
+  "activeClientsEnded": "Terminés",
+  "activeClientsThisMonth": "ce mois-ci",
+  "activeClientsThisMonthVs": "ce mois-ci · {change} par rapport à {year}",
+  "activeClientsCouldNotLoad": "Les clients actifs n’ont pas pu être chargés. ",
+  "activeClientsEmpty": "Le graphique se remplit mois après mois, au fil de vos mandats."
 }

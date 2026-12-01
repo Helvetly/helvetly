@@ -6795,5 +6795,13 @@
   "auditDocumentsFolderShared": "Složka sdílena",
   "auditDocumentsFolderUnshared": "Sdílení složky ukončeno",
   "auditSentenceDocumentsFolderShared": "{via, select, link {Vytvořen odkaz na složku {folder}} other {Složka {folder} sdílena s {client}}}",
-  "auditSentenceDocumentsFolderUnshared": "{via, select, link {Zrušen odkaz na složku {folder}} other {Ukončeno sdílení složky {folder} s {client}}}"
+  "auditSentenceDocumentsFolderUnshared": "{via, select, link {Zrušen odkaz na složku {folder}} other {Ukončeno sdílení složky {folder} s {client}}}",
+  "activeClientsHelp": "Lidé s probíhající zakázkou v daném měsíci: od jejího začátku do konce, zrušení nebo dokončení. Účastníci firmy se počítají jednotlivě, člověk s více zakázkami jednou.",
+  "activeClientsActive": "Aktivní",
+  "activeClientsNew": "Noví",
+  "activeClientsEnded": "Ukončení",
+  "activeClientsThisMonth": "tento měsíc",
+  "activeClientsThisMonthVs": "tento měsíc · {change} oproti {year}",
+  "activeClientsCouldNotLoad": "Aktivní klienty se nepodařilo načíst. ",
+  "activeClientsEmpty": "Graf se plní měsíc po měsíci, jak běží vaše zakázky."
 }

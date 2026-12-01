@@ -4,9 +4,14 @@ export function dashboardLayoutKey(workspaceId: string, userId: string) {
   return `helvetly.dashboard.layout:${JSON.stringify([workspaceId, userId])}`
 }
 
+/**
+ * A saved layout over today's cards: unknown cards drop out, new ones join at their default place. A card hidden by
+ * default stays hidden until the person shows it, that is until a saved layout lists it in its order and not hidden.
+ */
 export function mergeDashboardLayout(
   defaultOrder: readonly string[],
   stored: unknown,
+  defaultHidden: readonly string[] = [],
 ): DashboardLayout {
   const knownIds = new Set(defaultOrder)
   const known = (value: unknown) =>
@@ -19,20 +24,27 @@ export function mergeDashboardLayout(
       : []
   const saved = stored && typeof stored === 'object' ? stored : {}
   const order = known('order' in saved ? saved.order : undefined)
+  const hidden = known('hidden' in saved ? saved.hidden : undefined)
+  for (const id of defaultHidden) if (!order.includes(id) && !hidden.includes(id)) hidden.push(id)
   for (const [index, id] of defaultOrder.entries()) {
     if (!order.includes(id)) order.splice(index, 0, id)
   }
-  return { order, hidden: known('hidden' in saved ? saved.hidden : undefined) }
+  return { order, hidden }
 }
 
-export function loadDashboardLayout(key: string, defaultOrder: readonly string[]): DashboardLayout {
+export function loadDashboardLayout(
+  key: string,
+  defaultOrder: readonly string[],
+  defaultHidden: readonly string[] = [],
+): DashboardLayout {
   try {
     return mergeDashboardLayout(
       defaultOrder,
       JSON.parse(window.localStorage.getItem(key) ?? 'null'),
+      defaultHidden,
     )
   } catch {
-    return mergeDashboardLayout(defaultOrder, null)
+    return mergeDashboardLayout(defaultOrder, null, defaultHidden)
   }
 }
 

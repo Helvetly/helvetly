@@ -445,15 +445,15 @@ function YearsChart({
 }
 
 // The figure, then the legend: two lines of fixed height wherever the card is.
-const SUMMARY_ROW = `grid content-center gap-2 ${CHART_SUMMARY}`
-const HEADLINE =
+export const SUMMARY_ROW = `grid content-center gap-2 ${CHART_SUMMARY}`
+export const HEADLINE =
   'flex min-w-0 items-baseline gap-1.5 text-display leading-none tracking-[-0.02em] whitespace-nowrap tabular-nums'
-const LEGEND = 'flex min-w-0 flex-wrap items-center gap-1.5'
+export const LEGEND = 'flex min-w-0 flex-wrap items-center gap-1.5'
 const CHIP =
   'inline-flex h-6 items-center gap-1.5 rounded-full bg-muted px-2 text-caption whitespace-nowrap tabular-nums'
 
 /** A legend entry as a small chip: the series' colour dot, its name and its total. */
-function LegendChip({
+export function LegendChip({
   color,
   label,
   children,

@@ -6795,5 +6795,13 @@
   "auditDocumentsFolderShared": "Map gedeeld",
   "auditDocumentsFolderUnshared": "Delen van map gestopt",
   "auditSentenceDocumentsFolderShared": "{via, select, link {Link naar de map {folder} gemaakt} other {Map {folder} gedeeld met {client}}}",
-  "auditSentenceDocumentsFolderUnshared": "{via, select, link {Link naar de map {folder} ingetrokken} other {Delen van de map {folder} met {client} gestopt}}"
+  "auditSentenceDocumentsFolderUnshared": "{via, select, link {Link naar de map {folder} ingetrokken} other {Delen van de map {folder} met {client} gestopt}}",
+  "activeClientsHelp": "Mensen met een lopende opdracht in elke maand: van de start tot het einde, de annulering of de afronding. Deelnemers van een bedrijf tellen elk apart, iemand met meerdere opdrachten één keer.",
+  "activeClientsActive": "Actief",
+  "activeClientsNew": "Nieuw",
+  "activeClientsEnded": "Beëindigd",
+  "activeClientsThisMonth": "deze maand",
+  "activeClientsThisMonthVs": "deze maand · {change} t.o.v. {year}",
+  "activeClientsCouldNotLoad": "Actieve klanten konden niet worden geladen. ",
+  "activeClientsEmpty": "De grafiek vult zich maand na maand terwijl je opdrachten lopen."
 }

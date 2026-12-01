@@ -6795,5 +6795,13 @@
   "auditDocumentsFolderShared": "Ordner geteilt",
   "auditDocumentsFolderUnshared": "Teilen des Ordners beendet",
   "auditSentenceDocumentsFolderShared": "{via, select, link {Link zum Ordner {folder} erstellt} other {Ordner {folder} mit {client} geteilt}}",
-  "auditSentenceDocumentsFolderUnshared": "{via, select, link {Link zum Ordner {folder} widerrufen} other {Teilen des Ordners {folder} mit {client} beendet}}"
+  "auditSentenceDocumentsFolderUnshared": "{via, select, link {Link zum Ordner {folder} widerrufen} other {Teilen des Ordners {folder} mit {client} beendet}}",
+  "activeClientsHelp": "Personen mit einem laufenden Auftrag im jeweiligen Monat: vom Beginn bis zum Ende, zur Kündigung oder zum Abschluss. Teilnehmende einer Firma zählen einzeln, eine Person mit mehreren Aufträgen einmal.",
+  "activeClientsActive": "Aktiv",
+  "activeClientsNew": "Neu",
+  "activeClientsEnded": "Beendet",
+  "activeClientsThisMonth": "diesen Monat",
+  "activeClientsThisMonthVs": "diesen Monat · {change} ggü. {year}",
+  "activeClientsCouldNotLoad": "Aktive Kunden konnten nicht geladen werden. ",
+  "activeClientsEmpty": "Das Diagramm füllt sich Monat für Monat, während Ihre Aufträge laufen."
 }

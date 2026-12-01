@@ -23,6 +23,7 @@ import { useSession } from '@/lib/queries'
 import {
   DASHBOARD_CARDS,
   DEFAULT_CARD_ORDER,
+  DEFAULT_HIDDEN,
   DashboardCustomize,
   DashboardGrid,
 } from './dashboard-customize'
@@ -89,7 +90,9 @@ export function Dashboard() {
 function DashboardPage({ session, layoutKey }: { session: Session; layoutKey: string }) {
   const drawers = useDrawers()
   const [period, setPeriod] = useRememberedPeriod()
-  const [layout, setLayout] = useState(() => loadDashboardLayout(layoutKey, DEFAULT_CARD_ORDER))
+  const [layout, setLayout] = useState(() =>
+    loadDashboardLayout(layoutKey, DEFAULT_CARD_ORDER, DEFAULT_HIDDEN),
+  )
   const scopes = effectiveScopes(session.role, session.scopes)
   const allows = (need: Need) => can(scopes, need)
   const canReadInvoices = allows('read:invoices')
@@ -101,7 +104,7 @@ function DashboardPage({ session, layoutKey }: { session: Session; layoutKey: st
   })
   const visible = cards.filter((card) => !layout.hidden.includes(card.id))
   const changeLayout = (next: DashboardLayout | null) => {
-    setLayout(next ?? mergeDashboardLayout(DEFAULT_CARD_ORDER, null))
+    setLayout(next ?? mergeDashboardLayout(DEFAULT_CARD_ORDER, null, DEFAULT_HIDDEN))
     saveDashboardLayout(layoutKey, next)
   }
 

@@ -35,6 +35,8 @@ func (s *Service) Register(mux *http.ServeMux) {
 		w.Header().Set("Cache-Control", "private, no-store")
 		auth.WriteJSON(w, http.StatusOK, result)
 	}))
+	// Session-only: not a public API operation.
+	mux.HandleFunc("GET /api/v1/reports/active-clients", s.auth.SignedIn(s.activeClients))
 }
 
 type point struct {
