@@ -20,6 +20,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query'
 import {
   Check,
   ClipboardList,
+  ClipboardPlus,
   Download,
   Lock,
   MessageSquareQuote,
@@ -112,8 +113,8 @@ export function beyondText(beyond: Beyond, unit: Engagement['unit']) {
 const QUICK_LOG_FIELDS = ['quantity', 'date', 'performed_by', 'note', 'client_performance'] as const
 
 /**
- * Date, quantity, note, client performance, who: Enter logs it and puts the cursor back on quantity. The engagement's
- * detail and its list row's "Log delivery" dialog both use this one form.
+ * Date, quantity, note, client performance, who: Enter logs it and puts the cursor back on quantity. The "Log delivery"
+ * dialog, from the engagement's Entries card or its list row, uses this one form.
  */
 export function QuickLog({
   engagement,
@@ -658,7 +659,7 @@ function EntryRow({
   )
 }
 
-/** Entries grouped by period, each with its count and total; Export CSV in the header. */
+/** Entries grouped by period, each with its count and total; Export CSV and Log delivery in the header. */
 export function EntriesPanel({
   engagementId,
   entries,
@@ -666,6 +667,7 @@ export function EntriesPanel({
   unit,
   writable,
   perEntry,
+  onLog,
 }: {
   engagementId: string
   entries: Entry[]
@@ -674,6 +676,8 @@ export function EntriesPanel({
   writable: boolean
   /** The engagement invoices a line per entry, the only lines a client performance can be printed on. */
   perEntry: boolean
+  /** Opens the Log delivery dialog; only for members who may log. */
+  onLog?: () => void
 }) {
   const groups = periods
     .map((period) => ({ period, rows: entries.filter((entry) => entry.period_id === period.id) }))
@@ -682,13 +686,28 @@ export function EntriesPanel({
     <Panel
       title={translate('entries')}
       action={
-        entries.length > 0 && (
-          <Button asChild size="xs" variant="ghost" className="-mr-1.5 text-muted-foreground">
-            <a href={localizedHref(entriesExportUrl(engagementId))} download>
-              <Download />
-              {translate('exportCSV')}
-            </a>
-          </Button>
+        (entries.length > 0 || onLog) && (
+          <div className="flex items-center gap-1">
+            {entries.length > 0 && (
+              <Button
+                asChild
+                size="xs"
+                variant="ghost"
+                className={cn('text-muted-foreground', !onLog && '-mr-1.5')}
+              >
+                <a href={localizedHref(entriesExportUrl(engagementId))} download>
+                  <Download />
+                  {translate('exportCSV')}
+                </a>
+              </Button>
+            )}
+            {onLog && (
+              <Button type="button" variant="ghost" size="sm" onClick={onLog}>
+                <ClipboardPlus />
+                {translate('logDelivery')}
+              </Button>
+            )}
+          </div>
         )
       }
     >

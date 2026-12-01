@@ -2,13 +2,14 @@
 import { Button } from '@helvetly/ui/components/button'
 import { Callout } from '@helvetly/ui/components/callout'
 import { ConfirmDialog } from '@helvetly/ui/components/confirm-dialog'
+import { EmptyState } from '@helvetly/ui/components/empty-state'
 import { Loader } from '@helvetly/ui/components/loader'
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from '@helvetly/ui/components/sheet'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@helvetly/ui/components/tooltip'
 import { formatDate } from '@helvetly/ui/lib/format'
 import { cn } from '@helvetly/ui/lib/utils'
 import { useQueryClient } from '@tanstack/react-query'
-import { AlertCircle, Loader2, Play, RotateCcw, Sparkles, Trash2, X } from 'lucide-react'
+import { AlertCircle, FileStack, Loader2, Play, RotateCcw, Sparkles, Trash2, X } from 'lucide-react'
 import Link from 'next/link'
 import { useEffect, useEffectEvent, useRef, useState, type ReactNode } from 'react'
 
@@ -234,7 +235,19 @@ export function ImportDrawer({
         />
         {upload.error && <Problem error={upload.error} onRetry={() => void read()} />}
         {documents ? (
-          upload.isPending && <Loader className="min-h-52" />
+          upload.isPending ? (
+            <Loader className="min-h-52" />
+          ) : (
+            // After a discard (or a failed start) the chosen documents are still there: say so, not a blank sheet.
+            !upload.error && (
+              <EmptyState
+                icon={FileStack}
+                title={translate('importDocumentsDiscarded')}
+                description={translate('importDocumentsDiscardedBody', { count: documents.length })}
+                className="min-h-52"
+              />
+            )
+          )
         ) : (
           <DropZone
             files={files}

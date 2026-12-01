@@ -6807,6 +6807,8 @@
   "auditDocumentsFolderUnshared": "Sdílení složky ukončeno",
   "auditSentenceDocumentsFolderShared": "{via, select, link {Vytvořen odkaz na složku {folder}} other {Složka {folder} sdílena s {client}}}",
   "auditSentenceDocumentsFolderUnshared": "{via, select, link {Zrušen odkaz na složku {folder}} other {Ukončeno sdílení složky {folder} s {client}}}",
+  "importDocumentsDiscarded": "Import zahozen",
+  "importDocumentsDiscardedBody": "Nic nebylo vytvořeno. Načtěte {count, plural, one {vybraný dokument} few {# vybrané dokumenty} other {# vybraných dokumentů}} znovu pomocí AI, nebo zavřete.",
   "deductionCategoryCommute": "Dojíždění do práce",
   "deductionCategoryRadioTvLicence": "Rozhlasové a televizní poplatky",
   "deductionCategoryInsurance": "Pojistné",

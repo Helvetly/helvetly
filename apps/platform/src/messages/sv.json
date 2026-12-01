@@ -6807,6 +6807,8 @@
   "auditDocumentsFolderUnshared": "Delning av mapp avslutad",
   "auditSentenceDocumentsFolderShared": "{via, select, link {Skapade en länk till mappen {folder}} other {Delade mappen {folder} med {client}}}",
   "auditSentenceDocumentsFolderUnshared": "{via, select, link {Återkallade en länk till mappen {folder}} other {Slutade dela mappen {folder} med {client}}}",
+  "importDocumentsDiscarded": "Importen förkastades",
+  "importDocumentsDiscardedBody": "Inget skapades. Läs {count, plural, one {det valda dokumentet} other {de # valda dokumenten}} igen med AI, eller stäng.",
   "deductionCategoryCommute": "Resor till och från arbetet",
   "deductionCategoryRadioTvLicence": "Radio- och tv-avgift",
   "deductionCategoryInsurance": "Försäkringspremier",

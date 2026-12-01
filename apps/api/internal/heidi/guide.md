@@ -367,7 +367,7 @@ Keywords: log work, log hours, time tracking, entry, delivery, stunden erfassen,
 Pages: /engagements
 
 1. Open the engagement from **Engagements**.
-2. Under **Log delivery**, enter the **Quantity**, check the **Date** and **Performed by**, and add a **Note** ("What was done?"). Then click **Log** or press Enter.
+2. In its **Entries** card, click **Log delivery**. In the dialog, enter the **Quantity**, check the **Date** and **Performed by**, and add a **Note** ("What was done?"). Then click **Log** or press Enter; the dialog closes once the entry is saved. The **…** menu of an engagement's row in the list also has **Log delivery**.
 3. Optionally write a **Client performance** note; the client sees it in the portal. On per-entry invoices you can also tick **Also print on the invoice line**.
 4. Logged entries appear under **Entries**. Use the edit and delete icons to fix one; **Export CSV** downloads the log.
 5. The **Current period** card shows what was used, what is left and the pace.
