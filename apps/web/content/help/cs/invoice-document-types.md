@@ -1,6 +1,6 @@
 ---
 title: Dobropisy, proformy, zálohy a další typy dokladů
-description: Vytvářejte dílčí, zálohové, proforma a samofakturační faktury i dobropisy, vrubopisy a opravné faktury.
+description: Vytvářejte dílčí, zálohové, proforma a samofakturační faktury, z vystavené faktury dobropis, vrubopis či opravu a převádějte proformy na faktury.
 category: Invoices and getting paid
 order: 4
 updated: 2026-11-28

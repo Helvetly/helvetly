@@ -1,5 +1,5 @@
 ---
-title: Note di credito, pro forma, anticipi e altri tipi di documento
+title: Note di credito, pro forma, anticipi e altri documenti
 description: Crea fatture parziali, di anticipo, pro forma e autofatture, oltre a note di credito, note di debito e fatture corrette.
 category: Invoices and getting paid
 categoryLabel: Fatture e incassi

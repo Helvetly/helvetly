@@ -1,6 +1,6 @@
 ---
 title: Delete your account
-description: Permanently delete your Helvetly account, leave every workspace and sign out everywhere.
+description: Permanently delete your Helvetly account: you leave every workspace and are signed out everywhere. Transfer ownership first where you are the last owner.
 category: Account and security
 order: 6
 updated: 2026-11-11

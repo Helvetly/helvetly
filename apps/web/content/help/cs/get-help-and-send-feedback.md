@@ -1,6 +1,6 @@
 ---
 title: Získání pomoci a odeslání zpětné vazby
-description: Ptejte se Heidi na postupy, hlaste problémy nebo navrhujte nápady týmu Helvetly včetně snímků obrazovky.
+description: Zeptejte se Heidi, jak v Helvetly postupovat, nebo nahlaste týmu problém či navrhněte nápad a přiložte až pět snímků obrazovky.
 category: Getting started
 order: 4
 updated: 2026-11-28

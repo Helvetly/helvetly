@@ -1,6 +1,6 @@
 ---
 title: Změna role nebo přístupu člena a jeho odebrání
-description: Změňte roli nebo přístup člena podle oblastí, odeberte jej z pracovního prostoru nebo sami odejděte.
+description: Změňte členovi roli správce či člena, nastavte mu přístup k oblastem (žádný, čtení, úpravy), odeberte jej z pracovního prostoru nebo sami odejděte.
 category: Team and workspace
 order: 5
 updated: 2026-11-28

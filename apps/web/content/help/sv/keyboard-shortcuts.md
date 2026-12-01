@@ -1,6 +1,6 @@
 ---
 title: Kortkommandon
-description: Arbeta snabbare med kortkommandon för snabbåtgärder, Heidi, sidofältet, temat och nya poster.
+description: Arbeta snabbare i Helvetly med kortkommandon. Tryck ? för en översikt, ⌘K för snabbåtgärder och ⌘J för Heidi, och nå sidofältet, temat och nya poster.
 category: Getting started
 categoryLabel: Kom igång
 order: 2

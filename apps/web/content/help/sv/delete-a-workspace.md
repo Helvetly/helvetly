@@ -1,6 +1,6 @@
 ---
 title: Radera en arbetsyta
-description: Ta bort en arbetsyta och återställ den från ditt konto inom 30 dagar.
+description: Radera en arbetsyta så att alla förlorar åtkomsten och betalplanen avslutas. Ägaren kan återställa den med medlemmarna från kontoinställningarna inom 30 dagar.
 category: Team and workspace
 categoryLabel: Team och arbetsyta
 order: 3

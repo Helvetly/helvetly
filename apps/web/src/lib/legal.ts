@@ -75,6 +75,7 @@ export function legalHref(href: string) {
   const slug = Object.keys(LEGAL)
     .filter(isLegalSlug)
     .find((key) => LEGAL[key].file === path)
-  if (!slug) return href
+  // GFM autolinks a bare www.… address as http://, which the site answers with a redirect to https.
+  if (!slug) return href.replace(/^http:\/\//, 'https://')
   return hash ? `/${slug}#${hash}` : `/${slug}`
 }

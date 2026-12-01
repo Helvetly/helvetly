@@ -1,6 +1,6 @@
 ---
-title: Exportera en e-faktura (XRechnung, Peppol, ZUGFeRD / Factur-X, e-Factura, KSeF)
-description: Ladda ned utfärdade fakturor som XRechnung, Peppol BIS 3.0, ZUGFeRD / Factur-X, e-Factura eller KSeF och bifoga XML i fakturamejl.
+title: Exportera en e-faktura (XRechnung, Peppol, ZUGFeRD)
+description: Ladda ned utfärdade fakturor som XRechnung, Peppol BIS 3.0, ZUGFeRD/Factur-X, e-Factura eller KSeF och bifoga XML-filen i fakturamejlet.
 category: Invoices and getting paid
 categoryLabel: Fakturor och betalningar
 order: 13

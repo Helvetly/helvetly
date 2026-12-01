@@ -1,6 +1,6 @@
 ---
 title: Gör kvitton till utgifter automatiskt
-description: Ladda upp flera kvitton och låt AI läsa varje kvitto till ett utgiftsutkast som du granskar och bokför.
+description: Ladda upp en hel bunt kvitton och låt AI läsa vart och ett till ett utgiftsutkast som du granskar, justerar och bokför. AI-läsning ingår i Pro och Business.
 category: Expenses
 categoryLabel: Utgifter
 order: 2

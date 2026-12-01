@@ -1,6 +1,6 @@
 ---
 title: Invite a team member
-description: Invite colleagues or your accountant by email or link, and choose their role and access.
+description: Invite colleagues or your accountant by email or link as an admin or member with read-only, full or custom access, and resend or revoke invitations.
 category: Team and workspace
 order: 4
 updated: 2026-11-28

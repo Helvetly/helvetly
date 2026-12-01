@@ -1,6 +1,6 @@
 ---
 title: Delete a workspace
-description: Delete a workspace and restore it from your account within 30 days.
+description: Delete a workspace to end everyone's access and the paid plan at once. The owner can restore it for 30 days, then its data is removed for good.
 category: Team and workspace
 order: 3
 updated: 2026-11-24

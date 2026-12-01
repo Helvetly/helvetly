@@ -12,7 +12,7 @@
   },
   "scripts": {
     "dev": "next dev --port 8001",
-    "build": "next build && node ../../scripts/language-homes.mjs out && node scripts/critical-css.mjs out && node ../../scripts/check-links.mjs out && node --test scripts/sitemap.test.ts",
+    "build": "next build && node ../../scripts/language-homes.mjs out && node scripts/critical-css.mjs out && node ../../scripts/check-links.mjs out && node --test scripts/sitemap.test.ts scripts/seo.test.ts",
     "preview": "pnpm dlx serve@latest out -l 8001",
     "typecheck": "next typegen && tsc",
     "test": "vitest run"

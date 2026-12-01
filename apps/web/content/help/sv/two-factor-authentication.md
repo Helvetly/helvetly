@@ -1,6 +1,6 @@
 ---
 title: Aktivera tvåfaktorsautentisering (2FA)
-description: Skydda kontot med en kod från en autentiseringsapp och spara återställningskoder om du tappar telefonen.
+description: Skydda Helvetly-kontot med en sexsiffrig kod från en autentiseringsapp som 1Password eller Authy och spara återställningskoder om du tappar telefonen.
 category: Account and security
 categoryLabel: Konto och säkerhet
 order: 3

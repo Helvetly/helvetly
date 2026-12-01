@@ -1,6 +1,6 @@
 ---
 title: Přidání výdaje s účtenkou
-description: Zaznamenejte výdaj, účtenku, částky, daň na vstupu a stav platby a uložte návrh nebo jej zaúčtujte.
+description: Zaznamenejte firemní výdaj s účtenkou v PDF či na fotce, částkami s DPH nebo bez, odpočtem daně na vstupu a stavem platby a pak jej zaúčtujte.
 category: Expenses
 order: 1
 updated: 2026-11-24

@@ -1,6 +1,6 @@
 ---
 title: Aktualizace profilu
-description: Změňte jméno zobrazené u účtu Helvetly a zjistěte, odkud pochází váš e-mail a fotografie.
+description: Změňte jméno zobrazené u svého účtu Helvetly, nahrajte a ořízněte profilovou fotku a zjistěte, proč je váš e-mail zároveň přihlašovací adresou.
 category: Account and security
 order: 1
 updated: 2026-11-24

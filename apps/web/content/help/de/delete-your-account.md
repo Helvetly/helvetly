@@ -1,6 +1,6 @@
 ---
 title: Eigenes Konto löschen
-description: Löschen Sie Ihr Helvetly-Konto dauerhaft, verlassen Sie jeden Arbeitsbereich und melden Sie sich überall ab.
+description: Löschen Sie Ihr Helvetly-Konto endgültig. Sie verlassen jeden Arbeitsbereich, werden überall abgemeldet und übertragen zuvor die Eigentümerschaft.
 category: Account and security
 categoryLabel: Konto und Sicherheit
 order: 6

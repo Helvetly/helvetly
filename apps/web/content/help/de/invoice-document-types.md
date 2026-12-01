@@ -1,5 +1,5 @@
 ---
-title: Gutschriften, Proformas, Vorauszahlungen und weitere Dokumentarten
+title: Gutschriften, Proformas, Vorauszahlungen und mehr
 description: Erstellen Sie Teil-, Vorauszahlungs-, Proforma- und Gutschriftsrechnungen sowie Gutschriften, Lastschriften und korrigierte Rechnungen.
 category: Invoices and getting paid
 categoryLabel: Rechnungen und Bezahlung

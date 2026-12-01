@@ -1,6 +1,6 @@
 ---
 title: Dela ett dokument med en kund
-description: Gör en fil från Documents synlig i en kunds portal och sluta dela den när som helst.
+description: Gör en fil från Documents synlig i kundens portal med några klick och sluta dela när du vill. Kräver Business, och kunden behöver ha portalen aktiverad.
 category: Documents and signatures
 categoryLabel: Dokument och signaturer
 order: 3

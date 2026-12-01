@@ -1,6 +1,6 @@
 ---
 title: Export dat
-description: Stáhněte celý pracovní prostor jako ZIP, osobní údaje jako JSON nebo seznamy jako CSV.
+description: Stáhněte celý pracovní prostor jako ZIP s dokumenty, klienty, fakturami a výdaji, své osobní údaje jako JSON nebo vybrané seznamy jako CSV.
 category: Team and workspace
 order: 7
 updated: 2026-11-24

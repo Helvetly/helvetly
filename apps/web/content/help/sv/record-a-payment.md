@@ -1,6 +1,6 @@
 ---
 title: Registrera en betalning
-description: Registrera en hel- eller delbetalning på en faktura eller markera den som helt betald i dag med ett klick.
+description: Registrera en hel- eller delbetalning på en faktura med datum och betalningssätt, eller markera den som helt betald i dag med ett klick.
 category: Invoices and getting paid
 categoryLabel: Fakturor och betalningar
 order: 7

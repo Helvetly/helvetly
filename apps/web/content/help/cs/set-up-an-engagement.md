@@ -1,6 +1,6 @@
 ---
 title: Nastavení zakázky
-description: Nastavte klientovi paušál, balíček hodin či opakovanou práci s fakturací předem nebo zpětně.
+description: Nastavte klientovi paušál, balíček hodin nebo opakovanou práci, zvolte fakturaci předem či zpětně a nechte Helvetly připravovat návrhy faktur.
 category: Engagements
 order: 1
 updated: 2026-11-28

@@ -35,7 +35,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
         lang,
         `/help/topic/${slug}`,
         translate('helpCenter2', { name: categoryLabel(topic.name, lang) }),
-        topic.blurb,
+        translate('metaHelpTopicDescription', { blurb: topic.blurb }),
       )
     : {}
 }

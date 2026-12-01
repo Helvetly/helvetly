@@ -1,6 +1,6 @@
 ---
 title: Exportera dina uppgifter
-description: Ladda ned hela arbetsytan som ZIP, dina personuppgifter som JSON eller listor som CSV.
+description: Ladda ned hela arbetsytan som ZIP med dokument, fakturor och kunder, dina personuppgifter som JSON eller enskilda listor som CSV för vidare bearbetning.
 category: Team and workspace
 categoryLabel: Team och arbetsyta
 order: 7

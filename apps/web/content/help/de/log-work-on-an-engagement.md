@@ -1,6 +1,6 @@
 ---
 title: Leistungen für einen Auftrag erfassen
-description: Protokollieren Sie Stunden oder andere geleistete Arbeit für einen Auftrag und sehen Sie, was verbraucht wird, was noch übrig ist und welche Überschüsse vorliegen.
+description: Erfassen Sie Stunden oder andere Leistungen für einen Auftrag und sehen Sie, was verbraucht ist, was noch bleibt und wo Überschreitungen anfallen.
 category: Engagements
 categoryLabel: Engagements
 order: 2

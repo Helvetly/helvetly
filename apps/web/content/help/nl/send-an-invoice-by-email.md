@@ -1,6 +1,6 @@
 ---
 title: Een factuur per e-mail versturen
-description: E-mail een uitgegeven factuur naar je klant met Cc, onderwerp en bericht en bekijk alle verzonden e-mails.
+description: E-mail een uitgegeven factuur met de pdf als bijlage naar je klant, met Cc, eigen onderwerp en bericht, en zie per factuur wie wat wanneer verstuurde.
 category: Invoices and getting paid
 order: 6
 updated: 2026-11-11

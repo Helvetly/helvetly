@@ -1,6 +1,6 @@
 ---
 title: Envoyer un devis et le convertir en facture
-description: Préparez un devis avec n’importe quelle offre, enregistrez l’accord du client et facturez le travail convenu.
+description: Préparez un devis avec n’importe quelle formule, envoyez-le après une éventuelle approbation, enregistrez l’accord du client et transformez-le en facture.
 category: Invoices and getting paid
 order: 15
 updated: 2026-11-24

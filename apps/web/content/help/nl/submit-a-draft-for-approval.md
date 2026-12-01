@@ -1,6 +1,6 @@
 ---
 title: Een concept laten goedkeuren
-description: Met Business kan een eigenaar of beheerder goedkeuring verplicht stellen vóór het uitreiken van een factuur, versturen van een offerte of boeken van een uitgave.
+description: Met Business kan een eigenaar of beheerder goedkeuring verplicht stellen voordat een factuur wordt uitgereikt, een offerte verstuurd of een uitgave geboekt.
 category: Team and workspace
 order: 9
 updated: 2026-11-24

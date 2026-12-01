@@ -1,6 +1,6 @@
 ---
 title: Dokument für einen Kunden freigeben
-description: Machen Sie eine Datei aus „Dokumente“ im Portal eines Kunden sichtbar und beenden Sie die Freigabe jederzeit.
+description: Machen Sie eine Datei aus „Dokumente“ im Portal eines Kunden sichtbar, statt sie als Anhang zu senden, und beenden Sie die Freigabe jederzeit.
 category: Documents and signatures
 categoryLabel: Dokumente und Unterschriften
 order: 3

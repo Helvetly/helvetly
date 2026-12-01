@@ -1,6 +1,6 @@
 ---
 title: Bjud in en teammedlem
-description: Bjud in kollegor eller en redovisningskonsult via mejl eller länk och välj roll och behörighet.
+description: Bjud in kollegor eller en redovisningskonsult via mejl eller länk och välj roll och behörighet. Inbjudningar kräver betald plan och fler platser kostar extra.
 category: Team and workspace
 categoryLabel: Team och arbetsyta
 order: 4

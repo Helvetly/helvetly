@@ -1,6 +1,6 @@
 ---
 title: Een teamlid uitnodigen
-description: Nodig collega's of je boekhouder uit per e-mail of link en kies hun rol en toegang.
+description: Nodig collega's of je boekhouder uit per e-mail of via een link, stel hun rol en toegang in en zie hoeveel personen je abonnement zonder meerprijs bevat.
 category: Team and workspace
 order: 4
 updated: 2026-11-28

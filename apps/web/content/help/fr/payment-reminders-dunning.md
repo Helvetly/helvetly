@@ -1,6 +1,6 @@
 ---
 title: Envoyer des rappels de paiement
-description: Envoyez jusqu’à dix rappels de paiement, avec des frais, des intérêts et une QR-facture si nécessaire.
+description: Automatisez jusqu’à dix niveaux de rappel pour les factures échues, avec frais, intérêts et QR-facture au besoin, ou envoyez le rappel suivant vous-même.
 category: Invoices and getting paid
 categoryLabel: Factures et encaissements
 order: 12

@@ -1,6 +1,6 @@
 ---
 title: Consulter et fermer les sessions actives
-description: Vérifiez les navigateurs et appareils connectés à votre compte et déconnectez ceux de votre choix.
+description: Vérifiez les navigateurs et appareils connectés à votre compte Helvetly, fermez une session précise ou déconnectez d’un coup toutes les autres sessions.
 category: Account and security
 categoryLabel: Compte et sécurité
 order: 4

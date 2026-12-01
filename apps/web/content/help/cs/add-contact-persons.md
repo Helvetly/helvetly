@@ -1,6 +1,6 @@
 ---
 title: Přidání kontaktních osob klienta
-description: Uchovávejte osoby, se kterými u klienta spolupracujete, jejich e-mail, telefon a jeden hlavní kontakt.
+description: Uložte ke klientovi osoby, se kterými jednáte, s e-mailem a telefonem, určete hlavní kontakt a u firmy přidejte také účastníky služeb.
 category: Clients
 order: 2
 updated: 2026-11-28

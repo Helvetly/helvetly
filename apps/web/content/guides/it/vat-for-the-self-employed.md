@@ -1,6 +1,6 @@
 ---
 title: IVA per gli indipendenti
-description: Quando una ditta individuale svizzera deve o può iscriversi al registro IVA, vantaggi e svantaggi dell’iscrizione volontaria, aliquote saldo e un esempio pratico.
+description: Quando una ditta individuale svizzera deve o può iscriversi all’IVA, pro e contro dell’iscrizione volontaria, aliquote saldo e un esempio pratico.
 category: VAT
 categoryLabel: IVA
 updated: 2026-11-11

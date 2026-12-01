@@ -1,6 +1,6 @@
 ---
 title: Add contact persons to a client
-description: Keep the people you work with at each client, with email, phone and one primary contact.
+description: Keep the people behind each client in one place, with email and phone, choose a primary contact, and add participants who receive the service for a company.
 category: Clients
 order: 2
 updated: 2026-11-28

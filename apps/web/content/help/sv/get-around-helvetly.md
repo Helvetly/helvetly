@@ -1,6 +1,6 @@
 ---
 title: Hitta i Helvetly
-description: Hitta rätt med sidofältet, snabbåtgärder, plusknappen i mobilen och den inbyggda assistenten Heidi.
+description: Hitta rätt i Helvetly med sidofältet, snabbåtgärder via ⌘K, plusknappen i mobilen och den inbyggda assistenten Heidi som svarar på frågor om företaget.
 category: Getting started
 categoryLabel: Kom igång
 order: 1

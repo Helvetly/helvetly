@@ -1,6 +1,6 @@
 ---
 title: Aggiornare il tuo profilo
-description: Modifica il nome mostrato sul tuo account Helvetly e scopri da dove provengono email e immagine.
+description: Cambia il nome completo che il team vede in Helvetly, carica e ritaglia una foto del profilo e scopri quale indirizzo email usi per accedere.
 category: Account and security
 categoryLabel: Account e sicurezza
 order: 1

@@ -1,6 +1,6 @@
 ---
 title: Creare uno spazio di lavoro o passare a un altro
-description: Gestisci più aziende in Helvetly creando altri spazi di lavoro e passando dall’uno all’altro.
+description: Gestisci più aziende con un solo account Helvetly: crea altri spazi di lavoro, ognuno con membri, dati e piano propri, e passa dall’uno all’altro in un clic.
 category: Team and workspace
 categoryLabel: Team e spazio di lavoro
 order: 1

@@ -1,6 +1,6 @@
 ---
 title: Restaurer ou supprimer définitivement des fichiers
-description: Récupérez les fichiers supprimés dans la corbeille, supprimez-les définitivement ou videz la corbeille.
+description: Récupérez un fichier supprimé par erreur depuis la corbeille de Documents, supprimez-le définitivement ou videz la corbeille avant l’effacement à 30 jours.
 category: Documents and signatures
 categoryLabel: Documents et signatures
 order: 2

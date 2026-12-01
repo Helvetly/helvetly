@@ -1,6 +1,6 @@
 ---
 title: Close a month
-description: Lock a finished month so nothing dated in it can be issued, paid, voided or booked, and reopen it if needed.
+description: Lock a finished month in Books so nothing dated in it can be issued, paid, voided or booked by accident. Owners and admins can reopen it if needed.
 category: VAT and books
 order: 2
 updated: 2026-11-11

@@ -1,6 +1,6 @@
 ---
 title: Používání asistentky Heidi
-description: Ptejte se Heidi na faktury, výdaje, klienty a zakázky a přikládejte soubory.
+description: Ptejte se asistentky Heidi na faktury po splatnosti, výdaje, klienty a zakázky, přikládejte soubory a nechte ji po vašem potvrzení zaznamenat práci.
 category: Heidi
 order: 1
 updated: 2026-11-16

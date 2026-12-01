@@ -1,6 +1,6 @@
 ---
 title: Btw voor zelfstandigen
-description: Wanneer een Zwitserse eenmanszaak zich voor btw moet of mag registreren, de voor- en nadelen van vrijwillige registratie, forfaitaire tarieven en een rekenvoorbeeld.
+description: Wanneer een Zwitserse eenmanszaak zich voor btw moet of mag registreren, wat vrijwillige registratie en forfaitaire tarieven opleveren, met een rekenvoorbeeld.
 category: VAT
 updated: 2026-11-11
 readingMinutes: 7

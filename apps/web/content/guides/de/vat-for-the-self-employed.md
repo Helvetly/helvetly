@@ -1,6 +1,6 @@
 ---
 title: Mehrwertsteuer für Selbstständige
-description: Wann sich ein Schweizer Einzelunternehmer für die Mehrwertsteuer registrieren muss oder darf, die Vor- und Nachteile einer freiwilligen Registrierung, Nettosteuersätze und ein ausgearbeitetes Beispiel.
+description: Wann sich Einzelunternehmer in der Schweiz für die MWST registrieren müssen oder freiwillig sollten: Vor- und Nachteile, Saldosteuersätze, ein Rechenbeispiel.
 category: VAT
 categoryLabel: MwSt
 updated: 2026-11-11

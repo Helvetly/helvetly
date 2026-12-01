@@ -1,6 +1,6 @@
 ---
 title: Je gegevens exporteren
-description: Download een volledige werkruimte-export als ZIP, je persoonsgegevens als JSON of lijsten als CSV.
+description: Download een volledige werkruimte-export als ZIP met documenten, facturen en kosten, je persoonsgegevens als JSON of afzonderlijke lijsten als CSV.
 category: Team and workspace
 order: 7
 updated: 2026-11-24

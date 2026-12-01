@@ -1,6 +1,6 @@
 ---
 title: Soumettre un brouillon pour approbation
-description: Avec Business, un propriétaire ou un administrateur peut exiger une approbation avant l’émission d’une facture, l’envoi d’un devis ou la comptabilisation d’une dépense.
+description: Avec Business, exigez une approbation avant d’émettre une facture, d’envoyer un devis ou de comptabiliser une dépense, puis soumettez les brouillons concernés.
 category: Team and workspace
 order: 9
 updated: 2026-11-24

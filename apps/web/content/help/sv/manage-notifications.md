@@ -1,6 +1,6 @@
 ---
 title: Hantera aviseringar
-description: Läs aviseringar i klockan, markera dem som lästa och välj vilka händelser du får via mejl eller i klockan.
+description: Läs aviseringar i klockan, markera alla som lästa och välj per händelse om du vill få mejl eller avisering. Pro och Business har även daglig sammanfattning.
 category: Account and security
 categoryLabel: Konto och säkerhet
 order: 5

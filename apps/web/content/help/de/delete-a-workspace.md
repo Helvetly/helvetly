@@ -1,6 +1,6 @@
 ---
 title: Arbeitsbereich löschen
-description: Einen Arbeitsbereich löschen und innerhalb von 30 Tagen über Ihr Konto wiederherstellen.
+description: Löschen Sie als Inhaber einen Arbeitsbereich, laden Sie vorher die ZIP-Datei herunter und stellen Sie ihn bei Bedarf innerhalb von 30 Tagen wieder her.
 category: Team and workspace
 categoryLabel: Team und Arbeitsbereich
 order: 3
