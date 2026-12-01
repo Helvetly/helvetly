@@ -9811,7 +9811,19 @@
           },
           "deduction_category": {
             "type": ["string", "null"],
-            "enum": ["commute", "radio-tv-licence", "insurance", "pension", "health-costs", "training", "donations", "childcare", "home-office", "other", null],
+            "enum": [
+              "commute",
+              "radio-tv-licence",
+              "insurance",
+              "pension",
+              "health-costs",
+              "training",
+              "donations",
+              "childcare",
+              "home-office",
+              "other",
+              null
+            ],
             "description": "A private deduction's category; null for a business expense."
           },
           "receipts_count": {
@@ -13790,7 +13802,19 @@
           },
           "deduction_category": {
             "type": ["string", "null"],
-            "enum": ["commute", "radio-tv-licence", "insurance", "pension", "health-costs", "training", "donations", "childcare", "home-office", "other", null],
+            "enum": [
+              "commute",
+              "radio-tv-licence",
+              "insurance",
+              "pension",
+              "health-costs",
+              "training",
+              "donations",
+              "childcare",
+              "home-office",
+              "other",
+              null
+            ],
             "description": "Required for a private deduction, null for a business expense."
           },
           "reverse_charge": {
