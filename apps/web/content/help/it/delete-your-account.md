@@ -1,6 +1,6 @@
 ---
 title: Eliminare il tuo account
-description: Elimina definitivamente il tuo account Helvetly, lascia tutti gli spazi di lavoro e disconnettiti ovunque.
+description: Elimina in modo definitivo il tuo account Helvetly ed esci da tutti gli spazi di lavoro. Prima cedi la titolarità degli spazi di cui sei l’unico titolare.
 category: Account and security
 categoryLabel: Account e sicurezza
 order: 6

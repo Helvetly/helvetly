@@ -1,6 +1,6 @@
 ---
 title: Se och avsluta aktiva sessioner
-description: Kontrollera vilka webbläsare och enheter som är inloggade på ditt konto och logga ut valfri session.
+description: Kontrollera vilka webbläsare och enheter som är inloggade på ditt Helvetly-konto och logga ut de sessioner du inte känner igen eller inte längre använder.
 category: Account and security
 categoryLabel: Konto och säkerhet
 order: 4

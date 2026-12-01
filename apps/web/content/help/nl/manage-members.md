@@ -1,5 +1,5 @@
 ---
-title: De rol of toegang van een lid wijzigen of een lid verwijderen
+title: Rol of toegang van een lid wijzigen, of een lid verwijderen
 description: Wijzig de rol of toegang per onderdeel van een teamlid, verwijder een lid uit de werkruimte of verlaat zelf een werkruimte.
 category: Team and workspace
 order: 5

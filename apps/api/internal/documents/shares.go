@@ -62,7 +62,11 @@ func (s *Service) listShares(w http.ResponseWriter, r *http.Request, sess store.
 	if err != nil {
 		return err
 	}
-	auth.WriteJSON(w, http.StatusOK, map[string]any{"data": shares, "participants": participants, "owners": owners})
+	records, err := s.db.DocumentRecordShares(r.Context(), sess.Workspace.ID, r.PathValue("id"))
+	if err != nil {
+		return err
+	}
+	auth.WriteJSON(w, http.StatusOK, map[string]any{"data": shares, "participants": participants, "owners": owners, "records": records})
 	return nil
 }
 

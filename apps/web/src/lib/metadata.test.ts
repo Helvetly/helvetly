@@ -20,6 +20,13 @@ describe('pageMetadata', () => {
     expect(meta.twitter).toMatchObject({ card: 'summary_large_image', title: 'Preise · Helvetly' })
   })
 
+  it('drops the brand from a title it would push past 60 characters', () => {
+    const title = 'Rolle oder Zugriff eines Mitglieds ändern oder entfernen'
+    const meta = pageMetadata('de', '/pricing', title, 'Beschreibung')
+    expect(meta.title).toEqual({ absolute: title })
+    expect(meta.openGraph?.title).toBe(title)
+  })
+
   it('keeps an absolute title as it is', () => {
     const meta = pageMetadata('en', '/', { absolute: 'Helvetly · Home' }, 'Text')
     expect(meta.openGraph?.title).toBe('Helvetly · Home')

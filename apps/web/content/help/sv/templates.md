@@ -1,6 +1,6 @@
 ---
 title: Skapa en mall och fyll i den för en kund
-description: Gör ett PDF-avtal eller brev till en mall med kundfält, fyll i den, mejla den eller skicka för signering.
+description: Gör ett PDF-avtal eller brev till en mall med kundfält och signaturfält, fyll i den för en kund och mejla den eller skicka den för e-signering.
 category: Documents and signatures
 categoryLabel: Dokument och signaturer
 order: 4

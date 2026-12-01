@@ -234,8 +234,8 @@ func TestBackfillSystemFolders(t *testing.T) {
 	folderByKind(t, folders, "expenses", "Expenses")
 	invYear := folderByKind(t, folders, "year", "2025")
 	inFolder := e.list(b, "folder_id="+invYear.ID).Data
-	if len(inFolder) != 1 || inFolder[0].Name != "Invoice-RE-1.pdf" || len(inFolder[0].Links) != 1 ||
-		inFolder[0].Links[0].ID != inv || !inFolder[0].Links[0].Retains {
+	if len(inFolder) != 1 || inFolder[0].Name != "Invoice-RE-1.pdf" || len(inFolder[0].Links) != 2 ||
+		inFolder[0].Links[0].Type != "client" || inFolder[0].Links[1].ID != inv || !inFolder[0].Links[1].Retains {
 		t.Fatalf("invoice PDF: %+v", inFolder)
 	}
 	// the invoice names it as where its PDF sits in Documents
@@ -587,7 +587,7 @@ func TestBackfillImportedOriginalKeepsObjectAndOnlyMovesItsOwner(t *testing.T) {
 		}
 		got := e.get(b, d.ID)
 		if got.FolderID == nil || *got.FolderID != dest || got.Name != "statement (2).pdf" || a.key(d.ID) != key || *got.SHA256 != *d.SHA256 ||
-			!got.RecordFile || len(got.Links) != 1 || got.Links[0].ID != inv || !slices.Contains(got.AutoTags, "year-2025-01") || e.files.count() != count {
+			!got.RecordFile || len(got.Links) != 2 || got.Links[0].Type != "client" || got.Links[1].ID != inv || !slices.Contains(got.AutoTags, "year-2025-01") || e.files.count() != count {
 			t.Fatalf("repaired original: %+v", got)
 		}
 		if run == 1 && !got.UpdatedAt.Equal(before) {

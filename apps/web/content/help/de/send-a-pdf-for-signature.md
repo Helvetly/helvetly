@@ -1,6 +1,6 @@
 ---
 title: PDF zur Unterschrift senden
-description: Senden Sie ein PDF an bis zu 10 Unterzeichner für eine elektronische Signatur, verfolgen Sie den Fortschritt, erinnern Sie oder widerrufen Sie und führen Sie ein Prüfprotokoll.
+description: Senden Sie ein PDF an bis zu 10 Unterzeichner zur elektronischen Signatur, verfolgen Sie den Fortschritt, erinnern oder widerrufen Sie, mit Prüfprotokoll.
 category: Documents and signatures
 categoryLabel: Dokumente und Unterschriften
 order: 5

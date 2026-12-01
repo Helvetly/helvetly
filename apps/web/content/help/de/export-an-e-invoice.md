@@ -1,6 +1,6 @@
 ---
-title: E-Rechnung exportieren (XRechnung, Peppol, ZUGFeRD / Factur-X, e-Factura, KSeF)
-description: Laden Sie ausgestellte Rechnungen als XRechnung, Peppol BIS 3.0, e-Factura oder KSEF XML herunter und hängen Sie das XML an Rechnungs-E-Mails an.
+title: E-Rechnung exportieren (XRechnung, Peppol, ZUGFeRD)
+description: Laden Sie ausgestellte Rechnungen als XRechnung, Peppol BIS 3.0, ZUGFeRD / Factur-X, e-Factura oder KSeF herunter und hängen Sie das XML an E-Mails an.
 category: Invoices and getting paid
 categoryLabel: Rechnungen und Bezahlung
 order: 13

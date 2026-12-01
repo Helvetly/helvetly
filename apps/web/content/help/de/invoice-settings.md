@@ -1,6 +1,6 @@
 ---
 title: Rechnungseinstellungen einrichten
-description: Fügen Sie Ihre Firmendaten, Ihr Logo, Ihre Umsatzsteuer-Identifikationsnummer, Ihre IBAN, Zahlungsmethoden und Rechnungsnummerierung hinzu, bevor Sie Rechnungen ausstellen.
+description: Hinterlegen Sie Firmendaten, Logo, MWST-Nummer, IBAN, Zahlungsarten und Rechnungsnummerierung, bevor Sie Ihre erste Rechnung ausstellen.
 category: Invoices and getting paid
 categoryLabel: Rechnungen und Bezahlung
 order: 1

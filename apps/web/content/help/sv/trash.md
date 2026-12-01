@@ -1,6 +1,6 @@
 ---
 title: Återställ eller radera filer permanent
-description: Återställ raderade filer från papperskorgen, radera dem permanent eller töm papperskorgen.
+description: Återställ raderade filer från papperskorgen i Documents, radera dem permanent eller töm den. Allt raderas automatiskt efter 30 dagar, utom bevarade handlingar.
 category: Documents and signatures
 categoryLabel: Dokument och signaturer
 order: 2

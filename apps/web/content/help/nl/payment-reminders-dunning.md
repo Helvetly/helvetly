@@ -1,6 +1,6 @@
 ---
 title: Betalingsherinneringen versturen (aanmaningen)
-description: Verstuur betalingsherinneringen in maximaal tien stappen, desgewenst met kosten, rente en een QR-factuur.
+description: Laat Helvetly achterstallige facturen opvolgen met herinneringen in maximaal tien stappen, desgewenst met kosten, rente en een QR-factuur voor het restbedrag.
 category: Invoices and getting paid
 order: 12
 updated: 2026-11-28

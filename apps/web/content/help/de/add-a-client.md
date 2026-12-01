@@ -1,6 +1,6 @@
 ---
 title: Kunden anlegen
-description: Erstellen Sie einen Firmen- oder Privatkunden mit einer Adresse, einer Umsatzsteuer-/UID-Nummer und Rechnungsvorgaben, damit Sie ihm eine Rechnung stellen können.
+description: Legen Sie einen Firmen- oder Privatkunden mit Adresse, UID- oder Umsatzsteuernummer und Rechnungsvorgaben an, damit Sie ihm Rechnungen stellen können.
 category: Clients
 categoryLabel: Kunden
 order: 1

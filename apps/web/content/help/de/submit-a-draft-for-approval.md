@@ -1,6 +1,6 @@
 ---
 title: Einen Entwurf zur Freigabe einreichen
-description: In Business können Inhaber und Administratoren für Rechnungen, Angebote und Ausgaben eine Freigabe verlangen.
+description: In Business verlangen Inhaber und Administratoren eine Freigabe, bevor eine Rechnung ausgestellt, ein Angebot versendet oder eine Ausgabe gebucht wird.
 category: Team and workspace
 order: 9
 updated: 2026-11-24

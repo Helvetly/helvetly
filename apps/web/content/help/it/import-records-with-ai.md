@@ -1,6 +1,6 @@
 ---
 title: Importare dati con l’IA
-description: Importare clienti, prodotti, incarichi, fatture e spese da fogli di calcolo, PDF, foto o file Word con l’IA.
+description: Passa da un altro sistema: l’IA legge fogli di calcolo, PDF, foto e file Word e ne ricava clienti, prodotti, incarichi, fatture e spese da verificare.
 category: Getting started
 categoryLabel: Primi passi
 order: 3

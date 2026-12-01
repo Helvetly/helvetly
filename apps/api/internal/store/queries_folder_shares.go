@@ -7,7 +7,7 @@ import (
 	"github.com/jackc/pgx/v5"
 )
 
-// Folder shares (00126): a folder shared with a client's portal, one participant of it, or by a public link opens
+// Folder shares (00128): a folder shared with a client's portal, one participant of it, or by a public link opens
 // every live general file in the folder and its live subfolders when read, held to the restrictions its sharer had
 // (folder_shares.denied, storedAccessSQL). Nothing is copied: a file added later is in it, one moved out or trashed is
 // not.

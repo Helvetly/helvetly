@@ -1,6 +1,6 @@
 ---
 title: Tarif wählen oder wechseln
-description: Nutzen Sie Helvetly kostenlos oder wählen Sie Basic, Pro oder Business, starten Sie eine Testversion, verwenden Sie einen Aktionscode und verwalten Sie Ihre Karten- und Helvetly-Rechnungen.
+description: Nutzen Sie Helvetly kostenlos oder wählen Sie Basic, Pro oder Business, starten Sie eine Testphase, lösen Sie Aktionscodes ein und verwalten Sie die Zahlung.
 category: Team and workspace
 categoryLabel: Team und Arbeitsbereich
 order: 6

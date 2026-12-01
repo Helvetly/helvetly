@@ -1,6 +1,6 @@
 ---
 title: Monat abschliessen
-description: Sperren Sie einen abgeschlossenen Monat, sodass keine darin enthaltenen Daten ausgestellt, bezahlt, storniert oder gebucht werden können, und öffnen Sie ihn bei Bedarf erneut.
+description: Sperren Sie einen abgeschlossenen Monat, damit darin nichts mehr ausgestellt, bezahlt, storniert oder gebucht wird, und öffnen Sie ihn bei Bedarf wieder.
 category: VAT and books
 categoryLabel: MwSt. und Bücher
 order: 2

@@ -1,6 +1,6 @@
 ---
 title: Heidi, de assistent, gebruiken
-description: Vraag Heidi naar facturen, kosten, klanten en opdrachten en voeg bestanden toe.
+description: Vraag Heidi naar achterstallige facturen, kosten, klanten en opdrachtsaldi, voeg afbeeldingen of pdf's toe en laat haar werk boeken nadat je het bevestigt.
 category: Heidi
 order: 1
 updated: 2026-11-16

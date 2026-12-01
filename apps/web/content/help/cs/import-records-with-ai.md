@@ -1,6 +1,6 @@
 ---
 title: Import záznamů pomocí AI
-description: Přeneste klienty, produkty, zakázky, faktury a výdaje z tabulek, PDF, fotografií či Wordu pomocí AI.
+description: Přecházíte z jiného systému? AI přečte tabulky, PDF, fotky i Word a vytvoří z nich klienty, produkty, zakázky, faktury a výdaje ke kontrole.
 category: Getting started
 order: 3
 updated: 2026-11-16

@@ -1,6 +1,6 @@
 ---
 title: Uppdatera din profil
-description: Ändra namnet som visas på ditt Helvetly-konto och se varifrån mejladress och bild hämtas.
+description: Ändra namnet som visas på ditt Helvetly-konto, ladda upp och beskär en profilbild och se varifrån inloggningsmejl och bild hämtas.
 category: Account and security
 categoryLabel: Konto och säkerhet
 order: 1

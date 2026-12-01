@@ -1,6 +1,6 @@
 ---
 title: Odeslání faktury e-mailem
-description: Pošlete vystavenou fakturu klientovi s kopií, předmětem a zprávou a prohlédněte si každý odeslaný e-mail.
+description: Pošlete vystavenou fakturu s PDF klientovi přímo z Helvetly, doplňte kopii, předmět a zprávu a na kartě Emails si projděte každý odeslaný e-mail.
 category: Invoices and getting paid
 order: 6
 updated: 2026-11-11

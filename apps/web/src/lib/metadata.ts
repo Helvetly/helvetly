@@ -6,6 +6,9 @@ import { publicAlternates } from '@/lib/public-paths'
 
 export const SITE_URL = 'https://www.helvetly.com'
 export const TITLE_TEMPLATE = '%s · Helvetly'
+/** What search results show of a title and of a description (the lower bound keeps a snippet informative). */
+export const MAX_TITLE = 60
+export const DESCRIPTION_LENGTH = { min: 110, max: 160 }
 const IMAGE = { url: '/og.png', width: 1200, height: 630, alt: 'Helvetly' }
 
 /** Open Graph wants `en_GB`, not the `en-GB` of hreflang. */
@@ -21,11 +24,13 @@ export function pageMetadata(
   title: string | { absolute: string },
   description: string,
 ): Metadata {
-  const fullTitle = typeof title === 'string' ? TITLE_TEMPLATE.replace('%s', title) : title.absolute
+  const branded = typeof title === 'string' ? TITLE_TEMPLATE.replace('%s', title) : title.absolute
+  // Search results cut titles after about 60 characters: a long title goes without the brand.
+  const fullTitle = branded.length > MAX_TITLE && typeof title === 'string' ? title : branded
   const alternates = publicAlternates(path, lang)
   return {
     alternates,
-    title,
+    title: fullTitle === branded ? title : { absolute: fullTitle },
     description,
     openGraph: {
       type: 'website',

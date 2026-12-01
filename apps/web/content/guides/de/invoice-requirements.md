@@ -1,6 +1,6 @@
 ---
 title: Pflichtangaben einer Schweizer Rechnung
-description: Die Angaben, die eine Schweizer Mehrwertsteuerrechnung gemäss MWSTG-Art. 26, Grundlagen der QR-Rechnung, Sprachen, Gutschriften, Korrekturen und Aufbewahrungsfrist für Rechnungen.
+description: Die Pflichtangaben einer Schweizer MWST-Rechnung nach Art. 26 MWSTG, dazu QR-Rechnung, Sprachen, Gutschriften, Korrekturen und Aufbewahrungsfrist.
 category: Getting paid
 categoryLabel: Bezahlt werden
 updated: 2026-11-11

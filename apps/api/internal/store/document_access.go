@@ -54,7 +54,9 @@ var restrictionChecks = []struct {
 	{RestrictExpenseDocuments, `EXISTS (SELECT 1 FROM document_links l WHERE l.document_id = src.id AND l.target_type = 'expense')
 			OR EXISTS (SELECT 1 FROM expense_receipts r WHERE r.workspace_id = src.workspace_id AND r.object_key = src.object_key)`},
 	{RestrictEngagementDocuments, `EXISTS (SELECT 1 FROM engagements e WHERE e.workspace_id = src.workspace_id AND e.document_id = src.id)`},
-	{RestrictClientDocuments, `EXISTS (SELECT 1 FROM document_links l WHERE l.document_id = src.id AND l.target_type = 'client')`},
+	// The record's own client link (store.AutoTag) is no source of its own: the record's access decides.
+	{RestrictClientDocuments, `EXISTS (SELECT 1 FROM document_links l WHERE l.document_id = src.id AND l.target_type = 'client'
+			AND l.target_id IS DISTINCT FROM src.auto_linked_client)`},
 }
 
 // documentAccessSQL applies the source checks while selecting rows, before totals or pagination.

@@ -1,6 +1,6 @@
 ---
 title: Inviter un membre de l’équipe
-description: Invitez vos collègues ou votre comptable par e-mail ou par lien et choisissez leur rôle et leurs accès.
+description: Invitez vos collègues ou votre comptable par e-mail ou par lien, choisissez leur rôle et leurs accès, et voyez combien de personnes comprend chaque formule.
 category: Team and workspace
 categoryLabel: Équipe et espace de travail
 order: 4

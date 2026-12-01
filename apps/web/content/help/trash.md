@@ -1,6 +1,6 @@
 ---
 title: Restore or permanently delete files
-description: Bring deleted files back from the Trash, delete them forever or empty the Trash.
+description: Deleted files wait in the Trash for 30 days. Restore them, delete them forever or empty the Trash, while business records you must keep stay protected.
 category: Documents and signatures
 order: 2
 updated: 2026-11-11

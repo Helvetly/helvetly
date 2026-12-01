@@ -981,11 +981,19 @@ export type ParticipantShare = {
 /** A client a file or folder belongs to (its record's, its Clients/<client> folder's, a linked one). */
 export type ShareOwner = { client_id: string; client_name: string }
 
+/** A client who sees the document in the portal with its record (an issued invoice, a sent quote, a signature request). */
+export type RecordShare = {
+  client_id: string
+  client_name: string
+  via: 'invoice' | 'quote' | 'signature'
+}
+
 type SharesAnswer = {
   data: DocumentShare[]
   participants?: ParticipantShare[]
   /** The record's client first, then the folder's, then linked ones (absent from an older API). */
   owners?: ShareOwner[]
+  records?: RecordShare[]
 }
 
 /** What a share is of: a file's id, or `folderShareId(id)` for a whole folder (its files and subfolders, live). */
@@ -1045,6 +1053,15 @@ export function useShareOwners(id: string, enabled = true) {
     queryFn: () => listShares(id),
     enabled,
     select: (answer: SharesAnswer) => answer.owners ?? [],
+  })
+}
+
+export function useRecordShares(id: string, enabled = true) {
+  return useQuery({
+    queryKey: shareKeys(id),
+    queryFn: () => listShares(id),
+    enabled,
+    select: (answer: SharesAnswer) => answer.records ?? [],
   })
 }
 

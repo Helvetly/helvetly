@@ -1,6 +1,6 @@
 ---
 title: Fakturace zakázky a odeslání výkazu služeb
-description: Vyfakturujte období zakázky předem nebo podle využití a stáhněte či odešlete výkaz provedené práce.
+description: Vyfakturujte období zakázky předem nebo podle skutečného využití, zkontrolujte návrh faktury a klientovi stáhněte či pošlete PDF výkaz práce.
 category: Engagements
 order: 3
 updated: 2026-11-28

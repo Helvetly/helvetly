@@ -1,6 +1,6 @@
 ---
 title: Void an invoice
-description: Cancel an issued invoice with a full credit note, and learn when to delete a draft instead.
+description: Cancel an issued invoice with a full credit note so nothing is owed any more, see who may void and when, and why a draft is deleted instead of voided.
 category: Invoices and getting paid
 order: 9
 updated: 2026-11-24

@@ -1,6 +1,6 @@
 ---
 title: Actieve sessies bekijken en beëindigen
-description: Bekijk welke browsers en apparaten bij je account zijn aangemeld en meld ze af.
+description: Bekijk in je accountinstellingen welke browsers en apparaten bij je Helvetly-account zijn aangemeld en meld één of alle andere sessies af.
 category: Account and security
 order: 4
 updated: 2026-11-11

@@ -1,6 +1,6 @@
 ---
 title: Je account verwijderen
-description: Verwijder je Helvetly-account definitief, verlaat elke werkruimte en meld je overal af.
+description: Verwijder je Helvetly-account definitief. Je verlaat elke werkruimte en wordt overal afgemeld. Draag eerst het eigenaarschap van je werkruimtes over.
 category: Account and security
 order: 6
 updated: 2026-11-11

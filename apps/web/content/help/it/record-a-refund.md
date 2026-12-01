@@ -1,6 +1,6 @@
 ---
 title: Registrare un rimborso
-description: Registra il denaro restituito a un cliente che ha pagato più del dovuto, ad esempio dopo una nota di credito.
+description: Registra il denaro restituito a un cliente che ha pagato troppo, ad esempio dopo una nota di credito, con importo, data e metodo, e trova i rimborsi aperti.
 category: Invoices and getting paid
 categoryLabel: Fatture e incassi
 order: 8

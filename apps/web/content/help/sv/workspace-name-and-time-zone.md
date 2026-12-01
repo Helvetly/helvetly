@@ -1,6 +1,6 @@
 ---
 title: Byt namn eller tidszon på en arbetsyta
-description: Ändra arbetsytans namn eller tidszon, som styr dagens datum, förfallodagar och uppdragsperioder.
+description: Byt namn på arbetsytan eller ändra dess tidszon, som styr dagens datum, förfallodagar och uppdragsperioder. Redan utfärdade fakturor behåller sina datum.
 category: Team and workspace
 categoryLabel: Team och arbetsyta
 order: 2

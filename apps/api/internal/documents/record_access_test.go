@@ -28,6 +28,12 @@ func TestFiledRecordDocumentAccess(t *testing.T) {
 	quoteID := a.quote(a.acme, "2026/Q/041", a.key(quote.ID))
 	a.exec(`INSERT INTO quote_revisions (workspace_id, quote_id, revision, sent_to, snapshot, pdf_key, created_at)
 		VALUES ($1, $2, 1, '{}', '{}', $3, now())`, owner.workspace, quoteID, a.key(revision.ID))
+	// Filed records are linked to their client: the record's access decides, not the client's.
+	for _, d := range []store.Document{archived, imported, quote, revision} {
+		if got := a.retag(d.ID).Links; !slices.ContainsFunc(got, func(l store.DocumentLink) bool { return l.Type == "client" }) {
+			t.Fatalf("%s is not linked to its client: %+v", d.ID, got)
+		}
+	}
 	contract := a.contract("2026/Q/042", "2026/C/041")
 	signed := a.file(folder.ID)
 	a.exec(`INSERT INTO signature_requests (id, workspace_id, document_id, signed_document_id, title, signing_order, status,

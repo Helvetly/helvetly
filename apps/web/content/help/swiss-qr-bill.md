@@ -1,6 +1,6 @@
 ---
 title: Get a Swiss QR bill on your invoices
-description: Add a Swiss QR bill payment slip to CHF and EUR invoices, with QR references when you use a QR-IBAN.
+description: Add a Swiss QR bill payment slip to CHF and EUR invoices with a CH or LI IBAN, use QR references with a QR-IBAN, and turn payment methods on per invoice.
 category: Invoices and getting paid
 order: 5
 updated: 2026-11-11

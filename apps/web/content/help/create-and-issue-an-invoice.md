@@ -1,6 +1,6 @@
 ---
 title: Create and issue an invoice
-description: Draft an invoice with lines, discount and notes, preview the PDF and issue it with the next invoice number.
+description: Draft an invoice with lines, catalogue items, discount and notes, choose currency, language and VAT, preview the PDF and issue it with the next number.
 category: Invoices and getting paid
 order: 2
 updated: 2026-11-11

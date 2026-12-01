@@ -1,6 +1,6 @@
 ---
 title: Export your data
-description: Download a full workspace export as a ZIP, your personal data as JSON, or lists as CSV.
+description: Download the whole workspace as a ZIP with files, clients, invoices, quotes and expenses, your personal data as JSON, or clients, invoices and expenses as CSV.
 category: Team and workspace
 order: 7
 updated: 2026-11-24

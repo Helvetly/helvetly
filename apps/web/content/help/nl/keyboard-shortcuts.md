@@ -1,6 +1,6 @@
 ---
 title: Sneltoetsen
-description: Werk sneller met sneltoetsen voor Quick Actions, Heidi, de zijbalk, het thema en nieuwe gegevens.
+description: Werk sneller zonder muis met sneltoetsen voor Quick Actions, Heidi, instellingen, de zijbalk, het thema en nieuwe items. Druk op ? voor het hele overzicht.
 category: Getting started
 order: 2
 updated: 2026-11-28

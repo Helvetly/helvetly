@@ -1,6 +1,6 @@
 ---
 title: Přejmenování pracovního prostoru a změna časového pásma
-description: Změňte název či časové pásmo pracovního prostoru, které určuje dnešní datum, splatnosti a období zakázek.
+description: Přejmenujte pracovní prostor nebo změňte jeho časové pásmo, podle kterého se určuje dnešní datum, splatnosti a období zakázek. Vystavené faktury se nemění.
 category: Team and workspace
 order: 2
 updated: 2026-11-11

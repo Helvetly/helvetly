@@ -1,6 +1,6 @@
 ---
 title: Lägg till kontaktpersoner hos en kund
-description: Spara personerna du arbetar med hos varje kund, med mejl, telefon och en primär kontakt.
+description: Spara personerna du arbetar med hos varje kund, med namn, mejl och telefon, och välj vem som är primär kontakt för fakturor och korrespondens.
 category: Clients
 categoryLabel: Kunder
 order: 2

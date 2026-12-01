@@ -1,6 +1,6 @@
 ---
 title: Správa oznámení
-description: Čtěte oznámení pod zvonkem, označujte je jako přečtená a zvolte události pro e-mail i zvonek.
+description: Čtěte oznámení pod zvonkem, označte vše jako přečtené a u každé události zvolte e-mail či oznámení v aplikaci, případně zapněte denní souhrn.
 category: Account and security
 order: 5
 updated: 2026-11-28

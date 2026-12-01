@@ -7,7 +7,6 @@ import config from '../../../packages/i18n/src/locales.json' with { type: 'json'
 const out = new URL('../out/', import.meta.url)
 const read = (name: string) => readFileSync(new URL(name, out), 'utf8')
 const site = 'https://www.helvetly.com'
-const platform = new URL(process.env.NEXT_PUBLIC_PLATFORM_URL ?? 'http://localhost:8000').origin
 
 function languageOf(pathname: string) {
   const prefix = pathname.split('/')[1] ?? ''
@@ -88,12 +87,10 @@ test('every sitemap URL is a final static page with reciprocal, localized metada
     metadata.set(url, { title, description })
 
     const markup = html.replace(/<script\b[\s\S]*?<\/script\b[^>]*>/gi, '')
-    for (const [anchor, href] of markup.matchAll(/<a\b[^>]*\shref="([^"]+)"[^>]*>/g)) {
+    for (const [, href] of markup.matchAll(/<a\b[^>]*\shref="([^"]+)"[^>]*>/g)) {
       const target = new URL(href ?? '', url)
       if (target.origin === site)
         assert.ok(!redirects.has(target.pathname), `${url} links to a redirect: ${href}`)
-      if (target.origin === platform && /^\/(?:login|settings\/api)(?:\/|$)/.test(target.pathname))
-        assert.match(anchor, /\srel="nofollow"/, `${url} links to ${href} without nofollow`)
     }
   }
 

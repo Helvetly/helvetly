@@ -1,6 +1,6 @@
 ---
 title: Záznam platby
-description: Zaznamenejte úplnou nebo částečnou platbu faktury nebo ji jedním kliknutím označte jako dnes plně uhrazenou.
+description: Zaznamenejte na faktuře úplnou nebo částečnou platbu s datem a způsobem úhrady, nebo ji jedním kliknutím označte jako dnes zcela uhrazenou.
 category: Invoices and getting paid
 order: 7
 updated: 2026-11-24

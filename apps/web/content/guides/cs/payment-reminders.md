@@ -1,6 +1,6 @@
 ---
 title: Upomínky plateb ve Švýcarsku
-description: Kdy je švýcarská faktura právně v prodlení, jaké úroky a poplatky můžete účtovat a kdy zahájit vymáhání.
+description: Kdy je faktura ve Švýcarsku v prodlení, jaký úrok z prodlení a poplatky za upomínky smíte účtovat, jak upomínky formulovat a kdy zahájit vymáhání.
 category: Getting paid
 updated: 2026-11-11
 readingMinutes: 7

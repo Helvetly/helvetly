@@ -1,6 +1,6 @@
 ---
 title: Rechnung erstellen und ausstellen
-description: Erstellen Sie eine Rechnung mit Zeilen, Rabatten und Notizen, zeigen Sie eine Vorschau der PDF-Datei an und stellen Sie sie mit der nächsten Rechnungsnummer aus.
+description: Erstellen Sie eine Rechnung mit Positionen, Rabatten und Notizen, prüfen Sie die PDF-Vorschau und stellen Sie sie mit der nächsten Rechnungsnummer aus.
 category: Invoices and getting paid
 categoryLabel: Rechnungen und Bezahlung
 order: 2

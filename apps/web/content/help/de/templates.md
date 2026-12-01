@@ -1,6 +1,6 @@
 ---
 title: Vorlage erstellen und für einen Kunden ausfüllen
-description: Verwandeln Sie einen PDF-Vertrag oder Brief in eine Vorlage mit Kundenfeldern, füllen Sie diese dann aus, senden Sie sie per E-Mail oder senden Sie sie zur Unterschrift.
+description: Machen Sie aus einem PDF-Vertrag oder Brief eine Vorlage mit Kundenfeldern, füllen Sie sie aus und senden Sie sie per E-Mail oder zur Unterschrift.
 category: Documents and signatures
 categoryLabel: Dokumente und Unterschriften
 order: 4

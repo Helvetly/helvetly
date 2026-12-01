@@ -1,6 +1,6 @@
 ---
 title: Record a payment
-description: Record a full or partial payment on an invoice, or mark it fully paid today in one click.
+description: Record a full or partial payment with its date, or mark an invoice fully paid today in one click. It turns Paid once nothing is due.
 category: Invoices and getting paid
 order: 7
 updated: 2026-11-24

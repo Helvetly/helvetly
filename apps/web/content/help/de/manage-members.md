@@ -1,5 +1,5 @@
 ---
-title: Rolle oder Zugriff eines Mitglieds ändern oder Mitglied entfernen
+title: Rolle oder Zugriff ändern oder Mitglied entfernen
 description: Ändern Sie die Rolle oder den Zugriff pro Bereich eines Teammitglieds, entfernen Sie es aus dem Arbeitsbereich oder verlassen Sie selbst einen Arbeitsbereich.
 category: Team and workspace
 categoryLabel: Team und Arbeitsbereich

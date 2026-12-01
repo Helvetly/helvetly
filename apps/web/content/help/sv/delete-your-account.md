@@ -1,6 +1,6 @@
 ---
 title: Radera ditt konto
-description: Radera ditt Helvetly-konto permanent, lämna alla arbetsytor och logga ut överallt.
+description: Radera ditt Helvetly-konto permanent, lämna alla arbetsytor och logga ut överallt. Överför först ägarskapet för arbetsytor där du är sista ägaren.
 category: Account and security
 categoryLabel: Konto och säkerhet
 order: 6

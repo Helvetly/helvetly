@@ -1,6 +1,6 @@
 ---
 title: Automatický převod účtenek na výdaje
-description: Nahrajte sadu účtenek a nechte AI přečíst každou jako návrh výdaje ke kontrole a zaúčtování.
+description: Nahrajte najednou celou sadu účtenek a nechte AI z každé připravit návrh výdaje. Řádky zkontrolujete, opravíte a výdaje pak zaúčtujete.
 category: Expenses
 order: 2
 updated: 2026-11-24

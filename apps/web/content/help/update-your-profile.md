@@ -1,6 +1,6 @@
 ---
 title: Update your profile
-description: Change the name shown on your Helvetly account and see where your email and picture come from.
+description: Change the full name your team sees on your Helvetly account, upload or crop a profile photo, and see where your sign-in email and picture come from.
 category: Account and security
 order: 1
 updated: 2026-11-24
