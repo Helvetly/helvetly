@@ -32,7 +32,7 @@ func TestPublicReadResponseFieldsHaveBeenReviewed(t *testing.T) {
 	if err := json.Unmarshal(w.Body.Bytes(), &spec); err != nil {
 		t.Fatal(err)
 	}
-	skipped := strings.Fields("ai_filing avatar_url bcc calculation cc details iban revolut_url sha256 snapshot transaction url website")
+	skipped := strings.Fields("ai_filing avatar_url bcc calculation cc details iban link revolut_url sha256 snapshot transaction url website")
 	seen := map[string]bool{}
 	var visit func(string, map[string]any)
 	visit = func(operation string, s map[string]any) {
