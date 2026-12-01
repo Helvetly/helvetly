@@ -23,6 +23,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query'
 import {
   ArrowLeft,
   ArrowRight,
+  BookOpenCheck,
   Check,
   FileText,
   FileUp,
@@ -30,6 +31,7 @@ import {
   PartyPopper,
   ReceiptText,
   UserPlus,
+  UsersRound,
 } from 'lucide-react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { useCallback, useEffect, useRef, useState, type ReactNode, type RefObject } from 'react'
@@ -1166,6 +1168,13 @@ function PreferencesStep({
   )
 }
 
+/** What Helvetly does for the person, shown while they read the terms. */
+const PITCH = [
+  { key: 'onboardingPitchInvoices', icon: ReceiptText },
+  { key: 'onboardingPitchPortal', icon: UsersRound },
+  { key: 'onboardingPitchBooks', icon: BookOpenCheck },
+] as const
+
 function DoneStep({
   heading,
   name,
@@ -1230,9 +1239,22 @@ function DoneStep({
                 : translate('hereIsWhereMostPeopleStart')}
           </StepHeader>
         ) : (
-          <StepHeader heading={heading} title={translate('onboardingTermsTitle')} />
+          <StepHeader heading={heading} title={translate('onboardingTermsTitle')}>
+            {translate(choosePlan ? 'onboardingTermsLeadPlan' : 'onboardingTermsLead')}
+          </StepHeader>
         )}
       </div>
+
+      {!accepted && (
+        <ul aria-label={translate('whatHelvetlyDoesForYou')} className="mt-5 grid gap-2">
+          {PITCH.map(({ key, icon: Icon }) => (
+            <li key={key} className="flex items-start gap-2.5 text-sm">
+              <Icon aria-hidden className="mt-0.5 size-4 shrink-0 text-primary" />
+              <span className="min-w-0 wrap-anywhere">{translate(key)}</span>
+            </li>
+          ))}
+        </ul>
+      )}
 
       <div className="mt-5 flex items-start gap-3 rounded-xl border px-4 py-3">
         <Checkbox

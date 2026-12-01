@@ -452,6 +452,12 @@ export const TermsRequired: Story = {
     const done = within(await step(canvasElement, 'done'))
     await expect(done.getByRole('heading', { name: 'One last step' })).toBeVisible()
     await expect(done.getByText('Accept both to finish setup.')).toBeVisible()
+    // what Helvetly does sits above the terms until they are accepted
+    await expect(
+      within(done.getByRole('list', { name: 'What Helvetly does for you' })).getAllByRole(
+        'listitem',
+      ),
+    ).toHaveLength(3)
     await expect(done.queryByText('Your company is ready to issue invoices')).toBeNull()
     await Promise.all(
       [/Add your first client/, /Create an invoice/, /Go to the dashboard/].map((name) =>
