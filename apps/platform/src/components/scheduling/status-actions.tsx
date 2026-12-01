@@ -1,6 +1,7 @@
 'use client'
 import { Button } from '@helvetly/ui/components/button'
 import { Checkbox } from '@helvetly/ui/components/checkbox'
+import { ChoiceCards } from '@helvetly/ui/components/choice-cards'
 import { ConfirmDialog } from '@helvetly/ui/components/confirm-dialog'
 import {
   Dialog,
@@ -10,9 +11,10 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@helvetly/ui/components/dialog'
+import { HelpTip } from '@helvetly/ui/components/form-field'
 import { Segmented } from '@helvetly/ui/components/segmented'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@helvetly/ui/components/tooltip'
-import { Ban, CalendarX2, Check, Undo2, UserX } from 'lucide-react'
+import { Ban, CalendarPlus, CalendarX2, Check, Undo2, UserX } from 'lucide-react'
 import { useState, type ComponentProps, type ReactNode } from 'react'
 import { toast } from 'sonner'
 
@@ -25,28 +27,37 @@ import {
   defaultCancelAs,
   isOpen,
   schedulingApi,
+  useMakeUpChoice,
   useSchedSettings,
   useSchedulingWrite,
+  type MakeUpChoice,
   type Occurrence,
   type Scope,
 } from '@/lib/scheduling'
 
+import { whenLabel } from './requests'
+
 type Dialogs = 'cancel' | 'waive' | null
+type Outcome = 'move_to_end' | 'cancel'
 
 /** The drawer header's status actions for one session: attended, no-show, cancel, waive, undo. */
 export function StatusActions({
   occurrence,
   recurring,
+  zone,
   now,
 }: {
   occurrence: Occurrence
   recurring: boolean
+  zone: string
   now: Date
 }) {
   const role = useSession().data?.role
   const canWrite = useCan('write:scheduling')
   const canLog = useCan('write:engagements')
   const [dialog, setDialog] = useState<Dialogs>(null)
+  // Asked before the cancel dialog opens, so its choice is there at once and nothing moves.
+  const makeUp = useMakeUpChoice(occurrence.id, canWrite && recurring && isOpen(occurrence.status))
   const attendance = useSchedulingWrite(
     (body: { status?: 'attended' | 'no_show' | 'scheduled'; waive?: boolean; reason?: string }) =>
       schedulingApi.attendance(occurrence.id, body),
@@ -112,6 +123,8 @@ export function StatusActions({
         <CancelDialog
           occurrence={occurrence}
           recurring={recurring}
+          makeUp={makeUp.data?.available ? makeUp.data : undefined}
+          zone={zone}
           now={now}
           onClose={() => setDialog(null)}
         />
@@ -184,30 +197,43 @@ function Action({
   )
 }
 
-/** Cancels on time or late (the policy's answer chosen), for this session or more of its series. */
+/**
+ * Cancels on time or late (the policy's answer chosen), for this session or more of its series; one session of a
+ * series with an end may move to its end instead (preselected by the cancellation policy).
+ */
 function CancelDialog({
   occurrence,
   recurring,
+  makeUp,
+  zone,
   now,
   onClose,
 }: {
   occurrence: Occurrence
   recurring: boolean
+  /** Set when the session may move to the end of its series. */
+  makeUp?: MakeUpChoice
+  zone: string
   now: Date
   onClose: () => void
 }) {
   const settings = useSchedSettings().data
   const [as, setAs] = useState<'on_time' | 'late' | null>(null)
   const [scope, setScope] = useState<Scope>('this')
+  const [outcome, setOutcome] = useState<Outcome | null>(null)
   const [reason, setReason] = useState('')
   const [notify, setNotify] = useState(true)
   const chosen = as ?? defaultCancelAs(occurrence, settings, now.getTime())
+  const canMove = makeUp !== undefined && scope === 'this'
+  const moves =
+    canMove && (outcome ?? (makeUp.default ? 'move_to_end' : 'cancel')) === 'move_to_end'
   const cancel = useSchedulingWrite(() =>
     schedulingApi.cancel(occurrence.id, {
       scope,
       as: chosen,
       reason: reason.trim() || undefined,
       notify,
+      make_up: canMove ? moves : undefined,
     }),
   )
   return (
@@ -254,6 +280,39 @@ function CancelDialog({
               />
             </div>
           )}
+          {canMove && (
+            <div className="grid gap-1.5">
+              <span className="flex items-center gap-1.5 text-body-sm font-medium">
+                {translate('schedCancelOutcome')}
+                <HelpTip label={translate('schedCancelOutcome')}>
+                  {translate('schedCancelOutcomeTip')}
+                </HelpTip>
+              </span>
+              <ChoiceCards
+                label={translate('schedCancelOutcome')}
+                value={moves ? 'move_to_end' : 'cancel'}
+                onChange={setOutcome}
+                options={[
+                  {
+                    value: 'move_to_end',
+                    icon: CalendarPlus,
+                    title: translate('schedMoveToEnd'),
+                    text: makeUp.starts_at
+                      ? translate('schedMoveToEndText', {
+                          when: whenLabel(makeUp.starts_at, zone),
+                        })
+                      : '',
+                  },
+                  {
+                    value: 'cancel',
+                    icon: CalendarX2,
+                    title: translate('schedJustCancel'),
+                    text: translate('schedJustCancelText'),
+                  },
+                ]}
+              />
+            </div>
+          )}
           <TextareaBox
             aria-label={translate('schedCancellationReasonOptional')}
             placeholder={translate('schedCancellationReasonOptional')}
@@ -279,7 +338,9 @@ function CancelDialog({
               cancel.mutate(undefined, {
                 onSuccess: () => {
                   onClose()
-                  toast.success(translate('schedSessionCancelled'))
+                  toast.success(
+                    translate(moves ? 'schedSessionMovedToEnd' : 'schedSessionCancelled'),
+                  )
                 },
                 onError: toastError,
               })

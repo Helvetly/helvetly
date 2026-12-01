@@ -1,5 +1,6 @@
 'use client'
 import { Button } from '@helvetly/ui/components/button'
+import { ChoiceCards } from '@helvetly/ui/components/choice-cards'
 import { ConfirmDialog } from '@helvetly/ui/components/confirm-dialog'
 import { FormField as SharedField } from '@helvetly/ui/components/form-field'
 import { Kbd } from '@helvetly/ui/components/kbd'
@@ -18,7 +19,7 @@ import { toast } from 'sonner'
 import { offerUpgrade, useFeatureLock } from '@/components/billing/feature-lock'
 import { PlanChip } from '@/components/billing/upgrade'
 import { toastError } from '@/components/billing/upgrade-prompt'
-import { FormChoiceCards, FormSection } from '@/components/form-section'
+import { FormSection } from '@/components/form-section'
 import { useImportSubmit, type FormImport } from '@/components/import/form-import'
 import { TextareaBox } from '@/components/textarea-box'
 import { ApiError } from '@/lib/api'
@@ -291,7 +292,7 @@ export function ClientForm({
             <span aria-hidden className="text-body-sm font-medium">
               {translate('clientType')}
             </span>
-            <FormChoiceCards
+            <ChoiceCards
               label={translate('clientType')}
               value={company ? 'company' : 'person'}
               options={[

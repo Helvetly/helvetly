@@ -1,5 +1,6 @@
 'use client'
 import { Button } from '@helvetly/ui/components/button'
+import { ChoiceCards } from '@helvetly/ui/components/choice-cards'
 import { Combobox } from '@helvetly/ui/components/combobox'
 import { ConfirmDialog } from '@helvetly/ui/components/confirm-dialog'
 import { describedBy, FormField } from '@helvetly/ui/components/form-field'
@@ -33,7 +34,7 @@ import { useId, useState, type ReactNode } from 'react'
 import { toast } from 'sonner'
 
 import { toastError } from '@/components/billing/upgrade-prompt'
-import { FormChoiceCards, FormSection } from '@/components/form-section'
+import { FormSection } from '@/components/form-section'
 import { apiFieldErrors, type FieldErrors } from '@/components/section-form'
 import { SettingsEmpty, SettingsRow, SettingsSection } from '@/components/settings/layout'
 import { translate } from '@/lib/i18n'
@@ -459,7 +460,7 @@ function EventTypeDrawer({ type, onClose }: { type: EventType | null; onClose: (
                 required
                 group
               >
-                <FormChoiceCards
+                <ChoiceCards
                   label={translate('schedulingSettingsMode')}
                   value={draft.mode}
                   onChange={(mode) => set({ mode })}

@@ -274,9 +274,11 @@ export const SeriesCancelOneDate: Story = {
     const dialog = await body().findByRole('dialog', { name: 'Cancel German lessons?' })
     // One session: no list to tick, but its own free or late mark and the series' make-up offer.
     await expect(within(dialog).queryByRole('list', { name: 'Sessions to cancel' })).toBeNull()
+    // The policy moves it to the end of the series: preselected, with the date it gains; just cancelling is the other.
     await expect(
-      await within(dialog).findByLabelText('Add the cancelled session at the end of the series'),
+      await within(dialog).findByRole('radio', { name: 'Move it to the end of the series' }),
     ).toBeChecked()
+    await expect(within(dialog).getByRole('radio', { name: 'Just cancel it' })).not.toBeChecked()
     await userEvent.click(within(dialog).getByRole('button', { name: 'Illness' }))
     await userEvent.click(within(dialog).getByRole('button', { name: 'Cancel 1 session' }))
     await expect(await body().findByText('1 session cancelled.')).toBeInTheDocument()
@@ -311,9 +313,9 @@ export const SeriesCancelWhole: Story = {
     await expect(boxes.every((box) => box.getAttribute('aria-checked') === 'true')).toBe(true)
     await userEvent.click(boxes[0]!)
     await expect(within(dialog).getByText('51 of 52 sessions selected')).toBeVisible()
-    const makeUp = await within(dialog).findByLabelText(
-      'Add the cancelled sessions at the end of the series',
-    )
+    const makeUp = await within(dialog).findByRole('radio', {
+      name: 'Move them to the end of the series',
+    })
     await expect(makeUp).toBeChecked()
     const dates = within(dialog).getByRole('list', { name: 'New dates at the end of the series' })
     await waitFor(() => expect(within(dates).getAllByRole('listitem')).toHaveLength(51))
@@ -325,6 +327,39 @@ export const SeriesCancelWhole: Story = {
     ])
     await expect((sentBodies[0] as { occurrence_ids: string[] }).occurrence_ids).not.toContain(
       'soc_german_5',
+    )
+  },
+}
+
+/** The client picks "Just cancel" over the policy's move to the end: nothing is added to the series. */
+export const CancelJustCancel: Story = {
+  parameters: withUpcoming(
+    germanUpcoming.slice(0, 3),
+    http.post(`${S}/occurrences/cancel`, async (info) => {
+      const sent = (await info.request.clone().json()) as { dry_run: boolean }
+      if (!sent.dry_run) sentBodies.push(await info.request.clone().json())
+      return cancelAnswer(info)
+    }),
+  ),
+  play: async () => {
+    sentBodies.length = 0
+    const card = within(await seriesCard(upcomingRegion()))
+    await userEvent.click(card.getByRole('button', { name: 'Manage the series German lessons' }))
+    const menu = await body().findByRole('menu')
+    await userEvent.click(within(menu).getAllByRole('menuitem').at(-1)!)
+    const dialog = await body().findByRole('dialog', {
+      name: 'Cancel the whole series German lessons?',
+    })
+    const plain = await within(dialog).findByRole('radio', { name: 'Just cancel them' })
+    await expect(plain).not.toBeChecked()
+    await userEvent.click(plain)
+    await expect(plain).toBeChecked()
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Holiday' }))
+    await userEvent.click(within(dialog).getByRole('button', { name: /^Cancel \d+ sessions?$/ }))
+    await waitFor(() =>
+      expect(sentBodies).toEqual([
+        expect.objectContaining({ reason: 'Holiday', make_up: false, dry_run: false }),
+      ]),
     )
   },
 }
@@ -363,7 +398,7 @@ export const CancelPeriod: Story = {
     await expect(within(dialog).getByText('1 of 2 sessions selected')).toBeVisible()
     // Only the one-off is left: no series, so no make-up offer.
     await waitFor(() =>
-      expect(within(dialog).queryByLabelText(/at the end of the series/)).toBeNull(),
+      expect(within(dialog).queryByRole('radio', { name: /end of the series/ })).toBeNull(),
     )
     await expect(within(dialog).getByText(/does not count as a used session/)).toBeVisible()
     await userEvent.click(within(dialog).getByRole('button', { name: 'Holiday' }))

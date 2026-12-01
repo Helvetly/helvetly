@@ -55,7 +55,7 @@ type Event struct {
 	DurationMinutes int             `json:"duration_minutes"`
 	Recurrence      *RecurrenceJSON `json:"recurrence"`
 	SkipHolidays    bool            `json:"skip_holidays"`
-	// MakeUp: "on" or "off" for this series, null to follow the workspace's make_up_offer.
+	// MakeUp: "on" or "off" for this series, null to follow the workspace's cancel_policy.
 	MakeUp          *string         `json:"make_up"`
 	Attendees       []string        `json:"attendees"`
 	UnitsPerSession *store.Quantity `json:"units_per_session"`

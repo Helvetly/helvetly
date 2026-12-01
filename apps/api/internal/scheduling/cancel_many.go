@@ -58,16 +58,22 @@ type CancelResult struct {
 	MakeUps       []MakeUp        `json:"make_ups"`
 }
 
-// offersMakeUp: the series says so, else the workspace; never a one-off or an open-ended series (it has no end).
-func offersMakeUp(set store.SchedSettings, e store.SchedEvent) bool {
+// hasEnd: a series that ends (by count or date) can gain a session at its end; a one-off or an open-ended one cannot.
+func hasEnd(e store.SchedEvent) bool {
 	r := ruleOf(e)
-	if r == nil || r.Count == 0 && r.Until == nil {
+	return r != nil && (r.Count > 0 || r.Until != nil)
+}
+
+// offersMakeUp: a cancelled session of the series moves to its end by default, by the series' own choice, else the
+// workspace's cancellation policy; never for a one-off or an open-ended series.
+func offersMakeUp(set store.SchedSettings, e store.SchedEvent) bool {
+	if !hasEnd(e) {
 		return false
 	}
 	if e.MakeUp != nil {
 		return *e.MakeUp == "on"
 	}
-	return set.MakeUpOffer
+	return set.CancelPolicy == "move_to_end"
 }
 
 // farFuture bounds an expansion that only its count ends.
@@ -267,7 +273,8 @@ func (s *Service) RequestCancelMany(ctx context.Context, ws store.Workspace, cli
 			return errDryRun
 		}
 		// One email per series to the client (Emails.sessions groups by event), one notification per host.
-		cs = append(changes{{Kind: ChangeCancelled, WorkspaceID: ws.ID, OccurrenceIDs: cancelledIDs, Notify: true, HostTold: true}}, cs...)
+		cs = append(changes{{Kind: ChangeCancelled, WorkspaceID: ws.ID, OccurrenceIDs: cancelledIDs, Notify: true, HostTold: true,
+			MakeUpIDs: madeIDs}}, cs...)
 		choice := ""
 		if out.MakeUpOffered {
 			choice = "declined"
@@ -404,6 +411,49 @@ func (e *Emails) notifyHosts(ctx context.Context, c Change) error {
 		}
 		return nil
 	})
+}
+
+// MakeUpChoice is what cancelling one session of a series offers the member: Available when the series has an end,
+// Default the policy's answer (the series', else the workspace's), and the session it would gain at its end.
+type MakeUpChoice struct {
+	Available bool       `json:"available"`
+	Default   bool       `json:"default"`
+	StartsAt  *time.Time `json:"starts_at"`
+	EndsAt    *time.Time `json:"ends_at"`
+}
+
+// getMakeUp previews the make-up session that cancelling this session would add at its series' end.
+func (s *Service) getMakeUp(w http.ResponseWriter, r *http.Request, sess store.Session) error {
+	ctx := r.Context()
+	var out MakeUpChoice
+	err := s.db.Tx(ctx, func(q store.Q) error {
+		o, err := q.SchedOccurrence(ctx, sess.Workspace.ID, r.PathValue("id"), false)
+		if err != nil {
+			return err
+		}
+		e, err := q.SchedEvent(ctx, sess.Workspace.ID, o.EventID, false)
+		if err != nil {
+			return err
+		}
+		set, err := q.SchedulingSettings(ctx, sess.Workspace.ID)
+		if err != nil {
+			return err
+		}
+		holidays, err := holidaySet(ctx, q, sess.Workspace.ID)
+		if err != nil {
+			return err
+		}
+		if dates, _, ok := makeUpDates(e, holidays, 1); ok && isOpen(o.Status) {
+			end := dates[0].Add(duration(e))
+			out = MakeUpChoice{Available: true, Default: offersMakeUp(set, e), StartsAt: &dates[0], EndsAt: &end}
+		}
+		return nil
+	})
+	if err != nil {
+		return err
+	}
+	auth.WriteJSON(w, http.StatusOK, data(out))
+	return nil
 }
 
 // putEventMakeUp sets whether a series offers make-up sessions: "on", "off", or null to follow the workspace.

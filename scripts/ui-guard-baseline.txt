@@ -1,7 +1,7 @@
-1 field apps/platform/src/components/form-section.tsx
 1 field apps/platform/src/components/invoices/payment-methods.tsx
 1 field packages/ui/src/components/button.tsx
 2 field packages/ui/src/components/checkbox.tsx
+1 field packages/ui/src/components/choice-cards.tsx
 1 field packages/ui/src/components/command.tsx
 1 field packages/ui/src/lib/field-surface.ts
 4 hex apps/platform/src/components/auth/sign-in.tsx
@@ -113,7 +113,7 @@
 3 text-px apps/platform/src/components/expenses/expense-form.tsx
 4 text-px apps/platform/src/components/expenses/expenses-page.tsx
 5 text-px apps/platform/src/components/fix-list.tsx
-4 text-px apps/platform/src/components/form-section.tsx
+2 text-px apps/platform/src/components/form-section.tsx
 4 text-px apps/platform/src/components/heidi/composer.tsx
 4 text-px apps/platform/src/components/heidi/heidi-form.tsx
 7 text-px apps/platform/src/components/heidi/heidi-panel.tsx
@@ -169,6 +169,7 @@
 3 text-px apps/platform/src/components/templates/templates-view.tsx
 5 text-px apps/platform/src/components/wizard-sheet.tsx
 1 text-px packages/ui/src/components/calendar.tsx
+2 text-px packages/ui/src/components/choice-cards.tsx
 2 text-px packages/ui/src/components/confirm-dialog.tsx
 1 text-px packages/ui/src/components/data-table.tsx
 3 text-px packages/ui/src/components/disclosure.tsx
