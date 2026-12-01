@@ -191,8 +191,10 @@ export const StatusMenu: Story = {
     await expect(within(menu).getByRole('menuitem', { name: 'Cancel engagement' })).toBeVisible()
     await userEvent.click(within(menu).getByRole('menuitem', { name: 'Mark as done' }))
     await expect(onChange).toHaveBeenLastCalledWith('complete')
+    // The closing menu keeps the rest of the page aria-hidden until it is gone.
+    await waitFor(() => expect(screen.queryByRole('menu')).toBeNull())
 
-    const done = canvas.getByRole('button', { name: 'Change status: Done' })
+    const done = await canvas.findByRole('button', { name: 'Change status: Done' })
     await expect(done).toHaveAttribute('data-tone', 'green')
     await userEvent.click(done)
     const reopen = await screen.findByRole('menuitem', { name: 'Reopen' })
