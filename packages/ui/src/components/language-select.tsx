@@ -5,7 +5,15 @@ import { Flag } from '@helvetly/ui/components/flag'
 import { useLanguage } from '@helvetly/ui/components/language-provider'
 
 /** The flag shown beside a language; a language without one shows its name alone. */
-export const languageFlags: Record<string, string> = { de: 'DE', en: 'GB', fr: 'FR', it: 'IT' }
+export const languageFlags: Record<string, string> = {
+  de: 'DE',
+  en: 'GB',
+  fr: 'FR',
+  it: 'IT',
+  nl: 'NL',
+  cs: 'CZ',
+  sv: 'SE',
+}
 
 /** A language's name in that language, capitalised as a heading: "Français", not "français". */
 export function nativeLanguageName(code: string) {

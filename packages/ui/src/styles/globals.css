@@ -70,6 +70,12 @@
   --color-flag-french-red: #e1000f;
   --color-flag-italian-green: #009246;
   --color-flag-italian-red: #ce2b37;
+  --color-flag-dutch-red: #ae1c28;
+  --color-flag-dutch-blue: #21468b;
+  --color-flag-czech-red: #d7141a;
+  --color-flag-czech-blue: #11457e;
+  --color-flag-swedish-blue: #006aa7;
+  --color-flag-swedish-yellow: #fecc00;
   --color-toggle: var(--toggle);
   --color-toggle-surface: var(--toggle-surface);
   --color-toggle-border: var(--toggle-border);
