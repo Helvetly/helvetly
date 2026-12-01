@@ -109,24 +109,49 @@ const pick = async (...files: File[]) => {
   return view
 }
 
-/** Business or private and the receipt come first, in the form's own sheet: business and reading with AI are on. */
+/**
+ * Business or private and the receipt come first, in the form's own sheet: business is chosen, and reading with AI is
+ * off and locked until a file is added, then on.
+ */
 export const UploadStep: Story = {
   play: async () => {
     const view = await sheet()
     await expect(await view.findByText('Drop the receipt here')).toBeVisible()
     await expect(view.getByRole('radio', { name: 'Business expense' })).toBeChecked()
     await expect(view.getByRole('radio', { name: 'Private deduction' })).not.toBeChecked()
-    await expect(view.getByRole('switch', { name: /Read with AI/ })).toBeChecked()
+    const ai = view.getByRole('switch', { name: /Read with AI/ })
+    await expect(ai).not.toBeChecked()
+    await expect(ai).toBeDisabled()
+    await expect(view.getByText('Add a receipt first to read it with AI.')).toBeInTheDocument()
     await expect(view.getByRole('button', { name: 'Continue' })).toBeEnabled()
     await expect(view.queryByRole('textbox', { name: /Supplier$/ })).toBeNull()
     await pick(receipt())
     await expect(view.getByText('swisscom.png')).toBeVisible()
+    await expect(ai).toBeChecked()
+    await expect(ai).toBeEnabled()
     await expect(view.getByRole('button', { name: 'Continue' })).toBeEnabled()
   },
 }
 export const UploadStepDark = dark(UploadStep)
 /** On a phone (in Storybook and the visual suite) the sheet fills the screen and offers the camera. */
 export const UploadStepPhone = phone(UploadStep)
+
+/** The choice to read is kept: switched off with a file, it stays off after another file and after removing one. */
+export const ReadWithAIKeepsTheChoice: Story = {
+  play: async () => {
+    const view = await pick(receipt('a.png'))
+    const ai = view.getByRole('switch', { name: /Read with AI/ })
+    await userEvent.click(ai)
+    await expect(ai).not.toBeChecked()
+    await pick(receipt('b.png'))
+    await expect(ai).not.toBeChecked()
+    await userEvent.click(view.getByRole('button', { name: 'Remove b.png' }))
+    await userEvent.click(view.getByRole('button', { name: 'Remove a.png' }))
+    await expect(ai).toBeDisabled()
+    await pick(receipt('a.png'))
+    await expect(ai).not.toBeChecked()
+  },
+}
 
 /** Continue without a file skips the receipt and the AI: the empty business form, nothing sent. */
 export const ContinueWithoutReceipt: Story = {
@@ -138,6 +163,16 @@ export const ContinueWithoutReceipt: Story = {
     await expect(view.getByText('Drop the receipt here')).toBeVisible()
     await expect(previews).not.toHaveBeenCalled()
   },
+}
+
+/** The text behind a field's (?), opened from the keyboard and closed again. */
+const tipOf = async (view: ReturnType<typeof within>, label: string) => {
+  const help = view.getByRole('button', { name: `About ${label}` })
+  help.focus()
+  const text = (await within(document.body).findByRole('tooltip')).textContent
+  help.blur()
+  await waitFor(() => expect(within(document.body).queryByRole('tooltip')).toBeNull())
+  return text
 }
 
 /**
@@ -158,8 +193,20 @@ export const PrivateDeduction: Story = {
     await expect(view.getByRole('radio', { name: 'Private deduction' })).toBeChecked()
     await expect(view.getByText('Deduction category')).toBeVisible()
     await expect(view.queryByText('Reclaimable VAT')).toBeNull()
-    await expect(view.queryByRole('radio', { name: 'Paid' })).toBeNull()
     await expect(view.queryByRole('button', { name: 'Save and book' })).toBeNull()
+    // Paid or not, as a business expense, but nobody pays it back.
+    await userEvent.click(view.getByRole('radio', { name: 'Paid' }))
+    await expect(await view.findByLabelText('Paid on')).toBeVisible()
+    await expect(view.queryByRole('switch', { name: /paid this myself|out of pocket/i })).toBeNull()
+    await expect(view.getByRole('textbox', { name: 'No receipt?' })).toBeVisible()
+    await expect(view.getByRole('textbox', { name: 'Internal note' })).toBeVisible()
+    // A novice reads what a field means behind its (?), also from the keyboard.
+    await expect(await tipOf(view, 'Supplier')).toBe(
+      'Who issued the receipt: the shop, company or person you paid.',
+    )
+    await expect(await tipOf(view, 'What for')).toBe(
+      'What you bought or paid for, in your own words.',
+    )
     await expect(view.getByText(/check with your tax adviser/)).toBeVisible()
     await userEvent.click(view.getByRole('button', { name: 'Save' }))
     await expect(await view.findByText('Choose a deduction category.')).toBeVisible()
@@ -168,6 +215,87 @@ export const PrivateDeduction: Story = {
 }
 export const PrivateDeductionDark = dark(PrivateDeduction)
 export const PrivateDeductionPhone = phone(PrivateDeduction)
+
+const savedPrivate = fn()
+/**
+ * A private deduction in euros is converted to the workspace's francs as a business expense is: the same card with
+ * the rate per 1 EUR, its date and source; it is saved with its payment and the reason it has no receipt.
+ */
+export const PrivateDeductionForeign: Story = {
+  parameters: {
+    msw: {
+      handlers: [
+        http.post('/api/v1/expenses', async ({ request }) => {
+          savedPrivate(await request.json())
+          return HttpResponse.json(
+            { error: { code: 'internal', message: 'Stop' } },
+            { status: 500 },
+          )
+        }),
+        ...handlers(() => HttpResponse.json({ data: reading })),
+      ],
+    },
+  },
+  beforeEach: () => savedPrivate.mockClear(),
+  play: async () => {
+    const view = await sheet()
+    const body = within(document.body)
+    await userEvent.click(await view.findByRole('radio', { name: 'Private deduction' }))
+    await userEvent.click(view.getByRole('button', { name: 'Continue' }))
+    await expect(view.queryByText('Conversion to CHF')).toBeNull()
+    await userEvent.click(await view.findByRole('button', { name: /^Deduction category/ }))
+    await userEvent.click(await body.findByRole('option', { name: /Training/ }))
+    await userEvent.type(view.getByRole('textbox', { name: /^Amount/ }), '200.00')
+    await userEvent.click(view.getByRole('button', { name: /^Currency/ }))
+    await userEvent.click(await body.findByRole('option', { name: /EUR/ }))
+    await expect(await view.findByText('Conversion to CHF')).toBeVisible()
+    await expect(view.getByRole('radio', { name: 'Exchange rate' })).toBeChecked()
+    await userEvent.type(view.getByRole('textbox', { name: /^CHF per 1 EUR/ }), '0.95')
+    await userEvent.type(view.getByLabelText('Rate date'), '2026-11-03')
+    await userEvent.click(view.getByRole('radio', { name: 'Paid' }))
+    await userEvent.type(
+      view.getByRole('textbox', { name: 'No receipt?' }),
+      'Course fee paid online',
+    )
+    await userEvent.click(view.getByRole('button', { name: 'Save' }))
+    await waitFor(() => expect(savedPrivate).toHaveBeenCalledOnce())
+    await expect(savedPrivate.mock.calls[0]?.[0]).toMatchObject({
+      kind: 'private',
+      deduction_category: 'training',
+      currency: 'EUR',
+      exchange_rate: '0.95',
+      exchange_rate_date: '2026-11-03',
+      payment_status: 'paid',
+      receipt_missing_reason: 'Course fee paid online',
+    })
+  },
+}
+export const PrivateDeductionForeignDark = dark(PrivateDeductionForeign)
+export const PrivateDeductionForeignPhone = phone(PrivateDeductionForeign)
+
+/** The form's receipt list takes more files below it, up to ten, then the control goes. */
+export const AddMoreFiles: Story = {
+  play: async () => {
+    const view = await pick(receipt('page-1.png'))
+    await userEvent.click(view.getByRole('switch', { name: /Read with AI/ }))
+    await userEvent.click(view.getByRole('button', { name: 'Continue' }))
+    await view.findByRole('textbox', { name: /Supplier$/ })
+    await expect(view.getByText('page-1.png')).toBeVisible()
+    const more = view.getByLabelText('Add files')
+    // The same file again is not listed twice.
+    await userEvent.upload(more, [receipt('page-1.png'), receipt('page-2.png')])
+    await expect(await view.findByText('page-2.png')).toBeVisible()
+    await expect(view.getAllByText('page-1.png')).toHaveLength(1)
+    await userEvent.upload(
+      view.getByLabelText('Add files'),
+      Array.from({ length: 9 }, (_, index) => receipt(`extra-${index + 1}.png`)),
+    )
+    await expect(await view.findByText('extra-8.png')).toBeVisible()
+    await expect(view.queryByText('extra-9.png')).toBeNull()
+    await expect(view.queryByLabelText('Add files')).toBeNull()
+  },
+}
+export const AddMoreFilesDark = dark(AddMoreFiles)
 
 /** Reading a private deduction's receipt fills its supplier, date and total, never a VAT rate or category. */
 export const PrivateDeductionRead: Story = {
@@ -340,6 +468,23 @@ export const NoConsent: Story = {
     await expect(previews).not.toHaveBeenCalled()
   },
 }
+
+/** The approval question is wide enough on a desktop for its sections; on a phone it keeps within the screen. */
+export const ConsentDialog: Story = {
+  parameters: NoConsent.parameters,
+  play: async () => {
+    const view = await pick(receipt())
+    await userEvent.click(view.getByRole('button', { name: 'Continue' }))
+    const dialog = await within(document.body).findByRole('dialog', {
+      name: /Use AI in this workspace/,
+    })
+    const { width } = dialog.getBoundingClientRect()
+    if (window.innerWidth >= 768) await expect(width).toBeGreaterThan(640)
+    else await expect(width).toBeLessThanOrEqual(window.innerWidth)
+  },
+}
+export const ConsentDialogDark = dark(ConsentDialog)
+export const ConsentDialogPhone = phone(ConsentDialog)
 
 /** This month's automation allowance is used up: reading is off and says why; Continue opens the form. */
 export const PoolUsedUp: Story = {

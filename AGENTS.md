@@ -358,7 +358,9 @@ are the reference.
 - **Private deductions** (`expenses.kind`: `business` default | `private`, `expenses.deduction_category` from
   `expenses/deductions.json`, data held to the platform's `lib/deduction-categories.ts` by a Go test): a person's own
   costs for their tax return, collected with receipts and never in the books. A private one has a deduction category
-  and no VAT, account, expense category, payment, reimbursement or exchange rate (`kindRules`); it stays `draft`
+  and no VAT, account, expense category, due date or reimbursement (`kindRules`); it keeps its payment (paid or not,
+  when and how), its "No receipt?" reason and, in another currency, its exchange rate and base amounts as a business
+  expense does (the form's same conversion card; incomplete without its rate); it stays `draft`
   forever (the database refuses booking it, `expenses_private_never_booked`), so booking, bulk payment actions and
   approvals refuse or skip it, and kind changes only on a draft. Every business reader leaves it out: the list and CSV
   export without `kind=private`, the summary, dashboard, period activity, the workspace audit, import duplicates and
@@ -366,7 +368,8 @@ are the reference.
   booked expenses. Its receipts go to the typed system folder `Tax Documents/<year>/Private Deductions`
   (`private_deductions`, `PrivateDeductionsFolder`), tagged `tax-document` without `expense-<category>`, and stay
   record files while it lives, so organizing never moves them; a plain tax document still goes to `Tax Documents/<year>`.
-  `GET /api/v1/expenses/private-deductions?year=` totals them per category and currency with the rows, and
+  `GET /api/v1/expenses/private-deductions?year=` totals them per category in the workspace's currency (one in another
+  currency still without its rate in its own, never 1:1), paid or not, with the rows (an unpaid one marked), and
   `…/private-deductions/export?year=` streams a ZIP of a CSV and the receipts, audited `expense.private_deductions_exported`.
   Both are session-only (`read:expenses`); the workspace export carries `kind` in `expenses.json`. No per-country
   catalogue or rule: the app says to check with a tax adviser.

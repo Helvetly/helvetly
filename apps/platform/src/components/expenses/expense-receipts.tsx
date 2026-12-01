@@ -104,6 +104,40 @@ export function ReceiptDrop({
   )
 }
 
+/**
+ * Picked files added to those staged: one already there (same name and size) is not added twice, and at most
+ * RECEIPT_MAX_FILES stay. The server still refuses a duplicate by its content when they are uploaded.
+ */
+export function addStaged(current: File[], picked: File[]): File[] {
+  const fresh = picked.filter(
+    (file) => !current.some((had) => had.name === file.name && had.size === file.size),
+  )
+  return [...current, ...fresh].slice(0, RECEIPT_MAX_FILES)
+}
+
+/** Below the staged files: choose more, while there is room for them. */
+export function AddReceiptFiles({ onFiles }: { onFiles: (files: File[]) => void }) {
+  return (
+    <Button asChild variant="outline" size="sm" className="cursor-pointer justify-self-start">
+      <label>
+        <Plus />
+        {translate('addFiles')}
+        <input
+          type="file"
+          multiple
+          accept={RECEIPT_ACCEPT}
+          className="sr-only"
+          onChange={(event) => {
+            const files = [...(event.target.files ?? [])]
+            event.target.value = ''
+            if (files.length) onFiles(files)
+          }}
+        />
+      </label>
+    </Button>
+  )
+}
+
 /** Picked files of a new expense, uploaded once it is saved; images show a thumbnail. */
 export function StagedReceipts({
   files,

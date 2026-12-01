@@ -34,7 +34,9 @@ type deductionReport struct {
 }
 
 // deductionYear: the private deductions dated in ?year, oldest first, with their totals per category and currency
-// (in the catalogue's order).
+// (in the catalogue's order). A deduction counts in the workspace's currency, converted at its exchange rate; one in
+// another currency still without its rate counts in its own, never converted 1:1. Paid or not, every one counts: the
+// rows carry the payment, for the return's own rules.
 func (s *Service) deductionYear(r *http.Request, sess store.Session) (deductionReport, error) {
 	year, err := intParam(r.URL.Query(), "year", 0, 2000, 2100)
 	if err == nil && year == 0 {
@@ -54,13 +56,16 @@ func (s *Service) deductionYear(r *http.Request, sess store.Session) (deductionR
 		return rep, err
 	}
 	for _, e := range rep.Rows {
-		category := *e.DeductionCategory
-		i := slices.IndexFunc(rep.Totals, func(t deductionTotal) bool { return t.DeductionCategory == category && t.Currency == e.Currency })
+		category, currency, amount := *e.DeductionCategory, e.Base.Currency, e.Base.Total
+		if slices.Contains(e.MissingFields, "exchange_rate") {
+			currency, amount = e.Currency, e.Total
+		}
+		i := slices.IndexFunc(rep.Totals, func(t deductionTotal) bool { return t.DeductionCategory == category && t.Currency == currency })
 		if i < 0 {
-			rep.Totals = append(rep.Totals, deductionTotal{DeductionCategory: category, Currency: e.Currency})
+			rep.Totals = append(rep.Totals, deductionTotal{DeductionCategory: category, Currency: currency})
 			i = len(rep.Totals) - 1
 		}
-		rep.Totals[i].Amount += e.Total
+		rep.Totals[i].Amount += amount
 		rep.Totals[i].Count++
 	}
 	ids := deductionIDs()
@@ -81,7 +86,7 @@ func (s *Service) privateDeductions(w http.ResponseWriter, r *http.Request, sess
 }
 
 var deductionCSVHeader = []string{"number", "document_date", "deduction_category", "supplier", "description", "currency",
-	"total", "note", "receipts"}
+	"total", "base_currency", "base_total", "payment_status", "paid_on", "note", "receipt_missing_reason", "receipts"}
 
 // exportPrivateDeductions streams one ZIP of the year: a CSV of the deductions and every receipt under receipts/.
 func (s *Service) exportPrivateDeductions(w http.ResponseWriter, r *http.Request, sess store.Session) error {
@@ -148,7 +153,8 @@ func writeDeductionsCSV(z *zip.Writer, name string, rows []store.Expense, paths 
 	}
 	for i, e := range rows {
 		row := []string{strconv.FormatInt(e.Number, 10), str(e.DocumentDate), deductionLabel(*e.DeductionCategory),
-			str(e.SupplierName), str(e.Description), e.Currency, e.Total.String(), str(e.Note), strings.Join(paths[i], "; ")}
+			str(e.SupplierName), str(e.Description), e.Currency, e.Total.String(), e.Base.Currency, e.Base.Total.String(),
+			e.PaymentStatus, str(e.PaidOn), str(e.Note), str(e.ReceiptMissingReason), strings.Join(paths[i], "; ")}
 		for k := range row {
 			row[k] = cell(row[k])
 		}

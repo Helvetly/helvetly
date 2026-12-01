@@ -145,18 +145,19 @@ func (e *Expense) Derive(today string) {
 		name    string
 		missing bool
 	}
+	rate := field{"exchange_rate", e.Currency != e.Base.Currency && (e.ExchangeRateDate == nil || e.ExchangeRateSource == nil ||
+		*e.ExchangeRateSource == "paid_amount" && e.PaidBaseTotal == nil)}
 	fields := []field{
 		{"supplier_name", e.SupplierName == nil},
 		{"document_date", e.DocumentDate == nil},
 		{"category", e.CategoryID == nil},
 		{"total", e.Total == 0},
 		{"items", e.UnnamedItems || unnamedItems(e.EntryMode, e.Lines)},
-		{"exchange_rate", e.Currency != e.Base.Currency && (e.ExchangeRateDate == nil || e.ExchangeRateSource == nil ||
-			*e.ExchangeRateSource == "paid_amount" && e.PaidBaseTotal == nil)},
+		rate,
 		{"receipt", e.ReceiptsCount == 0 && e.ReceiptMissingReason == nil},
 	}
 	if e.Kind == "private" { // only what the tax return needs: it is never booked
-		fields = []field{{"document_date", e.DocumentDate == nil}, {"total", e.Total == 0}}
+		fields = []field{{"document_date", e.DocumentDate == nil}, {"total", e.Total == 0}, rate}
 	}
 	for _, f := range fields {
 		if f.missing {
