@@ -66,6 +66,9 @@ function SwitchingPanel() {
 const meta = {
   title: 'Heidi/Live contract',
   parameters: { msw: { handlers: fakeApi } },
+  // An answer renders through the lazily loaded Markdown chunk. Loaded before any story, a story never ends while it
+  // is still loading: its late arrival would ping the story already unmounted, inside the next story's act scope.
+  loaders: [() => import('@/components/heidi/markdown')],
   beforeEach: () => {
     confirmed.mockClear()
     for (const key of [
@@ -280,12 +283,18 @@ export const WorkspaceSwitchClearsDraft: Story = {
   },
 }
 
-let releaseStep = () => {}
-let releaseText = () => {}
+// The stream waits for the play to release each step. The gates exist before the request does, so a release that
+// comes before the mock has started the stream is kept, not lost.
+let step = Promise.withResolvers<void>()
+let text = Promise.withResolvers<void>()
 const frame = (event: object) => new TextEncoder().encode(`data: ${JSON.stringify(event)}\n\n`)
 
 /** Until text streams in, the answer shows that Heidi is thinking, then the running step. */
 export const ThinkingUntilText: Story = {
+  beforeEach: () => {
+    step = Promise.withResolvers<void>()
+    text = Promise.withResolvers<void>()
+  },
   parameters: {
     msw: {
       handlers: [
@@ -295,9 +304,9 @@ export const ThinkingUntilText: Story = {
             new HttpResponse(
               new ReadableStream({
                 async start(controller) {
-                  await new Promise<void>((resolve) => (releaseStep = resolve))
+                  await step.promise
                   controller.enqueue(frame({ type: 'status', label: 'Looking up invoices' }))
-                  await new Promise<void>((resolve) => (releaseText = resolve))
+                  await text.promise
                   controller.enqueue(frame({ type: 'text', value: 'No overdue invoices.' }))
                   controller.enqueue(frame({ type: 'done', usage: { tokens: 0 } }))
                   controller.close()
@@ -318,9 +327,9 @@ export const ThinkingUntilText: Story = {
     const log = await canvas.findByRole('log', { name: 'Conversation' })
     const thinking = await within(log).findByRole('status', { name: 'Heidi is thinking' })
     await expect(thinking).toHaveTextContent('Thinking…')
-    releaseStep()
+    step.resolve()
     await waitFor(() => expect(thinking).toHaveTextContent('Looking up invoices…'))
-    releaseText()
+    text.resolve()
     // The answer fades in from opacity 0, so wait until it has, not just until it exists.
     await waitFor(() => expect(within(log).getByText('No overdue invoices.')).toBeVisible())
     await waitFor(() => expect(within(log).queryByRole('status')).not.toBeInTheDocument())
