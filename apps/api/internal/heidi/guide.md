@@ -500,6 +500,16 @@ Pages: /account, /settings/security
 2. Under **Profile**, change your **Full name** and click **Save**.
    Your email is your sign-in address. Your picture comes from Google if you connect it.
 
+## Change the language of Helvetly
+
+Keywords: language, change language, interface language, sprache, langue, lingua, translate, english, german, deutsch, french, italian, number format, date format
+Pages: /account, /settings/workspace
+
+1. Click your name at the bottom left and choose **Settings**, or go to **Settings → Account settings**.
+2. Under **Language**, click **Change** and pick a language. The page reloads in it.
+   The language is kept in this browser, so set it again on another device. Invoices, quotes and client emails do not follow it: each uses its client's document language.
+3. Owners and admins set how numbers and dates are written in **Settings → Workspace → Number format**.
+
 ## Manage sign-in methods and passkeys
 
 Keywords: sign in, login, passkey, google login, password, face id, touch id, email code, connect google
