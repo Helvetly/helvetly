@@ -57,11 +57,16 @@ func (s *Service) listShares(w http.ResponseWriter, r *http.Request, sess store.
 	if err != nil {
 		return err
 	}
+	// owners: the clients the file belongs to, so sharing with another one can be confirmed first.
+	owners, err := s.db.DocumentOwners(r.Context(), sess.Workspace.ID, r.PathValue("id"))
+	if err != nil {
+		return err
+	}
 	records, err := s.db.DocumentRecordShares(r.Context(), sess.Workspace.ID, r.PathValue("id"))
 	if err != nil {
 		return err
 	}
-	auth.WriteJSON(w, http.StatusOK, map[string]any{"data": shares, "participants": participants, "records": records})
+	auth.WriteJSON(w, http.StatusOK, map[string]any{"data": shares, "participants": participants, "owners": owners, "records": records})
 	return nil
 }
 

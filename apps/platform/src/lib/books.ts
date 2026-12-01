@@ -141,6 +141,8 @@ export const EVENT_LABELS: Record<string, string> = {
   'documents.folder_repaired': translate('auditDocumentsFolderRepaired'),
   'documents.upload_filed': translate('auditDocumentsUploadFiled'),
   'documents.import_sources_removed': translate('auditDocumentsImportSourcesRemoved'),
+  'documents.folder_shared': translate('auditDocumentsFolderShared'),
+  'documents.folder_unshared': translate('auditDocumentsFolderUnshared'),
   'imports.expired': translate('auditImportExpired'),
   'approval.submitted': translate('auditApprovalSubmitted'),
   'approval.approved': translate('auditApprovalApproved'),

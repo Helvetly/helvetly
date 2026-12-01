@@ -104,6 +104,7 @@ func (s *Service) Register(mux *http.ServeMux) {
 	handle("DELETE /api/v1/documents/{id}/links/{type}/{target}", s.unlink)
 	s.registerShares(handle)
 	s.registerShareLinks(mux, handle)
+	s.registerFolderShares(mux, handle)
 	s.registerOrganize(handle)
 	s.registerStaged(handle)
 	s.registerPaymentFiles(handle)

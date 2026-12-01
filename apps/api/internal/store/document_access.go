@@ -2,6 +2,7 @@ package store
 
 import (
 	"context"
+	"strconv"
 	"strings"
 )
 
@@ -30,36 +31,61 @@ type documentRestrictions struct {
 	denied      DocumentRestriction
 }
 
+// DocumentRestrictionsOf: the restrictions installed for workspaceID in ctx (none for workers and external recipients).
+// A folder share keeps its sharer's, so every file read through it later is held to them.
+func DocumentRestrictionsOf(ctx context.Context, workspaceID string) DocumentRestriction {
+	policy, _ := ctx.Value(documentRestrictionKey{}).(documentRestrictions)
+	if policy.workspaceID != workspaceID {
+		return 0
+	}
+	return policy.denied
+}
+
+// restrictionChecks: per restriction, whether the source document src is a record it hides.
+var restrictionChecks = []struct {
+	bit DocumentRestriction
+	sql string
+}{
+	{RestrictInvoiceDocuments, `EXISTS (SELECT 1 FROM invoices i WHERE i.workspace_id = src.workspace_id AND (i.pdf_key = src.object_key OR i.source_document_id = src.id))
+			OR EXISTS (SELECT 1 FROM document_links l WHERE l.document_id = src.id AND l.target_type IN ('invoice', 'payment', 'refund'))`},
+	{RestrictQuoteDocuments, `EXISTS (SELECT 1 FROM quotes q WHERE q.workspace_id = src.workspace_id AND q.pdf_key = src.object_key)
+			OR EXISTS (SELECT 1 FROM quote_revisions r WHERE r.workspace_id = src.workspace_id AND r.pdf_key = src.object_key)
+			OR EXISTS (SELECT 1 FROM quote_contracts r WHERE r.workspace_id = src.workspace_id AND r.document_id = src.id)`},
+	{RestrictExpenseDocuments, `EXISTS (SELECT 1 FROM document_links l WHERE l.document_id = src.id AND l.target_type = 'expense')
+			OR EXISTS (SELECT 1 FROM expense_receipts r WHERE r.workspace_id = src.workspace_id AND r.object_key = src.object_key)`},
+	{RestrictEngagementDocuments, `EXISTS (SELECT 1 FROM engagements e WHERE e.workspace_id = src.workspace_id AND e.document_id = src.id)`},
+	// The record's own client link (store.AutoTag) is no source of its own: the record's access decides.
+	{RestrictClientDocuments, `EXISTS (SELECT 1 FROM document_links l WHERE l.document_id = src.id AND l.target_type = 'client'
+			AND l.target_id IS DISTINCT FROM src.auto_linked_client)`},
+}
+
 // documentAccessSQL applies the source checks while selecting rows, before totals or pagination.
 // A signed copy retains the restrictions on its original. HR documents use their separate reader.
 func documentAccessSQL(ctx context.Context, workspaceID string) string {
-	policy, _ := ctx.Value(documentRestrictionKey{}).(documentRestrictions)
-	if policy.workspaceID != workspaceID || policy.denied == 0 {
+	denied := DocumentRestrictionsOf(ctx, workspaceID)
+	if denied == 0 {
 		return ""
 	}
-	const source = "(src.id = d.id OR src.object_key = d.object_key OR (d.sha256 IS NOT NULL AND src.sha256 = d.sha256) OR EXISTS (SELECT 1 FROM signature_requests sr WHERE sr.workspace_id = d.workspace_id AND sr.signed_document_id = d.id AND sr.document_id = src.id))"
 	checks := []string{}
-	if policy.denied&RestrictInvoiceDocuments != 0 {
-		checks = append(checks, `EXISTS (SELECT 1 FROM invoices i WHERE i.workspace_id = src.workspace_id AND (i.pdf_key = src.object_key OR i.source_document_id = src.id))
-			OR EXISTS (SELECT 1 FROM document_links l WHERE l.document_id = src.id AND l.target_type IN ('invoice', 'payment', 'refund'))`)
+	for _, c := range restrictionChecks {
+		if denied&c.bit != 0 {
+			checks = append(checks, c.sql)
+		}
 	}
-	if policy.denied&RestrictQuoteDocuments != 0 {
-		checks = append(checks, `EXISTS (SELECT 1 FROM quotes q WHERE q.workspace_id = src.workspace_id AND q.pdf_key = src.object_key)
-			OR EXISTS (SELECT 1 FROM quote_revisions r WHERE r.workspace_id = src.workspace_id AND r.pdf_key = src.object_key)
-			OR EXISTS (SELECT 1 FROM quote_contracts r WHERE r.workspace_id = src.workspace_id AND r.document_id = src.id)`)
+	return hiddenSourceSQL(checks)
+}
+
+// storedAccessSQL: documentAccessSQL for restrictions kept in a row, mask an SQL expression of them (a folder share's).
+func storedAccessSQL(mask string) string {
+	checks := []string{}
+	for _, c := range restrictionChecks {
+		checks = append(checks, "("+mask+" & "+strconv.Itoa(int(c.bit))+" <> 0 AND ("+c.sql+"))")
 	}
-	if policy.denied&RestrictExpenseDocuments != 0 {
-		checks = append(checks, `EXISTS (SELECT 1 FROM document_links l WHERE l.document_id = src.id AND l.target_type = 'expense')
-			OR EXISTS (SELECT 1 FROM expense_receipts r WHERE r.workspace_id = src.workspace_id AND r.object_key = src.object_key)`)
-	}
-	if policy.denied&RestrictEngagementDocuments != 0 {
-		checks = append(checks, `EXISTS (SELECT 1 FROM engagements e WHERE e.workspace_id = src.workspace_id AND e.document_id = src.id)`)
-	}
-	if policy.denied&RestrictClientDocuments != 0 {
-		// The record's own client link (store.AutoTag) is no source of its own: the record's access decides.
-		checks = append(checks, `EXISTS (SELECT 1 FROM document_links l WHERE l.document_id = src.id AND l.target_type = 'client'
-			AND l.target_id IS DISTINCT FROM src.auto_linked_client)`)
-	}
+	return hiddenSourceSQL(checks)
+}
+
+func hiddenSourceSQL(checks []string) string {
+	const source = "(src.id = d.id OR src.object_key = d.object_key OR (d.sha256 IS NOT NULL AND src.sha256 = d.sha256) OR EXISTS (SELECT 1 FROM signature_requests sr WHERE sr.workspace_id = d.workspace_id AND sr.signed_document_id = d.id AND sr.document_id = src.id))"
 	return " AND NOT EXISTS (SELECT 1 FROM documents src WHERE src.workspace_id = d.workspace_id AND " + source +
 		" AND (" + strings.Join(checks, " OR ") + "))"
 }

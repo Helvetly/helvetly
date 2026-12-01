@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto'
 
 import { blankPdf } from '../../apps/platform/src/mocks/blank-pdf'
-import { expect, object, openPage, signIn, test, text } from './fixtures'
+import { expect, object, openPage, signIn, test, text, uniqueName } from './fixtures'
 
 test('a guest can download a one-time document link once', async ({
   api,
@@ -58,6 +58,71 @@ test('a guest can download a one-time document link once', async ({
   expect(object(JSON.parse(response)).data).toEqual([
     expect.objectContaining({ single_use: true, used_at: expect.any(String) }),
   ])
+})
+
+test('a guest browses a shared folder and downloads a file from a subfolder', async ({
+  api,
+  browser,
+  baseURL,
+  page,
+}) => {
+  const name = uniqueName('Handover')
+  const folder = await api.save('/documents/folders', { name })
+  const plans = await api.save('/documents/folders', { name: 'Plans', parent_id: folder.id })
+  const bytes = Buffer.from(`%PDF-1.4\n${randomUUID()}\n%%EOF`)
+  const upload = await api.request.post('/api/v1/documents', {
+    headers: { 'X-CSRF-Token': api.csrf },
+    multipart: {
+      folder_id: text(plans.id),
+      file: { name: 'Plan.pdf', mimeType: 'application/pdf', buffer: bytes },
+    },
+  })
+  await expect(upload).toBeOK()
+
+  await openPage(page, '/documents', 'Documents')
+  await page.getByText(name, { exact: true }).first().click({ button: 'right' })
+  await page.getByRole('menuitem', { name: 'Share…' }).click()
+  const dialog = page.getByRole('dialog', { name: 'Share folder' })
+  await dialog.getByRole('radio', { name: 'Share by link' }).check()
+  await expect(dialog.getByRole('switch', { name: 'One-time download' })).toHaveCount(0)
+  await dialog.getByRole('button', { name: 'Create link' }).click()
+  const link = dialog.getByRole('textbox', { name: 'Share by link' })
+  await expect(link).toHaveValue(/\/share\/folder#[A-Za-z0-9_-]{43}$/)
+  const address = await link.inputValue()
+
+  const guest = await browser.newContext({ baseURL })
+  try {
+    const recipient = await guest.newPage()
+    await recipient.goto(address)
+    await expect(recipient.getByRole('heading', { name: 'Shared folder' })).toBeVisible()
+    await recipient.getByRole('button', { name: 'Plans' }).click()
+    const [download] = await Promise.all([
+      recipient.waitForEvent('download'),
+      recipient.getByRole('button', { name: 'Download Plan.pdf' }).click(),
+    ])
+    expect(download.suggestedFilename()).toBe('Plan.pdf')
+    const chunks: Buffer[] = []
+    for await (const chunk of await download.createReadStream()) chunks.push(Buffer.from(chunk))
+    expect(Buffer.concat(chunks)).toEqual(bytes)
+
+    // Revoked: the page and every download answer as for any dead link.
+    const listed = await api.request.get(`/api/v1/documents/folders/${text(folder.id)}/share-links`)
+    const { data } = object(await listed.json())
+    if (!Array.isArray(data) || data.length !== 1) throw new Error('Expected the one folder link')
+    await expect(
+      await api.write(
+        `/documents/folders/${text(folder.id)}/share-links?id=${text(object(data[0]).id)}`,
+        {},
+        'DELETE',
+      ),
+    ).toBeOK()
+    const opened = await guest.request.post('/api/v1/public/folder-share', {
+      form: { token: new URL(address).hash.slice(1) },
+    })
+    expect(opened.status()).toBe(404)
+  } finally {
+    await guest.close()
+  }
 })
 
 test('Documents only shows filed quotes to members with financial access', async ({

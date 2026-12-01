@@ -152,14 +152,15 @@ const sentQuotePDFs = `SELECT d.id, coalesce(qr.sent_at, qr.created_at) AS at, t
 	JOIN documents d ON d.workspace_id = qr.workspace_id AND d.object_key = qr.pdf_key
 	WHERE qr.workspace_id = $1 AND coalesce(qr.snapshot->>'client_id', t.client_id) = $2`
 
-// SharedDocuments: the documents shared with the client and the PDFs of the quotes sent to it, not in the Trash,
-// newest first.
+// SharedDocuments: the documents shared with the client, those in the folders shared with it and the PDFs of the
+// quotes sent to it, not in the Trash, newest first.
 func (q Q) SharedDocuments(ctx context.Context, workspaceID, clientID string) ([]SharedDocument, error) {
-	rows, err := q.db.Query(ctx, `SELECT * FROM (
+	rows, err := q.db.Query(ctx, `WITH RECURSIVE `+folderTreeCTE(clientFolderRoots)+folderFilesCTE+` SELECT * FROM (
 		SELECT DISTINCT ON (d.id) d.id, d.name, d.size, d.content_type, x.at, x.number, x.revision
 		FROM (SELECT document_id AS id, created_at AS at, NULL AS number, NULL::integer AS revision
 			FROM document_shares WHERE workspace_id = $1 AND client_id = $2 AND (expires_at IS NULL OR expires_at > now())
-			UNION ALL `+sentQuotePDFs+`) x
+			UNION ALL `+sentQuotePDFs+`
+			UNION ALL SELECT id, at, NULL, NULL FROM folder_files) x
 		JOIN documents d ON d.id = x.id
 		WHERE d.workspace_id = $1 AND d.deleted_at IS NULL AND NOT d.hr_private`+documentAccessSQL(ctx, workspaceID)+`
 		ORDER BY d.id, x.revision IS NULL, x.at DESC) o
@@ -192,17 +193,20 @@ type PortalDocumentDownload struct {
 	ExpiresAt   *time.Time
 }
 
-// SharedDocument authorizes an active portal share or a sent quote PDF. The quote grants its own permanent access.
+// SharedDocument authorizes an active portal share, a file in a folder shared with the client or a sent quote PDF. The
+// quote grants its own permanent access; otherwise the grant that lasts longest decides the expiry.
 func (q Q) SharedDocument(ctx context.Context, workspaceID, clientID, documentID string) (PortalDocumentDownload, error) {
 	var d PortalDocumentDownload
-	err := q.db.QueryRow(ctx, `WITH sent_quote AS (SELECT id FROM (`+sentQuotePDFs+`) p WHERE id = $3)
+	err := q.db.QueryRow(ctx, `WITH RECURSIVE `+folderTreeCTE(clientFolderRoots)+folderFilesCTE+`,
+		grants AS (SELECT NULL::timestamptz AS exp FROM (`+sentQuotePDFs+`) p WHERE id = $3
+			UNION ALL SELECT expires_at FROM document_shares WHERE workspace_id = $1 AND client_id = $2 AND document_id = $3
+				AND (expires_at IS NULL OR expires_at > now())
+			UNION ALL SELECT exp FROM folder_files WHERE id = $3)
 		SELECT d.id, d.object_key, d.name, d.content_type,
-		       CASE WHEN EXISTS (SELECT 1 FROM sent_quote) THEN NULL ELSE s.expires_at END
+		       (SELECT CASE WHEN bool_or(exp IS NULL) THEN NULL ELSE max(exp) END FROM grants)
 		FROM documents d
-		LEFT JOIN document_shares s ON s.document_id = d.id AND s.workspace_id = $1 AND s.client_id = $2
-		  AND (s.expires_at IS NULL OR s.expires_at > now())
 		WHERE d.workspace_id = $1 AND d.id = $3 AND d.deleted_at IS NULL AND NOT d.hr_private
-		  AND (s.document_id IS NOT NULL OR EXISTS (SELECT 1 FROM sent_quote))`+documentAccessSQL(ctx, workspaceID), workspaceID, clientID, documentID).
+		  AND EXISTS (SELECT 1 FROM grants)`+documentAccessSQL(ctx, workspaceID), workspaceID, clientID, documentID).
 		Scan(&d.ID, &d.ObjectKey, &d.Name, &d.ContentType, &d.ExpiresAt)
 	return d, err
 }
@@ -326,13 +330,18 @@ func (q Q) DocumentParticipantShares(ctx context.Context, workspaceID, documentI
 	return out, rows.Err()
 }
 
-// ParticipantSharedDocuments: the documents shared with the participant of the client, not in the Trash, newest first.
+// ParticipantSharedDocuments: the documents shared with the participant of the client and those in the folders shared
+// with them, not in the Trash, newest first.
 func (q Q) ParticipantSharedDocuments(ctx context.Context, workspaceID, clientID, contactID string) ([]SharedDocument, error) {
-	rows, err := q.db.Query(ctx, `SELECT d.id, d.name, d.size, d.content_type, s.created_at FROM document_participant_shares s
-		JOIN documents d ON d.id = s.document_id
-		WHERE s.workspace_id = $1 AND s.client_id = $2 AND s.contact_id = $3 AND d.workspace_id = $1 AND d.deleted_at IS NULL
-			AND NOT d.hr_private`+documentAccessSQL(ctx, workspaceID)+`
-		ORDER BY s.created_at DESC, d.id`, workspaceID, clientID, contactID)
+	rows, err := q.db.Query(ctx, `WITH RECURSIVE `+folderTreeCTE(participantFolderRoots)+folderFilesCTE+` SELECT * FROM (
+		SELECT DISTINCT ON (d.id) d.id, d.name, d.size, d.content_type, x.at
+		FROM (SELECT document_id AS id, created_at AS at FROM document_participant_shares
+				WHERE workspace_id = $1 AND client_id = $2 AND contact_id = $3
+			UNION ALL SELECT id, at FROM folder_files) x
+		JOIN documents d ON d.id = x.id
+		WHERE d.workspace_id = $1 AND d.deleted_at IS NULL AND NOT d.hr_private`+documentAccessSQL(ctx, workspaceID)+`
+		ORDER BY d.id, x.at DESC) o
+		ORDER BY at DESC, id`, workspaceID, clientID, contactID)
 	if err != nil {
 		return nil, err
 	}
@@ -348,13 +357,16 @@ func (q Q) ParticipantSharedDocuments(ctx context.Context, workspaceID, clientID
 	return out, rows.Err()
 }
 
-// ParticipantSharedDocument authorizes a download of a document shared with the participant of the client.
+// ParticipantSharedDocument authorizes a download of a document shared with the participant of the client, also
+// through a folder (a participant's shares never expire).
 func (q Q) ParticipantSharedDocument(ctx context.Context, workspaceID, clientID, contactID, documentID string) (PortalDocumentDownload, error) {
 	var d PortalDocumentDownload
-	err := q.db.QueryRow(ctx, `SELECT d.id, d.object_key, d.name, d.content_type FROM document_participant_shares s
-		JOIN documents d ON d.id = s.document_id
-		WHERE s.workspace_id = $1 AND s.client_id = $2 AND s.contact_id = $3 AND s.document_id = $4 AND d.workspace_id = $1
-			AND d.deleted_at IS NULL AND NOT d.hr_private`+documentAccessSQL(ctx, workspaceID), workspaceID, clientID, contactID, documentID).
+	err := q.db.QueryRow(ctx, `WITH RECURSIVE `+folderTreeCTE(participantFolderRoots)+folderFilesCTE+`
+		SELECT d.id, d.object_key, d.name, d.content_type FROM documents d
+		WHERE d.workspace_id = $1 AND d.id = $4 AND d.deleted_at IS NULL AND NOT d.hr_private
+			AND (EXISTS (SELECT 1 FROM document_participant_shares s WHERE s.workspace_id = $1 AND s.client_id = $2
+					AND s.contact_id = $3 AND s.document_id = $4)
+				OR EXISTS (SELECT 1 FROM folder_files WHERE id = $4))`+documentAccessSQL(ctx, workspaceID), workspaceID, clientID, contactID, documentID).
 		Scan(&d.ID, &d.ObjectKey, &d.Name, &d.ContentType)
 	return d, err
 }

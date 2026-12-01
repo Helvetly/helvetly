@@ -108,7 +108,7 @@ Keywords: share, share document, portal, send file to client, client files, frei
 Pages: /documents
 
 1. In **Documents**, click the file's **Share document** icon, or right-click it and choose **Share…**.
-2. On **Client portal**, choose the client under **Add a client**. Set **Visible for** (**No expiry**, or 1, 7, 30 or 90 days) and click **Share**. For a company you can pick one **Participant** instead of **The whole company**.
+2. On **Client portal**, choose the client under **Add a client**; the client the file belongs to (its invoice's or quote's client, its **Clients** folder's, or a linked one) is already chosen. Set **Visible for** (**No expiry**, or 1, 7, 30 or 90 days) and click **Share**. For a company you can pick one **Participant** instead of **The whole company**. Sharing with another client than the file's own asks first.
 3. The file appears in the client's portal; no email is sent. **People with access** lists who sees it. There you can change the time, open **View as client**, or click **×** to stop sharing.
 4. In the file's preview, each client under **Clients** also has a **Visible in portal** switch.
    The client portal needs the Business plan, the client's **Client portal** switch on and an email address. HR files can't be shared. Files in the Trash are not shown.
@@ -122,6 +122,17 @@ Pages: /documents
 3. Click **Create link**, then **Copy link** and send it yourself. Copy it before you close the window: it is shown only once.
 4. **Created links** shows each link's status. **Revoke link** stops it at once.
    The person opens the link and clicks **Download**; no account is needed. Sharing needs Edit access to Documents. HR files can't be shared.
+
+## Share a whole folder
+
+Keywords: share folder, share all files, folder link, client folder, ordner freigeben
+Pages: /documents
+
+1. In **Documents**, right-click a folder (in the list or the sidebar) and choose **Share…**.
+2. On **Client portal**, the folder's client (for a folder under **Clients**) is already chosen; sharing with another client asks first. Set **Visible for** and click **Share**.
+3. The client sees every file in the folder and in all its subfolders in their portal. It stays live: a file added later appears, a file moved out or to the Trash disappears. No email is sent.
+4. On **Share by link**, **Create link** makes a link to the folder: the person browses its subfolders and downloads each file, without an account. A folder link is never one-time; choose how long it works and revoke it in **Created links**.
+   The folder shows only files you could share one by one: never HR files, files in the Trash, or records (invoices, quotes, receipts) you can't open. Sharing needs Edit access to Documents.
 
 ## Approve or reject a client's change request
 

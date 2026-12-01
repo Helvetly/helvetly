@@ -332,6 +332,7 @@ export function DocumentsPage() {
   const [trashSelected, setTrashSelected] = useState<ReadonlySet<string>>(new Set())
   // The create drawer: undefined = closed, null = open without a PDF chosen yet.
   const [shareFrom, setShareFrom] = useState<DocFile | null>(null)
+  const [shareFolder, setShareFolder] = useState<Folder | null>(null)
   const [signFrom, setSignFrom] = useState<DocFile | null | undefined>(undefined)
   // The template editor (a template to change, or a new one from an optional PDF) and filling one.
   const [editing, setEditing] = useState<
@@ -863,6 +864,15 @@ export function DocumentsPage() {
                 label: translate('documentShareMenu'),
                 onSelect: () => setShareFrom(file),
               },
+            canWrite &&
+              single &&
+              folder && {
+                id: 'share',
+                group: 'send',
+                icon: <Share2 />,
+                label: translate('documentShareMenu'),
+                onSelect: () => setShareFolder(folder),
+              },
             pdf && {
               id: 'sign',
               group: 'send',
@@ -1212,6 +1222,7 @@ export function DocumentsPage() {
                   rename: (folder, name) => void rename(folderKey(folder.id), name),
                   trash: (folder) => void trashItems({ files: [], folders: [folder.id] }),
                   star: toggleStar,
+                  share: setShareFolder,
                 }}
               />
             ) : (
@@ -1611,6 +1622,7 @@ export function DocumentsPage() {
       )}
 
       {shareFrom && <ShareDialog file={shareFrom} onClose={() => setShareFrom(null)} />}
+      {shareFolder && <ShareDialog folder={shareFolder} onClose={() => setShareFolder(null)} />}
       {signFrom !== undefined && (
         <CreateSignatureDrawer
           initial={signFrom}

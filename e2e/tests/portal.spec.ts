@@ -131,6 +131,25 @@ test('a client signs in with its email, reads shared data, asks for a change and
   await expect(
     await api.write(`/documents/${text(document.id)}/shares`, { client_id: clientId }),
   ).toBeOK()
+  // A whole folder: its subfolders' files show too, also one added after sharing.
+  const folder = await api.save('/documents/folders', { name: uniqueName('Shared folder') })
+  const year = await api.save('/documents/folders', { name: '2026', parent_id: folder.id })
+  await expect(
+    await api.write(`/documents/folders/${text(folder.id)}/shares`, { client_id: clientId }),
+  ).toBeOK()
+  const later = await api.request.post('/api/v1/documents', {
+    headers: { 'X-CSRF-Token': api.csrf },
+    multipart: {
+      folder_id: text(year.id),
+      file: {
+        name: `in-folder-${randomUUID().slice(0, 8)}.pdf`,
+        mimeType: 'application/pdf',
+        buffer: Buffer.from(`%PDF-1.4\n${randomUUID()}\n%%EOF`),
+      },
+    },
+  })
+  await expect(later).toBeOK()
+  const inFolder = object(object(await later.json()).data)
 
   // Contact: its own cookie jar, no staff session.
   const portal = await playwright.request.newContext({ baseURL: portalURL })
@@ -162,14 +181,15 @@ test('a client signs in with its email, reads shared data, asks for a change and
     expect(foreign.status()).toBe(404)
 
     const documents = object(await (await portal.get(`${w}api/v1/public/portal/documents`)).json())
-    expect(Array.isArray(documents.data) ? documents.data.map((d) => object(d).id) : []).toEqual([
-      document.id,
-    ])
-    const download = await portal.get(
-      `${w}api/v1/public/portal/documents/${text(document.id)}/download`,
-      { maxRedirects: 0 },
+    expect(
+      Array.isArray(documents.data) ? documents.data.map((d) => text(object(d).id)).toSorted() : [],
+    ).toEqual([text(document.id), text(inFolder.id)].toSorted())
+    const downloads = await Promise.all(
+      [document.id, inFolder.id].map((id) =>
+        portal.get(`${w}api/v1/public/portal/documents/${text(id)}/download`, { maxRedirects: 0 }),
+      ),
     )
-    expect(download.status()).toBe(302)
+    expect(downloads.map((download) => download.status())).toEqual([302, 302])
 
     // The contact asks for a new city; staff approves; the client shows it.
     const asked = await portal.post(`${w}api/v1/public/portal/profile/requests`, {
