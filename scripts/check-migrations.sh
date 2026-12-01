@@ -57,6 +57,17 @@ git diff --no-renames --diff-filter=DMT --name-only -z "$comparison" -- "$sql" |
          $(git hash-object "$replacement") == "$calendar_blob" ]]; then
       continue
     fi
+    # v0.10.93 applied 00128 in production before 00127 merged, and goose refuses a lower version: move the unchanged
+    # calendar migration above every merged one.
+    replacement="$dir/00130_calendar_event_linking.sql"
+    calendar_blob=464c3064f42a68cae6d414e843a610cb8078a479
+    if [[ $path == "$dir/00127_calendar_event_linking.sql" && ! -e $path &&
+          -f $replacement && ! -L $replacement ]] &&
+      git cat-file -e "$comparison:$dir/00128_folder_shares.sql" &&
+      [[ $(git rev-parse "$comparison:$path") == "$calendar_blob" &&
+         $(git hash-object "$replacement") == "$calendar_blob" ]]; then
+      continue
+    fi
     fail "Migration ${path##*/} is already merged. Restore the original file and add a new migration instead."
   done
 
