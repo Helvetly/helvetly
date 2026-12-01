@@ -6838,7 +6838,7 @@
   "privateDeductionNote": "Helvetly li raccoglie per la tua dichiarazione dei redditi; cosa è deducibile dipende dal tuo paese — verifica con il tuo consulente fiscale.",
   "supplierTip": "Chi ha emesso il giustificativo: il negozio, l’azienda o la persona che hai pagato.",
   "whatForTip": "Cosa hai comprato o pagato, con parole tue.",
-  "deductionCategoryTip": "Il gruppo in cui rientra nella tua dichiarazione dei redditi, come il tragitto casa-lavoro o le assicurazioni.",
+  "deductionTip": "Il gruppo in cui rientra nella tua dichiarazione dei redditi, come il tragitto casa-lavoro o le assicurazioni.",
   "receiptAINeedsFile": "Aggiungi prima un giustificativo per leggerlo con l’IA.",
   "newPrivateDeduction": "Nuova deduzione privata",
   "editPrivateDeduction": "Modifica deduzione privata n. {number}",

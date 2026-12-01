@@ -6838,7 +6838,7 @@
   "privateDeductionNote": "Helvetly les rassemble pour votre déclaration d’impôt ; ce qui est déductible dépend de votre pays — vérifiez avec votre conseiller fiscal.",
   "supplierTip": "Qui a émis le justificatif : le magasin, l’entreprise ou la personne que vous avez payée.",
   "whatForTip": "Ce que vous avez acheté ou payé, avec vos propres mots.",
-  "deductionCategoryTip": "Le groupe sous lequel il figure dans votre déclaration d’impôt, comme les trajets ou les assurances.",
+  "deductionTip": "Le groupe sous lequel il figure dans votre déclaration d’impôt, comme les trajets ou les assurances.",
   "receiptAINeedsFile": "Ajoutez d’abord un justificatif pour le lire avec l’IA.",
   "newPrivateDeduction": "Nouvelle déduction privée",
   "editPrivateDeduction": "Modifier la déduction privée n° {number}",

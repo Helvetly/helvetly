@@ -771,7 +771,7 @@ function ExpenseFormBody({
           label={translate('deductionCategory')}
           error={errors.deduction_category}
           required
-          tip={translate('deductionCategoryTip')}
+          tip={translate('deductionTip')}
           className="sm:col-span-2"
         >
           <Combobox
