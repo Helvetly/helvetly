@@ -58,4 +58,17 @@ git restore -- "$dir/00092_original.sql"
 bash "$guard"
 touch "$dir/00094_collision.sql"
 expect_failure 'Migration 00094_collision.sql must be numbered above 00094 (highest on main). Rename it to 00096_collision.sql and update test pins.'
+cd "$tmp/origin"
+touch "$dir/00122_cancel_policy.sql"
+cp "$(dirname -- "$(dirname -- "$guard")")/$dir/00123_calendar_event_colours_guests.sql" "$dir/00122_calendar_event_colours_guests.sql"
+git add "$dir"
+git commit -qm 'Merge conflicting migration versions'
+collision_sha=$(git rev-parse HEAD)
+git clone -q "file://$tmp/origin" "$tmp/repair"
+cd "$tmp/repair"
+git mv "$dir/00122_calendar_event_colours_guests.sql" "$dir/00123_calendar_event_colours_guests.sql"
+bash "$guard" main "$collision_sha"
+printf '\n-- changed SQL\n' >> "$dir/00123_calendar_event_colours_guests.sql"
+expect_failure 'Migration 00122_calendar_event_colours_guests.sql is already merged.' main "$collision_sha"
+
 printf 'ok - migration guard checks live base, immutable migrations, and numeric versions\n'

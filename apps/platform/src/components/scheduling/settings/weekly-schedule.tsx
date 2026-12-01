@@ -120,7 +120,7 @@ function DayRow({
   return (
     <li
       data-day={day}
-      className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-start gap-x-3 gap-y-2 px-3 py-2.5 sm:grid-cols-[auto_5.75rem_auto_auto_minmax(0,1fr)]"
+      className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-start gap-x-3 gap-y-2 px-3 py-2.5 sm:grid-cols-[auto_5.75rem_minmax(0,1fr)_auto]"
     >
       <span className="flex h-9 items-center">
         <Switch
@@ -139,7 +139,7 @@ function DayRow({
       </span>
       <div
         className={cn(
-          'grid gap-2 sm:col-span-1 sm:col-start-3 sm:row-start-1',
+          'grid min-w-0 gap-2 sm:col-span-1 sm:col-start-3 sm:row-start-1',
           // Off, "Unavailable" sits beside the day's name on a phone too; on, the ranges take their own line.
           on ? 'col-span-full row-start-2' : 'col-start-3 row-start-1',
         )}
@@ -150,22 +150,25 @@ function DayRow({
           </span>
         )}
         {ranges.map((range, index) => (
+          // The row's icons keep to its right edge, under the day's add and copy.
           <div key={rangeKey(range)} className="flex items-center gap-2">
-            <ClockSelect
-              label={translate('schedulingSettingsFrom', { day: name })}
-              value={range.start}
-              invalid={problems.has(index)}
-              onChange={(start) => set(index, { start })}
-            />
-            <span aria-hidden className="text-muted-foreground">
-              –
+            <span className="flex min-w-0 flex-1 items-center gap-1.5">
+              <ClockSelect
+                label={translate('schedulingSettingsFrom', { day: name })}
+                value={range.start}
+                invalid={problems.has(index)}
+                onChange={(start) => set(index, { start })}
+              />
+              <span aria-hidden className="text-muted-foreground">
+                –
+              </span>
+              <ClockSelect
+                label={translate('schedulingSettingsTo', { day: name })}
+                value={range.end}
+                invalid={problems.has(index)}
+                onChange={(end) => set(index, { end })}
+              />
             </span>
-            <ClockSelect
-              label={translate('schedulingSettingsTo', { day: name })}
-              value={range.end}
-              invalid={problems.has(index)}
-              onChange={(end) => set(index, { end })}
-            />
             <IconAction
               label={translate('schedulingSettingsRemoveWindow', { day: name })}
               tip={translate('schedulingSettingsRemoveRange')}
@@ -255,7 +258,7 @@ export function ClockSelect({
     <NativeSelect
       aria-label={label}
       aria-invalid={invalid || undefined}
-      wrapperClassName="w-full max-w-36 sm:w-28"
+      wrapperClassName="w-full max-w-36"
       className="tabular-nums"
       value={value}
       onChange={(event) => onChange(event.target.value)}
