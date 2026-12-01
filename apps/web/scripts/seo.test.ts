@@ -63,7 +63,15 @@ const isOurs = (href: string, from: string) => {
   return origin === platform || hostname === 'helvetly.com' || hostname.endsWith('.helvetly.com')
 }
 
-const markupOf = (html: string) => html.replace(/<script\b[\s\S]*?<\/script\b[^>]*>/gi, '')
+// Repeat until stable so a removal cannot join a new `<script` (CodeQL: incomplete sanitization).
+function markupOf(html: string) {
+  let previous
+  do {
+    previous = html
+    html = html.replace(/<script\b[\s\S]*?<\/script\b[^>]*>/gi, '')
+  } while (html !== previous)
+  return html
+}
 
 function failures(check: (page: { url: string; html: string }) => string[]) {
   const found = pages.flatMap(check)
