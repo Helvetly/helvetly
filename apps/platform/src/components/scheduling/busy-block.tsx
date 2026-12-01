@@ -4,6 +4,7 @@ import { Popover, PopoverContent, PopoverTrigger } from '@helvetly/ui/components
 import {
   ArrowUpRight,
   CalendarClock,
+  CalendarPlus,
   Check,
   CircleHelp,
   Clock,
@@ -19,6 +20,7 @@ import { translate } from '@/lib/i18n'
 import { calendarTint, clock, dayLabel, zoned, type Busy, type BusyGuest } from '@/lib/scheduling'
 
 import { MapLink } from './address-input'
+import { LinkEventDialog } from './calendar-links'
 import { LinkedText } from './linked-text'
 
 /**
@@ -49,55 +51,69 @@ export function BusyBlock({
   const tint = calendarTint(details?.color || block.color)
   const titleId = useId()
   const [open, setOpen] = useState(false)
+  const [linking, setLinking] = useState(false)
   return (
-    <Popover open={open} onOpenChange={setOpen}>
-      <PopoverTrigger asChild>
-        <button
-          type="button"
-          data-slot="busy-block"
-          className="absolute inset-x-0.5 flex cursor-pointer flex-col overflow-hidden rounded-md border-l-[3px] px-1.5 text-left text-caption leading-tight transition-[filter] outline-none hover:brightness-[0.97] focus-visible:ring-2 focus-visible:ring-ring/60 focus-visible:ring-inset"
-          style={{ top, height, ...tint }}
+    <>
+      <Popover open={open} onOpenChange={setOpen}>
+        <PopoverTrigger asChild>
+          <button
+            type="button"
+            data-slot="busy-block"
+            className="absolute inset-x-0.5 flex cursor-pointer flex-col overflow-hidden rounded-md border-l-[3px] px-1.5 text-left text-caption leading-tight transition-[filter] outline-none hover:brightness-[0.97] focus-visible:ring-2 focus-visible:ring-ring/60 focus-visible:ring-inset"
+            style={{ top, height, ...tint }}
+          >
+            <span className="sr-only">
+              {translate('schedCalendarEventBlock', {
+                title,
+                start: clock(start),
+                end: clock(end),
+              })}
+            </span>
+            {height >= 18 && (
+              <span
+                aria-hidden
+                className={`flex w-full min-w-0 items-center gap-1 font-medium ${height >= 34 ? 'pt-0.5' : 'my-auto'}`}
+              >
+                <CalendarClock aria-hidden className="size-3 shrink-0" />
+                <span className="truncate">{title}</span>
+              </span>
+            )}
+            {height >= 34 && (
+              <span aria-hidden className="w-full truncate tabular-nums opacity-80">
+                {details?.all_day ? translate('schedAllDay') : `${clock(start)}–${clock(end)}`}
+                {details?.location && height < 50 ? ` · ${details.location}` : ''}
+              </span>
+            )}
+            {height >= 50 && details?.location && (
+              <span aria-hidden className="w-full truncate opacity-80">
+                {details.location}
+              </span>
+            )}
+          </button>
+        </PopoverTrigger>
+        <PopoverContent
+          align="start"
+          aria-labelledby={titleId}
+          className="w-80 gap-3 p-4"
+          data-slot="busy-details"
         >
-          <span className="sr-only">
-            {translate('schedCalendarEventBlock', { title, start: clock(start), end: clock(end) })}
-          </span>
-          {height >= 18 && (
-            <span
-              aria-hidden
-              className={`flex w-full min-w-0 items-center gap-1 font-medium ${height >= 34 ? 'pt-0.5' : 'my-auto'}`}
-            >
-              <CalendarClock aria-hidden className="size-3 shrink-0" />
-              <span className="truncate">{title}</span>
-            </span>
-          )}
-          {height >= 34 && (
-            <span aria-hidden className="w-full truncate tabular-nums opacity-80">
-              {details?.all_day ? translate('schedAllDay') : `${clock(start)}–${clock(end)}`}
-              {details?.location && height < 50 ? ` · ${details.location}` : ''}
-            </span>
-          )}
-          {height >= 50 && details?.location && (
-            <span aria-hidden className="w-full truncate opacity-80">
-              {details.location}
-            </span>
-          )}
-        </button>
-      </PopoverTrigger>
-      <PopoverContent
-        align="start"
-        aria-labelledby={titleId}
-        className="w-80 gap-3 p-4"
-        data-slot="busy-details"
-      >
-        <BusyDetailsView
-          block={block}
-          zone={zone}
-          hostName={hostName}
-          titleId={titleId}
-          onLeave={() => setOpen(false)}
-        />
-      </PopoverContent>
-    </Popover>
+          <BusyDetailsView
+            block={block}
+            zone={zone}
+            hostName={hostName}
+            titleId={titleId}
+            onLeave={() => setOpen(false)}
+            onLink={() => {
+              setOpen(false)
+              setLinking(true)
+            }}
+          />
+        </PopoverContent>
+      </Popover>
+      {linking && block.link && (
+        <LinkEventDialog link={block.link} zone={zone} onClose={() => setLinking(false)} />
+      )}
+    </>
   )
 }
 
@@ -124,6 +140,7 @@ function BusyDetailsView({
   hostName,
   titleId,
   onLeave,
+  onLink,
 }: {
   block: Busy
   zone: string
@@ -131,8 +148,11 @@ function BusyDetailsView({
   titleId: string
   /** A client opened from a guest: the popover closes under its drawer. */
   onLeave: () => void
+  /** Opens "Make it a session" for an own event that can become one. */
+  onLink: () => void
 }) {
   const details = block.details
+  const suggested = block.link?.suggested_client
   const dot = (
     <span
       aria-hidden
@@ -171,6 +191,29 @@ function BusyDetailsView({
             </p>
           )}
           {details.guests?.length ? <Guests guests={details.guests} onLeave={onLeave} /> : null}
+          {block.link && (
+            <div className="grid gap-2">
+              {suggested && (
+                <p className="text-caption text-muted-foreground">
+                  {translate('schedLooksLikeSession', {
+                    name: suggested.participant
+                      ? `${suggested.participant.name} · ${suggested.name}`
+                      : suggested.name,
+                  })}
+                </p>
+              )}
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                className="justify-self-start"
+                onClick={onLink}
+              >
+                <CalendarPlus aria-hidden />
+                {translate('schedMakeItSession')}
+              </Button>
+            </div>
+          )}
           <div className="flex flex-wrap items-center justify-between gap-2 border-t pt-3">
             <span className="flex min-w-0 items-center gap-1.5 text-caption text-muted-foreground">
               <CalendarClock aria-hidden className="size-3.5 shrink-0" />

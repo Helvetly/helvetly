@@ -36,6 +36,7 @@ import { ImportDrawer } from '@/components/import/import-drawer'
 import { EditableValue, InlineAdd, InlineTextEditor } from '@/components/inline-add'
 import { ClientInvoices } from '@/components/invoices/client-invoices'
 import { ClientQuotes } from '@/components/quotes/client-quotes'
+import { CalendarSuggestions } from '@/components/scheduling/calendar-links'
 import { SessionsPanel } from '@/components/scheduling/sessions-panel'
 import { tabIcons } from '@/components/tab-icons'
 import { FillTemplateDrawer } from '@/components/templates/fill-drawer'
@@ -497,6 +498,8 @@ function Detail({
             </div>
           </Callout>
         )}
+
+        <CalendarSuggestions client={{ id: client.id, name: client.name }} />
 
         <Panel title={translate('contact')}>
           <Row

@@ -8,6 +8,7 @@ import { instantOf } from '@/lib/scheduling'
 import {
   emptyState,
   event,
+  fatimaBusy,
   LUCA,
   ME,
   occurrence,
@@ -19,6 +20,7 @@ import {
   type SchedulingState,
 } from '@/mocks/scheduling'
 
+import { engagement, page as listPage } from './api'
 import { closeHeidi, dark, desktop, Frame, pageParameters, phone } from './frame'
 
 const team = http.get('/api/v1/members', () => HttpResponse.json({ data: TEAM }))
@@ -1292,5 +1294,70 @@ export const StatusActionsBeforeStart: Story = {
     await expect(cancel.getByText('A late cancellation counts as a used session.')).toBeVisible()
     await userEvent.click(cancel.getByRole('button', { name: 'Cancel session' }))
     await toastShows('Session cancelled.')
+  },
+}
+
+/** Fatima's one running engagement: "Make it a session" picks it. */
+const fatimaEngagements = http.get('/api/v1/engagements', () =>
+  HttpResponse.json(
+    listPage([
+      engagement({ id: 'eng_fatima', number: 9, title: 'German lessons', status: 'active' }),
+    ]),
+  ),
+)
+
+/** A weekly lesson only in my calendar: Helvetly suggests the client, and the whole series becomes sessions. */
+export const CalendarEventMakeSession: Story = {
+  parameters: pageParameters('/scheduling', {}, [
+    team,
+    fatimaEngagements,
+    ...schedulingHandlers(sampleState({ busy: [...sampleBusy(), fatimaBusy()] })),
+  ]),
+  play: async () => {
+    const block = await body().findByRole('button', {
+      name: 'DDC online Fatima from a connected calendar, 10:00–11:00',
+    })
+    await userEvent.click(block)
+    const details = await popover()
+    await expect(details.getByText('Looks like a session with Fatima Umer')).toBeVisible()
+    await userEvent.click(details.getByRole('button', { name: 'Make it a session' }))
+    const dialog = within(await body().findByRole('dialog', { name: 'Make this event a session' }))
+    // Prefilled: the suggested client, its only active engagement and the whole series.
+    await expect(dialog.getByRole('button', { name: 'Client' })).toHaveTextContent('Fatima Umer')
+    await expect(await dialog.findByText('#9 German lessons')).toBeVisible()
+    await expect(
+      dialog.getByRole('button', { name: 'The whole series (12 events)' }),
+    ).toHaveAttribute('aria-pressed', 'true')
+    await expect(await dialog.findByText('Every week on Thu at 10:00 · 12 events')).toBeVisible()
+    await expect(dialog.getByText('No email goes to the client.')).toBeVisible()
+    await userEvent.click(dialog.getByRole('button', { name: 'Connect' }))
+    await toastShows('12 sessions added from your calendar')
+    // Adopted: its busy block leaves the calendar.
+    await waitFor(() =>
+      expect(
+        body().queryByRole('button', { name: /^DDC online Fatima from a connected calendar/ }),
+      ).not.toBeInTheDocument(),
+    )
+  },
+}
+
+/** An event Helvetly matched to nobody: no hint, the client is chosen in the dialog. */
+export const CalendarEventMakeSessionUnmatched: Story = {
+  play: async () => {
+    await userEvent.click(
+      await body().findByRole('button', {
+        name: 'DDC online Clark from a connected calendar, 13:00–14:30',
+      }),
+    )
+    const details = await popover()
+    await expect(details.queryByText(/Looks like a session/)).not.toBeInTheDocument()
+    await userEvent.click(details.getByRole('button', { name: 'Make it a session' }))
+    const dialog = within(await body().findByRole('dialog', { name: 'Make this event a session' }))
+    await expect(dialog.getByRole('button', { name: 'Client' })).toHaveTextContent(
+      'Choose a client',
+    )
+    // A single event: no series choice, and nothing to connect without a client.
+    await expect(dialog.queryByRole('button', { name: 'Only this event' })).not.toBeInTheDocument()
+    await expect(dialog.getByRole('button', { name: 'Connect' })).toBeDisabled()
   },
 }

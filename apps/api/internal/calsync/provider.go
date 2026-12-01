@@ -73,6 +73,7 @@ type change struct {
 	Removed    bool   // cancelled or deleted
 	Workspace  string // a Helvetly event's workspace (its private property), "" for others
 	Occurrence string
+	Series     string            // the provider's recurring event this is an instance of, "" for a single event
 	Details    store.BusyDetails // as the provider gives them; cleaned and sealed before they are stored
 }
 

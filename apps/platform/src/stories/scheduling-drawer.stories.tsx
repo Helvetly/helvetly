@@ -6,6 +6,7 @@ import { expect, fireEvent, fn, screen, userEvent, waitFor, within } from 'story
 
 import { RecordDrawersContext } from '@/components/record-link'
 import { SeriesDialog } from '@/components/scheduling/bits'
+import { CalendarSuggestions } from '@/components/scheduling/calendar-links'
 import { RequestCard } from '@/components/scheduling/requests'
 import { SessionDrawer, type DrawerTarget } from '@/components/scheduling/session-drawer'
 import { SessionsPanel } from '@/components/scheduling/sessions-panel'
@@ -13,12 +14,15 @@ import { TodayCard } from '@/components/scheduling/today-card'
 import type { MoveItem, MovePreview } from '@/lib/scheduling'
 import {
   emptyState,
+  FATIMA,
   sampleRequests,
   sampleState,
   schedulingHandlers,
   STORY_NOW,
   TEAM,
 } from '@/mocks/scheduling'
+
+import { engagement, page } from './pages/api'
 
 const ZONE = 'Europe/Zurich'
 const state = sampleState()
@@ -979,6 +983,125 @@ export const ClientWithoutSessions: Story = {
   play: async ({ canvasElement }) => {
     await new Promise((resolve) => setTimeout(resolve, 200))
     await expect(within(canvasElement).queryByText('Sessions')).not.toBeInTheDocument()
+  },
+}
+
+const fatimaEngagements = http.get('/api/v1/engagements', () =>
+  HttpResponse.json(
+    page([engagement({ id: 'eng_fatima', number: 9, title: 'German lessons', status: 'active' })]),
+  ),
+)
+const withMatches = () => ({
+  msw: {
+    handlers: [
+      team,
+      fatimaEngagements,
+      ...schedulingHandlers(sampleState({ occurrences: [] })),
+      plainClient,
+    ],
+  },
+})
+const suggestionRow = (text: string | RegExp) =>
+  waitFor(() => expect(screen.getByText(text)).toBeVisible())
+const reviewDialog = async () =>
+  within(await screen.findByRole('dialog', { name: 'Connect existing events' }))
+
+/** An engagement without sessions whose lessons are in my calendar: review the found groups and connect the ticked. */
+export const EngagementCalendarSuggestions: Story = {
+  parameters: withMatches(),
+  render: () => (
+    <div className="max-w-xl">
+      <SessionsPanel
+        client={FATIMA}
+        engagement={{ id: 'eng_fatima', title: 'German lessons' }}
+        now={STORY_NOW}
+      />
+      <Toaster />
+    </div>
+  ),
+  play: async ({ canvasElement }) => {
+    const panel = within(canvasElement)
+    await suggestionRow(
+      'We found 13 events in your calendar that look like sessions with Fatima Umer.',
+    )
+    await expect(panel.getByText('No sessions yet.')).toBeVisible()
+    await userEvent.click(panel.getByRole('button', { name: 'Connect existing events' }))
+    const dialog = await reviewDialog()
+    // Fatima's groups only, the series first, all ticked; the unmatched Clark event is not offered.
+    const boxes = dialog.getAllByRole('checkbox')
+    await expect(boxes).toHaveLength(2)
+    await expect(boxes[0]).toHaveAccessibleName(
+      /DDC online Fatima.*Every week on Thu at 10:00 · 12 events/,
+    )
+    boxes.forEach((box) => expect(box).toBeChecked())
+    await expect(dialog.queryByText(/Clark/)).not.toBeInTheDocument()
+    // The engagement is this one: no engagement to choose.
+    await expect(dialog.queryByText('Engagement')).not.toBeInTheDocument()
+    await userEvent.click(dialog.getByRole('checkbox', { name: /extra lesson/ }))
+    await userEvent.click(dialog.getByRole('button', { name: 'Connect 12 events' }))
+    await waitFor(() =>
+      expect(screen.getByText('12 sessions added from your calendar')).toBeVisible(),
+    )
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    // The unticked one is still suggested.
+    await suggestionRow(
+      'We found 1 event in your calendar that looks like a session with Fatima Umer.',
+    )
+  },
+}
+
+/** "Not a session" hides a group for good; the last one gone, the row goes too. */
+export const CalendarSuggestionDismiss: Story = {
+  parameters: withMatches(),
+  render: () => (
+    <div className="max-w-xl">
+      <CalendarSuggestions client={FATIMA} />
+    </div>
+  ),
+  play: async ({ canvasElement }) => {
+    await suggestionRow(/We found 13 events/)
+    await userEvent.click(
+      within(canvasElement).getByRole('button', { name: 'Connect existing events' }),
+    )
+    const dialog = await reviewDialog()
+    await userEvent.click(
+      dialog.getByRole('button', { name: 'Not a session: Fatima – extra lesson' }),
+    )
+    await waitFor(() => expect(dialog.getAllByRole('checkbox')).toHaveLength(1))
+    await expect(dialog.getByRole('button', { name: 'Connect 12 events' })).toBeEnabled()
+    await userEvent.click(dialog.getByRole('button', { name: 'Not a session: DDC online Fatima' }))
+    await waitFor(() => expect(dialog.queryAllByRole('checkbox')).toHaveLength(0))
+    await expect(dialog.getByRole('button', { name: 'Connect 0 events' })).toBeDisabled()
+    await userEvent.click(dialog.getByRole('button', { name: 'Cancel' }))
+    await waitFor(() =>
+      expect(within(canvasElement).queryByText(/We found/)).not.toBeInTheDocument(),
+    )
+  },
+}
+
+/** On the client: the review offers the client's engagement, prefilled while exactly one is active. */
+export const ClientCalendarSuggestions: Story = {
+  parameters: withMatches(),
+  render: () => (
+    <div className="max-w-xl">
+      <CalendarSuggestions client={FATIMA} />
+      <Toaster />
+    </div>
+  ),
+  play: async ({ canvasElement }) => {
+    await suggestionRow(/We found 13 events/)
+    await userEvent.click(
+      within(canvasElement).getByRole('button', { name: 'Connect existing events' }),
+    )
+    const dialog = await reviewDialog()
+    await expect(await dialog.findByText('#9 German lessons')).toBeVisible()
+    await userEvent.click(dialog.getByRole('button', { name: 'Connect 13 events' }))
+    await waitFor(() =>
+      expect(screen.getByText('13 sessions added from your calendar')).toBeVisible(),
+    )
+    await waitFor(() =>
+      expect(within(canvasElement).queryByText(/We found/)).not.toBeInTheDocument(),
+    )
   },
 }
 

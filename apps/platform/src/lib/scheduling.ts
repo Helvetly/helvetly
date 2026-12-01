@@ -182,6 +182,46 @@ export type Busy = {
   ends_at: string
   color?: string | null
   details?: BusyDetails | null
+  /** Only on the viewer's own events with details: how it becomes a Helvetly session. */
+  link?: BusyLink | null
+}
+export type BusyLink = {
+  /** Links just this one event. */
+  event_key: string
+  /** Links the whole recurring series; null when the event does not repeat. */
+  series_key: string | null
+  /** Upcoming events in that series (1 when it does not repeat). */
+  series_count: number
+  /** Helvetly's guess from the title or the guests' addresses; null when none or dismissed. */
+  suggested_client: (Person & { participant: Person | null }) | null
+}
+
+/** Imported calendar events that look like one client's sessions: one event, or a series (recurring first). */
+export type CalendarMatch = {
+  /** Passed back to link or dismiss. */
+  key: string
+  provider: 'google' | 'microsoft'
+  calendar: string
+  title: string
+  location: string | null
+  recurring: boolean
+  /** The Helvetly series it becomes; null for a single event and for a series whose rule does not map. */
+  repeats: { freq: 'weekly'; interval: number; by_day: Weekday[]; until: string | null } | null
+  count: number
+  first_starts_at: string
+  last_starts_at: string
+  duration_minutes: number
+  /** The first five upcoming starts. */
+  starts: string[]
+  client: Person | null
+  participant: Person | null
+  matched_by: 'email' | 'name' | null
+}
+export type CalendarLinkInput = {
+  key: string
+  client_id: string
+  engagement_id?: string | null
+  participant_contact_id?: string | null
 }
 
 export type EventType = {
@@ -338,6 +378,18 @@ export const schedulingApi = {
     ).data,
   busy: async (query: { from: string; to: string; host?: string }) =>
     (await request<One<Busy[]>>(`/scheduling/busy?${queryOf(query)}`)).data,
+  calendarMatches: async (query: { client_id?: string; key?: string }) =>
+    (await request<One<CalendarMatch[]>>(`/scheduling/calendar-matches?${queryOf(query)}`)).data,
+  /** Adopts the calendar event (or series) as sessions; no email goes to the client. */
+  linkCalendar: async (body: CalendarLinkInput) =>
+    (
+      await request<One<{ event_id: string; sessions: number; as_series: boolean }>>(
+        '/scheduling/calendar-links',
+        send('POST', body),
+      )
+    ).data,
+  dismissMatch: (key: string) =>
+    request<unknown>('/scheduling/calendar-matches/dismiss', send('POST', { key })),
   conflicts: async (query: {
     host_id: string
     starts_at: string
@@ -430,6 +482,7 @@ export const schedulingKeys = {
   event: (id: string) => ['scheduling', 'event', id] as const,
   busy: (query: object) => ['scheduling', 'busy', query] as const,
   conflicts: (query: object) => ['scheduling', 'conflicts', query] as const,
+  matches: (query: object) => ['scheduling', 'matches', query] as const,
   requests: ['scheduling', 'requests'] as const,
   settings: ['scheduling', 'settings'] as const,
   eventTypes: ['scheduling', 'event-types'] as const,
@@ -451,6 +504,15 @@ export function useBusy(query: { from: string; to: string; host?: string }, enab
     queryKey: schedulingKeys.busy(query),
     queryFn: () => schedulingApi.busy(query),
     placeholderData: keepPreviousData,
+    enabled,
+  })
+}
+
+/** Calendar events that look like sessions: a client's, or exactly one group by `key`. */
+export function useCalendarMatches(query: { client_id?: string; key?: string }, enabled = true) {
+  return useQuery({
+    queryKey: schedulingKeys.matches(query),
+    queryFn: () => schedulingApi.calendarMatches(query),
     enabled,
   })
 }
@@ -773,6 +835,30 @@ export function recurrenceSummary(rule: Recurrence, start: string): string {
   }
   if (rule.count) return translate('schedSummaryCount', { rule: text, count: rule.count })
   return text
+}
+
+/**
+ * A found calendar group in one line, in `zone`: "Every week on Tue at 10:00 · 12 events" for a series that maps,
+ * "3 events from Tue, 1 Dec" for one that does not, "Tue, 1 Dec, 10:00" for a single event.
+ */
+export function matchSummary(
+  match: Pick<CalendarMatch, 'repeats' | 'count' | 'first_starts_at'>,
+  zone: string,
+) {
+  const first = zoned(match.first_starts_at, zone)
+  const time = clock(first.minutes)
+  if (match.repeats)
+    return translate('schedMatchRepeats', {
+      rule: recurrenceSummary(
+        { freq: 'weekly', interval: match.repeats.interval, by_day: match.repeats.by_day },
+        first.date,
+      ),
+      time,
+      count: match.count,
+    })
+  if (match.count > 1)
+    return translate('schedMatchEvents', { count: match.count, date: dayLabel(first.date) })
+  return `${dayLabel(first.date)}, ${time}`
 }
 
 /** Units one session uses on an engagement by default: hours for `hour`, an 8-hour day for `day`, else 1. */

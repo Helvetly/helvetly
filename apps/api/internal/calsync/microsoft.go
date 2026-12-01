@@ -123,13 +123,14 @@ func (t msTime) instant() (time.Time, bool) {
 }
 
 type msEvent struct {
-	ID          string  `json:"id"`
-	ETag        string  `json:"@odata.etag"`
-	ShowAs      string  `json:"showAs"`
-	IsCancelled bool    `json:"isCancelled"`
-	Start       *msTime `json:"start"`
-	End         *msTime `json:"end"`
-	Removed     *struct {
+	ID             string  `json:"id"`
+	SeriesMasterID string  `json:"seriesMasterId"`
+	ETag           string  `json:"@odata.etag"`
+	ShowAs         string  `json:"showAs"`
+	IsCancelled    bool    `json:"isCancelled"`
+	Start          *msTime `json:"start"`
+	End            *msTime `json:"end"`
+	Removed        *struct {
 		Reason string `json:"reason"`
 	} `json:"@removed"`
 	OnlineMeeting *struct {
@@ -254,7 +255,7 @@ func (m *microsoft) changes(ctx context.Context, s session, cal, token string, n
 			return changes{}, err
 		}
 		for _, e := range res.Value {
-			c := change{ID: e.ID, Removed: e.Removed != nil || e.IsCancelled,
+			c := change{ID: e.ID, Series: e.SeriesMasterID, Removed: e.Removed != nil || e.IsCancelled,
 				Details: store.BusyDetails{Title: e.Subject, Description: e.BodyPreview, URL: e.WebLink, AllDay: e.IsAllDay,
 					Guests: e.guests()}}
 			if e.Location != nil {

@@ -12,6 +12,7 @@ import { isOpen, useOccurrences, zoned, type Occurrence, type Person } from '@/l
 import { getWorkspaceTimezone } from '@/lib/timezone'
 
 import { StatusBadge } from './bits'
+import { CalendarSuggestions } from './calendar-links'
 import { whenLabel } from './requests'
 import { SessionDrawer, type DrawerTarget } from './session-drawer'
 
@@ -84,6 +85,9 @@ export function SessionsPanel({
         )
       }
     >
+      {engagement && (
+        <CalendarSuggestions client={client} engagement={engagement} className="mb-3" />
+      )}
       {next.length === 0 && held.length === 0 ? (
         <p className="text-body-sm text-muted-foreground">{translate('schedNoSessionsYet')}</p>
       ) : (

@@ -273,6 +273,7 @@ func (q Q) DeleteCalendarWatch(ctx context.Context, id string) error {
 type BusyBlock struct {
 	ConnectionID     string
 	ExternalID       string // "<calendar>|<event>"
+	SeriesID         string // "<calendar>|<recurring event>" of a provider series' instance, else empty
 	UserID           string
 	StartsAt, EndsAt time.Time
 	Sealed           []byte
@@ -313,17 +314,21 @@ func (q Q) SaveCalendarBusy(ctx context.Context, connectionID string, blocks []B
 			return err
 		}
 		ids, starts, ends := make([]string, len(blocks)), make([]time.Time, len(blocks)), make([]time.Time, len(blocks))
-		sealed := make([][]byte, len(blocks))
+		sealed, series := make([][]byte, len(blocks)), make([]*string, len(blocks))
 		for i, b := range blocks {
 			ids[i], starts[i], ends[i], sealed[i] = b.ExternalID, b.StartsAt, b.EndsAt, b.Sealed
+			if b.SeriesID != "" {
+				series[i] = &b.SeriesID
+			}
 		}
-		_, err := q.db.Exec(ctx, `INSERT INTO calendar_busy (connection_id, external_id, workspace_id, user_id, starts_at, ends_at, details)
-			SELECT c.id, b.i, c.workspace_id, c.user_id, b.s, b.e, b.d
-			FROM unnest($2::text[], $3::timestamptz[], $4::timestamptz[], $5::bytea[]) AS b(i, s, e, d)
+		_, err := q.db.Exec(ctx, `INSERT INTO calendar_busy (connection_id, external_id, workspace_id, user_id, starts_at, ends_at, details,
+				series_id)
+			SELECT c.id, b.i, c.workspace_id, c.user_id, b.s, b.e, b.d, b.r
+			FROM unnest($2::text[], $3::timestamptz[], $4::timestamptz[], $5::bytea[], $6::text[]) AS b(i, s, e, d, r)
 			JOIN calendar_connections c ON c.id = $1
 			ON CONFLICT (connection_id, external_id) DO UPDATE SET starts_at = excluded.starts_at, ends_at = excluded.ends_at,
-				details = excluded.details`,
-			connectionID, ids, starts, ends, sealed)
+				details = excluded.details, series_id = excluded.series_id`,
+			connectionID, ids, starts, ends, sealed, series)
 		return err
 	})
 }
@@ -337,8 +342,8 @@ func (q Q) ClearCalendarBusy(ctx context.Context, connectionID string) error {
 // CalendarBusy lists the hosts' busy blocks overlapping [from, to), by start, with their calendar's name, colour and
 // sharing.
 func (q Q) CalendarBusy(ctx context.Context, workspaceID string, userIDs []string, from, to time.Time) ([]BusyBlock, error) {
-	rows, err := q.db.Query(ctx, `SELECT b.connection_id, b.external_id, b.user_id, b.starts_at, b.ends_at, b.details,
-			coalesce(s.name, ''), coalesce(s.color, ''), c.provider, coalesce(s.share_details, false)
+	rows, err := q.db.Query(ctx, `SELECT b.connection_id, b.external_id, coalesce(b.series_id, ''), b.user_id, b.starts_at, b.ends_at,
+			b.details, coalesce(s.name, ''), coalesce(s.color, ''), c.provider, coalesce(s.share_details, false)
 		FROM calendar_busy b
 		JOIN calendar_connections c ON c.id = b.connection_id AND c.status = 'active'
 		LEFT JOIN calendar_sources s ON s.connection_id = b.connection_id AND s.calendar_id = split_part(b.external_id, '|', 1)
@@ -349,7 +354,7 @@ func (q Q) CalendarBusy(ctx context.Context, workspaceID string, userIDs []strin
 	}
 	return pgx.CollectRows(rows, func(r pgx.CollectableRow) (BusyBlock, error) {
 		var b BusyBlock
-		return b, r.Scan(&b.ConnectionID, &b.ExternalID, &b.UserID, &b.StartsAt, &b.EndsAt, &b.Sealed, &b.CalendarName, &b.Color,
+		return b, r.Scan(&b.ConnectionID, &b.ExternalID, &b.SeriesID, &b.UserID, &b.StartsAt, &b.EndsAt, &b.Sealed, &b.CalendarName, &b.Color,
 			&b.Provider, &b.Shared)
 	})
 }
@@ -366,21 +371,26 @@ type CalendarLink struct {
 	ETag                                   *string
 	PushedSequence                         int
 	State                                  string // ok | detached
+	// Adopted: the member's own imported event, linked to the session: updated where it is, never deleted on a
+	// disconnect.
+	Adopted bool
 }
 
 // SaveCalendarLink records a push (back to ok).
 func (q Q) SaveCalendarLink(ctx context.Context, l CalendarLink) error {
-	_, err := q.db.Exec(ctx, `INSERT INTO calendar_event_links (connection_id, occurrence_id, external_id, etag, pushed_sequence, state)
-		VALUES ($1, $2, $3, $4, $5, 'ok') ON CONFLICT (connection_id, occurrence_id) DO UPDATE SET external_id = $3, etag = $4,
-		pushed_sequence = $5, state = 'ok'`, l.ConnectionID, l.OccurrenceID, l.ExternalID, l.ETag, l.PushedSequence)
+	_, err := q.db.Exec(ctx, `INSERT INTO calendar_event_links (connection_id, occurrence_id, external_id, etag, pushed_sequence, state,
+			adopted)
+		VALUES ($1, $2, $3, $4, $5, 'ok', $6) ON CONFLICT (connection_id, occurrence_id) DO UPDATE SET external_id = $3, etag = $4,
+		pushed_sequence = $5, state = 'ok', adopted = calendar_event_links.adopted AND calendar_event_links.external_id = $3 OR $6`,
+		l.ConnectionID, l.OccurrenceID, l.ExternalID, l.ETag, l.PushedSequence, l.Adopted)
 	return err
 }
 
-const linkColumns = `connection_id, occurrence_id, external_id, etag, pushed_sequence, state`
+const linkColumns = `connection_id, occurrence_id, external_id, etag, pushed_sequence, state, adopted`
 
 func scanLink(r pgx.CollectableRow) (CalendarLink, error) {
 	var l CalendarLink
-	return l, r.Scan(&l.ConnectionID, &l.OccurrenceID, &l.ExternalID, &l.ETag, &l.PushedSequence, &l.State)
+	return l, r.Scan(&l.ConnectionID, &l.OccurrenceID, &l.ExternalID, &l.ETag, &l.PushedSequence, &l.State, &l.Adopted)
 }
 
 func (q Q) calendarLink(ctx context.Context, where string, a, b string) (CalendarLink, error) {

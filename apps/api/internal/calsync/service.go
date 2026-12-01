@@ -497,6 +497,9 @@ func (s *Service) cleanUp(ctx context.Context, p provider, c store.CalendarConne
 		return
 	}
 	for _, l := range links {
+		if l.Adopted { // the member's own event before it was linked: it stays theirs
+			continue
+		}
 		cal, id := splitExternal(l.ExternalID)
 		if err := p.remove(ctx, sess, cal, id); err != nil {
 			s.log.WarnContext(ctx, "calendar clean-up: event not removed", "connection", c.ID, "error", err)
