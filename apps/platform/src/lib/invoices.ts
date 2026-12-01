@@ -248,6 +248,8 @@ export type Invoice = Totals & {
   unconfirmed_reminders?: { seq: number; at: string; kind: string; offset_days: number }[]
   issued_at: string | null
   sent_at: string | null
+  /** The business chose not to send it through Helvetly: its Sent step shows skipped. */
+  send_skipped_at?: string | null
   created_at: string
   updated_at: string
   /** Receivable kinds only; allocation is derived by the server on read. */
@@ -598,6 +600,8 @@ export type SendInput = {
   email?: boolean
   /** With email false, false takes a mark as sent back. */
   sent?: boolean
+  /** With email false: true records it won't be sent through Helvetly, false takes that back. */
+  skipped?: boolean
 }
 export type PaymentInput = {
   request_id?: string

@@ -34,6 +34,7 @@ type sendOptions struct {
 	Message           json.RawMessage `json:"message"`
 	Email             *bool           `json:"email"`
 	Sent              *bool           `json:"sent"`
+	Skipped           *bool           `json:"skipped"`
 }
 
 func (s *Service) send(w http.ResponseWriter, r *http.Request, sess store.Session) error {
@@ -53,6 +54,9 @@ func (s *Service) send(w http.ResponseWriter, r *http.Request, sess store.Sessio
 		return ErrIssuedElsewhere
 	}
 	if body.Email != nil && !*body.Email {
+		if body.Skipped != nil {
+			return s.skipSend(w, r, sess, inv, *body.Skipped)
+		}
 		if body.Sent != nil && !*body.Sent {
 			return s.unmarkSent(w, r, sess, inv)
 		}
@@ -202,6 +206,31 @@ func (s *Service) unmarkSent(w http.ResponseWriter, r *http.Request, sess store.
 		}
 		if !cleared {
 			return invalidState("This invoice was emailed to the client, so it stays sent.")
+		}
+	}
+	return s.respond(w, r, sess, http.StatusOK, inv.ID)
+}
+
+// skipSend records that the invoice will not be sent through Helvetly (the progress moves on to Paid), or takes that
+// back. Audited, never a money event; a repeat changes nothing. A sent invoice has nothing to skip.
+func (s *Service) skipSend(w http.ResponseWriter, r *http.Request, sess store.Session, inv store.Invoice, skipped bool) error {
+	if inv.Status == "void" || inv.Status == "replaced" {
+		return invalidState("A voided or replaced invoice cannot be changed.")
+	}
+	if skipped && inv.SentAt != nil {
+		return invalidState("This invoice was sent already.")
+	}
+	if skipped != (inv.SendSkippedAt != nil) {
+		kind := map[bool]string{true: "invoice.send_skipped", false: "invoice.send_unskipped"}[skipped]
+		err := s.db.Tx(r.Context(), func(q store.Q) error {
+			changed, err := q.SetSendSkipped(r.Context(), inv.ID, skipped, s.now())
+			if err != nil || !changed {
+				return err
+			}
+			return s.logEvent(r.Context(), q, sess, kind, inv.ID, map[string]any{"number": deref(inv.Number)})
+		})
+		if err != nil {
+			return fmt.Errorf("skip sending invoice %s: %w", inv.ID, err)
 		}
 	}
 	return s.respond(w, r, sess, http.StatusOK, inv.ID)

@@ -3763,7 +3763,7 @@
         "operationId": "send_invoice",
         "tags": ["Invoices"],
         "summary": "Email an issued invoice, or mark it sent",
-        "description": "Emails the issued document's PDF (with the client's e-invoice XML attached when the client asked for one, einvoice_format) and records a delivery; the invoice's sent_at is set. Drafts, void and replaced documents cannot be emailed (409 invalid_state); invoices imported as issued elsewhere cannot be sent (409 issued_elsewhere); 503 mail_unavailable when the server has no email. 422 validation_failed on to/cc/subject/message (details.fields). Overlapping sends or a changed expected_amount_due are refused with 409. A later send emails another copy. On 502 delivery_uncertain the mail server may have accepted the message; verify delivery before resending. Send {} to use the defaults. email false only marks the invoice sent (its PDF handed over another way): no email, no delivery, mail need not be set up; an invoice sent already keeps its first sent_at; 409 invalid_state for a void invoice. email false with sent false takes the mark back (sent_at cleared), refused with 409 invalid_state once the invoice was emailed.",
+        "description": "Emails the issued document's PDF (with the client's e-invoice XML attached when the client asked for one, einvoice_format) and records a delivery; the invoice's sent_at is set. Drafts, void and replaced documents cannot be emailed (409 invalid_state); invoices imported as issued elsewhere cannot be sent (409 issued_elsewhere); 503 mail_unavailable when the server has no email. 422 validation_failed on to/cc/subject/message (details.fields). Overlapping sends or a changed expected_amount_due are refused with 409. A later send emails another copy. On 502 delivery_uncertain the mail server may have accepted the message; verify delivery before resending. Send {} to use the defaults. email false only marks the invoice sent (its PDF handed over another way): no email, no delivery, mail need not be set up; an invoice sent already keeps its first sent_at; 409 invalid_state for a void invoice. email false with sent false takes the mark back (sent_at cleared), refused with 409 invalid_state once the invoice was emailed. email false with skipped true or false records or takes back that the invoice will not be sent through Helvetly (send_skipped_at).",
         "parameters": [
           {
             "name": "id",
@@ -9203,6 +9203,11 @@
             "type": ["string", "null"],
             "format": "date-time"
           },
+          "send_skipped_at": {
+            "type": ["string", "null"],
+            "format": "date-time",
+            "description": "When the business chose not to send the invoice through Helvetly; null otherwise or once taken back."
+          },
           "created_at": {
             "type": "string",
             "format": "date-time"
@@ -11068,6 +11073,10 @@
             "type": "boolean",
             "default": true,
             "description": "With email false, false takes back a mark as sent: sent_at is cleared. 409 invalid_state when the invoice was emailed."
+          },
+          "skipped": {
+            "type": "boolean",
+            "description": "With email false, true records that the invoice will not be sent through Helvetly (send_skipped_at is set; audited as invoice.send_skipped; 409 invalid_state once it was sent) and false takes that back (invoice.send_unskipped). Nothing is emailed or marked sent."
           }
         },
         "required": [],
