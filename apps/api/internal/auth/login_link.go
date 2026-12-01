@@ -18,10 +18,10 @@ import (
 var errLinkInvalid = &apiError{status: http.StatusGone, code: "link_invalid", message: "This link is invalid, used or expired."}
 
 // CreateLoginLink stores a link for the person in the workspace and returns its token, the secret for the URL.
-func CreateLoginLink(ctx context.Context, q store.Q, userID, workspaceID, note string, now, expires time.Time) (string, error) {
+func CreateLoginLink(ctx context.Context, q store.Q, l store.LoginLink, now, expires time.Time) (string, error) {
 	token := rand.Text()
-	err := q.CreateLoginLink(ctx, store.LoginLink{ID: NewID("lnk"), UserID: userID, WorkspaceID: workspaceID, Note: note},
-		hashSecret(token), now, expires)
+	l.ID = NewID("lnk")
+	err := q.CreateLoginLink(ctx, l, hashSecret(token), now, expires)
 	return token, err
 }
 
