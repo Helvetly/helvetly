@@ -74,10 +74,11 @@ func (q Q) MergeClientIntoParticipant(ctx context.Context, workspaceID, source, 
 			AND NOT EXISTS (SELECT 1 FROM document_links o WHERE o.document_id = l.document_id AND o.target_type = 'client' AND o.target_id = $3)`,
 		`DELETE FROM document_links WHERE workspace_id = $1 AND target_type = 'client' AND target_id = $2`,
 		// what was shared with the person is shared with the participant
-		`INSERT INTO document_participant_shares (document_id, contact_id, client_id, workspace_id, shared_by, created_at)
-			SELECT document_id, $4, $3, $1, shared_by, created_at FROM document_shares WHERE workspace_id = $1 AND client_id = $2
+		`INSERT INTO document_participant_shares (document_id, contact_id, client_id, workspace_id, shared_by, created_at, auto)
+			SELECT document_id, $4, $3, $1, shared_by, created_at, auto FROM document_shares WHERE workspace_id = $1 AND client_id = $2
 				AND (expires_at IS NULL OR expires_at > now())
 			ON CONFLICT (document_id, contact_id) DO NOTHING`,
+		`UPDATE documents SET auto_shared_with = $4 WHERE workspace_id = $1 AND auto_shared_with = $2 AND $3 <> ''`,
 		`DELETE FROM document_shares WHERE workspace_id = $1 AND client_id = $2`,
 		`INSERT INTO folder_shares (folder_id, client_id, contact_id, workspace_id, shared_by, denied, created_at)
 			SELECT folder_id, $3, $4, $1, shared_by, denied, created_at FROM folder_shares

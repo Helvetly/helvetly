@@ -9,6 +9,11 @@ import (
 	"golang.org/x/text/unicode/norm"
 )
 
+// TemplateWords: words that mark a file as a template, sample or draft (en, de, fr, it), as whole words of its name
+// or text.
+var TemplateWords = regexp.MustCompile(`(?i)(^|[^\p{L}])(template|sample|draft|specimen|vorlage|muster|mustervertrag|` +
+	`entwurf|modèle|modele|exemple|brouillon|modello|bozza|esempio|fac-simile|facsimile)([^\p{L}]|$)`)
+
 // MaxLen is a tag's longest length.
 const MaxLen = 32
 

@@ -52,6 +52,7 @@ import { PdfView } from '@/components/invoices/pdf-view'
 import { LookupStatus } from '@/components/load-error'
 import { LoadError } from '@/components/load-error'
 import { RecordLink, RecordPageButton, RecordPageContext } from '@/components/record-link'
+import { HelpTip } from '@/components/settings/help-tip'
 import { Person } from '@/components/user-avatar'
 import { useAI } from '@/lib/ai'
 import { ApiError } from '@/lib/api'
@@ -854,7 +855,14 @@ function ClientsPanel({
                     {link && <span>{translate('documentShareLinkedHint')}</span>}
                     {link && <span aria-hidden>·</span>}
                     {via ? (
-                      <span>{translate(RECORD_VIA[via])}</span>
+                      <>
+                        <span className="whitespace-nowrap">
+                          {translate('documentShareInPortal')}
+                        </span>
+                        <HelpTip label={translate(RECORD_VIA[via])}>
+                          {translate(RECORD_VIA[via])}
+                        </HelpTip>
+                      </>
                     ) : share ? (
                       <ExpiryMenu
                         name={name}

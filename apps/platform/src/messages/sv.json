@@ -6748,6 +6748,7 @@
   "documentShareNoEmail": "Synlig i kundens portal — inget e-postmeddelande skickas.",
   "documentShareVisibleToggle": "Synlig i {name}s portal",
   "documentShareNotVisible": "Inte i portalen",
+  "documentShareInPortal": "I portalen",
   "documentShareViaInvoice": "I portalen med fakturan",
   "documentShareViaQuote": "I portalen med offerten",
   "documentShareViaSignature": "I portalen med signaturbegäran",

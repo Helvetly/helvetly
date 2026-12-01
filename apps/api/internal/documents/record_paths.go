@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"helvetly.com/api/internal/store"
+	"helvetly.com/api/internal/tags"
 )
 
 // Record paths: AI filing and organizing put a client's records into Clients/<client>/<record type>/<year> (contracts
@@ -194,11 +195,6 @@ func inSystemTree(folders []store.Folder, f store.Folder) bool {
 	return false
 }
 
-// templateWords: words that mark a file as a template, sample or draft (en, de, fr, it), as whole words of its name
-// or text.
-var templateWords = regexp.MustCompile(`(?i)(^|[^\p{L}])(template|sample|draft|specimen|vorlage|muster|mustervertrag|` +
-	`entwurf|modèle|modele|exemple|brouillon|modello|bozza|esempio|fac-simile|facsimile)([^\p{L}]|$)`)
-
 // placeholders: blanks left to fill: "[Name]", "{{name}}", "<<Name>>", "______", "........".
 var placeholders = regexp.MustCompile(`\[[^\]\n]{1,40}\]|\{\{[^}\n]{0,40}\}\}|<<[^>\n]{0,40}>>|_{5,}|\.{8,}|…{3,}`)
 
@@ -207,9 +203,9 @@ var placeholders = regexp.MustCompile(`\[[^\]\n]{1,40}\]|\{\{[^}\n]{0,40}\}\}|<<
 // or a blank or placeholder in the text). The reason is recorded with the filing.
 func completedContract(name, text string, model bool, modelReason string) (bool, string) {
 	switch {
-	case templateWords.MatchString(name):
+	case tags.TemplateWords.MatchString(name):
 		return false, "The file name marks it as a template, sample or draft."
-	case templateWords.MatchString(text):
+	case tags.TemplateWords.MatchString(text):
 		return false, "Its text marks it as a template, sample or draft."
 	case placeholders.MatchString(text):
 		return false, "Its text has blanks or placeholders to fill in."

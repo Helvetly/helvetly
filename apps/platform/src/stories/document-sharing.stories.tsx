@@ -408,13 +408,27 @@ export const SidebarSeenWithItsInvoice: Story = {
   render: () => preview,
   play: async () => {
     const panel = await sidebar()
-    await expect(await panel.findByText('In the portal with the invoice')).toBeVisible()
+    // One short line: the record it comes with is the help icon's tooltip.
+    const status = await panel.findByText('In portal')
+    await expect(status).toBeVisible()
+    const line = status.parentElement ?? status
+    await expect(line).toHaveTextContent(/^Linked·In portal$/)
+    const lineHeight = Number.parseFloat(getComputedStyle(line).lineHeight)
+    await expect(line.getBoundingClientRect().height).toBeLessThanOrEqual(
+      Math.max(lineHeight, 16) + 1,
+    )
     const toggle = panel.getByRole('switch', { name: 'Visible in Meier GmbH’s portal' })
     await expect(toggle).toBeChecked()
     await expect(toggle).toBeDisabled()
     await expect(panel.queryByText('Not in portal')).not.toBeInTheDocument()
+    await userEvent.hover(panel.getByRole('button', { name: 'In the portal with the invoice' }))
+    await expect(await body().findByRole('tooltip')).toHaveTextContent(
+      'In the portal with the invoice',
+    )
     await userEvent.hover(toggle.parentElement ?? toggle)
-    await expect(await body().findByRole('tooltip')).toHaveTextContent('not shared separately')
+    await waitFor(() =>
+      expect(body().getByRole('tooltip')).toHaveTextContent('not shared separately'),
+    )
   },
 }
 

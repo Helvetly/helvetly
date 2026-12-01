@@ -6748,6 +6748,7 @@
   "documentShareNoEmail": "Zichtbaar in het klantenportaal — er wordt geen e-mail verzonden.",
   "documentShareVisibleToggle": "Zichtbaar in het portaal van {name}",
   "documentShareNotVisible": "Niet in portaal",
+  "documentShareInPortal": "In portaal",
   "documentShareViaInvoice": "In het portaal bij de factuur",
   "documentShareViaQuote": "In het portaal bij de offerte",
   "documentShareViaSignature": "In het portaal bij het ondertekeningsverzoek",

@@ -6748,6 +6748,7 @@
   "documentShareNoEmail": "Visibile nel portale del cliente — non viene inviata nessuna email.",
   "documentShareVisibleToggle": "Visibile nel portale di {name}",
   "documentShareNotVisible": "Non nel portale",
+  "documentShareInPortal": "Nel portale",
   "documentShareViaInvoice": "Nel portale con la fattura",
   "documentShareViaQuote": "Nel portale con il preventivo",
   "documentShareViaSignature": "Nel portale con la richiesta di firma",

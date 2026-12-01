@@ -50,7 +50,8 @@ const autoTagSQL = `WITH RECURSIVE up AS (
 		-- the record's client, never a draft invoice's
 		coalesce(CASE WHEN inv.kind IS NOT NULL THEN CASE WHEN inv.status <> 'draft' THEN inv.client_id END
 			ELSE coalesce(qt.client_id, qc.client_id, eg.client_id) END, ''),
-		coalesce(d.auto_linked_client, '')
+		coalesce(d.auto_linked_client, ''),
+		d.name, coalesce(fx.kind, ''), coalesce(fx.client, ''), coalesce(d.auto_shared_with, '')
 	FROM documents d JOIN workspaces w ON w.id = d.workspace_id CROSS JOIN fx
 	LEFT JOIN LATERAL (SELECT i.kind, i.status, i.issue_date, i.client_id, i.number FROM invoices i
 		WHERE i.workspace_id = d.workspace_id AND (i.pdf_key = d.object_key OR i.source_document_id = d.id
@@ -82,10 +83,11 @@ func (q Q) AutoTag(ctx context.Context, workspaceID, documentID string, now time
 	var have, auto, removed []string
 	var invoiceKind, filedKind string
 	var r tags.Record
-	var client, linked string
+	var client, linked, name, folderKind, folderClient, shared string
 	scan := func() error {
 		return q.db.QueryRow(ctx, autoTagSQL, workspaceID, documentID).Scan(&have, &auto, &removed, &invoiceKind, &filedKind, &r.Kind,
-			&r.Period, &r.Client, &r.Number, &r.Category, &r.FromQuote, &r.Signed, &client, &linked)
+			&r.Period, &r.Client, &r.Number, &r.Category, &r.FromQuote, &r.Signed, &client, &linked,
+			&name, &folderKind, &folderClient, &shared)
 	}
 	err := scan()
 	if err == nil && client != linked { // the client links first: the client's tag falls back on them
@@ -109,6 +111,62 @@ func (q Q) AutoTag(ctx context.Context, workspaceID, documentID string, now time
 	_, err = q.db.Exec(ctx, `UPDATE documents SET tags = $3, auto_tags = $4, auto_tagged_at = $5, record_tags_current = true,
 		locked_tags = $7, removed_auto_tags = ARRAY(SELECT t FROM unnest(removed_auto_tags) a(t) WHERE t !~ $6 AND NOT t = ANY($7))
 		WHERE workspace_id = $1 AND id = $2`, workspaceID, documentID, next, nextAuto, now, tags.ProtectedPattern, locked)
+	if err != nil {
+		return err
+	}
+	// a contract made from a quote reaches the portal when it is emailed (templates.contract_write), never before
+	if folderKind != "contracts" || r.Number != "" || tags.TemplateWords.MatchString(name) {
+		folderClient = ""
+	}
+	return q.shareContract(ctx, workspaceID, documentID, folderClient, name, shared, now)
+}
+
+// shareContract shares a client's contract (a file in its Contracts folder, not a record's, whose name marks no
+// template, sample or draft) with the client's portal: with the one participant whose name the file's name holds when
+// the company's documents go to its participants, else with the client. Not one sent for signature, which the portal
+// shows with its request (shortcut: an automatic share made before stays until the request completes or the file is
+// filed again, since sending for signature does not tag the file). auto_shared_with remembers whom it shared with
+// (was), so a share a person stopped is not added again while that stays the same; the automatic share of before goes
+// once the file is no longer that one's contract, a person's stays. Not audited: neither is a person's share of a file.
+func (q Q) shareContract(ctx context.Context, workspaceID, documentID, client, name, was string, now time.Time) error {
+	target := ""
+	if client != "" {
+		var signing bool
+		if err := q.db.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM signature_requests WHERE workspace_id = $1 AND status <> 'revoked'
+			AND (document_id = $2 OR signed_document_id = $2))`, workspaceID, documentID).Scan(&signing); err != nil {
+			return err
+		}
+		if !signing {
+			var participants []string
+			rows, err := q.db.Query(ctx, `SELECT k.id FROM clients c JOIN client_contacts k ON k.client_id = c.id AND k.workspace_id = c.workspace_id
+				WHERE c.workspace_id = $1 AND c.id = $2 AND c.deleted_at IS NULL AND c.documents_to = 'participants'
+					AND 'participant' = ANY (k.roles) AND btrim(k.name) <> '' AND strpos(lower($3), lower(btrim(k.name))) > 0`,
+				workspaceID, client, name)
+			if err == nil {
+				participants, err = collect(rows)
+			}
+			if err != nil {
+				return err
+			}
+			target = client
+			if len(participants) == 1 {
+				target = participants[0]
+			}
+		}
+	}
+	if target == was {
+		return nil
+	}
+	_, err := q.db.Exec(ctx, `WITH gone AS (DELETE FROM document_shares WHERE workspace_id = $1 AND document_id = $2 AND client_id = $5 AND auto),
+		gone_participant AS (DELETE FROM document_participant_shares WHERE workspace_id = $1 AND document_id = $2 AND contact_id = $5 AND auto),
+		share AS (INSERT INTO document_shares (document_id, client_id, workspace_id, created_at, auto)
+			SELECT $2, c.id, $1, $4, true FROM clients c WHERE c.workspace_id = $1 AND c.id = $3 AND c.deleted_at IS NULL
+			ON CONFLICT DO NOTHING),
+		share_participant AS (INSERT INTO document_participant_shares (document_id, contact_id, client_id, workspace_id, created_at, auto)
+			SELECT $2, k.id, k.client_id, $1, $4, true FROM client_contacts k WHERE k.workspace_id = $1 AND k.id = $3
+			ON CONFLICT DO NOTHING)
+		UPDATE documents SET auto_shared_with = nullif($3, '') WHERE workspace_id = $1 AND id = $2`,
+		workspaceID, documentID, target, now, was)
 	return err
 }
 
