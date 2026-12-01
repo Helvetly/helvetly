@@ -21,11 +21,13 @@ type engagementView struct {
 	} `json:"data"`
 }
 
+// engagement makes one period over the sessions' November and the year after: its current period is the engagements
+// service's real today, which this package's fixed clock does not reach.
 func (e *env) engagement(b *browser, clientID string) string {
 	e.t.Helper()
 	var out engagementView
 	e.do(b, "POST", "/api/v1/engagements", map[string]any{"client_id": clientID, "title": "German", "quantity": "10", "unit_price": "100",
-		"unit": "hour", "start_date": "2026-11-01", "recurrence": "monthly", "vat_category": "Z"}, http.StatusCreated, &out)
+		"unit": "hour", "start_date": "2026-11-01", "end_date": "2027-10-31", "recurrence": "none", "vat_category": "Z"}, http.StatusCreated, &out)
 	return out.Data.ID
 }
 
