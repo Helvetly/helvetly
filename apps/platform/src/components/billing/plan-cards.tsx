@@ -16,7 +16,7 @@ import {
   type PlanPrices,
 } from '@helvetly/ui/components/plan-card'
 import { PlanComparison } from '@helvetly/ui/components/plan-comparison'
-import { Sheet, SheetContent, SheetTitle } from '@helvetly/ui/components/sheet'
+import { Sheet, SheetClose, SheetContent, SheetTitle } from '@helvetly/ui/components/sheet'
 import { formatDate } from '@helvetly/ui/lib/format'
 import {
   freePlanFacts,
@@ -28,7 +28,7 @@ import {
 } from '@helvetly/ui/lib/plan-features'
 import { yearlyFreeMonths } from '@helvetly/ui/lib/price'
 import { useQueryClient } from '@tanstack/react-query'
-import { CalendarClock, Check, Lock, Sparkles } from 'lucide-react'
+import { CalendarClock, Check, Lock, Sparkles, X } from 'lucide-react'
 import { useSearchParams } from 'next/navigation'
 import { useState } from 'react'
 import { toast } from 'sonner'
@@ -356,13 +356,20 @@ export function PlanCards({
       </div>
 
       <Sheet open={comparing} onOpenChange={setComparing}>
+        {/* The whole screen, fading in over the plans: it scrolls on its own and keeps its close button in reach at the top. */}
         <SheetContent
           side="bottom"
           aria-describedby={undefined}
-          className="h-dvh gap-0 overflow-y-auto p-0"
+          showCloseButton={false}
+          className="gap-0 overflow-y-auto overscroll-contain bg-popover/95 p-0 backdrop-blur-sm data-[side=bottom]:top-0 data-[side=bottom]:h-dvh data-[side=bottom]:border-t-0 data-open:fade-in-0 data-open:[--tw-enter-translate-y:0]! data-closed:fade-out-0 data-closed:[--tw-exit-translate-y:0]!"
         >
-          <header className="sticky top-0 z-10 border-b bg-popover px-5 py-4 md:px-6">
+          <header className="sticky top-0 z-10 flex items-center justify-between gap-3 border-b bg-popover/90 px-5 py-4 backdrop-blur-sm md:px-6">
             <SheetTitle>{ui('planCompareTitle')}</SheetTitle>
+            <SheetClose asChild>
+              <Button variant="ghost" size="icon-sm" aria-label={translate('close')}>
+                <X aria-hidden />
+              </Button>
+            </SheetClose>
           </header>
           <div className="mx-auto w-full max-w-6xl px-4 py-6 md:px-6">
             <PlanComparison
