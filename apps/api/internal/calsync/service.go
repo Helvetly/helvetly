@@ -43,6 +43,7 @@ type Service struct {
 	providers    map[string]provider // configured ones only
 	seal         sealer
 	publicURL    string
+	uidHost      string // PUBLIC_URL's host: the domain of the iCalendar UIDs of the invitations Scheduling emails
 	cookieSecure bool
 	mover        Mover
 	fake         *Fake // HELVETLY_E2E_FAKE_CALENDARS: the fake providers (and Zoom) this binary serves
@@ -74,6 +75,10 @@ func New(db *store.Store, a Auth, cfg config.Config, log *slog.Logger) *Service 
 		cookieSecure: cfg.CookieSecure, log: log, now: func() time.Time { return time.Now().UTC() }, async: func(f func()) { go f() },
 		syncLimit: auth.NewRateLimiter(1, 10*time.Second), feedLimit: auth.NewRateLimiter(60, time.Minute),
 		hookLimit: auth.NewRateLimiter(600, time.Minute)}
+	s.uidHost = "helvetly" // as Scheduling names its UIDs
+	if u, err := url.Parse(cfg.PublicURL); err == nil && u.Hostname() != "" {
+		s.uidHost = u.Hostname()
+	}
 	c := cfg.Calendars
 	if c.Fake {
 		s.fake = NewFake()

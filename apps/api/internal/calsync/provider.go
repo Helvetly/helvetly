@@ -74,6 +74,7 @@ type change struct {
 	Workspace  string // a Helvetly event's workspace (its private property), "" for others
 	Occurrence string
 	Series     string            // the provider's recurring event this is an instance of, "" for a single event
+	ICalUID    string            // the event's iCalendar UID: one of ours when an invitation we emailed was added to the calendar
 	Details    store.BusyDetails // as the provider gives them; cleaned and sealed before they are stored
 }
 

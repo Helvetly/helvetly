@@ -145,6 +145,7 @@ type gEvent struct {
 	ColorID   string    `json:"colorId,omitempty"`
 	Attendees []gPerson `json:"attendees,omitempty"`
 	Organizer *gPerson  `json:"organizer,omitempty"`
+	ICalUID   string    `json:"iCalUID,omitempty"`
 }
 
 type gPerson struct {
@@ -316,7 +317,7 @@ func (g *google) changes(ctx context.Context, s session, cal, token string, now 
 }
 
 func (e gEvent) change(zone *time.Location) change {
-	c := change{ID: e.ID, Series: e.RecurringEventID, Removed: e.Status == "cancelled", Busy: e.Transparency != "transparent",
+	c := change{ID: e.ID, Series: e.RecurringEventID, ICalUID: e.ICalUID, Removed: e.Status == "cancelled", Busy: e.Transparency != "transparent",
 		Details: store.BusyDetails{Title: e.Summary, Location: e.Location, Description: e.Description, URL: e.HTMLLink,
 			AllDay: e.Start != nil && e.Start.DateTime == "" && e.Start.Date != "", Color: googleEventColors[e.ColorID],
 			Guests: e.guests()}}
