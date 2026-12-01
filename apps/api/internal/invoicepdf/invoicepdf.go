@@ -329,7 +329,8 @@ func (r *renderer) invoicePages() {
 	}
 	r.contact = contactLine(email, phone, website)
 	r.setFooter(inv.Footer) // before any page closes: each page's footer prints it
-	y = r.parties(max(y+6, 45), issuer, recipient) + 6
+	// clear room under the header's dates, and the lines table clear of the addresses
+	y = r.parties(max(y+10, 49), issuer, recipient) + 9
 
 	var subtitles []string
 	if f := l.Preceding[inv.Kind]; f != "" && inv.CreditedInvoice != nil {
@@ -783,8 +784,8 @@ func (r *renderer) closing(y float64) {
 			payment = append(payment, [2]string{l.PaymentReference, ref})
 		}
 	}
-	y = r.pairs(y, l.ContractDetails, contract)
-	y = r.pairs(y, l.PaymentDetails, payment)
+	y = r.pairs(y, 4, l.ContractDetails, contract)
+	y = r.pairs(y, map[bool]float64{true: 8, false: 4}[len(contract) > 0], l.PaymentDetails, payment)
 	if inv.Kind == "credit_note" && r.d.Refund {
 		y = r.block(y, []string{"", l.Refunded})
 	}
@@ -819,7 +820,8 @@ func (r *renderer) footerTop() float64 {
 
 // pairs writes a bold heading and its rows (grey label, black value beside the block's own longest label), kept
 // together on one page; nothing without rows. It returns the y below them.
-func (r *renderer) pairs(y float64, heading string, rows [][2]string) float64 {
+// pairs prints a labelled block gap below y (more between two blocks than after the text above them).
+func (r *renderer) pairs(y, gap float64, heading string, rows [][2]string) float64 {
 	const h = 4.4
 	if len(rows) == 0 {
 		return y
@@ -830,7 +832,7 @@ func (r *renderer) pairs(y float64, heading string, rows [][2]string) float64 {
 		labelW = max(labelW, r.txt.Width(p[0]+":"))
 	}
 	labelW += pairGap
-	if y += 4; y+float64(len(rows)+1)*h > r.bottom {
+	if y += gap; y+float64(len(rows)+1)*h > r.bottom {
 		y = r.newPage()
 	}
 	r.set("B", 9)
