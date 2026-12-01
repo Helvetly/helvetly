@@ -384,7 +384,8 @@ func normalise(p *parser, e *store.Expense, body map[string]json.RawMessage, per
 }
 
 // kindRules: a private deduction is the person's own cost for their tax return, kept out of the books: it has a
-// deduction category and no VAT, account, expense category, payment, member to reimburse or exchange rate. A business
+// deduction category and no VAT, account, expense category, due date or member to reimburse. It keeps its payment
+// (whether and when it was paid) and, in another currency, its exchange rate, as a business expense does. A business
 // expense has no deduction category.
 func kindRules(p *parser, e *store.Expense, body map[string]json.RawMessage) {
 	if e.Kind != "private" {
@@ -401,8 +402,7 @@ func kindRules(p *parser, e *store.Expense, body map[string]json.RawMessage) {
 		p.fail("deduction_category", "Choose a deduction category.")
 	}
 	e.CategoryID, e.InputTax, e.DeductiblePercent, e.ReverseCharge, e.InputTaxBox = nil, "none", 0, false, nil
-	e.PaymentStatus, e.PaidOn, e.PaymentMethod, e.PaidByID, e.ReimbursedOn, e.DueDate = "unpaid", nil, nil, nil, nil, nil
-	e.ExchangeRate, e.ExchangeRateDate, e.ExchangeRateSource, e.PaidBaseTotal = invoicecalc.RateOne, nil, nil, nil
+	e.PaidByID, e.ReimbursedOn, e.DueDate = nil, nil, nil
 	for i := range e.Lines {
 		e.Lines[i].VATRate, e.Lines[i].CategoryID = 0, nil
 	}

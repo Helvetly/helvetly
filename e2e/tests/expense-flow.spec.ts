@@ -64,11 +64,15 @@ test('a new expense starts with its receipt, is filled in by the AI and booked',
   await withAIModel(page)
   await openPage(page, '/expenses?new=1', 'Expenses')
   const sheet = page.getByRole('dialog')
-  await expect(sheet.getByRole('switch', { name: /Read with AI/ })).toBeChecked()
+  // Reading with AI waits for a file: off and locked until one is added, then on.
+  const ai = sheet.getByRole('switch', { name: /Read with AI/ })
+  await expect(ai).not.toBeChecked()
+  await expect(ai).toBeDisabled()
   // A business expense unless the person picks a private deduction; Continue works with or without a file.
   await expect(sheet.getByRole('radio', { name: /Business expense/ })).toBeChecked()
   await expect(sheet.getByRole('button', { name: 'Continue' })).toBeEnabled()
   await sheet.getByLabel('Upload receipts').setInputFiles(png('dev-receipt.png'))
+  await expect(ai).toBeChecked()
   const read = page.waitForResponse(
     (r) => r.request().method() === 'POST' && r.url().endsWith('/expenses/receipt-preview'),
   )

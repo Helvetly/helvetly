@@ -61,15 +61,32 @@ func TestPrivateDeductionInput(t *testing.T) {
 		})
 	}
 
-	// Whatever business fields come along, a private deduction keeps no VAT, payment or exchange rate.
+	// Whatever business fields come along, a private deduction keeps no VAT, due date or member to reimburse; it keeps
+	// its payment and, in another currency, its exchange rate and amount in the workspace's currency.
 	body := private("pension", "2026-11-03", "EUR", "7056.00")
 	body["lines"] = []map[string]any{{"amount": "7056.00", "vat_rate": "8.1"}}
 	body["payment_status"], body["paid_on"], body["input_tax"], body["due_date"] = "paid", "2026-11-03", "full", "2026-12-01"
+	body["paid_by_member_id"], body["payment_method"] = b.user, "bank_transfer"
+	body["exchange_rate"], body["exchange_rate_date"], body["exchange_rate_source"] = "0.95", "2026-11-03", "estv_monthly"
+	body["receipt_missing_reason"] = "Paid online, no receipt issued"
 	p := e.createPrivate(b, body)
 	if p.Kind != "private" || p.DeductionCategory == nil || *p.DeductionCategory != "pension" || p.VATTotal != "0.00" ||
-		p.Total != "7056.00" || p.InputTax != "none" || p.PaymentStatus != "unpaid" || p.PaidOn != nil || p.Category != nil ||
-		p.ExchangeRate != "1" || p.Lines[0].VATRate != "0" || !p.IsComplete || p.IsOverdue {
+		p.Total != "7056.00" || p.InputTax != "none" || p.PaymentStatus != "paid" || p.PaidOn == nil || *p.PaidOn != "2026-11-03" ||
+		p.PaidByMember != nil || p.Category != nil || p.ExchangeRate != "0.95" || p.Base.Currency != "CHF" || p.Base.Total != "6703.20" ||
+		p.Lines[0].VATRate != "0" || !p.IsComplete || p.IsOverdue {
 		t.Fatalf("private deduction: %+v", p)
+	}
+	// Paid in francs: the rate comes from the amount paid, as for a business expense.
+	paid := private("pension", "2026-11-03", "EUR", "100.00")
+	paid["paid_base_total"] = "94.00"
+	if p := e.createPrivate(b, paid); p.ExchangeRate != "0.94" || p.Base.Total != "94.00" || p.RateSource == nil ||
+		*p.RateSource != "paid_amount" || !p.IsComplete {
+		t.Fatalf("paid in CHF: %+v", p)
+	}
+	// Another currency without its rate is incomplete, never counted 1:1 unnoticed.
+	if p := e.createPrivate(b, private("pension", "2026-11-03", "EUR", "100.00")); p.IsComplete ||
+		!slices.Equal(p.MissingFields, []string{"exchange_rate"}) {
+		t.Fatalf("without a rate: %+v", p)
 	}
 	if b := e.create(b, map[string]any{}); b.IsComplete || !slices.Contains(b.MissingFields, "category") {
 		t.Fatalf("business draft completeness: %+v", b)
@@ -259,7 +276,11 @@ func TestPrivateDeductionReport(t *testing.T) {
 	e.create(b, complete(cat)) // business: never in the report
 	a := e.createPrivate(b, private("commute", "2026-01-15", "CHF", "100.00"))
 	e.createPrivate(b, private("commute", "2026-11-03", "CHF", "50.50"))
-	e.createPrivate(b, private("commute", "2026-06-01", "EUR", "20.00"))
+	e.createPrivate(b, private("commute", "2026-06-01", "EUR", "20.00")) // no rate yet: counted in EUR
+	converted := private("commute", "2026-07-01", "EUR", "10.00")
+	converted["exchange_rate"], converted["exchange_rate_date"], converted["exchange_rate_source"] = "0.95", "2026-07-01", "estv_monthly"
+	converted["payment_status"], converted["paid_on"] = "paid", "2026-07-02"
+	e.createPrivate(b, converted) // 9.50 CHF
 	e.createPrivate(b, private("radio-tv-licence", "2026-02-01", "CHF", "335.00"))
 	e.createPrivate(b, private("commute", "2025-12-31", "CHF", "999.00")) // the year before
 	e.upload(b, a.ID, "GA/abo.pdf", pdf)
@@ -275,8 +296,8 @@ func TestPrivateDeductionReport(t *testing.T) {
 	for _, t := range out.Data.Totals {
 		got = append(got, t.DeductionCategory+" "+t.Currency+" "+t.Amount.String()+" "+strconv.Itoa(t.Count))
 	}
-	want := []string{"commute CHF 150.50 2", "commute EUR 20.00 1", "radio-tv-licence CHF 335.00 1"}
-	if !slices.Equal(got, want) || len(out.Data.Rows) != 4 || *out.Data.Rows[0].DocumentDate != "2026-01-15" {
+	want := []string{"commute CHF 160.00 3", "commute EUR 20.00 1", "radio-tv-licence CHF 335.00 1"}
+	if !slices.Equal(got, want) || len(out.Data.Rows) != 5 || *out.Data.Rows[0].DocumentDate != "2026-01-15" {
 		t.Fatalf("report totals %v, rows %d", got, len(out.Data.Rows))
 	}
 	for _, q := range []string{"", "?year=1999", "?year=abc"} {
@@ -303,7 +324,9 @@ func TestPrivateDeductionReport(t *testing.T) {
 		t.Fatalf("zip files: %v", slices.Collect(maps.Keys(names)))
 	}
 	rows, err := csv.NewReader(bytes.NewReader(bytes.TrimPrefix(names["private-deductions-2026.csv"], []byte("\uFEFF")))).ReadAll()
-	if err != nil || len(rows) != 5 || !slices.Equal(rows[0], deductionCSVHeader) || rows[1][2] != "Commute" || rows[1][8] != receipt {
+	paidRow := slices.IndexFunc(rows, func(r []string) bool { return r[1] == "2026-07-01" })
+	if err != nil || len(rows) != 6 || !slices.Equal(rows[0], deductionCSVHeader) || rows[1][2] != "Commute" || rows[1][13] != receipt ||
+		paidRow < 0 || !slices.Equal(rows[paidRow][5:11], []string{"EUR", "10.00", "CHF", "9.50", "paid", "2026-07-02"}) {
 		t.Fatalf("csv: %v %v", rows, err)
 	}
 	var logged int

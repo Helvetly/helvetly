@@ -141,8 +141,9 @@ var (
 		"A booked expense keeps its amounts: void it and book a corrected copy.", nil)
 )
 
-// errPrivateNotBooked: a private deduction is for the person's tax return and is never booked, paid or approved.
-const errPrivateNotBooked = "A private deduction stays out of the books: it is never booked or paid."
+// errPrivateNotBooked: a private deduction is for the person's tax return and is never booked or approved; its
+// payment is set in its own form, never by a bulk action.
+const errPrivateNotBooked = "A private deduction stays out of the books: it is never booked, and its payment is set in its form."
 
 var errPeriodClosed = auth.Error(http.StatusConflict, "period_closed",
 	"This expense's date is in a closed period: reopen the month first.", nil)

@@ -123,6 +123,7 @@ export function PrivateDeductionsSheet({ onClose }: { onClose: () => void }) {
                             row.description && row.supplier_name,
                             row.deduction_category &&
                               deductionCategoryLabel(row.deduction_category),
+                            row.payment_status === 'unpaid' && translate('notPaidYet'),
                           ]
                             .filter(Boolean)
                             .join(' · ')}
@@ -130,6 +131,12 @@ export function PrivateDeductionsSheet({ onClose }: { onClose: () => void }) {
                       </td>
                       <td className="py-2 pr-3 text-right align-top whitespace-nowrap tabular-nums">
                         {formatMoney(row.total, row.currency)}
+                        {row.currency !== row.base.currency &&
+                          !row.missing_fields.includes('exchange_rate') && (
+                            <span className="block text-caption text-muted-foreground">
+                              {formatMoney(row.base.total, row.base.currency)}
+                            </span>
+                          )}
                       </td>
                       <td className="py-2 text-right align-top text-muted-foreground tabular-nums">
                         {row.receipts_count}

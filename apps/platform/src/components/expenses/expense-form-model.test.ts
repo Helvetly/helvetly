@@ -386,7 +386,14 @@ describe('converting by the amount paid', () => {
 test('a private deduction needs only its category to be saved and sends no business fields', () => {
   const values: FormValues = {
     ...withKind(
-      filled({ paid: true, paid_on: '2026-11-03', input_tax: 'partial' }),
+      filled({
+        paid: true,
+        paid_on: '2026-11-03',
+        input_tax: 'partial',
+        out_of_pocket: true,
+        paid_by_member_id: 'usr_1',
+        due_date: '2026-12-01',
+      }),
       'private',
       '8.1',
     ),
@@ -409,9 +416,44 @@ test('a private deduction needs only its category to be saved and sends no busin
     amount_mode: 'gross',
     entry_mode: 'single',
     lines: [{ description: null, amount: '1080.50', vat_rate: '0' }],
+    exchange_rate_date: null,
+    exchange_rate_source: null,
+    paid_base_total: null,
+    payment_status: 'paid',
+    paid_on: '2026-11-03',
+    payment_method: null,
     note: null,
+    receipt_missing_reason: null,
   })
   expect(toInput({ ...values, lines: [newLine('0')] }, options).lines).toEqual([])
+})
+
+test('a private deduction in another currency is converted as a business expense is', () => {
+  const values: FormValues = {
+    ...withKind(filled({ currency: 'EUR' }), 'private', '8.1'),
+    deduction_category: 'training',
+    exchange_rate: '0,95',
+    exchange_rate_date: '2026-11-03',
+    exchange_rate_source: 'estv_monthly',
+    receipt_missing_reason: 'Paid online',
+  }
+  expect(toInput(values, options)).toMatchObject({
+    currency: 'EUR',
+    exchange_rate: '0.95',
+    exchange_rate_date: '2026-11-03',
+    exchange_rate_source: 'estv_monthly',
+    paid_base_total: null,
+    payment_status: 'unpaid',
+    receipt_missing_reason: 'Paid online',
+  })
+  const byPayment = { ...values, rate_mode: 'paid' as const, paid_base_total: '94' }
+  expect(toInput(byPayment, options)).toMatchObject({
+    exchange_rate_source: null,
+    paid_base_total: '94.00',
+  })
+  expect(validate({ ...values, exchange_rate: '-1' }, TODAY, false)).toEqual({
+    exchange_rate: 'Enter a rate above 0, e.g. 0.9412.',
+  })
 })
 
 test('switching kind keeps the amount as one line: no VAT when private, the default rate back in business', () => {

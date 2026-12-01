@@ -279,20 +279,9 @@ export function validate(values: FormValues, today: string, booking: boolean): F
     if (share === null || Number(share) <= 0 || Number(share) >= 100)
       errors.deductible_percent = translate('enterAShareAbove0AndBelow100')
   }
-  if (values.rate_mode === 'paid' && values.paid_base_total.trim()) {
-    const paid = parseDecimalInput(values.paid_base_total, 2)
-    if (paid === null || !(Number(paid) > 0))
-      errors.paid_base_total = translate('enterTheAmountPaidAbove0')
-  }
-  if (values.rate_mode === 'rate' && values.exchange_rate.trim()) {
-    const rate = parseDecimalInput(values.exchange_rate, 6)
-    if (rate === null || Number(rate) <= 0)
-      errors.exchange_rate = translate('enterARateAbove0EG09412')
-  }
+  Object.assign(errors, conversionAndPaymentErrors(values, today))
   if (values.document_date && values.due_date && values.due_date < values.document_date)
     errors.due_date = translate('theDueDateCannotBeBeforeTheDocumentDate')
-  if (values.paid && values.paid_on && values.paid_on > today)
-    errors.paid_on = translate('thePaymentDateCannotBeInTheFuture')
   if (values.reimbursed_on && values.reimbursed_on > today)
     errors.reimbursed_on = translate('thisDateCannotBeInTheFuture')
   if (values.note.length > NOTE_MAX)
@@ -317,9 +306,27 @@ export function validate(values: FormValues, today: string, booking: boolean): F
   return errors
 }
 
+/** The exchange rate or amount paid, and the payment date: checked alike for both kinds. */
+function conversionAndPaymentErrors(values: FormValues, today: string): FieldErrors {
+  const errors: FieldErrors = {}
+  if (values.rate_mode === 'paid' && values.paid_base_total.trim()) {
+    const paid = parseDecimalInput(values.paid_base_total, 2)
+    if (paid === null || !(Number(paid) > 0))
+      errors.paid_base_total = translate('enterTheAmountPaidAbove0')
+  }
+  if (values.rate_mode === 'rate' && values.exchange_rate.trim()) {
+    const rate = parseDecimalInput(values.exchange_rate, 6)
+    if (rate === null || Number(rate) <= 0)
+      errors.exchange_rate = translate('enterARateAbove0EG09412')
+  }
+  if (values.paid && values.paid_on && values.paid_on > today)
+    errors.paid_on = translate('thePaymentDateCannotBeInTheFuture')
+  return errors
+}
+
 /** A private deduction is never booked: it needs its category to be saved, the rest when it is known. */
 function validatePrivate(values: FormValues, today: string): FieldErrors {
-  const errors: FieldErrors = {}
+  const errors: FieldErrors = conversionAndPaymentErrors(values, today)
   const amount = values.lines[0]?.amount.trim() ?? ''
   if (amount && (parseDecimalInput(amount, 2) === null || amount.startsWith('-')))
     errors['lines.0.amount'] = translate('enterAnAmountSuchAs4990')
@@ -350,8 +357,19 @@ export function toInput(
       }
     : { payment_status: 'unpaid' }
   if (options.booked) return { ...payment, note: blank(values.note) }
+  const foreign = values.currency !== options.baseCurrency
+  const paidMode = foreign && values.rate_mode === 'paid'
+  const conversion: Partial<ExpenseInput> = {
+    ...(foreign && !paidMode && values.exchange_rate.trim()
+      ? { exchange_rate: parseDecimalInput(values.exchange_rate, 6) ?? undefined }
+      : {}),
+    exchange_rate_date: foreign ? values.exchange_rate_date || null : null,
+    // The API sets the source paid_amount with the amount; without one the rate is still to be entered.
+    exchange_rate_source: foreign && !paidMode ? values.exchange_rate_source || null : null,
+    paid_base_total: paidMode ? parseDecimalInput(values.paid_base_total, 2, true) : null,
+  }
   if (values.kind === 'private') {
-    // The server keeps a private deduction unpaid, without VAT, category or rate: only what it is and costs.
+    // A private deduction has no VAT, category, due date or reimbursement: what it is, costs and whether it is paid.
     const amount = parseDecimalInput(values.lines[0]?.amount ?? '', 2, true)
     return {
       kind: 'private',
@@ -363,12 +381,15 @@ export function toInput(
       amount_mode: 'gross',
       entry_mode: 'single',
       lines: amount ? [{ description: null, amount, vat_rate: '0' }] : [],
+      ...conversion,
+      payment_status: payment.payment_status,
+      paid_on: payment.paid_on ?? null,
+      payment_method: payment.payment_method ?? null,
       note: blank(values.note),
+      receipt_missing_reason: blank(values.receipt_missing_reason),
     }
   }
 
-  const foreign = values.currency !== options.baseCurrency
-  const paidMode = foreign && values.rate_mode === 'paid'
   return {
     kind: 'business',
     deduction_category: null,
@@ -399,13 +420,7 @@ export function toInput(
     ...(values.input_tax === 'partial'
       ? { deductible_percent: parseDecimalInput(values.deductible_percent, 2) ?? '0' }
       : {}),
-    ...(foreign && !paidMode && values.exchange_rate.trim()
-      ? { exchange_rate: parseDecimalInput(values.exchange_rate, 6) ?? undefined }
-      : {}),
-    exchange_rate_date: foreign ? values.exchange_rate_date || null : null,
-    // The API sets the source paid_amount with the amount; without one the rate is still to be entered.
-    exchange_rate_source: foreign && !paidMode ? values.exchange_rate_source || null : null,
-    paid_base_total: paidMode ? parseDecimalInput(values.paid_base_total, 2, true) : null,
+    ...conversion,
     ...payment,
     note: blank(values.note),
     receipt_missing_reason: blank(values.receipt_missing_reason),

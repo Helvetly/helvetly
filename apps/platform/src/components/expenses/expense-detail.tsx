@@ -161,7 +161,7 @@ function Detail({
   onCommand: (command: ExpenseCommand, expense: Expense) => void
 }) {
   const badge = expenseState(expense)
-  // A private deduction stays a draft that is never booked, paid or approved: it is edited or deleted.
+  // A private deduction stays a draft that is never booked or approved: it is edited or deleted; its payment is set in its form.
   const isPrivate = expense.kind === 'private'
   const draft = expense.status === 'draft'
   const bookable = draft && !isPrivate
@@ -414,6 +414,7 @@ function Detail({
         {isPrivate ? (
           <div className="grid gap-2">
             {expense.description && <p className="text-body-sm">{expense.description}</p>}
+            <PaymentCard expense={expense} />
             <p className="text-xs leading-relaxed text-muted-foreground">
               {translate('privateDeductionNote')}
             </p>

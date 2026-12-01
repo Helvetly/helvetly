@@ -42,7 +42,7 @@ export const Data: Story = {
   play: async () => {
     const view = await drawer()
     await expect(await view.findByText('Pillar 3a contribution 2026')).toBeVisible()
-    await expect(view.getByText('VIAC · Pillar 3a / private pension')).toBeVisible()
+    await expect(view.getByText(/^VIAC · Pillar 3a \/ private pension/)).toBeVisible()
     await expect(view.getByText('3 deductions')).toBeVisible()
     await expect(view.getByRole('button', { name: 'Download for tax return' })).toBeEnabled()
     await expect(view.getByText(/check with your tax adviser/)).toBeVisible()
@@ -51,6 +51,49 @@ export const Data: Story = {
 }
 export const DataDark = dark(Data)
 export const DataPhone = phone(Data)
+
+const [pension] = privateDeductions
+/** A deduction paid in euros shows its francs below; one not paid yet says so. Totals come in the workspace's currency. */
+export const ForeignAndUnpaid: Story = {
+  parameters: {
+    msw: {
+      handlers: report(() =>
+        HttpResponse.json({
+          data: {
+            year: 2026,
+            totals: [
+              { deduction_category: 'training', currency: 'CHF', amount: '190.00', count: 1 },
+            ],
+            rows: [
+              pension && {
+                ...pension,
+                id: 'exp_p9',
+                deduction_category: 'training',
+                description: 'Language course Berlin',
+                supplier_name: 'Goethe-Institut',
+                currency: 'EUR',
+                total: '200.00',
+                exchange_rate: '0.95',
+                base: { ...pension.base, total: '190.00' },
+                payment_status: 'unpaid',
+                missing_fields: [],
+              },
+            ],
+          },
+        }),
+      ),
+    },
+  },
+  play: async () => {
+    const view = await drawer()
+    await expect(await view.findByText('Language course Berlin')).toBeVisible()
+    await expect(view.getByText(/Not paid yet/)).toBeVisible()
+    const row = view.getByText('Language course Berlin').closest('tr')
+    await expect(row).toHaveTextContent(/200\.00/)
+    await expect(row).toHaveTextContent(/190\.00/)
+  },
+}
+export const ForeignAndUnpaidPhone = phone(ForeignAndUnpaid)
 
 /** A year without deductions says so, and there is nothing to download. */
 export const Empty: Story = {

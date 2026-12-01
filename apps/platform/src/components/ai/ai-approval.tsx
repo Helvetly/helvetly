@@ -195,7 +195,7 @@ export function AIApprovalProvider({ children }: { children: ReactNode }) {
         }}
       >
         <DialogContent
-          className="max-h-[calc(100svh-2rem)] overflow-y-auto sm:max-w-lg"
+          className="max-h-[calc(100svh-2rem)] overflow-y-auto sm:max-w-2xl"
           // Until the notice arrives there is no lead to describe the dialog.
           {...(text ? {} : { 'aria-describedby': undefined })}
           // The dialog has no trigger: focus goes back to whatever asked, if it is still on the page.

@@ -10,10 +10,10 @@ import { useState } from 'react'
 
 import { useFeatureLock } from '@/components/billing/feature-lock'
 import { useAI } from '@/lib/ai'
-import { canRecognize, RECEIPT_MAX_FILES, type ExpenseKind } from '@/lib/expenses'
+import { canRecognize, type ExpenseKind } from '@/lib/expenses'
 import { translate } from '@/lib/i18n'
 
-import { ReceiptDrop, StagedReceipts } from './expense-receipts'
+import { addStaged, ReceiptDrop, StagedReceipts } from './expense-receipts'
 
 /** The server reads at most this many files, as the pages of one receipt. */
 export const READ_MAX_PAGES = 5
@@ -66,7 +66,7 @@ export function KindChoice({
 
 /**
  * The first step of a new expense, in the form's own sheet: business or private, then the receipt. Continue reads it
- * with AI (on unless something blocks it) and opens the filled form, or opens the empty form without a file; several
+ * with AI (on once a file is added, unless something blocks it) and opens the filled form, or opens the empty form without a file; several
  * files are one expense's pages unless the person sends each (business only) to the AI import as its own draft.
  */
 export function ExpenseStart({
@@ -90,21 +90,19 @@ export function ExpenseStart({
   const [ai, setAI] = useState(true)
   const [split, setSplit] = useState<Split>('one')
   const readable = files.filter(canRecognize)
-  const unreadable = files.length > 0 && readable.length === 0
-  const aiReason = blocked ?? (unreadable ? translate('receiptAINothingReadable') : undefined)
+  // Off and locked until there is a file to read; the person's choice comes back with the first one.
+  const aiReason =
+    blocked ??
+    (!files.length
+      ? translate('receiptAINeedsFile')
+      : !readable.length
+        ? translate('receiptAINothingReadable')
+        : undefined)
   const reads = ai && !aiReason
   const splittable = files.length > 1 && !blocked && kind === 'business'
   const each = split === 'each' && splittable
 
-  const add = (picked: File[]) =>
-    setFiles((current) =>
-      [
-        ...current,
-        ...picked.filter(
-          (file) => !current.some((had) => had.name === file.name && had.size === file.size),
-        ),
-      ].slice(0, RECEIPT_MAX_FILES),
-    )
+  const add = (picked: File[]) => setFiles((current) => addStaged(current, picked))
   const next = () => {
     if (each) onImport(files)
     else if (reads && files.length) onRead(readable.slice(0, READ_MAX_PAGES), kind)
