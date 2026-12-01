@@ -414,7 +414,7 @@ export const ProMenuListsEmployees: Story = {
   play: async (context) => {
     await shows('Staff records and payroll in one place')?.(context)
     await expect(
-      body().getAllByRole('link', { name: /Employees/, hidden: true }).length,
+      body().getAllByText('Employees', { selector: '[aria-current=page] > span' }).length,
     ).toBeGreaterThan(0)
   },
 }

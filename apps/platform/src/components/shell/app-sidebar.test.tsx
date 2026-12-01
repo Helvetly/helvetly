@@ -9,7 +9,7 @@ import { setupServer } from 'msw/node'
 import { billingFixture } from '@/components/billing/billing-fixture'
 import type { Session } from '@/lib/api'
 
-import { AppSidebar } from './app-sidebar'
+import { AppSidebar, onPage } from './app-sidebar'
 
 const replace = vi.fn<(href: string) => void>()
 const push = vi.fn<(href: string) => void>()
@@ -233,4 +233,21 @@ test('with billing off, rows show no plan even when the list carries one', async
   await screen.findByRole('menuitem', { name: /Other AG/ })
   for (const text of ['Business', 'Pro', 'No plan'])
     expect(within(menu).queryByText(new RegExp(text))).not.toBeInTheDocument()
+})
+
+test('the page already open is marked current and is not a link; other pages are', () => {
+  renderSidebar()
+  expect(screen.queryByRole('link', { name: 'Dashboard' })).not.toBeInTheDocument()
+  expect(screen.getByText('Dashboard').closest('[aria-current="page"]')).not.toBeNull()
+  expect(screen.getByRole('link', { name: 'Documents' })).toBeInTheDocument()
+})
+
+test.each([
+  ['/invoices', '/invoices', true],
+  ['/invoices/', '/invoices', true],
+  ['/invoices/abc', '/invoices', false],
+  ['/', '/', true],
+  ['/clients', '/', false],
+])('onPage(%s, %s) is %s', (pathname, href, expected) => {
+  expect(onPage(pathname, href)).toBe(expected)
 })
