@@ -143,6 +143,18 @@ export const Week: Story = {
 }
 export const WeekDark = dark(Week)
 
+/** My calendar's access was withdrawn at Google: opening Scheduling finds it, and its busy time leaves the week. */
+export const CalendarRevokedOutside: Story = {
+  parameters: withState(sampleState({ connected: ['google'], revokedOutside: true })),
+  play: async () => {
+    const page = body()
+    const name = 'DDC online Clark from a connected calendar, 13:00–14:30'
+    await expect(await page.findByRole('button', { name })).toBeVisible()
+    await waitFor(() => expect(page.queryByRole('button', { name })).not.toBeInTheDocument())
+    await expect(page.getByRole('button', { name: /Strategy session/ })).toBeVisible()
+  },
+}
+
 const calendarEvent = (name: string) =>
   body().findByRole('button', { name: `${name} from a connected calendar, 08:00–09:00` })
 const popover = async () => within(await body().findByRole('dialog'))

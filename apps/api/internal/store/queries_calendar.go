@@ -98,6 +98,26 @@ func (q Q) SetCalendarStatus(ctx context.Context, id, status string, detail *str
 	return affected(tag, err)
 }
 
+// RevokeCalendarConnection marks the connection revoked (once: false when it already was or is gone), drops its
+// tokens and its busy times, and makes its calendars due for a full sync, which runs once it is reconnected.
+func (q Q) RevokeCalendarConnection(ctx context.Context, id string, now time.Time) (bool, error) {
+	revoked := false
+	err := q.writeTx(ctx, func(q Q) error {
+		tag, err := q.db.Exec(ctx, `UPDATE calendar_connections SET status = 'revoked', error = 'revoked', updated_at = $2,
+			refresh_token = NULL, access_token = NULL WHERE id = $1 AND status <> 'revoked'`, id, now)
+		if err != nil || tag.RowsAffected() == 0 {
+			return err
+		}
+		revoked = true
+		if _, err := q.db.Exec(ctx, `UPDATE calendar_sources SET sync_token = NULL, full_resync = true, due_at = $2 WHERE connection_id = $1`,
+			id, now); err != nil {
+			return err
+		}
+		return q.ClearCalendarBusy(ctx, id)
+	})
+	return revoked, err
+}
+
 func (q Q) SetPushCalendar(ctx context.Context, workspaceID, id string, calendarID *string, now time.Time) error {
 	tag, err := q.db.Exec(ctx, `UPDATE calendar_connections SET push_calendar_id = $3, updated_at = $4 WHERE workspace_id = $1 AND id = $2`,
 		workspaceID, id, calendarID, now)

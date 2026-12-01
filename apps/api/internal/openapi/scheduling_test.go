@@ -86,6 +86,7 @@ func TestSchedulingPublicOperations(t *testing.T) {
 		{"PUT", "/api/v1/scheduling/hosts/usr_1", false, false},
 		{"POST", "/api/v1/scheduling/booking-links", false, false},
 		{"GET", "/api/v1/scheduling/calendars", false, false},
+		{"POST", "/api/v1/scheduling/calendars/check", false, false},
 		{"GET", "/api/v1/scheduling/feed", false, false},
 	} {
 		allowed, resource, write := allow(httptest.NewRequest(c.method, c.path, nil))

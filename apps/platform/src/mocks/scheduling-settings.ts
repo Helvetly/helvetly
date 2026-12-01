@@ -236,6 +236,7 @@ export const schedulingSettingsHandlers = [
     connections = { ...connections, zoom: connections.zoom && { connection: null } }
     return new HttpResponse(null, { status: 204 })
   }),
+  http.post('/api/v1/scheduling/calendars/check', () => HttpResponse.json({ revoked: 0 })),
   http.post('/api/v1/scheduling/calendars/:id/sync', ({ request }) => {
     note(request)
     return new HttpResponse(null, { status: 202 })

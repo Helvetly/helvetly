@@ -408,7 +408,11 @@ are the reference.
   `calendar_adopted_series`): no push, no email, the busy blocks go; pushes update an adopted event in its own
   calendar, a later instance links to the series' session when imported instead of a push making one, a disconnect
   never deletes one; audited `scheduling.calendar_event_linked`. Webhooks on `PUBLIC_URL` (https
-  only; else polling every 15 min). Each member has a private iCal feed (token hashed, rotatable). A deleted client's
+  only), and every busy calendar is polled at least every 15 min. A grant withdrawn at the provider (a refused token
+  or refresh) marks the connection revoked once, whichever path finds it (import, push, Sync now, or
+  `POST /api/v1/scheduling/calendars/check`, which Scheduling and its settings call on opening, at most once a minute
+  per connection): its tokens and busy times go, its calendars are due for a full sync on reconnecting, and its member
+  is told (`scheduling.calendar_disconnected`). Each member has a private iCal feed (token hashed, rotatable). A deleted client's
   future open sessions are cancelled quietly and leave the calendars; a member leaving or a deleted workspace revokes
   the calendar grants (`calsync.Leaving`). The export carries every `scheduling_*` table, never a `calendar_*` one.
   Zoom (`calsync/zoom*.go`, off without `ZOOM_CLIENT_ID`/`ZOOM_CLIENT_SECRET`, feature `calendar_sync`) is a member's

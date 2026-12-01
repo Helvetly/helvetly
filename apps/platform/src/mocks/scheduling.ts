@@ -1,7 +1,7 @@
 // Scheduling (occurrences, events, busy times, requests, settings), as the Go API answers per the scheduling contract.
 // "Me" is the stories' signed-in person, Anna Muster (usr_story). Each call of `schedulingHandlers` keeps its own
 // state, so a story's writes never leak into the next one.
-import { http, HttpResponse } from 'msw'
+import { delay, http, HttpResponse } from 'msw'
 
 import {
   expandDates,
@@ -376,6 +376,8 @@ export type SchedulingState = {
   eventTypes: EventType[]
   /** Providers the host has connected (`GET /scheduling/calendars`), Zoom among them. */
   connected: ('google' | 'microsoft' | 'zoom')[]
+  /** The host withdrew calendar access at Google or Microsoft: the check on opening finds it and their busy times go. */
+  revokedOutside?: boolean
   /** The workspace's days off (`GET /scheduling/holidays`). */
   holidays?: { date: string; name: string }[]
 }
@@ -856,6 +858,14 @@ export function schedulingHandlers(state: SchedulingState = sampleState(), now =
         data: { time_zone: ZONE, bookable: true, color: null, weekly: [], overrides: [] },
       }),
     ),
+    http.post('/api/v1/scheduling/calendars/check', async () => {
+      if (!state.revokedOutside) return HttpResponse.json({ revoked: 0 })
+      await delay(300) // the provider's answer: the busy times are drawn first
+      state.revokedOutside = false
+      state.busy = state.busy.filter((block) => block.host_id !== ME.id)
+      state.connected = state.connected.filter((provider) => provider === 'zoom')
+      return HttpResponse.json({ revoked: 1 })
+    }),
     http.get('/api/v1/scheduling/calendars', () =>
       HttpResponse.json({
         providers: ['google', 'microsoft'],
