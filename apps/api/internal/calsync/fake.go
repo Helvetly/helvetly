@@ -46,6 +46,7 @@ type FakeEvent struct {
 	Free, Removed                  bool
 	Props                          map[string]string
 	ColorID                        string // Google's event colour
+	Series                         string // the recurring event this is an instance of
 	Guests                         []FakeGuest
 	version                        int
 }
@@ -160,6 +161,11 @@ func (f *Fake) AddEvent(provider, cal string, start, end time.Time, free bool) s
 	f.version++
 	f.cal(provider, cal)[id] = &FakeEvent{ID: id, Summary: "Private", Start: start.UTC(), End: end.UTC(), Free: free, version: f.version}
 	return id
+}
+
+// Recur makes the event an instance of a recurring series.
+func (f *Fake) Recur(provider, cal, id, series string) bool {
+	return f.change(provider, cal, id, func(e *FakeEvent) { e.Series = series })
 }
 
 // Describe sets an event's title, location and description, as the member editing it in their calendar.
@@ -413,6 +419,7 @@ type fakeGoogleEvent struct {
 	End                gTime     `json:"end"`
 	ExtendedProperties gProps    `json:"extendedProperties"`
 	ColorID            string    `json:"colorId,omitempty"`
+	RecurringEventID   string    `json:"recurringEventId,omitempty"`
 	Attendees          []gPerson `json:"attendees,omitempty"`
 	Organizer          *gPerson  `json:"organizer,omitempty"`
 }
@@ -432,7 +439,7 @@ func googleView(e *FakeEvent) fakeGoogleEvent {
 	if e.Free {
 		v.Transparency = "transparent"
 	}
-	v.ColorID = e.ColorID
+	v.ColorID, v.RecurringEventID = e.ColorID, e.Series
 	for _, g := range e.Guests {
 		p := gPerson{Email: g.Email, DisplayName: g.Name, ResponseStatus: cmpOr(g.Response, "needsAction"), Organizer: g.Organizer,
 			Resource: g.Room}
@@ -574,6 +581,9 @@ func msView(e *FakeEvent) map[string]any {
 		"end":     msTime{DateTime: e.End.UTC().Format(msTimeFormat) + ".0000000", TimeZone: "UTC"}}
 	if e.Free {
 		v["showAs"] = "free"
+	}
+	if e.Series != "" {
+		v["seriesMasterId"] = e.Series
 	}
 	if e.Meeting != "" {
 		v["onlineMeeting"] = map[string]string{"joinUrl": e.Meeting}

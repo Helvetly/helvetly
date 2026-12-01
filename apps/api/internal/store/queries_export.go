@@ -285,6 +285,8 @@ var ExportExcluded = map[string]string{
 	"calendar_event_links":       "sync state: the external event each session was pushed as",
 	"calendar_push_queue":        "sync job bookkeeping: pushes still to make",
 	"calendar_feeds":             "a member's iCal feed secret (token hash and sealed token)",
+	"calendar_adopted_series":    "sync state: the provider series a session series adopted",
+	"calendar_link_dismissals":   "a member's turned-down suggestions from their own calendar",
 	"zoom_connections":           "a member's sealed Zoom tokens and account, not business data",
 	"zoom_meetings":              "which Zoom meetings the app made, to update or delete them; the links are on the sessions",
 	"zoom_meeting_queue":         "sync job bookkeeping: Zoom meetings still to update or delete",

@@ -194,7 +194,9 @@ func (s *Service) pushOne(ctx context.Context, c store.CalendarConnection, occur
 	if err != nil && !errors.Is(err, store.ErrNotFound) {
 		return err
 	}
-	want := !gone && isOpen(occ.Status) && occ.HostUserID != nil && *occ.HostUserID == c.UserID && c.PushCalendarID != nil
+	adopted := linked && link.Adopted && link.State == "ok"
+	// An adopted event is updated in its own calendar, also when no calendar is chosen for pushes.
+	want := !gone && isOpen(occ.Status) && occ.HostUserID != nil && *occ.HostUserID == c.UserID && (c.PushCalendarID != nil || adopted)
 	if want {
 		if want, err = s.db.FeatureAllowed(ctx, c.WorkspaceID, store.FeatureCalendarSync); err != nil {
 			return err
@@ -218,9 +220,20 @@ func (s *Service) pushOne(ctx context.Context, c store.CalendarConnection, occur
 	if err != nil {
 		return err
 	}
-	cal := *c.PushCalendarID
+	linkCal, linkID := splitExternal(link.ExternalID)
+	cal := linkCal
+	if c.PushCalendarID != nil && !adopted {
+		cal = *c.PushCalendarID
+	}
+	if !linked {
+		// A session of a series that adopted the provider's own series gets its event when the import sees the
+		// provider's instance (adoptInstance): one made here would be a second.
+		if skip, err := s.db.EventAdoptsSeries(ctx, c.ID, occ.EventID); err != nil || skip {
+			return err
+		}
+	}
 	var out pushed
-	switch linkCal, linkID := splitExternal(link.ExternalID); {
+	switch {
 	case linked && link.State == "ok" && linkCal == cal:
 		out, err = p.update(ctx, sess, cal, linkID, ev)
 		if errors.Is(err, errGone) { // deleted outside since: the session stays, the member is told
@@ -241,7 +254,7 @@ func (s *Service) pushOne(ctx context.Context, c store.CalendarConnection, occur
 		etag = &out.ETag
 	}
 	return s.db.SaveCalendarLink(ctx, store.CalendarLink{ConnectionID: c.ID, OccurrenceID: occ.ID, ExternalID: externalID(cal, out.ID),
-		ETag: etag, PushedSequence: occ.Sequence})
+		ETag: etag, PushedSequence: occ.Sequence, Adopted: adopted})
 }
 
 // createOrAdopt makes the external event, or takes over the one CreateMeeting made for the event's meeting link when

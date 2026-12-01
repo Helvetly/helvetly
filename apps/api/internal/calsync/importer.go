@@ -104,6 +104,7 @@ func (s *Service) apply(ctx context.Context, p provider, c store.CalendarConnect
 	}
 	now := s.now()
 	var blocks []store.BusyBlock
+	adopted := map[string]string{} // series → the Helvetly event that adopted it, "" for none: read once per sync
 	for _, it := range items {
 		key := prefix + it.ID
 		link, err := s.db.CalendarLinkByExternal(ctx, c.ID, key)
@@ -119,6 +120,18 @@ func (s *Service) apply(ctx context.Context, p provider, c store.CalendarConnect
 		if it.Workspace == c.WorkspaceID && it.Occurrence != "" {
 			continue // ours, pushed a moment ago and not linked yet
 		}
+		series := ""
+		if it.Series != "" {
+			series = externalID(cal, it.Series)
+			linked, err := s.adoptInstance(ctx, c, adopted, series, key, it)
+			if err != nil {
+				return err
+			}
+			if linked {
+				gone = append(gone, key) // its busy block, imported before the series was adopted
+				continue
+			}
+		}
 		if it.Removed || !it.Busy || it.End.Before(now.Add(-24*time.Hour)) || it.Start.After(now.Add(horizon)) {
 			gone = append(gone, key)
 			continue
@@ -127,9 +140,45 @@ func (s *Service) apply(ctx context.Context, p provider, c store.CalendarConnect
 		if err != nil {
 			return err
 		}
-		blocks = append(blocks, store.BusyBlock{ExternalID: key, StartsAt: it.Start, EndsAt: it.End, Sealed: sealed})
+		blocks = append(blocks, store.BusyBlock{ExternalID: key, SeriesID: series, StartsAt: it.Start, EndsAt: it.End, Sealed: sealed})
 	}
 	return s.db.SaveCalendarBusy(ctx, c.ID, blocks, gone)
+}
+
+// adoptInstance links a new instance of a provider series that a Helvetly series adopted to that series' open session
+// at the same time, for which no push made an event; false when there is none (the instance stays a busy block).
+func (s *Service) adoptInstance(ctx context.Context, c store.CalendarConnection, adopted map[string]string, series, key string,
+	it change) (bool, error) {
+	eventID, known := adopted[series]
+	if !known {
+		var err error
+		eventID, err = s.db.AdoptedSeriesEvent(ctx, c.ID, series)
+		if err != nil && !errors.Is(err, store.ErrNotFound) {
+			return false, err
+		}
+		adopted[series] = eventID
+	}
+	if eventID == "" || it.Removed || it.Start.IsZero() {
+		return false, nil
+	}
+	occs, err := s.db.SchedOccurrences(ctx, c.WorkspaceID, store.SchedOccurrenceFilter{EventID: eventID})
+	if err != nil {
+		return false, err
+	}
+	for _, o := range occs {
+		if !isOpen(o.Status) || !o.StartsAt.Equal(it.Start) {
+			continue
+		}
+		if _, err := s.db.CalendarLink(ctx, c.ID, o.ID); !errors.Is(err, store.ErrNotFound) {
+			if err != nil {
+				return false, err
+			}
+			continue
+		}
+		return true, s.db.SaveCalendarLink(ctx, store.CalendarLink{ConnectionID: c.ID, OccurrenceID: o.ID, ExternalID: key,
+			PushedSequence: o.Sequence, Adopted: true})
+	}
+	return false, nil
 }
 
 // ours handles a change to an event we pushed: deleted outside → detached (the session stays); moved → the host's

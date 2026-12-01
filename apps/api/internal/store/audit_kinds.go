@@ -33,7 +33,7 @@ var AuditKinds = []string{
 	"employee.pay_terms_removed",
 	"payroll.booked", "payroll.exported", "payroll.corrected", "payroll.approved", "payroll.paid", "payroll.unpaid",
 	"payroll.four_eyes_on", "payroll.four_eyes_off",
-	"scheduling.cancelled", "scheduling.attendance_changed", "scheduling.waived", "scheduling.moved_from_calendar",
+	"scheduling.cancelled", "scheduling.attendance_changed", "scheduling.waived", "scheduling.moved_from_calendar", "scheduling.calendar_event_linked",
 	"scheduling.request_decided", "scheduling.booking_link_created", "scheduling.booking_link_revoked",
 	"scheduling.booking_link_used", "scheduling.settings_changed", "scheduling.holidays_changed",
 	"scheduling.event_type_changed", "scheduling.calendar_connected", "scheduling.calendar_disconnected",
