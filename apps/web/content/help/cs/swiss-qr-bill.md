@@ -1,6 +1,6 @@
 ---
 title: Švýcarský QR účet na fakturách
-description: Přidejte platební část švýcarského QR účtu k fakturám v CHF a EUR a používejte QR reference s QR-IBAN.
+description: Přidejte k fakturám v CHF a EUR platební část švýcarského QR účtu, kterou klient naskenuje v bance. S QR-IBAN dostanou faktury i QR referenci.
 category: Invoices and getting paid
 order: 5
 updated: 2026-11-11

@@ -1,6 +1,6 @@
 ---
 title: Přidání klienta
-description: Vytvořte klienta typu firma nebo osoba s adresou, číslem DPH / UID a výchozím nastavením fakturace.
+description: Vytvořte klienta typu firma nebo osoba s adresou, číslem DPH / UID a výchozím nastavením fakturace, aby se jeho údaje propsaly na každou fakturu.
 category: Clients
 order: 1
 updated: 2026-11-11

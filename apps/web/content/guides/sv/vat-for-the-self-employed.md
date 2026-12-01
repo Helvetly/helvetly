@@ -1,6 +1,6 @@
 ---
 title: Moms för egenföretagare
-description: När en schweizisk enskild näringsidkare måste eller får momsregistrera sig, för- och nackdelar med frivillig registrering, nettoskattesatser och ett räkneexempel.
+description: När en schweizisk egenföretagare måste eller får momsregistrera sig, för- och nackdelar med frivillig registrering, nettoskattesatser och ett räkneexempel.
 category: VAT
 categoryLabel: Moms
 updated: 2026-11-11

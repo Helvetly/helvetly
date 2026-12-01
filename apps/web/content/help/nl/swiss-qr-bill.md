@@ -1,6 +1,6 @@
 ---
 title: Een Zwitserse QR-factuur aan je facturen toevoegen
-description: Voeg aan CHF- en EUR-facturen een Zwitsers QR-betaaldeel toe, met QR-referenties bij gebruik van een QR-IBAN.
+description: Voeg aan CHF- en EUR-facturen een Zwitsers QR-betaaldeel toe, zodat klanten met één scan betalen. Met een QR-IBAN krijgen CHF-facturen een QR-referentie.
 category: Invoices and getting paid
 order: 5
 updated: 2026-11-11

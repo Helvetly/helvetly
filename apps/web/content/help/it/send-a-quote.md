@@ -1,6 +1,6 @@
 ---
 title: Inviare un preventivo e trasformarlo in fattura
-description: Prepara un preventivo con qualsiasi piano, registra la risposta del cliente e fattura il lavoro concordato.
+description: Prepara un preventivo con qualsiasi piano, invialo al cliente conservando il PDF, registra l’accettazione e trasformalo in una bozza di fattura da controllare.
 category: Invoices and getting paid
 order: 15
 updated: 2026-11-24

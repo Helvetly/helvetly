@@ -1,6 +1,6 @@
 ---
 title: Set up an engagement
-description: Set up a retainer, hours package or recurring work for a client, billed in advance or in arrears.
+description: Track committed work for a client, such as a 30-hour monthly retainer or an hours package, one-off or recurring, invoiced in advance or in arrears.
 category: Engagements
 order: 1
 updated: 2026-11-28

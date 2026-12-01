@@ -1,6 +1,6 @@
 ---
 title: Auftrag abrechnen und Leistungsnachweis senden
-description: Rechnungen Sie einen Einsatzzeitraum im Voraus oder nach Nutzung und laden Sie einen Servicebericht über die geleistete Arbeit herunter oder senden Sie ihn per E-Mail.
+description: Rechnen Sie einen Auftragszeitraum im Voraus oder nach Aufwand ab und laden Sie den Leistungsnachweis herunter oder senden Sie ihn per E-Mail.
 category: Engagements
 categoryLabel: Engagements
 order: 3

@@ -1,6 +1,6 @@
 ---
 title: Configurer la facturation
-description: Renseignez les coordonnées de votre entreprise, son logo, son assujettissement à la TVA, son IBAN, ses moyens de paiement et la numérotation avant d’émettre des factures.
+description: Renseignez coordonnées, logo, TVA, IBAN, moyens de paiement et numérotation de votre entreprise avant d’émettre vos premières factures.
 category: Invoices and getting paid
 categoryLabel: Factures et encaissements
 order: 1

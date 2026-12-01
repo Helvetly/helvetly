@@ -1,5 +1,5 @@
 ---
-title: Export e-faktury (XRechnung, Peppol, ZUGFeRD / Factur-X, e-Factura, KSeF)
+title: Export e-faktury (XRechnung, Peppol, ZUGFeRD, KSeF)
 description: Stáhněte vystavené faktury jako XRechnung, Peppol BIS 3.0, ZUGFeRD / Factur-X, e-Factura nebo KSeF a připojujte XML k e-mailům s fakturami.
 category: Invoices and getting paid
 order: 13

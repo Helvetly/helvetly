@@ -1,6 +1,6 @@
 ---
 title: Een offerte versturen en omzetten in een factuur
-description: Maak met elk abonnement een offerte, leg het akkoord van de klant vast en factureer het afgesproken werk.
+description: Stel een offerte op met werkzaamheden, prijzen en geldigheid, verstuur haar als pdf, leg het akkoord van de klant vast en maak er een conceptfactuur van.
 category: Invoices and getting paid
 order: 15
 updated: 2026-11-24

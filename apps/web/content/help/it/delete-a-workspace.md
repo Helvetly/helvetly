@@ -1,6 +1,6 @@
 ---
 title: Eliminare uno spazio di lavoro
-description: Elimina uno spazio di lavoro e ripristinalo dal tuo account entro 30 giorni.
+description: Come titolare, elimina uno spazio di lavoro dopo averne scaricato lo ZIP con tutti i dati e ripristinalo entro 30 giorni, prima della cancellazione definitiva.
 category: Team and workspace
 categoryLabel: Team e spazio di lavoro
 order: 3

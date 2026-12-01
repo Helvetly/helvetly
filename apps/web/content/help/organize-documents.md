@@ -1,6 +1,6 @@
 ---
 title: Organize documents
-description: Upload files, create folders, move, rename and star them, and find anything with search, filters and sorting.
+description: Upload files, build folders, rename, move and star them, then find anything with search, filters and sorting, or group files by type, year or client.
 category: Documents and signatures
 order: 1
 updated: 2026-11-24

@@ -1,6 +1,6 @@
 ---
 title: Keyboard shortcuts
-description: Work faster with keyboard shortcuts for Quick Actions, Heidi, the sidebar, the theme and new records.
+description: Press ? to list every shortcut. ⌘K opens Quick Actions, ⌘, opens Settings, ⌘B toggles the sidebar, ⌘J opens Heidi and N starts a new record on most pages.
 category: Getting started
 order: 2
 updated: 2026-11-28

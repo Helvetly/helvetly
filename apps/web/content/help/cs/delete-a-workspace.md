@@ -1,6 +1,6 @@
 ---
 title: Smazání pracovního prostoru
-description: Smažte pracovní prostor a do 30 dnů jej obnovte ze svého účtu.
+description: Smažte pracovní prostor a ukončete přístup všech členů i placený tarif. Vlastník jej může do 30 dnů obnovit, poté se data trvale odstraní.
 category: Team and workspace
 order: 3
 updated: 2026-11-24

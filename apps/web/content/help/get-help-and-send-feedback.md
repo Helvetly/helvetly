@@ -1,6 +1,6 @@
 ---
 title: Get help or send feedback
-description: Ask Heidi how-to questions, report a problem or suggest an idea to the Helvetly team, with screenshots.
+description: Ask Heidi a how-to question, report a problem or suggest an idea to the Helvetly team, and attach up to five screenshots. Press H to open it from anywhere.
 category: Getting started
 order: 4
 updated: 2026-11-28

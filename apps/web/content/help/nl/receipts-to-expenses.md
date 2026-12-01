@@ -1,6 +1,6 @@
 ---
 title: Bonnen automatisch omzetten in kosten
-description: Upload meerdere bonnen en laat AI van elke bon een conceptkostenpost maken die je kunt controleren en boeken.
+description: Upload meerdere bonnen tegelijk en laat AI van elke bon een conceptkostenpost maken die je controleert en boekt. Beschikbaar met Pro of Business.
 category: Expenses
 order: 2
 updated: 2026-11-24

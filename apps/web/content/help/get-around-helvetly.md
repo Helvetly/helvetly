@@ -1,6 +1,6 @@
 ---
 title: Get around Helvetly
-description: Find your way with the sidebar, Quick Actions, the mobile + button and Heidi, the built-in assistant.
+description: Find your way around the back office: the sidebar, Quick Actions with ⌘K, Heidi with ⌘J, the workspace switcher, and the bottom bar and + button on phones.
 category: Getting started
 order: 1
 updated: 2026-11-24

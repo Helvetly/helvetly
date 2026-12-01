@@ -1,6 +1,6 @@
 ---
 title: Annullare una fattura
-description: Annulla una fattura emessa con una nota di credito totale e scopri quando eliminare invece una bozza.
+description: Annulla una fattura emessa e non pagata con una nota di credito totale, così non resta nulla da incassare, e scopri perché una bozza va invece eliminata.
 category: Invoices and getting paid
 categoryLabel: Fatture e incassi
 order: 9

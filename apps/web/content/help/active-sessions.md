@@ -1,6 +1,6 @@
 ---
 title: See and end active sessions
-description: Check which browsers and devices are signed in to your account and sign out of any of them.
+description: See every browser and device signed in to your Helvetly account, sign out the ones you no longer use, or end all other sessions at once with one click.
 category: Account and security
 order: 4
 updated: 2026-11-11

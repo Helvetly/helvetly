@@ -1,6 +1,6 @@
 ---
 title: Záznam práce na zakázce
-description: Zaznamenávejte hodiny či jinou dodanou práci a sledujte využití, zůstatek a případné překročení zakázky.
+description: Zaznamenávejte na zakázce odpracované hodiny či jiné dodané množství, upravujte záznamy a sledujte využití, zůstatek, tempo i překročení.
 category: Engagements
 order: 2
 updated: 2026-11-28

@@ -1,6 +1,6 @@
 ---
 title: La TVA suisse expliquée
-description: Qui doit s’inscrire à la TVA suisse, les taux de 2026, la méthode effective et les taux de la dette fiscale nette, les délais, l’ePortal de l’AFC et les corrections.
+description: Qui doit s’inscrire à la TVA suisse, les taux 2026, méthode effective ou taux de la dette fiscale nette, délais, ePortal de l’AFC et corrections.
 category: VAT
 categoryLabel: TVA
 updated: 2026-11-11

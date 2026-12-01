@@ -1,6 +1,6 @@
 ---
 title: Configurare un incarico
-description: Imposta un incarico una tantum o ricorrente per un cliente, fatturato in anticipo o a consuntivo.
+description: Crea un incarico una tantum o ricorrente per un cliente, ad esempio un forfait di ore al mese, fatturato in anticipo o a consuntivo, con bozze automatiche.
 category: Engagements
 categoryLabel: Incarichi
 order: 1

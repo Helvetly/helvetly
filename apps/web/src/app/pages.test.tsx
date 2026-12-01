@@ -9,7 +9,7 @@ import { compareIn } from '@/lib/compare'
 import { faqIn, TOPICS } from '@/lib/faq'
 import { translatorFor } from '@/lib/i18n'
 import { OFFER_URL } from '@/lib/offer'
-import { plansIn, TRIAL_DAYS } from '@/lib/plans'
+import { TRIAL_DAYS } from '@/lib/plans'
 import golden from '@/lib/public-offer.golden.json'
 import { siteIn } from '@/lib/site'
 
@@ -93,7 +93,7 @@ describe('home page', () => {
   })
 
   it.each(['en', 'de', 'fr', 'it', 'nl', 'cs', 'sv'] as const)(
-    'describes the whole back office and its offers in %s structured data',
+    'describes the business without a Software App rich result in %s structured data',
     async (lang) => {
       const translate = translatorFor(lang)
       const page = await HomePage({ params: Promise.resolve({ lang }) })
@@ -104,13 +104,9 @@ describe('home page', () => {
       const data = JSON.parse(
         container.querySelector('script[type="application/ld+json"]')?.textContent ?? '{}',
       )
-      const app = data['@graph'].find(
-        (node: { '@type': string }) => node['@type'] === 'SoftwareApplication',
-      )
-      expect(app.description).toBe(translate('whatIsHelvetlyAnswer'))
-      expect(app.featureList).toContain(translate('employeesAndPayrollRegister'))
-      expect(app.featureList).toContain(translate('featureGroupBooks'))
-      expect(app.publisher).toEqual({ '@id': 'https://www.helvetly.com/#organization' })
+      const types = data['@graph'].map((node: { '@type': string }) => node['@type'])
+      expect(types).toEqual(['Organization', 'WebSite'])
+      expect(data['@graph'][0].description).toBe(translate('whatIsHelvetlyAnswer'))
       expect(data['@graph']).toContainEqual(
         expect.objectContaining({
           '@type': 'WebSite',
@@ -118,10 +114,6 @@ describe('home page', () => {
           inLanguage: ['de-CH', 'en-GB', 'fr-CH', 'it-CH', 'nl-NL', 'cs-CZ', 'sv-SE'],
         }),
       )
-      expect(
-        app.offers.map((offer: { name: string; price: number }) => [offer.name, offer.price]),
-      ).toEqual(plansIn(lang).PLANS.map((plan) => [plan.name, plan.monthly]))
-      expect(app.offers[0]).toMatchObject({ price: 0, priceSpecification: { price: 0 } })
     },
   )
 })
@@ -176,7 +168,7 @@ describe.each(['fr', 'it', 'nl', 'cs', 'sv'] as const)('home page in %s', (langu
     const anchors = screen.getAllByRole('link')
     const trial = anchors.find((link) => link.textContent?.includes(translate('startYour').trim()))
     expect(trial?.getAttribute('href')).toBe(`http://localhost:8000/login/?lang=${language}`)
-    expect(trial?.getAttribute('rel')).toBe('nofollow')
+    expect(trial?.getAttribute('rel')).toBeNull()
     const internal = anchors
       .map((link) => link.getAttribute('href') ?? '')
       .filter((href) => href.startsWith('/'))

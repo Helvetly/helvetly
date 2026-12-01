@@ -1,6 +1,6 @@
 ---
 title: Bestanden herstellen of definitief verwijderen
-description: Haal verwijderde bestanden terug uit de prullenbak, verwijder ze definitief of leeg de prullenbak.
+description: Per ongeluk iets verwijderd? Haal bestanden binnen 30 dagen terug uit de prullenbak van Documents, verwijder ze definitief of leeg de prullenbak.
 category: Documents and signatures
 order: 2
 updated: 2026-11-11

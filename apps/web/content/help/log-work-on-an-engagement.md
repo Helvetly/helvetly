@@ -1,6 +1,6 @@
 ---
 title: Log work on an engagement
-description: Log hours or other delivered work on an engagement and see what is used, what is left and any overage.
+description: Log hours or other delivered units on an engagement, edit or delete entries, and see what is used, what is left, the pace of the period and any overage.
 category: Engagements
 order: 2
 updated: 2026-11-28

@@ -1,6 +1,6 @@
 ---
-title: Credit notes, proformas, prepayments and other document types
-description: Create partial, prepayment, proforma and self-billed invoices, plus credit notes, debit notes and corrected invoices.
+title: Credit notes, proformas, prepayments and other invoice types
+description: Create partial, prepayment, proforma and self-billed invoices, and issue credit notes, debit notes or corrected invoices against an invoice already issued.
 category: Invoices and getting paid
 order: 4
 updated: 2026-11-28

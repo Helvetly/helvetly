@@ -1,6 +1,6 @@
 ---
 title: Smazání účtu
-description: Trvale smažte svůj účet Helvetly, opusťte všechny pracovní prostory a odhlaste se všude.
+description: Trvale smažte svůj účet Helvetly, opusťte všechny pracovní prostory a odhlaste se všude. Nejdřív převeďte prostory, kde jste posledním vlastníkem.
 category: Account and security
 order: 6
 updated: 2026-11-11

@@ -1,6 +1,6 @@
 ---
 title: Inviare un PDF per la firma
-description: Invia un PDF a un massimo di 10 firmatari per una firma elettronica, segui l’avanzamento, invia promemoria o revoca la richiesta e conserva una traccia di audit.
+description: Invia un PDF a un massimo di 10 firmatari per la firma elettronica, segui l’avanzamento, manda promemoria o revoca la richiesta, con traccia di audit.
 category: Documents and signatures
 categoryLabel: Documenti e firme
 order: 5

@@ -1,6 +1,6 @@
 ---
 title: Označení výdajů jako uhrazených nebo proplacených
-description: Sledujte neuhrazené a ze svého zaplacené výdaje, označujte jejich úhradu a evidujte proplacení.
+description: Najděte neuhrazené výdaje a ty, které je třeba proplatit, označte je hromadně jako uhrazené a u výdajů placených ze svého zapište datum proplacení.
 category: Expenses
 order: 3
 updated: 2026-11-24

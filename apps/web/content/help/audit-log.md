@@ -1,6 +1,6 @@
 ---
 title: View the audit log
-description: See every financial event in your workspace in order, with who did it, and check that the history is intact.
+description: Review every financial event in your workspace in order, with who did it and when. Entries can never be edited, and a check shows the chain is intact.
 category: VAT and books
 order: 3
 updated: 2026-11-28

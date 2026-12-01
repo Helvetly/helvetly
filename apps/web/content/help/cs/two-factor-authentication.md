@@ -1,6 +1,6 @@
 ---
 title: Zapnutí dvoufázového ověření (2FA)
-description: Chraňte účet kódem z ověřovací aplikace a uchovejte obnovovací kódy pro případ ztráty telefonu.
+description: Zapněte dvoufázové ověření s aplikací jako 1Password nebo Google Authenticator a bezpečně uložte obnovovací kódy pro případ ztráty telefonu.
 category: Account and security
 order: 3
 updated: 2026-11-11

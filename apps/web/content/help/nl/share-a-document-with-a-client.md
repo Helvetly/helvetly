@@ -1,6 +1,6 @@
 ---
 title: Een document met een klant delen
-description: Maak een bestand uit Documents zichtbaar in het portaal van een klant en stop het delen op elk moment.
+description: Maak een bestand uit Documents zichtbaar in het portaal van een klant in plaats van het als bijlage te mailen, en stop het delen wanneer je wilt.
 category: Documents and signatures
 order: 3
 updated: 2026-11-15

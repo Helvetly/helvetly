@@ -1,6 +1,6 @@
 ---
 title: Nastavení fakturace
-description: Před vystavováním faktur přidejte firemní údaje, logo, registraci DPH, IBAN, platební metody a číslování.
+description: Před první fakturou nastavte logo, firemní údaje, registraci DPH, IBAN, QR účet nebo Revolut, formát číslování a výchozí měnu, jazyk i splatnost.
 category: Invoices and getting paid
 order: 1
 updated: 2026-11-11

@@ -1,6 +1,6 @@
 ---
 title: Let a client pay in instalments
-description: Give one invoice several due dates with an instalment schedule and optional automatic payment reminders.
+description: Keep one invoice but split what the client owes over several due dates, with a schedule you can adjust, defaults in settings and optional automatic reminders.
 category: Invoices and getting paid
 order: 10
 updated: 2026-11-15

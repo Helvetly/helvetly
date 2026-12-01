@@ -1,5 +1,5 @@
 ---
-title: Fatturazione elettronica per aziende svizzere che vendono all’estero
+title: Fatturazione elettronica per aziende svizzere che esportano
 description: Perché i clienti UE chiedono fatture elettroniche ai fornitori svizzeri e cosa significano per te XRechnung, ZUGFeRD, Peppol, KSeF polacco ed e-Factura rumeno.
 category: E-invoicing
 categoryLabel: Fatturazione elettronica

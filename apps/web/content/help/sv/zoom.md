@@ -1,6 +1,6 @@
 ---
 title: Använd Zoom för onlinemöten
-description: Koppla ditt eget Zoom-konto så att varje onlinemöte får ett Zoom-möte och kunden får länken med inbjudan.
+description: Koppla ditt eget Zoom-konto till Helvetly så att varje onlinemöte automatiskt får ett Zoom-möte och kunden får länken i inbjudan och kalenderfilen.
 category: Engagements
 order: 7
 updated: 2026-11-30

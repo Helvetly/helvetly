@@ -1,6 +1,6 @@
 ---
 title: Mettre à jour votre profil
-description: Modifiez le nom affiché sur votre compte Helvetly et découvrez l’origine de votre e-mail et de votre photo.
+description: Modifiez le nom affiché sur votre compte Helvetly, ajoutez ou recadrez une photo de profil et découvrez d’où viennent votre e-mail de connexion et votre photo.
 category: Account and security
 categoryLabel: Compte et sécurité
 order: 1

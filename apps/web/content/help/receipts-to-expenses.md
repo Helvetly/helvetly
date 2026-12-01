@@ -1,6 +1,6 @@
 ---
 title: Turn receipts into expenses automatically
-description: Upload a batch of receipts and let AI read each one into a draft expense for you to check and book.
+description: Upload a batch of receipts and let AI read each one into a draft expense. Check the rows, import them and book each expense. AI reading needs Pro or Business.
 category: Expenses
 order: 2
 updated: 2026-11-24

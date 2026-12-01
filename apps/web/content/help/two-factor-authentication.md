@@ -1,6 +1,6 @@
 ---
 title: Turn on two-factor authentication (2FA)
-description: Protect your account with an authenticator app code and keep recovery codes in case you lose your phone.
+description: Add a second step to every sign-in with codes from an authenticator app such as 1Password or Authy, and store recovery codes in case you lose your phone.
 category: Account and security
 order: 3
 updated: 2026-11-11

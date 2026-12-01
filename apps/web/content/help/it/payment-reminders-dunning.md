@@ -1,6 +1,6 @@
 ---
 title: Inviare un sollecito di pagamento
-description: Invia fino a dieci solleciti di pagamento, con spese, interessi e una QR-fattura facoltativi.
+description: Automatizza i solleciti delle fatture scadute fino a dieci livelli, con spese, interessi e una QR-fattura del saldo facoltativi, oppure inviali manualmente.
 category: Invoices and getting paid
 categoryLabel: Fatture e incassi
 order: 12

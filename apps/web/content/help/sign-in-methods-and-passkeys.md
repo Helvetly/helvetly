@@ -1,6 +1,6 @@
 ---
 title: Manage sign-in methods and passkeys
-description: Sign in with an email code, Google or a passkey (fingerprint, face or device PIN). Helvetly has no passwords.
+description: Helvetly has no passwords: sign in with a six-digit email code, connect Google for one click, or add a passkey that uses your fingerprint, face or device PIN.
 category: Account and security
 order: 2
 updated: 2026-11-11

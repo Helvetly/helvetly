@@ -1,6 +1,6 @@
 ---
 title: Consentire a un cliente di pagare a rate
-description: Assegna più scadenze a una sola fattura con uno scadenzario rateale e solleciti automatici facoltativi.
+description: Suddividi una fattura in più rate con uno scadenzario modificabile e, se vuoi, promemoria via email al cliente prima e dopo ogni scadenza, in un solo documento.
 category: Invoices and getting paid
 categoryLabel: Fatture e incassi
 order: 10

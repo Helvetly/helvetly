@@ -1,6 +1,6 @@
 ---
 title: Split an invoice into instalment invoices
-description: Create an instalment plan that issues one partial invoice per instalment on schedule, and pause or cancel it.
+description: Turn a draft into an instalment plan that issues one partial invoice per instalment on schedule and can send it automatically. Pause, resume or cancel the plan.
 category: Invoices and getting paid
 order: 11
 updated: 2026-11-15

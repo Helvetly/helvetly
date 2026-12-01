@@ -1,6 +1,6 @@
 ---
 title: Skicka en faktura via mejl
-description: Mejla en utfärdad faktura till kunden med kopiemottagare, ämne och meddelande och se alla skickade mejl.
+description: Mejla en utfärdad faktura till kunden med kopiemottagare, eget ämne och meddelande och PDF:en bifogad, och se sedan varje mejl som skickats för fakturan.
 category: Invoices and getting paid
 categoryLabel: Fakturor och betalningar
 order: 6

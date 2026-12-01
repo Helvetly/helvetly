@@ -1,6 +1,6 @@
 ---
 title: Aggiungere persone di contatto a un cliente
-description: Conserva i contatti con cui lavori presso ogni cliente, con email, telefono e un contatto principale.
+description: Registra le persone di contatto di ogni cliente con email e telefono, scegli il contatto principale e, per le aziende, aggiungi chi usufruisce dei servizi.
 category: Clients
 categoryLabel: Clienti
 order: 2

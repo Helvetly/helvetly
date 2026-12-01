@@ -1,6 +1,6 @@
 ---
 title: Schweizer Mehrwertsteuer einfach erklärt
-description: Wer muss sich für die Schweizer Mehrwertsteuer registrieren, die Steuersätze für 2026, effektive vs. Saldosteuersatzmethode, Fristen, Einreichung im ESTV ePortal und wie man Fehler behebt.
+description: Wer sich für die Schweizer MWST registrieren muss, die Sätze 2026, effektive oder Saldosteuersatzmethode, Fristen, Abrechnung im ESTV-ePortal und Korrekturen.
 category: VAT
 categoryLabel: MwSt
 updated: 2026-11-11

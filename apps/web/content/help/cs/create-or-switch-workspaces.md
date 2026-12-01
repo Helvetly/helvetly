@@ -1,6 +1,6 @@
 ---
 title: Vytváření a přepínání pracovních prostorů
-description: Spravujte více firem v Helvetly vytvořením dalších pracovních prostorů a přepínáním mezi nimi.
+description: Spravujete více firem? Založte každé vlastní pracovní prostor s oddělenými členy, daty a tarifem a přepínejte mezi nimi jedním kliknutím.
 category: Team and workspace
 order: 1
 updated: 2026-11-11

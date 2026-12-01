@@ -1,6 +1,6 @@
 ---
 title: La TVA pour les indépendants
-description: Quand un indépendant suisse doit ou peut s’inscrire à la TVA, les avantages et inconvénients de l’inscription volontaire, les taux de la dette fiscale nette et un exemple chiffré.
+description: Quand un indépendant suisse doit ou peut s’inscrire à la TVA, le pour et le contre de l’inscription volontaire, la dette fiscale nette et un exemple chiffré.
 category: VAT
 categoryLabel: TVA
 updated: 2026-11-11

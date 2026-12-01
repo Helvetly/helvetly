@@ -1,6 +1,6 @@
 ---
-title: Ändra en medlems roll eller behörighet eller ta bort medlemmen
-description: Ändra en teammedlems roll eller åtkomst per område, ta bort medlemmen från arbetsytan eller lämna den själv.
+title: Ändra en medlems roll eller åtkomst eller ta bort medlemmen
+description: Ändra en teammedlems roll eller åtkomst per område, ta bort medlemmen från arbetsytan eller lämna den själv. Bara en ägare kan utse eller ändra andra ägare.
 category: Team and workspace
 categoryLabel: Team och arbetsyta
 order: 5

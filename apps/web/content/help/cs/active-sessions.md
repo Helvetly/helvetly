@@ -1,6 +1,6 @@
 ---
 title: Zobrazení a ukončení aktivních relací
-description: Zkontrolujte, které prohlížeče a zařízení jsou přihlášeny k vašemu účtu, a odhlaste kterékoli z nich.
+description: Zjistěte, ve kterých prohlížečích a zařízeních jste k účtu Helvetly přihlášeni, a odhlaste jednotlivé relace nebo všechny ostatní najednou.
 category: Account and security
 order: 4
 updated: 2026-11-11

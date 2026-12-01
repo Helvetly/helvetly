@@ -1,6 +1,6 @@
 ---
 title: Skicka en offert och gör om den till en faktura
-description: Skapa en offert med valfritt abonnemang, registrera kundens svar och fakturera det överenskomna arbetet.
+description: Skapa en offert med valfritt abonnemang, skicka den till kunden, registrera svaret och gör om det godkända arbetet till ett fakturautkast att granska.
 category: Invoices and getting paid
 order: 15
 updated: 2026-11-24

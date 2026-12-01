@@ -1,6 +1,6 @@
 ---
 title: Een terugbetaling registreren
-description: Registreer terugbetaald geld als een klant meer betaalde dan verschuldigd, bijvoorbeeld na een creditnota.
+description: Heeft een klant te veel betaald, bijvoorbeeld na een creditnota? Registreer het teruggestorte bedrag en vind openstaande gevallen met het filter Refund due.
 category: Invoices and getting paid
 order: 8
 updated: 2026-11-11

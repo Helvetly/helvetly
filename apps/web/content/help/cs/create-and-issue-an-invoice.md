@@ -1,6 +1,6 @@
 ---
 title: Vytvoření a vystavení faktury
-description: Připravte fakturu s položkami, slevou a poznámkami, zkontrolujte PDF a vystavte ji s dalším pořadovým číslem.
+description: Připravte návrh faktury s položkami z katalogu, slevou a poznámkami, zkontrolujte PDF a vystavte ji s dalším číslem. Vystavení nelze vrátit.
 category: Invoices and getting paid
 order: 2
 updated: 2026-11-11

@@ -1,6 +1,6 @@
 ---
 title: Share a document with a client
-description: Make a file from Documents visible in a client's portal, and stop sharing it at any time.
+description: Share a file from Documents through the client portal instead of sending attachments, and stop sharing at any time. Needs Business and the client's portal.
 category: Documents and signatures
 order: 3
 updated: 2026-11-15

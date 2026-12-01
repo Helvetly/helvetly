@@ -1,6 +1,6 @@
 ---
 title: Teammitglied einladen
-description: Laden Sie Kollegen oder Ihren Buchhalter per E-Mail oder Link ein und wählen Sie deren Rolle und Zugriff.
+description: Laden Sie Kollegen oder Ihren Buchhalter per E-Mail oder Link in den Arbeitsbereich ein und legen Sie ihre Rolle und den Zugriff pro Bereich fest.
 category: Team and workspace
 categoryLabel: Team und Arbeitsbereich
 order: 4

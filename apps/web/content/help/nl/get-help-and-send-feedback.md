@@ -1,6 +1,6 @@
 ---
 title: Hulp krijgen of feedback sturen
-description: Stel Heidi gebruiksvragen, meld een probleem of stuur een idee met schermafbeeldingen naar het Helvetly-team.
+description: Stel Heidi een vraag over Helvetly, meld een probleem of stuur een idee met maximaal vijf schermafbeeldingen rechtstreeks naar het Helvetly-team.
 category: Getting started
 order: 4
 updated: 2026-11-28

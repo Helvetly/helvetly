@@ -1,6 +1,6 @@
 ---
 title: Vytvoření šablony a vyplnění pro klienta
-description: Převeďte smlouvu nebo dopis v PDF na šablonu s poli klienta a vyplňte ji, odešlete e-mailem či k podpisu.
+description: Převeďte smlouvu nebo dopis v PDF na šablonu s poli klienta a podpisu, vyplňte ji pro konkrétního klienta a uložte, odešlete e-mailem nebo k podpisu.
 category: Documents and signatures
 order: 4
 updated: 2026-11-24

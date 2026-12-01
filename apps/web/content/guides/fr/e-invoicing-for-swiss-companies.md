@@ -1,6 +1,6 @@
 ---
-title: La facturation électronique pour les entreprises suisses qui exportent
-description: Pourquoi les clients de l’UE demandent des factures électroniques aux fournisseurs suisses, et ce que XRechnung, ZUGFeRD, Peppol, le KSeF polonais et l’e-Factura roumain impliquent pour vous.
+title: Facture électronique : guide pour les exportateurs suisses
+description: Pourquoi vos clients de l’UE exigent des factures électroniques, et ce que XRechnung, ZUGFeRD, Peppol, le KSeF polonais et l’e-Factura roumain changent.
 category: E-invoicing
 categoryLabel: Facturation électronique
 updated: 2026-11-11
