@@ -51,7 +51,7 @@ product product_id proposed_times provider purge_at qr_bill quantity quantity_ma
 receipt_missing_reason receipts_count receipts_matched record_file recorded records recurrence ref reference
 reference_number reference_type refs refund_due refunded_on refunds region registration_number reimburse
 reimbursed_on remaining reminders_enabled reply_to_email request results retained_until retains reverse_charge
-review revision revolut role rollover rounding_amount rows scheme seats seller send_uncertain_at sent_at
+review revision revolut role rollover rounding_amount rows scheme seats seller send_skipped_at send_uncertain_at sent_at
 sent_by sent_on sent_to seq sequence service_date service_date_end session shared_at shared_with signed_at
 signed_document signers signing_order size sku slot_step_minutes slug source source_document_id source_id
 source_invoice_id source_type sources spent spent_this_month staff_proposal starred start start_date starts_at

@@ -183,6 +183,7 @@ type Invoice struct {
 	RemindersEnabled     bool                `json:"reminders_enabled"`
 	IssuedAt             *time.Time          `json:"issued_at"`
 	SentAt               *time.Time          `json:"sent_at"`
+	SendSkippedAt        *time.Time          `json:"send_skipped_at"` // not to be sent through Helvetly
 	CreatedAt            time.Time           `json:"created_at"`
 	UpdatedAt            time.Time           `json:"updated_at"`
 	PDFKey               *string             `json:"-"`
@@ -395,7 +396,7 @@ var invoiceColumns = `i.id, i.kind, i.number, i.status, ` + fmt.Sprintf(isOverdu
 	i.vat_mode, i.reference, i.intro, i.footer, i.note, i.discount_percent, i.subtotal, i.discount_amount, i.net_total,
 	i.vat_breakdown, i.vat_total, i.total, i.rounding_amount, i.amount_paid, i.amount_credited, ` + amountDue + `, i.amount_refunded,
 	` + refundDue + `, i.iban,
-	COALESCE(i.reference_type, 'NON'), i.payment_reference, i.qr_bill, i.revolut_url, i.pay_qr_bill, i.pay_revolut, i.seller, i.buyer, i.issued_at, i.sent_at,
+	COALESCE(i.reference_type, 'NON'), i.payment_reference, i.qr_bill, i.revolut_url, i.pay_qr_bill, i.pay_revolut, i.seller, i.buyer, i.issued_at, i.sent_at, i.send_skipped_at,
 	coalesce(CASE WHEN i.send_started_at < now() - interval '15 minutes' THEN i.send_started_at END, i.send_uncertain_at),
 	(SELECT jsonb_agg(jsonb_build_object('seq', l.seq, 'kind', l.kind, 'offset_days', l.offset_days, 'at', l.sent_at) ORDER BY l.sent_at)
 	 FROM reminder_log l WHERE l.target_id = i.id AND l.workspace_id = i.workspace_id AND NOT l.confirmed), i.created_at,
@@ -429,7 +430,7 @@ func scanInvoice(row pgx.Row) (Invoice, error) {
 		&i.VATMode, &i.Reference, &i.Intro, &i.Footer, &i.Note, &i.DiscountPercent, &i.Subtotal, &i.DiscountAmount, &i.NetTotal,
 		&i.VATBreakdown, &i.VATTotal, &i.Total, &i.RoundingAmount, &i.AmountPaid, &i.AmountCredited, &i.AmountDue, &i.AmountRefunded, &i.RefundDue, &i.Payment.IBAN,
 		&i.Payment.ReferenceType, &i.Payment.Reference, &i.Payment.QRBill, &i.Payment.RevolutURL, &i.PaymentMethods.QRBill,
-		&i.PaymentMethods.Revolut, &i.Seller, &i.Buyer, &i.IssuedAt, &i.SentAt, &i.SendUncertainAt, &i.UnconfirmedReminders, &i.CreatedAt,
+		&i.PaymentMethods.Revolut, &i.Seller, &i.Buyer, &i.IssuedAt, &i.SentAt, &i.SendSkippedAt, &i.SendUncertainAt, &i.UnconfirmedReminders, &i.CreatedAt,
 		&i.UpdatedAt, &i.PDFKey, &i.PrepaidTotal, &deductedID, &deductedNumber, &i.RemindersEnabled, &interval, &planID, &planSeq, &planCount,
 		&i.TaxCurrencyRate, &i.Origin, &i.SourceDocumentID, &i.ClientNumberDisplay, &i.ContractReference, &contractDocID, &contractDocName, &i.ApprovalState, &i.PDFDocument, &i.ParticipantContactID, &i.SalesTax)
 	i.Client.ID = i.ClientID
@@ -781,6 +782,14 @@ func (q Q) FinishInvoiceSend(ctx context.Context, id string, at time.Time, uncer
 func (q Q) MarkSent(ctx context.Context, id string, now time.Time) error {
 	_, err := q.db.Exec(ctx, `UPDATE invoices SET sent_at = $2, updated_at = $2 WHERE id = $1`, id, now)
 	return err
+}
+
+// SetSendSkipped records (or, with skipped false, takes back) that the invoice will not be sent through Helvetly; false
+// when nothing changed (already so, or skipping one sent meanwhile).
+func (q Q) SetSendSkipped(ctx context.Context, id string, skipped bool, now time.Time) (bool, error) {
+	tag, err := q.db.Exec(ctx, `UPDATE invoices SET send_skipped_at = CASE WHEN $2 THEN $3::timestamptz END, updated_at = $3
+		WHERE id = $1 AND (send_skipped_at IS NULL) = $2 AND (NOT $2 OR sent_at IS NULL)`, id, skipped, now)
+	return tag.RowsAffected() > 0, err
 }
 
 // UnmarkSent clears sent_at unless the invoice itself went out by email; false when it did.
