@@ -128,7 +128,7 @@ var (
 	inputKeys = []string{"supplier_name", "supplier_vat_number", "supplier_country", "reference", "description", "category_id", "document_date",
 		"due_date", "currency", "amount_mode", "lines", "input_tax", "deductible_percent", "exchange_rate", "exchange_rate_date",
 		"exchange_rate_source", "paid_base_total", "payment_status", "paid_on", "payment_method", "paid_by_member_id", "reimbursed_on", "note",
-		"receipt_missing_reason", "reverse_charge", "input_tax_box", "entry_mode"}
+		"receipt_missing_reason", "reverse_charge", "input_tax_box", "entry_mode", "kind", "deduction_category"}
 	// What a booked expense still takes; a void one takes only its note.
 	bookedKeys = []string{"payment_status", "paid_on", "payment_method", "paid_by_member_id", "reimbursed_on", "note"}
 	lineKeys   = []string{"description", "amount", "vat_rate", "category_id", "quantity", "unit_price"}
@@ -274,6 +274,10 @@ func checkInput(e *store.Expense, body map[string]json.RawMessage, d store.Works
 			e.InputTaxBox = p.text(k, raw, 3, oneOf("400", "405"))
 		case "entry_mode":
 			e.EntryMode = p.required(k, raw, 8, oneOf("single", "itemised"), "Choose single or itemised.")
+		case "kind":
+			e.Kind = p.required(k, raw, 8, oneOf("business", "private"), "Choose business or private.")
+		case "deduction_category":
+			e.DeductionCategory = p.text(k, raw, 40, oneOf(deductionIDs()...))
 		}
 	}
 	if raw, ok := body["lines"]; ok {
@@ -291,6 +295,7 @@ func checkInput(e *store.Expense, body map[string]json.RawMessage, d store.Works
 		}
 	}
 	normalise(p, e, body, percentGiven, inputTaxGiven, d, today)
+	kindRules(p, e, body)
 	if len(p.invalid) > 0 {
 		return r, p.invalid, nil
 	}
@@ -375,6 +380,31 @@ func normalise(p *parser, e *store.Expense, body map[string]json.RawMessage, per
 		if e.ExchangeRateDate == nil {
 			e.ExchangeRateDate = cmp.Or(e.PaidOn, e.DocumentDate)
 		}
+	}
+}
+
+// kindRules: a private deduction is the person's own cost for their tax return, kept out of the books: it has a
+// deduction category and no VAT, account, expense category, payment, member to reimburse or exchange rate. A business
+// expense has no deduction category.
+func kindRules(p *parser, e *store.Expense, body map[string]json.RawMessage) {
+	if e.Kind != "private" {
+		if raw, ok := body["deduction_category"]; ok && !isNull(raw) {
+			p.fail("deduction_category", "Only a private deduction has a deduction category.")
+		}
+		e.DeductionCategory = nil
+		return
+	}
+	if raw, ok := body["category_id"]; ok && !isNull(raw) {
+		p.fail("category_id", "A private deduction has no expense category.")
+	}
+	if e.DeductionCategory == nil {
+		p.fail("deduction_category", "Choose a deduction category.")
+	}
+	e.CategoryID, e.InputTax, e.DeductiblePercent, e.ReverseCharge, e.InputTaxBox = nil, "none", 0, false, nil
+	e.PaymentStatus, e.PaidOn, e.PaymentMethod, e.PaidByID, e.ReimbursedOn, e.DueDate = "unpaid", nil, nil, nil, nil, nil
+	e.ExchangeRate, e.ExchangeRateDate, e.ExchangeRateSource, e.PaidBaseTotal = invoicecalc.RateOne, nil, nil, nil
+	for i := range e.Lines {
+		e.Lines[i].VATRate, e.Lines[i].CategoryID = 0, nil
 	}
 }
 
@@ -488,7 +518,7 @@ func ForeignVAT(country string) bool { return country != "CH" && country != "LI"
 
 // newDraft is an empty expense with the workspace's defaults.
 func newDraft(d store.WorkspaceDefaults, user store.User) store.Expense {
-	e := store.Expense{ID: auth.NewID("exp"), Status: "draft", Source: "manual", SupplierCountry: "CH", Currency: d.Currency, AmountMode: "gross", EntryMode: "single",
+	e := store.Expense{ID: auth.NewID("exp"), Status: "draft", Kind: "business", Source: "manual", SupplierCountry: "CH", Currency: d.Currency, AmountMode: "gross", EntryMode: "single",
 		InputTax: "none", ExchangeRate: invoicecalc.RateOne, PaymentStatus: "unpaid", Lines: []store.ExpenseLine{},
 		CreatedBy: &store.Person{ID: user.ID, Name: user.Name, AvatarURL: user.AvatarURL}}
 	if d.VATRegistered {

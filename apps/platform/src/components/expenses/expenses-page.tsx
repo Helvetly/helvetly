@@ -27,6 +27,8 @@ import {
   Layers,
   ScanSearch,
   Clock,
+  Landmark,
+  UserRound,
   type LucideIcon,
 } from 'lucide-react'
 import { usePathname, useSearchParams } from 'next/navigation'
@@ -61,6 +63,7 @@ import { DropOverlay, EmptyImportActions, useImportDrop } from '@/components/imp
 import { PageHeader } from '@/components/shell/page-header'
 import { SwissScopeNotice } from '@/components/swiss-scope-notice'
 import { isApprovalRequired, toastApprovalRequired } from '@/lib/approvals'
+import { deductionCategoryLabel } from '@/lib/deduction-categories'
 import { categoryLabel } from '@/lib/expense-categories'
 import {
   canManageExpenses,
@@ -96,6 +99,7 @@ import { ExpenseBadge } from './expense-bits'
 import { ExpenseDetail, VoidDialog, type ExpenseCommand } from './expense-detail'
 import { ExpenseForm } from './expense-form'
 import { ExpenseKpis } from './expense-kpis'
+import { PrivateDeductionsSheet } from './private-deductions-sheet'
 
 const VIEWS: { label: string; icon: LucideIcon; view: View }[] = [
   { label: translate('all'), icon: Layers, view: 'all' },
@@ -103,6 +107,7 @@ const VIEWS: { label: string; icon: LucideIcon; view: View }[] = [
   { label: translate('unpaid'), icon: Clock, view: 'unpaid' },
   { label: translate('toReimburse'), icon: HandCoins, view: 'reimburse' },
   { label: translate('void2'), icon: Ban, view: 'void' },
+  { label: translate('privateLabel'), icon: UserRound, view: 'private' },
 ]
 
 /** Which list sort each sortable column asks for. */
@@ -140,6 +145,7 @@ export function ExpensesPage() {
   const [form, setForm] = useState<{ expense?: Expense } | null>(null)
   const [deleting, setDeleting] = useState<{ ids: string[]; expense?: Expense } | null>(null)
   const [voiding, setVoiding] = useState<Expense | null>(null)
+  const [deductions, setDeductions] = useState(false)
 
   const list = useExpenseList(params)
   const queryFields = useQueryFields()
@@ -277,7 +283,10 @@ export function ExpensesPage() {
   // Rows of another page can be selected too: their state is unknown, so their actions stay.
   const selectedRows = rows.filter((row) => selected.has(row.id))
   const unseen = selectedRows.length < selected.size
-  const some = (test: (expense: Expense) => boolean) => unseen || selectedRows.some(test)
+  // Private deductions are never booked or paid: only export and delete.
+  const privateView = params.view === 'private'
+  const some = (test: (expense: Expense) => boolean) =>
+    !privateView && (unseen || selectedRows.some(test))
   const payment = { label: translate('payment'), icon: <CircleCheck /> }
   const selection = {
     count: selected.size,
@@ -345,6 +354,13 @@ export function ExpensesPage() {
       ...lockedAction(importLock),
     },
     exportAction,
+    {
+      id: 'tax-deductions',
+      group: 'view',
+      icon: <Landmark />,
+      label: translate('taxDeductions'),
+      onSelect: () => setDeductions(true),
+    },
     canManage && {
       id: 'categories',
       group: 'edit',
@@ -369,7 +385,7 @@ export function ExpensesPage() {
         tabs={VIEWS.map((entry) => entry.label)}
         tabIcons={VIEWS.map((entry) => entry.icon)}
         tabCounts={VIEWS.map((entry) =>
-          entry.view !== 'all' && entry.view !== 'void'
+          entry.view !== 'all' && entry.view !== 'void' && entry.view !== 'private'
             ? summary.data?.views[entry.view]
             : undefined,
         )}
@@ -579,6 +595,7 @@ export function ExpensesPage() {
         />
       )}
       {importDrawer.isOpen && <ImportDrawer kind="expenses" onClose={importDrawer.close} />}
+      {deductions && <PrivateDeductionsSheet onClose={() => setDeductions(false)} />}
       {managingCategories && (
         <ExpenseCategoriesSheet onClose={() => setManagingCategories(false)} />
       )}
@@ -664,6 +681,10 @@ const EMPTY_VIEW: Record<Exclude<View, 'all'>, { title: string; text: string }> 
     title: translate('nothingVoided'),
     text: translate('voidedExpensesStayOnRecordHereWithTheReason'),
   },
+  private: {
+    title: translate('noPrivateDeductionsYet'),
+    text: translate('noPrivateDeductionsYetHint'),
+  },
 }
 
 /** What a writer can do to an expense, for its row's menus and its drawer's "…". */
@@ -672,8 +693,11 @@ export function expenseActions(
   canManage: boolean,
   onCommand: (command: ExpenseCommand, expense: Expense) => void,
 ): Action[] {
+  const business = expense.kind === 'business'
   const live = expense.status !== 'void'
   const draft = expense.status === 'draft'
+  // A private deduction is never booked, paid or voided: it is only edited, copied or deleted.
+  const settles = business && live
   const canVoid = expense.status === 'booked' && canManage
   const action = (
     command: ExpenseCommand,
@@ -691,18 +715,19 @@ export function expenseActions(
   })
   const paid = expense.payment_status !== 'unpaid'
   return [
-    draft &&
+    business &&
+      draft &&
       action('book', 'status', <BookCheck />, translate('book'), {
         tone: 'success',
         disabled: !expense.is_complete,
       }),
-    live &&
+    settles &&
       (paid
         ? action('mark_unpaid', 'status', <CircleDashed />, translate('markUnpaid'))
         : action('mark_paid', 'status', <CircleCheck />, translate('markPaid'), {
             tone: 'success',
           })),
-    live &&
+    settles &&
       expense.paid_by_member &&
       !expense.reimbursed_on &&
       action('mark_reimbursed', 'status', <HandCoins />, translate('markReimbursed'), {
@@ -879,7 +904,9 @@ function expenseColumns(access: RowProps['access'], act: RowActions): DataColumn
       minSize: 112,
       showFrom: 1100,
       cell: (expense) =>
-        expense.category ? (
+        expense.deduction_category ? (
+          <span className="truncate">{deductionCategoryLabel(expense.deduction_category)}</span>
+        ) : expense.category ? (
           <span className="grid min-w-0 leading-tight">
             <span className="truncate" title={categoryLabel(expense.category)}>
               {categoryLabel(expense.category)}
@@ -989,7 +1016,9 @@ const ExpenseItem = memo(function ExpenseItem({ expense, selected, bulk, access,
             <span className="truncate text-[13px] text-muted-foreground">
               {[
                 expense.document_date && formatDay(expense.document_date),
-                expense.category && categoryLabel(expense.category),
+                expense.deduction_category
+                  ? deductionCategoryLabel(expense.deduction_category)
+                  : expense.category && categoryLabel(expense.category),
               ]
                 .filter(Boolean)
                 .join(' · ') || `#${expense.number}`}

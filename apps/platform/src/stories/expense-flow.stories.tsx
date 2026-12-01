@@ -109,13 +109,15 @@ const pick = async (...files: File[]) => {
   return view
 }
 
-/** The receipt comes first, in the form's own sheet: Continue waits for a file, reading with AI is on. */
+/** Business or private and the receipt come first, in the form's own sheet: business and reading with AI are on. */
 export const UploadStep: Story = {
   play: async () => {
     const view = await sheet()
     await expect(await view.findByText('Drop the receipt here')).toBeVisible()
+    await expect(view.getByRole('radio', { name: 'Business expense' })).toBeChecked()
+    await expect(view.getByRole('radio', { name: 'Private deduction' })).not.toBeChecked()
     await expect(view.getByRole('switch', { name: /Read with AI/ })).toBeChecked()
-    await expect(view.getByRole('button', { name: 'Continue' })).toBeDisabled()
+    await expect(view.getByRole('button', { name: 'Continue' })).toBeEnabled()
     await expect(view.queryByRole('textbox', { name: /Supplier$/ })).toBeNull()
     await pick(receipt())
     await expect(view.getByText('swisscom.png')).toBeVisible()
@@ -126,14 +128,62 @@ export const UploadStepDark = dark(UploadStep)
 /** On a phone (in Storybook and the visual suite) the sheet fills the screen and offers the camera. */
 export const UploadStepPhone = phone(UploadStep)
 
-/** "Enter manually" skips the receipt and the AI: the empty form, nothing sent. */
-export const EnterManually: Story = {
+/** Continue without a file skips the receipt and the AI: the empty business form, nothing sent. */
+export const ContinueWithoutReceipt: Story = {
   play: async () => {
     const view = await sheet()
-    await userEvent.click(await view.findByRole('button', { name: 'Enter manually' }))
+    await userEvent.click(await view.findByRole('button', { name: 'Continue' }))
     await expect(await view.findByRole('textbox', { name: /Supplier$/ })).toHaveValue('')
+    await expect(view.getByRole('radio', { name: 'Business expense' })).toBeChecked()
     await expect(view.getByText('Drop the receipt here')).toBeVisible()
     await expect(previews).not.toHaveBeenCalled()
+  },
+}
+
+/**
+ * A private deduction: chosen at the start, the form opens without VAT, category or payment, asks for its deduction
+ * category and saves nothing without one.
+ */
+export const PrivateDeduction: Story = {
+  play: async () => {
+    const view = await sheet()
+    await userEvent.click(await view.findByRole('radio', { name: 'Private deduction' }))
+    await expect(
+      view.getByText('For your personal tax return; kept out of the books.'),
+    ).toBeVisible()
+    await userEvent.click(view.getByRole('button', { name: 'Continue' }))
+    await expect(
+      (await view.findAllByRole('heading', { name: 'New private deduction' })).length,
+    ).toBeGreaterThan(0)
+    await expect(view.getByRole('radio', { name: 'Private deduction' })).toBeChecked()
+    await expect(view.getByText('Deduction category')).toBeVisible()
+    await expect(view.queryByText('Reclaimable VAT')).toBeNull()
+    await expect(view.queryByRole('radio', { name: 'Paid' })).toBeNull()
+    await expect(view.queryByRole('button', { name: 'Save and book' })).toBeNull()
+    await expect(view.getByText(/check with your tax adviser/)).toBeVisible()
+    await userEvent.click(view.getByRole('button', { name: 'Save' }))
+    await expect(await view.findByText('Choose a deduction category.')).toBeVisible()
+    await expect(previews).not.toHaveBeenCalled()
+  },
+}
+export const PrivateDeductionDark = dark(PrivateDeduction)
+export const PrivateDeductionPhone = phone(PrivateDeduction)
+
+/** Reading a private deduction's receipt fills its supplier, date and total, never a VAT rate or category. */
+export const PrivateDeductionRead: Story = {
+  play: async () => {
+    const view = await pick(receipt('page-1.png'), receipt('page-2.png'))
+    await userEvent.click(view.getByRole('radio', { name: 'Private deduction' }))
+    // Several files are one deduction's pages: the AI import is for business expenses.
+    await expect(view.queryByRole('radio', { name: 'One expense per file' })).toBeNull()
+    await userEvent.click(view.getByRole('button', { name: 'Continue' }))
+    const supplier = await view.findByRole('textbox', { name: /Supplier$/ })
+    await waitFor(() => expect(supplier).toHaveValue('Swisscom (Schweiz) AG'))
+    await expect(view.getByRole('textbox', { name: /^Amount/ })).toHaveValue('108.10')
+    await expect(view.getByLabelText(/Receipt date/)).toHaveValue('2026-11-03')
+    await expect(view.queryByText(/Suggested by the AI/)).toBeNull()
+    await expect(view.getByRole('radio', { name: 'Private deduction' })).toBeChecked()
+    await expect(previews).toHaveBeenCalledOnce()
   },
 }
 

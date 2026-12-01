@@ -110,12 +110,15 @@ const retentionSQL = `(SELECT to_char(make_date(max(extract(year FROM r.day))::i
 // retainedSQL: document d may not be trashed or deleted on the day in parameter $today; the original of an invoice
 // issued elsewhere stays as long as the invoice (invoices.source_document_id) points at it, and the filed PDF of an
 // invoice or quote as long as the record (pdf_key) or a sent revision of the quote keeps it: they share one object;
-// a statement or confirmation linked to an invoice's payment or refund as long as it is linked.
+// a statement or confirmation linked to an invoice's payment or refund as long as it is linked; a private deduction's
+// receipt while the deduction lives (it stays in Tax Documents/<year>/Private Deductions, never organized away).
 const recordFileSQL = `(EXISTS (SELECT 1 FROM invoices si WHERE si.workspace_id = d.workspace_id AND si.source_document_id = d.id)
 		OR EXISTS (SELECT 1 FROM invoices pi WHERE pi.workspace_id = d.workspace_id AND pi.pdf_key = d.object_key)
 		OR EXISTS (SELECT 1 FROM quotes pq WHERE pq.workspace_id = d.workspace_id AND pq.pdf_key = d.object_key)
 		OR EXISTS (SELECT 1 FROM quote_revisions qr WHERE qr.workspace_id = d.workspace_id AND qr.pdf_key = d.object_key)
-		OR EXISTS (SELECT 1 FROM document_links pl WHERE pl.document_id = d.id AND pl.target_type IN ('payment', 'refund')))`
+		OR EXISTS (SELECT 1 FROM document_links pl WHERE pl.document_id = d.id AND pl.target_type IN ('payment', 'refund'))
+		OR EXISTS (SELECT 1 FROM document_links xl JOIN expenses xe ON xe.id = xl.target_id AND xe.workspace_id = d.workspace_id
+			WHERE xl.document_id = d.id AND xl.target_type = 'expense' AND xe.kind = 'private' AND xe.deleted_at IS NULL))`
 
 func retainedSQL(today string) string {
 	return `(coalesce(` + retentionSQL + ` >= ` + today + `, false) OR ` + recordFileSQL + `)`

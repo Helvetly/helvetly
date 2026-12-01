@@ -1,9 +1,11 @@
 // The expense form's values (as typed), their checks and the API input they become.
+import type { DeductionCategory } from '@/lib/deduction-categories'
 import {
   isForeignVat,
   type EntryMode,
   type Expense,
   type ExpenseInput,
+  type ExpenseKind,
   type InputTax,
   type RateSource,
 } from '@/lib/expenses'
@@ -29,6 +31,8 @@ export type LineValues = {
 }
 
 export type FormValues = {
+  kind: ExpenseKind
+  deduction_category: DeductionCategory | ''
   supplier_name: string
   supplier_vat_number: string
   supplier_country: string
@@ -92,6 +96,8 @@ export function withCategoryRate(values: FormValues, from: string | null, to: st
 
 export function emptyValues(currency: string, vatRate: string, registered: boolean): FormValues {
   return {
+    kind: 'business',
+    deduction_category: '',
     supplier_name: '',
     supplier_vat_number: '',
     supplier_country: 'CH',
@@ -125,6 +131,8 @@ export function emptyValues(currency: string, vatRate: string, registered: boole
 export function valuesFromExpense(expense: Expense): FormValues {
   const foreign = expense.currency !== expense.base.currency
   return {
+    kind: expense.kind,
+    deduction_category: expense.deduction_category ?? '',
     supplier_name: expense.supplier_name ?? '',
     supplier_vat_number: expense.supplier_vat_number ?? '',
     supplier_country: expense.supplier_country,
@@ -186,6 +194,32 @@ export function withRateMode(values: FormValues, mode: RateMode): FormValues {
 }
 
 /**
+ * The values as the other kind. A private deduction is one amount without VAT (the lines' sum); back in business it
+ * is one line at `vatRate`, and the deduction category goes.
+ */
+export function withKind(values: FormValues, kind: ExpenseKind, vatRate: string): FormValues {
+  if (kind === values.kind) return values
+  const filled = filledLines(values)
+  const amount =
+    filled.length > 1
+      ? fromCents(
+          filled.reduce(
+            (sum, line) => sum + toCents(parseDecimalInput(line.amount, 2, true) ?? '0'),
+            0n,
+          ),
+        )
+      : (filled[0]?.amount ?? '')
+  return {
+    ...values,
+    kind,
+    deduction_category: kind === 'private' ? values.deduction_category : '',
+    amount_mode: 'gross',
+    entry_mode: 'single',
+    lines: [{ ...newLine(kind === 'private' ? '0' : vatRate), amount }],
+  }
+}
+
+/**
  * A new supplier country sets the input-tax default, as the API does: foreign VAT is not Swiss input tax,
  * Swiss VAT is fully reclaimable when the workspace is VAT-registered. The person can still change it.
  */
@@ -224,6 +258,7 @@ export const namesLines = (values: Pick<FormValues, 'entry_mode' | 'lines'>) =>
  * compared as civil dates, so `today` is the workspace's (YYYY-MM-DD).
  */
 export function validate(values: FormValues, today: string, booking: boolean): FieldErrors {
+  if (values.kind === 'private') return validatePrivate(values, today)
   const errors: FieldErrors = {}
   const lines = filledLines(values)
   lines.forEach((line) => {
@@ -282,6 +317,19 @@ export function validate(values: FormValues, today: string, booking: boolean): F
   return errors
 }
 
+/** A private deduction is never booked: it needs its category to be saved, the rest when it is known. */
+function validatePrivate(values: FormValues, today: string): FieldErrors {
+  const errors: FieldErrors = {}
+  const amount = values.lines[0]?.amount.trim() ?? ''
+  if (amount && (parseDecimalInput(amount, 2) === null || amount.startsWith('-')))
+    errors['lines.0.amount'] = translate('enterAnAmountSuchAs4990')
+  if (!values.deduction_category) errors.deduction_category = translate('chooseADeductionCategory')
+  if (values.document_date > today) errors.document_date = translate('theDateCannotBeInTheFuture')
+  if (values.note.length > NOTE_MAX)
+    errors.note = translate('useAtMostCharacters2', { NOTE_MAX: NOTE_MAX })
+  return errors
+}
+
 /**
  * The API input. A new expense sends what is filled in; an edit sends every field so cleared ones
  * clear. A booked expense sends only what it still takes (payment and note).
@@ -302,10 +350,28 @@ export function toInput(
       }
     : { payment_status: 'unpaid' }
   if (options.booked) return { ...payment, note: blank(values.note) }
+  if (values.kind === 'private') {
+    // The server keeps a private deduction unpaid, without VAT, category or rate: only what it is and costs.
+    const amount = parseDecimalInput(values.lines[0]?.amount ?? '', 2, true)
+    return {
+      kind: 'private',
+      deduction_category: values.deduction_category || null,
+      supplier_name: blank(values.supplier_name),
+      description: blank(values.description),
+      document_date: values.document_date || null,
+      currency: values.currency,
+      amount_mode: 'gross',
+      entry_mode: 'single',
+      lines: amount ? [{ description: null, amount, vat_rate: '0' }] : [],
+      note: blank(values.note),
+    }
+  }
 
   const foreign = values.currency !== options.baseCurrency
   const paidMode = foreign && values.rate_mode === 'paid'
   return {
+    kind: 'business',
+    deduction_category: null,
     supplier_name: blank(values.supplier_name),
     supplier_vat_number: blank(values.supplier_vat_number),
     supplier_country: values.supplier_country,
@@ -424,6 +490,7 @@ export function serverFieldErrors(details: Record<string, unknown>): FieldErrors
 
 /** The order errors are focused in: the form's order, then lines top to bottom. */
 export const ERROR_ORDER = [
+  'deduction_category',
   'supplier_name',
   'supplier_vat_number',
   'supplier_country',

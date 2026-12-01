@@ -14,6 +14,7 @@ import {
 import { type ApiError, request } from '@/lib/api'
 import type { ApprovalState } from '@/lib/approvals'
 import type { ClientFile, Page } from '@/lib/clients'
+import type { DeductionCategory } from '@/lib/deduction-categories'
 import type { CategoryGroupKey } from '@/lib/expense-categories'
 import { translate } from '@/lib/i18n'
 import type { Decimal, PaymentMethod } from '@/lib/invoices'
@@ -23,6 +24,8 @@ import { civilDate } from '@/lib/timezone'
 import { MAX_FILE_BYTES, uploadInPacks } from '@/lib/upload-packs'
 
 export type ExpenseStatus = 'draft' | 'booked' | 'void'
+/** private: a cost for the person's own tax return, kept out of the books (a draft that is never booked). */
+export type ExpenseKind = 'business' | 'private'
 export type AmountMode = 'gross' | 'net'
 /** single: one amount per VAT rate; itemised: one line per item, each with an optional category of its own. */
 export type EntryMode = 'single' | 'itemised'
@@ -69,6 +72,8 @@ export type Expense = {
   id: string
   number: number
   status: ExpenseStatus
+  kind: ExpenseKind
+  deduction_category: DeductionCategory | null
   source: 'manual' | 'import'
   supplier_name: string | null
   supplier_vat_number: string | null
@@ -133,6 +138,8 @@ export type Expense = {
 }
 
 export type ExpenseInput = {
+  kind: ExpenseKind
+  deduction_category: DeductionCategory | null
   supplier_name: string | null
   supplier_vat_number: string | null
   supplier_country: string
@@ -208,7 +215,7 @@ export const RATE_SOURCES: { value: Exclude<RateSource, 'paid_amount'>; label: s
 // The list
 
 /** The tabs: each is a status and payment filter. */
-export const VIEWS = ['all', 'review', 'unpaid', 'reimburse', 'void'] as const
+export const VIEWS = ['all', 'review', 'unpaid', 'reimburse', 'void', 'private'] as const
 export type View = (typeof VIEWS)[number]
 export const SORT_FIELDS = ['number', 'document_date', 'supplier', 'total', 'created_at'] as const
 export type SortField = (typeof SORT_FIELDS)[number]
@@ -317,6 +324,7 @@ const VIEW_QUERY: Record<View, Record<string, string>> = {
   unpaid: { payment: 'unpaid' },
   reimburse: { payment: 'to_reimburse' },
   void: { status: 'void' },
+  private: { kind: 'private' },
 }
 
 /** The API's list query for `params` (the export takes the same filters, without paging). */
@@ -382,6 +390,8 @@ export const exportUrl = (params: ListParams) =>
   `/api/v1/expenses/export?${apiQuery(params, false)}`
 export const exportIdsUrl = (ids: string[]) =>
   `/api/v1/expenses/export?${new URLSearchParams({ ids: ids.join(',') })}`
+export const privateDeductionsExportUrl = (year: number) =>
+  `/api/v1/expenses/private-deductions/export?year=${year}`
 export const receiptUrl = (id: string, receiptId: string, inline = false) =>
   `/api/v1${path(id)}/receipts/${encodeURIComponent(receiptId)}${inline ? '?inline=1' : ''}`
 
@@ -392,6 +402,7 @@ export const expenseKeys = {
   detail: (id: string) => ['expenses', id] as const,
   receipts: (id: string) => ['expenses', id, 'receipts'] as const,
   categories: ['expense-categories'] as const,
+  privateDeductions: (year: number) => ['expenses', 'private-deductions', year] as const,
 }
 
 export const expenseListQuery = (params: ListParams) => ({
@@ -462,6 +473,27 @@ export function useCreateExpenseCategory() {
   })
 }
 
+export type PrivateDeductions = {
+  year: number
+  totals: {
+    deduction_category: DeductionCategory
+    currency: string
+    amount: Decimal
+    count: number
+  }[]
+  rows: Expense[]
+}
+
+/** A tax year's private deductions: totals per category and currency, and the deductions themselves. */
+export function usePrivateDeductions(year: number) {
+  return useQuery({
+    queryKey: expenseKeys.privateDeductions(year),
+    queryFn: async () =>
+      (await request<{ data: PrivateDeductions }>(`/expenses/private-deductions?year=${year}`))
+        .data,
+  })
+}
+
 /** The server's computation of a form's input (as JSON text, so equal input is one cache entry). */
 export function useExpensePreview(input: string | null) {
   return useQuery({
@@ -484,6 +516,7 @@ export function useExpensePreview(input: string | null) {
 export function refreshExpenses(queryClient: QueryClient, expense?: Expense) {
   if (expense) queryClient.setQueryData(expenseKeys.detail(expense.id), expense)
   void queryClient.invalidateQueries({ queryKey: ['expenses', 'list'] })
+  void queryClient.invalidateQueries({ queryKey: ['expenses', 'private-deductions'] })
   void queryClient.invalidateQueries({ queryKey: expenseKeys.summary })
   void queryClient.invalidateQueries({ queryKey: queryKeys.dashboard })
 }
@@ -559,8 +592,10 @@ export const canManageExpenses = (role: string | undefined) => role === 'owner' 
 
 /** The words for where an expense stands, and the badge tone. */
 export function expenseState(
-  expense: Pick<Expense, 'status' | 'is_complete' | 'payment_status' | 'is_overdue'>,
+  expense: Pick<Expense, 'status' | 'kind' | 'is_complete' | 'payment_status' | 'is_overdue'>,
 ) {
+  if (expense.kind === 'private')
+    return { label: translate('privateLabel'), tone: STATUS_TONES.expense.void }
   if (expense.status === 'void')
     return { label: translate('void2'), tone: STATUS_TONES.expense.void }
   if (expense.status === 'draft')

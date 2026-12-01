@@ -49,6 +49,7 @@ import { RecordPageButton } from '@/components/record-link'
 import { Person, type PersonRef } from '@/components/user-avatar'
 import { useAI } from '@/lib/ai'
 import { useApproval } from '@/lib/approvals'
+import { deductionCategoryLabel } from '@/lib/deduction-categories'
 import { useFolders, type Folder } from '@/lib/documents'
 import { categoryLabel } from '@/lib/expense-categories'
 import {
@@ -160,20 +161,26 @@ function Detail({
   onCommand: (command: ExpenseCommand, expense: Expense) => void
 }) {
   const badge = expenseState(expense)
+  // A private deduction stays a draft that is never booked, paid or approved: it is edited or deleted.
+  const isPrivate = expense.kind === 'private'
   const draft = expense.status === 'draft'
+  const bookable = draft && !isPrivate
+  const settles = expense.status !== 'void' && !isPrivate
   const target = { doc: 'expenses', id: expense.id } as const
-  const approval = useApproval(target, draft).data
+  const approval = useApproval(target, bookable).data
   // Booking waits for the draft's approval when the policy asks for one; missing details come first.
-  const gated = draft && expense.is_complete && awaitsApproval(approval)
+  const gated = bookable && expense.is_complete && awaitsApproval(approval)
   const foreign = expense.currency !== expense.base.currency
   const money = (value: string) => formatMoney(value, expense.currency)
   const base = (value: string) => formatMoney(value, expense.base.currency)
   const [rereading, setRereading] = useState(false)
   const aiBlock = useReceiptAIBlock()
   // Without AI on the installation there is nothing to read again with.
-  const rereadable = useAI().available && draft && expense.receipts_count > 0
+  const rereadable = useAI().available && bookable && expense.receipts_count > 0
   const subtitle = [
-    expense.category && categoryLabel(expense.category),
+    expense.deduction_category
+      ? deductionCategoryLabel(expense.deduction_category)
+      : expense.category && categoryLabel(expense.category),
     expense.document_date && formatDay(expense.document_date),
   ]
     .filter(Boolean)
@@ -187,7 +194,7 @@ function Detail({
       {translate('book')}
     </ApprovalGate>
   ) : (
-    draft && (
+    bookable && (
       <Button
         className="cursor-pointer gap-1.5"
         disabled={!expense.is_complete}
@@ -224,7 +231,7 @@ function Detail({
               menu={{
                 header: `#${expense.number} · ${expense.supplier_name ?? translate('noSupplier')}`,
                 actions: [
-                  expense.status !== 'void' &&
+                  settles &&
                     (expense.payment_status === 'unpaid'
                       ? {
                           id: 'mark_paid',
@@ -241,7 +248,7 @@ function Detail({
                           label: translate('markUnpaid'),
                           onSelect: () => onCommand('mark_unpaid', expense),
                         }),
-                  expense.status !== 'void' &&
+                  settles &&
                     expense.paid_by_member &&
                     !expense.reimbursed_on && {
                       id: 'mark_reimbursed',
@@ -326,8 +333,8 @@ function Detail({
         <div className="grid gap-2">
           <div className="flex flex-wrap items-center gap-2">
             <Badge tone={badge.tone}>{badge.label}</Badge>
-            {draft && <ApprovalBadge state={expense.approval_state} />}
-            {expense.paid_by_member && !expense.reimbursed_on && expense.status !== 'void' && (
+            {bookable && <ApprovalBadge state={expense.approval_state} />}
+            {expense.paid_by_member && !expense.reimbursed_on && settles && (
               <Badge tone="blue">{translate('toReimburse')}</Badge>
             )}
           </div>
@@ -347,7 +354,7 @@ function Detail({
           </div>
         </div>
 
-        {draft && !expense.is_complete && (
+        {bookable && !expense.is_complete && (
           <Callout tone="warning" title={translate('notReadyToBook')}>
             <p className="text-muted-foreground">{translate('notReadyToBookHint')}</p>
             <ul aria-label={translate('missing').trim()} className="mt-1.5 flex flex-wrap gap-1.5">
@@ -404,12 +411,23 @@ function Detail({
           )}
         </section>
 
-        <AmountCard expense={expense} />
-        <div className="grid gap-4 sm:grid-cols-2">
-          <SupplierCard expense={expense} />
-          <PaymentCard expense={expense} />
-        </div>
-        <BookingCard expense={expense} />
+        {isPrivate ? (
+          <div className="grid gap-2">
+            {expense.description && <p className="text-body-sm">{expense.description}</p>}
+            <p className="text-xs leading-relaxed text-muted-foreground">
+              {translate('privateDeductionNote')}
+            </p>
+          </div>
+        ) : (
+          <>
+            <AmountCard expense={expense} />
+            <div className="grid gap-4 sm:grid-cols-2">
+              <SupplierCard expense={expense} />
+              <PaymentCard expense={expense} />
+            </div>
+            <BookingCard expense={expense} />
+          </>
+        )}
 
         {expense.note && (
           <Panel title={translate('note')}>
@@ -423,10 +441,10 @@ function Detail({
           {expense.created_by && <By person={expense.created_by} />}
           {expense.booked_at && translate('booked', { value1: formatDate(expense.booked_at) })}
           {expense.booked_by && <By person={expense.booked_by} />}
-          {translate('bookedExpensesAndTheirReceiptsAreKeptFor10')}
+          {!isPrivate && translate('bookedExpensesAndTheirReceiptsAreKeptFor10')}
         </p>
       </div>
-      {draft && (
+      {bookable && (
         <div className="sticky bottom-0 flex justify-end border-t border-border/60 bg-card/95 px-4 py-3 backdrop-blur sm:hidden [&>*]:w-full">
           {book}
         </div>

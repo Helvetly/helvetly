@@ -46,6 +46,8 @@ test('each tab asks the API for its status or payment filter', () => {
   expect(api('unpaid')).toMatchObject({ payment: 'unpaid' })
   expect(api('reimburse')).toMatchObject({ payment: 'to_reimburse' })
   expect(api('void')).toMatchObject({ status: 'void' })
+  expect(api('private')).toMatchObject({ kind: 'private' })
+  expect(api('all')).not.toHaveProperty('kind')
   expect(
     apiQuery({ ...DEFAULT_PARAMS, categories: ['a', 'b'] }, false).getAll('category_id'),
   ).toEqual(['a', 'b'])
@@ -68,17 +70,75 @@ test('amount, currency and receipt filters map to the API', () => {
 
 test.each([
   [
-    { status: 'draft', is_complete: false, payment_status: 'unpaid', is_overdue: false },
+    {
+      kind: 'business',
+      status: 'draft',
+      is_complete: false,
+      payment_status: 'unpaid',
+      is_overdue: false,
+    },
     'Incomplete',
   ],
   [
-    { status: 'draft', is_complete: true, payment_status: 'unpaid', is_overdue: false },
+    {
+      kind: 'business',
+      status: 'draft',
+      is_complete: true,
+      payment_status: 'unpaid',
+      is_overdue: false,
+    },
     'Ready to book',
   ],
-  [{ status: 'booked', is_complete: true, payment_status: 'unpaid', is_overdue: true }, 'Overdue'],
-  [{ status: 'booked', is_complete: true, payment_status: 'unpaid', is_overdue: false }, 'Unpaid'],
-  [{ status: 'booked', is_complete: true, payment_status: 'paid', is_overdue: false }, 'Paid'],
-  [{ status: 'void', is_complete: true, payment_status: 'paid', is_overdue: false }, 'Void'],
+  [
+    {
+      kind: 'business',
+      status: 'booked',
+      is_complete: true,
+      payment_status: 'unpaid',
+      is_overdue: true,
+    },
+    'Overdue',
+  ],
+  [
+    {
+      kind: 'business',
+      status: 'booked',
+      is_complete: true,
+      payment_status: 'unpaid',
+      is_overdue: false,
+    },
+    'Unpaid',
+  ],
+  [
+    {
+      kind: 'business',
+      status: 'booked',
+      is_complete: true,
+      payment_status: 'paid',
+      is_overdue: false,
+    },
+    'Paid',
+  ],
+  [
+    {
+      kind: 'business',
+      status: 'void',
+      is_complete: true,
+      payment_status: 'paid',
+      is_overdue: false,
+    },
+    'Void',
+  ],
+  [
+    {
+      kind: 'private',
+      status: 'draft',
+      is_complete: true,
+      payment_status: 'unpaid',
+      is_overdue: false,
+    },
+    'Private',
+  ],
 ] as const)('%o reads as %s', (expense, label) => {
   expect(expenseState(expense).label).toBe(label)
 })

@@ -379,3 +379,59 @@ test('paidFrom needs a foreign document and a positive charge in the base curren
   expect(paidFrom({ ...charged(), currency: 'CHF' }, 'CHF')).toBeNull()
   expect(paidFrom(charged(), 'EUR')).toBeNull()
 })
+
+test('a private deduction takes the supplier, date, description, currency and total; never VAT, category or payment', () => {
+  const reading = suggest(
+    {
+      supplier_name: 'VIAC',
+      supplier_vat_number: 'CHE-1',
+      supplier_country: 'DE',
+      reference: 'R-1',
+      description: 'Pillar 3a',
+      document_date: '2026-03-01',
+      currency: 'eur',
+      amount: '100.00',
+      vat_rate: '8.1',
+      amount_2: '8.10',
+      vat_rate_2: '2.6',
+    },
+    {
+      totals: { net: null, vat: null, gross: '108.10' },
+      category: {
+        id: 'exc_1',
+        name: 'Telecom',
+        account_code: '6510',
+        preset: null,
+        confidence: 0.9,
+        reason: null,
+      },
+      payment: {
+        status: 'paid',
+        method: 'card',
+        paid_on: '2026-03-01',
+        charged_amount: '99.00',
+        charged_currency: 'CHF',
+      },
+    },
+  )
+  const { values, applied } = run({ ...blank(), kind: 'private' }, new Set(), reading)
+  expect(applied).toEqual(['supplier_name', 'description', 'document_date', 'amounts'])
+  expect(values).toMatchObject({
+    kind: 'private',
+    supplier_name: 'VIAC',
+    supplier_vat_number: '',
+    supplier_country: 'CH',
+    reference: '',
+    currency: 'EUR',
+    category_id: '',
+    paid: false,
+    paid_base_total: '',
+  })
+  expect(values.lines.map(({ amount, vat_rate }) => [amount, vat_rate])).toEqual([['108.10', '0']])
+  // A total read with low confidence fills no amount.
+  const unsure = run({ ...blank(), kind: 'private' }, new Set(), {
+    ...reading,
+    confidence: { ...reading.confidence, totals: 'low' },
+  })
+  expect(unsure.applied).not.toContain('amounts')
+})

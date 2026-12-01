@@ -71,7 +71,7 @@ func (q Q) AuditQuotes(ctx context.Context, ws string) ([]AuditOtherRecord, erro
 	return pgx.CollectRows(rows, pgx.RowToStructByPos[AuditOtherRecord])
 }
 func (q Q) AuditExpenses(ctx context.Context, ws string) ([]AuditOtherRecord, error) {
-	rows, err := q.db.Query(ctx, `SELECT id,coalesce(nullif(supplier_name,''),id),'',currency,total,'' FROM expenses WHERE workspace_id=$1 AND deleted_at IS NULL ORDER BY id`, ws)
+	rows, err := q.db.Query(ctx, `SELECT id,coalesce(nullif(supplier_name,''),id),'',currency,total,'' FROM expenses WHERE workspace_id=$1 AND deleted_at IS NULL AND kind='business' ORDER BY id`, ws)
 	if err != nil {
 		return nil, err
 	}

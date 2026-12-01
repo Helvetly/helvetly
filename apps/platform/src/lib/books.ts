@@ -123,6 +123,7 @@ export const EVENT_LABELS: Record<string, string> = {
   'expense.booked': translate('expenseBooked2'),
   'expense.voided': translate('expenseVoided2'),
   'expense.payment_changed': translate('expensePaymentChanged'),
+  'expense.private_deductions_exported': translate('auditPrivateDeductionsExported'),
   'period.closed': translate('periodClosed'),
   'period.reopened': translate('periodReopened'),
   'ledger.exported': translate('auditLedgerExported'),

@@ -21,6 +21,13 @@ export const TEXT_FIELDS = [
   'due_date',
 ] as const
 
+/** What a reading fills in a private deduction: never its VAT, category or payment. */
+const PRIVATE_FIELDS: ReadonlySet<string> = new Set([
+  'supplier_name',
+  'description',
+  'document_date',
+])
+
 /** Edits that protect the amounts: currency, mode and lines are one group, never partly reinterpreted. */
 const AMOUNT_FIELDS = ['currency', 'amount_mode', 'lines'] as const
 
@@ -70,7 +77,8 @@ export const isDate = (value: string) => /^\d{4}-\d{2}-\d{2}$/.test(value)
  * request was running is kept too. A null suggestion never clears a value. The amounts are filled only as a whole:
  * currency, mode and lines untouched, one gross line per VAT rate of the breakdown, none of it read with low
  * confidence. The payment is filled when the receipt shows it paid on a date, the category when the person chose
- * none; a category below SURE_CATEGORY is marked to check.
+ * none; a category below SURE_CATEGORY is marked to check. A private deduction takes only the supplier, description,
+ * date, currency and gross total.
  */
 export function applyRecognition(
   current: FormValues,
@@ -87,13 +95,14 @@ export function applyRecognition(
   },
 ): Applied {
   const fields = textOf(suggestions)
+  const business = current.kind === 'business'
   let values = current
   const applied: string[] = []
   const kept: string[] = []
 
   for (const field of TEXT_FIELDS) {
     const suggestion = fields[field]
-    if (suggestion === null) continue
+    if (suggestion === null || (!business && !PRIVATE_FIELDS.has(field))) continue
     const protectedField =
       touched.has(field) ||
       (field === 'supplier_country'
@@ -115,7 +124,9 @@ export function applyRecognition(
     applied.push(field)
   }
 
-  const money = amountsFrom(suggestions, options.currencyOk)
+  const money = business
+    ? amountsFrom(suggestions, options.currencyOk)
+    : totalFrom(suggestions, options.currencyOk)
   if (money) {
     // A net-mode habit is a choice: gross receipt amounts are not placed into it.
     if (AMOUNT_FIELDS.some((field) => touched.has(field)) || current.amount_mode !== 'gross')
@@ -126,10 +137,10 @@ export function applyRecognition(
     }
   }
 
-  const { payment, category } = suggestions
+  const { payment, category } = business ? suggestions : { payment: null, category: null }
   const paidOn =
-    payment.paid_on ?? (suggestions.document.type === 'receipt' ? suggestions.document.date : null)
-  if (payment.status === 'paid' && paidOn && isDate(paidOn)) {
+    payment?.paid_on ?? (suggestions.document.type === 'receipt' ? suggestions.document.date : null)
+  if (payment?.status === 'paid' && paidOn && isDate(paidOn)) {
     if (PAYMENT_FIELDS.some((field) => touched.has(field)) || initial.paid) kept.push('payment')
     else {
       values = {
@@ -150,7 +161,8 @@ export function applyRecognition(
     }
   }
 
-  const paid = applied.includes('amounts') ? paidFrom(suggestions, options.baseCurrency) : null
+  const paid =
+    business && applied.includes('amounts') ? paidFrom(suggestions, options.baseCurrency) : null
   if (paid) {
     if (RATE_FIELDS.some((field) => touched.has(field))) kept.push('paid_base_total')
     else {
@@ -209,6 +221,18 @@ export function amountsFrom(
     lines.push({ ...newLine(parsedRate), amount: parsedAmount })
   }
   return { currency, entry_mode: 'single', lines }
+}
+
+/** A private deduction's one amount: the gross total, unless it was read with low confidence. */
+function totalFrom(
+  s: ReceiptSuggestions,
+  currencyOk: (code: string) => boolean,
+): Pick<FormValues, 'currency' | 'entry_mode' | 'lines'> | null {
+  const currency = s.currency?.toUpperCase()
+  const gross = parseDecimalInput(s.totals.gross ?? '', 2, true)
+  if (!currency || !currencyOk(currency) || s.confidence.totals === 'low') return null
+  if (!gross || gross.startsWith('-')) return null
+  return { currency, entry_mode: 'single', lines: [{ ...newLine('0'), amount: gross }] }
 }
 
 // As many as the form and the API take (expenses.maxLines).

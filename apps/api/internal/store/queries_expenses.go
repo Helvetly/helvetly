@@ -81,6 +81,8 @@ type Expense struct {
 	ID                   string              `json:"id"`
 	Number               int64               `json:"number"`
 	Status               string              `json:"status"`
+	Kind                 string              `json:"kind"`               // business, or private: for the person's tax return, never booked
+	DeductionCategory    *string             `json:"deduction_category"` // a private one's (expenses/deductions.json)
 	Source               string              `json:"source"`
 	SupplierName         *string             `json:"supplier_name"`
 	SupplierVATNumber    *string             `json:"supplier_vat_number"`
@@ -139,10 +141,11 @@ type Expense struct {
 // Derive sets what follows from the stored fields: completeness and whether it is overdue on `today`.
 func (e *Expense) Derive(today string) {
 	e.MissingFields = []string{}
-	for _, f := range []struct {
+	type field struct {
 		name    string
 		missing bool
-	}{
+	}
+	fields := []field{
 		{"supplier_name", e.SupplierName == nil},
 		{"document_date", e.DocumentDate == nil},
 		{"category", e.CategoryID == nil},
@@ -151,13 +154,17 @@ func (e *Expense) Derive(today string) {
 		{"exchange_rate", e.Currency != e.Base.Currency && (e.ExchangeRateDate == nil || e.ExchangeRateSource == nil ||
 			*e.ExchangeRateSource == "paid_amount" && e.PaidBaseTotal == nil)},
 		{"receipt", e.ReceiptsCount == 0 && e.ReceiptMissingReason == nil},
-	} {
+	}
+	if e.Kind == "private" { // only what the tax return needs: it is never booked
+		fields = []field{{"document_date", e.DocumentDate == nil}, {"total", e.Total == 0}}
+	}
+	for _, f := range fields {
 		if f.missing {
 			e.MissingFields = append(e.MissingFields, f.name)
 		}
 	}
 	e.IsComplete = len(e.MissingFields) == 0
-	e.IsOverdue = e.Status != "void" && e.PaymentStatus == "unpaid" && e.DueDate != nil && *e.DueDate < today
+	e.IsOverdue = e.Kind != "private" && e.Status != "void" && e.PaymentStatus == "unpaid" && e.DueDate != nil && *e.DueDate < today
 }
 
 // unnamedItems: an item, or one of several lines (one per VAT rate), has no description; a single line is described
@@ -384,7 +391,7 @@ func (q Q) MemberPerson(ctx context.Context, workspaceID, userID string) (Person
 
 // ---- expenses ----
 
-var expenseColumns = `e.id, e.number, e.status, e.source, e.supplier_name, e.supplier_vat_number, e.supplier_country, e.reference, e.description,
+var expenseColumns = `e.id, e.number, e.status, e.kind, e.deduction_category, e.source, e.supplier_name, e.supplier_vat_number, e.supplier_country, e.reference, e.description,
 	e.category_id, c.name, c.account_code, c.preset, e.document_date::text, e.due_date::text, e.currency, e.amount_mode, e.input_tax,
 	e.deductible_percent, e.net_total, e.vat_total, e.total, e.deductible_vat, e.vat_breakdown, e.exchange_rate,
 	e.exchange_rate_date::text, e.exchange_rate_source, e.base_currency, e.base_net_total, e.base_vat_total, e.base_total,
@@ -402,7 +409,7 @@ func scanExpense(row interface{ Scan(...any) error }, today string) (Expense, er
 	var catName, catCode, catPreset, paidByName, createdBy, createdByName, bookedBy, bookedByName, voidedBy, voidedByName *string
 	var paidByAvatar, createdByAvatar, bookedByAvatar, voidedByAvatar *string
 	var breakdown []byte
-	err := row.Scan(&e.ID, &e.Number, &e.Status, &e.Source, &e.SupplierName, &e.SupplierVATNumber, &e.SupplierCountry, &e.Reference, &e.Description,
+	err := row.Scan(&e.ID, &e.Number, &e.Status, &e.Kind, &e.DeductionCategory, &e.Source, &e.SupplierName, &e.SupplierVATNumber, &e.SupplierCountry, &e.Reference, &e.Description,
 		&e.CategoryID, &catName, &catCode, &catPreset, &e.DocumentDate, &e.DueDate, &e.Currency, &e.AmountMode, &e.InputTax,
 		&e.DeductiblePercent, &e.NetTotal, &e.VATTotal, &e.Total, &e.DeductibleVAT, &breakdown, &e.ExchangeRate,
 		&e.ExchangeRateDate, &e.ExchangeRateSource, &e.Base.Currency, &e.Base.NetTotal, &e.Base.VATTotal, &e.Base.Total,
@@ -471,9 +478,10 @@ func (q Q) createExpense(ctx context.Context, workspaceID string, e *Expense, no
 	}
 	_, err = q.db.Exec(ctx, `INSERT INTO expenses (id, workspace_id, number, status, source, currency, amount_mode, input_tax,
 		deductible_percent, net_total, vat_total, total, deductible_vat, vat_breakdown, exchange_rate, base_currency, base_net_total,
-		base_vat_total, base_total, base_deductible_vat, payment_status, created_by, created_at, updated_at)
-		VALUES ($1, $2, $3, 'draft', $4, $5, 'gross', 'none', 0, 0, 0, 0, 0, '[]', 1000000, $5, 0, 0, 0, 0, 'unpaid', $6, $7, $7)`,
-		e.ID, workspaceID, e.Number, e.Source, e.Currency, e.CreatedBy.ID, now)
+		base_vat_total, base_total, base_deductible_vat, payment_status, created_by, created_at, updated_at, kind, deduction_category)
+		VALUES ($1, $2, $3, 'draft', $4, $5, 'gross', 'none', 0, 0, 0, 0, 0, '[]', 1000000, $5, 0, 0, 0, 0, 'unpaid', $6, $7, $7,
+			coalesce(nullif($8, ''), 'business'), $9)`,
+		e.ID, workspaceID, e.Number, e.Source, e.Currency, e.CreatedBy.ID, now, e.Kind, e.DeductionCategory)
 	if err != nil {
 		return err
 	}
@@ -493,13 +501,13 @@ func (q Q) SaveExpense(ctx context.Context, workspaceID string, e Expense, now t
 		base_vat_total = $24, base_total = $25, base_deductible_vat = $26, payment_status = $27, paid_on = $28,
 		payment_method = $29, paid_by = $30, reimbursed_on = $31, note = $32, receipt_missing_reason = $33, updated_at = $34,
 		supplier_country = $35, reverse_charge = $36, input_tax_box = $37, entry_mode = COALESCE(NULLIF($38, ''), 'single'),
-		paid_base_total = $39
+		paid_base_total = $39, kind = coalesce(nullif($40, ''), kind), deduction_category = $41
 		WHERE workspace_id = $1 AND id = $2`,
 		workspaceID, e.ID, e.SupplierName, e.SupplierVATNumber, e.Reference, e.Description, e.CategoryID, e.DocumentDate, e.DueDate,
 		e.Currency, e.AmountMode, e.InputTax, e.DeductiblePercent, e.NetTotal, e.VATTotal, e.Total, e.DeductibleVAT, breakdown,
 		e.ExchangeRate, e.ExchangeRateDate, e.ExchangeRateSource, e.Base.Currency, e.Base.NetTotal, e.Base.VATTotal, e.Base.Total,
 		e.Base.DeductibleVAT, e.PaymentStatus, e.PaidOn, e.PaymentMethod, e.PaidByID, e.ReimbursedOn, e.Note, e.ReceiptMissingReason, now, e.SupplierCountry,
-		e.ReverseCharge, e.InputTaxBox, e.EntryMode, e.PaidBaseTotal)
+		e.ReverseCharge, e.InputTaxBox, e.EntryMode, e.PaidBaseTotal, e.Kind, e.DeductionCategory)
 	if err != nil {
 		return err
 	}
@@ -560,6 +568,7 @@ func (q Q) DeleteDraftExpense(ctx context.Context, workspaceID, id string, now t
 
 // ExpenseFilter narrows the list and the export; zero values do not narrow.
 type ExpenseFilter struct {
+	Kind        string // business (also ""), private, or all; "" with IDs: either
 	Search      string
 	Statuses    []string // empty: all but void
 	Payment     string   // unpaid | paid | overdue | to_reimburse
@@ -581,7 +590,7 @@ var ExpenseSorts = map[string]string{"number": "e.number", "document_date": "e.d
 var expenseNumber = regexp.MustCompile(`^#?(\d{1,18})$`)
 
 // incompleteSQL mirrors Expense.Derive's missing fields for drafts.
-const incompleteSQL = `(e.status = 'draft' AND (e.supplier_name IS NULL OR e.document_date IS NULL OR e.category_id IS NULL OR e.total = 0
+const incompleteSQL = `(e.status = 'draft' AND e.kind = 'business' AND (e.supplier_name IS NULL OR e.document_date IS NULL OR e.category_id IS NULL OR e.total = 0
 	OR (e.currency <> e.base_currency AND (e.exchange_rate_date IS NULL OR e.exchange_rate_source IS NULL
 		OR (e.exchange_rate_source = 'paid_amount' AND e.paid_base_total IS NULL)))
 	OR (e.receipt_missing_reason IS NULL AND NOT EXISTS (SELECT 1 FROM expense_receipts r WHERE r.expense_id = e.id))
@@ -591,6 +600,12 @@ func (f ExpenseFilter) where(workspaceID, today string) (string, []any) {
 	args := []any{workspaceID}
 	arg := func(v any) string { args = append(args, v); return "$" + strconv.Itoa(len(args)) }
 	conds := []string{"e.workspace_id = $1", "e.deleted_at IS NULL"}
+	switch {
+	case f.Kind == "" && len(f.IDs) == 0:
+		conds = append(conds, "e.kind = 'business'") // private deductions only where asked for: never in business lists
+	case f.Kind != "" && f.Kind != "all":
+		conds = append(conds, "e.kind = "+arg(f.Kind))
+	}
 	if term := strings.TrimSpace(f.Search); term != "" {
 		p := arg("%" + strings.NewReplacer(`\`, `\\`, `%`, `\%`, `_`, `\_`).Replace(term) + "%")
 		or := []string{}
@@ -741,7 +756,7 @@ type ExpenseSummary struct {
 // ExpenseSummary: the KPIs in the workspace currency (base amounts), void excluded, by document date.
 func (q Q) ExpenseSummary(ctx context.Context, workspaceID, currency, today string) (ExpenseSummary, error) {
 	s := ExpenseSummary{Currency: currency, ByCategory: []CategoryAmount{}, Monthly: []MonthAmount{}}
-	const live = `e.workspace_id = $1 AND e.deleted_at IS NULL AND e.status <> 'void' AND e.base_currency = $2`
+	const live = `e.workspace_id = $1 AND e.deleted_at IS NULL AND e.status <> 'void' AND e.kind = 'business' AND e.base_currency = $2`
 	err := q.db.QueryRow(ctx, `SELECT
 		COALESCE(sum(e.base_total) FILTER (WHERE date_trunc('month', e.document_date) = date_trunc('month', $3::date)), 0),
 		count(*) FILTER (WHERE date_trunc('month', e.document_date) = date_trunc('month', $3::date)),
@@ -767,7 +782,7 @@ func (q Q) ExpenseSummary(ctx context.Context, workspaceID, currency, today stri
 	err = q.db.QueryRow(ctx, `SELECT count(*) FILTER (WHERE e.status = 'draft'),
 		count(*) FILTER (WHERE e.status <> 'void' AND e.payment_status = 'unpaid'),
 		count(*) FILTER (WHERE e.status <> 'void' AND e.paid_by IS NOT NULL AND e.reimbursed_on IS NULL)
-		FROM expenses e WHERE e.workspace_id = $1 AND e.deleted_at IS NULL`, workspaceID).Scan(
+		FROM expenses e WHERE e.workspace_id = $1 AND e.deleted_at IS NULL AND e.kind = 'business'`, workspaceID).Scan(
 		&s.Views.Review, &s.Views.Unpaid, &s.Views.Reimburse)
 	if err != nil {
 		return s, err

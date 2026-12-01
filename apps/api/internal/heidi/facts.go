@@ -25,7 +25,7 @@ collection_rate color completed_at confirmation confirmed conflicts contact cont
 contract_document contract_reference count countries country counts created_at created_by created_folder
 credit credit_account credit_total credited_invoice currencies currency currency_code current current_period next_period done_on
 current_period_end cutoff_days cutoff_time data date days days_overdue debit debit_account debit_total
-decided_at decided_by decision_note deducted_on deductible_amount deductible_percent deductible_vat deleted_at
+decided_at decided_by decision_note deducted_on deductible_amount deductible_percent deductible_vat deduction_category deleted_at
 deleted_by description discount_amount discount_percent document document_date document_id documents draft drafts
 due_date due_on dunning_enabled duplicate_of duration_minutes effective einvoice_format electronic_address
 email enabled end end_date ending_soon ends_at ends_on engagement engagement_id entries entry_ids entry_mode

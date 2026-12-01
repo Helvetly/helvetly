@@ -13,6 +13,7 @@ import {
   withCategoryRate,
   valuesFromExpense,
   withEntryMode,
+  withKind,
   withRateMode,
   withSupplierCountry,
   type FormValues,
@@ -380,4 +381,67 @@ describe('converting by the amount paid', () => {
       valuesFromExpense(storyExpense({ currency: 'USD', exchange_rate: '0.87' })).rate_mode,
     ).toBe('rate')
   })
+})
+
+test('a private deduction needs only its category to be saved and sends no business fields', () => {
+  const values: FormValues = {
+    ...withKind(
+      filled({ paid: true, paid_on: '2026-11-03', input_tax: 'partial' }),
+      'private',
+      '8.1',
+    ),
+    deduction_category: '',
+  }
+  expect(validate(values, TODAY, true)).toEqual({
+    deduction_category: 'Choose a deduction category.',
+  })
+  expect(
+    firstError(validate({ ...values, lines: [{ ...newLine('0'), amount: 'x' }] }, TODAY, false)),
+  ).toBe('deduction_category')
+  const input = toInput({ ...values, deduction_category: 'pension' }, options)
+  expect(input).toEqual({
+    kind: 'private',
+    deduction_category: 'pension',
+    supplier_name: 'SBB',
+    description: 'Train to Bern',
+    document_date: '2026-11-03',
+    currency: 'CHF',
+    amount_mode: 'gross',
+    entry_mode: 'single',
+    lines: [{ description: null, amount: '1080.50', vat_rate: '0' }],
+    note: null,
+  })
+  expect(toInput({ ...values, lines: [newLine('0')] }, options).lines).toEqual([])
+})
+
+test('switching kind keeps the amount as one line: no VAT when private, the default rate back in business', () => {
+  const several = filled({
+    entry_mode: 'itemised',
+    lines: [
+      { ...newLine('8.1'), amount: '10.00', description: 'A' },
+      { ...newLine('2.6'), amount: '5.50' },
+      newLine('8.1'),
+    ],
+  })
+  const privateValues = withKind(several, 'private', '8.1')
+  expect(privateValues).toMatchObject({
+    kind: 'private',
+    entry_mode: 'single',
+    amount_mode: 'gross',
+  })
+  expect(privateValues.lines.map(({ amount, vat_rate }) => [amount, vat_rate])).toEqual([
+    ['15.50', '0'],
+  ])
+  const back = withKind({ ...privateValues, deduction_category: 'commute' }, 'business', '8.1')
+  expect(back).toMatchObject({ kind: 'business', deduction_category: '' })
+  expect(back.lines.map(({ amount, vat_rate }) => [amount, vat_rate])).toEqual([['15.50', '8.1']])
+  expect(toInput(back, options)).toMatchObject({ kind: 'business', deduction_category: null })
+  expect(withKind(back, 'business', '8.1')).toBe(back)
+})
+
+test('a saved private deduction opens as one', () => {
+  const values = valuesFromExpense(
+    storyExpense({ status: 'draft', kind: 'private', deduction_category: 'commute' }),
+  )
+  expect(values).toMatchObject({ kind: 'private', deduction_category: 'commute' })
 })

@@ -9804,6 +9804,28 @@
           "receipt_missing_reason": {
             "type": ["string", "null"]
           },
+          "kind": {
+            "type": "string",
+            "enum": ["business", "private"],
+            "description": "business, or private: a private deduction for the person's own tax return, never booked and kept out of every business total, VAT return and export."
+          },
+          "deduction_category": {
+            "type": ["string", "null"],
+            "enum": [
+              "commute",
+              "radio-tv-licence",
+              "insurance",
+              "pension",
+              "health-costs",
+              "training",
+              "donations",
+              "childcare",
+              "home-office",
+              "other",
+              null
+            ],
+            "description": "A private deduction's category; null for a business expense."
+          },
           "receipts_count": {
             "type": "integer"
           },
@@ -13772,6 +13794,28 @@
           "receipt_missing_reason": {
             "type": ["string", "null"],
             "description": "Substitute-receipt reason (Ersatzbeleg), up to 500 characters; stands in for a receipt when booking."
+          },
+          "kind": {
+            "type": "string",
+            "enum": ["business", "private"],
+            "description": "Default business. private: a private deduction for the person's tax return (requires deduction_category; no VAT, category, payment or approval; never booked). Changes only on a draft."
+          },
+          "deduction_category": {
+            "type": ["string", "null"],
+            "enum": [
+              "commute",
+              "radio-tv-licence",
+              "insurance",
+              "pension",
+              "health-costs",
+              "training",
+              "donations",
+              "childcare",
+              "home-office",
+              "other",
+              null
+            ],
+            "description": "Required for a private deduction, null for a business expense."
           },
           "reverse_charge": {
             "type": "boolean",

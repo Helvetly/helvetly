@@ -79,7 +79,7 @@ func classJoins(zone string) string {
 			UNION ALL
 			SELECT 3, 'receipts', extract(year FROM coalesce(e.document_date, (e.created_at AT TIME ZONE ` + zone + `::text)::date))::int, NULL
 			FROM document_links l JOIN expenses e ON e.id = l.target_id AND e.workspace_id = d.workspace_id
-			WHERE l.document_id = d.id AND l.target_type = 'expense'
+			WHERE l.document_id = d.id AND l.target_type = 'expense' AND e.kind = 'business' -- a private one's is a tax document
 			UNION ALL
 			SELECT 4, 'contracts', extract(year FROM coalesce(s.completed_at, s.created_at) AT TIME ZONE ` + zone + `::text)::int, NULL
 			FROM signature_requests s WHERE s.workspace_id = d.workspace_id AND s.document_id = d.id

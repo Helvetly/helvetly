@@ -15,7 +15,7 @@ func (q Q) SimilarExpense(ctx context.Context, workspaceID, supplier, reference,
 	var d ImportDuplicate
 	err := q.db.QueryRow(ctx, `SELECT id, 'Expense ' || number || ' · ' || supplier_name,
 			CASE WHEN $3<>'' AND lower(reference)=lower($3) THEN 'same reference' ELSE 'same date and total' END
-		FROM expenses WHERE workspace_id=$1 AND deleted_at IS NULL AND status<>'void' AND lower(supplier_name)=lower($2)
+		FROM expenses WHERE workspace_id=$1 AND deleted_at IS NULL AND status<>'void' AND kind='business' AND lower(supplier_name)=lower($2)
 			AND (($3<>'' AND lower(reference)=lower($3)) OR ($4<>'' AND document_date::text=$4 AND currency=$5 AND total=$6))
 		ORDER BY number LIMIT 1`, workspaceID, supplier, reference, date, currency, total).Scan(&d.ID, &d.Label, &d.Reason)
 	return similar(d, err)

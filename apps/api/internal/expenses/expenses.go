@@ -67,6 +67,9 @@ func approvalDoc(e store.Expense) approvals.Doc {
 
 func (s *Service) approvalLoad(ctx context.Context, q store.Q, sess store.Session, id string, lock bool) (approvals.Doc, error) {
 	e, err := q.Expense(ctx, sess.Workspace.ID, id, s.today(sess.Workspace), lock)
+	if err == nil && e.Kind == "private" { // never booked, so never approved
+		return approvals.Doc{}, store.ErrNotFound
+	}
 	return approvalDoc(e), err
 }
 
@@ -108,6 +111,8 @@ func (s *Service) Register(mux *http.ServeMux) {
 	handle("GET /api/v1/expenses", s.list)
 	handle("GET /api/v1/expenses/summary", s.summary)
 	handle("GET /api/v1/expenses/export", s.export)
+	handle("GET /api/v1/expenses/private-deductions", s.privateDeductions)
+	handle("GET /api/v1/expenses/private-deductions/export", s.exportPrivateDeductions)
 	handle("POST /api/v1/expenses/preview", s.preview)
 	handle("POST /api/v1/expenses", s.create)
 	handle("POST /api/v1/expenses/bulk", s.bulk)
@@ -135,6 +140,9 @@ var (
 	errLocked    = auth.Error(http.StatusConflict, "expense_locked",
 		"A booked expense keeps its amounts: void it and book a corrected copy.", nil)
 )
+
+// errPrivateNotBooked: a private deduction is for the person's tax return and is never booked, paid or approved.
+const errPrivateNotBooked = "A private deduction stays out of the books: it is never booked or paid."
 
 var errPeriodClosed = auth.Error(http.StatusConflict, "period_closed",
 	"This expense's date is in a closed period: reopen the month first.", nil)
@@ -322,11 +330,12 @@ func (s *Service) update(w http.ResponseWriter, r *http.Request, sess store.Sess
 	return s.get(w, r, sess)
 }
 
-// refile moves the expense's linked files that still sit in the folder Expenses/<year>/<category> its old category and
-// date gave to the new one (moving tags it anew); a file the user moved elsewhere stays.
+// refile moves the expense's linked files that still sit in the folder its old kind, category and date gave
+// (Expenses/<year>/<category>, or Tax Documents/<year>/Private Deductions) to the new one (moving tags it anew); a file
+// the user moved elsewhere stays.
 func (s *Service) refile(ctx context.Context, q store.Q, sess store.Session, old, e store.Expense) error {
 	oldYear, year := store.ExpenseYear(old.DocumentDate, s.today(sess.Workspace)), store.ExpenseYear(e.DocumentDate, s.today(sess.Workspace))
-	if equalRef(old.CategoryID, e.CategoryID) && equalRef(old.DocumentDate, e.DocumentDate) {
+	if old.Kind == e.Kind && equalRef(old.CategoryID, e.CategoryID) && equalRef(old.DocumentDate, e.DocumentDate) {
 		return nil
 	}
 	docs, err := q.ExpenseDocuments(ctx, sess.Workspace.ID, e.ID)
@@ -338,10 +347,13 @@ func (s *Service) refile(ctx context.Context, q store.Q, sess store.Session, old
 			return err
 		}
 	}
-	if equalRef(old.CategoryID, e.CategoryID) && oldYear == year {
+	if old.Kind == e.Kind && equalRef(old.CategoryID, e.CategoryID) && oldYear == year {
 		return nil
 	}
 	from, err := q.ExistingExpenseYearFolder(ctx, sess.Workspace.ID, old.CategoryID, oldYear)
+	if old.Kind == "private" {
+		from, err = q.ExistingPrivateDeductionsFolder(ctx, sess.Workspace.ID, oldYear)
+	}
 	if err != nil {
 		return err
 	}
@@ -351,7 +363,7 @@ func (s *Service) refile(ctx context.Context, q store.Q, sess store.Session, old
 			continue
 		}
 		if to == nil {
-			id, err := q.ExpenseYearFolder(ctx, sess.Workspace.ID, e.CategoryID, year, sess.User.ID, s.now())
+			id, err := s.receiptFolder(ctx, q, sess, e)
 			if err != nil {
 				return err
 			}
@@ -366,6 +378,16 @@ func (s *Service) refile(ctx context.Context, q store.Q, sess store.Session, old
 		}
 	}
 	return nil
+}
+
+// receiptFolder: where the expense's receipts are filed, made where missing: a business expense's
+// Expenses/<year>/<category>, a private deduction's Tax Documents/<year>/Private Deductions.
+func (s *Service) receiptFolder(ctx context.Context, q store.Q, sess store.Session, e store.Expense) (string, error) {
+	year := store.ExpenseYear(e.DocumentDate, s.today(sess.Workspace))
+	if e.Kind == "private" {
+		return q.PrivateDeductionsFolder(ctx, sess.Workspace.ID, year, sess.User.ID, s.now())
+	}
+	return q.ExpenseYearFolder(ctx, sess.Workspace.ID, e.CategoryID, year, sess.User.ID, s.now())
 }
 
 func equalRef(a, b *string) bool { return a == nil && b == nil || a != nil && b != nil && *a == *b }
@@ -399,6 +421,9 @@ func (s *Service) book(w http.ResponseWriter, r *http.Request, sess store.Sessio
 		}
 		if e.Status != "draft" {
 			return invalidState("This expense is already booked.")
+		}
+		if e.Kind == "private" {
+			return invalidState(errPrivateNotBooked)
 		}
 		if reasons := bookReasons(e, s.today(sess.Workspace)); len(reasons) > 0 {
 			return auth.Error(http.StatusUnprocessableEntity, "cannot_book", "This expense cannot be booked yet.",
@@ -570,7 +595,7 @@ func (s *Service) duplicate(w http.ResponseWriter, r *http.Request, sess store.S
 	e.SupplierName, e.SupplierVATNumber, e.Description, e.CategoryID = src.SupplierName, src.SupplierVATNumber, src.Description, src.CategoryID
 	e.SupplierCountry, e.ReverseCharge, e.InputTaxBox = src.SupplierCountry, src.ReverseCharge, src.InputTaxBox
 	e.Currency, e.AmountMode, e.InputTax, e.DeductiblePercent = src.Currency, src.AmountMode, src.InputTax, src.DeductiblePercent
-	e.EntryMode = src.EntryMode
+	e.EntryMode, e.Kind, e.DeductionCategory = src.EntryMode, src.Kind, src.DeductionCategory
 	if e.Currency != d.Currency {
 		e.ExchangeRate = src.ExchangeRate // a starting point; its date and source must be entered again
 	}
@@ -671,6 +696,9 @@ func (s *Service) bulk(w http.ResponseWriter, r *http.Request, sess store.Sessio
 // apply runs one bulk action on a locked expense; a non-empty reason means it was skipped.
 func (s *Service) apply(ctx context.Context, q store.Q, sess store.Session, e *store.Expense, action, paidOn, method, today string) (string, error) {
 	now := s.now()
+	if e.Kind == "private" && action != "delete" {
+		return errPrivateNotBooked, nil
+	}
 	switch action {
 	case "book":
 		if e.Status != "draft" {
@@ -755,7 +783,10 @@ func listParam(q url.Values, key string) []string {
 
 func parseFilter(q url.Values) (store.ExpenseFilter, error) {
 	f := store.ExpenseFilter{Search: q.Get("search"), Sort: q.Get("sort"), IDs: listParam(q, "ids"),
-		CategoryIDs: listParam(q, "category_id"), Payment: q.Get("payment"), Incomplete: q.Get("incomplete") == "true"}
+		CategoryIDs: listParam(q, "category_id"), Payment: q.Get("payment"), Incomplete: q.Get("incomplete") == "true", Kind: q.Get("kind")}
+	if f.Kind != "" && f.Kind != "business" && f.Kind != "private" {
+		return f, badRequest("kind must be business or private.")
+	}
 	for _, v := range listParam(q, "status") {
 		if !slices.Contains([]string{"draft", "booked", "void"}, v) {
 			return f, badRequest("status must be draft, booked or void.")

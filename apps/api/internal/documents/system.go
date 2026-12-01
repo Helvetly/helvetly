@@ -23,11 +23,11 @@ var errSystemFolder = refuse(http.StatusConflict, "system_folder",
 // systemNames: the names of the typed system folders in the other languages (English is the stored name).
 var systemNames = map[string]map[string]string{
 	"de": {"clients": "Kunden", "expenses": "Ausgaben", "tax_documents": "Steuerunterlagen", "invoices": "Rechnungen", "quotes": "Offerten",
-		"engagements": "Aufträge", "signatures": "Unterschriften", "documents": "Dokumente", "contracts": "Verträge", "client_bank_statements": "Kontoauszüge", "uncategorised": "Ohne Kategorie"},
+		"engagements": "Aufträge", "signatures": "Unterschriften", "documents": "Dokumente", "contracts": "Verträge", "client_bank_statements": "Kontoauszüge", "private_deductions": "Private Abzüge", "uncategorised": "Ohne Kategorie"},
 	"fr": {"clients": "Clients", "expenses": "Dépenses", "tax_documents": "Documents fiscaux", "invoices": "Factures", "quotes": "Devis",
-		"engagements": "Mandats", "signatures": "Signatures", "documents": "Documents", "contracts": "Contrats", "client_bank_statements": "Relevés bancaires", "uncategorised": "Sans catégorie"},
+		"engagements": "Mandats", "signatures": "Signatures", "documents": "Documents", "contracts": "Contrats", "client_bank_statements": "Relevés bancaires", "private_deductions": "Déductions privées", "uncategorised": "Sans catégorie"},
 	"it": {"clients": "Clienti", "expenses": "Spese", "tax_documents": "Documenti fiscali", "invoices": "Fatture", "quotes": "Preventivi",
-		"engagements": "Incarichi", "signatures": "Firme", "documents": "Documenti", "contracts": "Contratti", "client_bank_statements": "Estratti conto", "uncategorised": "Senza categoria"},
+		"engagements": "Incarichi", "signatures": "Firme", "documents": "Documenti", "contracts": "Contratti", "client_bank_statements": "Estratti conto", "private_deductions": "Deduzioni private", "uncategorised": "Senza categoria"},
 }
 
 // language: the asker's language among en, de, fr and it: ?lang, else the first supported of Accept-Language.

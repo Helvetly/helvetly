@@ -1,15 +1,16 @@
 'use client'
 import { Button } from '@helvetly/ui/components/button'
+import { ChoiceCards } from '@helvetly/ui/components/choice-cards'
 import { HeidiSparkle } from '@helvetly/ui/components/heidi-mark'
 import { Loader } from '@helvetly/ui/components/loader'
 import { Segmented } from '@helvetly/ui/components/segmented'
 import { SwitchRow } from '@helvetly/ui/components/switch-row'
-import { Camera } from 'lucide-react'
+import { Briefcase, Camera, UserRound } from 'lucide-react'
 import { useState } from 'react'
 
 import { useFeatureLock } from '@/components/billing/feature-lock'
 import { useAI } from '@/lib/ai'
-import { canRecognize, RECEIPT_MAX_FILES } from '@/lib/expenses'
+import { canRecognize, RECEIPT_MAX_FILES, type ExpenseKind } from '@/lib/expenses'
 import { translate } from '@/lib/i18n'
 
 import { ReceiptDrop, StagedReceipts } from './expense-receipts'
@@ -32,10 +33,41 @@ export function useReceiptAIBlock(): string | null {
 
 type Split = 'one' | 'each'
 
+/** Business expense or private deduction: the start's and the form's choice. */
+export function KindChoice({
+  value,
+  onChange,
+}: {
+  value: ExpenseKind
+  onChange: (kind: ExpenseKind) => void
+}) {
+  return (
+    <ChoiceCards
+      label={translate('expenseKind')}
+      value={value}
+      options={[
+        {
+          value: 'business',
+          title: translate('businessExpense'),
+          text: translate('businessExpenseHint'),
+          icon: Briefcase,
+        },
+        {
+          value: 'private',
+          title: translate('privateDeduction'),
+          text: translate('privateDeductionHint'),
+          icon: UserRound,
+        },
+      ]}
+      onChange={onChange}
+    />
+  )
+}
+
 /**
- * The first step of a new expense, in the form's own sheet: the receipt first. Continue reads it with AI (on unless
- * something blocks it) and opens the filled form; several files are one expense's pages unless the person sends
- * each to the AI import as its own draft. "Enter manually" opens the empty form.
+ * The first step of a new expense, in the form's own sheet: business or private, then the receipt. Continue reads it
+ * with AI (on unless something blocks it) and opens the filled form, or opens the empty form without a file; several
+ * files are one expense's pages unless the person sends each (business only) to the AI import as its own draft.
  */
 export function ExpenseStart({
   onRead,
@@ -44,15 +76,16 @@ export function ExpenseStart({
   onCancel,
 }: {
   /** Read these files with AI as one receipt. */
-  onRead: (files: File[]) => void
+  onRead: (files: File[], kind: ExpenseKind) => void
   /** Open the form, with these files staged (none: no receipt yet). */
-  onContinue: (files: File[]) => void
+  onContinue: (files: File[], kind: ExpenseKind) => void
   /** One draft per file, through the AI import. */
   onImport: (files: File[]) => void
   onCancel: () => void
 }) {
   const blocked = useReceiptAIBlock()
   const { available } = useAI()
+  const [kind, setKind] = useState<ExpenseKind>('business')
   const [files, setFiles] = useState<File[]>([])
   const [ai, setAI] = useState(true)
   const [split, setSplit] = useState<Split>('one')
@@ -60,7 +93,8 @@ export function ExpenseStart({
   const unreadable = files.length > 0 && readable.length === 0
   const aiReason = blocked ?? (unreadable ? translate('receiptAINothingReadable') : undefined)
   const reads = ai && !aiReason
-  const each = split === 'each' && files.length > 1 && !blocked
+  const splittable = files.length > 1 && !blocked && kind === 'business'
+  const each = split === 'each' && splittable
 
   const add = (picked: File[]) =>
     setFiles((current) =>
@@ -73,8 +107,8 @@ export function ExpenseStart({
     )
   const next = () => {
     if (each) onImport(files)
-    else if (reads) onRead(readable.slice(0, READ_MAX_PAGES))
-    else onContinue(files)
+    else if (reads && files.length) onRead(readable.slice(0, READ_MAX_PAGES), kind)
+    else onContinue(files, kind)
   }
 
   return (
@@ -85,6 +119,7 @@ export function ExpenseStart({
       </div>
 
       <div className="grid min-h-0 flex-1 content-start gap-4 overflow-y-auto px-5 py-6 md:px-8">
+        <KindChoice value={kind} onChange={setKind} />
         <ReceiptDrop onFiles={add} />
         <Button asChild variant="outline" size="xl" className="cursor-pointer sm:hidden">
           <label>
@@ -124,7 +159,7 @@ export function ExpenseStart({
             onCheckedChange={setAI}
           />
         )}
-        {files.length > 1 && !blocked && (
+        {splittable && (
           <div className="grid gap-1.5">
             <Segmented
               label={translate('severalFiles')}
@@ -144,23 +179,10 @@ export function ExpenseStart({
       </div>
 
       <div className="flex shrink-0 flex-wrap items-center gap-2 border-t px-5 py-3 md:px-7">
-        <Button
-          type="button"
-          variant="ghost"
-          className="cursor-pointer"
-          onClick={() => onContinue([])}
-        >
-          {translate('enterManually')}
-        </Button>
         <Button type="button" variant="ghost" className="ml-auto cursor-pointer" onClick={onCancel}>
           {translate('cancel')}
         </Button>
-        <Button
-          type="button"
-          disabled={files.length === 0}
-          className="cursor-pointer"
-          onClick={next}
-        >
+        <Button type="button" className="cursor-pointer" onClick={next}>
           {each ? translate('importEachFile', { count: files.length }) : translate('continue')}
         </Button>
       </div>
