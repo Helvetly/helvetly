@@ -266,6 +266,11 @@ export const CustomNumberFormat: Story = {
     )
     await userEvent.click(numbering.getByRole('button', { name: 'Save' }))
     await waitFor(() => expect(lastSent()?.number_format).toBe('FV-{TYPE}-{YYYY}-{NNN}'))
+    // End at rest: "Saved" shows for two seconds, then the save bar goes and the page is 68 px shorter.
+    await expect(await numbering.findByText('Saved')).toBeVisible()
+    await waitFor(() => expect(numbering.queryByRole('button', { name: 'Save' })).toBeNull(), {
+      timeout: 3000,
+    })
   },
 }
 
