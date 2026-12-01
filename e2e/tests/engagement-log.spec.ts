@@ -6,7 +6,7 @@ const dayBefore = (iso: string) => {
   return day.toISOString().slice(0, 10)
 }
 
-test('the detail logs a delivery, with client performance on the invoice, and points at the date when it falls before the start', async ({
+test('Log delivery in the detail opens a dialog that logs a delivery, with client performance on the invoice, and points at the date when it falls before the start', async ({
   page,
   api,
 }) => {
@@ -35,9 +35,11 @@ test('the detail logs a delivery, with client performance on the invoice, and po
   expect(text(object(fields).date)).toMatch(/^Pick a date from .+ \(the engagement's start\)\.$/)
 
   await openPage(page, `/engagements?id=${text(engagement.id)}`, 'Engagement detail')
-  const form = page.locator('section').filter({
-    has: page.getByRole('heading', { name: 'Log delivery' }),
-  })
+  // The drawer only shows the engagement; Log delivery in the Entries header opens the form in a dialog.
+  await expect(page.getByRole('textbox', { name: 'Quantity' })).toHaveCount(0)
+  const logDelivery = page.getByRole('button', { name: 'Log delivery' })
+  const form = page.getByRole('dialog', { name: 'Log delivery' })
+  await logDelivery.click()
   const date = form.getByLabel('Date')
   await date.fill(dayBefore(today()))
   await form.getByRole('textbox', { name: 'Quantity' }).fill('1')
@@ -51,6 +53,8 @@ test('the detail logs a delivery, with client performance on the invoice, and po
   await form.getByRole('checkbox', { name: 'Also print on the invoice line' }).check()
   await form.getByRole('button', { name: /^Log 1/ }).click()
   await expect(page.getByText(/Logged 1/)).toBeVisible()
+  await expect(form).toBeHidden()
+  await expect(logDelivery).toBeFocused()
   const list = await api.request.get(`/api/v1${entries}`)
   const saved = object(await list.json()).data
   if (!Array.isArray(saved)) throw new Error('Expected the entries')
@@ -61,6 +65,7 @@ test('the detail logs a delivery, with client performance on the invoice, and po
   })
 
   // Past what is left of the 10 agreed: Enter asks first, Cancel logs nothing, Log anyway logs it.
+  await logDelivery.click()
   const quantity = form.getByRole('textbox', { name: 'Quantity' })
   await quantity.fill('10')
   await quantity.press('Enter')

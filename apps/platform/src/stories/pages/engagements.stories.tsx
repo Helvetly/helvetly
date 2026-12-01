@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/nextjs-vite'
-import { http, HttpResponse } from 'msw'
+import { http, HttpResponse, type RequestHandler } from 'msw'
 import { expect, fireEvent, userEvent, waitFor, within } from 'storybook/test'
 
 import { EngagementsPage } from '@/components/engagements/engagements-page'
@@ -369,8 +369,9 @@ const log: Entry[] = [
 const perEntry = engagements.map((one) =>
   one.id === 'eng_1' ? { ...one, invoice_detail: 'per_entry' as const } : one,
 )
-const drawer = (entries: Entry[]) =>
+const drawer = (entries: Entry[], handlers: RequestHandler[] = []) =>
   pageParameters('/engagements', { id: 'eng_1' }, [
+    ...handlers,
     http.get('/api/v1/engagements/:id', ({ params }) => {
       const found = perEntry.find((one) => one.id === params.id)
       // Anything else (the summary) falls through to the page's own handlers.
@@ -429,12 +430,64 @@ export const DetailSections: Story = {
 export const DetailSectionsDark = dark(DetailSections)
 export const DetailSectionsPhone = phone(DetailSections)
 
-/** Nothing logged yet: a calm line, no export. */
+/** Nothing logged yet: a calm line, no export; Log delivery stays in the header. */
 export const DetailNoEntries: Story = {
   parameters: drawer([]),
   play: async (context) => {
     await shows(/Nothing logged yet\./)?.(context)
-    await expect(within(document.body).queryByRole('link', { name: 'Export CSV' })).toBeNull()
+    const body = within(document.body)
+    await expect(body.queryByRole('link', { name: 'Export CSV' })).toBeNull()
+    await expect(body.getByRole('button', { name: 'Log delivery' })).toBeVisible()
+  },
+}
+
+let loggedInDrawer: unknown
+const logInDrawer = drawer(log, [
+  http.post('/api/v1/engagements/:id/entries', async ({ request }) => {
+    loggedInDrawer = await request.json()
+    return HttpResponse.json(
+      { data: { entry: { id: 'ent_new', quantity: '2' }, period: null } },
+      { status: 201 },
+    )
+  }),
+])
+
+/** The drawer only shows the engagement: Log delivery in the Entries header opens the form in a dialog. */
+export const DetailLogDelivery: Story = {
+  parameters: logInDrawer,
+  play: async (context) => {
+    loggedInDrawer = undefined
+    await shows('Kick-off workshop')?.(context)
+    const body = within(document.body)
+    await expect(body.queryByRole('textbox', { name: 'Quantity' })).toBeNull()
+    await expect(body.queryByText('Press Enter to log.')).toBeNull()
+    const button = body.getByRole('button', { name: 'Log delivery' })
+    await userEvent.click(button)
+    const dialog = within(await body.findByRole('dialog', { name: 'Log delivery' }))
+    await expect(dialog.getByText(/Design retainer/)).toBeVisible()
+    await expect(dialog.getByRole('combobox', { name: 'Performed by' })).toHaveValue('')
+    await expect(dialog.getByRole('button', { name: 'Log' })).toBeDisabled()
+    const quantity = dialog.getByRole('textbox', { name: 'Quantity' })
+    await waitFor(() => expect(quantity).toHaveFocus())
+    await userEvent.type(quantity, '2')
+    await userEvent.type(dialog.getByRole('textbox', { name: 'Note' }), 'Logo variants{Enter}')
+    await waitFor(() => expect(body.queryByRole('dialog', { name: 'Log delivery' })).toBeNull())
+    await expect(loggedInDrawer).toMatchObject({ quantity: '2', note: 'Logo variants' })
+    await waitFor(() => expect(button).toHaveFocus())
+    await expect(await body.findByText(/Logged 2/)).toBeInTheDocument()
+  },
+}
+export const DetailLogDeliveryPhone = phone(DetailLogDelivery)
+
+/** A member who may only read sees the entries but no way to log. */
+export const DetailReadOnly: Story = {
+  parameters: drawer(log, [sessionHandler({ role: 'member', scopes: ['read:*'] })]),
+  play: async (context) => {
+    await shows('Kick-off workshop')?.(context)
+    const body = within(document.body)
+    await waitFor(() => expect(body.queryByRole('button', { name: 'Log delivery' })).toBeNull())
+    await expect(body.queryByRole('textbox', { name: 'Quantity' })).toBeNull()
+    await expect(body.getByRole('link', { name: 'Export CSV' })).toBeVisible()
   },
 }
 
@@ -614,6 +667,13 @@ const lateHandlers = [
 const beforeStart = /Pick a date from .*2026 \(the engagement's start\)\./
 
 /** The date field of the quick form under `scope`, set to `day` (a date input takes no typing in a test). */
+/** The detail's Log delivery button, then its dialog. */
+async function openDetailLog() {
+  const body = within(document.body)
+  await userEvent.click(await body.findByRole('button', { name: 'Log delivery' }))
+  return body.findByRole('dialog', { name: 'Log delivery' })
+}
+
 const setDate = (scope: HTMLElement, day: string) =>
   fireEvent.change(within(scope).getByLabelText('Date'), { target: { value: day } })
 
@@ -653,7 +713,7 @@ export const RowMenuLogBeforeStart: Story = {
   },
 }
 
-/** The same check in the engagement's detail: the one form both places use. */
+/** The same check from the engagement's detail, whose Log delivery opens the same dialog. */
 export const DetailLogBeforeStart: Story = {
   parameters: pageParameters('/engagements', { id: 'eng_1' }, [
     http.post('/api/v1/engagements/:id/entries', () => {
@@ -664,8 +724,7 @@ export const DetailLogBeforeStart: Story = {
   ]),
   play: async () => {
     logged = undefined
-    const body = within(document.body)
-    const panel = (await body.findByRole('heading', { name: 'Log delivery' })).closest('section')!
+    const panel = await openDetailLog()
     await expect(within(panel).getByLabelText('Date')).toHaveAttribute('min', '2026-11-19')
     setDate(panel, '2026-11-13')
     await userEvent.type(within(panel).getByRole('textbox', { name: 'Quantity' }), '1{Enter}')
@@ -692,7 +751,7 @@ export const DetailLogServerFieldError: Story = {
   ]),
   play: async () => {
     const body = within(document.body)
-    const panel = (await body.findByRole('heading', { name: 'Log delivery' })).closest('section')!
+    const panel = await openDetailLog()
     await userEvent.type(within(panel).getByRole('textbox', { name: 'Quantity' }), '1{Enter}')
     await expect(await within(panel).findByText('The date is outside every period.')).toBeVisible()
     await expect(within(panel).getByLabelText('Date')).toHaveAttribute('aria-invalid', 'true')

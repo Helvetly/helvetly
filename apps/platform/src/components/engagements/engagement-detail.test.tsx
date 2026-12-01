@@ -205,14 +205,48 @@ function open() {
   )
 }
 
-describe('quick log', () => {
+/** The drawer holds no form: Log delivery in the Entries header opens it in a dialog. */
+async function openLog(user: ReturnType<typeof userEvent.setup>) {
+  const button = await screen.findByRole('button', { name: 'Log delivery' })
+  await user.click(button)
+  const dialog = await screen.findByRole('dialog', { name: 'Log delivery' })
+  return { button, dialog: within(dialog) }
+}
+
+describe('log delivery', () => {
+  it('shows no form in the drawer, only the button', async () => {
+    open()
+    expect(await screen.findByRole('button', { name: 'Log delivery' })).toBeInTheDocument()
+    expect(screen.queryByLabelText('Quantity')).toBeNull()
+    expect(screen.queryByRole('heading', { name: 'Log delivery' })).toBeNull()
+  })
+
+  it('offers no button to a member who cannot write engagements', async () => {
+    server.use(
+      http.get('/api/v1/session', () =>
+        HttpResponse.json({
+          user: { id: 'u', name: 'A' },
+          role: 'member',
+          scopes: ['read:*'],
+          csrf_token: 't',
+          workspace: { timezone: 'Europe/Zurich' },
+        }),
+      ),
+    )
+    open()
+    expect(await screen.findByText(/Grammar/)).toBeInTheDocument()
+    // The session decides; until it answers the app assumes it may.
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Log delivery' })).toBeNull())
+  })
+
   it('defaults to today in the workspace zone, not Zurich', async () => {
     vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-11-07T20:00:00Z') })
     setWorkspaceTimezone('Pacific/Auckland')
     try {
       const user = userEvent.setup()
       open()
-      await user.type(await screen.findByLabelText('Quantity'), '1{Enter}')
+      const { dialog } = await openLog(user)
+      await user.type(dialog.getByLabelText('Quantity'), '1{Enter}')
       await waitFor(() => expect(posted).toMatchObject({ date: '2026-11-08' }))
     } finally {
       vi.useRealTimers()
@@ -220,13 +254,14 @@ describe('quick log', () => {
     }
   })
 
-  it('Enter logs, focus returns to quantity, Undo deletes', async () => {
+  it('Enter logs, the dialog closes, focus returns to the button, Undo deletes', async () => {
     const user = userEvent.setup()
     open()
-    const quantity = await screen.findByLabelText('Quantity')
-    await user.type(quantity, '1,5{Enter}')
+    const { button, dialog } = await openLog(user)
+    await user.type(dialog.getByLabelText('Quantity'), '1,5{Enter}')
     await waitFor(() => expect(posted).toMatchObject({ date: today, quantity: '1.5' }))
-    await waitFor(() => expect(quantity).toHaveFocus())
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Log delivery' })).toBeNull())
+    await waitFor(() => expect(button).toHaveFocus())
     undo()
     await waitFor(() => expect(deleted).toBe('ent_2'))
   })
@@ -234,8 +269,9 @@ describe('quick log', () => {
   it('warns about overage but still saves', async () => {
     const user = userEvent.setup()
     open()
-    await user.type(await screen.findByLabelText('Quantity'), '5')
-    expect(screen.getByRole('status')).toHaveTextContent('3 over')
+    const { dialog } = await openLog(user)
+    await user.type(dialog.getByLabelText('Quantity'), '5')
+    expect(dialog.getByRole('status')).toHaveTextContent('3 over')
     await user.keyboard('{Enter}')
     await waitFor(() => expect(posted).toMatchObject({ quantity: '5' }))
   })
@@ -315,7 +351,7 @@ describe('invoicing', () => {
     ]
     const user = userEvent.setup()
     open()
-    await screen.findByLabelText('Quantity')
+    await screen.findByRole('button', { name: 'Log delivery' })
     expect(screen.queryByRole('button', { name: 'Invoice upfront' })).toBeNull()
     await user.click(await screen.findByRole('button', { name: 'Period actions' }))
     expect(await screen.findByRole('menuitem', { name: 'Invoiced upfront' })).toHaveAttribute(
