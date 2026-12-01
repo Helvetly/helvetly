@@ -1,6 +1,6 @@
 {
   "defaultLocale": "en",
-  "browserLocales": ["de", "en", "fr", "it"],
+  "browserLocales": ["de", "en", "fr", "it", "nl", "cs", "sv"],
   "locales": {
     "de": {
       "name": "Deutsch",

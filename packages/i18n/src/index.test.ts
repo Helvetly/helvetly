@@ -118,8 +118,8 @@ describe('public languages', () => {
     },
   )
 
-  it('accepts and remembers only application languages handed over through ?lang', () => {
-    expect(configuration.browserLocales).toEqual(['de', 'en', 'fr', 'it'])
+  it('accepts and remembers every marketing language handed over through ?lang', () => {
+    expect(configuration.browserLocales).toEqual(Object.keys(configuration.locales))
     const storage = new Map<string, string>()
     const store = {
       getItem: (key: string) => storage.get(key) ?? null,
@@ -135,7 +135,7 @@ describe('public languages', () => {
     ['nl', 'Nederlands', 'nl-NL'],
     ['cs', 'Čeština', 'cs-CZ'],
     ['sv', 'Svenska', 'sv-SE'],
-  ])('publishes %s only on public sites', (code, name, tag) => {
+  ])('publishes %s on the public site and accepts it in the apps', (code, name, tag) => {
     if (!isLocale(code)) throw new Error(`${code} is not a public language`)
     expect(localeDetails(code)).toEqual({ name, languageTag: tag, numberLocale: tag })
     expect(localizedHref('/pricing?currency=EUR#basic', code)).toBe(
@@ -147,9 +147,9 @@ describe('public languages', () => {
       getItem: (key: string) => storage.get(key) ?? null,
       setItem: (key: string, value: string) => void storage.set(key, value),
     }
-    expect(browserLocale(`?lang=${code}`, store, [tag])).toBe('en')
-    expect(storage.size).toBe(0)
+    expect(browserLocale('', store, [tag])).toBe(code)
     browserLocale('?lang=de', store)
-    expect(browserLocale(`?lang=${code}`, store, [tag])).toBe('de')
+    expect(browserLocale(`?lang=${code}`, store, [tag])).toBe(code)
+    expect(browserLocale('', store)).toBe(code)
   })
 })

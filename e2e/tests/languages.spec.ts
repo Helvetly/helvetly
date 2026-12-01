@@ -30,6 +30,27 @@ const languages = [
     portal: 'Accedi tramite il link al portale del tuo fornitore',
     change: 'Cambia lingua',
   },
+  {
+    code: 'nl',
+    name: 'Nederlands',
+    platform: 'Welkom bij Helvetly',
+    portal: 'Inloggen via de portallink van je leverancier',
+    change: 'Taal wijzigen',
+  },
+  {
+    code: 'cs',
+    name: 'Čeština',
+    platform: 'Vítejte v Helvetly',
+    portal: 'Přihlaste se přes odkaz na portál vašeho dodavatele',
+    change: 'Změnit jazyk',
+  },
+  {
+    code: 'sv',
+    name: 'Svenska',
+    platform: 'Välkommen till Helvetly',
+    portal: 'Logga in via din leverantörs portallänk',
+    change: 'Byt språk',
+  },
 ]
 
 for (const app of [
