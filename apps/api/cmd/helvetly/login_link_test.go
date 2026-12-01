@@ -35,7 +35,7 @@ func TestLoginLinkCommand(t *testing.T) {
 		{"no email", "usage:", nil},
 		{"stray argument", "usage:", []string{"-email", "ana@example.com", "extra"}},
 		{"ttl too short", "-ttl must be", []string{"-email", "ana@example.com", "-ttl", "30s"}},
-		{"ttl too long", "-ttl must be", []string{"-email", "ana@example.com", "-ttl", "337h"}},
+		{"ttl too long", "-ttl must be", []string{"-email", "ana@example.com", "-ttl", "721h"}},
 		{"unknown email", "no account with", []string{"-email", "nobody@example.com"}},
 		{"not a member", "not a member of the workspace wsp_b", []string{"-email", "ana@example.com", "-workspace", "wsp_b"}},
 	} {
