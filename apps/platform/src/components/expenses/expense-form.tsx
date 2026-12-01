@@ -668,6 +668,7 @@ function ExpenseFormBody({
 
   const payment = (
     <FormSection
+      wide
       icon={CreditCard}
       title={translate('payment')}
       description={translate('whetherItIsPaidAndHow')}
@@ -781,6 +782,7 @@ function ExpenseFormBody({
 
   const notes = (
     <FormSection
+      wide
       icon={StickyNote}
       title={translate('notes')}
       description={translate('forYourTeamAndYourAccountant')}
@@ -802,110 +804,130 @@ function ExpenseFormBody({
     </FormSection>
   )
 
+  // The currency the amounts are in: above them, in both kinds' Amounts.
+  const currencyField = (
+    <div className="grid gap-4 sm:grid-cols-2">
+      <FormField field="currency" label={translate('currency')}>
+        <Combobox
+          id={fieldId('currency')}
+          value={values.currency}
+          options={currencyOptions}
+          renderValue={(option) => `${option.value} · ${option.label}`}
+          placeholder={translate('chooseACurrency2')}
+          onChange={(code) => set('currency', code)}
+        />
+      </FormField>
+    </div>
+  )
+
+  // Laid out as a business expense is: the same Details, then the same Amounts without VAT.
   const privateDetails = (
-    <FormSection
-      icon={FileText}
-      title={translate('details')}
-      description={translate('whoYouPaidWhenAndForWhat')}
-    >
-      <div className="grid gap-4 sm:grid-cols-2">
-        <FormField
-          field="deduction_category"
-          label={translate('deductionCategory')}
-          error={errors.deduction_category}
-          required
-          tip={translate('deductionTip')}
-          className="sm:col-span-2"
-        >
-          <Combobox
-            id={fieldId('deduction_category')}
-            value={values.deduction_category}
-            options={deductionCategoryOptions(settings?.seller?.country)}
-            placeholder={translate('chooseACategory')}
-            invalid={Boolean(errors.deduction_category)}
-            onChange={(category) =>
-              set('deduction_category', isDeductionCategory(category) ? category : '')
-            }
-          />
-        </FormField>
-        <FormField
-          field="supplier_name"
-          mark={mark('supplier_name')}
-          label={translate('supplier')}
-          error={errors.supplier_name}
-          tip={translate('supplierTip')}
-        >
-          <input
-            {...describe('supplier_name')}
-            value={values.supplier_name}
-            onChange={(event) => set('supplier_name', event.target.value)}
-            placeholder={translate('privateSupplierExample')}
-            autoComplete="off"
-            className={inputClass}
-          />
-        </FormField>
-        <FormField
-          field="document_date"
-          mark={mark('document_date')}
-          label={translate('receiptDate')}
-          error={errors.document_date}
-          required
-        >
-          <input
-            {...describe('document_date')}
-            type="date"
-            max={today}
-            value={values.document_date}
-            onChange={(event) => set('document_date', event.target.value)}
-            placeholder={translate('yyyyMMDD')}
-            className={cn(inputClass, 'cursor-text tabular-nums')}
-          />
-        </FormField>
-        <FormField
-          field="description"
-          mark={mark('description')}
-          label={translate('whatFor')}
-          error={errors.description}
-          tip={translate('whatForTip')}
-          className="sm:col-span-2"
-        >
-          <input
-            {...describe('description')}
-            value={values.description}
-            onChange={(event) => set('description', event.target.value)}
-            placeholder={translate('privateWhatForExample')}
-            className={inputClass}
-          />
-        </FormField>
-        <FormField
-          field="lines.0.amount"
-          mark={mark('amounts')}
-          label={translate('amount')}
-          error={errors['lines.0.amount']}
-          required
-        >
-          <AmountInput
-            {...describe('lines.0.amount')}
-            currency={values.currency}
-            value={values.lines[0]?.amount ?? ''}
-            onValueChange={(amount) => setLine(0, { amount })}
-            placeholder="0.00"
-          />
-        </FormField>
-        <FormField field="currency" label={translate('currency')}>
-          <Combobox
-            id={fieldId('currency')}
-            value={values.currency}
-            options={currencyOptions}
-            renderValue={(option) => `${option.value} · ${option.label}`}
-            placeholder={translate('chooseACurrency2')}
-            onChange={(code) => set('currency', code)}
-          />
-        </FormField>
-      </div>
-      {foreign && summary()}
-      <p className="text-xs text-muted-foreground">{translate('privateDeductionNote')}</p>
-    </FormSection>
+    <>
+      <FormSection
+        wide
+        icon={FileText}
+        title={translate('details')}
+        description={translate('whoYouPaidWhenAndForWhat')}
+      >
+        <div className="grid gap-4 sm:grid-cols-2">
+          <FormField
+            field="supplier_name"
+            mark={mark('supplier_name')}
+            label={translate('supplier')}
+            error={errors.supplier_name}
+            tip={translate('supplierTip')}
+            className="sm:col-span-2"
+          >
+            <input
+              {...describe('supplier_name')}
+              value={values.supplier_name}
+              onChange={(event) => set('supplier_name', event.target.value)}
+              placeholder={translate('privateSupplierExample')}
+              autoComplete="off"
+              className={inputClass}
+            />
+          </FormField>
+          <FormField
+            field="document_date"
+            mark={mark('document_date')}
+            label={translate('receiptDate')}
+            error={errors.document_date}
+            required
+          >
+            <input
+              {...describe('document_date')}
+              type="date"
+              max={today}
+              value={values.document_date}
+              onChange={(event) => set('document_date', event.target.value)}
+              placeholder={translate('yyyyMMDD')}
+              className={cn(inputClass, 'cursor-text tabular-nums')}
+            />
+          </FormField>
+          <FormField
+            field="deduction_category"
+            label={translate('deductionCategory')}
+            error={errors.deduction_category}
+            required
+            tip={translate('deductionTip')}
+          >
+            <Combobox
+              id={fieldId('deduction_category')}
+              value={values.deduction_category}
+              options={deductionCategoryOptions(settings?.seller?.country)}
+              placeholder={translate('chooseACategory')}
+              invalid={Boolean(errors.deduction_category)}
+              onChange={(category) =>
+                set('deduction_category', isDeductionCategory(category) ? category : '')
+              }
+            />
+          </FormField>
+          <FormField
+            field="description"
+            mark={mark('description')}
+            label={translate('whatFor')}
+            error={errors.description}
+            tip={translate('whatForTip')}
+            className="sm:col-span-2"
+          >
+            <input
+              {...describe('description')}
+              value={values.description}
+              onChange={(event) => set('description', event.target.value)}
+              placeholder={translate('privateWhatForExample')}
+              className={inputClass}
+            />
+          </FormField>
+        </div>
+      </FormSection>
+      <FormSection
+        wide
+        icon={Calculator}
+        title={translate('amounts')}
+        description={translate('whatYouPaidInWhichCurrency')}
+      >
+        {currencyField}
+        <div className="grid gap-4 sm:grid-cols-2">
+          <FormField
+            field="lines.0.amount"
+            mark={mark('amounts')}
+            label={translate('amount')}
+            error={errors['lines.0.amount']}
+            required
+          >
+            <AmountInput
+              {...describe('lines.0.amount')}
+              currency={values.currency}
+              value={values.lines[0]?.amount ?? ''}
+              onValueChange={(amount) => setLine(0, { amount })}
+              placeholder="0.00"
+            />
+          </FormField>
+        </div>
+        {foreign && summary()}
+        <p className="text-xs text-muted-foreground">{translate('privateDeductionNote')}</p>
+      </FormSection>
+    </>
   )
 
   const body = (
@@ -942,6 +964,7 @@ function ExpenseFormBody({
             </div>
             {payment}
             <FormSection
+              wide
               icon={StickyNote}
               title={translate('note')}
               description={translate('onlyVisibleToYourTeam')}
@@ -952,12 +975,11 @@ function ExpenseFormBody({
         ) : (
           <>
             <div className="border-b border-border/60 px-5 py-6 md:px-8">
-              <div className="max-w-[800px]">
-                <KindChoice value={values.kind} onChange={setKind} />
-              </div>
+              <KindChoice value={values.kind} onChange={setKind} />
             </div>
             {!expense && (
               <FormSection
+                wide
                 icon={Paperclip}
                 title={translate('receipt')}
                 description={translate('attachItNowOrLaterBookingNeedsOne')}
@@ -1065,6 +1087,7 @@ function ExpenseFormBody({
             ) : (
               <>
                 <FormSection
+                  wide
                   icon={FileText}
                   title={translate('details')}
                   description={translate('whoYouPaidWhenAndForWhat')}
@@ -1226,6 +1249,7 @@ function ExpenseFormBody({
                 </FormSection>
 
                 <FormSection
+                  wide
                   icon={Calculator}
                   title={translate('amounts')}
                   description={translate('whatTheReceiptAddsUpToLineByLine')}
@@ -1241,6 +1265,7 @@ function ExpenseFormBody({
                     />
                   }
                 >
+                  {currencyField}
                   <ExpenseLines
                     values={values}
                     errors={errors}
@@ -1248,18 +1273,6 @@ function ExpenseFormBody({
                     describe={describe}
                     onValues={setAmounts}
                     onLine={setLine}
-                    aside={
-                      <Combobox
-                        id={fieldId('currency')}
-                        value={values.currency}
-                        options={currencyOptions}
-                        renderValue={(option) => `${option.value} · ${option.label}`}
-                        placeholder={translate('chooseACurrency2')}
-                        label={translate('currency')}
-                        className="w-full sm:w-56"
-                        onChange={(code) => set('currency', code)}
-                      />
-                    }
                   />
 
                   {(totals || foreign) &&
@@ -1273,6 +1286,7 @@ function ExpenseFormBody({
                 </FormSection>
 
                 <FormSection
+                  wide
                   icon={Percent}
                   title={translate('inputTax')}
                   description={translate('howMuchOfTheVATYouCanReclaim')}

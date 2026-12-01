@@ -6948,5 +6948,6 @@
   "privateWhatForExample": "t.ex. Årskort för tåg",
   "turnOnToAddWhenAndHowItWasPaid": "Slå på för att ange när och hur det betalades.",
   "enterTheAmount": "Ange beloppet.",
-  "enterTheReceiptDate": "Ange kvittots datum."
+  "enterTheReceiptDate": "Ange kvittots datum.",
+  "whatYouPaidInWhichCurrency": "Vad du betalade, och i vilken valuta."
 }

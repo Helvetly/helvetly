@@ -1,6 +1,7 @@
 'use client'
 
 import { FieldError } from '@helvetly/ui/components/inline-error'
+import { cn } from 'cn'
 import { Check, type LucideIcon } from 'lucide-react'
 import { useId, type ReactNode } from 'react'
 
@@ -22,6 +23,7 @@ export function ChoiceCards<T extends string>({
   value,
   options,
   error,
+  sideBySide = false,
   onChange,
 }: {
   label: string
@@ -29,16 +31,18 @@ export function ChoiceCards<T extends string>({
   options: Choice<T>[]
   /** Shown under the choices, e.g. for an imported value that is none of them. */
   error?: string
+  /** Two short choices next to each other where their column is wide enough (36rem), else stacked. */
+  sideBySide?: boolean
   onChange: (value: T) => void
 }) {
   const group = useId()
-  const cards = (
+  const grid = (
     <div
       role="radiogroup"
       aria-label={label}
       aria-invalid={error ? true : undefined}
       aria-describedby={error ? `${group}-error` : undefined}
-      className="grid auto-rows-fr gap-2"
+      className={cn('grid auto-rows-fr gap-2', sideBySide && '@xl:grid-cols-2')}
     >
       {options.map(({ value: option, title, text, icon: Icon }) => {
         const id = `${group}-${option}`
@@ -82,6 +86,8 @@ export function ChoiceCards<T extends string>({
       })}
     </div>
   )
+  // The container is the column the choices sit in, so they go side by side only where it has room.
+  const cards = sideBySide ? <div className="@container">{grid}</div> : grid
   if (!error) return cards
   return (
     <div className="grid gap-1.5">
