@@ -26,6 +26,7 @@ func TestGuideAnswer(t *testing.T) {
 		{"how do I record a payment for an invoice", "payment"},
 		{"Where do I turn on two-factor authentication?", "account"},
 		{"How do I close a month?", "period"},
+		{"How to change the language inside the program?", "language"},
 		{"hello", ""},
 		{"What is the weather like today?", ""},
 	}
