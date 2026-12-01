@@ -695,6 +695,9 @@ artifact. A step added to `check` goes into a CI job too. Rules:
 - Login link for support or an OAuth reviewer: `docker exec helvetly-<slot> helvetly login-link -email ADDRESS
   [-workspace wsp_…] [-ttl 24h] [-note TEXT]` (TTL 1m to 30 days; the workspace defaults to the person's first and must
   be one they belong to) prints `<PUBLIC_URL>/signin/link#<token>`, usable once until it expires.
+- Audit chains: `docker exec helvetly-<slot> helvetly verify-chain [-workspace wsp_…]` recomputes every hash of
+  `financial_events` without migrating and in a READ ONLY transaction, prints each workspace and exits non-zero when
+  a chain is broken.
 - Self-hosting: README, "Self-hosting" (image contract, settings, releases, PostgreSQL, object storage).
 - Operator bot (`internal/admintelegram`, with `TELEGRAM_BOT_TOKEN`/`TELEGRAM_ADMIN_CHAT_ID`): besides the queued
   alerts (`admin_alerts`), `Bot` long-polls `getUpdates` while its instance holds `admin_bot_lease` (one poller across
