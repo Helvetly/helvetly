@@ -25,12 +25,12 @@ import { useSession } from '@/lib/queries'
 
 export type Page = { label: string; href: string; icon: LucideIcon }
 
-/** The workspace, its company and its client emails first, then your own settings (the same in every workspace), documents, employment, then the rest of the workspace's. */
+/** The workspace and your own account (the same in every workspace) first, then the company, client emails, notifications, documents, employment and the rest of the workspace's. */
 export const SETTINGS_PAGES: Page[] = [
   { label: translate('workspace'), href: '/settings/workspace', icon: Building2 },
+  { label: translate('account'), href: '/account', icon: UserRound },
   { label: translate('company'), href: '/settings/company', icon: Store },
   { label: translate('clientEmails'), href: '/settings/emails', icon: Mail },
-  { label: translate('account'), href: '/account', icon: UserRound },
   { label: translate('notifications'), href: '/settings/notifications', icon: Bell },
   { label: translate('documents'), href: '/settings/documents', icon: FileText },
   { label: translate('approvals'), href: '/settings/approvals', icon: BadgeCheck },

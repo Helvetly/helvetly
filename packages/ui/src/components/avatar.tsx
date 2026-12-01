@@ -4,8 +4,12 @@ import { cn } from 'cn'
 import { Avatar as AvatarPrimitive } from 'radix-ui'
 import * as React from 'react'
 
-/** Ring (1px) plus gap: 2px on tiny avatars, up to 4px on large ones, each side; rounded to even px so centred text stays on whole pixels. */
-const inner = 'size-[round(down,calc(100%-clamp(4px,18%,8px)),2px)] rounded-[inherit]'
+/**
+ * The ring (1px), a 1px white gap and the photo or initials, all on the inner element: the browser rounds its content
+ * box by the border and padding, so the photo's corners stay concentric with the ring on round and square avatars.
+ */
+const inner =
+  'size-full rounded-[inherit] border border-foreground/15 bg-white p-px dark:bg-background'
 
 function Avatar({
   className,
@@ -19,8 +23,7 @@ function Avatar({
       data-slot="avatar"
       data-size={size}
       className={cn(
-        // The ring is the ::after border on the box's edge; the photo or initials sit inside it with a gap that grows with the avatar (see `inner`).
-        'group/avatar relative flex size-8 shrink-0 items-center justify-center rounded-full select-none after:pointer-events-none after:absolute after:inset-0 after:rounded-[inherit] after:border after:border-foreground/15 data-[size=lg]:size-10 data-[size=sm]:size-6',
+        'group/avatar relative flex size-8 shrink-0 items-center justify-center rounded-full select-none data-[size=lg]:size-10 data-[size=sm]:size-6',
         className,
       )}
       {...props}
@@ -46,8 +49,8 @@ function AvatarFallback({
     <AvatarPrimitive.Fallback
       data-slot="avatar-fallback"
       className={cn(
-        'flex items-center justify-center bg-muted text-sm text-muted-foreground group-data-[size=sm]/avatar:text-xs',
         inner,
+        'flex items-center justify-center bg-muted bg-clip-content text-sm text-muted-foreground group-data-[size=sm]/avatar:text-xs',
         className,
       )}
       {...props}

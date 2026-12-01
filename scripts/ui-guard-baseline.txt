@@ -62,7 +62,7 @@
 1 radius apps/platform/src/components/signatures/parts.tsx
 1 radius apps/platform/src/components/signatures/pdf-parts.tsx
 1 radius apps/platform/src/components/signatures/placement.tsx
-2 radius packages/ui/src/components/avatar.tsx
+1 radius packages/ui/src/components/avatar.tsx
 4 radius packages/ui/src/components/button.tsx
 2 radius packages/ui/src/components/chart.tsx
 1 radius packages/ui/src/components/checkbox.tsx
