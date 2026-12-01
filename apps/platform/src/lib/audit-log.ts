@@ -83,6 +83,7 @@ export const AUDIT_KINDS = [
   'email_template.ai_written',
   'quote.contract_drafted',
   'quote.contract_written',
+  'documents.ai_written',
   'contract.signature_applied',
   'employee.created',
   'employee.archived',
@@ -224,6 +225,8 @@ function words(event: FinancialEvent): { line: string; amount: string | null } {
         }),
         amount: null,
       }
+    case 'documents.ai_written':
+      return { line: translate('auditSentenceDocumentAIWritten'), amount: null }
     case 'contract.signature_applied':
       return { line: translate('auditSentenceSignatureApplied', { record: RECORD }), amount: null }
     case 'invoice.xml_archived':

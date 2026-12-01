@@ -12,6 +12,8 @@ import { expect, fireEvent, spyOn, userEvent, waitFor, within } from 'storybook/
 import { DocumentsPage } from '@/components/documents/documents-page'
 import { FolderName } from '@/components/documents/system-mark'
 import { RecordLink } from '@/components/record-link'
+import { aiConsent } from '@/mocks/ai-notice'
+import { sampleClient } from '@/test/invoice-fixtures'
 
 import de from '../../messages/de.json'
 import en from '../../messages/en.json'
@@ -158,7 +160,7 @@ export const CreateFromTemplate: Story = {
   },
 }
 
-/** With no template yet the item is disabled and says where to make one, never an empty picker. */
+/** With no template yet the item is no dead end: it says so and starts the first template from a PDF. */
 export const CreateFromTemplateNone: Story = {
   parameters: pageParameters('/documents', {}, [noTemplates]),
   play: async ({ canvasElement }) => {
@@ -166,11 +168,16 @@ export const CreateFromTemplateNone: Story = {
     await userEvent.click(await body.findByRole('button', { name: 'Create' }, { timeout: 8000 }))
     const menu = within(await body.findByRole('menu'))
     const item = menu.getByRole('menuitem', { name: /^Document from template…/ })
-    await waitFor(() => expect(item).toHaveAttribute('data-disabled'))
-    await expect(item).toHaveTextContent(
-      'No templates yet. Create one in Templates → New template.',
+    await waitFor(() =>
+      expect(item).toHaveTextContent(
+        'No templates yet. Choose this to make your first one from a PDF.',
+      ),
     )
-    await userEvent.keyboard('{Escape}')
+    await expect(item).not.toHaveAttribute('data-disabled')
+    await userEvent.click(item)
+    await expect(
+      await body.findByRole('dialog', { name: /template/i }, { timeout: 8000 }),
+    ).toBeVisible()
   },
 }
 
@@ -1468,6 +1475,12 @@ export const WithoutAI: Story = {
     await expect(body.getByRole('button', { name: 'Upload' })).toBeVisible()
     await waitFor(() => expect(body.queryByRole('button', { name: 'Organize with AI' })).toBeNull())
     await expect(body.queryByText('Ask Heidi')).toBeNull()
+    // Create offers no AI document either
+    await userEvent.click(body.getByRole('button', { name: 'Create' }))
+    const menu = within(await body.findByRole('menu'))
+    await expect(menu.getByText('PDF for signature…')).toBeVisible()
+    await expect(menu.queryByText('New document with AI…')).toBeNull()
+    await userEvent.keyboard('{Escape}')
   },
 }
 
@@ -1697,5 +1710,283 @@ export const LinkedRecordStacks: Story = {
     await userEvent.keyboard('{Escape}')
     await waitFor(() => expect(body.queryByRole('dialog', { name: 'Loading…' })).toBeNull())
     await expect(body.getByRole('link', { name: 'Signed · Mandate' })).toBeVisible()
+  },
+}
+
+// ---- New document with AI ----
+
+const aiLaw = { code: 'CH', name: 'Switzerland', family: 'CH' }
+const aiTypes = {
+  types: [
+    { id: 'contract', group: 'agreements', legal: true, signable: true },
+    { id: 'nda', group: 'agreements', legal: true, signable: true },
+    { id: 'client_letter', group: 'letters', legal: false, signable: false },
+    { id: 'privacy_policy', group: 'policies', legal: true, signable: false },
+    { id: 'meeting_minutes', group: 'records', legal: false, signable: false },
+    { id: 'other', group: 'other', legal: false, signable: false },
+  ],
+  law: { default: aiLaw, options: [aiLaw, { code: 'DE', name: 'Germany', family: 'EU' }] },
+}
+const aiClient = sampleClient({
+  id: 'cli_ai',
+  name: 'Müller AG',
+  is_company: true,
+  contacts: [
+    {
+      id: 'con_hans',
+      name: 'Hans Müller',
+      role: null,
+      email: 'hans@mueller.ch',
+      phone: null,
+      is_primary: true,
+      roles: ['contact'],
+    },
+    {
+      id: 'con_eva',
+      name: 'Eva Keller',
+      role: null,
+      email: null,
+      phone: null,
+      is_primary: false,
+      roles: ['participant'],
+    },
+  ],
+})
+let aiDrafts: Record<string, unknown>[] = []
+let aiCreated: Record<string, unknown> | null = null
+const aiHandlers = [
+  http.get('/api/v1/documents/ai/types', () => HttpResponse.json({ data: aiTypes })),
+  http.post('/api/v1/documents/ai/drafts', async ({ request }) => {
+    const sent = (await request.json()) as Record<string, unknown>
+    aiDrafts.push(sent)
+    return HttpResponse.json({
+      data: {
+        title: sent.change ? 'NDA Atlas (short)' : 'NDA Atlas',
+        language: 'en',
+        governing_law: 'CH',
+        intro: 'Between the parties.',
+        clauses: [
+          { heading: 'Purpose', body: 'The Atlas project.' },
+          { heading: 'Term', body: 'Two years, penalty CHF 9’999.00.' },
+        ],
+        warnings: [{ clause: 1, kind: 'amount', text: 'CHF 9’999.00' }],
+      },
+    })
+  }),
+  http.post('/api/v1/documents/ai/preview', () =>
+    HttpResponse.json({ data: { pdf: btoa('%PDF-1.7\n%%EOF\n'), pages: 1 } }),
+  ),
+  http.post('/api/v1/documents/ai/documents', async ({ request }) => {
+    aiCreated = (await request.json()) as Record<string, unknown>
+    return HttpResponse.json(
+      {
+        data: {
+          document: { id: 'doc_ai', name: 'C-2026-001 NDA Atlas.pdf' },
+          contract_number: 'C-2026-001',
+          signature_request_id: null,
+          emailed_to: null,
+        },
+      },
+      { status: 201 },
+    )
+  }),
+  http.get('/api/v1/clients', () => HttpResponse.json(page([aiClient]))),
+  http.get('/api/v1/heidi/usage', () =>
+    HttpResponse.json({
+      period: '2026-11',
+      tokens_used: 0,
+      tokens_included: 500_000,
+      tokens_purchased: 0,
+      tokens_remaining: 500_000,
+      provider_available: true,
+      consent: aiConsent(true),
+    }),
+  ),
+]
+
+/** Create → New document with AI…: the drawer on its first step, the types as tiles in their groups. */
+const openAIDocument = async (canvasElement: HTMLElement) => {
+  const body = within(canvasElement.ownerDocument.body)
+  const main = within(await body.findByRole('main', {}, { timeout: 8000 }))
+  await userEvent.click(await main.findByRole('button', { name: 'Create' }, { timeout: 8000 }))
+  const menu = within(await body.findByRole('menu'))
+  const item = menu.getByRole('menuitem', { name: /^New document with AI…/ })
+  await expect(item).toHaveTextContent(
+    'Describe it, pick a type and a style to follow; review before saving.',
+  )
+  await userEvent.click(item)
+  return within(await body.findByRole('dialog', { name: 'New document' }, { timeout: 8000 }))
+}
+
+const showsTypes = async ({ canvasElement }: { canvasElement: HTMLElement }) => {
+  const drawer = await openAIDocument(canvasElement)
+  const agreements = within(
+    await drawer.findByRole('region', { name: 'Agreements' }, { timeout: 8000 }),
+  )
+  await expect(
+    agreements.getByRole('button', { name: 'Non-disclosure agreement (NDA)' }),
+  ).toBeVisible()
+  await expect(drawer.getByRole('region', { name: 'Terms and policies' })).toBeVisible()
+}
+
+/** The first step: every type as a tile, grouped; Next asks for one first. */
+export const AIDocumentTypes: Story = {
+  parameters: pageParameters('/documents', {}, aiHandlers),
+  play: async (context) => {
+    await showsTypes(context)
+    const drawer = within(within(context.canvasElement.ownerDocument.body).getByRole('dialog'))
+    await userEvent.click(drawer.getByRole('button', { name: 'Next' }))
+    await expect(await drawer.findByText('Choose a type of document.')).toBeVisible()
+    const nda = drawer.getByRole('button', { name: 'Non-disclosure agreement (NDA)' })
+    await userEvent.click(nda)
+    await expect(nda).toHaveAttribute('aria-pressed', 'true')
+  },
+}
+export const AIDocumentTypesDark = dark(AIDocumentTypes)
+export const AIDocumentTypesPhone = phone({
+  parameters: AIDocumentTypes.parameters,
+  play: showsTypes,
+})
+
+/**
+ * The whole way: a type, the description with a reference document and a client's participant, the text written,
+ * edited and changed again beside the preview, then saved and offered for signature.
+ */
+export const AIDocumentWritten: Story = {
+  parameters: pageParameters('/documents', {}, aiHandlers),
+  beforeEach: () => {
+    aiDrafts = []
+    aiCreated = null
+  },
+  play: async ({ canvasElement }) => {
+    const body = within(canvasElement.ownerDocument.body)
+    const drawer = await openAIDocument(canvasElement)
+    await userEvent.click(
+      await drawer.findByRole(
+        'button',
+        { name: 'Non-disclosure agreement (NDA)' },
+        { timeout: 8000 },
+      ),
+    )
+    await userEvent.click(drawer.getByRole('button', { name: 'Next' }))
+
+    // Details: a description is needed before anything is written
+    await userEvent.click(drawer.getByRole('button', { name: 'Next' }))
+    await expect(await drawer.findByText('Describe the document first.')).toBeVisible()
+    await userEvent.type(
+      drawer.getByRole('textbox', { name: /Describe the document/ }),
+      'NDA for the Atlas project',
+    )
+    await userEvent.click(drawer.getByRole('button', { name: 'Add a document' }))
+    await userEvent.click(
+      await drawer.findByRole(
+        'button',
+        { name: /Mandate agreement Alpenglow\.pdf/ },
+        { timeout: 8000 },
+      ),
+    )
+    await expect(
+      drawer.getByRole('button', { name: 'Remove Mandate agreement Alpenglow.pdf' }),
+    ).toBeVisible()
+    await userEvent.click(drawer.getByRole('button', { name: /^Client / }))
+    await userEvent.click(await body.findByRole('option', { name: /Müller AG/ }))
+    await userEvent.selectOptions(
+      drawer.getByRole('combobox', { name: 'Who at Müller AG it is for' }),
+      'Eva Keller',
+    )
+    await expect(drawer.getByRole('combobox', { name: 'Governing law' })).toHaveValue('CH')
+    await userEvent.click(drawer.getByRole('button', { name: 'Next' }))
+
+    // Review: written once from what was given, flagged, edited by hand
+    const title = await drawer.findByRole('textbox', { name: 'Title' }, { timeout: 8000 })
+    await expect(title).toHaveValue('NDA Atlas')
+    await expect(aiDrafts).toEqual([
+      expect.objectContaining({
+        type: 'nda',
+        description: 'NDA for the Atlas project',
+        reference_ids: ['doc_1'],
+        governing_law: 'CH',
+        clients: [{ client_id: 'cli_ai', participant_id: 'con_eva' }],
+      }),
+    ])
+    await expect(drawer.getByText(/CHF 9’999\.00 is not an amount you gave/)).toBeVisible()
+    await userEvent.clear(drawer.getByRole('textbox', { name: 'Heading of section 2' }))
+    await userEvent.type(drawer.getByRole('textbox', { name: 'Heading of section 2' }), 'Duration')
+
+    // a change keeps the reviewed text and asks only for that
+    await userEvent.type(drawer.getByRole('textbox', { name: 'What should change?' }), 'Shorter')
+    await userEvent.click(drawer.getByRole('button', { name: 'Regenerate' }))
+    await waitFor(() => expect(title).toHaveValue('NDA Atlas (short)'))
+    await expect(aiDrafts[1]).toMatchObject({ change: 'Shorter', draft: { title: 'NDA Atlas' } })
+    await userEvent.click(drawer.getByRole('button', { name: 'Next' }))
+
+    // Save: where it goes, then the next step it offers
+    await expect(
+      await drawer.findByText(/It goes to Clients › Müller AG › Documents › \d{4}\./),
+    ).toBeVisible()
+    await userEvent.click(drawer.getByRole('button', { name: 'Save to Documents' }))
+    await expect(await drawer.findByText('Saved to Documents')).toBeVisible()
+    await expect(aiCreated).toMatchObject({
+      type: 'nda',
+      title: 'NDA Atlas (short)',
+      folder_id: null,
+    })
+    await expect(drawer.getByRole('button', { name: 'Send for signature' })).toBeVisible()
+    await expect(drawer.getByRole('button', { name: 'Open the document' })).toBeVisible()
+  },
+}
+export const AIDocumentWrittenDark = dark(AIDocumentWritten)
+
+/** The AI is busy: the person stays on Details with what they typed, told why. */
+export const AIDocumentWriteFails: Story = {
+  parameters: pageParameters('/documents', {}, [
+    http.post('/api/v1/documents/ai/drafts', () =>
+      HttpResponse.json(
+        { error: { code: 'ai_busy', message: 'The AI is busy right now. Try again in a minute.' } },
+        { status: 503 },
+      ),
+    ),
+    ...aiHandlers,
+  ]),
+  play: async ({ canvasElement }) => {
+    const body = within(canvasElement.ownerDocument.body)
+    const drawer = await openAIDocument(canvasElement)
+    await userEvent.click(
+      await drawer.findByRole('button', { name: 'Letter to a client' }, { timeout: 8000 }),
+    )
+    await userEvent.click(drawer.getByRole('button', { name: 'Next' }))
+    // a letter takes no governing law
+    await expect(drawer.queryByRole('combobox', { name: 'Governing law' })).toBeNull()
+    await userEvent.type(
+      drawer.getByRole('textbox', { name: /Describe the document/ }),
+      'Thanks for 2026',
+    )
+    await userEvent.click(drawer.getByRole('button', { name: 'Next' }))
+    // a toast fades in; one from an earlier story may still be there with the same words
+    await waitFor(
+      () =>
+        expect(
+          body.getAllByText('Couldn’t write the document').some((node) => node.checkVisibility()),
+        ).toBe(true),
+      { timeout: 8000 },
+    )
+    await expect(drawer.getByRole('textbox', { name: /Describe the document/ })).toHaveValue(
+      'Thanks for 2026',
+    )
+  },
+}
+
+/** The types are still loading: the step says so instead of an empty list. */
+export const AIDocumentLoading: Story = {
+  parameters: pageParameters('/documents', {}, [
+    http.get('/api/v1/documents/ai/types', async () => {
+      await delay('infinite')
+      return HttpResponse.json({ data: aiTypes })
+    }),
+    ...aiHandlers,
+  ]),
+  play: async ({ canvasElement }) => {
+    const drawer = await openAIDocument(canvasElement)
+    await expect(await drawer.findByRole('status')).toHaveAttribute('aria-busy', 'true')
   },
 }

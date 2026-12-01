@@ -26,7 +26,7 @@ var AuditKinds = []string{
 	"portal.participant_access_revoked", "client.merged_into_participant", "client.archived", "client.unarchived",
 	"documents.exported", "documents.folder_repaired", "documents.upload_filed", "documents.import_sources_removed", "documents.folder_shared", "documents.folder_unshared",
 	"imports.expired", "email_template.ai_written",
-	"quote.contract_drafted", "quote.contract_written", "contract.signature_applied",
+	"quote.contract_drafted", "quote.contract_written", "documents.ai_written", "contract.signature_applied",
 	"employee.created", "employee.archived", "employee.unarchived", "employee.deleted", "employee.erased",
 	"employee.legal_hold_set", "employee.legal_hold_lifted", "employee.restricted", "employee.unrestricted",
 	"employee.protected_viewed", "employee.document_added", "employee.document_deleted",

@@ -197,6 +197,16 @@ describe('eventSentence', () => {
       'Contract for quote 2026-Q-004 written with AI',
     ],
     [
+      'a document written with AI',
+      {
+        kind: 'documents.ai_written',
+        subject_type: 'document',
+        subject: null,
+        payload: { type: 'nda' },
+      },
+      'Document written with AI',
+    ],
+    [
       'a session the client cancelled late',
       {
         kind: 'scheduling.cancelled',

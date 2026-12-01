@@ -1,0 +1,130 @@
+[
+  {
+    "id": "contract",
+    "group": "agreements",
+    "kind": "contract",
+    "legal": true,
+    "signable": true,
+    "outline": "a contract or service agreement: subject and services; what each party does; fees and payment terms; start, duration and termination; changes and additional work; liability; confidentiality; governing law and place of jurisdiction"
+  },
+  {
+    "id": "nda",
+    "group": "agreements",
+    "kind": "contract",
+    "legal": true,
+    "signable": true,
+    "outline": "a non-disclosure agreement: purpose; what counts as confidential information; obligations and permitted use; exceptions; how long the obligation lasts; return or destruction of information; consequences of a breach; governing law and place of jurisdiction"
+  },
+  {
+    "id": "engagement_letter",
+    "group": "agreements",
+    "kind": "contract",
+    "legal": true,
+    "signable": true,
+    "outline": "an engagement letter: the engagement and its scope; what the client provides; fees and how they are billed; responsibilities and their limits; term and termination; acceptance by signing"
+  },
+  {
+    "id": "power_of_attorney",
+    "group": "agreements",
+    "kind": "power_of_attorney",
+    "legal": true,
+    "signable": true,
+    "outline": "a power of attorney: who grants it and who receives it; the powers granted, precisely; limits and exclusions; how long it applies and how it is revoked"
+  },
+  {
+    "id": "consent_form",
+    "group": "agreements",
+    "kind": "consent",
+    "legal": true,
+    "signable": true,
+    "outline": "a consent form: what the person consents to; the purpose and the data concerned; how long the consent applies; the right to withdraw it and how"
+  },
+  {
+    "id": "proposal",
+    "group": "letters",
+    "kind": "",
+    "legal": false,
+    "signable": false,
+    "outline": "an offer letter or proposal: greeting; the client's situation and needs; the proposed services; approach and timeline; price; how long the offer is valid; the next step"
+  },
+  {
+    "id": "client_letter",
+    "group": "letters",
+    "kind": "",
+    "legal": false,
+    "signable": false,
+    "outline": "a letter to a client: greeting; the purpose of the letter; the details; the next steps; closing"
+  },
+  {
+    "id": "payment_reminder",
+    "group": "letters",
+    "kind": "",
+    "legal": false,
+    "signable": false,
+    "outline": "a payment reminder or demand letter: the unpaid invoice and its amount; when it was due; a request to pay by a date; how to pay; what follows if it stays unpaid; a polite closing"
+  },
+  {
+    "id": "termination_letter",
+    "group": "letters",
+    "kind": "",
+    "legal": true,
+    "signable": false,
+    "outline": "a termination letter: the contract or relationship that ends; when it ends and the notice period; what happens until then (handover, final invoice, return of materials); a request to confirm receipt"
+  },
+  {
+    "id": "invoice_cover_letter",
+    "group": "letters",
+    "kind": "",
+    "legal": false,
+    "signable": false,
+    "outline": "an invoice cover letter: the enclosed invoice; a short summary of the work; the payment terms; thanks; whom to contact with questions"
+  },
+  {
+    "id": "terms",
+    "group": "policies",
+    "kind": "",
+    "legal": true,
+    "signable": false,
+    "outline": "general terms and conditions: scope; offers and how a contract is concluded; prices and payment; delivery or performance; the client's duties; warranty and liability; cancellation; data protection; governing law and place of jurisdiction"
+  },
+  {
+    "id": "privacy_policy",
+    "group": "policies",
+    "kind": "",
+    "legal": true,
+    "signable": false,
+    "outline": "a privacy policy: who is responsible and how to reach them; which personal data is processed; purposes and legal bases; recipients and processors; transfers abroad; how long data is kept; the rights of the people concerned; cookies and tracking where relevant; changes to the policy"
+  },
+  {
+    "id": "meeting_minutes",
+    "group": "records",
+    "kind": "",
+    "legal": false,
+    "signable": false,
+    "outline": "meeting minutes: meeting, date, place and attendees; agenda; the discussion per item; decisions; action items with who does them and by when; the next meeting"
+  },
+  {
+    "id": "report",
+    "group": "records",
+    "kind": "",
+    "legal": false,
+    "signable": false,
+    "outline": "a report: summary; background and scope; findings; analysis; recommendations; next steps"
+  },
+  {
+    "id": "certificate",
+    "group": "records",
+    "kind": "",
+    "legal": false,
+    "signable": false,
+    "outline": "a certificate or confirmation (for example of course attendance or completed work): what is confirmed, for whom; the course, service or period concerned; its extent; who confirms it"
+  },
+  {
+    "id": "other",
+    "group": "other",
+    "kind": "",
+    "legal": false,
+    "signable": false,
+    "outline": "the document the description asks for, in the structure such a document usually has"
+  }
+]

@@ -54,6 +54,9 @@ var gated = map[string]Feature{
 	"POST /api/v1/quotes/{id}/contract-drafts":  store.FeatureDocumentTemplates,
 	"POST /api/v1/quotes/{id}/contract-preview": store.FeatureDocumentTemplates,
 	"POST /api/v1/quotes/{id}/contracts":        store.FeatureDocumentTemplates,
+	"POST /api/v1/documents/ai/drafts":          store.FeatureDocumentTemplates,
+	"POST /api/v1/documents/ai/preview":         store.FeatureDocumentTemplates,
+	"POST /api/v1/documents/ai/documents":       store.FeatureDocumentTemplates,
 
 	"POST /api/v1/signatures": store.FeatureSimpleSignatures,
 

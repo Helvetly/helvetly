@@ -83,6 +83,10 @@ type Document struct {
 	ClientSigner Signer      `json:"client_signer"`
 	SellerSigned *Signed     `json:"seller_signed,omitempty"` // nil: the contractor signs later
 	SentWith     bool        // each page's footer ends with "Created with Helvetly" (Free and Basic)
+	// Letter: a document that is no contract (a letter, minutes, a policy): no "Contract <number>" in the header and
+	// footer, the parties as sender and recipient and only with a recipient.
+	Letter       bool `json:"letter,omitempty"`
+	NoSignatures bool `json:"no_signatures,omitempty"` // no signature block
 }
 
 // Box is a signature field's place, in fractions of the page as signatures expect.
@@ -150,17 +154,23 @@ func Render(d Document) (Result, error) {
 		number = l.Draft
 	}
 	contact := invoicepdf.ContactLine(d.Seller.Email, d.Phone, d.Website)
+	label := l.Title + " " + number
+	if d.Letter {
+		label, r.l.Seller, r.l.Client = "", l.From, l.To
+	}
 	pdf.SetFooterFunc(func() {
-		r.frame.Footer(contact, l.Title+" "+number+"  ·  "+fmt.Sprintf(l.Page, pdf.PageNo()))
+		r.frame.Footer(contact, strings.TrimPrefix(label+"  ·  ", "  ·  ")+fmt.Sprintf(l.Page, pdf.PageNo()))
 	})
 	pdf.AddPage()
 	meta := [][2]string{{l.Date, r.civil(d.Date)}}
 	if d.Quote != "" {
 		meta = append(meta, [2]string{l.Quote, d.Quote})
 	}
-	y := r.frame.Header(l.Title+" "+number, meta)
+	y := r.frame.Header(label, meta)
 	y = r.title(max(y+8, 45))
-	y = r.frame.Parties(y, l.Seller, l.Client, d.Seller, d.Client) + gap*2
+	if !d.Letter || d.Client.Name != "" {
+		y = r.frame.Parties(y, r.l.Seller, r.l.Client, d.Seller, d.Client) + gap*2
+	}
 	if strings.TrimSpace(d.Intro) != "" {
 		y = r.paragraphs(y, left, contentW, d.Intro) + gap
 	}
@@ -169,7 +179,10 @@ func Render(d Document) (Result, error) {
 	for i, c := range d.Clauses {
 		y = r.clause(y+gap, i+1, c)
 	}
-	res := r.signatures(y + gap*3)
+	var res Result
+	if !d.NoSignatures {
+		res = r.signatures(y + gap*3)
+	}
 	pdf.RegisterAlias("{nb}", strconv.Itoa(pdf.PageNo()))
 	res.Pages = pdf.PageNo()
 	var out bytes.Buffer
