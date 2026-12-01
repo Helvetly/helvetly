@@ -7,6 +7,8 @@ import { ClientEngagements } from './client-engagements'
 
 const list = vi.hoisted(() => vi.fn<(query: unknown) => Promise<unknown>>())
 const form = vi.hoisted(() => vi.fn<(props: unknown) => void>())
+const can = vi.hoisted(() => vi.fn<(need: string) => boolean>(() => true))
+vi.mock('@/lib/permissions', () => ({ useCan: can }))
 vi.mock('@/lib/engagements', () => ({
   ALL_STATUSES: 'scheduled,active,ended,cancelled,done',
   clientEngagementOrder: () => 0,
@@ -62,5 +64,18 @@ describe('ClientEngagements', () => {
     expect(form).toHaveBeenLastCalledWith(
       expect.objectContaining({ open: true, clientId: 'cli_1' }),
     )
+  })
+
+  it('offers New engagement only to members who can edit engagements', async () => {
+    list.mockResolvedValue({ data: [], meta: {} })
+    can.mockImplementation((need) => need !== 'write:engagements')
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <ClientEngagements clientId="cli_1" />
+      </QueryClientProvider>,
+    )
+    expect(await screen.findByText(/no running engagements/i)).toBeTruthy()
+    expect(screen.queryByRole('button', { name: /new engagement/i })).toBeNull()
+    expect(can).toHaveBeenCalledWith('write:engagements')
   })
 })

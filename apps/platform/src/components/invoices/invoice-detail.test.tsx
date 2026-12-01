@@ -87,6 +87,7 @@ const documents: Record<string, Invoice> = {
       ),
     },
   }),
+  inv_unsent: issued('inv_unsent'),
   inv_source: sampleInvoice({ id: 'inv_source', plan: { id: 'pln_mock_1', seq: 0, count: 6 } }),
   inv_final: issued('inv_final', {
     prepaid_total: '1000.00',
@@ -226,23 +227,29 @@ test('a refund due is called out in the drawer and recorded from there', async (
   await waitFor(() => expect(recorded).toMatchObject({ amount: '1000.00', method: 'twint' }))
 })
 
-function Detail({ id }: { id: string }) {
+function Detail({ id, canManage = true }: { id: string; canManage?: boolean }) {
   const commands = useInvoiceCommands(() => {})
   return (
     <>
-      <InvoiceDetail id={id} canManage onClose={() => {}} run={commands.run} busy={commands.busy} />
+      <InvoiceDetail
+        id={id}
+        canManage={canManage}
+        onClose={() => {}}
+        run={commands.run}
+        busy={commands.busy}
+      />
       {commands.dialogs}
     </>
   )
 }
 
-const renderDetail = (id: string) =>
+const renderDetail = (id: string, canManage = true) =>
   render(
     <QueryClientProvider
       client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
     >
       <TooltipProvider>
-        <Detail id={id} />
+        <Detail id={id} canManage={canManage} />
       </TooltipProvider>
     </QueryClientProvider>,
   )
@@ -378,4 +385,52 @@ test('outside-scope VAT without a seller registration number blocks the XML menu
   expect(einvoiceBlock({ vat_breakdown: [outside, { category: 'S' }], seller: some })).toMatch(
     /separate documents/,
   )
+})
+
+// The API lets anyone with invoice Edit send, pause and resume reminders, pause, resume and cancel a plan, and mark an
+// invoice as sent; the drawer's owner/admin flag (voiding and the like) is not asked.
+test.each([
+  { who: 'can edit invoices', scopes: ['read:invoices', 'write:invoices'], shown: true },
+  { who: 'can only see invoices', scopes: ['read:invoices'], shown: false },
+])('reminders, plan and Mark as sent for a member who $who', async ({ scopes, shown }) => {
+  server.use(
+    http.get('/api/v1/session', () =>
+      HttpResponse.json({
+        user: by,
+        workspace: { id: 'wsp_1', name: 'Studio', timezone: 'Europe/Zurich' },
+        role: 'member',
+        scopes,
+        csrf_token: 't',
+      }),
+    ),
+    http.get('/api/v1/invoices/:id/dunning', () =>
+      HttpResponse.json({
+        data: {
+          applies: true,
+          enabled: true,
+          client_enabled: true,
+          paused: false,
+          next: { level: 1, levels: 3, title: 'Zahlungserinnerung', due_on: '2026-12-15' },
+          notices: [],
+        },
+      }),
+    ),
+  )
+  try {
+    const { unmount } = renderDetail('inv_unsent', false)
+    expect(await screen.findByText('Zahlungserinnerung goes out on 15 Dec 2026.')).toBeVisible()
+    await waitFor(() =>
+      expect(screen.queryByRole('button', { name: 'Send reminder' }) !== null).toBe(shown),
+    )
+    expect(screen.queryByRole('button', { name: 'Mark as sent' }) !== null).toBe(shown)
+    unmount()
+
+    renderDetail('inv_source', false)
+    expect(await screen.findByText(/2 of 6 issued/)).toBeInTheDocument()
+    await waitFor(() =>
+      expect(screen.queryByRole('button', { name: 'Pause' }) !== null).toBe(shown),
+    )
+  } finally {
+    server.resetHandlers()
+  }
 })

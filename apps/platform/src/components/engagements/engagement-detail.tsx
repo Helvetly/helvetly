@@ -47,7 +47,8 @@ import {
 } from './engagement-bits'
 import { EngagementForm } from './engagement-form'
 import { EngagementStatusMenu, type StatusChange } from './engagement-status-menu'
-import { EntriesPanel, friendlyError, QuickLog, today, useRefreshEngagement } from './entry-log'
+import { EntriesPanel, friendlyError, today, useRefreshEngagement } from './entry-log'
+import { LogDeliveryDialog } from './log-delivery-dialog'
 import { PeriodsPanel } from './periods-panel'
 
 const STATUS_CHANGES: Record<StatusChange, (id: string) => Promise<unknown>> = {
@@ -60,7 +61,7 @@ const STATUS_CHANGES: Record<StatusChange, (id: string) => Promise<unknown>> = {
 const daysLeft = (endsOn: string) =>
   Math.max(0, Math.round((Date.parse(endsOn) - Date.parse(today())) / 86_400_000) + 1)
 
-/** One engagement in a sheet from the right: progress, quick log, entries, periods. */
+/** One engagement in a sheet from the right: progress, entries (logged in a dialog), sessions, periods. */
 export function EngagementDetail({
   id,
   onOpenChange,
@@ -113,6 +114,7 @@ function Detail({ engagement, onClose }: { engagement: Engagement; onClose: () =
   const refresh = useRefreshEngagement()
   const [editing, setEditing] = useState(false)
   const [deleting, setDeleting] = useState(false)
+  const [logging, setLogging] = useState(false)
   const periods = useQuery({
     queryKey: [...queryKeys.engagements, engagement.id, 'periods'],
     queryFn: async () => (await listPeriods(engagement.id)).data,
@@ -147,7 +149,6 @@ function Detail({ engagement, onClose }: { engagement: Engagement; onClose: () =
   const unit = engagement.unit
   // Before it starts there is no current period: its first one shows, as upcoming.
   const period = engagement.current_period ?? engagement.next_period
-  const current = periods.data?.find((entry) => entry.id === engagement.current_period?.id) ?? null
   const changeStatus = (change: StatusChange) =>
     act.mutate(async () => {
       await STATUS_CHANGES[change](engagement.id)
@@ -325,12 +326,6 @@ function Detail({ engagement, onClose }: { engagement: Engagement; onClose: () =
           </Panel>
         )}
 
-        {writable && (
-          <Panel title={translate('logDelivery')}>
-            <QuickLog engagement={engagement} current={current} />
-          </Panel>
-        )}
-
         <EntriesPanel
           engagementId={engagement.id}
           entries={entries.data ?? []}
@@ -338,6 +333,7 @@ function Detail({ engagement, onClose }: { engagement: Engagement; onClose: () =
           unit={unit}
           writable={writable}
           perEntry={engagement.invoice_detail === 'per_entry'}
+          onLog={writable ? () => setLogging(true) : undefined}
         />
 
         <SessionsPanel
@@ -357,6 +353,7 @@ function Detail({ engagement, onClose }: { engagement: Engagement; onClose: () =
         </p>
       </div>
 
+      {logging && <LogDeliveryDialog engagement={engagement} onClose={() => setLogging(false)} />}
       {editing && <EngagementForm open onOpenChange={setEditing} engagement={engagement} />}
       {deleting && (
         <ConfirmDialog

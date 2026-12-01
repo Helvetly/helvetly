@@ -498,6 +498,7 @@ function Policies({ policies, groups }: { policies: ApprovalPolicy[]; groups: Ap
                       key={rule.group_id ?? ANYONE}
                       id={`approval-rule-${type}-${i}`}
                       rule={rule}
+                      type={type}
                       groups={groups}
                       taken={draft.rules.flatMap((other) =>
                         other === rule ? [] : [other.group_id ?? ANYONE],
@@ -534,7 +535,7 @@ function Policies({ policies, groups }: { policies: ApprovalPolicy[]; groups: Ap
               {draft.rules.length > 0 && (
                 <SettingsPreview label={translate('approvalSummaryLabel')}>
                   {[
-                    ruleSummary(draft.rules, groupName),
+                    ruleSummary(draft.rules, groupName, type),
                     translate('approvalAuthorNever'),
                     parseDecimalInput(draft.min_total, 2) &&
                       translate('approvalOnlyFrom', {
@@ -565,6 +566,7 @@ export function nextSource(
 function RuleRow({
   id,
   rule,
+  type,
   groups,
   taken,
   minError,
@@ -574,6 +576,7 @@ function RuleRow({
 }: {
   id: string
   rule: ApprovalRule
+  type: DocType
   groups: ApprovalGroup[]
   /** Sources the other rows ask already: each is picked once. */
   taken: string[]
@@ -588,7 +591,13 @@ function RuleRow({
       label: group.name,
       hint: translate('approvalGroupSize', { count: group.member_ids.length }),
     })),
-    { value: ANYONE, label: translate('approvalAnyoneOption') },
+    // The API asks an expense's approvers to read expenses, every other document's to read invoices.
+    {
+      value: ANYONE,
+      label: translate(
+        type === 'expense' ? 'approvalAnyoneOptionExpenses' : 'approvalAnyoneOption',
+      ),
+    },
   ].filter((option) => !taken.includes(option.value))
   const problem = groupError ?? minError
   return (

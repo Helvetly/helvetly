@@ -29,6 +29,7 @@ import {
   type ClientFile,
 } from '@/lib/clients'
 import { translate } from '@/lib/i18n'
+import { useCan } from '@/lib/permissions'
 
 const ACCEPT = '.pdf,.png,.jpg,.jpeg,.webp,.xlsx,.xls,.csv,.doc,.docx,.txt'
 const MAX_FILES = 10
@@ -122,6 +123,8 @@ export function ClientFiles({ clientId }: { clientId: string }) {
   const queryClient = useQueryClient()
   const files = useClientFiles(clientId)
   const remove = useDeleteClientFile(clientId)
+  // Uploading and deleting a client's files is editing the client (write:clients in the API).
+  const canWrite = useCan('write:clients')
   const picker = useRef<HTMLInputElement>(null)
   // dragenter/dragleave fire for every child; a depth count keeps the overlay from flickering.
   const depth = useRef(0)
@@ -185,7 +188,7 @@ export function ClientFiles({ clientId }: { clientId: string }) {
 
   const count = files.data?.length ?? 0
   return (
-    <div {...drag} data-over={over || undefined} className="relative">
+    <div {...(canWrite ? drag : {})} data-over={over || undefined} className="relative">
       <Panel
         title={
           <span className="flex items-center gap-1.5">
@@ -198,34 +201,36 @@ export function ClientFiles({ clientId }: { clientId: string }) {
           </span>
         }
         action={
-          <div className="flex items-center gap-2">
-            <span className="text-caption text-muted-foreground max-sm:hidden">
-              {translate('orDropFilesHere')}
-            </span>
-            <Tip label={TYPES_HINT}>
-              <Button
-                variant="outline"
-                size="sm"
-                disabled={upload !== null}
-                onClick={() => picker.current?.click()}
-              >
-                <Upload />
-                {translate('upload')}
-              </Button>
-            </Tip>
-            <input
-              ref={picker}
-              type="file"
-              multiple
-              hidden
-              accept={ACCEPT}
-              aria-label={translate('uploadFiles')}
-              onChange={(event) => {
-                send([...(event.target.files ?? [])])
-                event.target.value = ''
-              }}
-            />
-          </div>
+          canWrite && (
+            <div className="flex items-center gap-2">
+              <span className="text-caption text-muted-foreground max-sm:hidden">
+                {translate('orDropFilesHere')}
+              </span>
+              <Tip label={TYPES_HINT}>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  disabled={upload !== null}
+                  onClick={() => picker.current?.click()}
+                >
+                  <Upload />
+                  {translate('upload')}
+                </Button>
+              </Tip>
+              <input
+                ref={picker}
+                type="file"
+                multiple
+                hidden
+                accept={ACCEPT}
+                aria-label={translate('uploadFiles')}
+                onChange={(event) => {
+                  send([...(event.target.files ?? [])])
+                  event.target.value = ''
+                }}
+              />
+            </div>
+          )
         }
       >
         {upload && (
@@ -263,9 +268,13 @@ export function ClientFiles({ clientId }: { clientId: string }) {
           <EmptyState
             icon={Paperclip}
             title={translate('noFilesYet')}
-            description={translate('dropContractsReceiptsOrOtherFilesHereOrUse', {
-              TYPES_HINT: TYPES_HINT,
-            })}
+            description={
+              canWrite
+                ? translate('dropContractsReceiptsOrOtherFilesHereOrUse', {
+                    TYPES_HINT: TYPES_HINT,
+                  })
+                : undefined
+            }
             className="rounded-lg border border-dashed border-border py-8"
           />
         ) : (
@@ -275,7 +284,7 @@ export function ClientFiles({ clientId }: { clientId: string }) {
                 key={file.id}
                 clientId={clientId}
                 file={file}
-                onDelete={() => setDeleting(file)}
+                onDelete={canWrite ? () => setDeleting(file) : undefined}
               />
             )}
           </FileGroups>
@@ -351,7 +360,7 @@ function FileRow({
 }: {
   clientId: string
   file: ClientFile
-  onDelete: () => void
+  onDelete?: () => void
 }) {
   const href = fileUrl(clientId, file.id)
   const kind = kindOfType(file.content_type)
@@ -398,16 +407,18 @@ function FileRow({
             </a>
           </Button>
         </Tip>
-        <Tip label={translate('delete3')}>
-          <Button
-            variant="destructive-ghost"
-            size="icon-sm"
-            aria-label={translate('delete2', { name: file.name })}
-            onClick={onDelete}
-          >
-            <Trash2 />
-          </Button>
-        </Tip>
+        {onDelete && (
+          <Tip label={translate('delete3')}>
+            <Button
+              variant="destructive-ghost"
+              size="icon-sm"
+              aria-label={translate('delete2', { name: file.name })}
+              onClick={onDelete}
+            >
+              <Trash2 />
+            </Button>
+          </Tip>
+        )}
       </span>
       {sharing && (
         <ShareDialog

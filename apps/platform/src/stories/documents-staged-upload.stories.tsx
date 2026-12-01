@@ -4,6 +4,7 @@ import { delay, http, HttpResponse } from 'msw'
 import { useReducer, useState } from 'react'
 import { expect, userEvent, waitFor, within } from 'storybook/test'
 
+import { billingFixture } from '@/components/billing/billing-fixture'
 import { StagedUpload } from '@/components/documents/staged-upload'
 import { newUploads, queueReducer, type Upload } from '@/components/documents/upload-queue'
 import { UploadTray } from '@/components/documents/upload-tray'
@@ -153,8 +154,13 @@ const confirmHandler = http.post<never, { folder_id: string | null; items?: Orga
     })
   },
 )
+const billingOn = (plan: 'free' | 'pro') =>
+  http.get('/api/v1/billing', () =>
+    HttpResponse.json({ data: billingFixture({ plan, status: plan === 'pro' ? 'active' : '' }) }),
+  )
 const handlers = [
   sessionHandler(),
+  billingOn('pro'),
   http.get('/api/v1/documents/folders', () =>
     HttpResponse.json({ data: [folder('fld_inbox', 'Inbox')] }),
   ),
@@ -214,6 +220,20 @@ export const WithoutAI: Story = {
     const dialog = within(await body().findByRole('dialog', { name: 'Uploaded 2 files' }))
     await expect(dialog.getByRole('button', { name: 'Just upload' })).toBeVisible()
     await expect(dialog.queryByRole('button', { name: 'AI smart grouping' })).toBeNull()
+  },
+}
+
+/** A plan without AI import: approval alone does not offer AI smart grouping, as the API would refuse it. */
+export const PlanWithoutAIImport: Story = {
+  beforeEach: reset,
+  parameters: { msw: { handlers: [billingOn('free'), ...handlers] } },
+  render: () => <Harness initial={batchOf(two)} ai />,
+  play: async () => {
+    const dialog = within(await body().findByRole('dialog', { name: 'Uploaded 2 files' }))
+    await expect(dialog.getByRole('button', { name: 'Just upload' })).toBeVisible()
+    await waitFor(() =>
+      expect(dialog.queryByRole('button', { name: 'AI smart grouping' })).toBeNull(),
+    )
   },
 }
 

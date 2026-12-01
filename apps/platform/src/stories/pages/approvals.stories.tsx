@@ -185,6 +185,11 @@ export const SettingsConfigured: Story = {
       '1 person who can see invoices must approve.',
     )
     await expect((await policy('Debit notes')).getByRole('switch')).not.toBeChecked()
+    // An expense's "anyone" is whoever can see expenses, as the API checks.
+    const expenses = await policy('Expenses')
+    await expect(expenses.getByRole('status', { name: 'Summary' })).toHaveTextContent(
+      /^1 person who can see expenses must approve\./,
+    )
   },
 }
 export const SettingsConfiguredDark = dark(SettingsConfigured)

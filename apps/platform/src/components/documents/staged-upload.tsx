@@ -15,6 +15,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { Info, LoaderCircle } from 'lucide-react'
 import { useState } from 'react'
 
+import { useFeatureLock } from '@/components/billing/feature-lock'
 import { FileIcon } from '@/components/import/import-files'
 import { useAI } from '@/lib/ai'
 import { errorMessage } from '@/lib/api'
@@ -41,6 +42,9 @@ export function StagedUpload({
 }) {
   const queryClient = useQueryClient()
   const ai = useAI()
+  // The API's filing gate: the plan's AI import as well as the person's approval.
+  const aiLock = useFeatureLock('ai_import')
+  const smart = ai.available && ai.consented && !aiLock
   const batch = readyBatch(uploads)
   const [reviewing, setReviewing] = useState<string | null>(null)
   const [asking, setAsking] = useState(false)
@@ -136,7 +140,7 @@ export function StagedUpload({
           )}
           <DialogFooter className="gap-2 sm:justify-end">
             <Button
-              variant={ai.available && ai.consented ? 'outline' : 'default'}
+              variant={smart ? 'outline' : 'default'}
               disabled={busy}
               onClick={() => justUpload.mutate({ batchId, folderId, folderName })}
             >
@@ -145,7 +149,7 @@ export function StagedUpload({
               )}
               {translate('stagedJustUpload')}
             </Button>
-            {ai.available && ai.consented && (
+            {smart && (
               <Button disabled={busy || ai.usedUp} onClick={() => setReviewing(batchId)}>
                 <HeidiSparkle />
                 {translate('stagedSmartGrouping')}
