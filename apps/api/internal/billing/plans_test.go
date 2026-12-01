@@ -35,11 +35,11 @@ func TestPricesByLookupKey(t *testing.T) {
 			}
 		}
 	}
-	if n := e.stripe.called("GET /v1/prices"); n != 1 {
-		t.Fatalf("prices read %d times, want 1 (cached)", n)
+	// 3 plans by 2 intervals and 3 packs for each of 2 pools are 12 keys: two reads, since Stripe takes 10 at a time.
+	if n := e.stripe.called("GET /v1/prices"); n != 2 {
+		t.Fatalf("prices read %d times, want 2 (then cached)", n)
 	}
-	f := e.stripe.form("GET /v1/prices")
-	if got := len(f["lookup_keys[]"]); got != 12 || f.Get("active") != "true" { // 3 plans by 2 intervals, 3 packs for each of 2 pools
+	if f := e.stripe.form("GET /v1/prices"); len(f["lookup_keys[]"]) > stripeMaxLookupKeys || f.Get("active") != "true" {
 		t.Fatalf("prices form %v", f)
 	}
 	// A plan whose price is not deployed cannot be bought.

@@ -240,6 +240,11 @@ func (f *fakeStripe) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	case key == "GET /v1/payment_methods":
 		reply(map[string]any{"data": []map[string]any{{"card": map[string]any{"brand": "visa", "last4": "4242", "exp_month": 12, "exp_year": 2030}}}})
 	case key == "GET /v1/prices":
+		if len(r.Form["lookup_keys[]"]) > stripeMaxLookupKeys { // as Stripe does
+			w.WriteHeader(http.StatusBadRequest)
+			reply(map[string]any{"error": map[string]string{"message": "Array lookup_keys exceeded maximum 10 allowed elements."}})
+			return
+		}
 		data := []map[string]any{}
 		for _, k := range r.Form["lookup_keys[]"] {
 			if plan, interval := planOfKey(k); plan != "" {

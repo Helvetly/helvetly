@@ -329,10 +329,10 @@ func (s *Service) planPrices(ctx context.Context) map[string]price {
 		s.log.WarnContext(ctx, "reading the offer on sale failed", "error", err)
 		return map[string]price{}
 	}
-	form := url.Values{"active": {"true"}, "limit": {"100"}, "expand[]": {"data.currency_options"}}
+	var keys []string
 	for _, plan := range planOrder {
 		for _, interval := range intervals {
-			form.Add("lookup_keys[]", LookupKey(offer.ID, plan, interval))
+			keys = append(keys, LookupKey(offer.ID, plan, interval))
 		}
 	}
 	packs := map[string]string{} // lookup key: planPrices key
@@ -341,14 +341,19 @@ func (s *Service) planPrices(ctx context.Context) map[string]price {
 			for _, p := range list {
 				key := PackLookupKey(offer.ID, pool, p.ID)
 				packs[key] = packPriceKey(pool, p.ID)
-				form.Add("lookup_keys[]", key)
+				keys = append(keys, key)
 			}
 		}
 	}
 	var found list[price]
-	if err := s.stripe.Call(ctx, http.MethodGet, "/v1/prices", form, "", &found); err != nil {
-		s.log.WarnContext(ctx, "reading the Stripe prices failed", "error", err)
-		return map[string]price{} // not cached: the next read tries again
+	for chunk := range slices.Chunk(keys, stripeMaxLookupKeys) {
+		form := url.Values{"active": {"true"}, "limit": {"100"}, "expand[]": {"data.currency_options"}, "lookup_keys[]": chunk}
+		var page list[price]
+		if err := s.stripe.Call(ctx, http.MethodGet, "/v1/prices", form, "", &page); err != nil {
+			s.log.WarnContext(ctx, "reading the Stripe prices failed", "error", err)
+			return map[string]price{} // not cached: the next read tries again
+		}
+		found.Data = append(found.Data, page.Data...)
 	}
 	out := map[string]price{}
 	for _, p := range found.Data {
@@ -363,6 +368,9 @@ func (s *Service) planPrices(ctx context.Context) map[string]price {
 }
 
 var intervals = []string{"month", "year"}
+
+// stripeMaxLookupKeys is how many lookup keys Stripe takes in one price list; more refuses the whole request.
+const stripeMaxLookupKeys = 10
 
 // ---- promotion codes ----
 
