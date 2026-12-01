@@ -95,6 +95,8 @@ export const LocalFactsAndHonestUsage: Story = {
     const log = await canvas.findByRole('log', { name: 'Conversation' })
     // The answer fades in from opacity 0, so wait until it has, not just until it exists.
     await waitFor(() => expect(within(log).getByText('No overdue invoices.')).toBeVisible())
+    // The reply is shown before its stream closes: wait for Heidi to finish, or her last updates land after the story.
+    await waitFor(() => expect(canvas.queryByRole('button', { name: 'Stop' })).toBeNull())
   },
 }
 
@@ -134,6 +136,8 @@ export const OffTopicRefusal: Story = {
     )
     await waitFor(() => expect(within(log).getByText('Which invoices are overdue?')).toBeVisible())
     await expect(within(log).getByRole('button', { name: 'Show overdue invoices' })).toBeVisible()
+    // The reply is shown before its stream closes: wait for Heidi to finish, or her last updates land after the story.
+    await waitFor(() => expect(canvas.queryByRole('button', { name: 'Stop' })).toBeNull())
   },
 }
 
