@@ -411,7 +411,7 @@ function PlanText({
 function UserAvatar({ user, className }: { user: User; className?: string }) {
   // A rounded square like the icon rail's buttons; the shared Avatar draws the ring. Without a photo, initials on a soft blue tint.
   return (
-    <Avatar className={cn('size-9 rounded-xl', className)}>
+    <Avatar className={cn('size-9', className)}>
       {user.avatar_url && <AvatarImage src={user.avatar_url} alt="" />}
       <AvatarFallback className="bg-info-surface text-caption font-semibold tracking-wide text-info">
         {initialsOf(displayName(user))}
