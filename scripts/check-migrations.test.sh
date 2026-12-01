@@ -71,4 +71,18 @@ bash "$guard" main "$collision_sha"
 printf '\n-- changed SQL\n' >> "$dir/00123_calendar_event_colours_guests.sql"
 expect_failure 'Migration 00122_calendar_event_colours_guests.sql is already merged.' main "$collision_sha"
 
+cd "$tmp/origin"
+git mv "$dir/00122_calendar_event_colours_guests.sql" "$dir/00123_calendar_event_colours_guests.sql"
+touch "$dir/00128_folder_shares.sql"
+cp "$(dirname -- "$(dirname -- "$guard")")/$dir/00130_calendar_event_linking.sql" "$dir/00127_calendar_event_linking.sql"
+git add "$dir"
+git commit -qm 'Merge a migration below the released version'
+released_sha=$(git rev-parse HEAD)
+git clone -q "file://$tmp/origin" "$tmp/repair-released"
+cd "$tmp/repair-released"
+git mv "$dir/00127_calendar_event_linking.sql" "$dir/00130_calendar_event_linking.sql"
+bash "$guard" main "$released_sha"
+printf '\n-- changed SQL\n' >> "$dir/00130_calendar_event_linking.sql"
+expect_failure 'Migration 00127_calendar_event_linking.sql is already merged.' main "$released_sha"
+
 printf 'ok - migration guard checks live base, immutable migrations, and numeric versions\n'
