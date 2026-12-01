@@ -27,7 +27,9 @@ test('an owner records an employee, their pay, a document, and a payroll month a
   const last = `Muster ${randomUUID().slice(0, 6)}`
 
   await openPage(page, '/employees', 'Employees')
-  await expect(page.getByRole('link', { name: 'Employees', exact: true }).first()).toBeVisible()
+  await expect(
+    page.locator('[aria-current=page]').getByText('Employees', { exact: true }).first(),
+  ).toBeVisible()
   await shoot(page, '01-employees-empty')
   await page.getByRole('button', { name: 'New employee' }).first().click()
   const form = page.getByRole('dialog', { name: 'New employee' })

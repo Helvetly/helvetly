@@ -85,8 +85,9 @@ export const ExpensesOnBasic: Story = {
       '/settings/billing/plans/?plan=pro',
     )
     await expect(screen.queryByRole('button', { name: 'New expense' })).toBeNull()
-    const nav = screen.getByRole('link', { name: /^Expenses/ })
-    await expect(nav.querySelector('[data-slot=plan-badge]')).toBeNull()
+    // the open page's item is no link, only marked current
+    const nav = screen.getByText('Expenses', { selector: '[aria-current=page] > span' })
+    await expect(nav.parentElement?.querySelector('[data-slot=plan-badge]')).toBeNull()
     const heidi = screen.getByRole('button', { name: /^Ask Heidi/ })
     await expect(heidi.querySelector('[data-slot=plan-badge]')).toBeNull()
     await userEvent.click(heidi)
