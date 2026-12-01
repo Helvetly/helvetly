@@ -44,6 +44,7 @@ export function WizardSheet({
   status,
   error,
   action,
+  narrow = false,
   children,
 }: {
   icon: ReactNode
@@ -61,6 +62,8 @@ export function WizardSheet({
   error?: string | null
   /** Next, or the last step's own button. */
   action: ReactNode
+  /** A step with nothing to preview (a choice) takes a narrower sheet; it widens with the step that needs it. */
+  narrow?: boolean
   children: ReactNode
 }) {
   const [discarding, setDiscarding] = useState(false)
@@ -77,7 +80,11 @@ export function WizardSheet({
         showCloseButton={false}
         aria-describedby={undefined}
         onOpenAutoFocus={(event) => event.preventDefault()}
-        className="w-full! max-w-none! gap-0 overflow-hidden bg-card p-0 sm:w-[min(1760px,calc(100vw-6rem))]!"
+        className={cn(
+          // The width follows the step at the sheet's own pace: a shorter duration would cut its slide out short.
+          'w-full! max-w-none! gap-0 overflow-hidden bg-card p-0 transition-[width]',
+          narrow ? 'sm:w-[min(880px,calc(100vw-6rem))]!' : 'sm:w-[min(1760px,calc(100vw-6rem))]!',
+        )}
       >
         <header className="flex h-14 shrink-0 items-center gap-3 border-b px-3 md:px-4">
           <span className="flex size-7 items-center justify-center rounded-md bg-section-icon-surface text-section-icon [&_svg]:size-4 [&_svg]:stroke-[1.75]">
@@ -182,6 +189,15 @@ export function Split({ children, preview }: { children: ReactNode; preview: Rea
       <div className="relative hidden min-w-0 flex-1 bg-muted/50 md:block dark:bg-background">
         {preview}
       </div>
+    </div>
+  )
+}
+
+/** A step without a preview: its content alone, centred in the (narrow) sheet. */
+export function Single({ children }: { children: ReactNode }) {
+  return (
+    <div className="min-h-0 flex-1 overflow-y-auto">
+      <div className="mx-auto grid max-w-[880px] gap-6 px-5 py-6 md:px-8">{children}</div>
     </div>
   )
 }

@@ -15,10 +15,13 @@ import { RecordLink } from '@/components/record-link'
 import { aiConsent } from '@/mocks/ai-notice'
 import { sampleClient } from '@/test/invoice-fixtures'
 
+import cs from '../../messages/cs.json'
 import de from '../../messages/de.json'
 import en from '../../messages/en.json'
 import fr from '../../messages/fr.json'
 import it from '../../messages/it.json'
+import nl from '../../messages/nl.json'
+import sv from '../../messages/sv.json'
 import { sessionHandler } from '../screen-fixtures'
 import { file as sampleFile, files as sampleFiles, folders as sampleFolders, page } from './api'
 import { filtersPlay } from './filters'
@@ -1715,6 +1718,14 @@ export const LinkedRecordStacks: Story = {
 
 // ---- New document with AI ----
 
+// Each language's longest type name: a tile must hold it in two lines.
+const longestTypeLabels = [en, de, fr, it, nl, sv, cs].map((messages) =>
+  Object.entries(messages)
+    .filter(([key]) => key.startsWith('aiDocType'))
+    .map(([, label]) => label)
+    .reduce((longest, label) => (label.length > longest.length ? label : longest), ''),
+)
+
 const aiLaw = { code: 'CH', name: 'Switzerland', family: 'CH' }
 const aiTypes = {
   types: [
@@ -1837,9 +1848,30 @@ export const AIDocumentTypes: Story = {
     const drawer = within(within(context.canvasElement.ownerDocument.body).getByRole('dialog'))
     await userEvent.click(drawer.getByRole('button', { name: 'Next' }))
     await expect(await drawer.findByText('Choose a type of document.')).toBeVisible()
+    // Nothing to print yet: no preview pane, and a sheet narrower than the steps that write.
+    await expect(drawer.queryByText(/Your document appears here/)).toBeNull()
+    const sheet = within(context.canvasElement.ownerDocument.body).getByRole('dialog')
+    const narrow = sheet.getBoundingClientRect().width
+    await expect(narrow).toBeLessThanOrEqual(880)
+    // The longest type name of every language takes at most two lines on a tile, without being cut.
     const nda = drawer.getByRole('button', { name: 'Non-disclosure agreement (NDA)' })
+    for (const label of longestTypeLabels) {
+      const tile = nda.cloneNode(true) as HTMLElement
+      const text = tile.querySelector<HTMLElement>('[data-slot="type-label"]')
+      if (!text) throw new Error('A type tile has no label.')
+      text.textContent = label
+      text.classList.remove('line-clamp-2')
+      nda.parentElement?.append(tile)
+      const lines = Math.round(
+        text.getBoundingClientRect().height / parseFloat(getComputedStyle(text).lineHeight),
+      )
+      tile.remove()
+      await expect({ label, lines }).toEqual({ label, lines: Math.min(lines, 2) })
+    }
     await userEvent.click(nda)
     await expect(nda).toHaveAttribute('aria-pressed', 'true')
+    await userEvent.click(drawer.getByRole('button', { name: 'Next' }))
+    await waitFor(() => expect(sheet.getBoundingClientRect().width).toBeGreaterThan(narrow))
   },
 }
 export const AIDocumentTypesDark = dark(AIDocumentTypes)

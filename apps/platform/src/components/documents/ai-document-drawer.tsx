@@ -48,7 +48,7 @@ import {
   usePdfUrl,
   type EditedText,
 } from '@/components/templates/sections-editor'
-import { failed, Split, StepTitle, WizardSheet } from '@/components/wizard-sheet'
+import { failed, Single, Split, StepTitle, WizardSheet } from '@/components/wizard-sheet'
 import { useAI } from '@/lib/ai'
 import {
   aiDocumentsApi,
@@ -295,6 +295,8 @@ export function AIDocumentDrawer({
       onClose={onClose}
       status={type ? aiTypeLabel(type.id) : translate('aiDocNewDocument')}
       error={tried ? problem : null}
+      // Choosing the type has nothing to print yet: only the choice, in a narrower sheet.
+      narrow={stage === 'type'}
       action={
         saved ? (
           <Button className="cursor-pointer" onClick={onClose}>
@@ -314,7 +316,7 @@ export function AIDocumentDrawer({
       }
     >
       {stage === 'type' && (
-        <Split preview={printed}>
+        <Single>
           <StepTitle title={translate('aiDocWhatKind')} text={translate('aiDocWhatKindText')} />
           {catalogue.isError ? (
             <Callout tone="danger" title={translate('aiDocCouldNotLoadTypes')}>
@@ -328,7 +330,7 @@ export function AIDocumentDrawer({
             groupTypes(catalogue.data.types).map((group) => (
               <section key={group.group} className="grid gap-2" aria-label={group.label}>
                 <h3 className="text-body-sm font-medium text-muted-foreground">{group.label}</h3>
-                <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+                <div className="grid gap-2 min-[420px]:grid-cols-2 sm:grid-cols-3">
                   {group.types.map((one) => {
                     const Icon = ICONS[one.id] ?? FileText
                     return (
@@ -340,10 +342,14 @@ export function AIDocumentDrawer({
                           setTypeId(one.id)
                           restart()
                         }}
-                        className="flex cursor-pointer items-center gap-2.5 rounded-xl border px-3 py-2.5 text-left text-body-sm font-medium transition-colors hover:bg-foreground/[0.03] aria-pressed:border-brand-solid/60 aria-pressed:bg-brand-solid/[0.06]"
+                        title={aiTypeLabel(one.id)}
+                        // Every tile two lines high, so the rows line up; a label never takes more than two.
+                        className="flex min-h-16 cursor-pointer items-center gap-2.5 rounded-xl border px-3 py-2.5 text-left text-body-sm font-medium transition-colors hover:bg-foreground/[0.03] aria-pressed:border-brand-solid/60 aria-pressed:bg-brand-solid/[0.06]"
                       >
                         <Icon className="size-4 shrink-0 stroke-[1.75] text-muted-foreground" />
-                        <span className="min-w-0">{aiTypeLabel(one.id)}</span>
+                        <span data-slot="type-label" className="line-clamp-2 min-w-0 hyphens-auto">
+                          {aiTypeLabel(one.id)}
+                        </span>
                       </button>
                     )
                   })}
@@ -351,7 +357,7 @@ export function AIDocumentDrawer({
               </section>
             ))
           )}
-        </Split>
+        </Single>
       )}
       {stage === 'details' && (
         <Split preview={printed}>
