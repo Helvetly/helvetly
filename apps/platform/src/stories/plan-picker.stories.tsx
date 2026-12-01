@@ -76,7 +76,14 @@ export const CompareInPlace: Story = {
       name: 'Compare every feature',
     })
     await expect(layer.querySelector('[data-slot=plan-comparison]')).toBeInTheDocument()
-    await userEvent.click(within(layer).getByRole('button', { name: 'Close' }))
+    // It fills the screen and scrolls on its own: its top, with the close button, is never cut off.
+    await waitFor(() => expect(layer.getBoundingClientRect().top).toBe(0))
+    await expect(layer.getBoundingClientRect().height).toBeLessThanOrEqual(window.innerHeight)
+    await expect(layer.scrollHeight).toBeGreaterThan(layer.clientHeight)
+    layer.scrollTop = layer.scrollHeight
+    const close = within(layer).getByRole('button', { name: 'Close' })
+    await expect(close.getBoundingClientRect().top).toBeGreaterThanOrEqual(0)
+    await userEvent.click(close)
     await waitFor(() => expect(document.querySelector('[data-slot=plan-comparison]')).toBeNull())
   },
 }
