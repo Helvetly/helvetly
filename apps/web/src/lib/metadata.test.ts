@@ -1,6 +1,8 @@
+import { isLocale, locales } from '@helvetly/i18n'
 import { describe, expect, it } from 'vitest'
 
-import { notFoundMetadata, pageMetadata } from './metadata'
+import { translatorFor } from './i18n'
+import { notFoundMetadata, pageMetadata, TITLE_TEMPLATE } from './metadata'
 
 describe('pageMetadata', () => {
   it('gives link previews the full title, the page URL and its language among the others', () => {
@@ -32,5 +34,42 @@ it('keeps missing pages out of search with a localized error title', () => {
     alternates: null,
     openGraph: null,
     twitter: null,
+  })
+})
+
+describe.each(Object.keys(locales).filter(isLocale))('%s index page metadata', (lang) => {
+  const translate = translatorFor(lang)
+  const suffix = TITLE_TEMPLATE.replace('%s', '').length
+  const titles = {
+    metaHomeTitle: 0,
+    metaCompareTitle: 0,
+    metaPricingTitle: suffix,
+    metaFaqTitle: suffix,
+    metaGuidesTitle: suffix,
+    metaHelpTitle: suffix,
+  } as const
+  const descriptions = [
+    'metaHomeDescription',
+    'metaPricingDescription',
+    'metaFaqDescription',
+    'metaGuidesDescription',
+    'metaCompareDescription',
+    'metaCompareVsDescription',
+    'metaHelpDescription',
+  ] as const
+
+  it.each(Object.entries(titles))(
+    'keeps %s within 60 characters and off QR bills',
+    (key, extra) => {
+      const title = translate(key as keyof typeof titles)
+      expect(title.length + extra).toBeLessThanOrEqual(60)
+      expect(title).not.toMatch(/QR/i)
+    },
+  )
+
+  it.each(descriptions)('keeps %s within 155 characters, leading with the back office', (key) => {
+    const description = translate(key, { name: 'Bexio' })
+    expect(description.length).toBeLessThanOrEqual(155)
+    expect(description).not.toMatch(/QR/i)
   })
 })

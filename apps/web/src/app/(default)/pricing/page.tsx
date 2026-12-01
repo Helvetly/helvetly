@@ -16,7 +16,12 @@ type Props = { params: Promise<{ lang?: string }> }
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const lang = await languageOf(params)
   const translate = translatorFor(lang)
-  return pageMetadata(lang, '/pricing', translate('pricing'), translate('metaPricingDescription'))
+  return pageMetadata(
+    lang,
+    '/pricing',
+    translate('metaPricingTitle'),
+    translate('metaPricingDescription'),
+  )
 }
 
 export default async function PricingPage({ params }: Props) {
