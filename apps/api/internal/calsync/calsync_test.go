@@ -761,6 +761,57 @@ func TestCreateMeeting(t *testing.T) {
 	}
 }
 
+// A Meet session is one event in the host's calendar, and the client's emailed invitation that the calendar adds
+// when the client's address reaches the host's own mailbox is never also a busy block (production, December 2026).
+func TestMeetSessionShowsOnce(t *testing.T) {
+	e := newEnv(t)
+	b := e.workspace(pro, "member")
+	e.connect(b, "google")
+	c := e.connection(b, "google")
+	primary := e.fake.PrimaryCalendar("google")
+	start := e.clock.Add(48 * time.Hour)
+	occ := e.session(b, b.userID, start)
+	link, ref, err := e.svc.CreateMeeting(context.Background(), meetingOf(b, "google_meet"), occ)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := e.raw.Exec(context.Background(), `UPDATE scheduling_events SET meeting_provider = 'google_meet', meeting_url = $2,
+		meeting_ref = $3, mode = 'online' WHERE id = $1`, occ.EventID, link, ref); err != nil {
+		t.Fatal(err)
+	}
+	occ = e.change(occ, func(*store.SchedOccurrence) {})
+	e.svc.PushTick(context.Background())
+	events := e.fake.Events("google", primary)
+	if len(events) != 1 || events[0].Meeting != link || events[0].Summary != "Lesson · Müller AG" {
+		t.Fatalf("pushed %+v", events)
+	}
+	if e.count(`SELECT count(*) FROM calendar_event_links WHERE connection_id = $1 AND external_id = $2`, c.ID, ref) != 1 {
+		t.Fatal("the push did not adopt the meeting's event")
+	}
+	invite := func(uid string, at time.Time) {
+		id := e.fake.AddEvent("google", primary, at, at.Add(time.Hour), false)
+		e.fake.change("google", primary, id, func(ev *FakeEvent) { ev.ICalUID, ev.Summary = uid, "Lesson" })
+	}
+	invite(occ.ID+"@app.example.com", start)                        // the session's invitation
+	invite(occ.EventID+"@app.example.com", start.Add(24*time.Hour)) // a series' invitation
+	other := e.workspace(pro, "member")                             // another business, the member its client
+	invite(e.session(other, other.userID, start).ID+"@app.example.com", start.Add(3*time.Hour))
+	e.makeDue()
+	e.svc.ImportTick(context.Background())
+	blocks, err := e.svc.Busy(context.Background(), e.st.Q, b.ws, []string{b.userID}, e.clock, e.clock.Add(horizon))
+	if err != nil || len(blocks) != 1 || !blocks[0].Start.Equal(start.Add(3*time.Hour)) {
+		t.Fatalf("busy %+v %v", blocks, err)
+	}
+	// the session stays the member's: cancelling it removes its one event
+	e.change(occ, func(o *store.SchedOccurrence) { o.Status = "cancelled_on_time" })
+	e.svc.PushTick(context.Background())
+	for _, ev := range e.fake.Events("google", primary) {
+		if ev.ICalUID == "" {
+			t.Fatalf("left %+v", ev)
+		}
+	}
+}
+
 func TestTeamsMeeting(t *testing.T) {
 	e := newEnv(t)
 	b := e.workspace(pro, "member")

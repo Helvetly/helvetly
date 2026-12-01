@@ -47,6 +47,7 @@ type FakeEvent struct {
 	Props                          map[string]string
 	ColorID                        string // Google's event colour
 	Series                         string // the recurring event this is an instance of
+	ICalUID                        string // set for an invitation the calendar added from an email
 	Guests                         []FakeGuest
 	version                        int
 }
@@ -422,6 +423,7 @@ type fakeGoogleEvent struct {
 	RecurringEventID   string    `json:"recurringEventId,omitempty"`
 	Attendees          []gPerson `json:"attendees,omitempty"`
 	Organizer          *gPerson  `json:"organizer,omitempty"`
+	ICalUID            string    `json:"iCalUID,omitempty"`
 }
 
 func googleView(e *FakeEvent) fakeGoogleEvent {
@@ -439,7 +441,7 @@ func googleView(e *FakeEvent) fakeGoogleEvent {
 	if e.Free {
 		v.Transparency = "transparent"
 	}
-	v.ColorID, v.RecurringEventID = e.ColorID, e.Series
+	v.ColorID, v.RecurringEventID, v.ICalUID = e.ColorID, e.Series, e.ICalUID
 	for _, g := range e.Guests {
 		p := gPerson{Email: g.Email, DisplayName: g.Name, ResponseStatus: cmpOr(g.Response, "needsAction"), Organizer: g.Organizer,
 			Resource: g.Room}

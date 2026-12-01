@@ -3,6 +3,7 @@ package calsync
 import (
 	"context"
 	"errors"
+	"strings"
 	"time"
 
 	"helvetly.com/api/internal/store"
@@ -120,6 +121,14 @@ func (s *Service) apply(ctx context.Context, p provider, c store.CalendarConnect
 		if it.Workspace == c.WorkspaceID && it.Occurrence != "" {
 			continue // ours, pushed a moment ago and not linked yet
 		}
+		invited, err := s.invitation(ctx, c.WorkspaceID, it.ICalUID)
+		if err != nil {
+			return err
+		}
+		if invited { // the session shows in Helvetly already, never also as busy time
+			gone = append(gone, key)
+			continue
+		}
 		series := ""
 		if it.Series != "" {
 			series = externalID(cal, it.Series)
@@ -143,6 +152,27 @@ func (s *Service) apply(ctx context.Context, p provider, c store.CalendarConnect
 		blocks = append(blocks, store.BusyBlock{ExternalID: key, SeriesID: series, StartsAt: it.Start, EndsAt: it.End, Sealed: sealed})
 	}
 	return s.db.SaveCalendarBusy(ctx, c.ID, blocks, gone)
+}
+
+// invitation tells whether an event is the invitation we emailed for a session or series of this workspace, which
+// the calendar added beside the event we pushed because the client's address reaches the member's own mailbox.
+func (s *Service) invitation(ctx context.Context, workspaceID, uid string) (bool, error) {
+	id, ok := strings.CutSuffix(uid, "@"+s.uidHost)
+	var err error
+	switch {
+	case !ok:
+		return false, nil
+	case strings.HasPrefix(id, "soc_"):
+		_, err = s.db.SchedOccurrence(ctx, workspaceID, id, false)
+	case strings.HasPrefix(id, "sev_"):
+		_, err = s.db.SchedEvent(ctx, workspaceID, id, false)
+	default:
+		return false, nil
+	}
+	if errors.Is(err, store.ErrNotFound) { // another business's session with the member as its client: busy time
+		return false, nil
+	}
+	return err == nil, err
 }
 
 // adoptInstance links a new instance of a provider series that a Helvetly series adopted to that series' open session
