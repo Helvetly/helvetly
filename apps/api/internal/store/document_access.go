@@ -56,7 +56,9 @@ func documentAccessSQL(ctx context.Context, workspaceID string) string {
 		checks = append(checks, `EXISTS (SELECT 1 FROM engagements e WHERE e.workspace_id = src.workspace_id AND e.document_id = src.id)`)
 	}
 	if policy.denied&RestrictClientDocuments != 0 {
-		checks = append(checks, `EXISTS (SELECT 1 FROM document_links l WHERE l.document_id = src.id AND l.target_type = 'client')`)
+		// The record's own client link (store.AutoTag) is no source of its own: the record's access decides.
+		checks = append(checks, `EXISTS (SELECT 1 FROM document_links l WHERE l.document_id = src.id AND l.target_type = 'client'
+			AND l.target_id IS DISTINCT FROM src.auto_linked_client)`)
 	}
 	return " AND NOT EXISTS (SELECT 1 FROM documents src WHERE src.workspace_id = d.workspace_id AND " + source +
 		" AND (" + strings.Join(checks, " OR ") + "))"

@@ -7,7 +7,7 @@ import { ItemsView } from '@/components/documents/items-view'
 import { Preview } from '@/components/documents/preview'
 import { fileKey } from '@/components/documents/selection'
 import { ShareDialog } from '@/components/documents/share-dialog'
-import type { DocFile, DocumentShare, DocumentShareLink } from '@/lib/documents'
+import type { DocFile, DocumentShare, DocumentShareLink, RecordShare } from '@/lib/documents'
 
 import { desktop, pageParameters } from './pages/frame'
 
@@ -70,7 +70,8 @@ const shareHandlers = (
     links: startLinks = [],
     hr = false,
     doc,
-  }: { links?: DocumentShareLink[]; hr?: boolean; doc?: DocFile } = {},
+    records = [],
+  }: { links?: DocumentShareLink[]; hr?: boolean; doc?: DocFile; records?: RecordShare[] } = {},
 ) => {
   let shares = [...start]
   let links = [...startLinks]
@@ -96,7 +97,7 @@ const shareHandlers = (
           ),
         ]
       : []),
-    http.get('/api/v1/documents/doc_1/shares', () => HttpResponse.json({ data: shares })),
+    http.get('/api/v1/documents/doc_1/shares', () => HttpResponse.json({ data: shares, records })),
     http.get('/api/v1/clients', () =>
       HttpResponse.json({
         data: [
@@ -395,6 +396,25 @@ export const SidebarLinkedAndShared: Story = {
     await expect(
       await panel.findByRole('button', { name: /^Until .*: change for Meier GmbH/ }),
     ).toBeVisible()
+  },
+}
+
+/** An issued invoice's PDF: the client sees it with the invoice, so the switch is on and locked. */
+export const SidebarSeenWithItsInvoice: Story = {
+  parameters: shareHandlers([], {
+    doc: linkedToMeier,
+    records: [{ client_id: 'cli_2', client_name: 'Meier GmbH', via: 'invoice' }],
+  }),
+  render: () => preview,
+  play: async () => {
+    const panel = await sidebar()
+    await expect(await panel.findByText('In the portal with the invoice')).toBeVisible()
+    const toggle = panel.getByRole('switch', { name: 'Visible in Meier GmbH’s portal' })
+    await expect(toggle).toBeChecked()
+    await expect(toggle).toBeDisabled()
+    await expect(panel.queryByText('Not in portal')).not.toBeInTheDocument()
+    await userEvent.hover(toggle.parentElement ?? toggle)
+    await expect(await body().findByRole('tooltip')).toHaveTextContent('not shared separately')
   },
 }
 

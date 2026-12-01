@@ -10,7 +10,8 @@ import (
 
 // Automatic tags: every write that files a record's file or puts a file into a system folder (CreateDocument,
 // UpdateDocument, AddDocumentLink, AddQuoteContract, AddQuoteRevision, CompleteSignatureRequest) tags the file from
-// what it is (tags.Auto), and the start-up backfill tags the files from before.
+// what it is (tags.Auto) and links a record's file to the record's client, and the start-up backfill does both for
+// the files from before.
 
 // autoTagSQL: a live general file's tags and its tags.Record. The record decides first (an invoice whose PDF or
 // original it is, a quote's PDF or revision, a contract made from a quote or its signed copy, a receipt's expense),
@@ -45,9 +46,13 @@ const autoTagSQL = `WITH RECURSIVE up AS (
 		coalesce(inv.number, qt.number, qc.number, ''),
 		coalesce(CASE WHEN ex.found THEN ex.category ELSE fx.category END, ''),
 		coalesce(qc.quote_number, ''),
-		sg.completed_at IS NOT NULL
+		sg.completed_at IS NOT NULL,
+		-- the record's client, never a draft invoice's
+		coalesce(CASE WHEN inv.kind IS NOT NULL THEN CASE WHEN inv.status <> 'draft' THEN inv.client_id END
+			ELSE coalesce(qt.client_id, qc.client_id, eg.client_id) END, ''),
+		coalesce(d.auto_linked_client, '')
 	FROM documents d JOIN workspaces w ON w.id = d.workspace_id CROSS JOIN fx
-	LEFT JOIN LATERAL (SELECT i.kind, i.issue_date, i.client_id, i.number FROM invoices i
+	LEFT JOIN LATERAL (SELECT i.kind, i.status, i.issue_date, i.client_id, i.number FROM invoices i
 		WHERE i.workspace_id = d.workspace_id AND (i.pdf_key = d.object_key OR i.source_document_id = d.id
 			OR i.id IN (SELECT l.target_id FROM document_links l WHERE l.document_id = d.id AND l.target_type = 'invoice'))
 		ORDER BY CASE WHEN i.source_document_id = d.id THEN 1 WHEN i.pdf_key = d.object_key THEN 2 ELSE 3 END, i.issue_date DESC NULLS LAST, i.id LIMIT 1) inv ON true
@@ -77,8 +82,17 @@ func (q Q) AutoTag(ctx context.Context, workspaceID, documentID string, now time
 	var have, auto, removed []string
 	var invoiceKind, filedKind string
 	var r tags.Record
-	err := q.db.QueryRow(ctx, autoTagSQL, workspaceID, documentID).Scan(&have, &auto, &removed, &invoiceKind, &filedKind, &r.Kind,
-		&r.Period, &r.Client, &r.Number, &r.Category, &r.FromQuote, &r.Signed)
+	var client, linked string
+	scan := func() error {
+		return q.db.QueryRow(ctx, autoTagSQL, workspaceID, documentID).Scan(&have, &auto, &removed, &invoiceKind, &filedKind, &r.Kind,
+			&r.Period, &r.Client, &r.Number, &r.Category, &r.FromQuote, &r.Signed, &client, &linked)
+	}
+	err := scan()
+	if err == nil && client != linked { // the client links first: the client's tag falls back on them
+		if err = q.linkRecordClient(ctx, workspaceID, documentID, client, linked, now); err == nil {
+			err = scan()
+		}
+	}
 	if errors.Is(err, ErrNotFound) {
 		return nil
 	} else if err != nil {
@@ -95,6 +109,20 @@ func (q Q) AutoTag(ctx context.Context, workspaceID, documentID string, now time
 	_, err = q.db.Exec(ctx, `UPDATE documents SET tags = $3, auto_tags = $4, auto_tagged_at = $5, record_tags_current = true,
 		locked_tags = $7, removed_auto_tags = ARRAY(SELECT t FROM unnest(removed_auto_tags) a(t) WHERE t !~ $6 AND NOT t = ANY($7))
 		WHERE workspace_id = $1 AND id = $2`, workspaceID, documentID, next, nextAuto, now, tags.ProtectedPattern, locked)
+	return err
+}
+
+// linkRecordClient moves a file's automatic client link from the client it linked before (was, "" for none) to its
+// record's client now (client, "" once it is no record's): auto_linked_client remembers the link, so one a person
+// removed is not added again while the record's client stays the same.
+func (q Q) linkRecordClient(ctx context.Context, workspaceID, documentID, client, was string, now time.Time) error {
+	_, err := q.db.Exec(ctx, `WITH gone AS (DELETE FROM document_links WHERE workspace_id = $1 AND document_id = $2
+			AND target_type = 'client' AND target_id = $5),
+		link AS (INSERT INTO document_links (document_id, workspace_id, target_type, target_id, created_at)
+			SELECT $2, $1, 'client', c.id, $4 FROM clients c WHERE c.workspace_id = $1 AND c.id = $3 AND c.deleted_at IS NULL
+			ON CONFLICT DO NOTHING)
+		UPDATE documents SET auto_linked_client = nullif($3, '') WHERE workspace_id = $1 AND id = $2`,
+		workspaceID, documentID, client, now, was)
 	return err
 }
 

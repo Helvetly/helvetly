@@ -978,7 +978,18 @@ export type ParticipantShare = {
   shared_at: string
 }
 
-type SharesAnswer = { data: DocumentShare[]; participants?: ParticipantShare[] }
+/** A client who sees the document in the portal with its record (an issued invoice, a sent quote, a signature request). */
+export type RecordShare = {
+  client_id: string
+  client_name: string
+  via: 'invoice' | 'quote' | 'signature'
+}
+
+type SharesAnswer = {
+  data: DocumentShare[]
+  participants?: ParticipantShare[]
+  records?: RecordShare[]
+}
 
 export const listShares = (id: string) => request<SharesAnswer>(`${path(id)}/shares`)
 export const shareWithParticipant = (id: string, clientId: string, participantId: string) =>
@@ -1023,6 +1034,15 @@ export function useParticipantShares(id: string, enabled = true) {
     queryFn: () => listShares(id),
     enabled,
     select: (answer: SharesAnswer) => answer.participants ?? [],
+  })
+}
+
+export function useRecordShares(id: string, enabled = true) {
+  return useQuery({
+    queryKey: shareKeys(id),
+    queryFn: () => listShares(id),
+    enabled,
+    select: (answer: SharesAnswer) => answer.records ?? [],
   })
 }
 
