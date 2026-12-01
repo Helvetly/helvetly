@@ -374,7 +374,7 @@ export const Customize: Story = {
       expect(order().slice(0, 3)).toEqual(['Cash flow', 'Year over year', 'Needs attention']),
     )
     await expect(JSON.parse(localStorage.getItem(LAYOUT_KEY) ?? 'null')).toMatchObject({
-      hidden: ['spending'],
+      hidden: expect.arrayContaining(['spending', 'active-clients']),
     })
     await userEvent.keyboard('{Escape}')
     // Closing gives focus back to Customize; wait for that before taking it.
@@ -405,6 +405,37 @@ export const Customize: Story = {
     body().getByRole('button', { name: 'Customize' }).scrollIntoView({ block: 'center' })
   },
 }
+
+/**
+ * Active clients is hidden until shown under Customize; then it charts the year with this month's figure against the
+ * same month a year before, and stays shown after a reload.
+ */
+export const ActiveClients: Story = {
+  beforeEach: () => {
+    localStorage.removeItem(LAYOUT_KEY)
+    return () => localStorage.removeItem(LAYOUT_KEY)
+  },
+  play: async (context) => {
+    await shows(/Cash flow/i)?.(context)
+    await expect(order()).not.toContain('Active clients')
+    await userEvent.click(body().getByRole('button', { name: 'Customize' }))
+    const panel = within(await body().findByRole('dialog', { name: 'Customize' }))
+    const toggle = panel.getByRole('checkbox', { name: 'Active clients' })
+    await expect(toggle).not.toBeChecked()
+    await expect(panel.getByRole('button', { name: 'Reset layout' })).toBeDisabled()
+    await userEvent.click(toggle)
+    await userEvent.keyboard('{Escape}')
+    const card = await cardNamed('Active clients')
+    await expect(await card.findByRole('status', { name: 'Active clients' })).toHaveTextContent(
+      '20this month · +7 vs 2025',
+    )
+    await expect(card.getByText('New')).toBeVisible()
+    await expect(JSON.parse(localStorage.getItem(LAYOUT_KEY) ?? 'null').hidden).not.toContain(
+      'active-clients',
+    )
+  },
+}
+export const ActiveClientsDark = dark(ActiveClients)
 
 /** A saved layout is read back: a hidden card stays hidden after a reload. */
 export const CustomizeSaved: Story = {

@@ -1,4 +1,4 @@
-import type { CashFlowPoint, Dashboard, Expense } from '@/lib/api'
+import type { ActiveClientsMonth, CashFlowPoint, Dashboard, Expense } from '@/lib/api'
 import type { FinancialEvent, MonthActivity, Period, SelfBillingAgreement } from '@/lib/books'
 import type { Plan, PlanItem } from '@/lib/instalments'
 import type { Invoice as ApiInvoice, InstalmentSettings } from '@/lib/invoices'
@@ -435,6 +435,19 @@ const yearsSeries: CashFlowPoint[] = Array.from({ length: 35 }, (_, i) => ({
 
 const paid = invoices.filter((invoice) => invoice.status === 'paid')
 const approved = expenses.filter((expense) => expense.status === 'approved')
+
+/** Two years of active clients up to December 2026: a school year's rise, the summer dip and a bigger autumn. */
+export const activeClientMonths: ActiveClientsMonth[] = [
+  9, 10, 11, 11, 12, 10, 7, 8, 12, 13, 14, 13, 13, 14, 15, 16, 16, 13, 9, 11, 16, 18, 19, 20,
+].map((active, i, all) => {
+  const previous = all[i - 1] ?? active
+  return {
+    month: new Date(Date.UTC(2025, i, 1)).toISOString().slice(0, 7),
+    active,
+    new: Math.max(active - previous, 0) + (i % 3 === 0 ? 1 : 0),
+    ended: Math.max(previous - active, 0) + (i % 3 === 0 ? 1 : 0),
+  }
+})
 
 export const dashboard: Dashboard = {
   currency: 'CHF',

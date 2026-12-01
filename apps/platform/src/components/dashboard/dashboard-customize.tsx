@@ -19,6 +19,7 @@ import { TodayCard } from '@/components/scheduling/today-card'
 import { translate } from '@/lib/i18n'
 import type { Need } from '@/lib/permissions'
 
+import { ActiveClientsCard } from './active-clients-card'
 import { NeedsAttention } from './attention-card'
 import { CashFlowCard, YearOverYearCard } from './cash-flow-card'
 import { CardDragContext } from './dashboard-card'
@@ -39,6 +40,8 @@ export type DashboardCardEntry = {
   span: CardSpan
   /** Shown to anyone with one of these permissions. */
   requiresAny: readonly Need[]
+  /** Hidden until the person shows it under Customize. */
+  hiddenByDefault?: boolean
 }
 
 const CHART: CardSpan = { min: 6, preferred: 8 }
@@ -103,8 +106,19 @@ export const DASHBOARD_CARDS: readonly DashboardCardEntry[] = [
     span: LIST,
     requiresAny: ['read:engagements'],
   },
+  {
+    id: 'active-clients',
+    label: translate('activeClients'),
+    Component: ActiveClientsCard,
+    span: CHART,
+    requiresAny: ['read:engagements'],
+    hiddenByDefault: true,
+  },
 ]
 export const DEFAULT_CARD_ORDER = DASHBOARD_CARDS.map(({ id }) => id)
+export const DEFAULT_HIDDEN = DASHBOARD_CARDS.filter((card) => card.hiddenByDefault).map(
+  ({ id }) => id,
+)
 
 const CARD = '[data-dashboard-card]'
 const idOf = (element: Element | null | undefined) =>
@@ -422,7 +436,9 @@ export function DashboardCustomize({
   const id = useId()
   const [announcement, setAnnouncement] = useState('')
   const changed =
-    layout.hidden.length > 0 || layout.order.some((card, i) => card !== DEFAULT_CARD_ORDER[i])
+    layout.hidden.length !== DEFAULT_HIDDEN.length ||
+    layout.hidden.some((card) => !DEFAULT_HIDDEN.includes(card)) ||
+    layout.order.some((card, i) => card !== DEFAULT_CARD_ORDER[i])
   const move = (card: DashboardCardEntry, target: string | undefined) => {
     if (!target) return
     onChange({ ...layout, order: moveDashboardCard(layout.order, card.id, target) })

@@ -13,6 +13,7 @@ import {
   auditEvents,
   closedPeriods,
   sampleActivity,
+  activeClientMonths,
   dashboard,
   instalmentPlans,
   instalmentSettings,
@@ -274,6 +275,10 @@ const goServedFakes = [
   http.get('/api/v1/reports/key-figures', async () => {
     await delay()
     return HttpResponse.json(dashboard)
+  }),
+  http.get('/api/v1/reports/active-clients', async () => {
+    await delay()
+    return HttpResponse.json({ months: activeClientMonths })
   }),
   // Instalments
   http.post<{ id: string }, Partial<PlanInput>>(

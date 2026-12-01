@@ -76,6 +76,8 @@ export type Expense = {
   vat: number
   status: 'approved' | 'pending' | 'rejected'
 }
+/** One month of the active clients chart (`GET /api/v1/reports/active-clients`): people with an engagement running. */
+export type ActiveClientsMonth = { month: string; active: number; new: number; ended: number }
 export type CashFlowPoint = { date: string; income: number; expenses: number }
 export type Dashboard = {
   currency: string
@@ -157,6 +159,7 @@ export const api = {
   deletePasskey: (id: string) =>
     request<void>(`/account/passkeys/${encodeURIComponent(id)}`, { method: 'DELETE' }),
 
+  getActiveClients: () => request<{ months: ActiveClientsMonth[] }>('/reports/active-clients'),
   getKeyFigures: (currency?: string) =>
     request<Dashboard>(
       `/reports/key-figures${currency ? `?currency=${encodeURIComponent(currency)}` : ''}`,

@@ -37,6 +37,27 @@ describe('dashboard layout', () => {
     })
   })
 
+  it('keeps a card hidden by default until a saved layout shows it', () => {
+    const all = [...cards, 'active-clients']
+    // A first visit, and a layout saved before the card existed: hidden.
+    expect(mergeDashboardLayout(all, null, ['active-clients']).hidden).toEqual(['active-clients'])
+    expect(
+      mergeDashboardLayout(all, { order: cards, hidden: ['spending'] }, ['active-clients']),
+    ).toEqual({
+      order: all,
+      hidden: ['spending', 'active-clients'],
+    })
+    // Shown under Customize: saved in the order and not hidden, so it stays.
+    expect(
+      mergeDashboardLayout(all, { order: all, hidden: [] }, ['active-clients']).hidden,
+    ).toEqual([])
+    // Saved while still hidden: stays hidden.
+    expect(
+      mergeDashboardLayout(all, { order: all, hidden: ['active-clients'] }, ['active-clients'])
+        .hidden,
+    ).toEqual(['active-clients'])
+  })
+
   it('uses defaults for missing or malformed data', () => {
     for (const stored of [null, 2, { order: 'attention', hidden: 'spending' }]) {
       expect(mergeDashboardLayout(cards, stored)).toEqual({ order: cards, hidden: [] })

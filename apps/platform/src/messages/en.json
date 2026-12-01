@@ -6809,5 +6809,13 @@
   "auditSentenceDocumentsFolderShared": "{via, select, link {Created a link to the folder {folder}} other {Shared the folder {folder} with {client}}}",
   "auditSentenceDocumentsFolderUnshared": "{via, select, link {Revoked a link to the folder {folder}} other {Stopped sharing the folder {folder} with {client}}}",
   "importDocumentsDiscarded": "Import discarded",
-  "importDocumentsDiscardedBody": "Nothing was created. Read the {count, plural, one {chosen document} other {# chosen documents}} again with AI, or close."
+  "importDocumentsDiscardedBody": "Nothing was created. Read the {count, plural, one {chosen document} other {# chosen documents}} again with AI, or close.",
+  "activeClientsHelp": "People with an engagement running in each month: from its start to its end, cancellation or done date. A company’s participants count one by one, a person with several engagements once.",
+  "activeClientsActive": "Active",
+  "activeClientsNew": "New",
+  "activeClientsEnded": "Ended",
+  "activeClientsThisMonth": "this month",
+  "activeClientsThisMonthVs": "this month · {change} vs {year}",
+  "activeClientsCouldNotLoad": "Active clients couldn’t be loaded. ",
+  "activeClientsEmpty": "The chart fills in as your engagements run, month by month."
 }

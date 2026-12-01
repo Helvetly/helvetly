@@ -6809,5 +6809,13 @@
   "auditSentenceDocumentsFolderShared": "{via, select, link {Skapade en länk till mappen {folder}} other {Delade mappen {folder} med {client}}}",
   "auditSentenceDocumentsFolderUnshared": "{via, select, link {Återkallade en länk till mappen {folder}} other {Slutade dela mappen {folder} med {client}}}",
   "importDocumentsDiscarded": "Importen förkastades",
-  "importDocumentsDiscardedBody": "Inget skapades. Läs {count, plural, one {det valda dokumentet} other {de # valda dokumenten}} igen med AI, eller stäng."
+  "importDocumentsDiscardedBody": "Inget skapades. Läs {count, plural, one {det valda dokumentet} other {de # valda dokumenten}} igen med AI, eller stäng.",
+  "activeClientsHelp": "Personer med ett pågående uppdrag varje månad: från start till slut, avbokning eller avslut. Ett företags deltagare räknas var för sig, en person med flera uppdrag en gång.",
+  "activeClientsActive": "Aktiva",
+  "activeClientsNew": "Nya",
+  "activeClientsEnded": "Avslutade",
+  "activeClientsThisMonth": "denna månad",
+  "activeClientsThisMonthVs": "denna månad · {change} jämfört med {year}",
+  "activeClientsCouldNotLoad": "Aktiva kunder kunde inte läsas in. ",
+  "activeClientsEmpty": "Diagrammet fylls i månad för månad medan dina uppdrag pågår."
 }
