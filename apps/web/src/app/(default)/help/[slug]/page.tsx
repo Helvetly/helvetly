@@ -36,6 +36,7 @@ export default async function HelpArticlePage({ params }: Props) {
   return (
     <ArticleView
       lang={lang}
+      path={`/help/${article.slug}`}
       article={article}
       kicker={
         <>
