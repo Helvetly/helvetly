@@ -14,7 +14,7 @@
     "test": "vitest run"
   },
   "dependencies": {
-    "intl-messageformat": "^11.1.2"
+    "intl-messageformat": "^12.2.1"
   },
   "devDependencies": {
     "@helvetly/typescript-config": "workspace:*",
