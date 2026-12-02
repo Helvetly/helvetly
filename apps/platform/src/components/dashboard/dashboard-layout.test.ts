@@ -9,6 +9,7 @@ import {
   packDashboardRows,
   passesMiddle,
   saveDashboardLayout,
+  THIRD,
 } from './dashboard-layout'
 
 const cards = ['cash-flow', 'year-over-year', 'attention', 'spending']
@@ -21,6 +22,7 @@ afterEach(() => {
 
 const chart = (id: string) => ({ id, min: 6, preferred: 8 })
 const list = (id: string) => ({ id, min: 4, preferred: 4 })
+const third = (id: string) => ({ id, ...THIRD })
 const spans = (packed: Parameters<typeof packDashboardRows>[0]) =>
   packDashboardRows(packed).map((row) => row.map(({ id, span }) => `${id}:${span}`))
 
@@ -34,7 +36,14 @@ describe('dashboard layout', () => {
     ).toEqual({
       order: ['attention', 'year-over-year', 'cash-flow', 'spending'],
       hidden: ['spending'],
+      narrow: [],
     })
+  })
+
+  it('keeps the narrowed cards that still exist', () => {
+    expect(
+      mergeDashboardLayout(cards, { narrow: ['cash-flow', 'removed', 'cash-flow', 3] }).narrow,
+    ).toEqual(['cash-flow'])
   })
 
   it('keeps a card hidden by default until a saved layout shows it', () => {
@@ -46,6 +55,7 @@ describe('dashboard layout', () => {
     ).toEqual({
       order: all,
       hidden: ['spending', 'active-clients'],
+      narrow: [],
     })
     // Shown under Customize: saved in the order and not hidden, so it stays.
     expect(
@@ -60,28 +70,28 @@ describe('dashboard layout', () => {
 
   it('uses defaults for missing or malformed data', () => {
     for (const stored of [null, 2, { order: 'attention', hidden: 'spending' }]) {
-      expect(mergeDashboardLayout(cards, stored)).toEqual({ order: cards, hidden: [] })
+      expect(mergeDashboardLayout(cards, stored)).toEqual({ order: cards, hidden: [], narrow: [] })
     }
     localStorage.setItem(key, '{')
-    expect(loadDashboardLayout(key, cards)).toEqual({ order: cards, hidden: [] })
+    expect(loadDashboardLayout(key, cards)).toEqual({ order: cards, hidden: [], narrow: [] })
   })
 
   it('persists and resets one workspace and user independently', () => {
-    const saved = { order: cards.toReversed(), hidden: ['attention'] }
+    const saved = { order: cards.toReversed(), hidden: ['attention'], narrow: ['cash-flow'] }
     saveDashboardLayout(key, saved)
     expect(loadDashboardLayout(key, cards)).toEqual(saved)
     expect(loadDashboardLayout(dashboardLayoutKey('other', 'user'), cards).hidden).toEqual([])
     expect(loadDashboardLayout(dashboardLayoutKey('workspace', 'other'), cards).hidden).toEqual([])
     saveDashboardLayout(key, null)
-    expect(loadDashboardLayout(key, cards)).toEqual({ order: cards, hidden: [] })
+    expect(loadDashboardLayout(key, cards)).toEqual({ order: cards, hidden: [], narrow: [] })
   })
 
   it('handles unavailable local storage', () => {
     vi.spyOn(window, 'localStorage', 'get').mockImplementation(() => {
       throw new Error('Storage blocked')
     })
-    expect(loadDashboardLayout(key, cards)).toEqual({ order: cards, hidden: [] })
-    expect(() => saveDashboardLayout(key, { order: cards, hidden: [] })).not.toThrow()
+    expect(loadDashboardLayout(key, cards)).toEqual({ order: cards, hidden: [], narrow: [] })
+    expect(() => saveDashboardLayout(key, { order: cards, hidden: [], narrow: [] })).not.toThrow()
     expect(() => saveDashboardLayout(key, null)).not.toThrow()
   })
 
@@ -137,6 +147,17 @@ describe('dashboard layout', () => {
       expect(spans([chart('a')])).toEqual([['a:12']])
       expect(spans([list('a'), chart('b')])).toEqual([['a:4', 'b:8']])
       expect(spans([chart('a'), list('b'), list('c')])).toEqual([['a:8', 'b:4'], ['c:12']])
+    })
+    it('puts three narrowed charts in one row, and a narrowed chart beside a wide one', () => {
+      expect(spans([third('a'), third('b'), third('c'), chart('d')])).toEqual([
+        ['a:4', 'b:4', 'c:4'],
+        ['d:12'],
+      ])
+      expect(spans([third('a'), chart('b')])).toEqual([['a:4', 'b:8']])
+      expect(spans([third('a'), third('b'), list('c'), list('d')])).toEqual([
+        ['a:4', 'b:4', 'c:4'],
+        ['d:12'],
+      ])
     })
   })
 })

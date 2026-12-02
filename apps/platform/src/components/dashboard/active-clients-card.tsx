@@ -126,7 +126,7 @@ export function ActiveClientsCard({ className }: { className?: string }) {
             <div className={SUMMARY_ROW}>
               <output aria-label={translate('activeClients')} className={HEADLINE}>
                 {summary.active}
-                <span className="text-body-sm tracking-normal text-muted-foreground">
+                <span className="truncate text-body-sm tracking-normal text-muted-foreground">
                   {summary.change !== null && summary.year !== null
                     ? translate('activeClientsThisMonthVs', {
                         change: signed.format(summary.change),

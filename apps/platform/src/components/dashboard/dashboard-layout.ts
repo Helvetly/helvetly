@@ -1,4 +1,5 @@
-export type DashboardLayout = { order: string[]; hidden: string[] }
+/** `narrow`: cards the person set to a third of a row, so three fit side by side. */
+export type DashboardLayout = { order: string[]; hidden: string[]; narrow: string[] }
 
 export function dashboardLayoutKey(workspaceId: string, userId: string) {
   return `helvetly.dashboard.layout:${JSON.stringify([workspaceId, userId])}`
@@ -25,11 +26,12 @@ export function mergeDashboardLayout(
   const saved = stored && typeof stored === 'object' ? stored : {}
   const order = known('order' in saved ? saved.order : undefined)
   const hidden = known('hidden' in saved ? saved.hidden : undefined)
+  const narrow = known('narrow' in saved ? saved.narrow : undefined)
   for (const id of defaultHidden) if (!order.includes(id) && !hidden.includes(id)) hidden.push(id)
   for (const [index, id] of defaultOrder.entries()) {
     if (!order.includes(id)) order.splice(index, 0, id)
   }
-  return { order, hidden }
+  return { order, hidden, narrow }
 }
 
 export function loadDashboardLayout(
@@ -86,6 +88,8 @@ export function passesMiddle(
 /** How much of a 12-column row a card takes: its preferred share, never less than its minimum. */
 export type CardSpan = { min: number; preferred: number }
 export const DASHBOARD_COLUMNS = 12
+/** A third of a row: lists always, a chart the person narrowed. */
+export const THIRD: CardSpan = { min: 4, preferred: 4 }
 
 /**
  * Lays cards out in rows, in order: a card joins the row while every card in it still gets its

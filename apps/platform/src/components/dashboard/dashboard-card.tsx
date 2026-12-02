@@ -34,15 +34,19 @@ export function ToneTile({ icon: Icon, tone }: { icon: LucideIcon; tone: Tone })
   )
 }
 
-/** Every dashboard chart's plot: one height, whatever its period, measure or legend. */
-export const CHART_PLOT = 'h-60'
 /**
- * A chart's headline: its figure on one line, its legend on the next, at any width. Fixed, so a tab
- * or series that changes the words never moves the plot.
+ * Every dashboard chart's plot: one height, whatever its period, measure or legend. In the dashboard's grid of
+ * fixed-height rows it takes what its card has left instead, so a narrow card whose title row or legend wraps
+ * still fits.
  */
-export const CHART_SUMMARY = 'h-16'
+export const CHART_PLOT = 'h-60 @4xl/dashboard:h-auto @4xl/dashboard:min-h-0 @4xl/dashboard:flex-1'
+/**
+ * A chart's headline: its figure on one line, its legend on the next. At least this tall, so a tab or
+ * series that changes the words never moves the plot; a narrow card's legend may wrap onto a third line.
+ */
+export const CHART_SUMMARY = 'min-h-16'
 /** The summary, its gap and the plot: what a loading, failed or empty chart fills instead. */
-export const CHART_BODY = 'h-80'
+export const CHART_BODY = 'h-80 @4xl/dashboard:h-auto @4xl/dashboard:min-h-0 @4xl/dashboard:flex-1'
 /** The dashboard's series colours (`--series-*`), in their colour-blind-safe order. */
 export const SERIES = [
   'var(--series-1)',
