@@ -202,6 +202,8 @@ export const StatusMenu: Story = {
     await expect(screen.queryByRole('menuitem', { name: 'Cancel engagement' })).toBeNull()
     await userEvent.click(reopen)
     await expect(onChange).toHaveBeenLastCalledWith('reopen')
+    // As above: the accessibility check runs after the play and would find the page still aria-hidden.
+    await waitFor(() => expect(screen.queryByRole('menu')).toBeNull())
   },
 }
 
