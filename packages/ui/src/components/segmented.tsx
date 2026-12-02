@@ -46,7 +46,10 @@ export function Segmented<T extends string>({
   return (
     // Stretches to the height of a neighbouring field; the options fill it, so the padding stays even.
     <fieldset
-      className={cn(segmentTrack, fill ? 'grid w-full auto-cols-fr grid-flow-col' : 'flex w-fit')}
+      className={cn(
+        segmentTrack,
+        fill ? 'grid w-full auto-cols-fr grid-flow-col' : 'flex w-fit max-w-full flex-wrap',
+      )}
     >
       <legend className="sr-only">{label}</legend>
       {options.map((option) => (
