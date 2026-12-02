@@ -50,7 +50,7 @@ import {
 } from '@/lib/scheduling-settings'
 
 import { AddressInput } from '../address-input'
-import { GoogleMeetMark, TeamsMark } from './calendar-marks'
+import { GoogleMeetMark, TeamsMark, ZoomMark } from './calendar-marks'
 import { DurationSelect } from './duration-select'
 
 /** The editor starts from writable fields; the list response also contains server-owned metadata. */
@@ -514,8 +514,7 @@ function EventTypeDrawer({ type, onClose }: { type: EventType | null; onClose: (
                       {
                         value: 'zoom',
                         label: MEETING_NAME.zoom(),
-                        // No Zoom mark in the brand assets yet: a neutral camera.
-                        icon: <Video className="size-4 text-muted-foreground" />,
+                        icon: <ProviderLogo mark={<ZoomMark />} />,
                       },
                     ]}
                   />

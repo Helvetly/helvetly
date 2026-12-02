@@ -77,3 +77,17 @@ export function TeamsMark() {
     </svg>
   )
 }
+
+/** Zoom's own icon: the white camera on the blue rounded tile. */
+export function ZoomMark() {
+  return (
+    <svg viewBox="0 0 32 32" aria-hidden data-mark="zoom">
+      <rect width="32" height="32" fill="#0B5CFF" rx="7.5" />
+      <path
+        fill="#fff"
+        d="M6.5 11.8a1.8 1.8 0 0 1 1.8-1.8h9.9a3 3 0 0 1 3 3v7.2a1.8 1.8 0 0 1-1.8 1.8H9.5a3 3 0 0 1-3-3z"
+      />
+      <path fill="#fff" d="m22.4 14.1 3.3-2.5c.6-.5 1.3-.1 1.3.7v7.4c0 .8-.7 1.2-1.3.7l-3.3-2.5z" />
+    </svg>
+  )
+}

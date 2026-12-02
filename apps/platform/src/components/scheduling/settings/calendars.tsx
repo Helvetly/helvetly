@@ -20,7 +20,7 @@ import { Loader } from '@helvetly/ui/components/loader'
 import { Switch } from '@helvetly/ui/components/switch'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@helvetly/ui/components/tooltip'
 import { TruncatedText } from '@helvetly/ui/components/truncated-text'
-import { CalendarSync, Lock, MoreHorizontal, RefreshCw, Unplug, Video } from 'lucide-react'
+import { CalendarSync, Lock, MoreHorizontal, RefreshCw, Unplug } from 'lucide-react'
 import Link from 'next/link'
 import { useEffect, useState, type ReactNode } from 'react'
 import { toast } from 'sonner'
@@ -45,7 +45,7 @@ import {
   type Provider,
 } from '@/lib/scheduling-settings'
 
-import { GoogleCalendarMark, OutlookMark } from './calendar-marks'
+import { GoogleCalendarMark, OutlookMark, ZoomMark } from './calendar-marks'
 import { CalendarFeed } from './calendars-feed'
 import { WeeklyHours } from './calendars-hours'
 
@@ -231,7 +231,7 @@ function ZoomRow({
   return (
     <>
       <SettingsRow
-        icon={<Video />}
+        icon={<ZoomMark />}
         title={
           <>
             {translate('schedulingSettingsMeetingZoom')}
