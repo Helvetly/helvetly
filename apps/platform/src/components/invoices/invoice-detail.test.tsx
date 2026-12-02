@@ -141,6 +141,7 @@ const server = setupServer(
   ),
   http.get('/api/v1/invoices/inv_9', () => HttpResponse.json({ data: credited })),
   http.get('/api/v1/invoices/:id/deliveries', () => HttpResponse.json({ data: [] })),
+  http.get('/api/v1/invoices/:id/emails', () => HttpResponse.json({ data: [] })),
   http.get('/api/v1/invoices/:id/transmissions', () => HttpResponse.json({ data: [] })),
   http.get('/api/v1/invoices/:id/dunning', () =>
     HttpResponse.json({
@@ -308,10 +309,16 @@ test('schedule shows part_paid', async () => {
   renderDetail('inv_sched')
   const table = await screen.findByRole('region', { name: 'Instalments' })
   const rows = within(table).getAllByRole('row').slice(1)
-  expect(rows.map((row) => within(row).getAllByRole('cell').at(-1)?.textContent)).toEqual([
+  // Status, then the reminder bell of each instalment still open.
+  expect(rows.map((row) => within(row).getAllByRole('cell').at(-2)?.textContent)).toEqual([
     'Paid',
     'Part paid',
     'Open',
+  ])
+  expect(rows.map((row) => within(row).queryByRole('button')?.ariaLabel ?? null)).toEqual([
+    null,
+    'Send a reminder for instalment 2',
+    'Send a reminder for instalment 3',
   ])
   expect(within(rows[1] ?? table).getByText('CHF 220.70')).toBeInTheDocument()
   expect(within(table).getByText('One QR bill per instalment')).toBeInTheDocument()

@@ -171,6 +171,7 @@ export const storyDefaults = [
   http.get('/api/v1/templates', () => nothing([])),
   http.get('/api/v1/instalment-plans', () => nothing([])),
   http.get('/api/v1/invoices/:id/deliveries', () => nothing([])),
+  http.get('/api/v1/invoices/:id/emails', () => nothing([])),
   http.get('/api/v1/invoices/:id/transmissions', () => nothing([])),
   http.get('/api/v1/invoices/:id/engagement', () => nothing(null)),
   http.get('/api/v1/invoices/:id/approval', () => nothing(NOT_REQUIRED)),
