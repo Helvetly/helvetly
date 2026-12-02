@@ -6490,6 +6490,7 @@
   "onboardingZip": "ZIP",
   "onboardingNamePlaceholder": "Anna",
   "onboardingWorkspacePlaceholder": "Anna’s studio",
+  "onboardingWorkspaceDefault": "Werkruimte van {name}",
   "onboardingCompanyPlaceholder": "Muster Design GmbH",
   "onboardingStreetPlaceholder": "Bahnhofstrasse",
   "onboardingNumberPlaceholder": "12",

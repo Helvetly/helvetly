@@ -36,6 +36,8 @@ let renamed: unknown[] = []
 let named: unknown[] = []
 let asked: unknown[] = [] // any call to the (retired) name-suggestion endpoint
 let workspaceName = 'Muster GmbH'
+/** The account's name: '' after an email-code sign-up, Google's name after a Google one. */
+let accountName = ''
 let usage: HeidiUsage = { ...noAI() }
 let billing: Billing = billingFixture({ enabled: false, locked: false })
 function noAI(): HeidiUsage {
@@ -70,7 +72,7 @@ const empty = sampleSettings({
 })
 
 const session = (): Session => ({
-  user: { id: 'usr_1', email: 'anna@example.com', name: 'Anna Muster', avatar_url: null },
+  user: { id: 'usr_1', email: 'anna@example.com', name: accountName, avatar_url: null },
   workspace: { id: 'wsp_1', name: workspaceName },
   role: 'owner',
   onboarded,
@@ -129,6 +131,7 @@ beforeEach(() => {
   named = []
   asked = []
   workspaceName = 'Muster GmbH'
+  accountName = ''
   billing = billingFixture({ enabled: false, locked: false })
   pathname = '/welcome'
   replace.mockClear()
@@ -356,16 +359,19 @@ describe('the welcome', () => {
     expect(heading).toHaveAccessibleName('Welcome to Helvetly')
   })
 
-  test('asks what to call the person, empty, and greets with the saved answer only', async () => {
+  test('after an email-code sign-up, both fields start empty and the greeting uses the saved answer only', async () => {
+    workspaceName = 'My workspace'
     const user = userEvent.setup()
     wrap(<Welcome />)
     await welcome()
-    // The account is "Anna Muster", but the input starts empty and nothing is saved unasked.
     const input = await screen.findByRole('textbox', { name: /What should we call you\?/ })
     expect(input).toHaveValue('')
-    expect(screen.queryByText(/Anna/)).not.toBeInTheDocument()
+    expect(workspaceField()).toHaveValue('')
     expect(named).toHaveLength(0)
     await user.type(input, '  Dr. Anna-Maria Muster  ')
+    // Without a name from the account, nothing is suggested.
+    expect(workspaceField()).toHaveValue('')
+    await user.type(workspaceField(), 'Muster Treuhand')
     await user.click(screen.getByRole('button', { name: /Get started/ }))
     expect(await screen.findByRole('heading', { name: 'Your company' })).toBeInTheDocument()
     expect(named).toEqual([{ name: 'Dr. Anna-Maria Muster' }])
@@ -374,6 +380,48 @@ describe('the welcome', () => {
     expect(
       await screen.findByRole('heading', { name: 'Welcome to Helvetly, Dr. Anna-Maria Muster' }),
     ).toBeInTheDocument()
+  })
+
+  test('after a Google sign-up, offers the first name and a workspace named after it, ready to submit', async () => {
+    accountName = 'Piotr Krajewski'
+    workspaceName = 'My workspace'
+    const user = userEvent.setup()
+    wrap(<Welcome />)
+    // Not a greeting yet: only the person's own confirmed answer greets them.
+    const heading = await welcome()
+    await waitFor(() => expect(heading).toHaveFocus())
+    expect(await nameField()).toHaveValue('Piotr')
+    expect(workspaceField()).toHaveValue('Piotr’s workspace')
+    expect(named).toHaveLength(0)
+    await user.click(get())
+    expect(await screen.findByRole('heading', { name: 'Your company' })).toBeInTheDocument()
+    expect(named).toEqual([{ name: 'Piotr' }])
+    expect(renamed).toEqual([{ name: 'Piotr’s workspace' }])
+  })
+
+  test('the suggested workspace name follows the name until the workspace field is edited', async () => {
+    accountName = 'Piotr Krajewski'
+    workspaceName = 'My workspace'
+    const user = userEvent.setup()
+    wrap(<Welcome />)
+    const name = await nameField()
+    await user.clear(name)
+    expect(workspaceField()).toHaveValue('')
+    await user.type(name, 'Peter')
+    expect(workspaceField()).toHaveValue('Peter’s workspace')
+    await user.type(workspaceField(), ' Zürich')
+    await user.clear(name)
+    await user.type(name, 'Pete')
+    expect(workspaceField()).toHaveValue('Peter’s workspace Zürich')
+  })
+
+  test('a workspace that already has its own name is kept after a Google sign-up', async () => {
+    accountName = 'Piotr Krajewski'
+    workspaceName = 'Muster GmbH'
+    const user = userEvent.setup()
+    wrap(<Welcome />)
+    await user.type(await nameField(), 'x')
+    expect(workspaceField()).toHaveValue('Muster GmbH')
   })
 
   test('a name over 60 characters is refused before anything is sent', async () => {
@@ -1029,6 +1077,7 @@ describe('the welcome', () => {
 
 describe('a reload on the welcome', () => {
   test('keeps the name this person confirmed, while it is still the account name', async () => {
+    accountName = 'Anna Muster'
     localStorage.setItem('helvetly.onboarding-name.usr_1', 'Anna Muster')
     wrap(<Welcome />)
     expect(await nameField()).toHaveValue('Anna Muster')
@@ -1037,10 +1086,12 @@ describe('a reload on the welcome', () => {
     ).toBeInTheDocument()
   })
 
-  test('starts empty when the kept name no longer matches the account', async () => {
+  test('offers the account name again when the kept name no longer matches it', async () => {
+    accountName = 'Anna Muster'
     localStorage.setItem('helvetly.onboarding-name.usr_1', 'Pete')
     wrap(<Welcome />)
-    expect(await nameField()).toHaveValue('')
+    expect(await nameField()).toHaveValue('Anna')
+    expect(await screen.findByRole('heading', { name: 'Welcome to Helvetly' })).toBeInTheDocument()
   })
 })
 

@@ -216,6 +216,20 @@ export function workspaceNameError(name: string) {
     : translate('onboardingWorkspaceRequired')
 }
 
+const clip = (text: string, max: number) => Array.from(text).slice(0, max).join('')
+
+/** What to call a person whose account already has a name (only Google gives one at sign-up): its first word. */
+export const callName = (accountName: string) =>
+  clip(accountName.trim().split(/\s+/)[0] ?? '', MAX_PERSON_NAME)
+
+/** The workspace name suggested for a person's name, e.g. "Piotr’s workspace"; '' while there is no name. */
+export function suggestedWorkspaceName(name: string) {
+  const trimmed = name.trim()
+  return trimmed
+    ? clip(translate('onboardingWorkspaceDefault', { name: trimmed }), MAX_WORKSPACE_NAME).trim()
+    : ''
+}
+
 export type StepId = 'welcome' | 'company' | 'logo' | 'preferences' | 'done'
 
 /** The welcome's steps in order. Importing documents is no step of it: Documents and each list offer it. */

@@ -126,3 +126,20 @@ func TestGoogleSignInRejects(t *testing.T) {
 		}
 	}
 }
+
+// Google's name only fills an empty account name (the welcome offers its first word), never one the person set.
+func TestGoogleNameFillsOnlyAnEmptyName(t *testing.T) {
+	e := newEnv(t)
+	if s := e.session(e.emailSignIn("carla@example.com")); s.User.Name != "" {
+		t.Fatalf("an email-code sign-up has no name: %q", s.User.Name)
+	}
+	b := e.mustGoogleSignIn(fakeIdentity{Sub: "sub-carla", Email: "carla@example.com", Name: "Carla Rossi"}, "")
+	if s := e.session(b); s.User.Name != "Carla Rossi" {
+		t.Fatalf("Google's name fills the empty one: %q", s.User.Name)
+	}
+	e.do(b, "PATCH", "/api/v1/account", map[string]string{"name": "Carla"}, 200, nil)
+	again := e.mustGoogleSignIn(fakeIdentity{Sub: "sub-carla", Email: "carla@example.com", Name: "Carla Rossi"}, "")
+	if s := e.session(again); s.User.Name != "Carla" {
+		t.Fatalf("a name the person set is kept: %q", s.User.Name)
+	}
+}

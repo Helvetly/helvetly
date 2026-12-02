@@ -6489,6 +6489,7 @@
   "onboardingZip": "NPA",
   "onboardingNamePlaceholder": "Anna",
   "onboardingWorkspacePlaceholder": "L’atelier d’Anna",
+  "onboardingWorkspaceDefault": "Espace de travail de {name}",
   "onboardingCompanyPlaceholder": "Exemple Design Sàrl",
   "onboardingStreetPlaceholder": "Rue du Rhône",
   "onboardingNumberPlaceholder": "12",
