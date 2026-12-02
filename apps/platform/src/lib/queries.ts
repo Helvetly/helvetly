@@ -40,7 +40,8 @@ async function fetchSession() {
   const session = await api.session()
   setCsrfToken(session.csrf_token)
   setWorkspaceTimezone(session.workspace.timezone)
-  if (session.user.language !== undefined && session.user.language !== locale) {
+  // Optional: an older API (or a partial test fixture) has no language to keep in sync.
+  if (session.user?.language !== undefined && session.user.language !== locale) {
     session.user.language = locale
     api.setLanguage(locale).catch(() => {}) // best effort: the next session read tries again
   }
