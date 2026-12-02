@@ -530,6 +530,18 @@ are the reference.
   Mailpit's HTML Check therefore scores about 94 %, not 100 %, by choice: Outlook for Windows ignores the corners,
   gradients and max-width and shows the same email square and full width, still readable. The business logo has no
   size attributes: its email URL serves a copy scaled to 44 px high.
+- **Notifications that need you** (`internal/notifications`, `needsYou`): each is resolved once its record no longer
+  waits for the reader (`notifications.resolved_at`, `store.ResolveNotifications`, run as the bell is listed): it is
+  marked read, leaves "Needs you" and the unread count, and stays under All/Updates as settled (`resolved`). An import
+  is done once every record is created or skipped, or it is discarded or expired (`import.ready`; `import.failed` once
+  it is gone); an overdue invoice once it is no longer open; a failed e-invoice once the invoice is voided or sent
+  again; an engagement's or approved draft once issued or deleted; an accepted quote once invoiced; a change, booking,
+  cancel or reschedule request or approval once answered; a failed portal domain once active or removed; a
+  disconnected calendar or Zoom once connected again; a detached session once pushed again or ended; trial and
+  failed-payment notices once the subscription moved on; a dispute once closed; a ZIP once its link expired. A
+  declined signature and a VAT return due have no state to tell and stay. The import link opens that import
+  (`/<page>?import=<batch id>`); one that is gone says so in the drawer. Every successful mutation in the platform
+  reloads the notification lists (Providers' MutationCache, `refreshAfterChange`).
 - **Heidi** (`internal/heidi`): local record answers and model-assisted lookups use the current membership. Selected
   operations run through the signed-in platform API with its permission, billing and approval checks. A proposed
   API write requires confirmation: the dispatcher refuses any non-GET operation outside the confirm endpoint, the card

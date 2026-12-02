@@ -258,8 +258,8 @@ func words(event string, d data) message {
 			href: "/books/vat-return?" + url.Values{"period": {d.s("period")}}.Encode()}
 	case "import.ready":
 		return message{title: "Your " + or(d.s("kind"), "file") + " import is ready to review",
-			body: fmt.Sprintf("%s records found in %s.", or(d.s("records"), "0"), plural(d.s("files"), "file")),
-			href: importHref(d.s("path"))}
+			body: fmt.Sprintf("%s found in %s.", plural(or(d.s("records"), "0"), "record"), plural(d.s("files"), "file")),
+			href: importHref(d.s("path"), d.s("batch_id"))}
 	case "documents.zip_ready":
 		href := "/documents?" + url.Values{"zip": {d.s("export_id")}}.Encode()
 		if d.s("failed") == "true" {
@@ -270,7 +270,7 @@ func words(event string, d data) message {
 			". The link works for 7 days.", href: href}
 	case "import.failed":
 		return message{title: "Your " + or(d.s("kind"), "file") + " import could not be read", body: or(d.s("reason"), "Upload the files again."),
-			href: importHref(d.s("path"))}
+			href: importHref(d.s("path"), d.s("batch_id"))}
 	}
 	return message{title: "Something happened in your workspace", href: "/"}
 }
@@ -352,7 +352,10 @@ func statusWords(status string) string {
 
 func clientHref(id string) string { return "/clients?" + url.Values{"id": {id}}.Encode() }
 
-func importHref(path string) string { return or(path, "/") + "?import=1" }
+// importHref opens that import's drawer on its page (?import=<batch id>); without the batch, the import drawer.
+func importHref(path, batch string) string {
+	return or(path, "/") + "?" + url.Values{"import": {or(batch, "1")}}.Encode()
+}
 
 func signatureHref(id string) string {
 	return "/documents?" + url.Values{"view": {"signatures"}, "request": {id}}.Encode()

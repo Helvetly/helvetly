@@ -2,7 +2,7 @@ import { Button } from '@helvetly/ui/components/button'
 import { SidebarMenu, SidebarMenuItem, SidebarProvider } from '@helvetly/ui/components/sidebar'
 import { Toaster } from '@helvetly/ui/components/sonner'
 import type { Meta, StoryObj } from '@storybook/nextjs-vite'
-import { focusManager } from '@tanstack/react-query'
+import { focusManager, useMutation } from '@tanstack/react-query'
 import { delay, http, HttpResponse } from 'msw'
 import { expect, userEvent, waitFor, within } from 'storybook/test'
 
@@ -136,7 +136,7 @@ export const BellUpdates: Story = {
   },
 }
 
-/** Paid elsewhere while the bubble is open: the overdue item turns green and the Needs-you count drops. */
+/** Paid elsewhere while the bubble is open: the overdue item turns green and leaves Needs you for Updates. */
 export const BellLiveResolve: Story = {
   render: () => bell(),
   play: async ({ canvasElement }) => {
@@ -153,11 +153,14 @@ export const BellLiveResolve: Story = {
     // Coming back to the tab loads at once (the open bubble also checks every 10 seconds).
     focusManager.setFocused(false)
     focusManager.setFocused(true)
-    const paid = await within(needs).findByText('Invoice RE-2026-0037 was paid')
+    const updates = bubble.getByRole('region', { name: 'Updates' })
+    const paid = await within(updates).findByText('Invoice RE-2026-0037 was paid')
     // It fades in.
     await waitFor(() => expect(paid).toBeVisible())
-    await expect(within(needs).getByText('Settled')).toBeInTheDocument()
+    await expect(within(updates).getByText('Settled')).toBeInTheDocument()
+    await expect(bubble.queryByRole('region', { name: 'Needs you' })).toBeNull()
     await expect(bubble.getByRole('button', { name: 'Needs you' })).toBeVisible()
+    await expect(bubble.getByRole('button', { name: 'Updates 3' })).toBeVisible()
     focusManager.setFocused(undefined)
   },
 }
@@ -403,6 +406,52 @@ export const Page: Story = {
     // The button is also disabled while the request is pending: wait for the dots themselves.
     await waitFor(() => expect(canvas.queryAllByText('New')).toHaveLength(0))
     await expect(canvas.getByRole('button', { name: 'Mark all as read' })).toBeDisabled()
+  },
+}
+
+/** Some change in the app: here, recording the overdue invoice's payment. */
+function Pay() {
+  const pay = useMutation({
+    mutationFn: () => fetch('/api/v1/invoices/inv_37/payments', { method: 'POST' }),
+  })
+  return <Button onClick={() => pay.mutate()}>Record payment</Button>
+}
+
+/**
+ * A change made in the app (here: the invoice's payment) settles its notification on the page at once: the lists
+ * load again after it, without waiting for a poll or a reload (Providers' MutationCache).
+ */
+export const PageSettledByAChange: Story = {
+  render: () => {
+    return (
+      <div className="grid gap-4">
+        <Pay />
+        {page()}
+      </div>
+    )
+  },
+  parameters: {
+    msw: {
+      handlers: [
+        http.post('/api/v1/invoices/:id/payments', () => {
+          settleNotificationMock('ntf_4', {
+            title: 'Invoice RE-2026-0037 was paid',
+            body: null,
+            action: 'View invoice',
+            created_at: new Date().toISOString(),
+          })
+          return new HttpResponse(null, { status: 204 })
+        }),
+        ...notificationHandlers,
+      ],
+    },
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement)
+    const row = (await canvas.findByText('Invoice RE-2026-0037 is overdue')).closest('li')!
+    await expect(within(row).queryByText('Settled')).toBeNull()
+    await userEvent.click(canvas.getByRole('button', { name: 'Record payment' }))
+    await expect(await within(row).findByText('Settled')).toBeVisible()
   },
 }
 

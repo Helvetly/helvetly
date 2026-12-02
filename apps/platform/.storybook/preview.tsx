@@ -6,7 +6,7 @@ import { expectQuietConsole, guardConsole } from '@helvetly/vitest-config/consol
 import { expectTypedFormButtons } from '@helvetly/vitest-config/form-buttons'
 import { expectAllHandled, mswLoader } from '@helvetly/vitest-config/storybook-msw'
 import type { Preview } from '@storybook/nextjs-vite'
-import { QueryCache, QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { MutationCache, QueryCache, QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { useEffect, useState, type ReactNode } from 'react'
 import { toast } from 'sonner'
 import { configure, getConfig } from 'storybook/test'
@@ -14,6 +14,7 @@ import { configure, getConfig } from 'storybook/test'
 import { UpgradeDrawer } from '../src/components/billing/upgrade'
 import { closeUpgrade } from '../src/components/billing/upgrade-store'
 import { RecordDrawers } from '../src/components/record-drawers'
+import { refreshAfterChange } from '../src/lib/notifications'
 import { clippedRings } from '../src/stories/focus-ring'
 import { storyDefaults } from '../src/stories/screen-fixtures'
 
@@ -51,16 +52,21 @@ function StoryProviders({
   ownMain: boolean
   bare: boolean
 }) {
-  const [client] = useState(
-    () =>
-      new QueryClient({
-        queryCache: queryCache(),
-        defaultOptions: {
-          queries: { retry: false, staleTime: Infinity },
-          mutations: { retry: false },
-        },
+  const [client] = useState(() => {
+    const queryClient: QueryClient = new QueryClient({
+      queryCache: queryCache(),
+      // As in the app (Providers): a change loads the notifications again.
+      mutationCache: new MutationCache({
+        onSuccess: (_data, _variables, _context, mutation) =>
+          refreshAfterChange(queryClient, mutation.options.mutationKey),
       }),
-  )
+      defaultOptions: {
+        queries: { retry: false, staleTime: Infinity },
+        mutations: { retry: false },
+      },
+    })
+    return queryClient
+  })
   // The upgrade drawer's state is app-wide: a story leaving it open must not open it in the next.
   useEffect(() => closeUpgrade, [])
   const Surface = ownMain ? 'div' : 'main'
