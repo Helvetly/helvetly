@@ -1,3 +1,4 @@
+import { locale } from '@helvetly/i18n'
 import { translate } from '@helvetly/ui/lib/i18n'
 // The JSON client of the Go API (docs/*-contract.md), shared by the platform and the portal. Both apps are
 // served from the same origin as the API, so relative URLs are enough and cookies are first-party.
@@ -85,7 +86,8 @@ async function send(
   path: string,
   { method = 'GET', json, form, signal, idempotencyKey }: RequestOptions,
 ): Promise<Response> {
-  const headers: Record<string, string> = { Accept: 'application/json' }
+  // The UI's language, not the browser's: the API answers its error messages in it.
+  const headers: Record<string, string> = { Accept: 'application/json', 'Accept-Language': locale }
   if (json !== undefined) headers['Content-Type'] = 'application/json'
   if (idempotencyKey) headers['Idempotency-Key'] = idempotencyKey
   if (method !== 'GET' && csrfToken) headers['X-CSRF-Token'] = csrfToken

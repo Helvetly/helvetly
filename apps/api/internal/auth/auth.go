@@ -23,6 +23,7 @@ import (
 	"github.com/go-webauthn/webauthn/webauthn"
 	"github.com/jackc/pgx/v5/pgconn"
 
+	"helvetly.com/api/internal/apimessages"
 	"helvetly.com/api/internal/config"
 	"helvetly.com/api/internal/mail"
 	"helvetly.com/api/internal/store"
@@ -200,9 +201,11 @@ func (s *Service) WriteError(w http.ResponseWriter, r *http.Request, err error) 
 	if ae.retryAfter != "" {
 		w.Header().Set("Retry-After", ae.retryAfter)
 	}
-	body := map[string]any{"code": ae.code, "message": ae.message}
+	// The message (and each field's) in the language the app sends, Accept-Language: the UI's, not the browser's.
+	lang := apimessages.Language(r.Header.Get("Accept-Language"))
+	body := map[string]any{"code": ae.code, "message": apimessages.Translate(lang, ae.message)}
 	if ae.details != nil {
-		body["details"] = ae.details
+		body["details"] = apimessages.Details(lang, ae.details)
 	}
 	WriteJSON(w, ae.status, map[string]any{"error": body})
 }
