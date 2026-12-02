@@ -239,6 +239,7 @@ export function PaymentDialog({
 
   return (
     <FormDialog
+      wide
       title={translate('recordAPayment')}
       description={
         <>
@@ -389,6 +390,7 @@ export function RefundDialog({
 
   return (
     <FormDialog
+      wide
       title={translate('recordARefund')}
       description={
         <>
