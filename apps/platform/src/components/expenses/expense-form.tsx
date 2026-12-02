@@ -804,20 +804,22 @@ function ExpenseFormBody({
     </FormSection>
   )
 
-  // The currency the amounts are in: above them, in both kinds' Amounts.
+  // The currency the amounts are in: first in the amounts' row, or above the items.
+  const currencyInput = (
+    <Combobox
+      id={fieldId('currency')}
+      label={translate('currency')}
+      value={values.currency}
+      options={currencyOptions}
+      renderValue={(option) => `${option.value} · ${option.label}`}
+      placeholder={translate('chooseACurrency2')}
+      onChange={(code) => set('currency', code)}
+    />
+  )
   const currencyField = (
-    <div className="grid gap-4 sm:grid-cols-2">
-      <FormField field="currency" label={translate('currency')}>
-        <Combobox
-          id={fieldId('currency')}
-          value={values.currency}
-          options={currencyOptions}
-          renderValue={(option) => `${option.value} · ${option.label}`}
-          placeholder={translate('chooseACurrency2')}
-          onChange={(code) => set('currency', code)}
-        />
-      </FormField>
-    </div>
+    <FormField field="currency" label={translate('currency')} error={errors.currency} required>
+      {currencyInput}
+    </FormField>
   )
 
   // Laid out as a business expense is: the same Details, then the same Amounts without VAT.
@@ -906,8 +908,8 @@ function ExpenseFormBody({
         title={translate('amounts')}
         description={translate('whatYouPaidInWhichCurrency')}
       >
-        {currencyField}
         <div className="grid gap-4 sm:grid-cols-2">
+          {currencyField}
           <FormField
             field="lines.0.amount"
             mark={mark('amounts')}
@@ -1265,8 +1267,9 @@ function ExpenseFormBody({
                     />
                   }
                 >
-                  {currencyField}
                   <ExpenseLines
+                    currency={currencyField}
+                    currencyInput={currencyInput}
                     values={values}
                     errors={errors}
                     newRate={registered ? defaultRate : '0'}
