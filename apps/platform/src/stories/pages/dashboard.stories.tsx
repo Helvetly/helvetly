@@ -666,3 +666,86 @@ export const ChartHeightsStay: Story = {
     await expect(cards.spending?.height).toBe(cards['year-over-year']?.height)
   },
 }
+
+/** What sticks out of a card: any part of its content drawn past the card's edges. */
+const overflowing = (card: Element) => {
+  const box = card.getBoundingClientRect()
+  return [...card.querySelectorAll<HTMLElement | SVGElement>('*')]
+    .map((element) => [element, element.getBoundingClientRect()] as const)
+    .filter(
+      ([, rect]) =>
+        rect.width > 1 &&
+        rect.height > 1 &&
+        (rect.left < box.left - 0.5 ||
+          rect.right > box.right + 0.5 ||
+          rect.top < box.top - 0.5 ||
+          rect.bottom > box.bottom + 0.5),
+    )
+    .map(([element]) => element.getAttribute('class') ?? element.tagName)
+}
+
+/**
+ * Three charts narrowed under Customize share one row at a third each; their titles, controls, legends and plots fit
+ * inside their cards, and the choice is saved.
+ */
+export const ThreeInARow: Story = {
+  beforeEach: () => {
+    localStorage.setItem(
+      LAYOUT_KEY,
+      JSON.stringify({
+        order: ['cash-flow', 'active-clients', 'year-over-year', 'attention', 'spending'],
+        hidden: [],
+      }),
+    )
+    return () => localStorage.removeItem(LAYOUT_KEY)
+  },
+  play: async (context) => {
+    await shows(/Cash flow/i)?.(context)
+    await cardNamed('Active clients')
+    await userEvent.click(body().getByRole('button', { name: 'Customize' }))
+    const panel = within(await body().findByRole('dialog', { name: 'Customize' }))
+    // Lists are a third already: only charts can be narrowed.
+    await expect(
+      panel.queryByRole('button', { name: 'Narrow Needs attention to a third of the row' }),
+    ).toBeNull()
+    await ['Cash flow', 'Active clients', 'Year over year'].reduce(
+      (previous, name) =>
+        previous.then(async () => {
+          const toggle = panel.getByRole('button', { name: `Narrow ${name} to a third of the row` })
+          await userEvent.click(toggle)
+          await expect(toggle).toHaveAttribute('aria-pressed', 'true')
+        }),
+      Promise.resolve(),
+    )
+    await userEvent.keyboard('{Escape}')
+    await expect(JSON.parse(localStorage.getItem(LAYOUT_KEY) ?? 'null').narrow).toEqual([
+      'cash-flow',
+      'active-clients',
+      'year-over-year',
+    ])
+    const ids = ['cash-flow', 'active-clients', 'year-over-year']
+    await waitFor(() => {
+      const cards = boxes()
+      const [first, ...rest] = ids.map((id) => cards[id])
+      for (const card of rest) {
+        expect(card?.top).toBe(first?.top)
+        expect(Math.abs((card?.width ?? 0) - (first?.width ?? 0))).toBeLessThan(1)
+      }
+      // Needs attention starts the next row.
+      expect(cards.attention?.top).toBeGreaterThan(first?.bottom ?? 0)
+    })
+    await Promise.all(
+      ids.map(async (id) => {
+        const card = document.querySelector(`[data-dashboard-card="${id}"]`)
+        if (!card) throw new Error(`${id} is not drawn`)
+        await waitFor(() =>
+          expect(
+            card.querySelector('.recharts-cartesian-grid')?.getBoundingClientRect().height,
+          ).toBeGreaterThan(100),
+        )
+        await expect(overflowing(card)).toEqual([])
+      }),
+    )
+  },
+}
+export const ThreeInARowDark = dark(ThreeInARow)

@@ -51,6 +51,8 @@ const compact = new Intl.NumberFormat(numberLocale, {
   notation: 'compact',
   maximumFractionDigits: 1,
 })
+// Room for a whole figure such as 148'550 or -1,2 Mio.: compact notation keeps thousands in full in German.
+const Y_AXIS_WIDTH = 56
 const chartConfig = {
   income: { label: translate('income2'), color: SERIES[0] },
   expenses: { label: translate('expenses'), color: SERIES[1] },
@@ -190,7 +192,7 @@ export function CashFlowCard({ className }: { className?: string }) {
                 tickFormatter={tickDate(period)}
               />
               <YAxis
-                width={44}
+                width={Y_AXIS_WIDTH}
                 tickLine={false}
                 axisLine={false}
                 allowDecimals={false}
@@ -407,7 +409,7 @@ function YearsChart({
             tickFormatter={(month: number) => calendarMonth(month, 'short')}
           />
           <YAxis
-            width={44}
+            width={Y_AXIS_WIDTH}
             tickLine={false}
             axisLine={false}
             allowDecimals={false}

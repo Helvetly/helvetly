@@ -3,7 +3,7 @@ import { Button } from '@helvetly/ui/components/button'
 import { Checkbox } from '@helvetly/ui/components/checkbox'
 import { Popover, PopoverContent, PopoverTrigger } from '@helvetly/ui/components/popover'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@helvetly/ui/components/tooltip'
-import { ArrowDown, ArrowUp, RotateCcw, SlidersHorizontal } from 'lucide-react'
+import { ArrowDown, ArrowUp, Columns3, RotateCcw, SlidersHorizontal } from 'lucide-react'
 import {
   useId,
   useLayoutEffect,
@@ -27,6 +27,7 @@ import {
   moveDashboardCard,
   packDashboardRows,
   passesMiddle,
+  THIRD,
   type CardSpan,
   type DashboardLayout,
 } from './dashboard-layout'
@@ -36,7 +37,10 @@ export type DashboardCardEntry = {
   id: string
   label: string
   Component: ComponentType<{ className?: string }>
-  /** The card's share of a 12-column row: charts prefer two thirds and take at least half, lists a third. */
+  /**
+   * The card's share of a 12-column row: charts prefer two thirds and take at least half, lists a third. A chart the
+   * person narrows takes a third on a wide page (`THIRD`), so three cards fit in a row.
+   */
   span: CardSpan
   /** Shown to anyone with one of these permissions. */
   requiresAny: readonly Need[]
@@ -45,7 +49,9 @@ export type DashboardCardEntry = {
 }
 
 const CHART: CardSpan = { min: 6, preferred: 8 }
-const LIST: CardSpan = { min: 4, preferred: 4 }
+const LIST = THIRD
+/** Whether a card can be narrowed: it is wider than a third by default. */
+const narrowable = (card: DashboardCardEntry) => card.span.min > THIRD.min
 // Whole class names, so Tailwind sees each span.
 const SPANS: Record<number, string> = {
   1: '@4xl/dashboard:col-span-1',
@@ -60,6 +66,21 @@ const SPANS: Record<number, string> = {
   10: '@4xl/dashboard:col-span-10',
   11: '@4xl/dashboard:col-span-11',
   12: '@4xl/dashboard:col-span-12',
+}
+// From 64rem a narrowed chart takes a third; between 56rem and 64rem it keeps its own span, too tight for three.
+const WIDE_SPANS: Record<number, string> = {
+  1: '@5xl/dashboard:col-span-1',
+  2: '@5xl/dashboard:col-span-2',
+  3: '@5xl/dashboard:col-span-3',
+  4: '@5xl/dashboard:col-span-4',
+  5: '@5xl/dashboard:col-span-5',
+  6: '@5xl/dashboard:col-span-6',
+  7: '@5xl/dashboard:col-span-7',
+  8: '@5xl/dashboard:col-span-8',
+  9: '@5xl/dashboard:col-span-9',
+  10: '@5xl/dashboard:col-span-10',
+  11: '@5xl/dashboard:col-span-11',
+  12: '@5xl/dashboard:col-span-12',
 }
 
 /** Every card below the key figures, in its default order. A new card joins saved layouts at its place here. */
@@ -176,16 +197,22 @@ export function DashboardGrid({
   const [blank, setBlank] = useState<string[]>([])
   const grid = useRef<HTMLDivElement>(null)
   const order = lift?.order ?? layout.order
-  const spans = new Map(
-    packDashboardRows(
-      cards
-        .filter((card) => !blank.includes(card.id))
-        .toSorted((a, b) => order.indexOf(a.id) - order.indexOf(b.id))
-        .map((card) => ({ id: card.id, ...card.span })),
+  const laidOut = cards
+    .filter((card) => !blank.includes(card.id))
+    .toSorted((a, b) => order.indexOf(a.id) - order.indexOf(b.id))
+  const pack = (narrowed: readonly string[]) =>
+    new Map(
+      packDashboardRows(
+        laidOut.map((card) => ({
+          id: card.id,
+          ...(narrowed.includes(card.id) ? THIRD : card.span),
+        })),
+      )
+        .flat()
+        .map(({ id, span }) => [id, span]),
     )
-      .flat()
-      .map(({ id, span }) => [id, span]),
-  )
+  const spans = pack([])
+  const wideSpans = pack(layout.narrow)
   // Window listeners read the latest values, not the render they were added in.
   const latest = useRef({ lift, layout, onChange })
   useLayoutEffect(() => {
@@ -384,7 +411,8 @@ export function DashboardGrid({
   }
 
   return (
-    // One column on a narrow page; from 56rem twelve, in rows of one height (a chart card's) packed by `packDashboardRows`.
+    // One column on a narrow page; from 56rem twelve, in rows of one height (a chart card's) packed by `packDashboardRows`:
+    // up to two charts a row, from 64rem up to three when the person narrowed them.
     <div className="@container/dashboard">
       <div
         ref={grid}
@@ -410,7 +438,9 @@ export function DashboardGrid({
               },
             }}
           >
-            <card.Component className={`min-w-0 ${SPANS[spans.get(card.id) ?? 12]}`} />
+            <card.Component
+              className={`min-w-0 ${SPANS[spans.get(card.id) ?? 12]} ${WIDE_SPANS[wideSpans.get(card.id) ?? 12]}`}
+            />
           </CardDragContext>
         ))}
         <p id="dashboard-move-hint" className="sr-only">
@@ -438,7 +468,8 @@ export function DashboardCustomize({
   const changed =
     layout.hidden.length !== DEFAULT_HIDDEN.length ||
     layout.hidden.some((card) => !DEFAULT_HIDDEN.includes(card)) ||
-    layout.order.some((card, i) => card !== DEFAULT_CARD_ORDER[i])
+    layout.order.some((card, i) => card !== DEFAULT_CARD_ORDER[i]) ||
+    layout.narrow.length > 0
   const move = (card: DashboardCardEntry, target: string | undefined) => {
     if (!target) return
     onChange({ ...layout, order: moveDashboardCard(layout.order, card.id, target) })
@@ -498,6 +529,12 @@ export function DashboardCustomize({
                 >
                   {card.label}
                 </label>
+                {narrowable(card) ? (
+                  <NarrowToggle card={card} layout={layout} onChange={onChange} />
+                ) : (
+                  // Keeps the arrows of every row in one column.
+                  <span aria-hidden className="size-6 shrink-0" />
+                )}
                 {(
                   [
                     [-1, ArrowUp, 'dashboardMoveCardUp'],
@@ -548,5 +585,44 @@ export function DashboardCustomize({
         </div>
       </PopoverContent>
     </Popover>
+  )
+}
+
+/** Narrows a chart to a third of a row, so three cards fit side by side on a wide page; pressed again, back to its width. */
+function NarrowToggle({
+  card,
+  layout,
+  onChange,
+}: {
+  card: DashboardCardEntry
+  layout: DashboardLayout
+  onChange: (layout: DashboardLayout) => void
+}) {
+  const narrow = layout.narrow.includes(card.id)
+  const name = translate('dashboardNarrowCard', { name: card.label })
+  return (
+    <Tooltip>
+      <TooltipTrigger asChild>
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon-xs"
+          aria-label={name}
+          aria-pressed={narrow}
+          className="text-muted-foreground aria-pressed:bg-muted aria-pressed:text-foreground"
+          onClick={() =>
+            onChange({
+              ...layout,
+              narrow: narrow
+                ? layout.narrow.filter((id) => id !== card.id)
+                : [...layout.narrow, card.id],
+            })
+          }
+        >
+          <Columns3 aria-hidden className="stroke-[1.5]" />
+        </Button>
+      </TooltipTrigger>
+      <TooltipContent>{name}</TooltipContent>
+    </Tooltip>
   )
 }
