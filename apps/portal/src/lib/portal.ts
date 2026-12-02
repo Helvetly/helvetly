@@ -32,6 +32,8 @@ export type PortalSession = {
   participant?: { id: string; name: string; documents: boolean } | null
   /** A member's read-only preview of the client's portal: who started it; null for the client's own session. */
   preview?: { started_by: string } | null
+  /** The login's own portal language, saved to its account; "" (or absent) when it chose none. */
+  language?: string
 }
 
 export type PortalInvoice = {
@@ -154,6 +156,7 @@ export const portalKeys = {
   documents: ['portal', 'documents'] as const,
   signatures: ['portal', 'signatures'] as const,
   profile: ['portal', 'profile'] as const,
+  preferences: ['portal', 'preferences'] as const,
   scope: ['portal', 'scope'] as const,
 }
 
@@ -290,3 +293,14 @@ export const uploadPortalAvatar = (photo: Blob) => {
   return call<{ avatar_url: string }>('/avatar', { method: 'PUT', form })
 }
 export const deletePortalAvatar = () => call<void>('/avatar', { method: 'DELETE' })
+
+/**
+ * The login's languages: its own portal language (null: the browser's) and the client's language of emails and new
+ * documents (null for a participant, whose emails follow the client's).
+ */
+export type PortalPreferences = { portal_language: string | null; email_language: string | null }
+
+export const getPortalPreferences = () => call<PortalPreferences>('/preferences')
+/** Changes only the fields sent; a 422 names the bad one in `details.fields`. */
+export const savePortalPreferences = (preferences: Partial<PortalPreferences>) =>
+  call<PortalPreferences>('/preferences', { method: 'PUT', json: preferences })

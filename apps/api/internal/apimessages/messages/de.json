@@ -550,6 +550,7 @@
   "Only standard-rated (S) items have a VAT rate.": "Nur Artikel zum Normalsatz (S) haben einen MWST-Satz.",
   "Only standard-rated (S) lines have a VAT rate, and S needs one above 0.": "Nur Positionen zum Normalsatz (S) haben einen MWST-Satz. Für S muss der Satz über 0 liegen.",
   "Only standard-rated (S) lines have a VAT rate.": "Nur Positionen zum Normalsatz (S) haben einen MWST-Satz.",
+  "Only the client's own sign-in can change the language of its emails.": "Nur die eigene Anmeldung des Kunden kann die Sprache seiner E-Mails ändern.",
   "Only the current approved entry can be corrected; a draft is edited directly.": "Nur der aktuelle genehmigte Eintrag kann korrigiert werden. Einen Entwurf können Sie direkt bearbeiten.",
   "Open Billing to review your trial and compare the plans available after it ends.": "Öffnen Sie die Abrechnung, um Ihre Testphase zu prüfen und die danach verfügbaren Abos zu vergleichen.",
   "Open Books to review the closed period and export its records if you need a copy.": "Öffnen Sie die Buchhaltung, um die abgeschlossene Periode zu prüfen. Falls Sie eine Kopie brauchen, exportieren Sie die Buchungsdaten.",
@@ -1053,5 +1054,6 @@
   "Your new role determines which parts of this workspace you can see and what you can manage.": "Ihre neue Rolle legt fest, welche Teile dieses Arbeitsbereichs Sie sehen und was Sie verwalten können.",
   "Your verified email address remains a sign-in method.": "Ihre bestätigte E-Mail-Adresse bleibt eine Anmeldemethode.",
   "Your workspace permissions have changed. Ask again.": "Ihre Berechtigungen für den Arbeitsbereich haben sich geändert. Fragen Sie erneut.",
-  "Your workspace permissions have changed. Cancel and ask again.": "Ihre Berechtigungen für den Arbeitsbereich haben sich geändert. Brechen Sie ab und fragen Sie erneut."
+  "Your workspace permissions have changed. Cancel and ask again.": "Ihre Berechtigungen für den Arbeitsbereich haben sich geändert. Brechen Sie ab und fragen Sie erneut.",
+  "Choose one of the languages Helvetly is available in.": "Wählen Sie eine der Sprachen, in denen Helvetly verfügbar ist."
 }

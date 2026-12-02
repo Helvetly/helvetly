@@ -14,6 +14,7 @@ import { UnsubscribePage } from '@/components/notifications/unsubscribe-page'
 import { PageHeader } from '@/components/shell/page-header'
 import { EVENT_LABELS } from '@/lib/notifications'
 import {
+  germanNotifications,
   notificationHandlers,
   resetNotificationsMock,
   sampleNotifications,
@@ -105,6 +106,24 @@ export const BellAll: Story = {
       expect.stringMatching(/^\/notifications\/?$/),
     )
     await expect(bubble.getByRole('link', { name: 'Notification settings' })).toBeVisible()
+  },
+}
+
+/** A German reader: the API words each notification, its button and the settled text in the UI's language. */
+export const BellGerman: Story = {
+  render: () => bell(),
+  beforeEach: () => resetNotificationsMock(germanNotifications()),
+  play: async ({ canvasElement }) => {
+    const bubble = await openBell(canvasElement)
+    const needs = await bubble.findByRole('region', { name: 'Needs you' })
+    await expect(needs).toHaveTextContent('Rechnung RE-2026-0037 ist überfällig')
+    await expect(needs).toHaveTextContent('fällig am 3. Nov. 2026')
+    await expect(bubble.getByRole('region', { name: 'Updates' })).toHaveTextContent(
+      'Rechnung RE-2026-0042 wurde bezahlt',
+    )
+    await expect(
+      bubble.getByRole('link', { name: 'Rechnung RE-2026-0042 wurde bezahlt' }),
+    ).toBeVisible()
   },
 }
 
@@ -406,6 +425,19 @@ export const Page: Story = {
     // The button is also disabled while the request is pending: wait for the dots themselves.
     await waitFor(() => expect(canvas.queryAllByText('New')).toHaveLength(0))
     await expect(canvas.getByRole('button', { name: 'Mark all as read' })).toBeDisabled()
+  },
+}
+
+/** The page for a German reader: the API's words, and an import it already settled says so in German. */
+export const PageGerman: Story = {
+  render: page,
+  beforeEach: () => resetNotificationsMock(germanNotifications()),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement)
+    await expect(await canvas.findByText('Rechnung RE-2026-0042 wurde bezahlt')).toBeVisible()
+    await expect(canvas.getByText('Ihr Ausgabenimport ist bereit zur Prüfung')).toBeVisible()
+    await expect(canvas.getByTitle('Erledigt: Hier ist nichts mehr zu tun.')).toBeVisible()
+    await expect(canvas.getByText('12 Datensätze in 3 Dateien gefunden.')).toBeVisible()
   },
 }
 

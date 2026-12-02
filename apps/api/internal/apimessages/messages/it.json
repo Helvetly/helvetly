@@ -550,6 +550,7 @@
   "Only standard-rated (S) items have a VAT rate.": "Solo gli articoli ad aliquota normale (S) possono avere un’aliquota IVA.",
   "Only standard-rated (S) lines have a VAT rate, and S needs one above 0.": "Solo le righe ad aliquota normale (S) possono avere un’aliquota IVA, che deve essere superiore a 0.",
   "Only standard-rated (S) lines have a VAT rate.": "Solo le righe ad aliquota normale (S) possono avere un’aliquota IVA.",
+  "Only the client's own sign-in can change the language of its emails.": "Solo l’accesso proprio del cliente può modificare la lingua delle sue e-mail.",
   "Only the current approved entry can be corrected; a draft is edited directly.": "Puoi rettificare solo la registrazione approvata attuale. Puoi modificare direttamente una bozza.",
   "Open Billing to review your trial and compare the plans available after it ends.": "Apri Fatturazione per controllare la tua prova e confrontare i piani disponibili alla scadenza.",
   "Open Books to review the closed period and export its records if you need a copy.": "Apri Contabilità per verificare il periodo chiuso ed esportarne le registrazioni se ti serve una copia.",
@@ -1053,5 +1054,6 @@
   "Your new role determines which parts of this workspace you can see and what you can manage.": "Il tuo nuovo ruolo determina quali parti dello spazio di lavoro puoi vedere e cosa puoi gestire.",
   "Your verified email address remains a sign-in method.": "Il tuo indirizzo email verificato rimane un metodo di accesso.",
   "Your workspace permissions have changed. Ask again.": "I tuoi permessi nello spazio di lavoro sono cambiati. Ripeti la richiesta.",
-  "Your workspace permissions have changed. Cancel and ask again.": "I tuoi permessi nello spazio di lavoro sono cambiati. Annulla e ripeti la richiesta."
+  "Your workspace permissions have changed. Cancel and ask again.": "I tuoi permessi nello spazio di lavoro sono cambiati. Annulla e ripeti la richiesta.",
+  "Choose one of the languages Helvetly is available in.": "Scegli una delle lingue in cui Helvetly è disponibile."
 }

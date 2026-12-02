@@ -78,6 +78,8 @@ export type Client = {
   portal_invited_at?: string | null
   /** The client's first portal sign-in; null before it. */
   portal_signed_in_at?: string | null
+  /** When the client chose `language` itself in the portal; null once a member changes it. */
+  language_chosen_in_portal_at?: string | null
   /** The UID under which the Swiss UID register lists the client as active (missing from an older API). */
   verified_uid?: string | null
   /** When the register last confirmed it. */

@@ -4,9 +4,11 @@ import (
 	"fmt"
 	"net/http"
 	"regexp"
+	"slices"
 	"strings"
 	"unicode/utf8"
 
+	"helvetly.com/api/internal/apimessages"
 	"helvetly.com/api/internal/store"
 )
 
@@ -18,6 +20,7 @@ func (s *Service) registerAccount(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/v1/account", s.SignedIn(s.account))
 	mux.HandleFunc("PATCH /api/v1/account", s.SignedIn(s.updateAccount))
 	mux.HandleFunc("DELETE /api/v1/account", s.SignedIn(s.closeAccount))
+	mux.HandleFunc("PUT /api/v1/account/language", s.SignedIn(s.setLanguage))
 	mux.HandleFunc("GET /api/v1/account/sessions", s.SignedIn(s.accountSessions))
 	mux.HandleFunc("DELETE /api/v1/account/sessions", s.SignedIn(s.deleteOtherSessions))
 	mux.HandleFunc("DELETE /api/v1/account/sessions/{id}", s.SignedIn(s.deleteAccountSession))
@@ -64,6 +67,27 @@ func (s *Service) updateAccount(w http.ResponseWriter, r *http.Request, sess sto
 		return
 	}
 	WriteJSON(w, http.StatusOK, map[string]any{"data": map[string]string{"id": u.ID, "email": u.Email, "name": u.Name, "avatar_url": u.AvatarURL}})
+}
+
+// setLanguage saves the language the person reads Helvetly in (the platform sends the one picked), for the emails
+// Helvetly writes to them, such as their notifications.
+func (s *Service) setLanguage(w http.ResponseWriter, r *http.Request, sess store.Session) {
+	var in struct {
+		Language string `json:"language"`
+	}
+	if !s.Decode(w, r, &in) {
+		return
+	}
+	if in.Language != "en" && !slices.Contains(apimessages.Languages, in.Language) {
+		s.WriteError(w, r, Error(http.StatusUnprocessableEntity, "validation_failed", "Check the highlighted fields.",
+			map[string]any{"fields": map[string]string{"language": "Choose one of the languages Helvetly is available in."}}))
+		return
+	}
+	if err := s.db.SetUserLanguage(r.Context(), sess.User.ID, in.Language); err != nil {
+		s.WriteError(w, r, err)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
 }
 
 func (s *Service) closeAccount(w http.ResponseWriter, r *http.Request, sess store.Session) {

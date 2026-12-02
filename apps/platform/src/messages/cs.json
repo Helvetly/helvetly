@@ -6400,6 +6400,8 @@
   "auditClientArchived": "Klient archivován",
   "auditClientRestored": "Klient obnoven",
   "auditSentenceMergedIntoParticipant": "{client} se stal účastníkem společnosti {company}; jeho záznamy byly přesunuty tam",
+  "auditSentenceEmailLanguageChosen": "{client} zvolil v portálu {language} pro e-maily a dokumenty",
+  "clientLanguageChosenInPortal": "Zvoleno klientem v portálu",
   "stagedTitle": "{count, plural, one {Nahrán # soubor} few {Nahrány # soubory} other {Nahráno # souborů}}",
   "stagedLead": "Vyberte, kam je umístit. Samotné nahrání je vloží do {folder}.",
   "stagedFiles": "Nahrané soubory",

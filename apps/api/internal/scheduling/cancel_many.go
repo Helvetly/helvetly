@@ -310,6 +310,11 @@ func (e *Emails) notifyHosts(ctx context.Context, c Change) error {
 		}
 		zone := ws.Location()
 		when := func(o store.SchedOccurrence) string { return formatWhen("en", o.StartsAt, o.EndsAt, zone, zone) }
+		// span: a session's times, so the notification is worded in each reader's language (when is the English).
+		span := func(o store.SchedOccurrence) map[string]any {
+			return map[string]any{"starts_at": o.StartsAt.UTC().Format(time.RFC3339), "ends_at": o.EndsAt.UTC().Format(time.RFC3339),
+				"when": when(o)}
+		}
 		type group struct {
 			to                        store.NotifyTo
 			first                     store.SchedOccurrence
@@ -317,6 +322,7 @@ func (e *Emails) notifyHosts(ctx context.Context, c Change) error {
 			sessions                  []map[string]any
 			pending, late, pendingAdd int
 			makeUps                   []string
+			makeUpSpans               []map[string]any
 		}
 		groups := map[string]*group{}
 		var keys []string
@@ -369,8 +375,9 @@ func (e *Emails) notifyHosts(ctx context.Context, c Change) error {
 					g.late++
 				}
 			}
-			g.sessions = append(g.sessions, map[string]any{"occurrence_id": o.ID, "title": sessionTitle(ev, o), "when": when(o),
-				"state": state, "late": late})
+			session := span(o)
+			session["occurrence_id"], session["title"], session["state"], session["late"] = o.ID, sessionTitle(ev, o), state, late
+			g.sessions = append(g.sessions, session)
 		}
 		for _, id := range c.MakeUpIDs {
 			o, err := q.SchedOccurrence(ctx, c.WorkspaceID, id, false)
@@ -379,6 +386,7 @@ func (e *Emails) notifyHosts(ctx context.Context, c Change) error {
 			}
 			g := groupOf(o.HostUserID)
 			g.makeUps = append(g.makeUps, when(o))
+			g.makeUpSpans = append(g.makeUpSpans, span(o))
 		}
 		if clientID == "" {
 			return nil
@@ -401,9 +409,9 @@ func (e *Emails) notifyHosts(ctx context.Context, c Change) error {
 				makeUp = "" // this host's series offered none
 			}
 			data := map[string]any{"occurrence_id": g.first.ID, "title": sessionTitle(g.event, g.first), "client_id": clientID,
-				"client_name": clients[clientID].Name, "starts_at": g.first.StartsAt.UTC().Format(time.RFC3339), "when": when(g.first),
+				"client_name": clients[clientID].Name, "starts_at": g.first.StartsAt.UTC().Format(time.RFC3339), "ends_at": g.first.EndsAt.UTC().Format(time.RFC3339), "when": when(g.first),
 				"count": len(g.sessions), "sessions": g.sessions, "reason": c.CancelReason, "late": g.late > 0,
-				"late_count": g.late, "pending_count": g.pending, "make_up": makeUp, "make_up_dates": g.makeUps,
+				"late_count": g.late, "pending_count": g.pending, "make_up": makeUp, "make_up_dates": g.makeUps, "make_ups": g.makeUpSpans,
 				"make_up_pending": g.pendingAdd}
 			if err := notifications.Notify(ctx, q, c.WorkspaceID, event, data, g.to, e.s.now()); err != nil {
 				return err

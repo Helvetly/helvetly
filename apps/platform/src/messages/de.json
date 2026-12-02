@@ -6399,6 +6399,8 @@
   "auditClientArchived": "Kunde archiviert",
   "auditClientRestored": "Kunde wiederhergestellt",
   "auditSentenceMergedIntoParticipant": "{client} zu Teilnehmenden von {company} gemacht; die Datensätze wurden dorthin verschoben",
+  "auditSentenceEmailLanguageChosen": "{client} hat im Portal {language} für E-Mails und Dokumente gewählt",
+  "clientLanguageChosenInPortal": "Vom Kunden im Portal gewählt",
   "stagedTitle": "{count, plural, one {# Datei hochgeladen} other {# Dateien hochgeladen}}",
   "stagedLead": "Wählen Sie, wohin sie kommen. „Einfach hochladen“ legt sie in {folder} ab.",
   "stagedFiles": "Hochgeladene Dateien",

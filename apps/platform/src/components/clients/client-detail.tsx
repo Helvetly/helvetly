@@ -616,13 +616,22 @@ function Detail({
                 value:
                   client.payment_terms_days === null ? '—' : `${client.payment_terms_days} days`,
               },
-              { label: translate('documentsIn'), value: languageName(client.language) ?? '—' },
+              {
+                label: translate('documentsIn'),
+                value: languageName(client.language) ?? '—',
+                note: client.language_chosen_in_portal_at
+                  ? translate('clientLanguageChosenInPortal')
+                  : undefined,
+              },
             ].map((tile) => (
               <div key={tile.label} className="grid gap-0.5 rounded-lg bg-muted/60 px-3 py-2.5">
                 <span className="text-[12px] text-muted-foreground">{tile.label}</span>
                 <span className="truncate text-[15px] font-medium" title={tile.hint}>
                   {tile.value}
                 </span>
+                {'note' in tile && tile.note && (
+                  <span className="text-caption text-muted-foreground">{tile.note}</span>
+                )}
               </div>
             ))}
           </div>

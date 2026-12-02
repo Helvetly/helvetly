@@ -502,3 +502,9 @@ func taxNumberOf(country string) func(string) (string, string) {
 	}
 	return clients.NormaliseVATNumber
 }
+
+// DocumentLanguage is the workspace's language of invoices, quotes and client email, for a client without its own.
+func DocumentLanguage(ctx context.Context, q store.Q, workspaceID string) (string, error) {
+	set, err := loadSettings(ctx, q, workspaceID)
+	return set.Language, err
+}

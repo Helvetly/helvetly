@@ -24,7 +24,7 @@ import { Check, Globe, Languages } from 'lucide-react'
 import type { ReactNode, RefObject } from 'react'
 
 /** Reloads the page in `language`, so module-level labels change too. */
-function switchLanguage(language: string) {
+export function switchLanguage(language: string) {
   const path = window.location.pathname + window.location.search + window.location.hash
   if (browserLanguage) {
     window.location.assign(languageHref(path, language))
@@ -107,8 +107,18 @@ export function useCurrentLanguage() {
   }
 }
 
-/** The language picker's contents: every language as a button, the current one pressed. */
-function LanguageDialogContent({ returnFocus }: { returnFocus?: RefObject<HTMLElement | null> }) {
+/**
+ * The language picker's contents: every language as a button, the current one pressed. `onChoose` runs before the
+ * reload (the portal saves the choice to the person's account); the page switches even when it fails, since the
+ * choice still holds on this device.
+ */
+function LanguageDialogContent({
+  returnFocus,
+  onChoose,
+}: {
+  returnFocus?: RefObject<HTMLElement | null>
+  onChoose?: (language: string) => Promise<unknown>
+}) {
   const current = useLanguage()
   const translate = useTranslate()
   return (
@@ -134,7 +144,11 @@ function LanguageDialogContent({ returnFocus }: { returnFocus?: RefObject<HTMLEl
             variant="outline"
             aria-pressed={language === current}
             className="justify-start aria-pressed:border-brand-solid/45 aria-pressed:bg-brand-surface/40"
-            onClick={() => switchLanguage(language)}
+            onClick={() =>
+              void (onChoose?.(language) ?? Promise.resolve())
+                .catch(() => undefined)
+                .finally(() => switchLanguage(language))
+            }
           >
             <Flag region={languageFlags[language] ?? ''} className="h-3 w-4 shrink-0 rounded-xs" />
             <span className="flex-1 text-left">{details.name}</span>
@@ -154,15 +168,17 @@ export function LanguageDialog({
   open,
   onOpenChange,
   returnFocus,
+  onChoose,
 }: {
   open: boolean
   onOpenChange: (open: boolean) => void
   returnFocus: RefObject<HTMLElement | null>
+  onChoose?: (language: string) => Promise<unknown>
 }) {
   if (Object.keys(locales).length < 2) return null
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <LanguageDialogContent returnFocus={returnFocus} />
+      <LanguageDialogContent returnFocus={returnFocus} onChoose={onChoose} />
     </Dialog>
   )
 }

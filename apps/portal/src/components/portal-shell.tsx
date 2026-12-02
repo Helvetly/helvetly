@@ -1,4 +1,5 @@
 'use client'
+import { locales } from '@helvetly/i18n'
 import { Button } from '@helvetly/ui/components/button'
 import {
   DropdownMenu,
@@ -10,8 +11,12 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@helvetly/ui/components/dropdown-menu'
-import { useTranslate } from '@helvetly/ui/components/language-provider'
-import { LanguageDialog, LanguageMenuItem } from '@helvetly/ui/components/language-switcher'
+import { useLanguage, useTranslate } from '@helvetly/ui/components/language-provider'
+import {
+  LanguageDialog,
+  LanguageMenuItem,
+  switchLanguage,
+} from '@helvetly/ui/components/language-switcher'
 import { Loader } from '@helvetly/ui/components/loader'
 import { ThemeToggle } from '@helvetly/ui/components/theme-toggle'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@helvetly/ui/components/tooltip'
@@ -49,6 +54,7 @@ import {
   isPortalClosed,
   portalKeys,
   portalScopeQuery,
+  savePortalPreferences,
   signOutPortal,
   loginKey,
   switchPortalClient,
@@ -373,6 +379,25 @@ function markScrolled(header: HTMLElement | null) {
 }
 
 /**
+ * Switches to the login's saved portal language once per login, so it follows the person to every device. A link's
+ * `?lang` wins for that visit, and a member's preview keeps the member's own language.
+ */
+function useSavedLanguage(session: PortalSession | null | undefined) {
+  const current = useLanguage()
+  const checked = useRef('')
+  useEffect(() => {
+    if (!session) return
+    const login = loginKey({ id: session.client.id, participant_id: session.participant?.id })
+    if (checked.current === login) return
+    checked.current = login
+    const saved = session.language
+    if (!saved || saved === current || session.preview || !(saved in locales)) return
+    if (new URLSearchParams(window.location.search).has('lang')) return
+    switchLanguage(saved)
+  }, [session, current])
+}
+
+/**
  * Gate and frame of every portal page: no session goes to the portal's own sign-in. `logoUrl` is the
  * supplier's logo when the portal knows it (initials otherwise).
  */
@@ -399,6 +424,8 @@ export function PortalShell({ children, logoUrl }: { children: ReactNode; logoUr
   useEffect(() => {
     if (session === null) router.replace(scoped('/login'))
   }, [session, router])
+
+  useSavedLanguage(session)
 
   if (isPortalClosed(scope.error)) return <PortalNotFound closed />
   if (!session && sessionError) return <PortalLoadError retry={() => void refetch()} />
@@ -472,6 +499,11 @@ export function PortalShell({ children, logoUrl }: { children: ReactNode; logoUr
                 open={languageOpen}
                 onOpenChange={setLanguageOpen}
                 returnFocus={accountButton}
+                onChoose={
+                  session.preview
+                    ? undefined
+                    : (language) => savePortalPreferences({ portal_language: language })
+                }
               />
             </div>
           </div>

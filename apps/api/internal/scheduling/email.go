@@ -620,7 +620,7 @@ func (e *Emails) notifyHost(ctx context.Context, c Change) error {
 			}
 		}
 		data := map[string]any{"occurrence_id": o.ID, "title": sessionTitle(ev, o), "client_id": o.ClientID,
-			"client_name": clients[o.ClientID].Name, "starts_at": o.StartsAt.UTC().Format(time.RFC3339),
+			"client_name": clients[o.ClientID].Name, "starts_at": o.StartsAt.UTC().Format(time.RFC3339), "ends_at": o.EndsAt.UTC().Format(time.RFC3339),
 			"when": formatWhen("en", o.StartsAt, o.EndsAt, ws.Location(), ws.Location())}
 		for k, v := range extra {
 			data[k] = v

@@ -550,6 +550,7 @@
   "Only standard-rated (S) items have a VAT rate.": "Seuls les articles soumis au taux normal (S) ont un taux de TVA.",
   "Only standard-rated (S) lines have a VAT rate, and S needs one above 0.": "Seules les lignes soumises au taux normal (S) ont un taux de TVA. Pour S, ce taux doit être supérieur à 0.",
   "Only standard-rated (S) lines have a VAT rate.": "Seules les lignes soumises au taux normal (S) ont un taux de TVA.",
+  "Only the client's own sign-in can change the language of its emails.": "Seule la connexion propre du client peut modifier la langue de ses e-mails.",
   "Only the current approved entry can be corrected; a draft is edited directly.": "Seule la saisie approuvée en vigueur peut être corrigée. Un brouillon se modifie directement.",
   "Open Billing to review your trial and compare the plans available after it ends.": "Ouvrez Facturation pour consulter votre essai et comparer les abonnements disponibles après sa fin.",
   "Open Books to review the closed period and export its records if you need a copy.": "Ouvrez Comptabilité pour consulter la période clôturée et exporter ses écritures si vous en avez besoin.",
@@ -1053,5 +1054,6 @@
   "Your new role determines which parts of this workspace you can see and what you can manage.": "Votre nouveau rôle détermine les parties de cet espace de travail que vous pouvez consulter et ce que vous pouvez gérer.",
   "Your verified email address remains a sign-in method.": "Votre adresse e-mail vérifiée reste un mode de connexion.",
   "Your workspace permissions have changed. Ask again.": "Vos autorisations dans l’espace de travail ont changé. Renouvelez votre demande.",
-  "Your workspace permissions have changed. Cancel and ask again.": "Vos autorisations dans l’espace de travail ont changé. Annulez la demande et renouvelez-la."
+  "Your workspace permissions have changed. Cancel and ask again.": "Vos autorisations dans l’espace de travail ont changé. Annulez la demande et renouvelez-la.",
+  "Choose one of the languages Helvetly is available in.": "Choisissez l’une des langues dans lesquelles Helvetly est disponible."
 }

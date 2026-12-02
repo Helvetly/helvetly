@@ -1,6 +1,6 @@
 'use client'
 
-import { saveFormatLocale } from '@helvetly/i18n'
+import { locale, saveFormatLocale } from '@helvetly/i18n'
 import { useQuery, useQueryClient, type QueryKey } from '@tanstack/react-query'
 import { useCallback } from 'react'
 
@@ -34,11 +34,17 @@ export function useAuthConfig() {
 /**
  * Every read of the session goes through here: it also keeps the CSRF token, the workspace's time zone and its
  * number and date format, which formatters read once at load: a changed format reloads the page, as a language does.
+ * The UI's language is saved for the person, so Helvetly's emails to them (notifications) are written in it.
  */
 async function fetchSession() {
   const session = await api.session()
   setCsrfToken(session.csrf_token)
   setWorkspaceTimezone(session.workspace.timezone)
+  // Optional: an older API (or a partial test fixture) has no language to keep in sync.
+  if (session.user?.language !== undefined && session.user.language !== locale) {
+    session.user.language = locale
+    api.setLanguage(locale).catch(() => {}) // best effort: the next session read tries again
+  }
   if (saveFormatLocale(session.workspace.number_format ?? null)) window.location.reload()
   return session
 }

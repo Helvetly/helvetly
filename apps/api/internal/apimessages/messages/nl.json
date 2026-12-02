@@ -550,6 +550,7 @@
   "Only standard-rated (S) items have a VAT rate.": "Alleen artikelen met het standaardtarief (S) hebben een btw-tarief.",
   "Only standard-rated (S) lines have a VAT rate, and S needs one above 0.": "Alleen regels met het standaardtarief (S) hebben een btw-tarief. Voor S moet dat tarief hoger zijn dan 0.",
   "Only standard-rated (S) lines have a VAT rate.": "Alleen regels met het standaardtarief (S) hebben een btw-tarief.",
+  "Only the client's own sign-in can change the language of its emails.": "Alleen de eigen aanmelding van de klant kan de taal van zijn e-mails wijzigen.",
   "Only the current approved entry can be corrected; a draft is edited directly.": "Je kunt alleen de huidige goedgekeurde boeking corrigeren. Een concept kun je direct aanpassen.",
   "Open Billing to review your trial and compare the plans available after it ends.": "Open Facturering om je proefperiode te bekijken en de abonnementen te vergelijken die daarna beschikbaar zijn.",
   "Open Books to review the closed period and export its records if you need a copy.": "Open Boekhouding om de afgesloten periode te bekijken en de administratie te exporteren als je een kopie nodig hebt.",
@@ -1053,5 +1054,6 @@
   "Your new role determines which parts of this workspace you can see and what you can manage.": "Je nieuwe rol bepaalt welke delen van deze werkruimte je kunt zien en wat je kunt beheren.",
   "Your verified email address remains a sign-in method.": "Je kunt nog steeds inloggen met je geverifieerde e-mailadres.",
   "Your workspace permissions have changed. Ask again.": "Je rechten in de werkruimte zijn gewijzigd. Stel je vraag opnieuw.",
-  "Your workspace permissions have changed. Cancel and ask again.": "Je rechten in de werkruimte zijn gewijzigd. Annuleer en stel je vraag opnieuw."
+  "Your workspace permissions have changed. Cancel and ask again.": "Je rechten in de werkruimte zijn gewijzigd. Annuleer en stel je vraag opnieuw.",
+  "Choose one of the languages Helvetly is available in.": "Kies een van de talen waarin Helvetly beschikbaar is."
 }
