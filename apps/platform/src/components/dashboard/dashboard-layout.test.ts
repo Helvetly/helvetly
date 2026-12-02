@@ -3,13 +3,14 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import {
   dashboardLayoutKey,
+  dropBeside,
   loadDashboardLayout,
   mergeDashboardLayout,
   moveDashboardCard,
   packDashboardRows,
   passesMiddle,
   saveDashboardLayout,
-  THIRD,
+  type CardWidth,
 } from './dashboard-layout'
 
 const cards = ['cash-flow', 'year-over-year', 'attention', 'spending']
@@ -20,11 +21,16 @@ afterEach(() => {
   localStorage.clear()
 })
 
-const chart = (id: string) => ({ id, min: 6, preferred: 8 })
-const list = (id: string) => ({ id, min: 4, preferred: 4 })
-const third = (id: string) => ({ id, ...THIRD })
-const spans = (packed: Parameters<typeof packDashboardRows>[0]) =>
-  packDashboardRows(packed).map((row) => row.map(({ id, span }) => `${id}:${span}`))
+/** Cards as `id:width`, e.g. `cash:8`. */
+const sized = (...row: string[]) =>
+  row.map((card) => {
+    const [id = '', width] = card.split(':')
+    return { id, width: Number(width) as CardWidth }
+  })
+const spans = (...list: string[]) =>
+  packDashboardRows(sized(...list)).map((row) => row.map(({ id, span }) => `${id}:${span}`))
+const drop = (row: string[], id: string, target: string, after = false) =>
+  dropBeside(sized(...row), id, target, after)?.map(({ id: card, width }) => `${card}:${width}`)
 
 describe('dashboard layout', () => {
   it('keeps the saved order and visibility, ignoring removed and repeated cards', () => {
@@ -36,14 +42,34 @@ describe('dashboard layout', () => {
     ).toEqual({
       order: ['attention', 'year-over-year', 'cash-flow', 'spending'],
       hidden: ['spending'],
-      narrow: [],
+      widths: {},
     })
   })
 
-  it('keeps the narrowed cards that still exist', () => {
+  it('keeps the valid widths of cards that still exist', () => {
     expect(
-      mergeDashboardLayout(cards, { narrow: ['cash-flow', 'removed', 'cash-flow', 3] }).narrow,
-    ).toEqual(['cash-flow'])
+      mergeDashboardLayout(cards, {
+        widths: { 'cash-flow': 4, attention: 12, spending: 5, removed: 6, 'year-over-year': '6' },
+      }).widths,
+    ).toEqual({ 'cash-flow': 4, attention: 12 })
+  })
+
+  it('turns the narrowed cards of an older layout into thirds, keeping order and hidden cards', () => {
+    expect(
+      mergeDashboardLayout(cards, {
+        order: ['attention', 'year-over-year', 'cash-flow', 'spending'],
+        hidden: ['spending'],
+        narrow: ['cash-flow', 'removed', 'cash-flow', 3],
+      }),
+    ).toEqual({
+      order: ['attention', 'year-over-year', 'cash-flow', 'spending'],
+      hidden: ['spending'],
+      widths: { 'cash-flow': 4 },
+    })
+    // A width chosen since wins over the old flag.
+    expect(
+      mergeDashboardLayout(cards, { narrow: ['cash-flow'], widths: { 'cash-flow': 12 } }).widths,
+    ).toEqual({ 'cash-flow': 12 })
   })
 
   it('keeps a card hidden by default until a saved layout shows it', () => {
@@ -55,7 +81,7 @@ describe('dashboard layout', () => {
     ).toEqual({
       order: all,
       hidden: ['spending', 'active-clients'],
-      narrow: [],
+      widths: {},
     })
     // Shown under Customize: saved in the order and not hidden, so it stays.
     expect(
@@ -70,28 +96,32 @@ describe('dashboard layout', () => {
 
   it('uses defaults for missing or malformed data', () => {
     for (const stored of [null, 2, { order: 'attention', hidden: 'spending' }]) {
-      expect(mergeDashboardLayout(cards, stored)).toEqual({ order: cards, hidden: [], narrow: [] })
+      expect(mergeDashboardLayout(cards, stored)).toEqual({ order: cards, hidden: [], widths: {} })
     }
     localStorage.setItem(key, '{')
-    expect(loadDashboardLayout(key, cards)).toEqual({ order: cards, hidden: [], narrow: [] })
+    expect(loadDashboardLayout(key, cards)).toEqual({ order: cards, hidden: [], widths: {} })
   })
 
   it('persists and resets one workspace and user independently', () => {
-    const saved = { order: cards.toReversed(), hidden: ['attention'], narrow: ['cash-flow'] }
+    const saved = {
+      order: cards.toReversed(),
+      hidden: ['attention'],
+      widths: { 'cash-flow': 4 as const },
+    }
     saveDashboardLayout(key, saved)
     expect(loadDashboardLayout(key, cards)).toEqual(saved)
     expect(loadDashboardLayout(dashboardLayoutKey('other', 'user'), cards).hidden).toEqual([])
     expect(loadDashboardLayout(dashboardLayoutKey('workspace', 'other'), cards).hidden).toEqual([])
     saveDashboardLayout(key, null)
-    expect(loadDashboardLayout(key, cards)).toEqual({ order: cards, hidden: [], narrow: [] })
+    expect(loadDashboardLayout(key, cards)).toEqual({ order: cards, hidden: [], widths: {} })
   })
 
   it('handles unavailable local storage', () => {
     vi.spyOn(window, 'localStorage', 'get').mockImplementation(() => {
       throw new Error('Storage blocked')
     })
-    expect(loadDashboardLayout(key, cards)).toEqual({ order: cards, hidden: [], narrow: [] })
-    expect(() => saveDashboardLayout(key, { order: cards, hidden: [], narrow: [] })).not.toThrow()
+    expect(loadDashboardLayout(key, cards)).toEqual({ order: cards, hidden: [], widths: {} })
+    expect(() => saveDashboardLayout(key, { order: cards, hidden: [], widths: {} })).not.toThrow()
     expect(() => saveDashboardLayout(key, null)).not.toThrow()
   })
 
@@ -124,40 +154,78 @@ describe('dashboard layout', () => {
     expect(passesMiddle(target, { x: 110, y: 80 }, false, false)).toBe(false)
   })
   describe('row packing', () => {
-    it('fills every row exactly, in order', () => {
-      expect(spans([chart('a'), list('b'), chart('c'), list('d')])).toEqual([
+    it('fills rows in order at the chosen widths', () => {
+      expect(spans('a:8', 'b:4', 'c:8', 'd:4')).toEqual([
         ['a:8', 'b:4'],
         ['c:8', 'd:4'],
       ])
+      expect(spans('a:4', 'b:4', 'c:4', 'd:12')).toEqual([['a:4', 'b:4', 'c:4'], ['d:12']])
+      expect(spans('a:6', 'b:6', 'c:4')).toEqual([['a:6', 'b:6'], ['c:12']])
     })
-    it('keeps two charts together at half and half, and moves a list on to the next row', () => {
-      expect(spans([chart('cash'), chart('years'), list('attention')])).toEqual([
-        ['cash:6', 'years:6'],
-        ['attention:12'],
-      ])
-      // Needs attention moved to the bottom: the charts share their row.
-      expect(spans([chart('cash'), chart('years'), list('spend'), list('attention')])).toEqual([
-        ['cash:6', 'years:6'],
-        ['spend:6', 'attention:6'],
+    it('stretches the cards of a row with room left to fill it', () => {
+      // Two thirds show as halves; a card alone fills its row.
+      expect(spans('a:4', 'b:4')).toEqual([['a:6', 'b:6']])
+      expect(spans('a:4')).toEqual([['a:12']])
+      expect(spans('a:8', 'b:8')).toEqual([['a:12'], ['b:12']])
+      // The next card does not fit: the row's two cards share what is left.
+      expect(spans('a:4', 'b:6', 'c:4')).toEqual([['a:5', 'b:7'], ['c:12']])
+      expect(spans('a:4', 'b:4', 'c:8', 'd:4')).toEqual([
+        ['a:6', 'b:6'],
+        ['c:8', 'd:4'],
       ])
     })
-    it('shares leftover room evenly, so small cards never end narrow beside wide', () => {
-      expect(spans([list('a'), list('b'), list('c')])).toEqual([['a:4', 'b:4', 'c:4']])
-      expect(spans([list('a'), list('b')])).toEqual([['a:6', 'b:6']])
-      expect(spans([chart('a')])).toEqual([['a:12']])
-      expect(spans([list('a'), chart('b')])).toEqual([['a:4', 'b:8']])
-      expect(spans([chart('a'), list('b'), list('c')])).toEqual([['a:8', 'b:4'], ['c:12']])
+    it('lays two to a row when packed at halves and full rows', () => {
+      // How the grid narrows three thirds where only two fit: thirds and halves become halves.
+      expect(spans('a:6', 'b:6', 'c:6', 'd:12')).toEqual([['a:6', 'b:6'], ['c:12'], ['d:12']])
     })
-    it('puts three narrowed charts in one row, and a narrowed chart beside a wide one', () => {
-      expect(spans([third('a'), third('b'), third('c'), chart('d')])).toEqual([
-        ['a:4', 'b:4', 'c:4'],
-        ['d:12'],
+  })
+
+  describe('dropping a card beside another', () => {
+    it('joins a row of two, its cards narrowing to thirds, and the row it left fills', () => {
+      // Spending | Year over year, then Needs attention | Cash flow; Needs attention dropped before Year over year.
+      expect(drop(['spend:4', 'years:8', 'attention:4', 'cash:8'], 'attention', 'years')).toEqual([
+        'spend:4',
+        'attention:4',
+        'years:4',
+        'cash:8',
       ])
-      expect(spans([third('a'), chart('b')])).toEqual([['a:4', 'b:8']])
-      expect(spans([third('a'), third('b'), list('c'), list('d')])).toEqual([
-        ['a:4', 'b:4', 'c:4'],
-        ['d:12'],
+      expect(spans('spend:4', 'attention:4', 'years:4', 'cash:8').map((row) => row.length)).toEqual(
+        [3, 1],
+      )
+    })
+    it('widens the row it left when the next card would otherwise move up into it', () => {
+      // Attention | Cash flow, then Spending | Year over year; Attention dropped after Spending.
+      const dropped = drop(
+        ['attention:4', 'cash:8', 'spend:4', 'years:8'],
+        'attention',
+        'spend',
+        true,
+      )
+      expect(dropped).toEqual(['cash:12', 'spend:4', 'attention:4', 'years:4'])
+      expect(spans(...(dropped ?? []))).toEqual([
+        ['cash:12'],
+        ['spend:4', 'attention:4', 'years:4'],
       ])
+    })
+    it('narrows the widest first and keeps widths that already fit', () => {
+      expect(drop(['a:12', 'b:4'], 'b', 'a')).toEqual(['b:4', 'a:8'])
+      expect(drop(['a:6', 'b:6', 'c:6'], 'c', 'b', true)).toEqual(['a:4', 'b:4', 'c:4'])
+      expect(drop(['a:4', 'b:8', 'c:12'], 'c', 'a')).toEqual(['c:4', 'a:4', 'b:4'])
+    })
+    it('moves within its own row', () => {
+      expect(drop(['a:4', 'b:4', 'c:4'], 'a', 'c', true)).toEqual(['b:4', 'c:4', 'a:4'])
+    })
+    it('only changes places beside a row of three', () => {
+      expect(drop(['a:4', 'b:4', 'c:4', 'd:12'], 'd', 'b', true)).toEqual([
+        'a:4',
+        'b:4',
+        'd:12',
+        'c:4',
+      ])
+    })
+    it('ignores a drop on itself or on an unknown card', () => {
+      expect(drop(['a:4', 'b:4'], 'a', 'a')).toBeUndefined()
+      expect(drop(['a:4', 'b:4'], 'a', 'z')).toBeUndefined()
     })
   })
 })
