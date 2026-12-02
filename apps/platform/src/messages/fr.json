@@ -6399,6 +6399,8 @@
   "auditClientArchived": "Client archivé",
   "auditClientRestored": "Client restauré",
   "auditSentenceMergedIntoParticipant": "{client} est devenu participant de {company} ; ses données y ont été déplacées",
+  "auditSentenceEmailLanguageChosen": "{client} a choisi {language} pour les e-mails et documents dans le portail",
+  "clientLanguageChosenInPortal": "Choisie par le client dans le portail",
   "stagedTitle": "{count, plural, one {# fichier téléversé} other {# fichiers téléversés}}",
   "stagedLead": "Choisissez où ils vont. « Simplement téléverser » les place dans {folder}.",
   "stagedFiles": "Fichiers téléversés",

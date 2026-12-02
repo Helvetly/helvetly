@@ -77,6 +77,18 @@ describe('eventSentence', () => {
       'Client portal address changed to new',
     ],
     [
+      'the client choosing its emails’ language in the portal',
+      {
+        kind: 'portal.email_language_chosen',
+        category: 'portal',
+        subject_type: 'client',
+        subject: null,
+        actor: null,
+        payload: { client_name: 'Acme AG', from: 'de', to: 'fr' },
+      },
+      'Acme AG chose French for emails and documents in the portal',
+    ],
+    [
       'a portal preview',
       {
         kind: 'portal.preview_started',

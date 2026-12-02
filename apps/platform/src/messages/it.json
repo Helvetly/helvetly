@@ -6399,6 +6399,8 @@
   "auditClientArchived": "Cliente archiviato",
   "auditClientRestored": "Cliente ripristinato",
   "auditSentenceMergedIntoParticipant": "{client} è diventato partecipante di {company}; i suoi dati sono stati spostati lì",
+  "auditSentenceEmailLanguageChosen": "{client} ha scelto {language} per e-mail e documenti nel portale",
+  "clientLanguageChosenInPortal": "Scelta dal cliente nel portale",
   "stagedTitle": "{count, plural, one {# file caricato} other {# file caricati}}",
   "stagedLead": "Scegli dove vanno. «Carica e basta» li mette in {folder}.",
   "stagedFiles": "File caricati",

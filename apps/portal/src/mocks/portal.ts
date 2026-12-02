@@ -10,6 +10,7 @@ import type {
   PortalInvoice,
   PortalProfile,
   PortalScope,
+  PortalPreferences,
   PortalSession,
 } from '@/lib/portal'
 
@@ -251,6 +252,9 @@ export const portalDocuments: PortalDocument[] = [
   },
 ]
 
+/** The client's login with no portal language of its own, its emails in German. */
+export const portalPreferences: PortalPreferences = { portal_language: null, email_language: 'de' }
+
 export const portalProfile: PortalProfile = {
   profile: {
     name: 'Keller AG',
@@ -325,6 +329,18 @@ export const portalHandlers = [
   http.get(`${P}/documents`, () => HttpResponse.json({ data: portalDocuments })),
   http.get(`${P}/signatures`, () => HttpResponse.json({ data: portalSignatures })),
   http.get(`${P}/profile`, () => HttpResponse.json(portalProfile)),
+  http.get(`${P}/preferences`, () => HttpResponse.json(portalPreferences)),
+  http.put(`${P}/preferences`, async ({ request }) =>
+    csrfOk(request)
+      ? HttpResponse.json({
+          ...portalPreferences,
+          ...((await request.json()) as Partial<PortalPreferences>),
+        })
+      : HttpResponse.json(
+          { error: { code: 'csrf_failed', message: 'Reload the page.' } },
+          { status: 403 },
+        ),
+  ),
   http.put(`${P}/avatar`, async ({ request }) => {
     if (!csrfOk(request))
       return HttpResponse.json(

@@ -57,9 +57,11 @@ type Client struct {
 	PortalEnabled      bool              `json:"portal_enabled"`
 	PortalInvitedAt    *time.Time        `json:"portal_invited_at"`   // when the portal invitation last went out
 	PortalSignedInAt   *time.Time        `json:"portal_signed_in_at"` // the client's first portal sign-in
-	VerifiedUID        *string           `json:"verified_uid"`        // the UID the Swiss UID register knows the client under
-	UIDVerifiedAt      *time.Time        `json:"uid_verified_at"`     // when the register last confirmed it
-	Contacts           []Contact         `json:"contacts"`
+	// LanguageChosenAt: when the client chose Language itself in the portal; nil once a member changes it.
+	LanguageChosenAt *time.Time `json:"language_chosen_in_portal_at"`
+	VerifiedUID      *string    `json:"verified_uid"`    // the UID the Swiss UID register knows the client under
+	UIDVerifiedAt    *time.Time `json:"uid_verified_at"` // when the register last confirmed it
+	Contacts         []Contact  `json:"contacts"`
 	// DocumentsTo: where a company's invoices and documents go, "company" or "participants" (the participant each is for).
 	DocumentsTo   string    `json:"documents_to"`
 	IsDraft       bool      `json:"is_draft"`
@@ -186,7 +188,7 @@ const clientStatusRank = `CASE WHEN c.archived_at IS NOT NULL THEN 4 WHEN NOT c.
 
 const clientColumns = `c.id, c.number, c.name, c.preferred_name, c.is_company, c.is_active, c.archived_at, c.email, c.billing_email, c.phone,
 	c.website, c.street, c.street_number, c.apt, c.zip, c.city, c.country, c.vat_number, c.language, c.currency,
-	c.payment_terms_days, c.internal_id, c.note, c.tags, c.created_at, c.updated_at, c.electronic_address, c.registration_number, c.dunning_enabled, c.einvoice_format, c.leitweg_id, c.region, c.portal_enabled, c.portal_invited_at, c.portal_signed_in_at, c.verified_uid, c.uid_verified_at, c.documents_to,
+	c.payment_terms_days, c.internal_id, c.note, c.tags, c.created_at, c.updated_at, c.electronic_address, c.registration_number, c.dunning_enabled, c.einvoice_format, c.leitweg_id, c.region, c.portal_enabled, c.portal_invited_at, c.portal_signed_in_at, c.verified_uid, c.uid_verified_at, c.documents_to, c.language_chosen_in_portal_at,
 	(SELECT count(*) FROM document_links l JOIN documents d ON d.id = l.document_id AND d.deleted_at IS NULL
 		WHERE l.target_type = 'client' AND l.target_id = c.id),
 	EXISTS (SELECT 1 FROM client_change_requests r WHERE r.client_id = c.id AND r.status = 'pending'),
@@ -198,7 +200,7 @@ func scanClient(row interface{ Scan(...any) error }) (Client, error) {
 	var c Client
 	err := row.Scan(&c.ID, &c.Number, &c.Name, &c.PreferredName, &c.IsCompany, &c.IsActive, &c.ArchivedAt, &c.Email, &c.BillingEmail, &c.Phone,
 		&c.Website, &c.Street, &c.StreetNumber, &c.Apt, &c.Zip, &c.City, &c.Country, &c.VATNumber, &c.Language, &c.Currency,
-		&c.PaymentTermsDays, &c.InternalID, &c.Note, &c.Tags, &c.CreatedAt, &c.UpdatedAt, &c.ElectronicAddress, &c.RegistrationNumber, &c.DunningEnabled, &c.EInvoiceFormat, &c.LeitwegID, &c.Region, &c.PortalEnabled, &c.PortalInvitedAt, &c.PortalSignedInAt, &c.VerifiedUID, &c.UIDVerifiedAt, &c.DocumentsTo, &c.FilesCount, &c.PendingChange, &c.Contacts)
+		&c.PaymentTermsDays, &c.InternalID, &c.Note, &c.Tags, &c.CreatedAt, &c.UpdatedAt, &c.ElectronicAddress, &c.RegistrationNumber, &c.DunningEnabled, &c.EInvoiceFormat, &c.LeitwegID, &c.Region, &c.PortalEnabled, &c.PortalInvitedAt, &c.PortalSignedInAt, &c.VerifiedUID, &c.UIDVerifiedAt, &c.DocumentsTo, &c.LanguageChosenAt, &c.FilesCount, &c.PendingChange, &c.Contacts)
 	address := map[string]*string{"street": c.Street, "street_number": c.StreetNumber, "zip": c.Zip, "city": c.City, "country": c.Country}
 	c.MissingFields = []string{}
 	for _, f := range DraftFields {
@@ -281,6 +283,9 @@ func (q Q) UpdateClient(ctx context.Context, workspaceID, id string, fields map[
 	set := "updated_at = $3"
 	for i, col := range cols {
 		set += ", " + col + " = $" + strconv.Itoa(4+i)
+		if col == "language" { // a member's different language replaces the client's own choice
+			set += ", language_chosen_in_portal_at = CASE WHEN c.language IS NOT DISTINCT FROM $" + strconv.Itoa(4+i) + "::text THEN c.language_chosen_in_portal_at END"
+		}
 	}
 	var before string
 	err = q.db.QueryRow(ctx, `UPDATE clients c SET `+set+` FROM (SELECT name FROM clients WHERE workspace_id = $1 AND id = $2 FOR UPDATE) old
@@ -595,6 +600,9 @@ func (q Q) UpdateContact(ctx context.Context, clientID, id string, fields map[st
 	set := "updated_at = $3"
 	for i, col := range cols {
 		set += ", " + col + " = $" + strconv.Itoa(4+i)
+		if col == "language" { // a member's different language replaces the client's own choice
+			set += ", language_chosen_in_portal_at = CASE WHEN c.language IS NOT DISTINCT FROM $" + strconv.Itoa(4+i) + "::text THEN c.language_chosen_in_portal_at END"
+		}
 	}
 	_, err = q.db.Exec(ctx, `UPDATE client_contacts SET `+set+` WHERE client_id = $1 AND id = $2`, append([]any{clientID, id, now}, args...)...)
 	if err != nil {

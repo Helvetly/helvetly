@@ -32,6 +32,7 @@ import {
 } from '@/lib/portal'
 
 import { cardClass, PageHeader, RetryAlert } from './portal-bits'
+import { PortalLanguageSettings } from './portal-language-settings'
 import { PortalPhoto } from './portal-photo'
 import { SettingsRow } from './portal-settings-row'
 import { PreviewLock } from './portal-shell'
@@ -444,6 +445,7 @@ export function PortalProfile() {
           </div>
         )}
       </form>
+      <PortalLanguageSettings />
     </div>
   )
 }

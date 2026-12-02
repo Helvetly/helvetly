@@ -130,3 +130,26 @@ test('the account-menu language row shows the current language and opens the lan
   await user.keyboard('{Escape}')
   expect(screen.getByRole('button', { name: 'Account' })).toHaveFocus()
 })
+
+test('the dialog saves the choice first and switches even when saving fails', async () => {
+  const user = userEvent.setup()
+  const assign = vi.fn<Location['assign']>()
+  vi.stubGlobal('location', { ...window.location, assign })
+  try {
+    for (const outcome of ['saved', 'failed']) {
+      const onChoose = vi.fn<(language: string) => Promise<unknown>>(() =>
+        outcome === 'saved' ? Promise.resolve() : Promise.reject(new Error('offline')),
+      )
+      const trigger = { current: null }
+      const { unmount } = render(
+        <LanguageDialog open onOpenChange={() => {}} returnFocus={trigger} onChoose={onChoose} />,
+      )
+      await user.click(screen.getByRole('button', { name: 'Italiano' }))
+      expect(onChoose).toHaveBeenCalledWith('it')
+      await vi.waitFor(() => expect(assign).toHaveBeenCalledTimes(outcome === 'saved' ? 1 : 2))
+      unmount()
+    }
+  } finally {
+    vi.unstubAllGlobals()
+  }
+})

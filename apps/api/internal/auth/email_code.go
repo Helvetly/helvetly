@@ -49,7 +49,7 @@ func (s *Service) emailStart(w http.ResponseWriter, r *http.Request) {
 	if !s.Decode(w, r, &in) {
 		return
 	}
-	if err := s.SendEmailCode(r, in.Email, "", true); err != nil {
+	if err := s.SendEmailCode(r, in.Email, "", "", true); err != nil {
 		s.WriteError(w, r, err)
 		return
 	}
@@ -60,7 +60,7 @@ func (s *Service) emailStart(w http.ResponseWriter, r *http.Request) {
 // names the workspace whose portal it is (the code then comes from that business) and passes deliver=false for an
 // address without access: the code is recorded (cooldown and limits count it alike) but never mailed, so the answers
 // cannot tell the two addresses apart.
-func (s *Service) SendEmailCode(r *http.Request, email, workspaceID string, deliver bool) error {
+func (s *Service) SendEmailCode(r *http.Request, email, workspaceID, language string, deliver bool) error {
 	if !s.cfg.EmailSignIn() {
 		return ErrNotFound
 	}
@@ -69,7 +69,7 @@ func (s *Service) SendEmailCode(r *http.Request, email, workspaceID string, deli
 		return &apiError{status: http.StatusTooManyRequests, code: "rate_limited", retryAfter: "3600",
 			message: "Too many codes requested from this network: try again later."}
 	}
-	return s.sendEmailCode(r.Context(), email, workspaceID, ip, deliver)
+	return s.sendEmailCode(r.Context(), email, workspaceID, language, ip, deliver)
 }
 
 // ConsumeEmailCode checks the address's code and spends it (single use) and returns the normalized address.
@@ -168,7 +168,7 @@ func sixDigits() string {
 	return fmt.Sprintf("%06d", n.Int64())
 }
 
-func (s *Service) sendEmailCode(ctx context.Context, email, workspaceID, ip string, deliver bool) error {
+func (s *Service) sendEmailCode(ctx context.Context, email, workspaceID, language, ip string, deliver bool) error {
 	email, err := normalizeEmail(email)
 	if err != nil {
 		return err
@@ -235,7 +235,7 @@ func (s *Service) sendEmailCode(ctx context.Context, email, workspaceID, ip stri
 			s.log.WarnContext(ctx, "portal sign-in code: brand", "error", err)
 			return errCodeNotSent
 		}
-		m = portalCodeMessage(email, code, workspaceID, brand)
+		m = portalCodeMessage(email, code, workspaceID, language, brand)
 	}
 	if err := s.mail.Send(ctx, m); err != nil {
 		s.log.WarnContext(ctx, "sign-in code email not sent", "error", err)
@@ -311,15 +311,18 @@ var portalCodeWords = map[string]struct{ subject, title, lead, use, ignore strin
 		"Non ha provato ad accedere? Può ignorare questa email: nessuno può accedere senza questo codice. Non lo condivida con nessuno."},
 }
 
-// portalCodeMessage is the code for a workspace's client portal, from the business in its language (Branded adds its
-// name, logo and details). Uncounted: no plan limit may stop or count a client's sign-in.
-func portalCodeMessage(to, code, workspaceID string, brand mailer.Brand) mailer.Message {
-	w, ok := portalCodeWords[brand.Language]
-	if !ok {
-		w = portalCodeWords["en"]
+// portalCodeMessage is the code for a workspace's client portal, from the business in the client's language, else
+// the business's (Branded adds its name, logo and details). Uncounted: no plan limit may stop or count a client's sign-in.
+func portalCodeMessage(to, code, workspaceID, language string, brand mailer.Brand) mailer.Message {
+	if _, ok := portalCodeWords[language]; !ok {
+		language = brand.Language
 	}
-	l := mailer.NewLetter(brand.Language).Lead(fmt.Sprintf(w.lead, brand.Name)).Code(code).Lead(w.use)
-	return mailer.Message{Workspace: workspaceID, Uncounted: true, Language: brand.Language, To: []string{to}, Subject: fmt.Sprintf(w.subject, code, brand.Name),
+	w, ok := portalCodeWords[language]
+	if !ok {
+		language, w = "en", portalCodeWords["en"]
+	}
+	l := mailer.NewLetter(language).Lead(fmt.Sprintf(w.lead, brand.Name)).Code(code).Lead(w.use)
+	return mailer.Message{Workspace: workspaceID, Uncounted: true, Language: language, To: []string{to}, Subject: fmt.Sprintf(w.subject, code, brand.Name),
 		Text: l.Text(), HTML: mailer.Title(w.title) + l.HTML(), Advisory: w.ignore}
 }
 

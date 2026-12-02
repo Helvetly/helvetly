@@ -109,8 +109,13 @@ func (s *Service) start(w http.ResponseWriter, r *http.Request) {
 	}
 	access, err := s.access(r, email)
 	if err == nil {
-		// Every address goes through the same cooldown and limits; only one with access gets the code.
-		err = s.auth.SendEmailCode(r, email, scopeWorkspace(r), len(access) > 0)
+		// Every address goes through the same cooldown and limits; only one with access gets the code, in the
+		// language of its first client (the business's when that client has none).
+		lang := ""
+		if len(access) > 0 {
+			lang = access[0].Language
+		}
+		err = s.auth.SendEmailCode(r, email, scopeWorkspace(r), lang, len(access) > 0)
 	}
 	if err != nil {
 		s.fail(w, r, err)
@@ -261,6 +266,11 @@ func (s *Service) getSession(w http.ResponseWriter, r *http.Request, sess store.
 	if err != nil {
 		return err
 	}
+	// The login's own interface language, which the portal switches to after sign-in; "" for the browser's.
+	language, err := s.db.Q.PortalLanguage(r.Context(), sess.ClientID, sess.Email)
+	if err != nil {
+		return err
+	}
 	var preview any
 	if sess.PreviewBy != "" {
 		preview = map[string]string{"started_by": sess.PreviewByName}
@@ -284,6 +294,7 @@ func (s *Service) getSession(w http.ResponseWriter, r *http.Request, sess store.
 		"clients":     clients,
 		"preview":     preview,
 		"participant": participant,
+		"language":    language,
 	})
 	return nil
 }
