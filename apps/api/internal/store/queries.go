@@ -8,6 +8,7 @@ import (
 
 type User struct {
 	ID, Email, Name, AvatarURL string
+	Language                   string // the language they read Helvetly in, "" until the platform saved it (sessions only)
 }
 
 type Workspace struct {
@@ -127,6 +128,12 @@ func (q Q) SetWorkspaceOnboarded(ctx context.Context, workspaceID, userID, terms
 	return err
 }
 
+// SetUserLanguage saves the language a person reads Helvetly in.
+func (q Q) SetUserLanguage(ctx context.Context, userID, language string) error {
+	_, err := q.db.Exec(ctx, `UPDATE users SET language = $2 WHERE id = $1 AND language IS DISTINCT FROM $2`, userID, language)
+	return err
+}
+
 // ---- sessions ----
 
 func (q Q) CreateSession(ctx context.Context, id, tokenHash, csrfToken, userID, workspaceID string, now, expires time.Time) error {
@@ -142,12 +149,12 @@ func (q Q) CreateSession(ctx context.Context, id, tokenHash, csrfToken, userID, 
 // SessionByToken: an unexpired session whose person is still a member of its workspace.
 func (q Q) SessionByToken(ctx context.Context, tokenHash string, now time.Time) (Session, error) {
 	var s Session
-	err := q.db.QueryRow(ctx, `SELECT s.id, s.csrf_token, `+userColumns+`, w.id, w.name, w.timezone, w.onboarded_at IS NOT NULL, w.plan_choice_required, w.logo_file_id, w.number_format, m.role, m.scopes, s.last_active_at FROM sessions s
+	err := q.db.QueryRow(ctx, `SELECT s.id, s.csrf_token, `+userColumns+`, w.id, w.name, w.timezone, w.onboarded_at IS NOT NULL, w.plan_choice_required, w.logo_file_id, w.number_format, m.role, m.scopes, s.last_active_at, coalesce(u.language, '') FROM sessions s
 		JOIN users u ON u.id = s.user_id
 		JOIN workspaces w ON w.id = s.workspace_id
 		JOIN workspace_members m ON m.workspace_id = s.workspace_id AND m.user_id = s.user_id
 		WHERE s.token_hash = $1 AND s.expires_at > $2 AND u.deleted_at IS NULL AND w.deleted_at IS NULL`, tokenHash, now).
-		Scan(&s.ID, &s.CSRFToken, &s.User.ID, &s.User.Email, &s.User.Name, &s.User.AvatarURL, &s.Workspace.ID, &s.Workspace.Name, &s.Workspace.Timezone, &s.Workspace.Onboarded, &s.Workspace.PlanChoiceRequired, &s.Workspace.LogoFileID, &s.Workspace.NumberFormat, &s.Role, &s.Scopes, &s.LastActiveAt)
+		Scan(&s.ID, &s.CSRFToken, &s.User.ID, &s.User.Email, &s.User.Name, &s.User.AvatarURL, &s.Workspace.ID, &s.Workspace.Name, &s.Workspace.Timezone, &s.Workspace.Onboarded, &s.Workspace.PlanChoiceRequired, &s.Workspace.LogoFileID, &s.Workspace.NumberFormat, &s.Role, &s.Scopes, &s.LastActiveAt, &s.User.Language)
 	return s, err
 }
 

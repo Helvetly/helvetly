@@ -14,29 +14,6 @@ import (
 // email's button to href.
 type message struct{ title, body, href, actor, actorID, action string }
 
-// actions label the email's button per event: what the reader does next on the page it opens.
-var actions = map[string]string{
-	"invoice.paid": "View invoice", "invoice.partly_paid": "View invoice", "invoice.overdue": "View invoice",
-	"dunning.sent": "View invoice", "instalment.issued": "View invoice", "einvoice.delivery_failed": "Check the invoice",
-	"einvoice.delivered": "View invoice", "client.change_requested": "Review the request", "portal.first_sign_in": "Open the client",
-	"portal.document_viewed": "Open the document", "signature.viewed": "View the request", "signature.signed": "View the request",
-	"signature.completed": "View the request", "signature.declined": "View the request", "expense.reimbursed": "View expense",
-	"engagement.draft_created": "Review the draft", "engagement.over_committed": "View engagement", "member.invited": "View members",
-	"member.joined": "View members", "member.role_changed": "View members", "member.removed": "View members",
-	"billing.trial_ending": "Choose a plan", "billing.payment_failed": "Update payment method",
-	"billing.payment_disputed":     "View billing",
-	"billing.subscription_changed": "View billing", "billing.limit_near": "Compare plans", "period.closed": "View periods",
-	"period.reopened": "View periods", "vat.return_due": "Open the VAT return", "import.ready": "Review the import",
-	"import.failed": "Open the import", "portal.domain_active": "View the portal settings",
-	"portal.domain_failed": "Check the domain", "portal.domain_released": "View the portal settings", "quote.accepted": "Make the invoice", "quote.declined": "View the quote",
-	"approval.requested": "Review the draft", "approval.approved": "Issue it", "approval.rejected": "Open the draft",
-	"scheduling.booked": "Open the session", "scheduling.booking_requested": "Review the booking",
-	"scheduling.cancel_requested": "Review the request", "scheduling.reschedule_requested": "Review the request",
-	"scheduling.cancelled_by_client": "Open the session", "scheduling.proposal_answered": "Open the session",
-	"scheduling.calendar_disconnected": "Connect it again", "scheduling.event_detached": "Open the session",
-	"documents.zip_ready": "Download the ZIP",
-}
-
 // data is a notification's stored fields; numbers read as their text.
 type data map[string]any
 
@@ -65,7 +42,11 @@ func (d data) list(key string) []string {
 
 // sessions is a client's batch as stored: each session's when, state (cancelled | requested) and lateness.
 func (d data) sessions() []data {
-	raw, _ := d["sessions"].([]any)
+	return d.maps("sessions")
+}
+
+func (d data) maps(key string) []data {
+	raw, _ := d[key].([]any)
 	out := make([]data, 0, len(raw))
 	for _, v := range raw {
 		if m, ok := v.(map[string]any); ok {
@@ -75,231 +56,231 @@ func (d data) sessions() []data {
 	return out
 }
 
-// render words a notification from its stored data, so wording changes reach old notifications too.
-func render(n store.Notification) message {
+// when words a session: English keeps the text stored with it; other languages word its start and end, falling back
+// to the stored text for notifications from before those were kept.
+func (r reader) when(d data) string {
+	if r.lang == "en" && d.s("when") != "" {
+		return d.s("when")
+	}
+	return or(r.span(d.s("starts_at"), d.s("ends_at")), d.s("when"))
+}
+
+// render words a notification from its stored data in the reader's language, so wording changes reach old
+// notifications too.
+func render(n store.Notification, r reader) message {
 	d := data{}
 	_ = json.Unmarshal(n.Data, &d)
-	m := words(n.Event, d)
+	m := words(r, n.Event, d)
 	if m.actor == "" { // the photo only of the member data names, never of a client a message names instead
 		m.actor, m.actorID = d.s("actor"), d.s("actor_id")
 	}
 	if m.href == "" {
 		m.href = "/notifications"
 	}
-	m.action = or(m.action, actions[n.Event], "Open Helvetly")
+	if m.action == "" {
+		m.action = r.t("action.default")
+		if _, ok := catalogs["en"]["action."+n.Event]; ok {
+			m.action = r.t("action." + n.Event)
+		}
+	}
 	return m
 }
 
-func words(event string, d data) message {
-	number := or(d.s("number"), "without a number")
+func words(r reader, event string, d data) message {
+	number := or(d.s("number"), r.t("noNumber"))
 	invoice := "/invoices?" + url.Values{"id": {d.s("invoice_id")}}.Encode()
 	money := strings.TrimSpace(d.s("currency") + " " + d.s("amount"))
+	client := d.s("client")
 	switch event {
 	case "invoice.paid":
-		m := message{title: "Invoice " + number + " was paid", href: invoice}
+		m := message{title: r.t("invoice.paid.title", "number", number), href: invoice}
 		if d.s("amount") != "" {
-			m.body = money + " received" + from(d.s("client")) + "."
+			m.body = r.t("invoice.paid.body", "money", money, "client", client)
 		}
 		return m
 	case "invoice.partly_paid":
-		body := money + " received" + from(d.s("client"))
+		body := r.t("invoice.partly_paid.body", "money", money, "client", client)
 		if d.s("open") != "" {
-			body += " · " + d.s("currency") + " " + d.s("open") + " still open"
+			body += " · " + r.t("invoice.partly_paid.open", "open", d.s("currency")+" "+d.s("open"))
 		}
-		return message{title: "Invoice " + number + " was partly paid", body: body, href: invoice}
+		return message{title: r.t("invoice.partly_paid.title", "number", number), body: body, href: invoice}
 	case "invoice.overdue":
-		return message{title: "Invoice " + number + " is overdue", body: strings.TrimSpace(money + " still open" + from(d.s("client")) +
-			", due on " + d.s("due_date") + "."), href: invoice}
+		return message{title: r.t("invoice.overdue.title", "number", number),
+			body: r.t("invoice.overdue.body", "money", money, "client", client, "date", r.date(d.s("due_date"))), href: invoice}
 	case "dunning.sent":
-		title := fmt.Sprintf("Payment reminder %s sent for invoice %s", or(d.s("level"), "1"), number)
+		title := r.t("dunning.sent.title", "level", or(d.s("level"), "1"), "number", number)
 		if d.s("title") != "" { // the step's name as sent; older events have only the level
-			title = d.s("title") + " sent for invoice " + number
+			title = r.t("dunning.sent.titleNamed", "title", d.s("title"), "number", number)
 		}
-		return message{title: title,
-			body: "To " + or(d.s("client"), "the client") + amountSuffix(money), href: invoice}
+		return message{title: title, body: r.t("dunning.sent.body", "client", client, "money", money), href: invoice}
 	case "instalment.issued":
-		return message{title: fmt.Sprintf("Instalment %s of %s issued as invoice %s", d.s("position"), d.s("count"), number),
-			body: strings.TrimSpace(money + " for " + or(d.s("client"), "the client")), href: invoice}
+		return message{title: r.t("instalment.issued.title", "position", d.s("position"), "count", d.s("count"), "number", number),
+			body: r.t("instalment.issued.body", "money", money, "client", client), href: invoice}
 	case "einvoice.delivery_failed":
-		return message{title: "E-invoice " + number + " could not be delivered", body: or(d.s("reason"), "The channel refused it."),
-			href: invoice}
+		body := r.t("einvoice.delivery_failed.body")
+		if d.s("reason") != "" {
+			body = r.reason(d.s("reason"))
+		}
+		return message{title: r.t("einvoice.delivery_failed.title", "number", number), body: body, href: invoice}
 	case "einvoice.delivered":
-		return message{title: "E-invoice " + number + " was delivered", body: "Through " + or(d.s("channel"), "the channel") + ".",
-			href: invoice}
+		return message{title: r.t("einvoice.delivered.title", "number", number),
+			body: r.t("einvoice.delivered.body", "channel", d.s("channel")), href: invoice}
 	case "client.change_requested":
-		return message{title: or(d.s("client_name"), "A client") + " asked to change their billing details",
-			body:  or(d.s("contact_name"), "The client") + " sent the change from the client portal. Approve or reject it on the client's page.",
+		return message{title: r.t("client.change_requested.title", "client", d.s("client_name")),
+			body:  r.t("client.change_requested.body", "contact", d.s("contact_name")),
 			href:  clientHref(d.s("client_id")),
 			actor: d.s("contact_name")}
 	case "approval.requested":
-		return message{title: or(d.s("actor"), "A team member") + " asks you to approve " + approvalDoc(d),
-			body: strings.TrimSpace(money + " · " + approvalStep(d).once), href: approvalHref(d, invoice)}
+		return message{title: r.t("approval.requested.title", approvalArgs(d)...),
+			body: strings.TrimSpace(money + " · " + r.t("approval.requested.body", approvalArgs(d)...)), href: approvalHref(d, invoice)}
 	case "approval.approved":
-		step := approvalStep(d)
-		return message{title: "Your " + approvalDoc(d) + " was approved", body: step.now, href: approvalHref(d, invoice),
-			action: step.action}
+		return message{title: r.t("approval.approved.title", approvalArgs(d)...), body: r.t("approval.approved.body", approvalArgs(d)...),
+			href: approvalHref(d, invoice), action: r.t("approval.approved.action", approvalArgs(d)...)}
 	case "approval.rejected":
-		body := "It is a draft again: change it and submit it again."
+		body := r.t("approval.rejected.body")
 		if d.s("comment") != "" {
 			body = "“" + d.s("comment") + "”"
 		}
-		return message{title: or(d.s("actor"), "A team member") + " rejected your " + approvalDoc(d), body: body,
-			href: approvalHref(d, invoice)}
+		return message{title: r.t("approval.rejected.title", approvalArgs(d)...), body: body, href: approvalHref(d, invoice)}
 	case "quote.accepted", "quote.declined":
-		verb := map[string]string{"quote.accepted": "accepted", "quote.declined": "declined"}[event]
-		body := "In the client portal."
+		body := r.t("quote.answered.body")
 		if d.s("note") != "" {
 			body = "“" + d.s("note") + "”"
 		}
-		return message{title: fmt.Sprintf("%s %s quote %s", or(d.s("client_name"), "The client"), verb, or(d.s("quote_number"), "without a number")),
+		return message{title: r.t(event+".title", "client", d.s("client_name"), "number", or(d.s("quote_number"), r.t("noNumber"))),
 			body: body, href: "/quotes?" + url.Values{"id": {d.s("quote_id")}}.Encode()}
 	case "scheduling.booked", "scheduling.booking_requested", "scheduling.cancel_requested", "scheduling.reschedule_requested",
 		"scheduling.cancelled_by_client", "scheduling.proposal_answered", "scheduling.event_detached":
-		return schedulingWords(event, d)
+		return schedulingWords(r, event, d)
 	case "scheduling.calendar_disconnected":
+		m := message{title: r.t("scheduling.calendar_disconnected.title", "provider", d.s("provider")),
+			body: r.t("scheduling.calendar_disconnected.body"), href: "/settings/scheduling#calendars"}
 		if d.s("provider") == "zoom" {
-			return message{title: "Zoom was disconnected because the app was removed in Zoom",
-				body: strings.TrimSpace(d.s("account_email") + " · Connect it again so your online sessions get their Zoom meetings."),
-				href: "/settings/scheduling#calendars"}
+			m.title, m.body = r.t("scheduling.calendar_disconnected.zoomTitle"), r.t("scheduling.calendar_disconnected.zoomBody")
 		}
-		return message{title: "Your " + providerName(d.s("provider")) + " calendar was disconnected",
-			body: strings.TrimSpace(d.s("account_email") + " · Connect it again so your sessions stay in your calendar."), href: "/settings/scheduling#calendars"}
+		if e := d.s("account_email"); e != "" {
+			m.body = e + " · " + m.body
+		}
+		return m
 	case "portal.first_sign_in":
-		return message{title: or(d.s("contact_name"), "The client") + " signed in to the client portal for the first time",
-			body: or(d.s("client_name"), "The client") + " can now see its invoices and shared documents there.",
+		return message{title: r.t("portal.first_sign_in.title", "contact", d.s("contact_name")),
+			body: r.t("portal.first_sign_in.body", "client", d.s("client_name")),
 			href: clientHref(d.s("client_id")), actor: d.s("contact_name")}
 	case "portal.domain_active":
-		return message{title: "Your client portal is live at " + d.s("hostname"),
-			body: "Invitations and emails to your clients now use this address.", href: "/settings/workspace"}
+		return message{title: r.t("portal.domain_active.title", "hostname", d.s("hostname")),
+			body: r.t("portal.domain_active.body"), href: "/settings/workspace"}
 	case "portal.domain_failed":
-		return message{title: d.s("hostname") + " stopped working for your client portal",
-			body: "Until it works again, your clients sign in at your portal address on Helvetly. Check the DNS record in the settings.",
-			href: "/settings/workspace"}
+		return message{title: r.t("portal.domain_failed.title", "hostname", d.s("hostname")),
+			body: r.t("portal.domain_failed.body"), href: "/settings/workspace"}
 	case "portal.domain_released":
-		body := "It was not set up within 14 days, so it is free again. You can add it again at any time."
+		body := r.t("portal.domain_released.body")
 		if d.s("reason") == "claimed" {
-			body = "Another workspace proved it owns the domain with its DNS record. Your clients sign in at your portal address on Helvetly."
+			body = r.t("portal.domain_released.bodyClaimed")
 		}
-		return message{title: d.s("hostname") + " was removed from your client portal", body: body, href: "/settings/workspace"}
+		return message{title: r.t("portal.domain_released.title", "hostname", d.s("hostname")), body: body, href: "/settings/workspace"}
 	case "portal.document_viewed":
-		return message{title: fmt.Sprintf("%s opened “%s”", or(d.s("contact_name"), "The client"), d.s("document_name")),
-			body: "Shared with " + or(d.s("client_name"), "the client") + " in the client portal.",
+		return message{title: r.t("portal.document_viewed.title", "contact", d.s("contact_name"), "document", d.s("document_name")),
+			body: r.t("portal.document_viewed.body", "client", d.s("client_name")),
 			href: "/documents?" + url.Values{"file": {d.s("document_id")}}.Encode(), actor: d.s("contact_name")}
 	case "signature.viewed":
-		return message{title: fmt.Sprintf("%s opened “%s”", or(d.s("signer"), "A signer"), d.s("title")),
-			body: "Waiting for their signature.", href: signatureHref(d.s("request_id")), actor: d.s("signer")}
+		return message{title: r.t("signature.viewed.title", "signer", d.s("signer"), "title", d.s("title")),
+			body: r.t("signature.viewed.body"), href: signatureHref(d.s("request_id")), actor: d.s("signer")}
 	case "signature.signed":
-		body := "Waiting for the others to sign."
-		if d.s("remaining") == "1" {
-			body = "One more signature to go."
-		} else if d.s("remaining") != "" {
-			body = d.s("remaining") + " more signatures to go."
-		}
-		return message{title: fmt.Sprintf("%s signed “%s”", or(d.s("signer"), "A signer"), d.s("title")), body: body,
-			href: signatureHref(d.s("request_id")), actor: d.s("signer")}
+		return message{title: r.t("signature.signed.title", "signer", d.s("signer"), "title", d.s("title")),
+			body: r.t("signature.signed.body", "remaining", d.s("remaining")), href: signatureHref(d.s("request_id")), actor: d.s("signer")}
 	case "signature.completed":
-		return message{title: fmt.Sprintf("“%s” was signed by everyone", d.s("title")), body: "The signed PDF is in Documents.",
+		return message{title: r.t("signature.completed.title", "title", d.s("title")), body: r.t("signature.completed.body"),
 			href: signatureHref(d.s("request_id"))}
 	case "signature.declined":
-		return message{title: fmt.Sprintf("%s declined to sign “%s”", or(d.s("signer"), "A signer"), d.s("title")), body: d.s("reason"),
+		return message{title: r.t("signature.declined.title", "signer", d.s("signer"), "title", d.s("title")), body: d.s("reason"),
 			href: signatureHref(d.s("request_id")), actor: d.s("signer")}
 	case "expense.reimbursed":
-		return message{title: "Your expense “" + or(d.s("description"), "without a description") + "” was reimbursed",
-			body: strings.TrimSpace(money + " paid back on " + d.s("reimbursed_on") + "."),
+		return message{title: r.t("expense.reimbursed.title", "description", d.s("description")),
+			body: r.t("expense.reimbursed.body", "money", money, "date", r.date(d.s("reimbursed_on"))),
 			href: "/expenses?" + url.Values{"id": {d.s("expense_id")}}.Encode()}
 	case "engagement.draft_created":
-		return message{title: "Draft invoice ready for " + or(d.s("engagement"), "an engagement"),
-			body: strings.TrimSpace(d.s("client")+" · "+d.s("period")) + ". Check it and issue it.", href: invoice}
+		details := strings.Trim(strings.TrimSpace(client+" · "+r.period(d.s("period"))), "· ")
+		return message{title: r.t("engagement.draft_created.title", "engagement", d.s("engagement")),
+			body: r.t("engagement.draft_created.body", "details", details), href: invoice}
 	case "engagement.over_committed":
-		return message{title: or(d.s("engagement"), "An engagement") + " is over its committed quantity",
-			body: strings.TrimSpace(fmt.Sprintf("%s %s over in %s", d.s("overage"), d.s("unit"), d.s("period"))) + from(d.s("client")),
+		return message{title: r.t("engagement.over_committed.title", "engagement", d.s("engagement")),
+			body: r.t("engagement.over_committed.body", "overage", d.s("overage"), "unit", d.s("unit"), "period", r.period(d.s("period")),
+				"client", client),
 			href: "/engagements?" + url.Values{"id": {d.s("engagement_id")}}.Encode()}
 	case "member.invited":
-		return message{title: or(d.s("actor"), "Someone") + " invited " + d.s("email"), body: "Role: " + or(d.s("role"), "member") + ".",
-			href: "/members"}
+		return message{title: r.t("member.invited.title", "actor", d.s("actor"), "email", d.s("email")),
+			body: r.t("member.role", "role", d.s("role")), href: "/members"}
 	case "member.joined":
-		return message{title: or(d.s("name"), d.s("email"), "Someone") + " joined the workspace", body: "Role: " + or(d.s("role"), "member") + ".",
+		return message{title: r.t("member.joined.title", "name", or(d.s("name"), d.s("email"))), body: r.t("member.role", "role", d.s("role")),
 			href: "/members", actor: or(d.s("name"), d.s("email"))}
 	case "member.role_changed":
-		return message{title: "Your role is now " + or(d.s("role"), "member"), body: "Changed by " + or(d.s("actor"), "an owner") + ".",
+		return message{title: r.t("member.role_changed.title", "role", d.s("role")), body: r.t("member.role_changed.body", "actor", d.s("actor")),
 			href: "/members"}
 	case "member.removed":
-		return message{title: or(d.s("name"), d.s("email"), "Someone") + " was removed from the workspace",
-			body: "By " + or(d.s("actor"), "an owner") + ".", href: "/members"}
+		return message{title: r.t("member.removed.title", "name", or(d.s("name"), d.s("email"))),
+			body: r.t("member.removed.body", "actor", d.s("actor")), href: "/members"}
 	case "billing.trial_ending":
-		return message{title: "Your trial ends on " + or(d.s("trial_end"), "soon"),
-			body: "Choose a plan to keep working without interruption.", href: "/settings/billing"}
+		return message{title: r.t("billing.trial_ending.title", "date", r.date(d.s("trial_end"))),
+			body: r.t("billing.trial_ending.body"), href: "/settings/billing"}
 	case "billing.payment_failed":
-		return message{title: "A subscription payment failed", body: "Update the payment method to keep the " +
-			or(d.s("plan"), "current") + " plan.", href: "/settings/billing"}
+		return message{title: r.t("billing.payment_failed.title"), body: r.t("billing.payment_failed.body", "plan", d.s("plan")),
+			href: "/settings/billing"}
 	case "billing.payment_disputed":
-		what := "the subscription"
-		if d.s("for") == "ai_tokens" {
-			what = "AI tokens"
-		}
-		return message{title: "A payment is disputed", body: "A payment for " + what + " was disputed with the card issuer. " +
-			"The plan keeps working while the dispute is open; if it is lost, what the payment bought ends.", href: "/settings/billing"}
+		return message{title: r.t("billing.payment_disputed.title"), body: r.t("billing.payment_disputed.body", "for", d.s("for")),
+			href: "/settings/billing"}
 	case "billing.subscription_changed":
-		return message{title: "The subscription is now " + or(d.s("plan"), "changed"), body: statusWords(d.s("status")),
-			href: "/settings/billing"}
+		return message{title: r.t("billing.subscription_changed.title", "plan", d.s("plan")),
+			body: r.t("billing.subscription_changed.body", "status", d.s("status")), href: "/settings/billing"}
 	case "billing.limit_near":
-		return message{title: fmt.Sprintf("%s of %s %s used this period", d.s("used"), d.s("max"), or(d.s("limit"), "items")),
-			body: "The " + or(d.s("plan"), "current") + " plan is almost at its limit. Upgrade before you reach it.",
-			href: "/settings/billing"}
-	case "period.closed":
-		return message{title: d.s("month") + " was closed", body: "Invoices, payments and expenses in it are now locked.",
-			href: "/books"}
-	case "period.reopened":
-		return message{title: d.s("month") + " was reopened", body: "Its invoices, payments and expenses can change again.",
-			href: "/books"}
+		return message{title: r.t("billing.limit_near.title", "used", d.s("used"), "max", d.s("max"), "limit", r.limit(d.s("limit"))),
+			body: r.t("billing.limit_near.body", "plan", d.s("plan")), href: "/settings/billing"}
+	case "period.closed", "period.reopened":
+		return message{title: r.t(event+".title", "month", r.month(d.s("month"))), body: r.t(event + ".body"), href: "/books"}
 	case "vat.return_due":
-		return message{title: "VAT return " + d.s("period") + " is ready to file",
-			body: "The period ended on " + d.s("last") + ". Close its months, then export the return.",
+		return message{title: r.t("vat.return_due.title", "period", d.s("period")),
+			body: r.t("vat.return_due.body", "date", r.date(d.s("last"))),
 			href: "/books/vat-return?" + url.Values{"period": {d.s("period")}}.Encode()}
 	case "import.ready":
-		return message{title: "Your " + or(d.s("kind"), "file") + " import is ready to review",
-			body: fmt.Sprintf("%s found in %s.", plural(or(d.s("records"), "0"), "record"), plural(d.s("files"), "file")),
+		return message{title: r.t("import.ready.title", "kind", d.s("kind")),
+			body: r.t("import.ready.body", "records", or(d.s("records"), "0"), "files", or(d.s("files"), "1")),
 			href: importHref(d.s("path"), d.s("batch_id"))}
 	case "documents.zip_ready":
 		href := "/documents?" + url.Values{"zip": {d.s("export_id")}}.Encode()
 		if d.s("failed") == "true" {
-			return message{title: "Your ZIP could not be prepared", body: or(d.s("reason"), "Download it again from Documents."), href: "/documents",
-				action: "Open Documents"}
+			body := r.t("documents.zip_ready.failedBody")
+			if d.s("reason") != "" {
+				body = r.reason(d.s("reason"))
+			}
+			return message{title: r.t("documents.zip_ready.failedTitle"), body: body, href: "/documents",
+				action: r.t("action.openDocuments")}
 		}
-		return message{title: "Your ZIP is ready", body: or(d.s("name"), "documents.zip") + ", " + plural(d.s("files"), "file") +
-			". The link works for 7 days.", href: href}
+		return message{title: r.t("documents.zip_ready.title"),
+			body: r.t("documents.zip_ready.body", "name", or(d.s("name"), "documents.zip"), "files", or(d.s("files"), "1")), href: href}
 	case "import.failed":
-		return message{title: "Your " + or(d.s("kind"), "file") + " import could not be read", body: or(d.s("reason"), "Upload the files again."),
-			href: importHref(d.s("path"), d.s("batch_id"))}
+		body := r.t("import.failed.body")
+		switch reason := d.s("reason"); reason {
+		case "":
+		case noRecords:
+			body = r.t("import.failed.noRecords")
+		default:
+			body = r.reason(reason)
+		}
+		return message{title: r.t("import.failed.title", "kind", d.s("kind")), body: body, href: importHref(d.s("path"), d.s("batch_id"))}
 	}
-	return message{title: "Something happened in your workspace", href: "/"}
+	return message{title: r.t("fallback.title"), href: "/"}
 }
 
-// approvalDoc names a draft waiting for approval: "credit note for Acme AG", "quote for Acme AG", "expense from
-// Swisscom".
-func approvalDoc(d data) string {
-	switch d.s("doc_type") {
-	case "quote":
-		return "quote" + strings.Replace(from(d.s("client")), " from ", " for ", 1)
-	case "expense":
-		return "expense" + from(d.s("client"))
-	}
-	kind := map[string]string{"credit_note": "credit note", "debit_note": "debit note", "corrected": "corrected invoice",
-		"proforma": "pro-forma invoice"}[d.s("kind")]
-	return or(kind, "invoice") + strings.Replace(from(d.s("client")), " from ", " for ", 1)
-}
+// noRecords is the reason internal/imports stores when its files held nothing to import.
+const noRecords = "No records were found in the files."
 
-// approvalStep: what an approval lets happen to the document: invoices are issued, quotes sent, expenses booked.
-type step struct{ once, now, action string }
-
-func approvalStep(d data) step {
-	switch d.s("doc_type") {
-	case "quote":
-		return step{"it is sent once approved.", "You can send it now.", "Send it"}
-	case "expense":
-		return step{"it is booked once approved.", "You can book it now.", "Book it"}
+// approvalArgs name a draft waiting for approval for the approval templates: its type (quote, expense, or the invoice's
+// kind), its client and who acted.
+func approvalArgs(d data) []string {
+	kind := d.s("doc_type")
+	if kind != "quote" && kind != "expense" {
+		kind = d.s("kind")
 	}
-	return step{"it is issued once approved.", "You can issue it now.", "Issue it"}
+	return []string{"kind", kind, "client", d.s("client"), "actor", d.s("actor")}
 }
 
 // approvalHref opens the document; notifications from before quotes and expenses name only invoice_id.
@@ -313,41 +294,32 @@ func approvalHref(d data, invoice string) string {
 	return invoice
 }
 
-func from(client string) string {
-	if client == "" {
-		return ""
+// period words an engagement period stored as "2026-01-01 – 2026-01-31".
+func (r reader) period(s string) string {
+	from, to, ok := strings.Cut(s, " – ")
+	if !ok {
+		return r.date(s)
 	}
-	return " from " + client
+	return r.date(from) + " – " + r.date(to)
 }
 
-func amountSuffix(money string) string {
-	if money == "" {
-		return "."
-	}
-	return " for " + money + "."
-}
+// limits: the billing limits by the English noun billing stores (billing.limitNouns), to their catalog keys.
+var limits = map[string]string{"member seats": "members", "clients": "clients", "invoices this month": "invoices",
+	"quotes this month": "quotes", "expenses this month": "expenses", "products and services": "products",
+	"running engagements": "engagements", "signature requests this month": "signatures", "storage": "storage",
+	"AI tokens this month": "ai_tokens", "invoice drafts": "invoice_drafts", "quotes": "quotes_retained",
+	"automatic actions this month": "automation_actions", "business emails this month": "emails",
+	"scheduled sessions this month": "scheduled_events"}
 
-func plural(n, word string) string {
-	if n == "" || n == "1" {
-		return "1 " + word
+// limit words a stored limit noun; one it does not know stays as stored.
+func (r reader) limit(noun string) string {
+	if noun == "" {
+		return r.t("limit.items")
 	}
-	return n + " " + word + "s"
-}
-
-func statusWords(status string) string {
-	switch status {
-	case "trialing":
-		return "In its trial."
-	case "active":
-		return "Active."
-	case "past_due", "unpaid":
-		return "A payment is outstanding."
-	case "canceled":
-		return "Cancelled: the workspace is read-only."
-	case "paused":
-		return "Paused."
+	if key, ok := limits[noun]; ok {
+		return r.t("limit." + key)
 	}
-	return ""
+	return noun
 }
 
 func clientHref(id string) string { return "/clients?" + url.Values{"id": {id}}.Encode() }
@@ -371,93 +343,92 @@ func or(values ...string) string {
 }
 
 // burstTitle is the subject of one email for several events of a kind.
-func burstTitle(event string, n int) string {
-	switch event {
-	case "invoice.paid":
-		return fmt.Sprintf("%d invoices were paid", n)
-	case "invoice.partly_paid":
-		return fmt.Sprintf("%d invoices were partly paid", n)
-	case "invoice.overdue":
-		return fmt.Sprintf("%d invoices are overdue", n)
-	case "member.joined":
-		return fmt.Sprintf("%d people joined the workspace", n)
-	case "client.change_requested":
-		return fmt.Sprintf("%d clients asked to change their billing details", n)
-	case "einvoice.delivery_failed":
-		return fmt.Sprintf("%d e-invoices could not be delivered", n)
+func burstTitle(r reader, event string, n int) string {
+	key := "burst." + event
+	if _, ok := catalogs["en"][key]; !ok {
+		key = "burst.other"
 	}
-	return fmt.Sprintf("%d updates in Helvetly", n)
+	return r.t(key, "count", fmt.Sprint(n))
 }
 
 // schedulingWords: what a client did about a session (scheduling-contract.md, "Notifications"); body names when.
-func schedulingWords(event string, d data) message {
-	client, title := or(d.s("client_name"), "A client"), or(d.s("title"), "a session")
-	when := or(d.s("when"), d.s("starts_at"))
+func schedulingWords(r reader, event string, d data) message {
+	who := []string{"client", d.s("client_name"), "title", d.s("title")}
+	when := r.when(d)
 	href := "/scheduling?" + url.Values{"occurrence": {d.s("occurrence_id")}}.Encode()
-	m := message{href: href, body: when}
+	m := message{href: href, body: when, title: r.t(event+".title", who...)}
+	batch := d.s("count") != "" && d.s("count") != "1"
 	switch event {
-	case "scheduling.booked":
-		m.title = client + " booked " + title
 	case "scheduling.booking_requested":
-		m.title, m.body = client+" asks to book "+title, when+" · Confirm or decline it."
+		m.body = when + " · " + r.t("scheduling.booking_requested.body")
 	case "scheduling.cancel_requested":
-		m.title = client + " asks to cancel " + title
 		if d.s("late") == "true" {
-			m.body = when + " · Late: it counts as a used session if you approve it."
+			m.body = when + " · " + r.t("scheduling.cancel_requested.late")
 		}
-		if n := d.s("count"); n != "" && n != "1" {
-			m.title, m.body = client+" asks to cancel "+n+" sessions", n+" sessions"
+		if batch {
+			m.title = r.t("scheduling.cancel_requested.batchTitle", "client", d.s("client_name"), "count", d.s("count"))
+			m.body = r.t("sessions", "count", d.s("count"))
 			if late := d.s("late_count"); late != "" && late != "0" {
-				m.body += " · " + late + " late: they count as used sessions if you approve them."
+				m.body += " · " + r.t("scheduling.cancel_requested.batchLate", "count", late)
 			}
 		}
-		m.body = withCancelDetails(m.body, d)
-	case "scheduling.reschedule_requested":
-		m.title = client + " asks to move " + title
+		m.body = withCancelDetails(r, m.body, d)
 	case "scheduling.cancelled_by_client":
-		m.title, m.body = client+" cancelled "+title, when+" · On time, so it does not count."
-		if n := d.s("count"); n != "" && n != "1" {
-			m.title, m.body = client+" cancelled "+n+" sessions", "On time, so they do not count."
+		m.body = when + " · " + r.t("scheduling.cancelled_by_client.body")
+		if batch {
+			m.title = r.t("scheduling.cancelled_by_client.batchTitle", "client", d.s("client_name"), "count", d.s("count"))
+			m.body = r.t("scheduling.cancelled_by_client.batchBody")
 		}
-		m.body = withCancelDetails(m.body, d)
+		m.body = withCancelDetails(r, m.body, d)
 	case "scheduling.proposal_answered":
-		verb := map[string]string{"accepted": "accepted", "declined": "declined"}[d.s("answer")]
-		m.title = client + " " + or(verb, "answered") + " your new time for " + title
+		m.title = r.t(event+".title", append(who, "answer", d.s("answer"))...)
 	case "scheduling.event_detached":
-		m.title = "A session was removed from your " + providerName(d.s("provider")) + " calendar"
-		m.body = "The session still takes place: push it to your calendar again or cancel it in Scheduling."
+		m.title = r.t(event+".title", "provider", d.s("provider"))
+		m.body = r.t("scheduling.event_detached.body")
 	}
 	return m
 }
 
 // withCancelDetails adds what a client's portal cancellation said: the reason and what became of the make-up sessions.
-func withCancelDetails(body string, d data) string {
+func withCancelDetails(r reader, body string, d data) string {
 	parts := []string{body}
-	if r := d.s("reason"); r != "" {
-		parts = append(parts, "“"+r+"”")
+	if reason := d.s("reason"); reason != "" {
+		parts = append(parts, "“"+reason+"”")
 	}
-	parts = append(parts, makeUpLine(d))
+	parts = append(parts, makeUpLine(r, d))
 	return strings.Join(slices.DeleteFunc(parts, func(p string) bool { return p == "" }), " · ")
 }
 
 // makeUpLine says whether the client took the make-up sessions at the end of the series; "" when none was offered.
-func makeUpLine(d data) string {
+func makeUpLine(r reader, d data) string {
 	switch d.s("make_up") {
 	case "added":
 		line := ""
-		if dates := d.list("make_up_dates"); len(dates) > 0 {
-			line = "Added at the end of the series: " + strings.Join(dates, "; ") + "."
+		if dates := makeUpDates(r, d); len(dates) > 0 {
+			line = r.t("makeUp.added", "dates", strings.Join(dates, "; "))
 		}
 		if p := d.s("make_up_pending"); p != "" && p != "0" {
-			line = strings.TrimSpace(line + " Approving adds " + p + " more at the end of the series.")
+			line = strings.TrimSpace(line + " " + r.t("makeUp.pending", "count", p))
 		}
 		return line
 	case "declined":
-		return "The client chose not to add the cancelled sessions at the end of the series."
+		return r.t("makeUp.declined")
 	}
 	return ""
 }
 
-func providerName(p string) string {
-	return or(map[string]string{"google": "Google", "microsoft": "Microsoft"}[p], "connected")
+// makeUpDates: the sessions added at the end of the series, worded from their times (make_ups), else as stored.
+func makeUpDates(r reader, d data) []string {
+	stored := d.list("make_up_dates")
+	if r.lang == "en" && len(stored) > 0 {
+		return stored
+	}
+	var out []string
+	for _, s := range d.maps("make_ups") {
+		out = append(out, r.when(s))
+	}
+	if len(out) == 0 {
+		return stored
+	}
+	return out
 }

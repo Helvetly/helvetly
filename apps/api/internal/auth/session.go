@@ -145,8 +145,13 @@ func (s *Service) getSession(w http.ResponseWriter, r *http.Request, sess store.
 		}
 		scopes = append([]string{"*:*"}, hr...)
 	}
+	var language *string
+	if u.Language != "" {
+		language = &u.Language
+	}
 	WriteJSON(w, http.StatusOK, map[string]any{
-		"user": map[string]string{"id": u.ID, "email": u.Email, "name": u.Name, "avatar_url": u.AvatarURL},
+		// language: the one saved for notification emails (PUT /account/language), null before the platform saved one.
+		"user": map[string]any{"id": u.ID, "email": u.Email, "name": u.Name, "avatar_url": u.AvatarURL, "language": language},
 		"workspace": map[string]any{"id": sess.Workspace.ID, "name": sess.Workspace.Name, "timezone": sess.Workspace.Timezone,
 			"logo_url": store.WorkspaceLogoURL(sess.Workspace.ID, sess.Workspace.LogoFileID), "country": country,
 			"number_format": sess.Workspace.NumberFormat},

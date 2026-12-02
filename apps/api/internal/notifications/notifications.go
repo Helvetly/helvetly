@@ -17,6 +17,7 @@ import (
 	"strings"
 	"time"
 
+	"helvetly.com/api/internal/apimessages"
 	"helvetly.com/api/internal/auth"
 	"helvetly.com/api/internal/mail"
 	"helvetly.com/api/internal/store"
@@ -225,9 +226,6 @@ var needsYou = map[string]bool{
 	"scheduling.calendar_disconnected": true, "scheduling.event_detached": true,
 }
 
-// doneBody says a notification's record no longer waits for the reader (store.ResolveNotifications).
-const doneBody = "Done: nothing is left to do here."
-
 // settledBy: the later event about the same record (the same href) that settles one that needs you.
 var settledBy = map[string]string{
 	"invoice.overdue":          "invoice.paid",
@@ -243,8 +241,8 @@ func optional(s string) *string {
 }
 
 // view is a notification as the bell shows it; settled is what settled it, if anything did.
-func view(n store.Notification, settled *store.Notification, people map[string]store.Ref) notification {
-	m := render(n)
+func view(n store.Notification, settled *store.Notification, people map[string]store.Ref, r reader) notification {
+	m := render(n, r)
 	e, _ := lookup(n.Event)
 	v := notification{ID: strconv.FormatInt(n.ID, 10), Event: n.Event, Category: e.Category, Title: m.title, Href: m.href,
 		CreatedAt: n.CreatedAt, Read: n.ReadAt != nil, ReadAt: n.ReadAt, Body: optional(m.body), Actor: optional(m.actor),
@@ -254,10 +252,11 @@ func view(n store.Notification, settled *store.Notification, people map[string]s
 	}
 	switch {
 	case settled != nil:
-		r := render(*settled)
-		v.Resolved = &resolution{Title: r.title, Body: optional(r.body), Action: r.action, CreatedAt: settled.CreatedAt}
+		s := render(*settled, r)
+		v.Resolved = &resolution{Title: s.title, Body: optional(s.body), Action: s.action, CreatedAt: settled.CreatedAt}
 	case n.ResolvedAt != nil && v.NeedsYou:
-		v.Resolved = &resolution{Title: m.title, Body: optional(doneBody), Action: m.action, CreatedAt: *n.ResolvedAt}
+		// Done: its record no longer waits for the reader (store.ResolveNotifications).
+		v.Resolved = &resolution{Title: m.title, Body: optional(r.t("done")), Action: m.action, CreatedAt: *n.ResolvedAt}
 	}
 	return v
 }
@@ -287,14 +286,14 @@ func (s *Service) settled(ctx context.Context, sess store.Session, rows []store.
 	}
 	hrefs := make([]string, len(later))
 	for i, l := range later {
-		hrefs[i] = render(l).href
+		hrefs[i] = render(l, english).href
 	}
 	for _, n := range rows {
 		e, ok := settledBy[n.Event]
 		if !ok {
 			continue
 		}
-		href := render(n).href
+		href := render(n, english).href
 		for i := range later {
 			if later[i].ID > n.ID && later[i].Event == e && hrefs[i] == href {
 				out[n.ID] = &later[i]
@@ -367,7 +366,7 @@ func (s *Service) list(w http.ResponseWriter, r *http.Request, sess store.Sessio
 	}
 	var actors []string
 	for _, n := range rows {
-		if id := render(n).actorID; id != "" {
+		if id := render(n, english).actorID; id != "" {
 			actors = append(actors, id)
 		}
 	}
@@ -375,9 +374,11 @@ func (s *Service) list(w http.ResponseWriter, r *http.Request, sess store.Sessio
 	if err != nil {
 		return err
 	}
+	// Worded in the UI's language, which the platform sends as Accept-Language.
+	reader := readerFor(apimessages.Language(r.Header.Get("Accept-Language")), sess.Workspace.Location())
 	out := make([]notification, 0, len(rows))
 	for _, n := range rows {
-		out = append(out, view(n, settled[n.ID], people))
+		out = append(out, view(n, settled[n.ID], people, reader))
 	}
 	auth.WriteJSON(w, http.StatusOK, map[string]any{"data": out, "unread": unread, "next": next})
 	return nil
