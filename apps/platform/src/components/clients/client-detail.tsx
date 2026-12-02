@@ -630,7 +630,7 @@ function Detail({
                   {tile.value}
                 </span>
                 {'note' in tile && tile.note && (
-                  <span className="text-[12px] text-muted-foreground">{tile.note}</span>
+                  <span className="text-caption text-muted-foreground">{tile.note}</span>
                 )}
               </div>
             ))}
