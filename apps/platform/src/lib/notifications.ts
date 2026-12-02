@@ -256,6 +256,7 @@ function updateLists(
 export function useMarkAllRead() {
   const queryClient = useQueryClient()
   return useMutation<void, ApiError, void>({
+    mutationKey: notificationsKey,
     mutationFn: () => request('/notifications/read', { method: 'POST' }),
     onSuccess: () => {
       const now = new Date().toISOString()
@@ -272,6 +273,7 @@ export function useMarkAllRead() {
 export function useSetRead() {
   const queryClient = useQueryClient()
   return useMutation<void, ApiError, { id: string; read: boolean }>({
+    mutationKey: notificationsKey,
     mutationFn: ({ id, read }) =>
       request(`/notifications/${encodeURIComponent(id)}/${read ? 'read' : 'unread'}`, {
         method: 'POST',
@@ -299,6 +301,18 @@ export function useSetRead() {
     },
     onError: () => void queryClient.invalidateQueries({ queryKey: notificationsKey }),
   })
+}
+
+/**
+ * After any change but the bell's own, the lists load again: what the change settled (an import reviewed, an
+ * invoice paid) leaves "Needs you" and the count at once, not on the next poll (Providers' MutationCache).
+ */
+export function refreshAfterChange(
+  queryClient: QueryClient,
+  mutationKey: readonly unknown[] | undefined,
+) {
+  if (mutationKey?.[0] !== notificationsKey[0])
+    void queryClient.invalidateQueries({ queryKey: notificationsKey })
 }
 
 /** Loads the lists again (when the bell closes). */
@@ -367,25 +381,25 @@ export type BellFilter = 'all' | 'needs' | 'updates'
 /** Still waiting for the reader: needs them and nothing settled it yet. */
 export const waiting = (n: Notification) => n.needs_you && !n.resolved
 
-/** How many of the items each filter holds; a settled one no longer counts as needing you. */
+/** How many of the items each filter holds; a settled one is an update now, no longer needing you. */
 export const bellCounts = (items: Notification[]): Record<BellFilter, number> => ({
   all: items.length,
   needs: items.filter(waiting).length,
-  updates: items.filter((n) => !n.needs_you).length,
+  updates: items.filter((n) => !waiting(n)).length,
 })
 
-/** The bubble's sections for a filter: what needs you (settled ones stay, to show what happened), then updates. */
+/** The bubble's sections for a filter: what still needs you, then updates (settled ones among them, as what happened). */
 export function bellSections(items: Notification[], filter: BellFilter) {
   const sections = [
     {
       key: 'needs' as const,
       label: translate('needsYou'),
-      items: items.filter((n) => n.needs_you),
+      items: items.filter(waiting),
     },
     {
       key: 'updates' as const,
       label: translate('updates'),
-      items: items.filter((n) => !n.needs_you),
+      items: items.filter((n) => !waiting(n)),
     },
   ]
   return sections.filter((s) => s.items.length > 0 && (filter === 'all' || filter === s.key))

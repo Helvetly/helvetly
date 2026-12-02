@@ -225,6 +225,9 @@ var needsYou = map[string]bool{
 	"scheduling.calendar_disconnected": true, "scheduling.event_detached": true,
 }
 
+// doneBody says a notification's record no longer waits for the reader (store.ResolveNotifications).
+const doneBody = "Done: nothing is left to do here."
+
 // settledBy: the later event about the same record (the same href) that settles one that needs you.
 var settledBy = map[string]string{
 	"invoice.overdue":          "invoice.paid",
@@ -249,9 +252,12 @@ func view(n store.Notification, settled *store.Notification, people map[string]s
 	if m.actorID != "" {
 		v.ActorAvatarURL = people[m.actorID].AvatarURL
 	}
-	if settled != nil {
+	switch {
+	case settled != nil:
 		r := render(*settled)
 		v.Resolved = &resolution{Title: r.title, Body: optional(r.body), Action: r.action, CreatedAt: settled.CreatedAt}
+	case n.ResolvedAt != nil && v.NeedsYou:
+		v.Resolved = &resolution{Title: m.title, Body: optional(doneBody), Action: m.action, CreatedAt: *n.ResolvedAt}
 	}
 	return v
 }
@@ -337,6 +343,10 @@ func (s *Service) list(w http.ResponseWriter, r *http.Request, sess store.Sessio
 	limit := f.Limit
 	f.Limit++
 	ctx := r.Context()
+	// What was settled since the last look leaves "Needs you" and the unread count before they are read.
+	if _, err := s.db.ResolveNotifications(ctx, sess.Workspace.ID, sess.User.ID, s.now()); err != nil {
+		return err
+	}
 	rows, err := s.db.Notifications(ctx, sess.Workspace.ID, sess.User.ID, f)
 	if err != nil {
 		return err

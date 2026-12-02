@@ -2,7 +2,7 @@
 import { Button } from '@helvetly/ui/components/button'
 import { Loader } from '@helvetly/ui/components/loader'
 import { cn } from '@helvetly/ui/lib/utils'
-import { ArrowUpRight, Bell, CheckCheck, Mail, MailOpen, Settings2 } from 'lucide-react'
+import { ArrowUpRight, Bell, Check, CheckCheck, Mail, MailOpen, Settings2 } from 'lucide-react'
 import Link from 'next/link'
 import { useEffect, useRef } from 'react'
 
@@ -158,6 +158,16 @@ function Row({ n }: { n: Notification }) {
         <NotificationBody n={n} className="line-clamp-2 text-pretty wrap-anywhere" />
         <div className="flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-0.5">
           <NotificationMeta n={n} />
+          {/* Settled since: nothing waits any more, so it no longer needs you. */}
+          {n.resolved && (
+            <span
+              title={n.resolved.body ?? n.resolved.title}
+              className="inline-flex items-center gap-1 text-xs text-success"
+            >
+              <Check aria-hidden className="size-3" />
+              {translate('settled')}
+            </span>
+          )}
         </div>
       </div>
       <div className="flex items-center gap-0.5">

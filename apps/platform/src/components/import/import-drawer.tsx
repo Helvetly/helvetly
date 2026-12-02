@@ -11,12 +11,13 @@ import { cn } from '@helvetly/ui/lib/utils'
 import { useQueryClient } from '@tanstack/react-query'
 import { AlertCircle, FileStack, Loader2, Play, RotateCcw, Sparkles, Trash2, X } from 'lucide-react'
 import Link from 'next/link'
+import { useSearchParams } from 'next/navigation'
 import { useEffect, useEffectEvent, useRef, useState, type ReactNode } from 'react'
 
 import { isAIConsentRequired, useAIApproval } from '@/components/ai/ai-approval'
 import { FeatureLockNotice, useFeatureLock } from '@/components/billing/feature-lock'
 import { PlansDrawer } from '@/components/billing/plans-drawer'
-import { errorMessage } from '@/lib/api'
+import { ApiError, errorMessage } from '@/lib/api'
 import { usageKey } from '@/lib/heidi'
 import { translate } from '@/lib/i18n'
 import {
@@ -81,7 +82,16 @@ export function ImportDrawer({
   const aiLock = useFeatureLock('ai_import')
   // payroll files are parsed, not read by the AI
   const lock = kind === 'payroll' ? null : aiLock
-  const [batchId, setBatchId] = useState<string | null>(null)
+  // A notification's link (`?import=<batch id>`) opens that import; `?import=1` the drawer as it was.
+  const link = useSearchParams().get('import')
+  const linked = !documents && link && link !== '1' ? link : null
+  const [batchId, setBatchId] = useState<string | null>(linked)
+  const [shownLink, setShownLink] = useState(linked)
+  if (linked !== shownLink) {
+    // Another notification's import, opened while the drawer is open, replaces the one shown.
+    setShownLink(linked)
+    if (linked) setBatchId(linked)
+  }
   // Set once the person chose: continue the unfinished batch, or start over.
   const [fresh, setFresh] = useState(Boolean(documents))
   const [picked, setPicked] = useState<Set<string> | null>(null)
@@ -290,11 +300,26 @@ export function ImportDrawer({
       </Button>
     )
   } else if (!batch.data) {
-    body = batch.error ? (
+    // The import a link names was imported to the end, discarded or expired: say so, not an empty sheet.
+    const gone = batch.error instanceof ApiError && batch.error.status === 404
+    body = gone ? (
+      <EmptyState
+        icon={FileStack}
+        title={translate('importNoLongerOpen')}
+        description={translate('importNoLongerOpenBody')}
+        className="min-h-52"
+      />
+    ) : batch.error ? (
       <Problem error={batch.error} onRetry={() => void batch.refetch()} />
     ) : (
       <Loader className="min-h-52" />
     )
+    if (gone)
+      actions = (
+        <Button variant="outline" onClick={reset}>
+          {translate('startANewImport')}
+        </Button>
+      )
   } else {
     const reading = batch.data.status === 'extracting'
     // Only an import that went through: nothing failed or waits on a conflict.
@@ -337,15 +362,19 @@ export function ImportDrawer({
         />
       </div>
     )
+    // Opened again after everything in it was imported or skipped: nothing left to choose.
+    const finished = !reading && !summary && records.length > 0 && open.length === 0
     status = reading
       ? translate('readOfFiles', { filesDone: filesDone, length: batch.data.files.length })
-      : (summary ??
-        (config || !records.length
-          ? translate('ofSelected', { length: chosen.length, value2: open.length })
-          : translate('importFoundSelected', {
-              summary: foundSummary(records),
-              count: chosen.length,
-            })))
+      : finished
+        ? translate('importNothingLeft')
+        : (summary ??
+          (config || !records.length
+            ? translate('ofSelected', { length: chosen.length, value2: open.length })
+            : translate('importFoundSelected', {
+                summary: foundSummary(records),
+                count: chosen.length,
+              })))
     error = commit.error ? errorMessage(commit.error) : null
     actions = (
       <>
@@ -363,7 +392,7 @@ export function ImportDrawer({
             translate('startANewImport')
           )}
         </Button>
-        {open.length > 0 || !summary ? (
+        {open.length > 0 || (!summary && !finished) ? (
           <Button
             disabled={reading || !chosen.length || commit.isPending}
             onClick={() => runCommit(chosen)}

@@ -9,7 +9,7 @@ import { useAI } from '@/lib/ai'
 import { setUrlQuery } from '@/lib/url-query'
 
 /**
- * The drawer is open while the URL has `?import=1`, so Heidi and the "…" menu can open it too. Every entry point
+ * The drawer is open while the URL has `?import=1` (or `?import=<batch id>`), so Heidi and the "…" menu can open it too. Every entry point
  * of an AI import on a plan without it opens the upgrade offer instead (`aiImport` false: payroll's own import).
  */
 export function useImportDrawer({ aiImport = true }: { aiImport?: boolean } = {}) {
@@ -23,7 +23,8 @@ export function useImportDrawer({ aiImport = true }: { aiImport?: boolean } = {}
     setUrlQuery(pathname, next)
   }
   return {
-    isOpen: query.get('import') === '1',
+    // `1`, or the import a notification links to (the drawer opens it).
+    isOpen: Boolean(query.get('import')),
     open: () => (aiImport && lock ? offerUpgrade(lock) : go(true)),
     close: () => go(false),
   }

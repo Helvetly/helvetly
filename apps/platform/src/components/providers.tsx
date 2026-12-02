@@ -16,6 +16,7 @@ import { UpgradePrompt, promptUpgrade } from '@/components/billing/upgrade-promp
 import { ThemeShortcut } from '@/components/shortcuts/theme-shortcut'
 import { ApiError, setUnauthorizedHandler } from '@/lib/api'
 import { translate } from '@/lib/i18n'
+import { refreshAfterChange } from '@/lib/notifications'
 import { toastForbidden } from '@/lib/permissions'
 import { loginHref } from '@/lib/safe'
 import { toastUnreachable } from '@/lib/unreachable'
@@ -26,27 +27,29 @@ const retry = (count: number, error: Error) =>
 
 export function Providers({ children }: { children: ReactNode }) {
   const router = useRouter()
-  const [client] = useState(
-    () =>
-      new QueryClient({
-        defaultOptions: { queries: { retry, staleTime: 30_000 } },
-        // A refusal by the member's scopes is a toast, wherever it happens.
-        // So is a server that does not answer, once the retries are spent.
-        queryCache: new QueryCache({
-          onError: (error) => void (toastForbidden(error) || toastUnreachable(error)),
-        }),
-        // Any create that hits the plan's limit opens the one upgrade prompt.
-        mutationCache: new MutationCache({
-          onError: (error) =>
-            void (
-              promptUpgrade(error) ||
-              toastPlanRequired(error, () => router.push('/settings/billing/plans')) ||
-              toastForbidden(error) ||
-              toastUnreachable(error)
-            ),
-        }),
+  const [client] = useState(() => {
+    const queryClient: QueryClient = new QueryClient({
+      defaultOptions: { queries: { retry, staleTime: 30_000 } },
+      // A refusal by the member's scopes is a toast, wherever it happens.
+      // So is a server that does not answer, once the retries are spent.
+      queryCache: new QueryCache({
+        onError: (error) => void (toastForbidden(error) || toastUnreachable(error)),
       }),
-  )
+      // Any create that hits the plan's limit opens the one upgrade prompt.
+      mutationCache: new MutationCache({
+        onSuccess: (_data, _variables, _context, mutation) =>
+          refreshAfterChange(queryClient, mutation.options.mutationKey),
+        onError: (error) =>
+          void (
+            promptUpgrade(error) ||
+            toastPlanRequired(error, () => router.push('/settings/billing/plans')) ||
+            toastForbidden(error) ||
+            toastUnreachable(error)
+          ),
+      }),
+    })
+    return queryClient
+  })
 
   useEffect(() => watchSessionChanges('platform'), [])
 
