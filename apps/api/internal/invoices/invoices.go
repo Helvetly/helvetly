@@ -66,6 +66,9 @@ func (s *Service) SetEInvoice(f EInvoiceExporter) { s.einvoice = f }
 // SetPlanCreated is startup wiring: a new plan wakes the job, so the items already due are issued now, not within the hour.
 func (s *Service) SetPlanCreated(f func()) { s.planCreated = f }
 
+// SetNow fixes the clock, for the tests of a package that creates invoices through this service.
+func (s *Service) SetNow(now func() time.Time) { s.now = now }
+
 func New(db *store.Store, a Auth, files Storage, mailer Mailer, log *slog.Logger) *Service {
 	return &Service{db: db, auth: a, files: files, mail: mailer, log: log, now: func() time.Time { return time.Now().UTC() }}
 }
