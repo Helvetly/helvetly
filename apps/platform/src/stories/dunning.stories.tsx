@@ -11,7 +11,8 @@ import { DocumentSettingsPage } from '@/components/settings/document-settings'
 import { DunningSteps, type StepDraft } from '@/components/settings/dunning-steps'
 import type { Dunning } from '@/lib/dunning'
 import type { SettingsInput } from '@/lib/invoices'
-import { sampleInvoice, sampleSettings } from '@/test/invoice-api'
+import { scheduledDunning } from '@/mocks/data'
+import { sampleInvoice, sampleSchedule, sampleSettings } from '@/test/invoice-api'
 
 const session = {
   user: { id: 'usr_story', email: 'anna@example.com', name: 'Anna Muster', avatar_url: null },
@@ -90,6 +91,12 @@ export const Settings: Story = {
     await waitFor(() => expect(lastSaved()?.dunning?.steps?.[1]?.fee).toBe('20.00'))
     await expect(await section.findByText('Saved')).toBeVisible()
     await expect(lastSaved()?.dunning).not.toHaveProperty('enabled')
+    // Instalments get the same steps; the switch is saved with the section.
+    await expect(lastSaved()?.instalments?.reminders_enabled).toBe(true)
+    const also = section.getByRole('switch', { name: 'Also for instalments' })
+    await userEvent.click(also)
+    await userEvent.click(section.getByRole('button', { name: 'Save' }))
+    await waitFor(() => expect(lastSaved()?.instalments?.reminders_enabled).toBe(false))
     await userEvent.click(page.getByRole('switch', { name: 'Default interest' }))
     await expect(page.getByRole('radio', { name: 'The first reminder' })).toBeChecked()
   },
@@ -283,7 +290,7 @@ const fresh = (): Dunning => ({
   enabled: true,
   client_enabled: true,
   paused: false,
-  next: { level: 1, levels: 2, title: 'Zahlungserinnerung', due_on: '2026-12-15' },
+  next: { seq: 0, level: 1, levels: 2, title: 'Zahlungserinnerung', due_on: '2026-12-15' },
   notices: [],
 })
 const invoice = sampleInvoice({ id: 'inv_story', number: '2026-014', status: 'open' })
@@ -314,6 +321,7 @@ export const InvoiceCard: Story = {
             notices: [
               ...state.notices,
               {
+                seq: 0,
                 level: next.level,
                 levels: next.levels,
                 title: next.title,
@@ -387,9 +395,10 @@ export const InvoiceCardDunningOff: Story = {
             data: {
               ...fresh(),
               enabled: false,
-              next: { level: 2, levels: 2, title: 'Letzte Mahnung', due_on: '2026-12-29' },
+              next: { seq: 0, level: 2, levels: 2, title: 'Letzte Mahnung', due_on: '2026-12-29' },
               notices: [
                 {
+                  seq: 0,
                   level: 1,
                   levels: 2,
                   title: 'Zahlungserinnerung',
@@ -434,9 +443,10 @@ export const InvoiceCardDeliveryUnconfirmed: Story = {
           HttpResponse.json({
             data: {
               ...fresh(),
-              next: { level: 2, levels: 2, title: 'Letzte Mahnung', due_on: '2026-12-29' },
+              next: { seq: 0, level: 2, levels: 2, title: 'Letzte Mahnung', due_on: '2026-12-29' },
               notices: [
                 {
+                  seq: 0,
                   level: 1,
                   levels: 2,
                   title: 'Zahlungserinnerung',
@@ -466,5 +476,68 @@ export const InvoiceCardDeliveryUnconfirmed: Story = {
         'Delivery not confirmed: the mail server may have taken it, so it is not sent again.',
       ),
     ).toBeVisible()
+  },
+}
+
+/** An invoice with instalments: each instalment has its own steps, the summary names the one that goes next, and every
+ * letter says which instalment it was for (its PDF by seq). */
+export const InvoiceCardInstalments: Story = {
+  parameters: {
+    msw: {
+      handlers: [
+        http.get('/api/v1/invoices/:id/dunning', () =>
+          HttpResponse.json({ data: scheduledDunning }),
+        ),
+      ],
+    },
+  },
+  render: () => (
+    <TooltipProvider>
+      <div className="max-w-md">
+        <DunningCard invoice={{ ...invoice, instalments: sampleSchedule() }} canManage />
+      </div>
+    </TooltipProvider>
+  ),
+  play: async ({ canvasElement }) => {
+    const page = within(canvasElement)
+    await expect(
+      await page.findByText('Zahlungserinnerung for instalment 3 goes out on 27 Jan 2027.'),
+    ).toBeVisible()
+    const items = within(page.getByRole('list', { name: 'Reminders sent' })).getAllByRole(
+      'listitem',
+    )
+    await expect(items).toHaveLength(2)
+    await expect(within(items[0] ?? canvasElement).getByText('Instalment 1')).toBeVisible()
+    await expect(within(items[1] ?? canvasElement).getByText('Instalment 2')).toBeVisible()
+    await expect(
+      within(items[1] ?? canvasElement).getByRole('link', { name: 'Zahlungserinnerung' }),
+    ).toHaveAttribute('href', '/api/v1/invoices/inv_story/dunning/1/pdf?seq=2')
+    await expect(page.getByRole('button', { name: 'Send reminder' })).toBeEnabled()
+  },
+}
+
+export const InvoiceCardInstalmentsDark: Story = {
+  ...InvoiceCardInstalments,
+  parameters: { ...InvoiceCardInstalments.parameters, dark: true },
+}
+
+/** Nothing is due yet and nothing was sent: the card still stands in its place and says so, with no actions. */
+export const InvoiceCardNothingDue: Story = {
+  parameters: {
+    msw: {
+      handlers: [
+        http.get('/api/v1/invoices/:id/dunning', () =>
+          HttpResponse.json({ data: { ...fresh(), next: null } satisfies Dunning }),
+        ),
+      ],
+    },
+  },
+  render: InvoiceCard.render,
+  play: async ({ canvasElement }) => {
+    const page = within(canvasElement)
+    await expect(await page.findByText('Nothing is due.')).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'Reminders' })).toBeVisible()
+    await expect(page.queryByRole('button')).toBeNull()
+    await expect(page.queryByRole('list', { name: 'Reminders sent' })).toBeNull()
   },
 }

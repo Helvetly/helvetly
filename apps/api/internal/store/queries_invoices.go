@@ -928,7 +928,7 @@ type InvoiceEmail struct {
 	Cc        []string  `json:"cc"`
 	SentBy    *Uploader `json:"sent_by"`   // nil: sent automatically
 	Confirmed bool      `json:"confirmed"` // false: the mail server may or may not have taken it
-	Seq       *int      `json:"seq"`       // the instalment of an instalment reminder
+	Seq       *int      `json:"seq"`       // the instalment of an instalment reminder or of a dunning notice
 	Level     *int      `json:"level"`     // a dunning notice's step, of Levels
 	Levels    *int      `json:"levels"`
 	Title     *string   `json:"title"` // a dunning notice's stored title; nil for one sent before titles were stored
@@ -942,7 +942,8 @@ func (q Q) InvoiceEmails(ctx context.Context, workspaceID, invoiceID string) ([]
 			SELECT d.id, d.kind, d.sent_at, d.recipients, d.cc, d.sent_by, d.confirmed, d.seq, NULL::int AS level, NULL::int AS levels,
 				NULL::text AS title FROM invoice_deliveries d WHERE d.invoice_id = $2
 			UNION ALL
-			SELECT 'dun_' || n.level, 'dunning', n.sent_at, ARRAY[n.email], '{}', n.sent_by, n.confirmed, NULL, n.level, n.levels, n.title
+			SELECT 'dun_' || CASE WHEN n.seq > 0 THEN n.seq || '_' ELSE '' END || n.level, 'dunning', n.sent_at, ARRAY[n.email], '{}',
+				n.sent_by, n.confirmed, NULLIF(n.seq, 0), n.level, n.levels, n.title
 			FROM dunning_notices n WHERE n.workspace_id = $1 AND n.invoice_id = $2
 			UNION ALL
 			SELECT 'rem_' || l.seq || '_' || l.kind || '_' || l.offset_days, 'instalment_reminder', l.sent_at, coalesce(l.recipients, '{}'),

@@ -3088,7 +3088,7 @@
         "operationId": "get_invoice_dunning",
         "tags": ["Invoices"],
         "summary": "Get an invoice's dunning status",
-        "description": "Whether payment reminders apply to the invoice, whether they are paused or switched off (workspace or client), the next step and its due date, and the notices already sent.",
+        "description": "Whether payment reminders apply to the invoice, whether they are paused or switched off (workspace or client), the next step and its due date (for an invoice paid in instalments, of its most pressing open instalment: each runs the steps from its own due date), and the notices already sent.",
         "parameters": [
           {
             "name": "id",
@@ -3192,7 +3192,7 @@
         "operationId": "send_invoice_dunning",
         "tags": ["Invoices"],
         "summary": "Send the next reminder now",
-        "description": "Emails the next reminder (with its letter and the invoice PDF) to the client right away, whether or not it is due, paused or the client opted out; it counts as a sent step. 409 invalid_state when no step is left, the client has no email, or the step was just sent; 503 mail_unavailable. Sends a real email: a retry sends the following step.",
+        "description": "Emails the next reminder (with its letter and the invoice PDF; for an invoice paid in instalments, of its most pressing open instalment) to the client right away, whether or not it is due, paused or the client opted out; it counts as a sent step. 409 invalid_state when no step is left, the client has no email, or the step was just sent; 503 mail_unavailable. Sends a real email: a retry sends the following step.",
         "parameters": [
           {
             "name": "id",
@@ -3228,7 +3228,7 @@
         "operationId": "get_dunning_notice_pdf",
         "tags": ["Invoices"],
         "summary": "Download a sent reminder as PDF",
-        "description": "The letter of a notice already sent, by its level (1-based); 404 when that level was not sent.",
+        "description": "The letter of a notice already sent, by its level (1-based) and, for an instalment of a schedule, its seq; 404 when that notice was not sent.",
         "parameters": [
           {
             "name": "id",
@@ -3248,6 +3248,13 @@
               "type": "integer",
               "minimum": 1
             }
+          },
+          {
+            "name": "seq",
+            "in": "query",
+            "required": false,
+            "description": "The instalment the notice was for; 0 or omitted for the whole invoice.",
+            "schema": { "type": "integer", "minimum": 0 }
           }
         ],
         "responses": {
@@ -11155,11 +11162,11 @@
         "properties": {
           "applies": {
             "type": "boolean",
-            "description": "Issued, open, receivable, no instalments."
+            "description": "Issued, open, receivable; invoices paid in instalments too."
           },
           "enabled": {
             "type": "boolean",
-            "description": "The workspace's dunning switch."
+            "description": "Whether the automatic steps run for this invoice: the workspace's dunning switch, or for an invoice paid in instalments (a schedule or a plan's partial) its instalments switch (settings instalments.reminders_enabled)."
           },
           "client_enabled": {
             "type": "boolean",
@@ -11629,6 +11636,11 @@
       "DunningNext": {
         "type": "object",
         "properties": {
+          "seq": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "The instalment of the invoice's schedule the step is for; 0 for the whole invoice (a plan's partial too)."
+          },
           "level": {
             "type": "integer"
           },
@@ -11643,11 +11655,16 @@
             "format": "date"
           }
         },
-        "required": ["level", "levels", "title", "due_on"]
+        "required": ["seq", "level", "levels", "title", "due_on"]
       },
       "DunningNotice": {
         "type": "object",
         "properties": {
+          "seq": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "The instalment of the invoice's schedule the notice was for; 0 for the whole invoice."
+          },
           "level": {
             "type": "integer"
           },
@@ -11701,6 +11718,7 @@
           }
         },
         "required": [
+          "seq",
           "level",
           "levels",
           "sent_at",

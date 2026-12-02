@@ -18,6 +18,7 @@ import {
   instalmentPlans,
   instalmentSettings,
   sampleAgreement,
+  scheduledDunning,
   scheduledInvoice,
 } from './data'
 import { emailTextHandlers } from './email-texts'
@@ -46,7 +47,7 @@ const thisMonth = () => new Date().toISOString().slice(0, 7)
 // Dunning: each invoice starts with three levels, the first due; sending one moves to the next.
 
 const DUNNING_TITLES = ['Zahlungserinnerung', '2. Mahnung', 'Letzte Mahnung']
-const dunnings = new Map<string, Dunning>()
+const dunnings = new Map<string, Dunning>([[scheduledInvoice.id, scheduledDunning]])
 const dunningOf = (id: string): Dunning => {
   const found = dunnings.get(id)
   if (found) return found
@@ -55,7 +56,7 @@ const dunningOf = (id: string): Dunning => {
     enabled: true,
     client_enabled: true,
     paused: false,
-    next: { level: 1, levels: 3, title: 'Zahlungserinnerung', due_on: '2026-12-15' },
+    next: { seq: 0, level: 1, levels: 3, title: 'Zahlungserinnerung', due_on: '2026-12-15' },
     notices: [],
   }
   dunnings.set(id, fresh)
@@ -81,6 +82,7 @@ function dunningAction(id: string, action: DunningAction) {
     notices: [
       ...current.notices,
       {
+        seq: next.seq,
         level: next.level,
         levels: next.levels,
         title: next.title,

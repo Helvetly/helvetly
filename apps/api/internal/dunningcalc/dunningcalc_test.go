@@ -173,3 +173,12 @@ func TestNotice(t *testing.T) {
 		t.Fatalf("no interest yet: %+v", a)
 	}
 }
+
+func TestReached(t *testing.T) {
+	steps := []Step{{BeforeDue, 5}, {AfterDue, 3}, {AfterPrevious, 7}} // days -5, 3, 10
+	for _, c := range []struct{ day, want int }{{-10, 0}, {-5, 1}, {-2, 1}, {3, 2}, {9, 2}, {10, 3}, {40, 3}} {
+		if got := Reached(steps, c.day); got != c.want {
+			t.Errorf("Reached(%d) = %d, want %d", c.day, got, c.want)
+		}
+	}
+}

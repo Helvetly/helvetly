@@ -51,6 +51,18 @@ func Offsets(steps []Step) []int {
 	return out
 }
 
+// Reached: how many steps a reminder sent day days after the due date (negative before it) stands for, the steps
+// planned on or before that day; a reminder from before the steps were configured counts as those.
+func Reached(steps []Step, day int) int {
+	n := 0
+	for _, at := range Offsets(steps) {
+		if at <= day {
+			n++
+		}
+	}
+	return n
+}
+
 // Problems: why each step cannot be where it is in the list, "" when it can. Notes before the due date come first,
 // "after the previous" never follows one (it would count from a note), and each step comes after the one before.
 func Problems(steps []Step) []string {

@@ -20,12 +20,9 @@ import {
 import { translate } from '@/lib/i18n'
 import { formatMoney, kindInfo, type Invoice } from '@/lib/invoices'
 
-/** Whether an invoice can have dunning at all: issued, receivable, without instalments of either kind. */
+/** Whether an invoice can have dunning at all: issued and receivable, instalments included. */
 export const dunnable = (invoice: Invoice) =>
-  invoice.status !== 'draft' &&
-  kindInfo(invoice.kind).receivable &&
-  !invoice.instalments &&
-  !invoice.plan
+  invoice.status !== 'draft' && kindInfo(invoice.kind).receivable
 
 const DONE: Record<DunningAction, string> = {
   send: translate('reminderSent'),
@@ -64,7 +61,6 @@ export function DunningCard({ invoice, canManage }: { invoice: Invoice; canManag
       </Section>
     )
   const data = dunning.data
-  if (!data.next && data.notices.length === 0) return null
   const run = (action: DunningAction) =>
     act.mutate(action, {
       onSuccess: () => toast.success(DONE[action]),
@@ -80,7 +76,10 @@ export function DunningCard({ invoice, canManage }: { invoice: Invoice; canManag
       {data.notices.length > 0 && (
         <ul aria-label={translate('remindersSent')} className="mt-3 grid divide-y divide-border">
           {data.notices.map((notice) => (
-            <li key={notice.level} className="flex items-start gap-3 py-2.5 first:pt-0 last:pb-0">
+            <li
+              key={`${notice.seq}-${notice.level}`}
+              className="flex items-start gap-3 py-2.5 first:pt-0 last:pb-0"
+            >
               <span
                 aria-hidden
                 className="mt-0.5 flex size-7 shrink-0 items-center justify-center rounded-full bg-muted text-muted-foreground"
@@ -89,13 +88,18 @@ export function DunningCard({ invoice, canManage }: { invoice: Invoice; canManag
               </span>
               <span className="grid min-w-0 flex-1 gap-0.5">
                 <a
-                  href={localizedHref(noticePdfUrl(invoice.id, notice.level))}
+                  href={localizedHref(noticePdfUrl(invoice.id, notice.level, notice.seq))}
                   target="_blank"
                   rel="noreferrer"
                   className="truncate text-body-sm font-medium text-link underline underline-offset-2 hover:no-underline"
                 >
                   {notice.title}
                 </a>
+                {notice.seq > 0 && (
+                  <span className="text-xs text-muted-foreground">
+                    {translate('instalmentNumber', { seq: notice.seq })}
+                  </span>
+                )}
                 <time dateTime={notice.sent_at} className="text-xs text-muted-foreground">
                   {sentAt.format(new Date(notice.sent_at))}
                 </time>

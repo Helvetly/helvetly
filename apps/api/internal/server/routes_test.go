@@ -37,7 +37,7 @@ func TestNewRoutesRegistered(t *testing.T) {
 	h := New(http.NotFoundHandler(), func(mux *http.ServeMux) { // the same services main wires, together, so patterns cannot clash
 		inv.Register(mux)
 		banks.Routes(mux, signedOut{})
-		instalments.New(nil, signedOut{}, inv, nil, nil).Register(mux)
+		instalments.New(nil, signedOut{}, inv, nil).Register(mux)
 		books.New(nil, signedOut{}).Register(mux)
 		einvoice.New(nil, signedOut{}, nil).Register(mux)
 		dashboard.New(nil, signedOut{}).Register(mux)

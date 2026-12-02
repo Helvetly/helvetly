@@ -3,7 +3,7 @@ title: Betalingsherinneringen versturen (aanmaningen)
 description: Laat Helvetly achterstallige facturen opvolgen met herinneringen in maximaal tien stappen, desgewenst met kosten, rente en een QR-factuur voor het restbedrag.
 category: Invoices and getting paid
 order: 12
-updated: 2026-11-28
+updated: 2026-12-02
 ---
 
 Laat Helvetly achterstallige facturen voor je opvolgen, beleefd en op tijd.
@@ -18,5 +18,5 @@ Automatische herinneringen vereisen **Pro** of **Business**; elke verzonden heri
 
 ## Goed om te weten
 
-- Het aanmaningsproces geldt alleen voor facturen zonder termijnen.
+- Facturen in termijnen krijgen dezelfde stappen voor elke termijn, geteld vanaf de eigen vervaldatum en voor wat er nog openstaat. Wil je ze uitsluiten, zet dan de optie voor termijnen uit in **Instellingen → Documenten → Aanmaningen**.
 - Je kunt handmatig een herinnering versturen, ook als automatisch versturen uitstaat.

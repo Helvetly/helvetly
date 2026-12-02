@@ -145,7 +145,7 @@ func app(t *testing.T) (http.Handler, *store.Store, *pgxpool.Pool) {
 	invs := invitations.New(st, a, nil, cfg.PublicURL, log)
 	prod := products.New(st, a, log)
 	eng := engagements.New(st, a, inv, log)
-	inst := instalments.New(st, a, inv, files, log)
+	inst := instalments.New(st, a, inv, log)
 	bill, err := billing.New(context.Background(), st, a, cfg, log)
 	if err != nil {
 		t.Fatal(err)

@@ -13,7 +13,7 @@ const base: Dunning = {
   enabled: true,
   client_enabled: true,
   paused: false,
-  next: { level: 2, levels: 3, title: '2. Mahnung', due_on: '2026-12-29' },
+  next: { seq: 0, level: 2, levels: 3, title: '2. Mahnung', due_on: '2026-12-29' },
   notices: [],
 }
 
@@ -31,13 +31,20 @@ test.each<[string, Partial<Dunning>, string]>([
     'Dunning is off in the invoice settings; you can send by hand.',
   ],
   ['nothing due', { next: null }, 'Nothing is due.'],
-  ['instalments', { applies: false }, 'Reminders follow the instalments of this invoice.'],
+  ['no longer open', { applies: false }, 'Nothing is due.'],
+  [
+    'an instalment',
+    { next: { seq: 3, level: 1, levels: 2, title: 'Zahlungserinnerung', due_on: '2027-01-27' } },
+    'Zahlungserinnerung for instalment 3 goes out on 27 Jan 2027.',
+  ],
 ])('summary: %s', (_, change, text) => {
   expect(dunningSummary({ ...base, ...change })).toBe(text)
 })
 
 test('the letter of a notice opens from the API', () => {
   expect(noticePdfUrl('inv/1', 2)).toBe('/api/v1/invoices/inv%2F1/dunning/2/pdf')
+  expect(noticePdfUrl('inv_1', 1, 0)).toBe('/api/v1/invoices/inv_1/dunning/1/pdf')
+  expect(noticePdfUrl('inv_1', 1, 2)).toBe('/api/v1/invoices/inv_1/dunning/1/pdf?seq=2')
 })
 
 test('sending moves to the next level, pausing and resuming flip the pause', async () => {

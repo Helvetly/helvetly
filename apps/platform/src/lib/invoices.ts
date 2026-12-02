@@ -292,8 +292,6 @@ export type InstalmentSettings = {
   plan_lead_days: number
   plan_auto_send: boolean
   reminders_enabled: boolean
-  remind_before_days: number
-  remind_after_days: number[]
 }
 /** settings.dunning (docs/invoices-contract.md "Dunning"). */
 export type DunningTiming = 'before_due' | 'after_due' | 'after_previous'
@@ -502,19 +500,6 @@ export type InvoiceEmail = {
   level: number | null
   levels: number | null
   title: string | null
-}
-
-/** What the reminder dialog shows before a member sends an instalment's reminder by hand. */
-export type ReminderPreview = {
-  to: string[]
-  subject: string
-  html: string
-  attachment: string
-  due_date: string
-  /** The workspace's today, for "3 days overdue". */
-  today: string
-  open: Decimal
-  timing: 'before' | 'after'
 }
 
 type CurrencyBalance = {
@@ -1677,18 +1662,6 @@ export const invoicesApi = {
     }),
   send: (id: string, input: SendInput) => request<One<Invoice>>(`${path(id)}/send`, post(input)),
   emails: (id: string) => request<One<InvoiceEmail[]>>(`${path(id)}/emails`),
-  reminderPreview: (id: string, seq: number) =>
-    request<One<ReminderPreview>>(`${path(id)}/instalments/${seq}/remind`),
-  remind: (
-    id: string,
-    seq: number,
-    input: { to: string[]; cc: string[]; bcc: string[] },
-    key: string,
-  ) =>
-    request<One<InvoiceEmail>>(`${path(id)}/instalments/${seq}/remind`, {
-      ...post(input),
-      idempotencyKey: key,
-    }),
   settings: async () =>
     settingsFrom((await request<One<InvoiceSettingsResponse>>('/invoice-settings')).data),
   saveSettings: async (input: SettingsInput) =>
@@ -1815,31 +1788,6 @@ export function useInvoiceEmails(id: string, enabled = true) {
     queryKey: invoiceKeys.emails(id),
     queryFn: async () => (await invoicesApi.emails(id)).data,
     enabled,
-  })
-}
-
-/** The reminder of instalment `seq` as it would go out now; `seq` null pauses it. */
-export function useReminderPreview(id: string, seq: number | null) {
-  return useQuery({
-    queryKey: [...invoiceKeys.emails(id), 'preview', seq],
-    queryFn: async () => (await invoicesApi.reminderPreview(id, seq ?? 0)).data,
-    enabled: seq !== null,
-    gcTime: 0, // the open amount may change between two openings
-    retry: false,
-  })
-}
-
-/** Sends an instalment's reminder now; the history and the invoice are read again afterwards. */
-export function useSendReminder(id: string) {
-  const queryClient = useQueryClient()
-  return useMutation<
-    InvoiceEmail,
-    ApiError,
-    { seq: number; to: string[]; cc: string[]; bcc: string[]; key: string }
-  >({
-    mutationFn: async ({ seq, key, ...input }) =>
-      (await invoicesApi.remind(id, seq, input, key)).data,
-    onSettled: () => void queryClient.invalidateQueries({ queryKey: invoiceKeys.detail(id) }),
   })
 }
 

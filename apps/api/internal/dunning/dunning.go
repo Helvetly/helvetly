@@ -1,5 +1,7 @@
 // Package dunning sends payment reminders for open invoices in up to ten steps, notes before the due date among them
 // (docs/invoices-contract.md "Dunning"): the hourly job, the endpoints of an invoice's dunning, the emails and the digest's "Dunning" section.
+// An invoice paid in instalments runs the steps for each open instalment of its schedule from that instalment's due
+// date (a plan's partial is an invoice of its own).
 // Amounts and dates come from internal/dunningcalc, the letter from internal/invoicepdf.
 package dunning
 
@@ -11,10 +13,12 @@ import (
 	"net/http"
 	"reflect"
 	"strconv"
+	"strings"
 	"time"
 
 	"helvetly.com/api/internal/auth"
 	"helvetly.com/api/internal/dunningcalc"
+	"helvetly.com/api/internal/instalcalc"
 	"helvetly.com/api/internal/invoicepdf"
 	"helvetly.com/api/internal/invoices"
 	"helvetly.com/api/internal/mail"
@@ -81,8 +85,10 @@ type Notice struct {
 	Title string `json:"title"`
 }
 
-// Next is the step that goes out next and the day it is due.
+// Next is the step that goes out next and the day it is due: of the invoice (Seq 0), or of its most pressing
+// instalment, the one whose next step is due first.
 type Next struct {
+	Seq    int    `json:"seq"`
 	Level  int    `json:"level"`
 	Levels int    `json:"levels"`
 	Title  string `json:"title"`
@@ -91,12 +97,25 @@ type Next struct {
 
 // Status is an invoice's dunning (GET /invoices/{id}/dunning).
 type Status struct {
-	Applies       bool     `json:"applies"`        // issued, open, receivable, no instalments
-	Enabled       bool     `json:"enabled"`        // settings.dunning.enabled
+	Applies bool `json:"applies"` // issued, open, receivable
+	// Enabled: the automatic steps run for this invoice: settings dunning.enabled, or for an invoice paid in
+	// instalments (a schedule or a plan's partial) instalments.reminders_enabled.
+	Enabled       bool     `json:"enabled"`
 	ClientEnabled bool     `json:"client_enabled"` // the client's dunning_enabled
 	Paused        bool     `json:"paused"`
 	Next          *Next    `json:"next"` // null when no step is left or nothing is open
 	Notices       []Notice `json:"notices"`
+}
+
+// target is what one series of notices is about: the whole invoice (seq 0) or instalment seq of its schedule, with
+// the invoice as that series prints it (an instalment's due date, payment reference and part after the number).
+type target struct {
+	seq     int
+	inv     store.Invoice
+	open    store.Money
+	notices []store.DunningNotice // oldest first
+	last    int                   // the last step sent, a reminder from before instalments were dunned counted
+	lastOn  string
 }
 
 // state is what one invoice's dunning needs, read in one go.
@@ -104,6 +123,8 @@ type state struct {
 	inv     store.Invoice
 	set     invoices.DunningSettings
 	notices []store.DunningNotice
+	targets []target
+	next    *target // the target of Next
 	Status
 }
 
@@ -117,27 +138,109 @@ func (s *Service) load(ctx context.Context, q store.Q, ws store.Workspace, id st
 	if st.set, err = s.inv.DunningSettingsOf(ctx, q, ws.ID); err != nil {
 		return st, fmt.Errorf("dunning settings: %w", err)
 	}
-	if st.Applies, st.Paused, st.ClientEnabled, err = q.DunningFlags(ctx, ws.ID, id); err != nil {
+	flags, err := q.DunningFlags(ctx, ws.ID, id)
+	if err != nil {
 		return st, err
+	}
+	st.Applies, st.Paused, st.ClientEnabled, st.Enabled = flags.Applies, flags.Paused, flags.ClientEnabled, st.set.Enabled
+	if flags.Instalments {
+		st.Enabled = st.set.Instalments
 	}
 	if st.notices, err = q.DunningNotices(ctx, ws.ID, id); err != nil {
 		return st, err
 	}
-	st.Enabled, st.Notices = st.set.Enabled, make([]Notice, len(st.notices))
+	legacy, err := q.LegacyReminders(ctx, ws.ID, id)
+	if err != nil {
+		return st, err
+	}
+	steps := st.set.CalcSteps()
+	st.targets = targets(st.inv)
+	for i := range st.targets {
+		t := &st.targets[i]
+		for _, n := range st.notices {
+			if n.Seq == t.seq {
+				t.notices = append(t.notices, n)
+				t.last, t.lastOn = n.Level, n.SentOn
+			}
+		}
+		t.carry(legacy, steps, ws)
+		if !st.Applies || t.open <= 0 {
+			continue
+		}
+		step := dunningcalc.Next(st.inv.IssueDate, t.inv.DueDate, today, t.last, steps)
+		if step == 0 {
+			continue
+		}
+		on := dunningcalc.DueOn(t.inv.DueDate, t.lastOn, steps, step)
+		if st.Next == nil || on < st.Next.DueOn {
+			_, title := st.set.Words(st.inv.Language, step, steps[step-1].Timing == dunningcalc.BeforeDue)
+			st.Next, st.next = &Next{Seq: t.seq, Level: step, Levels: len(steps), Title: title, DueOn: on}, t
+		}
+	}
+	st.Notices = make([]Notice, len(st.notices))
 	for i, n := range st.notices {
 		_, title := st.words(n)
 		st.Notices[i] = Notice{DunningNotice: n, Title: title}
 	}
-	steps := st.set.CalcSteps()
-	last, lastSentOn := 0, ""
-	if len(st.notices) > 0 {
-		last, lastSentOn = st.notices[len(st.notices)-1].Level, st.notices[len(st.notices)-1].SentOn
-	}
-	if step := dunningcalc.Next(st.inv.IssueDate, st.inv.DueDate, today, last, steps); st.Applies && st.inv.AmountDue > 0 && step > 0 {
-		_, title := st.set.Words(st.inv.Language, step, steps[step-1].Timing == dunningcalc.BeforeDue)
-		st.Next = &Next{Level: step, Levels: len(steps), Title: title, DueOn: dunningcalc.DueOn(st.inv.DueDate, lastSentOn, steps, step)}
-	}
 	return st, nil
+}
+
+// targets: the invoice as a whole, or each instalment of its schedule with what is open of it.
+func targets(inv store.Invoice) []target {
+	if inv.Instalments == nil {
+		return []target{{inv: inv, open: inv.AmountDue}}
+	}
+	items := inv.Instalments.Items
+	amounts := make([]store.Money, len(items))
+	for i, it := range items {
+		amounts[i] = it.Amount
+	}
+	effective, paid := instalcalc.Allocate(amounts, inv.AmountCredited, inv.AmountPaid)
+	out := make([]target, len(items))
+	for i, it := range items {
+		part := inv
+		part.Instalments, part.DueDate = nil, it.DueDate
+		number := strings.TrimSpace(deref(inv.Number) + " · " + invoicepdf.Instalment(inv.Language, it.Seq, len(items)))
+		part.Number = &number
+		if it.Reference != nil { // as the instalment's own QR bill on the invoice (invoicepdf.instalmentBills)
+			part.Payment.Reference, part.Payment.ReferenceType = it.Reference, "QRR"
+			if strings.HasPrefix(*it.Reference, "RF") {
+				part.Payment.ReferenceType = "SCOR"
+			}
+		}
+		out[i] = target{seq: it.Seq, inv: part}
+		if inv.Status == "open" {
+			out[i].open = effective[i] - paid[i]
+		}
+	}
+	return out
+}
+
+// carry counts the reminders sent for the target before instalments were dunned (store.LegacyReminders) as the steps
+// up to their day, so none goes out twice; a plan's partial's are its own (under its plan seq).
+func (t *target) carry(legacy []store.LegacyReminder, steps []dunningcalc.Step, ws store.Workspace) {
+	for _, l := range legacy {
+		if t.seq != 0 && l.Seq != t.seq {
+			continue
+		}
+		day := l.Days
+		if l.Kind == "before" {
+			day = -l.Days
+		}
+		if level := dunningcalc.Reached(steps, day); level > t.last {
+			t.last, t.lastOn = level, ws.Today(l.SentAt)
+		}
+	}
+}
+
+// target: the series of notices with seq; the invoice as a whole when it has no such instalment.
+func (st state) target(seq int) target {
+	for _, t := range st.targets {
+		if t.seq == seq {
+			return t
+		}
+	}
+	return target{seq: seq, inv: st.inv}
 }
 
 // words: the wording and title of sent notice n. One sent before titles were stored is named as it was then, by its
@@ -147,36 +250,36 @@ func (st state) words(n store.DunningNotice) (invoicepdf.Words, string) {
 		w := invoicepdf.LegacyReminderWords(st.inv.Language, n.Level, n.Levels)
 		return w, w.Title
 	}
-	w, _ := st.set.Words(st.inv.Language, n.Level, beforeDue(st.inv, n.SentOn))
+	w, _ := st.set.Words(st.inv.Language, n.Level, beforeDue(st.target(n.Seq).inv, n.SentOn))
 	return w, *n.StoredTitle
 }
 
 // beforeDue: a notice sent on or before the due date is a friendly note: no fee, no interest, no overdue wording.
 func beforeDue(inv store.Invoice, on string) bool { return on <= inv.DueDate }
 
-// notice: the next notice of st, sent on the civil date on to email; its interest runs from the day after the due
-// date or after the first notice after it (settings), at the rate configured now. A note before the due date
-// charges no fee.
+// notice: the next notice of st, sent on the civil date on to email, for what is open of its target (the invoice or
+// the instalment); its interest runs from the day after the target's due date or after its first notice after it
+// (settings), at the rate configured now. A note before the due date charges no fee.
 func (st state) notice(on, email string, at time.Time) store.DunningNotice {
-	step := st.set.Steps[st.Next.Level-1]
+	step, t := st.set.Steps[st.Next.Level-1], st.next
 	first := ""
-	for _, n := range st.notices {
-		if !beforeDue(st.inv, n.SentOn) {
+	for _, n := range t.notices {
+		if !beforeDue(t.inv, n.SentOn) {
 			first = n.SentOn
 			break
 		}
 	}
 	rate, from := st.set.Rate(), ""
 	if rate > 0 {
-		from = dunningcalc.InterestFrom(st.set.InterestFrom == "due_date", st.inv.DueDate, first)
+		from = dunningcalc.InterestFrom(st.set.InterestFrom == "due_date", t.inv.DueDate, first)
 	}
 	fee := step.Fee
-	if beforeDue(st.inv, on) {
+	if beforeDue(t.inv, on) {
 		fee = 0
 	}
-	_, title := st.set.Words(st.inv.Language, st.Next.Level, beforeDue(st.inv, on))
-	a := dunningcalc.Notice(st.inv.AmountDue, fee, rate, from, on, st.inv.Currency)
-	n := store.DunningNotice{InvoiceID: st.inv.ID, Level: st.Next.Level, Levels: st.Next.Levels, SentAt: at, SentOn: on, Open: a.Open,
+	_, title := st.set.Words(st.inv.Language, st.Next.Level, beforeDue(t.inv, on))
+	a := dunningcalc.Notice(t.open, fee, rate, from, on, st.inv.Currency)
+	n := store.DunningNotice{InvoiceID: st.inv.ID, Seq: t.seq, Level: st.Next.Level, Levels: st.Next.Levels, SentAt: at, SentOn: on, Open: a.Open,
 		Fee: a.Fee, Interest: a.Interest, Total: a.Total, Email: email, StoredTitle: &title, QRBill: step.QRBill}
 	if a.Interest > 0 {
 		n.InterestRate, n.InterestFrom = rate, &from
@@ -243,6 +346,9 @@ func (s *Service) send(ctx context.Context, ws store.Workspace, id string, by *s
 	}
 	// One automatic action per notice, whoever pressed "Send now" (running an automation now is still one).
 	action := "dunning:" + id + ":" + strconv.Itoa(n.Level)
+	if n.Seq > 0 {
+		action = "dunning:" + id + ":" + strconv.Itoa(n.Seq) + ":" + strconv.Itoa(n.Level)
+	}
 	if err := s.db.ReserveAutomation(ctx, ws.ID, action, now); err != nil {
 		if by == nil && errors.Is(err, store.ErrAdmissionDenied) {
 			return false, nil // paused: the notice waits for a plan with room, a new month or more seats
@@ -252,6 +358,9 @@ func (s *Service) send(ctx context.Context, ws store.Workspace, id string, by *s
 	var sentBy *string
 	data := map[string]any{"invoice_id": st.inv.ID, "number": deref(st.inv.Number), "client": st.inv.Client.Name,
 		"level": n.Level, "title": *n.StoredTitle, "amount": n.Total.String(), "currency": st.inv.Currency}
+	if n.Seq > 0 {
+		data["seq"] = n.Seq
+	}
 	to := store.NotifyTo{Roles: notifications.Managers}
 	if by != nil {
 		sentBy, to.Except, data["actor"] = &by.ID, by.ID, notifications.Actor(*by)
@@ -312,24 +421,24 @@ func (s *Service) send(ctx context.Context, ws store.Workspace, id string, by *s
 	done := context.WithoutCancel(ctx) // the outcome is recorded even when the request ends meanwhile
 	if sendErr != nil && !errors.Is(sendErr, mail.ErrUncertain) {
 		// refused: the next run sends it again, under the reservation kept for it
-		err := s.db.DropUnsentDunningNotice(done, ws.ID, id, n.Level)
+		err := s.db.DropUnsentDunningNotice(done, ws.ID, id, n.Seq, n.Level)
 		return false, errors.Join(fmt.Errorf("send: %w", sendErr), err)
 	}
 	err = s.db.Tx(done, func(q store.Q) error {
 		if err := q.SettleAutomation(done, ws.ID, action, now); err != nil || sendErr != nil {
 			return err // an unknown outcome stays unconfirmed: it may have gone
 		}
-		if err := q.ConfirmDunningNotice(done, ws.ID, id, n.Level); err != nil {
+		if err := q.ConfirmDunningNotice(done, ws.ID, id, n.Seq, n.Level); err != nil {
 			return err
 		}
 		return notifications.Notify(done, q, ws.ID, "dunning.sent", data, to, now)
 	})
 	if sendErr != nil {
-		s.log.WarnContext(ctx, "dunning notice may have been sent", "invoice", id, "level", n.Level, "error", sendErr)
+		s.log.WarnContext(ctx, "dunning notice may have been sent", "invoice", id, "seq", n.Seq, "level", n.Level, "error", sendErr)
 		return false, errors.Join(errUncertain, err)
 	}
 	if err != nil {
-		s.log.ErrorContext(ctx, "confirm dunning notice", "invoice", id, "level", n.Level, "error", err)
+		s.log.ErrorContext(ctx, "confirm dunning notice", "invoice", id, "seq", n.Seq, "level", n.Level, "error", err)
 	}
 	return true, nil // it went: a confirmation that failed leaves it unconfirmed, never sent twice
 }
@@ -341,7 +450,7 @@ func (s *Service) letter(ctx context.Context, ws store.Workspace, st state, n st
 		from = *n.InterestFrom
 	}
 	w, title := st.words(n)
-	out, err := s.inv.ReminderPDF(ctx, ws, st.inv, invoicepdf.Notice{Words: w, Title: title, SentOn: n.SentOn, Rate: n.InterestRate,
+	out, err := s.inv.ReminderPDF(ctx, ws, st.target(n.Seq).inv, invoicepdf.Notice{Words: w, Title: title, SentOn: n.SentOn, Rate: n.InterestRate,
 		InterestFrom: from, Amounts: dunningcalc.Amounts{Open: n.Open, Fee: n.Fee, Interest: n.Interest, Total: n.Total,
 			Days: dunningcalc.Days(from, n.SentOn)}}, n.QRBill)
 	if err != nil {
@@ -402,12 +511,18 @@ func (s *Service) pdf(w http.ResponseWriter, r *http.Request, sess store.Session
 	if err != nil {
 		return auth.ErrNotFound
 	}
+	seq := 0
+	if v := r.URL.Query().Get("seq"); v != "" {
+		if seq, err = strconv.Atoi(v); err != nil {
+			return auth.ErrNotFound
+		}
+	}
 	st, err := s.load(ctx, s.db.Q, sess.Workspace, r.PathValue("id"))
 	if err != nil {
 		return err
 	}
 	for _, n := range st.notices {
-		if n.Level != level {
+		if n.Seq != seq || n.Level != level {
 			continue
 		}
 		out, err := s.letter(ctx, sess.Workspace, st, n)

@@ -52,7 +52,7 @@ func TestDocumentedRoutesAreRegistered(t *testing.T) {
 	products.New(nil, stubAuth{}, nil).Register(mux)
 	dashboard.New(nil, stubAuth{}).Register(mux)
 	quotes.New(nil, stubAuth{}, inv, nil, nil, nil).Register(mux)
-	instalments.New(nil, stubAuth{}, inv, nil, nil).Register(mux)
+	instalments.New(nil, stubAuth{}, inv, nil).Register(mux)
 	dunning.New(nil, stubAuth{}, inv, nil, nil).Register(mux)
 	books.New(nil, stubAuth{}).Register(mux)
 	ledger.New(nil, stubAuth{}).Register(mux)

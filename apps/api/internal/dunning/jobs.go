@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"net/url"
+	"strconv"
 	"strings"
 	"time"
 
@@ -33,7 +34,8 @@ func (s *Service) Run(ctx context.Context) {
 }
 
 // Tick sends each step that is due, once: a failure on one invoice is logged and retried on the next run; only a
-// failed lookup is returned.
+// failed lookup is returned. An invoice with several instalments due is sent one notice for each (send takes the most
+// pressing first).
 func (s *Service) Tick(ctx context.Context) error {
 	now := s.now()
 	if err := s.notifyOverdue(ctx, now); err != nil {
@@ -59,14 +61,14 @@ func (s *Service) Tick(ctx context.Context) error {
 		}
 		due++
 		if c.ClientEmail == "" {
-			s.log.WarnContext(ctx, "dunning notice skipped: the client has no email address", "invoice", c.InvoiceID, "step", step)
+			s.log.WarnContext(ctx, "dunning notice skipped: the client has no email address", "invoice", c.InvoiceID, "seq", c.Seq, "step", step)
 			continue
 		}
 		if s.mailer == nil {
 			continue
 		}
 		if _, err := guard(func() (bool, error) { return s.send(ctx, c.Workspace, c.InvoiceID, nil) }); err != nil {
-			s.log.ErrorContext(ctx, "dunning notice", "invoice", c.InvoiceID, "step", step, "error", err)
+			s.log.ErrorContext(ctx, "dunning notice", "invoice", c.InvoiceID, "seq", c.Seq, "step", step, "error", err)
 		}
 	}
 	if due > 0 && s.mailer == nil {
@@ -115,10 +117,10 @@ func guard(f func() (bool, error)) (sent bool, err error) {
 	return f()
 }
 
-// message is notice n of the invoice as an email to n.Email, in the invoice's language, with the letter (and its QR
-// bill) and the invoice attached; replies go to the seller.
+// message is notice n of the invoice (or of its instalment) as an email to n.Email, in the invoice's language, with
+// the letter (and its QR bill) and the invoice attached; replies go to the seller.
 func (st state) message(n store.DunningNotice, letter, invoicePDF []byte) mail.Message {
-	inv := st.inv
+	inv := st.target(n.Seq).inv
 	w, title := st.words(n)
 	number := ""
 	if inv.Number != nil {
@@ -144,7 +146,7 @@ func (st state) message(n store.DunningNotice, letter, invoicePDF []byte) mail.M
 	m := mail.Message{Language: inv.Language, To: []string{n.Email}, Subject: title + ": " + strings.TrimSpace(invoices.Title(inv)+" "+number), Eyebrow: title, Tone: mail.Attention,
 		Attachments: []mail.Attachment{{Name: st.letterName(n), ContentType: "application/pdf", Data: letter}}}
 	if invoicePDF != nil {
-		m.Attachments = append(m.Attachments, mail.Attachment{Name: invoiceName(inv), ContentType: "application/pdf", Data: invoicePDF})
+		m.Attachments = append(m.Attachments, mail.Attachment{Name: invoiceName(st.inv), ContentType: "application/pdf", Data: invoicePDF})
 	}
 	if inv.Seller != nil && inv.Seller.Email != nil {
 		m.ReplyTo = *inv.Seller.Email
@@ -161,7 +163,11 @@ func (st state) message(n store.DunningNotice, letter, invoicePDF []byte) mail.M
 
 func (st state) letterName(n store.DunningNotice) string {
 	_, title := st.words(n)
-	return fileSafe(title + "-" + deref(st.inv.Number) + ".pdf")
+	name := title + "-" + deref(st.inv.Number)
+	if n.Seq > 0 {
+		name += "-" + strconv.Itoa(n.Seq)
+	}
+	return fileSafe(name + ".pdf")
 }
 
 // invoiceName matches the attachment name of POST /invoices/{id}/send.
@@ -199,8 +205,12 @@ func (s *Service) DigestSection(ctx context.Context, ws store.Workspace, now tim
 		if !r.Confirmed {
 			outcome = "delivery unconfirmed"
 		}
-		lines[i] = engagements.DigestLine{Key: fmt.Sprintf("dunning:%s:%d", r.InvoiceID, r.Level), Text: fmt.Sprintf("%s %s for %s, %s: %s %s",
-			title, outcome, r.Number, r.ClientName, r.Currency, r.Total.Swiss("'")),
+		number, key := r.Number, fmt.Sprintf("dunning:%s:%d", r.InvoiceID, r.Level)
+		if r.Seq > 0 {
+			number, key = fmt.Sprintf("%s, instalment %d", r.Number, r.Seq), fmt.Sprintf("dunning:%s:%d:%d", r.InvoiceID, r.Seq, r.Level)
+		}
+		lines[i] = engagements.DigestLine{Key: key, Text: fmt.Sprintf("%s %s for %s, %s: %s %s",
+			title, outcome, number, r.ClientName, r.Currency, r.Total.Swiss("'")),
 			Path: "/invoices?id=" + url.QueryEscape(r.InvoiceID)}
 	}
 	return "Dunning", lines, nil

@@ -505,20 +505,6 @@ func TestManualSendAndLetter(t *testing.T) {
 	e.fails(other, "POST", "/api/v1/invoices/"+id+"/dunning/pause", http.StatusNotFound, "not_found")
 }
 
-func TestInstalmentInvoicesAreNotDunned(t *testing.T) {
-	e := newEnv(t)
-	b := e.ready(nil)
-	id := e.invoice(b, nil)
-	if _, err := e.pool.Exec(context.Background(), `UPDATE invoices SET instalment_interval = 'monthly' WHERE id = $1`, id); err != nil {
-		t.Fatal(err)
-	}
-	e.tickAt(60)
-	if st := e.status(b, id); st.Applies || st.Next != nil || len(e.mail.subjects()) != 0 {
-		t.Fatalf("status %+v", st)
-	}
-	e.fails(b, "POST", "/api/v1/invoices/"+id+"/dunning/send", http.StatusConflict, "invalid_state")
-}
-
 func TestSettingsValidation(t *testing.T) {
 	e := newEnv(t)
 	b := e.ready(nil)

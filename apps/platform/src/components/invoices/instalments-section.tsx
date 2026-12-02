@@ -282,7 +282,7 @@ export function InstalmentsSection({
                 <SwitchRow
                   id="invoice-instalment-reminders"
                   label={translate('paymentReminders')}
-                  description={translate('emailsTheClientBeforeAndAfterEachDueDate')}
+                  description={translate('instalmentRemindersFollowTheDunningSteps')}
                   checked={reminders}
                   onCheckedChange={onReminders}
                 />

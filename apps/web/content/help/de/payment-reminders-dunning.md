@@ -4,7 +4,7 @@ description: Versenden Sie Zahlungserinnerungen in bis zu zehn Schritten, auf Wu
 category: Invoices and getting paid
 categoryLabel: Rechnungen und Bezahlung
 order: 12
-updated: 2026-11-28
+updated: 2026-12-02
 ---
 
 Lassen Sie Helvetly überfällige Rechnungen höflich und pünktlich für Sie erledigen.
@@ -19,5 +19,5 @@ Automatische Erinnerungen erfordern **Pro** oder **Business**; jede gesendete Er
 
 ## Gut zu wissen
 
-- Die Mahnfunktion gilt nur für Rechnungen ohne Ratenplan.
+- Rechnungen mit Raten erhalten dieselben Schritte für jede Rate, gezählt ab deren eigenem Fälligkeitsdatum und für den noch offenen Betrag. Um sie auszunehmen, schalten Sie unter **Einstellungen → Dokumente → Mahnwesen** die Option für Raten aus.
 - Sie können eine Erinnerung auch dann manuell senden, wenn das automatische Senden deaktiviert ist.

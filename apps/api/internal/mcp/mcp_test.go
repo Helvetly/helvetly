@@ -86,7 +86,7 @@ func newEnv(t *testing.T) *env {
 		expenses.New(st, a, nil, log).Register(mux)
 		documents.New(st, a, nil, 10<<20, log).Register(mux)
 		engagements.New(st, a, inv, log).Register(mux)
-		instalments.New(st, a, inv, nil, log).Register(mux)
+		instalments.New(st, a, inv, log).Register(mux)
 		dunning.New(st, a, inv, nil, log).Register(mux)
 		books.New(st, a).Register(mux)
 		ledger.New(st, a).Register(mux)

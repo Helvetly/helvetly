@@ -4,7 +4,7 @@ description: Automatisez jusqu’à dix niveaux de rappel pour les factures éch
 category: Invoices and getting paid
 categoryLabel: Factures et encaissements
 order: 12
-updated: 2026-11-28
+updated: 2026-12-02
 ---
 
 Laissez Helvetly relancer les factures en retard avec courtoisie et au bon moment.
@@ -19,5 +19,5 @@ Les rappels automatiques nécessitent **Pro** ou **Business** ; chaque rappel en
 
 ## Bon à savoir
 
-- La procédure de relance s’applique uniquement aux factures sans échéancier.
+- Les factures payées par échéances reçoivent les mêmes étapes pour chaque échéance, comptées à partir de sa propre date d’échéance et pour le montant encore ouvert. Pour les exclure, désactivez l’option des échéances dans **Paramètres → Documents → Relances**.
 - Vous pouvez envoyer un rappel manuellement même si l’envoi automatique est désactivé.

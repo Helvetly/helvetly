@@ -95,7 +95,6 @@ const documents: Record<string, Invoice> = {
   }),
 }
 let corrected: string | null = null
-let reminders: unknown = null
 
 const by = { id: 'usr_1', name: 'Anna' }
 // Paid in full, then fully credited: the customer is owed the payment back.
@@ -156,13 +155,6 @@ const server = setupServer(
     }),
   ),
   http.get('/api/v1/instalment-plans/:id', () => HttpResponse.json({ data: instalmentPlans[0] })),
-  http.patch<{ id: string }>('/api/v1/invoices/:id', async ({ params, request }) => {
-    reminders = await request.json()
-    const found = documents[params.id]
-    return found
-      ? HttpResponse.json({ data: { ...found, reminders_enabled: false } })
-      : new HttpResponse(null, { status: 404 })
-  }),
   http.get<{ id: string }>('/api/v1/invoices/:id', ({ params }) => {
     const found = documents[params.id]
     return found ? HttpResponse.json({ data: found }) : new HttpResponse(null, { status: 404 })
@@ -305,26 +297,87 @@ test('a final invoice lists the prepayments it deducts', async () => {
   expect(screen.getByText('−CHF 1’000.00')).toBeInTheDocument()
 })
 
-test('schedule shows part_paid', async () => {
+test('schedule shows part_paid, and its reminders card sits under it', async () => {
+  server.use(
+    http.get('/api/v1/invoices/:id/dunning', () =>
+      HttpResponse.json({
+        data: {
+          applies: true,
+          enabled: true,
+          client_enabled: true,
+          paused: false,
+          next: {
+            seq: 2,
+            level: 2,
+            levels: 3,
+            title: '2. Mahnung',
+            due_on: '2027-01-11',
+          },
+          notices: [],
+        },
+      }),
+    ),
+  )
   renderDetail('inv_sched')
   const table = await screen.findByRole('region', { name: 'Instalments' })
   const rows = within(table).getAllByRole('row').slice(1)
-  // Status, then the reminder bell of each instalment still open.
-  expect(rows.map((row) => within(row).getAllByRole('cell').at(-2)?.textContent)).toEqual([
+  expect(rows.map((row) => within(row).getAllByRole('cell').at(-1)?.textContent)).toEqual([
     'Paid',
     'Part paid',
     'Open',
   ])
-  expect(rows.map((row) => within(row).queryByRole('button')?.ariaLabel ?? null)).toEqual([
-    null,
-    'Send a reminder for instalment 2',
-    'Send a reminder for instalment 3',
-  ])
+  // The reminders live in one card now, not in a bell per instalment.
+  expect(within(table).queryByRole('button')).not.toBeInTheDocument()
   expect(within(rows[1] ?? table).getByText('CHF 220.70')).toBeInTheDocument()
   expect(within(table).getByText('One QR bill per instalment')).toBeInTheDocument()
-  // Issued invoices keep the reminders switch, saved alone.
-  await userEvent.click(screen.getByRole('switch', { name: 'Payment reminders' }))
-  await waitFor(() => expect(reminders).toEqual({ reminders_enabled: false }))
+  const card = await screen.findByRole('region', { name: 'Reminders' })
+  expect(
+    await within(card).findByText('2. Mahnung for instalment 2 goes out on 11 Jan 2027.'),
+  ).toBeVisible()
+  expect(screen.queryByRole('switch', { name: 'Payment reminders' })).not.toBeInTheDocument()
+  // The card comes right after the schedule.
+  expect(table.compareDocumentPosition(card) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+})
+
+test('the menu sends the next reminder the same way the card does', async () => {
+  let sent = 0
+  server.use(
+    http.get('/api/v1/invoices/:id/dunning', () =>
+      HttpResponse.json({
+        data: {
+          applies: true,
+          enabled: true,
+          client_enabled: true,
+          paused: false,
+          next: { seq: 0, level: 1, levels: 3, title: 'Zahlungserinnerung', due_on: '2026-12-15' },
+          notices: [],
+        },
+      }),
+    ),
+    http.post('/api/v1/invoices/:id/dunning/send', () => {
+      sent += 1
+      return HttpResponse.json({
+        data: {
+          applies: true,
+          enabled: true,
+          client_enabled: true,
+          paused: false,
+          next: null,
+          notices: [],
+        },
+      })
+    }),
+  )
+  const success = vi.spyOn(toast, 'success')
+  renderDetail('inv_open')
+  expect(await screen.findByText('Zahlungserinnerung goes out on 15 Dec 2026.')).toBeVisible()
+  await userEvent.click(screen.getByRole('button', { name: 'More actions' }))
+  await userEvent.click(await screen.findByRole('menuitem', { name: 'Send reminder' }))
+  await waitFor(() => expect(sent).toBe(1))
+  expect(success).toHaveBeenCalledWith('Reminder sent.')
+  expect(await screen.findByText('Nothing is due.')).toBeVisible()
+  // Nothing left to send: the menu no longer offers it.
+  expect(await menuItems()).not.toContain('Send reminder')
 })
 
 const openXml = async () => {

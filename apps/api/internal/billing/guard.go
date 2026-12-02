@@ -95,11 +95,10 @@ var gated = map[string]Feature{
 	"GET /api/v1/engagements/{id}/entries/export": store.FeatureDataExport,
 	"GET /api/v1/audit-log/export":                store.FeatureDataExport,
 
-	"POST /api/v1/invoices/{id}/dunning/send":             store.FeatureInvoiceReminders,
-	"POST /api/v1/invoices/{id}/dunning/resume":           store.FeatureInvoiceReminders,
-	"POST /api/v1/invoices/{id}/plan":                     store.FeatureInvoiceInstalments,
-	"POST /api/v1/invoices/{id}/instalments/{seq}/remind": store.FeatureInvoiceInstalments,
-	"POST /api/v1/instalment-plans/{id}/resume":           store.FeatureInvoiceInstalments,
+	"POST /api/v1/invoices/{id}/dunning/send":   store.FeatureInvoiceReminders,
+	"POST /api/v1/invoices/{id}/dunning/resume": store.FeatureInvoiceReminders,
+	"POST /api/v1/invoices/{id}/plan":           store.FeatureInvoiceInstalments,
+	"POST /api/v1/instalment-plans/{id}/resume": store.FeatureInvoiceInstalments,
 
 	"GET /api/v1/invoices/{id}/einvoice":                   store.FeatureEInvoiceXML,
 	"POST /api/v1/invoices/{id}/transmissions":             store.FeatureEInvoiceXML,

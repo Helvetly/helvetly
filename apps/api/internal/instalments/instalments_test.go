@@ -13,7 +13,6 @@ import (
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
-	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -26,7 +25,6 @@ import (
 	"helvetly.com/api/internal/engagements"
 	"helvetly.com/api/internal/invoices"
 	"helvetly.com/api/internal/mail"
-	"helvetly.com/api/internal/mail/mailtest"
 	"helvetly.com/api/internal/store"
 	"helvetly.com/api/internal/store/storetest"
 )
@@ -139,7 +137,7 @@ func newEnv(t *testing.T) *env {
 	}
 	files, m := &fakeStorage{objects: map[string][]byte{}}, &fakeMailer{}
 	inv := invoices.New(st, a, files, m, discard)
-	svc := New(st, a, inv, files, discard)
+	svc := New(st, a, inv, discard)
 	svc.SetMailer(m)
 	eng := engagements.New(st, a, inv, discard)
 	eng.SetMailer(m, "https://app.example.com")
@@ -379,103 +377,6 @@ func TestCancelKeepsIssued(t *testing.T) {
 	}
 }
 
-func TestRemindersBeforeAfterOnce(t *testing.T) {
-	e := newEnv(t)
-	b := e.ready()
-	// item 1 falls due in 20 days and is issued today; reminders: 5 days before, 3 and 10 days after
-	p := e.plan(b, e.client(b, "ap@kunde.ch"), map[string]any{"first_due_date": days(20).In(zone).Format(time.DateOnly),
-		"lead_days": 20, "auto_send": false})
-	e.tick(time.Now())
-	invoiceID := *e.get(b, p.ID).Items[0].InvoiceID
-	logged := func() int { return e.count(`SELECT count(*) FROM reminder_log WHERE target_id = $1`, invoiceID) }
-	reminders := func() int { return len(e.mail.with("Zahlungserinnerung")) }
-
-	e.mail.fail = true
-	e.tick(days(16))
-	if logged() != 0 {
-		t.Fatal("a failed send was logged: it would never be retried")
-	}
-	e.mail.fail = false
-	for _, step := range []struct {
-		at   int
-		want int
-	}{{16, 1}, {16, 1}, {23, 2}, {24, 2}, {31, 3}, {31, 3}} {
-		e.tick(days(step.at))
-		if got := reminders(); got != step.want || logged() != step.want {
-			t.Fatalf("day %d: %d reminders, %d logged, want %d", step.at, got, logged(), step.want)
-		}
-	}
-	m := e.mail.with("Zahlungserinnerung")[0]
-	if m.To[0] != "ap@kunde.ch" || m.ReplyTo != "billing@muster.ch" || len(m.Attachments) != 1 || !strings.Contains(m.Text, "Rate 1 von 3") ||
-		!strings.Contains(m.Text, "Offener Betrag: CHF") {
-		t.Fatalf("reminder %+v", m)
-	}
-}
-
-// With instalment reminders off (Settings → Client emails), a plan's invoices get none.
-func TestNoRemindersWhenTurnedOff(t *testing.T) {
-	e := newEnv(t)
-	b := e.ready()
-	e.do(b, "PUT", "/api/v1/invoice-settings", map[string]any{"instalments": map[string]any{"reminders_enabled": false}}, http.StatusOK, nil)
-	e.plan(b, e.client(b, "ap@kunde.ch"), map[string]any{"first_due_date": days(20).In(zone).Format(time.DateOnly), "lead_days": 20, "auto_send": false})
-	e.tick(time.Now())
-	for _, d := range []int{16, 23, 31} {
-		e.tick(days(d))
-	}
-	if got := e.mail.with("Zahlungserinnerung"); len(got) != 0 {
-		t.Fatalf("reminders %+v", got)
-	}
-}
-
-func TestReminderSkipsClientWithoutEmail(t *testing.T) {
-	e := newEnv(t)
-	b := e.ready()
-	e.plan(b, e.client(b, ""), map[string]any{"first_due_date": days(20).In(zone).Format(time.DateOnly), "lead_days": 20})
-	e.tick(time.Now())
-	e.tick(days(16))
-	if n := e.count(`SELECT count(*) FROM reminder_log WHERE workspace_id = $1`, b.workspace); n != 0 || len(e.mail.with("Zahlungserinnerung")) != 0 {
-		t.Fatalf("%d reminders logged for a client without email", n)
-	}
-}
-
-func TestReminderLanguage(t *testing.T) {
-	ref, email := "210000000003139471430009017", "billing@muster.ch"
-	number := "2026-007"
-	inv := store.Invoice{Kind: "invoice", Number: &number, Language: "de", Currency: "CHF", Buyer: &store.Party{Name: "Kunde AG"},
-		Seller: &store.Party{Name: "Muster GmbH", Email: &email}}
-	inv.Payment.Reference = &ref
-	for _, c := range []struct{ lang, kind, subject, sentence string }{
-		{"de", "before", "Zahlungserinnerung: Rate 2 von 3 der Rechnung 2026-007", "fällig am 01.12.2026"},
-		{"fr", "after", "Rappel de paiement: versement 2 sur 3 de la facture 2026-007", "échu le 01.12.2026"},
-		{"it", "before", "Promemoria di pagamento: rata 2 di 3 della fattura 2026-007", "in scadenza il 01.12.2026"},
-		{"en", "after", "Payment reminder: instalment 2 of 3 of invoice 2026-007", "due on 01.12.2026, has not reached us"},
-		{"xx", "before", "Payment reminder: instalment 2 of 3 of invoice 2026-007", "due on 01.12.2026."},
-	} {
-		m := reminderMessage(inv, store.ReminderTarget{Seq: 2, Count: 3, Kind: c.kind, DueDate: "2026-12-01", Open: 36035,
-			ClientEmail: "ap@kunde.ch", Language: c.lang, Number: "2026-007"}, []byte("%PDF"))
-		if m.Subject != c.subject || !strings.Contains(m.Text, c.sentence) || !strings.Contains(m.Text, "360.35") ||
-			!strings.Contains(m.Text, ref) || !strings.Contains(m.Text, "\nMuster GmbH\n") || m.ReplyTo != email {
-			t.Errorf("%s: %q\n%s", c.lang, m.Subject, m.Text)
-		}
-		if c.lang == "de" {
-			mailtest.Golden(t, "instalment-reminder", m)
-		}
-	}
-}
-
-// A US seller's instalment reminder: dollars and US dates.
-func TestUSInstalmentReminderGolden(t *testing.T) {
-	number := "2026-007"
-	inv := store.Invoice{Kind: "invoice", Number: &number, Language: "en", Currency: "USD", Buyer: &store.Party{Name: "Globex Corp"},
-		Seller: &store.Party{Name: "Acme Consulting LLC", Country: "US"}}
-	m := reminderMessage(inv, store.ReminderTarget{Seq: 2, Count: 3, Kind: "before", DueDate: "2026-12-01", Open: 136035,
-		ClientEmail: "ap@globex.example", Language: "en", Number: "2026-007"}, []byte("%PDF"))
-	if !strings.Contains(m.Text, "$1,360.35") || !strings.Contains(m.Text, "12/01/2026") {
-		t.Errorf("not in US format:\n%s", m.Text)
-	}
-	mailtest.Golden(t, "instalment-reminder-us", m)
-}
-
 func TestDigestIncludesInstalments(t *testing.T) {
 	e := newEnv(t)
 	b := e.ready()
@@ -653,88 +554,9 @@ func TestTickDoesNotRetryWithoutClientEmail(t *testing.T) {
 	}
 }
 
-// paymentDuringRemind records a payment while the job prepares a reminder (after it listed the target, before the
-// reminder is logged and sent), through the invoice-PDF read that sits in that window.
-type paymentDuringRemind struct {
-	Storage
-	once sync.Once
-	pay  func()
-}
-
-func (p *paymentDuringRemind) Get(ctx context.Context, key string) ([]byte, error) {
-	p.once.Do(p.pay)
-	return p.Storage.Get(ctx, key)
-}
-
-func TestReminderUsesTheBalanceAtSend(t *testing.T) {
-	for _, tc := range []struct {
-		name     string
-		path     string
-		body     map[string]any
-		status   int
-		wantOpen string // in the reminder; "" for no reminder
-	}{
-		{"paid in full", "/mark-paid", map[string]any{}, http.StatusOK, ""},
-		{"partly paid", "/payments", map[string]any{"amount": "100.00", "method": "bank_transfer"}, http.StatusCreated,
-			"Offener Betrag: CHF 260.35"}, // 360.35 − 100.00
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			e := newEnv(t)
-			b := e.ready()
-			p := e.plan(b, e.client(b, "ap@kunde.ch"), map[string]any{"first_due_date": days(20).In(zone).Format(time.DateOnly),
-				"lead_days": 20, "auto_send": false})
-			e.tick(time.Now())
-			invoiceID := *e.get(b, p.ID).Items[0].InvoiceID
-			e.svc.files = &paymentDuringRemind{Storage: e.svc.files, pay: func() {
-				e.do(b, "POST", "/api/v1/invoices/"+invoiceID+tc.path, tc.body, tc.status, nil)
-			}}
-			e.tick(days(16))
-			got := e.mail.with("Zahlungserinnerung")
-			switch {
-			case tc.wantOpen == "" && len(got) != 0:
-				t.Fatalf("a reminder for a paid invoice: %s", got[0].Text)
-			case tc.wantOpen != "" && (len(got) != 1 || !strings.Contains(got[0].Text, tc.wantOpen)):
-				t.Fatalf("%d reminders, want one with %q: %v", len(got), tc.wantOpen, slices.Collect(func(yield func(string) bool) {
-					for _, m := range got {
-						yield(m.Text)
-					}
-				}))
-			}
-		})
-	}
-}
-
-func TestOpenOf(t *testing.T) {
-	schedule := func(paid, credited store.Money) store.Invoice {
-		return store.Invoice{Status: "open", Total: 30000, AmountPaid: paid, AmountCredited: credited,
-			Instalments: &store.InstalmentSchedule{Interval: "monthly", Items: []store.InstalmentItem{
-				{Seq: 1, Amount: 10000}, {Seq: 2, Amount: 10000}, {Seq: 3, Amount: 10000}}}}
-	}
-	paidOff := schedule(30000, 0)
-	paidOff.Status = "paid"
-	for _, tc := range []struct {
-		name string
-		inv  store.Invoice
-		want []store.Money // seq 1, 2, 3
-	}{
-		{"schedule, nothing paid", schedule(0, 0), []store.Money{10000, 10000, 10000}},
-		{"schedule, oldest first", schedule(15000, 0), []store.Money{0, 5000, 10000}},
-		{"schedule, credit from the last", schedule(15000, 12000), []store.Money{0, 3000, 0}},
-		{"schedule, paid", paidOff, []store.Money{0, 0, 0}},
-		{"plan partial", store.Invoice{Status: "open", Total: 36030, RoundingAmount: 5, AmountPaid: 10000},
-			[]store.Money{26035, 26035, 26035}},
-		{"plan partial, void", store.Invoice{Status: "void", Total: 36035}, []store.Money{0, 0, 0}},
-	} {
-		got := []store.Money{openOf(tc.inv, 1), openOf(tc.inv, 2), openOf(tc.inv, 3)}
-		if !slices.Equal(got, tc.want) {
-			t.Errorf("%s: open %v, want %v", tc.name, got, tc.want)
-		}
-	}
-}
-
-// Three instances running the job at once issue each due item once, number the partials without gaps, auto-send each
-// once and send each reminder once.
-func TestConcurrentTicksIssueAndRemindOnce(t *testing.T) {
+// Three instances running the job at once issue each due item once, number the partials without gaps and auto-send
+// each once.
+func TestConcurrentTicksIssueAndSendOnce(t *testing.T) {
 	e := newEnv(t)
 	b := e.ready()
 	p := e.plan(b, e.client(b, "ap@kunde.ch"), nil) // monthly from today, auto_send: all three due 70 days on
@@ -760,8 +582,7 @@ func TestConcurrentTicksIssueAndRemindOnce(t *testing.T) {
 			t.Fatalf("item %d not issued", it.Seq)
 		}
 	}
-	reminders, logged := len(e.mail.with("Zahlungserinnerung")), e.count(`SELECT count(*) FROM reminder_log WHERE workspace_id = $1`, b.workspace)
-	if sent := len(e.mail.with("")) - reminders; sent != 3 || reminders != logged || reminders == 0 {
-		t.Fatalf("%d invoice emails (want 3), %d reminders for %d logged", sent, reminders, logged)
+	if sent := len(e.mail.with("")); sent != 3 {
+		t.Fatalf("%d invoice emails, want 3", sent)
 	}
 }
