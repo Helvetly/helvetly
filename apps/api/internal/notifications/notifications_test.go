@@ -326,7 +326,7 @@ func TestSignedInOnly(t *testing.T) {
 
 func TestRenderChangeRequested(t *testing.T) {
 	m := render(store.Notification{Event: "client.change_requested",
-		Data: []byte(`{"client_id":"cli_1","client_name":"Acme AG","contact_name":"Ana"}`)})
+		Data: []byte(`{"client_id":"cli_1","client_name":"Acme AG","contact_name":"Ana"}`)}, english)
 	if !strings.Contains(m.title, "Acme AG") || !strings.Contains(m.body, "Ana") || m.href != "/clients?id=cli_1" {
 		t.Fatalf("message = %+v", m)
 	}
@@ -337,7 +337,7 @@ func TestRenderDunningSent(t *testing.T) {
 		{`{"invoice_id":"inv_1","number":"RE-1","level":2,"title":"Zahlungshinweis"}`, "Zahlungshinweis sent for invoice RE-1"},
 		{`{"invoice_id":"inv_1","number":"RE-1","level":2}`, "Payment reminder 2 sent for invoice RE-1"},
 	} {
-		if m := render(store.Notification{Event: "dunning.sent", Data: []byte(c.data)}); m.title != c.want {
+		if m := render(store.Notification{Event: "dunning.sent", Data: []byte(c.data)}, english); m.title != c.want {
 			t.Errorf("%s: %q, want %q", c.data, m.title, c.want)
 		}
 	}
@@ -436,8 +436,8 @@ func TestEveryEventRenders(t *testing.T) {
 			t.Fatalf("%s: duplicate or unknown category %q", ev.Name, ev.Category)
 		}
 		seen[ev.Name] = true
-		m := render(store.Notification{Event: ev.Name, Data: []byte(`{"invoice_id":"inv_1","number":"RE-1","title":"NDA"}`)})
-		if m.title == "" || m.title == "Something happened in your workspace" || !strings.HasPrefix(m.href, "/") || actions[ev.Name] == "" {
+		m := render(store.Notification{Event: ev.Name, Data: []byte(`{"invoice_id":"inv_1","number":"RE-1","title":"NDA"}`)}, english)
+		if m.title == "" || m.title == "Something happened in your workspace" || !strings.HasPrefix(m.href, "/") || catalogs["en"]["action."+ev.Name] == "" {
 			t.Fatalf("%s renders %+v", ev.Name, m)
 		}
 	}
@@ -735,7 +735,7 @@ func TestNeedsYouResolvesWhenItsRecordIsDone(t *testing.T) {
 		if done != (n.Resolved != nil) || done != n.Read {
 			t.Errorf("%s: resolved %+v, read %v", n.Event, n.Resolved, n.Read)
 		}
-		if done && (!n.NeedsYou || n.Resolved.Body != doneBody) {
+		if done && (!n.NeedsYou || n.Resolved.Body != catalogs["en"]["done"]) {
 			t.Errorf("%s: %+v", n.Event, n)
 		}
 	}
@@ -768,12 +768,12 @@ func TestNeedsYouStaysWhileItsRecordWaits(t *testing.T) {
 
 func TestRenderImportReady(t *testing.T) {
 	m := render(store.Notification{Event: "import.ready",
-		Data: []byte(`{"batch_id":"imp_1","kind":"document","path":"/documents","records":1,"files":1}`)})
+		Data: []byte(`{"batch_id":"imp_1","kind":"document","path":"/documents","records":1,"files":1}`)}, english)
 	if m.title != "Your document import is ready to review" || m.body != "1 record found in 1 file." ||
 		m.href != "/documents?import=imp_1" {
 		t.Fatalf("%+v", m)
 	}
-	if m := render(store.Notification{Event: "import.ready", Data: []byte(`{"records":12,"files":3,"path":"/expenses"}`)}); m.body !=
+	if m := render(store.Notification{Event: "import.ready", Data: []byte(`{"records":12,"files":3,"path":"/expenses"}`)}, english); m.body !=
 		"12 records found in 3 files." || m.href != "/expenses?import=1" {
 		t.Fatalf("%+v", m)
 	}
@@ -792,7 +792,7 @@ func TestRenderApproval(t *testing.T) {
 		{"approval.rejected", `{"doc_type":"expense","doc_id":"exp_1","kind":"expense","client":"SBB","actor":"Bo"}`,
 			"Bo rejected your expense from SBB", "/expenses?id=exp_1", "Open the draft"},
 	} {
-		m := render(store.Notification{Event: c.event, Data: []byte(c.data)})
+		m := render(store.Notification{Event: c.event, Data: []byte(c.data)}, english)
 		if m.title != c.title || m.href != c.href || m.action != c.action {
 			t.Errorf("%s %s: %+v", c.event, c.data, m)
 		}
@@ -827,7 +827,7 @@ func TestRenderScheduling(t *testing.T) {
 			"The session still takes place: push it to your calendar again or cancel it in Scheduling.", "/scheduling?occurrence=soc_2",
 			"Open the session"},
 	} {
-		m := render(store.Notification{Event: c.event, Data: []byte(c.data)})
+		m := render(store.Notification{Event: c.event, Data: []byte(c.data)}, english)
 		if m.title != c.title || m.body != c.body || m.href != c.href || m.action != c.action {
 			t.Errorf("%s: %+v", c.event, m)
 		}

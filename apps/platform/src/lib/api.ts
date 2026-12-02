@@ -31,7 +31,14 @@ export type AuthConfig = {
   /** The installation has an AI model (OPENAI_API_KEY); false hides every AI option (missing from an older API). */
   ai_available?: boolean
 }
-export type User = { id: string; email: string; name: string; avatar_url: string | null }
+/** `language`: the UI language saved for the person's emails, null until the platform saved one (missing from an older API). */
+export type User = {
+  id: string
+  email: string
+  name: string
+  avatar_url: string | null
+  language?: string | null
+}
 export type Session = {
   user: User
   /**
@@ -148,6 +155,8 @@ export const api = {
   signInWithLink: (token: string) => request<SignedIn>('/auth/login-link', post({ token }, true)),
 
   session: () => request<Session>('/session'),
+  setLanguage: (language: string) =>
+    request<void>('/account/language', { method: 'PUT', json: { language } }),
   signOut: () => request<void>('/session', { method: 'DELETE' }),
   chooseFreePlan: () => request<void>('/billing/choose-free', { method: 'POST' }),
   finishOnboarding: (accepted_terms_version: string) =>

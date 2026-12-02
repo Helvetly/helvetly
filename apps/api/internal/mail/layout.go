@@ -52,7 +52,7 @@ func layout(m Message, publicURL string) string {
 	if m.HTML == "" || strings.HasPrefix(strings.ToLower(strings.TrimSpace(m.HTML)), "<!doctype") {
 		return m.HTML
 	}
-	lk, footer, header := helvetlyLook, helvetlyFooter(m.Footer, m.NotificationSettings), helvetlyHeader(publicURL)
+	lk, footer, header := helvetlyLook, helvetlyFooter(m.Footer, m.NotificationSettings, memberLanguage(m)), helvetlyHeader(publicURL)
 	switch {
 	case m.Brand != nil && m.Footer == "":
 		lk, footer, header = businessLook, brandFooter(*m.Brand, m.Language), brandHeader(*m.Brand, publicURL)
@@ -124,24 +124,57 @@ func eyebrow(s string, tone Tone) string {
 
 // helvetlyFooter is the small print under Helvetly's own card: who sends it, why it came (why, HTML, when given), the
 // website's help and legal pages, and the company.
-func helvetlyFooter(why, settings string) string {
+func helvetlyFooter(why, settings, language string) string {
+	w := FooterWords(language)
 	site := html.EscapeString(SiteURL)
 	link := func(label, path string) string {
 		return `<a href="` + site + path + `" style="color:` + muted + `">` + label + `</a>`
 	}
-	f := `<strong style="font-weight:600;color:` + text + `">Helvetly</strong> &middot; ` + tagline + "<br>"
+	f := `<strong style="font-weight:600;color:` + text + `">Helvetly</strong> &middot; ` + html.EscapeString(w.Tagline) + "<br>"
 	if why != "" {
 		f += why + "<br>"
 	}
 	if settings != "" {
-		f += `<a href="` + html.EscapeString(settings) + `" style="color:` + muted + `">Notification settings</a> &nbsp;&middot;&nbsp; `
+		f += `<a href="` + html.EscapeString(settings) + `" style="color:` + muted + `">` + html.EscapeString(w.Settings) + `</a> &nbsp;&middot;&nbsp; `
 	}
-	return f + link("Help", "/help") + ` &nbsp;&middot;&nbsp; ` + link("Privacy", "/privacy") + ` &nbsp;&middot;&nbsp; ` + link("Terms", "/terms")
+	return f + link(w.Help, "/help") + ` &nbsp;&middot;&nbsp; ` + link(w.Privacy, "/privacy") + ` &nbsp;&middot;&nbsp; ` + link(w.Terms, "/terms")
 }
 
 // helvetlyText is the same footer in the text part (without the why: a text part says it in its own words).
-func helvetlyText() string {
-	return "Helvetly · " + tagline + "\nHelp: " + SiteURL + "/help\nPrivacy: " + SiteURL + "/privacy\nTerms: " + SiteURL + "/terms\n"
+func helvetlyText(language string) string {
+	w := FooterWords(language)
+	return "Helvetly · " + w.Tagline + "\n" + w.Help + ": " + SiteURL + "/help\n" + w.Privacy + ": " + SiteURL + "/privacy\n" + w.Terms + ": " +
+		SiteURL + "/terms\n"
+}
+
+// memberLanguage: the language of Helvetly's footer, the email's own for an email to a workspace's members; emails to
+// clients keep the English footer.
+func memberLanguage(m Message) string {
+	if m.Members {
+		return m.Language
+	}
+	return ""
+}
+
+// Footer is the fixed wording of Helvetly's own footer.
+type Footer struct{ Tagline, Settings, Help, Privacy, Terms string }
+
+var footers = map[string]Footer{
+	"en": {tagline, "Notification settings", "Help", "Privacy", "Terms"},
+	"de": {"Das Online-Backoffice für Selbständige und kleine Unternehmen.", "Benachrichtigungseinstellungen", "Hilfe", "Datenschutz", "AGB"},
+	"fr": {"Le back-office en ligne pour les indépendants et les petites entreprises.", "Paramètres des notifications", "Aide", "Confidentialité", "Conditions"},
+	"it": {"Il back office online per liberi professionisti e piccole imprese.", "Impostazioni delle notifiche", "Aiuto", "Privacy", "Condizioni"},
+	"nl": {"De online backoffice voor freelancers en kleine bedrijven.", "Meldingsinstellingen", "Help", "Privacy", "Voorwaarden"},
+	"sv": {"Backoffice på nätet för frilansare och småföretag.", "Aviseringsinställningar", "Hjälp", "Integritet", "Villkor"},
+	"cs": {"Online back office pro živnostníky a malé firmy.", "Nastavení oznámení", "Nápověda", "Ochrana soukromí", "Podmínky"},
+}
+
+// FooterWords is Helvetly's footer in a language, English for any it is not written in.
+func FooterWords(language string) Footer {
+	if w, ok := footers[language]; ok {
+		return w
+	}
+	return footers["en"]
 }
 
 // Title is the card's heading: the layout puts the subject there unless a fragment begins with its own.
@@ -177,7 +210,7 @@ func plainText(m Message) string {
 	case m.Brand != nil:
 		return strings.TrimRight(m.Text, "\n") + brandText(*m.Brand, m.Language)
 	case strings.Contains(m.Text, "\n--"): // the message closes with its own signature block (a notification's settings)
-		return strings.TrimRight(m.Text, "\n") + "\n\n" + helvetlyText()
+		return strings.TrimRight(m.Text, "\n") + "\n\n" + helvetlyText(memberLanguage(m))
 	}
-	return strings.TrimRight(m.Text, "\n") + "\n\n-- \n" + helvetlyText()
+	return strings.TrimRight(m.Text, "\n") + "\n\n-- \n" + helvetlyText(memberLanguage(m))
 }

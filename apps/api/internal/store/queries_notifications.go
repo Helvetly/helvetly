@@ -19,6 +19,7 @@ type Notification struct {
 	ResolvedAt           *time.Time // its record no longer waits for the reader (ResolveNotifications)
 	Email, WorkspaceName string     // the email batch only
 	WorkspaceTimezone    string     // the email batch only
+	Language             string     // the email batch only: the person's language, else the workspace's document language
 }
 
 // NotificationChoice is one event's setting; NotificationPrefs keeps only the events a person changed.
@@ -237,7 +238,8 @@ func (q Q) ClaimNotificationEmails(ctx context.Context, quiet time.Duration, now
 			UPDATE notifications n SET emailed_at = $2 FROM due
 			WHERE n.emailed_at IS NULL AND (n.user_id, n.workspace_id, n.event) = (due.user_id, due.workspace_id, due.event)
 			RETURNING n.id, n.workspace_id, n.user_id, n.event, n.data, n.created_at)
-		SELECT c.id, c.workspace_id, c.user_id, c.event, c.data, c.created_at, u.email, w.name, w.timezone
+		SELECT c.id, c.workspace_id, c.user_id, c.event, c.data, c.created_at, u.email, w.name, w.timezone,
+			coalesce(u.language, (SELECT s.settings ->> 'language' FROM invoice_settings s WHERE s.workspace_id = c.workspace_id), '')
 		FROM claimed c JOIN users u ON u.id = c.user_id JOIN workspaces w ON w.id = c.workspace_id
 		WHERE u.deleted_at IS NULL AND w.deleted_at IS NULL
 			AND EXISTS (SELECT 1 FROM workspace_members m WHERE m.workspace_id = c.workspace_id AND m.user_id = c.user_id)
@@ -250,7 +252,7 @@ func (q Q) ClaimNotificationEmails(ctx context.Context, quiet time.Duration, now
 	out := []Notification{}
 	for rows.Next() {
 		var n Notification
-		if err := rows.Scan(&n.ID, &n.WorkspaceID, &n.UserID, &n.Event, &n.Data, &n.CreatedAt, &n.Email, &n.WorkspaceName, &n.WorkspaceTimezone); err != nil {
+		if err := rows.Scan(&n.ID, &n.WorkspaceID, &n.UserID, &n.Event, &n.Data, &n.CreatedAt, &n.Email, &n.WorkspaceName, &n.WorkspaceTimezone, &n.Language); err != nil {
 			return nil, err
 		}
 		out = append(out, n)

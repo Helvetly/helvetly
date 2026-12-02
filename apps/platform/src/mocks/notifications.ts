@@ -104,6 +104,52 @@ export const sampleNotifications = (): Notification[] => [
   },
 ]
 
+/**
+ * The same bell as the API words it for a reader whose UI is German (Accept-Language: de): titles, bodies, buttons
+ * and the settled text come from the server in the reader's language.
+ */
+export const germanNotifications = (): Notification[] => {
+  const words: Record<string, Partial<Notification>> = {
+    ntf_6: {
+      title: 'Rechnung RE-2026-0042 wurde bezahlt',
+      body: "CHF 1'250.00 von Muster AG erhalten.",
+      action: 'Rechnung ansehen',
+    },
+    ntf_5: {
+      title: 'Ana Keller hat «Dienstleistungsvertrag» unterschrieben',
+      body: 'Noch eine Unterschrift ausstehend.',
+      action: 'Anfrage ansehen',
+    },
+    ntf_4: {
+      title: 'Rechnung RE-2026-0037 ist überfällig',
+      body: 'CHF 980.00 von Beta GmbH noch offen, fällig am 3. Nov. 2026.',
+      action: 'Rechnung ansehen',
+    },
+    ntf_3: {
+      title: 'Ihr Ausgabenimport ist bereit zur Prüfung',
+      body: '12 Datensätze in 3 Dateien gefunden.',
+      action: 'Import prüfen',
+      resolved: {
+        title: 'Ihr Ausgabenimport ist bereit zur Prüfung',
+        body: 'Erledigt: Hier ist nichts mehr zu tun.',
+        action: 'Import prüfen',
+        created_at: ago(2),
+      },
+    },
+    ntf_2: {
+      title: 'Muster AG möchte die Rechnungsangaben ändern',
+      body: 'Hans Muster hat die Änderung im Kundenportal gesendet. Genehmigen oder lehnen Sie sie auf der Seite des Kunden ab.',
+      action: 'Anfrage prüfen',
+    },
+    ntf_1: {
+      title: 'Lea Meier ist dem Arbeitsbereich beigetreten',
+      body: 'Rolle: Admin.',
+      action: 'Mitglieder ansehen',
+    },
+  }
+  return sampleNotifications().map((n) => ({ ...n, ...words[n.id] }))
+}
+
 const choice = (
   event: string,
   category: string,
