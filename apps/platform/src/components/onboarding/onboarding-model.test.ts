@@ -1,7 +1,9 @@
 import { sampleSettings } from '@/test/invoice-api'
 
 import {
+  callName,
   personNameError,
+  suggestedWorkspaceName,
   STEPS,
   toSettingsInput,
   validate,
@@ -155,4 +157,39 @@ test('a company not set up yet starts with its country’s usual numbering; a ch
   const done = sampleSettings({ is_complete: true, number_format: '{YYYY}-{NNN}' })
   done.seller.country = 'DE'
   expect(valuesFrom(done).number_format).toBe('{YYYY}-{NNN}')
+})
+
+test('the name to call a person is the first word of the account name', () => {
+  expect(callName('  Piotr Krajewski ')).toBe('Piotr')
+  expect(callName('Jean-Luc')).toBe('Jean-Luc')
+  expect(callName('')).toBe('')
+  expect(callName('x'.repeat(70))).toHaveLength(60)
+})
+
+test('the suggested workspace name is built from the name, and empty without one', () => {
+  expect(suggestedWorkspaceName(' Piotr ')).toBe('Piotr’s workspace')
+  expect(suggestedWorkspaceName('  ')).toBe('')
+  expect(Array.from(suggestedWorkspaceName('x'.repeat(60)))).toHaveLength(50)
+})
+
+test.each([
+  ['de', 'Arbeitsbereich von Piotr'],
+  ['fr', 'Espace de travail de Piotr'],
+  ['it', 'Spazio di lavoro di Piotr'],
+  ['nl', 'Werkruimte van Piotr'],
+  ['sv', 'Arbetsyta för Piotr'],
+  ['cs', 'Pracovní prostor Piotr'],
+])('the suggested workspace name in %s', async (language, expected) => {
+  vi.stubEnv('NEXT_PUBLIC_I18N_MODE', 'browser')
+  window.history.replaceState(null, '', `/welcome?lang=${language}`)
+  vi.resetModules()
+  try {
+    const model = await import('./onboarding-model')
+    expect(model.suggestedWorkspaceName('Piotr')).toBe(expected)
+  } finally {
+    vi.unstubAllEnvs()
+    window.history.replaceState(null, '', '/')
+    localStorage.clear()
+    vi.resetModules()
+  }
 })

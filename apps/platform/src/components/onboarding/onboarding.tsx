@@ -91,6 +91,8 @@ import {
   validate,
   personNameError,
   workspaceNameError,
+  callName,
+  suggestedWorkspaceName,
   MAX_PERSON_NAME,
   MAX_WORKSPACE_NAME,
   valuesFrom,
@@ -147,20 +149,26 @@ export function WelcomePage({ session }: { session: Session }) {
   const save = useSaveInvoiceSettings()
   const rename = useUpdateWorkspace()
   const profile = useUpdateProfile()
-  // The name is asked for, never guessed from the account (Google or the email address): the input
-  // starts empty and the greeting only uses what the server answered to this person's own entry.
+  // The name the account already has (Google's, the only sign-up that gives one) is offered, first word only,
+  // and stays editable; the greeting only uses what the server answered to this person's own entry.
   // What this person typed and the server confirmed survives a reload (this browser only), while it still is the account's name.
   const [restoredName] = useState(() => {
     const kept = readKeptName(session.user.id)
     return kept && kept === session.user.name ? kept : null
   })
-  const [nameInput, setNameInput] = useState(restoredName ?? '')
+  const [nameInput, setNameInput] = useState(() => restoredName ?? callName(session.user.name))
   const [nameError, setNameError] = useState<string>()
   const [confirmedName, setConfirmedName] = useState<string | null>(restoredName)
-  // Manual and independent of the company: a name already chosen is the starting point, the sign-up
-  // placeholder is not. Read once, so a refreshed session never resets what was typed.
+  // A name already chosen is the starting point, the sign-up placeholder is not. With a name offered from the
+  // account, the placeholder becomes a suggestion from it that follows the name field until the workspace
+  // field is edited; otherwise it starts blank. Read once, so a refreshed session never resets what was typed.
+  const [workspaceFollowsName, setWorkspaceFollowsName] = useState(
+    () => session.workspace.name === DEFAULT_WORKSPACE_NAME && nameInput !== '',
+  )
   const [workspaceInput, setWorkspaceInput] = useState(() =>
-    session.workspace.name === DEFAULT_WORKSPACE_NAME ? '' : session.workspace.name,
+    session.workspace.name === DEFAULT_WORKSPACE_NAME
+      ? suggestedWorkspaceName(nameInput)
+      : session.workspace.name,
   )
   const [workspaceError, setWorkspaceError] = useState<string>()
   // What the server already has from this step, so a retry after a half-saved attempt repeats only the missing write.
@@ -353,8 +361,10 @@ export function WelcomePage({ session }: { session: Session }) {
                   onInput={(value) => {
                     setNameInput(value)
                     setNameError(undefined)
+                    if (workspaceFollowsName) setWorkspaceInput(suggestedWorkspaceName(value))
                   }}
                   onWorkspace={(value) => {
+                    setWorkspaceFollowsName(false)
                     setWorkspaceInput(value)
                     setWorkspaceError(undefined)
                   }}

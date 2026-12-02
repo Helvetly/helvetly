@@ -6489,6 +6489,7 @@
   "onboardingZip": "PLZ",
   "onboardingNamePlaceholder": "Anna",
   "onboardingWorkspacePlaceholder": "Annas Atelier",
+  "onboardingWorkspaceDefault": "Arbeitsbereich von {name}",
   "onboardingCompanyPlaceholder": "Muster Design GmbH",
   "onboardingStreetPlaceholder": "Bahnhofstrasse",
   "onboardingNumberPlaceholder": "12",
