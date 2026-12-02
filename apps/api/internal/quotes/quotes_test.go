@@ -111,6 +111,7 @@ func newEnv(t *testing.T) *env {
 	}
 	e := &env{t: t, st: st, pool: pool, mail: &fakeMailer{}, files: &fakeStorage{objects: map[string][]byte{}}}
 	inv := invoices.New(st, a, e.files, e.mail, discard)
+	inv.SetNow(func() time.Time { return fixedNow })
 	e.svc = New(st, a, inv, e.files, e.mail, discard)
 	e.svc.now = func() time.Time { return fixedNow }
 	ap := approvals.New(st, a)
