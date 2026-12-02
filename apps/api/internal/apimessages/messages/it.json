@@ -549,6 +549,7 @@
   "Only standard-rated (S) items have a VAT rate.": "Solo gli articoli ad aliquota normale (S) possono avere un’aliquota IVA.",
   "Only standard-rated (S) lines have a VAT rate, and S needs one above 0.": "Solo le righe ad aliquota normale (S) possono avere un’aliquota IVA, che deve essere superiore a 0.",
   "Only standard-rated (S) lines have a VAT rate.": "Solo le righe ad aliquota normale (S) possono avere un’aliquota IVA.",
+  "Only the client's own sign-in can change the language of its emails.": "Solo l’accesso proprio del cliente può modificare la lingua delle sue e-mail.",
   "Only the current approved entry can be corrected; a draft is edited directly.": "Puoi rettificare solo la registrazione approvata attuale. Puoi modificare direttamente una bozza.",
   "Open Billing to review your trial and compare the plans available after it ends.": "Apri Fatturazione per controllare la tua prova e confrontare i piani disponibili alla scadenza.",
   "Open Books to review the closed period and export its records if you need a copy.": "Apri Contabilità per verificare il periodo chiuso ed esportarne le registrazioni se ti serve una copia.",

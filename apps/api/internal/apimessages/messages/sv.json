@@ -549,6 +549,7 @@
   "Only standard-rated (S) items have a VAT rate.": "Bara artiklar med normal momssats (S) kan ha en momssats.",
   "Only standard-rated (S) lines have a VAT rate, and S needs one above 0.": "Bara rader med normal momssats (S) kan ha en momssats, och S kräver en sats över 0.",
   "Only standard-rated (S) lines have a VAT rate.": "Bara rader med normal momssats (S) kan ha en momssats.",
+  "Only the client's own sign-in can change the language of its emails.": "Endast kundens egen inloggning kan ändra språket i dess e-post.",
   "Only the current approved entry can be corrected; a draft is edited directly.": "Bara den aktuella godkända posten kan korrigeras. Redigera utkastet direkt.",
   "Open Billing to review your trial and compare the plans available after it ends.": "Öppna Fakturering för att granska din provperiod och jämföra de abonnemang du kan välja när den tar slut.",
   "Open Books to review the closed period and export its records if you need a copy.": "Öppna Böcker för att granska den stängda perioden och exportera posterna om du behöver en kopia.",

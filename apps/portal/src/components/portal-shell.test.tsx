@@ -271,3 +271,36 @@ test.each(['/engagements', '/invoices', '/profile', '/book'])(
     expect(screen.queryByText('Page')).toBeNull()
   },
 )
+
+describe('the login’s saved portal language', () => {
+  const assign = vi.fn<Location['assign']>()
+  const visit = (search: string, session: Partial<typeof portalSession>) => {
+    vi.stubGlobal('location', { ...window.location, pathname: '/', search, hash: '', assign })
+    server.use(
+      http.get('/api/v1/public/portal/session', () =>
+        HttpResponse.json({ ...portalSession, ...session }),
+      ),
+    )
+    show()
+  }
+  afterEach(() => {
+    vi.unstubAllGlobals()
+    assign.mockClear()
+  })
+
+  test('switches to it after sign-in', async () => {
+    visit('', { language: 'de' })
+    await waitFor(() => expect(assign).toHaveBeenCalledWith(expect.stringContaining('de')))
+  })
+
+  test.each([
+    ['a link names a language', '?lang=fr', { language: 'de' }],
+    ['it is the current one', '', { language: 'en' }],
+    ['none is saved', '', { language: '' }],
+    ['a member previews', '', { language: 'de', preview: { started_by: 'Mia' } }],
+  ])('stays when %s', async (_, search, session) => {
+    visit(search, session)
+    expect(await screen.findByText('Page')).toBeTruthy()
+    expect(assign).not.toHaveBeenCalled()
+  })
+})

@@ -2,6 +2,7 @@ package store
 
 import (
 	"context"
+	"errors"
 	"strings"
 	"time"
 )
@@ -13,6 +14,8 @@ type PortalAccess struct {
 	WorkspaceLogoFileID        *string
 	// ParticipantID is the participant of the (company) client the address signs in as, "" for the client's own login.
 	ParticipantID, ParticipantName string
+	// Language is the client's language of emails and documents, "" when it has none (the business's then).
+	Language string
 }
 
 // PortalSession is a live client-portal session with the address it signed in with, its client and workspace.
@@ -40,12 +43,12 @@ const portalLogin = `lower(coalesce(nullif(c.email, ''), nullif(c.billing_email,
 // PortalAccessByEmail: the live clients with the portal on whose portal address is this one (any case), only in
 // workspaceID unless it is "".
 func (q Q) PortalAccessByEmail(ctx context.Context, email, workspaceID string) ([]PortalAccess, error) {
-	rows, err := q.db.Query(ctx, `SELECT c.id, c.name, w.id, w.name, w.logo_file_id, '', '' FROM clients c
+	rows, err := q.db.Query(ctx, `SELECT c.id, c.name, w.id, w.name, w.logo_file_id, '', '', coalesce(c.language, '') FROM clients c
 		JOIN workspaces w ON w.id = c.workspace_id
 		WHERE `+portalLogin+` = lower($1) AND c.portal_enabled AND NOT w.portal_off AND c.deleted_at IS NULL AND w.deleted_at IS NULL
 			AND ($2 = '' OR w.id = $2)
 		UNION ALL
-		SELECT c.id, c.name, w.id, w.name, w.logo_file_id, k.id, k.name FROM client_contacts k
+		SELECT c.id, c.name, w.id, w.name, w.logo_file_id, k.id, k.name, coalesce(c.language, '') FROM client_contacts k
 		JOIN clients c ON c.id = k.client_id AND c.workspace_id = k.workspace_id
 		JOIN workspaces w ON w.id = c.workspace_id
 		WHERE lower(k.email) = lower($1) AND `+participantPortal+` AND c.portal_enabled AND NOT w.portal_off
@@ -58,7 +61,7 @@ func (q Q) PortalAccessByEmail(ctx context.Context, email, workspaceID string) (
 	var out []PortalAccess
 	for rows.Next() {
 		var a PortalAccess
-		if err := rows.Scan(&a.ClientID, &a.ClientName, &a.WorkspaceID, &a.WorkspaceName, &a.WorkspaceLogoFileID, &a.ParticipantID, &a.ParticipantName); err != nil {
+		if err := rows.Scan(&a.ClientID, &a.ClientName, &a.WorkspaceID, &a.WorkspaceName, &a.WorkspaceLogoFileID, &a.ParticipantID, &a.ParticipantName, &a.Language); err != nil {
 			return nil, err
 		}
 		out = append(out, a)
@@ -230,4 +233,38 @@ func (q Q) DeletePortalAvatar(ctx context.Context, clientID, email string) (stri
 	err := q.db.QueryRow(ctx, `DELETE FROM portal_avatars WHERE client_id = $1 AND email = lower($2) RETURNING object_key`,
 		clientID, email).Scan(&key)
 	return key, err
+}
+
+// PortalLanguage is a portal login's own interface language, "" when it has chosen none.
+func (q Q) PortalLanguage(ctx context.Context, clientID, email string) (string, error) {
+	var lang string
+	err := q.db.QueryRow(ctx, `SELECT language FROM portal_languages WHERE client_id = $1 AND email = lower($2)`,
+		clientID, email).Scan(&lang)
+	if errors.Is(err, ErrNotFound) {
+		return "", nil
+	}
+	return lang, err
+}
+
+// SetPortalLanguage saves a portal login's interface language; "" removes it (the browser's then).
+func (q Q) SetPortalLanguage(ctx context.Context, workspaceID, clientID, email, lang string, now time.Time) error {
+	if lang == "" {
+		_, err := q.db.Exec(ctx, `DELETE FROM portal_languages WHERE client_id = $1 AND email = lower($2)`, clientID, email)
+		return err
+	}
+	_, err := q.db.Exec(ctx, `INSERT INTO portal_languages (client_id, email, workspace_id, language, updated_at)
+		VALUES ($1, lower($2), $3, $4, $5) ON CONFLICT (client_id, email) DO UPDATE SET language = $4, updated_at = $5`,
+		clientID, email, workspaceID, lang, now)
+	return err
+}
+
+// SetClientLanguageFromPortal saves the language the client chose in the portal for its emails and new documents,
+// and when; it returns the language it replaced ("" for none).
+func (q Q) SetClientLanguageFromPortal(ctx context.Context, workspaceID, clientID, lang string, now time.Time) (string, error) {
+	var before string
+	err := q.db.QueryRow(ctx, `UPDATE clients c SET language = $3, language_chosen_in_portal_at = $4, updated_at = $4
+		FROM (SELECT coalesce(language, '') AS language FROM clients WHERE workspace_id = $1 AND id = $2 FOR UPDATE) old
+		WHERE c.workspace_id = $1 AND c.id = $2 AND c.deleted_at IS NULL RETURNING old.language`,
+		workspaceID, clientID, lang, now).Scan(&before)
+	return before, err
 }

@@ -1,10 +1,14 @@
 // The audit log made readable: a sentence per event, toggles and repeats folded into one row, days.
-import { dateLocale } from '@helvetly/i18n'
+import { dateLocale, languageTag } from '@helvetly/i18n'
 import { formatMoney } from '@helvetly/ui/lib/format'
 
 import { recordPageHref, type RecordRef } from '@/components/record-link'
 import type { AuditCategory, FinancialEvent } from '@/lib/books'
 import { translate } from '@/lib/i18n'
+
+/** A language code's name in the interface language ("German"), the code itself when unknown. */
+const languageName = (code: string) =>
+  (code && new Intl.DisplayNames([languageTag], { type: 'language' }).of(code)) || code
 
 export const AUDIT_CATEGORIES: { value: AuditCategory; label: string }[] = [
   { value: 'invoices', label: translate('auditTypeInvoices') },
@@ -70,6 +74,7 @@ export const AUDIT_KINDS = [
   'portal.participant_signed_out',
   'portal.participant_access_granted',
   'portal.participant_access_revoked',
+  'portal.email_language_chosen',
   'client.merged_into_participant',
   'client.archived',
   'client.unarchived',
@@ -403,6 +408,14 @@ function words(event: FinancialEvent): { line: string; amount: string | null } {
         action,
         to: text(event.payload.to),
         hostname: text(event.payload.hostname),
+      }),
+      amount: null,
+    }
+  if (event.kind === 'portal.email_language_chosen')
+    return {
+      line: translate('auditSentenceEmailLanguageChosen', {
+        client: text(event.payload.client_name),
+        language: languageName(text(event.payload.to)),
       }),
       amount: null,
     }

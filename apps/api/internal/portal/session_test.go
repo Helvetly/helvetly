@@ -26,12 +26,14 @@ import (
 // fakeAuth keeps the real error and JSON conventions; the code is always 123456 and sending is counted.
 type fakeAuth struct {
 	*auth.Service
-	sent int
+	sent     int
+	language string // the language of the last code sent
 }
 
-func (f *fakeAuth) SendEmailCode(_ *http.Request, _, _ string, deliver bool) error {
+func (f *fakeAuth) SendEmailCode(_ *http.Request, _, _, language string, deliver bool) error {
 	if deliver {
 		f.sent++
+		f.language = language
 	}
 	return nil
 }

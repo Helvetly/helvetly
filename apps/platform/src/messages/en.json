@@ -6400,6 +6400,8 @@
   "auditClientArchived": "Client archived",
   "auditClientRestored": "Client restored",
   "auditSentenceMergedIntoParticipant": "{client} made a participant of {company}; their records moved there",
+  "auditSentenceEmailLanguageChosen": "{client} chose {language} for emails and documents in the portal",
+  "clientLanguageChosenInPortal": "Chosen by the client in the portal",
   "stagedTitle": "{count, plural, one {Uploaded # file} other {Uploaded # files}}",
   "stagedLead": "Choose where they go. Just upload puts them in {folder}.",
   "stagedFiles": "Uploaded files",

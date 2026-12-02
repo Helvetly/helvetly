@@ -549,6 +549,7 @@
   "Only standard-rated (S) items have a VAT rate.": "Alleen artikelen met het standaardtarief (S) hebben een btw-tarief.",
   "Only standard-rated (S) lines have a VAT rate, and S needs one above 0.": "Alleen regels met het standaardtarief (S) hebben een btw-tarief. Voor S moet dat tarief hoger zijn dan 0.",
   "Only standard-rated (S) lines have a VAT rate.": "Alleen regels met het standaardtarief (S) hebben een btw-tarief.",
+  "Only the client's own sign-in can change the language of its emails.": "Alleen de eigen aanmelding van de klant kan de taal van zijn e-mails wijzigen.",
   "Only the current approved entry can be corrected; a draft is edited directly.": "Je kunt alleen de huidige goedgekeurde boeking corrigeren. Een concept kun je direct aanpassen.",
   "Open Billing to review your trial and compare the plans available after it ends.": "Open Facturering om je proefperiode te bekijken en de abonnementen te vergelijken die daarna beschikbaar zijn.",
   "Open Books to review the closed period and export its records if you need a copy.": "Open Boekhouding om de afgesloten periode te bekijken en de administratie te exporteren als je een kopie nodig hebt.",

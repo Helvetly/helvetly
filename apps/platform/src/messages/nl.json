@@ -6400,6 +6400,8 @@
   "auditClientArchived": "Klant gearchiveerd",
   "auditClientRestored": "Klant hersteld",
   "auditSentenceMergedIntoParticipant": "{client} gemaakt tot deelnemer van {company}; hun records zijn daarheen verplaatst",
+  "auditSentenceEmailLanguageChosen": "{client} koos {language} voor e-mails en documenten in het portaal",
+  "clientLanguageChosenInPortal": "Door de klant gekozen in het portaal",
   "stagedTitle": "{count, plural, one {# bestand geüpload} other {# bestanden geüpload}}",
   "stagedLead": "Kies waar ze naartoe gaan. Alleen uploaden zet ze in {folder}.",
   "stagedFiles": "Geüploade bestanden",

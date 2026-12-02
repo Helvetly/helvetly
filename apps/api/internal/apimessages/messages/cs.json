@@ -549,6 +549,7 @@
   "Only standard-rated (S) items have a VAT rate.": "Sazbu DPH mají pouze položky se základní sazbou (S).",
   "Only standard-rated (S) lines have a VAT rate, and S needs one above 0.": "Sazbu DPH mají pouze řádky se základní sazbou (S). Pro S musí být sazba vyšší než 0.",
   "Only standard-rated (S) lines have a VAT rate.": "Sazbu DPH mají pouze řádky se základní sazbou (S).",
+  "Only the client's own sign-in can change the language of its emails.": "Jazyk e-mailů může změnit pouze vlastní přihlášení klienta.",
   "Only the current approved entry can be corrected; a draft is edited directly.": "Opravit lze pouze aktuální schválený záznam. Koncept upravte přímo.",
   "Open Billing to review your trial and compare the plans available after it ends.": "Ve Fakturaci si prohlédněte zkušební období a porovnejte tarify dostupné po jeho skončení.",
   "Open Books to review the closed period and export its records if you need a copy.": "Otevřete Účetnictví, zkontrolujte uzavřené období a podle potřeby exportujte kopii záznamů.",

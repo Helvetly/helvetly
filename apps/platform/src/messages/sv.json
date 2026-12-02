@@ -6400,6 +6400,8 @@
   "auditClientArchived": "Kunden arkiverades",
   "auditClientRestored": "Kunden återställdes",
   "auditSentenceMergedIntoParticipant": "{client} gjordes till deltagare i {company}; deras poster flyttades dit",
+  "auditSentenceEmailLanguageChosen": "{client} valde {language} för e-post och dokument i portalen",
+  "clientLanguageChosenInPortal": "Valt av kunden i portalen",
   "stagedTitle": "{count, plural, one {Laddade upp # fil} other {Laddade upp # filer}}",
   "stagedLead": "Välj var de ska ligga. Bara uppladdning lägger dem i {folder}.",
   "stagedFiles": "Uppladdade filer",

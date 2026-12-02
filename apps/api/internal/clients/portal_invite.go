@@ -204,14 +204,34 @@ func (s *Service) sendPortalInvite(ctx context.Context, sess store.Session, c st
 	return nil
 }
 
-// portalInvite is the client's invitation to the workspace's portal at link.
+// clientInviteWords: the client's invitation in its language (lead, action, fine print, subject after the
+// business's name, title before it).
+var clientInviteWords = map[string][5]string{
+	"en": {"Use the portal to find your invoices, engagements and shared documents.", "Open the client portal",
+		"Enter this email address on the portal and we’ll send you a one-time sign-in code.", " invited you to their client portal", "Your client portal at "},
+	"de": {"Im Portal finden Sie Ihre Rechnungen, Aufträge und die Dokumente, die mit Ihnen geteilt wurden.", "Kundenportal öffnen",
+		"Geben Sie diese E-Mail-Adresse im Portal ein, und wir senden Ihnen einen einmaligen Anmeldecode.", " hat Sie zu seinem Kundenportal eingeladen", "Ihr Kundenportal bei "},
+	"fr": {"Dans le portail, vous trouvez vos factures, vos mandats et les documents partagés avec vous.", "Ouvrir le portail client",
+		"Saisissez cette adresse e-mail sur le portail et nous vous enverrons un code de connexion unique.", " vous a invité sur son portail client", "Votre portail client chez "},
+	"it": {"Nel portale trova le sue fatture, i suoi incarichi e i documenti condivisi con lei.", "Apri il portale clienti",
+		"Inserisca questo indirizzo e-mail nel portale e le invieremo un codice di accesso monouso.", " l’ha invitata al suo portale clienti", "Il suo portale clienti presso "},
+}
+
+// inviteLanguage is the client's language when the invitations have words for it, else English.
+func inviteLanguage(c store.Client) string {
+	if c.Language != nil && clientInviteWords[*c.Language][0] != "" {
+		return *c.Language
+	}
+	return "en"
+}
+
+// portalInvite is the client's invitation to the workspace's portal at link, in the client's language.
 func portalInvite(ws store.Workspace, c store.Client, to, link string) mailer.Message {
-	l := mailer.NewLetter("en").Greeting(c.GreetingName()).
-		Lead("Use the portal to find your invoices, engagements and shared documents.").
-		Action("Open the client portal", link).
-		FinePrint("Enter this email address on the portal and we’ll send you a one-time sign-in code.")
-	return mailer.Message{Workspace: ws.ID, Language: "en", To: []string{to}, Subject: ws.Name + " invited you to their client portal",
-		Text: l.Text(), HTML: mailer.Title("Your client portal at "+ws.Name) + l.HTML()}
+	lang := inviteLanguage(c)
+	w := clientInviteWords[lang]
+	l := mailer.NewLetter(lang).Greeting(c.GreetingName()).Lead(w[0]).Action(w[1], link).FinePrint(w[2])
+	return mailer.Message{Workspace: ws.ID, Language: lang, To: []string{to}, Subject: ws.Name + w[3],
+		Text: l.Text(), HTML: mailer.Title(w[4]+ws.Name) + l.HTML()}
 }
 
 // sendParticipantInvitation sends a participant the portal invitation on request
@@ -267,10 +287,7 @@ var participantWords = map[string][5]string{
 
 // participantInvite is a participant's invitation to the workspace's portal at link, from the business (Branded).
 func participantInvite(ws store.Workspace, c store.Client, p store.Contact, link string) mailer.Message {
-	lang := "en"
-	if c.Language != nil && participantWords[*c.Language][0] != "" {
-		lang = *c.Language
-	}
+	lang := inviteLanguage(c)
 	w := participantWords[lang]
 	l := mailer.NewLetter(lang).Greeting(p.Name).Lead(w[0]).Action(w[1], link).FinePrint(w[2])
 	return mailer.Message{Workspace: ws.ID, Language: lang, To: []string{*p.Email}, Subject: ws.Name + w[3],
