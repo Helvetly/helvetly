@@ -6493,6 +6493,7 @@
   "onboardingZip": "NPA",
   "onboardingNamePlaceholder": "Anna",
   "onboardingWorkspacePlaceholder": "Lo studio di Anna",
+  "onboardingWorkspaceDefault": "Spazio di lavoro di {name}",
   "onboardingCompanyPlaceholder": "Esempio Design Sagl",
   "onboardingStreetPlaceholder": "Via Nassa",
   "onboardingNumberPlaceholder": "12",

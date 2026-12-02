@@ -10,8 +10,10 @@ import { legalFormsHandler, sampleSettings } from '@/test/invoice-api'
 
 import { storySession } from './screen-fixtures'
 
+// After an email-code sign-up the account has no name yet; Google's sign-up brings one (WelcomeFromGoogle).
 const session: Session = {
   ...storySession,
+  user: { ...storySession.user, name: '' },
   onboarded: false,
   onboarding_terms_version: 'terms:2026-11-29,privacy:2026-11-29',
 }
@@ -95,7 +97,7 @@ export const Welcome: Story = {
     await waitFor(() =>
       expect(welcome.getByRole('heading', { name: 'Welcome to Helvetly' })).toBeVisible(),
     )
-    // Nothing is guessed from the account: the name input starts empty.
+    // After an email-code sign-up the account has no name: the name input starts empty.
     await expect(welcome.getByRole('textbox', { name: /What should we call you/ })).toHaveValue('')
     // The brand word wears the marketing italic; the orb is gone.
     const brand = canvasElement.querySelector('h1 .accent')
@@ -108,6 +110,40 @@ export const Welcome: Story = {
 }
 
 export const WelcomeDark: Story = { ...Welcome, parameters: { dark: true } }
+
+const googleSession: Session = {
+  ...session,
+  user: { ...session.user, name: 'Piotr Krajewski' },
+  workspace: { ...session.workspace, name: 'My workspace' },
+}
+
+/** After a Google sign-up the first name and a workspace named after it are offered, both editable. */
+export const WelcomeFromGoogle: Story = {
+  parameters: {
+    msw: {
+      handlers: [
+        http.get('/api/v1/session', () => HttpResponse.json(googleSession)),
+        ...meta.parameters.msw.handlers,
+      ],
+    },
+  },
+  render: () => <WelcomePage session={googleSession} />,
+  play: async ({ canvasElement }) => {
+    const welcome = within(await step(canvasElement, 'welcome'))
+    const name = await welcome.findByRole('textbox', { name: /What should we call you/ })
+    const workspace = welcome.getByRole('textbox', { name: /Workspace name/ })
+    await expect(name).toHaveValue('Piotr')
+    await expect(workspace).toHaveValue('Piotr’s workspace')
+    await expect(welcome.getByRole('button', { name: /Get started/ })).toBeEnabled()
+    // The workspace name follows the name until it is edited itself.
+    await userEvent.clear(name)
+    await userEvent.type(name, 'Peter')
+    await expect(workspace).toHaveValue('Peter’s workspace')
+    await userEvent.type(workspace, ' Zürich')
+    await userEvent.type(name, 's')
+    await expect(workspace).toHaveValue('Peter’s workspace Zürich')
+  },
+}
 
 export const CompanyBankPreview: Story = {
   parameters: {
