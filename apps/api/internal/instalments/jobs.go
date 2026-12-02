@@ -4,10 +4,8 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"slices"
 	"time"
 
-	"helvetly.com/api/internal/instalcalc"
 	"helvetly.com/api/internal/invoices"
 	"helvetly.com/api/internal/mail"
 	"helvetly.com/api/internal/store"
@@ -30,8 +28,8 @@ func (s *Service) Run(ctx context.Context) {
 	}
 }
 
-// Tick is one idempotent run at now: retry the failed automatic sends, issue the due plan items, then send the due
-// reminders. A failure on one item or reminder is logged and retried next run; only a failed lookup is returned.
+// Tick is one idempotent run at now: retry the failed automatic sends, then issue the due plan items. A failure on one
+// item is logged and retried next run; only a failed lookup is returned. Reminders of instalments are dunning's.
 func (s *Service) Tick(ctx context.Context, now time.Time) error {
 	if err := s.retrySends(ctx, now); err != nil {
 		return err
@@ -43,19 +41,6 @@ func (s *Service) Tick(ctx context.Context, now time.Time) error {
 	for _, d := range due {
 		if err := guard(func() error { return s.issue(ctx, d, now) }); err != nil {
 			s.log.ErrorContext(ctx, "plan item not issued", "plan", d.Plan.ID, "seq", d.Item.Seq, "error", err)
-		}
-	}
-	targets, err := s.db.DueReminders(ctx, now, "")
-	if err != nil {
-		return fmt.Errorf("list due reminders: %w", err)
-	}
-	if len(targets) > 0 && s.mailer == nil {
-		s.log.WarnContext(ctx, "instalment reminders not sent: no mail server", "count", len(targets))
-		return nil
-	}
-	for _, t := range targets {
-		if err := guard(func() error { return s.remind(ctx, t, now) }); err != nil {
-			s.log.ErrorContext(ctx, "instalment reminder", "invoice", t.InvoiceID, "seq", t.Seq, "error", err)
 		}
 	}
 	return nil
@@ -150,90 +135,6 @@ func (s *Service) sendOnce(ctx context.Context, ws store.Workspace, invoiceID st
 	return err
 }
 
-func (s *Service) remind(ctx context.Context, t store.ReminderTarget, now time.Time) error {
-	if t.ClientEmail == "" {
-		s.log.WarnContext(ctx, "instalment reminder skipped: the client has no email address", "invoice", t.InvoiceID, "seq", t.Seq)
-		return nil
-	}
-	if on, err := s.db.FeatureAllowed(ctx, t.WorkspaceID, store.FeatureInvoiceInstalments); err != nil || !on {
-		return err
-	}
-	if wait, err := s.db.AutomationWaits(ctx, t.WorkspaceID, store.AutomationActions, store.EmailRecipients); err != nil || wait {
-		return err // paused before the PDF is loaded: tried again once the month or the cap changes
-	}
-	inv, err := s.db.Invoice(ctx, t.WorkspaceID, t.InvoiceID, t.Today, false)
-	if err != nil {
-		return fmt.Errorf("load invoice: %w", err)
-	}
-	key := ""
-	if inv.PDFKey != nil {
-		key = *inv.PDFKey
-	}
-	pdf, err := s.files.Get(ctx, key)
-	if err != nil {
-		return fmt.Errorf("load invoice pdf: %w", err)
-	}
-	action := fmt.Sprintf("instalments.remind:%s:%d:%s:%d", t.InvoiceID, t.Seq, t.Kind, t.OffsetDays)
-	var claimed bool
-	err = s.db.Tx(ctx, func(q store.Q) error {
-		if err := q.LockInvoiceSettings(ctx, t.WorkspaceID); err != nil {
-			return err
-		}
-		cur, err := q.Invoice(ctx, t.WorkspaceID, t.InvoiceID, t.Today, true)
-		if err != nil {
-			return err
-		}
-		if live, err := q.LockClient(ctx, t.WorkspaceID, cur.ClientID); err != nil || !live {
-			return err
-		}
-		targets, err := q.DueReminders(ctx, now, t.InvoiceID)
-		if err != nil {
-			return err
-		}
-		idx := slices.IndexFunc(targets, func(v store.ReminderTarget) bool {
-			return v.Seq == t.Seq && v.Kind == t.Kind && v.OffsetDays == t.OffsetDays
-		})
-		if idx < 0 || targets[idx].ClientEmail == "" {
-			return nil
-		}
-		t = targets[idx]
-		inv = cur
-		if t.Open = openOf(inv, t.Seq); t.Open <= 0 {
-			return nil
-		}
-		claimed, err = q.LogReminder(ctx, t, now)
-		if err != nil || !claimed {
-			return err
-		}
-		return q.ReserveAutomation(ctx, t.WorkspaceID, action, now)
-	})
-	if errors.Is(err, store.ErrAdmissionDenied) {
-		return nil
-	}
-	if err != nil || !claimed {
-		return err
-	}
-
-	// A committed intent prevents another worker retrying after SMTP accepted a message but the process stopped.
-	sendErr := s.mailer.Send(ctx, reminderMessage(inv, t, pdf))
-	done := context.WithoutCancel(ctx)
-	if sendErr != nil && !errors.Is(sendErr, mail.ErrUncertain) {
-		return errors.Join(sendErr, s.db.Tx(done, func(q store.Q) error {
-			if err := q.FinishReminder(done, t, false); err != nil {
-				return err
-			}
-			return q.ReleaseAutomation(done, t.WorkspaceID, action)
-		}))
-	}
-	err = s.db.Tx(done, func(q store.Q) error {
-		if err := q.SettleAutomation(done, t.WorkspaceID, action, now); err != nil || sendErr != nil {
-			return err
-		}
-		return q.FinishReminder(done, t, true)
-	})
-	return errors.Join(err, sendErr)
-}
-
 // guard turns a panic in one unit of work into an error, so one bad plan or reminder cannot stop the job.
 func guard(f func() error) (err error) {
 	defer func() {
@@ -242,26 +143,4 @@ func guard(f func() error) (err error) {
 		}
 	}()
 	return f()
-}
-
-// openOf: what is open of instalment seq of a scheduled invoice, or of a plan partial (no schedule), as DueReminders
-// derives it; 0 unless the invoice is open.
-func openOf(inv store.Invoice, seq int) store.Money {
-	if inv.Status != "open" {
-		return 0
-	}
-	if inv.Instalments == nil {
-		return max(0, inv.Payable()-inv.AmountPaid-inv.AmountCredited)
-	}
-	amounts := make([]store.Money, len(inv.Instalments.Items))
-	for i, it := range inv.Instalments.Items {
-		amounts[i] = it.Amount
-	}
-	effective, paid := instalcalc.Allocate(amounts, inv.AmountCredited, inv.AmountPaid)
-	for i, it := range inv.Instalments.Items {
-		if it.Seq == seq {
-			return effective[i] - paid[i]
-		}
-	}
-	return 0
 }

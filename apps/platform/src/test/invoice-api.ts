@@ -56,8 +56,6 @@ export const sampleSettings = (change: Partial<InvoiceSettings> = {}): InvoiceSe
     plan_lead_days: 10,
     plan_auto_send: true,
     reminders_enabled: true,
-    remind_before_days: 5,
-    remind_after_days: [3, 10],
   },
   dunning: {
     enabled: false,

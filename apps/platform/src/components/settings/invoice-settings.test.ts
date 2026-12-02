@@ -1,14 +1,7 @@
 import { ApiError } from '@/lib/api'
 import { sampleSettings } from '@/test/invoice-api'
 
-import {
-  currencyLock,
-  formField,
-  reminderSummary,
-  toSettingsInput,
-  validate,
-  valuesFrom,
-} from './invoice-settings'
+import { currencyLock, formField, toSettingsInput, validate, valuesFrom } from './invoice-settings'
 
 test('loads, trims and clears the invoice header independently of the footer', () => {
   const values = valuesFrom(sampleSettings({ intro: 'Thank you', footer: 'Payment terms' }))
@@ -42,34 +35,25 @@ test('keeps the payment method switches it read', () => {
   })
 })
 
-test('settings save instalments', () => {
+test('settings save instalments, with the "Also for instalments" reminders switch', () => {
   const values = valuesFrom(sampleSettings())
-  // The switches live in Settings → Client emails: the form leaves them out, so they keep their value.
-  const {
-    plan_auto_send: _send,
-    reminders_enabled: _remind,
-    ...form
-  } = sampleSettings().instalments
+  // plan_auto_send lives in Settings → Client emails: the form leaves it out, so it keeps its value.
+  const { plan_auto_send: _send, ...form } = sampleSettings().instalments
   expect(toSettingsInput(values).instalments).toEqual(form)
   const changed = {
     ...values,
     instalments_count: '6',
     instalments_mode: 'plan' as const,
     instalments_plan_lead_days: '14',
-    instalments_remind_before_days: '0',
-    instalments_remind_after_days: '10, 3 ,3',
+    instalments_reminders_enabled: false,
   }
   expect(toSettingsInput(changed).instalments).toEqual({
     count: 6,
     interval: 'monthly',
     mode: 'plan',
     plan_lead_days: 14,
-    remind_before_days: 0,
-    remind_after_days: [3, 10],
+    reminders_enabled: false,
   })
-  expect(
-    toSettingsInput({ ...changed, instalments_remind_after_days: '' }).instalments,
-  ).toMatchObject({ remind_after_days: [] })
 })
 
 test('a 409 currency_locked reads as the reason the currency is fixed', () => {
@@ -78,37 +62,6 @@ test('a 409 currency_locked reads as the reason the currency is fixed', () => {
   ).toBe('The base currency cannot change.')
   expect(currencyLock(new ApiError(409, 'conflict', 'Other.'))).toBeNull()
   expect(currencyLock(new Error('offline'))).toBeNull()
-})
-
-test.each([
-  [
-    '5',
-    '3, 10',
-    'Your client gets a reminder 5 days before, and 3 and 10 days after each due date, until the instalment is paid.',
-  ],
-  [
-    '1',
-    '',
-    'Your client gets a reminder 1 day before each due date, until the instalment is paid.',
-  ],
-  [
-    '0',
-    '10, 3, 3',
-    'Your client gets a reminder 3 and 10 days after each due date, until the instalment is paid.',
-  ],
-  [
-    '0',
-    '1, 5, 30',
-    'Your client gets a reminder 1, 5 and 30 days after each due date, until the instalment is paid.',
-  ],
-  ['0', '', 'No reminders are sent.'],
-  [
-    '0',
-    '3, 1x',
-    'Your client gets a reminder 3 days after each due date, until the instalment is paid.',
-  ],
-])('reminders %j before and %j after read as a sentence', (before, after, sentence) => {
-  expect(reminderSummary(before, after)).toBe(sentence)
 })
 
 test('settings save dunning as typed, normalised', () => {

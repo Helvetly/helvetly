@@ -40,28 +40,28 @@ func (e *env) leaveActions(svc *billing.Service, b *browser, at time.Time, left 
 	}
 }
 
-// remindedPlan: item 1 falls due in 20 days and is issued (and sent) today; reminders 5 days before and 3 after.
+// remindedPlan: item 1 falls due in 20 days and is issued (and sent) today.
 func (e *env) remindedPlan(b *browser, autoSend bool) viewedPlan {
 	return e.plan(b, e.client(b, "ap@kunde.ch"), map[string]any{"first_due_date": days(20).In(zone).Format(time.DateOnly),
 		"lead_days": 20, "auto_send": autoSend})
 }
 
-// TestAutomationIssueSendAndTwoRemindersAreFour: issuing, the automatic send and each reminder count once; repeated
-// and empty ticks count nothing more.
-func TestAutomationIssueSendAndTwoRemindersAreFour(t *testing.T) {
+// TestAutomationIssueAndSendAreTwo: issuing and the automatic send count once each; repeated and empty ticks count
+// nothing more (reminders are dunning's).
+func TestAutomationIssueAndSendAreTwo(t *testing.T) {
 	e := newEnv(t)
 	b := e.ready()
 	billingtest.Wire(t, e.st)
 	billingtest.On(t, e.st, b.workspace, billing.Pro)
 	e.remindedPlan(b, true)
-	for _, step := range []struct{ at, want int }{{0, 2}, {0, 2}, {16, 3}, {16, 3}, {23, 4}, {24, 4}} {
+	for _, step := range []struct{ at, want int }{{0, 2}, {0, 2}, {16, 2}, {24, 2}} {
 		e.tick(days(step.at))
 		if u := e.actions(b); u.Consumed != int64(step.want) || u.Reserved != 0 {
 			t.Fatalf("day %d: %+v, want %d used", step.at, u, step.want)
 		}
 	}
-	if n := len(e.mail.with("Zahlungserinnerung")); n != 2 || len(e.mail.with(""))-n != 1 {
-		t.Fatalf("%d reminders of %d mails", n, len(e.mail.with("")))
+	if n := len(e.mail.with("")); n != 1 {
+		t.Fatalf("%d mails, want the invoice's", n)
 	}
 }
 
@@ -111,33 +111,7 @@ func TestAutomationLastActionIssuesAndTheSendWaits(t *testing.T) {
 	}
 }
 
-// TestAutomationPausedReminderOfAPaidInvoiceNeverGoes: a reminder that waited at the limit is not sent once the
-// invoice is paid, even with room again, and counts nothing.
-func TestAutomationPausedReminderOfAPaidInvoiceNeverGoes(t *testing.T) {
-	e := newEnv(t)
-	b := e.ready()
-	svc := billingtest.Wire(t, e.st)
-	billingtest.On(t, e.st, b.workspace, billing.Pro)
-	p := e.remindedPlan(b, false)
-	e.tick(time.Now())
-	invoiceID := *e.get(b, p.ID).Items[0].InvoiceID
-	e.leaveActions(svc, b, days(16), 0)
-	before := e.actions(b)
-	e.tick(days(16))
-	if n := len(e.mail.with("Zahlungserinnerung")); n != 0 || e.actions(b) != before {
-		t.Fatalf("at the limit: %d reminders, %+v", n, e.actions(b))
-	}
-	e.do(b, "POST", "/api/v1/invoices/"+invoiceID+"/mark-paid", map[string]any{}, http.StatusOK, nil)
-	billingtest.On(t, e.st, b.workspace, billing.Business)
-	e.tick(days(16))
-	e.tick(days(23))
-	if n := len(e.mail.with("Zahlungserinnerung")); n != 0 || e.actions(b) != before {
-		t.Fatalf("after payment and upgrade: %d reminders, %+v", n, e.actions(b))
-	}
-}
-
-// TestAutomationCancelKeepsWhatWasDone: a cancelled plan's issued item stays counted and no item is issued after it;
-// the issued partial stays open, so its own reminders still count.
+// TestAutomationCancelKeepsWhatWasDone: a cancelled plan's issued item stays counted and no item is issued after it.
 func TestAutomationCancelKeepsWhatWasDone(t *testing.T) {
 	e := newEnv(t)
 	b := e.ready()
@@ -151,8 +125,7 @@ func TestAutomationCancelKeepsWhatWasDone(t *testing.T) {
 	e.do(b, "POST", "/api/v1/instalment-plans/"+p.ID+"/cancel", nil, http.StatusOK, nil)
 	e.tick(days(35))
 	e.tick(days(70))
-	reminders := int64(len(e.mail.with("Zahlungserinnerung")))
-	if u := e.actions(b); u.Consumed != 1+reminders || u.Reserved != 0 || e.partials(b) != 1 {
-		t.Fatalf("after cancel: %+v, %d partials, %d reminders", u, e.partials(b), reminders)
+	if u := e.actions(b); u.Consumed != 1 || u.Reserved != 0 || e.partials(b) != 1 {
+		t.Fatalf("after cancel: %+v, %d partials", u, e.partials(b))
 	}
 }

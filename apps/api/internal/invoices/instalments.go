@@ -22,8 +22,9 @@ import (
 
 var intervalNames = []string{"weekly", "biweekly", "monthly", "quarterly", "yearly"}
 
-// InstalmentSettings: the defaults for schedules, plans and reminders (settings "instalments"; store.DueReminders
-// reads the reminder fields by these JSON names).
+// InstalmentSettings: the defaults for schedules and plans (settings "instalments"). RemindersEnabled: the dunning
+// steps run for invoices paid in instalments too (store.DunningCandidates reads it by its JSON name), and it is a new
+// draft's reminders_enabled.
 type InstalmentSettings struct {
 	Count            int    `json:"count"`
 	Interval         string `json:"interval"`
@@ -31,19 +32,16 @@ type InstalmentSettings struct {
 	PlanLeadDays     int    `json:"plan_lead_days"`
 	PlanAutoSend     bool   `json:"plan_auto_send"`
 	RemindersEnabled bool   `json:"reminders_enabled"`
-	RemindBeforeDays int    `json:"remind_before_days"`
-	RemindAfterDays  []int  `json:"remind_after_days"`
 }
 
 func defaultInstalmentSettings() InstalmentSettings {
 	return InstalmentSettings{Count: 3, Interval: "monthly", Mode: "schedule", PlanLeadDays: 10, PlanAutoSend: true,
-		RemindersEnabled: true, RemindBeforeDays: 5, RemindAfterDays: []int{3, 10}}
+		RemindersEnabled: true}
 }
 
 // parseInstalmentSettings applies the fields present in raw; the others keep their value.
 func parseInstalmentSettings(p *parser, raw json.RawMessage, in *InstalmentSettings) error {
-	m, err := object(raw, "instalments", "count", "interval", "mode", "plan_lead_days", "plan_auto_send", "reminders_enabled",
-		"remind_before_days", "remind_after_days")
+	m, err := object(raw, "instalments", "count", "interval", "mode", "plan_lead_days", "plan_auto_send", "reminders_enabled")
 	if err != nil {
 		return err
 	}
@@ -51,8 +49,7 @@ func parseInstalmentSettings(p *parser, raw json.RawMessage, in *InstalmentSetti
 		key    string
 		into   *int
 		lo, hi int
-	}{{"count", &in.Count, instalcalc.MinCount, instalcalc.MaxCount}, {"plan_lead_days", &in.PlanLeadDays, 0, 60},
-		{"remind_before_days", &in.RemindBeforeDays, 0, 30}} {
+	}{{"count", &in.Count, instalcalc.MinCount, instalcalc.MaxCount}, {"plan_lead_days", &in.PlanLeadDays, 0, 60}} {
 		if v, ok := m[f.key]; ok && (json.Unmarshal(v, f.into) != nil || *f.into < f.lo || *f.into > f.hi) {
 			p.fail("instalments."+f.key, fmt.Sprintf("Enter a whole number from %d to %d.", f.lo, f.hi))
 		}
@@ -67,21 +64,6 @@ func parseInstalmentSettings(p *parser, raw json.RawMessage, in *InstalmentSetti
 		if v, ok := m[key]; ok && (isNull(v) || json.Unmarshal(v, into) != nil) {
 			p.fail("instalments."+key, "Choose true or false.")
 		}
-	}
-	if v, ok := m["remind_after_days"]; ok {
-		var days []int
-		if isNull(v) || json.Unmarshal(v, &days) != nil || len(days) > 3 {
-			p.fail("instalments.remind_after_days", "Enter up to three numbers of days.")
-			return nil
-		}
-		slices.Sort(days)
-		for i, d := range days {
-			if d < 1 || d > 90 || (i > 0 && d == days[i-1]) {
-				p.fail("instalments.remind_after_days", "Enter up to three different numbers of days from 1 to 90.")
-				return nil
-			}
-		}
-		in.RemindAfterDays = days
 	}
 	return nil
 }

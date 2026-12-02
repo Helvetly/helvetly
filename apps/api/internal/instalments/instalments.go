@@ -1,6 +1,6 @@
-// Package instalments runs instalment plans and reminders (docs/invoices-contract.md "Instalment plans", "Reminders"):
-// the plan endpoints, the hourly job that issues due plan items and sends reminders, and the digest's "Instalments"
-// section.
+// Package instalments runs instalment plans (docs/invoices-contract.md "Instalment plans"): the plan endpoints, the
+// hourly job that issues due plan items, and the digest's "Instalments" section. Reminders of instalments are
+// internal/dunning's.
 package instalments
 
 import (
@@ -21,15 +21,9 @@ import (
 type Auth interface {
 	SignedIn(func(http.ResponseWriter, *http.Request, store.Session)) http.HandlerFunc
 	WriteError(http.ResponseWriter, *http.Request, error)
-	Decode(http.ResponseWriter, *http.Request, any) bool
 }
 
-// Storage reads the issued invoice PDFs the reminders attach (the invoices package's storage).
-type Storage interface {
-	Get(ctx context.Context, key string) ([]byte, error)
-}
-
-// Mailer sends the reminders (internal/mail); nil when no mail server is configured.
+// Mailer: a plan's partials are sent automatically only with one (internal/mail); nil when no mail server is configured.
 type Mailer interface {
 	Send(context.Context, mail.Message) error
 }
@@ -43,18 +37,15 @@ type Service struct {
 	db     *store.Store
 	auth   Auth
 	inv    *invoices.Service
-	files  Storage
 	mailer Mailer
 	limits Limits
 	log    *slog.Logger
-	// publicURL is the platform's origin, for the reminder's email preview.
-	publicURL string
-	now       func() time.Time
-	wake      chan struct{}
+	now    func() time.Time
+	wake   chan struct{}
 }
 
-func New(db *store.Store, a Auth, inv *invoices.Service, files Storage, log *slog.Logger) *Service {
-	return &Service{db: db, auth: a, inv: inv, files: files, log: log, now: func() time.Time { return time.Now().UTC() },
+func New(db *store.Store, a Auth, inv *invoices.Service, log *slog.Logger) *Service {
+	return &Service{db: db, auth: a, inv: inv, log: log, now: func() time.Time { return time.Now().UTC() },
 		wake: make(chan struct{}, 1)}
 }
 
@@ -67,11 +58,8 @@ func (s *Service) Wake() {
 	}
 }
 
-// SetMailer enables the reminders.
+// SetMailer enables the automatic send of a plan's partials.
 func (s *Service) SetMailer(m Mailer) { s.mailer = m }
-
-// SetPublicURL is the platform's origin, for the email preview of a reminder sent by hand.
-func (s *Service) SetPublicURL(u string) { s.publicURL = u }
 
 // SetLimits makes the job respect the billing plan's invoice limit.
 func (s *Service) SetLimits(l Limits) { s.limits = l }
@@ -106,8 +94,6 @@ func (s *Service) Register(mux *http.ServeMux) {
 	handle("POST /api/v1/instalment-plans/{id}/pause", s.transition("paused", "active"))
 	handle("POST /api/v1/instalment-plans/{id}/resume", s.transition("active", "paused"))
 	handle("POST /api/v1/instalment-plans/{id}/cancel", s.transition("cancelled", "active", "paused"))
-	handle("GET /api/v1/invoices/{id}/instalments/{seq}/remind", s.remindPreview)
-	handle("POST /api/v1/invoices/{id}/instalments/{seq}/remind", s.remindNow)
 }
 
 func data(v any) map[string]any { return map[string]any{"data": v} }

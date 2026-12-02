@@ -2,7 +2,6 @@ package store
 
 import (
 	"context"
-	"errors"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -68,23 +67,6 @@ type DuePlanItem struct {
 	Workspace Workspace
 	Plan      Plan
 	Item      PlanItem
-}
-
-// ReminderTarget: one reminder to send, keyed by (InvoiceID, Seq, Kind, OffsetDays). Seq is the instalment of a
-// schedule, or the plan seq of a partial invoice issued by a plan.
-type ReminderTarget struct {
-	WorkspaceID string
-	InvoiceID   string
-	Seq         int
-	Count       int    // instalments in all, for "2/6"
-	Kind        string // before | after
-	OffsetDays  int
-	DueDate     string
-	Open        Money
-	ClientEmail string // "" when the client has none
-	Language    string
-	Number      string
-	Today       string // the workspace's civil date at the run
 }
 
 // ---- schedules ----
@@ -309,56 +291,6 @@ func openInstalments(where string) string {
 		WINDOW whole AS (PARTITION BY x.invoice_id), upto AS (PARTITION BY x.invoice_id ORDER BY x.seq)`
 }
 
-// DueReminders lists the reminders not sent yet whose day has come (workspace time zone): "before" from
-// remind_before_days ahead of the due date until it, "after" for the largest remind_after_days already passed. Targets
-// are open instalments of scheduled invoices and open partial invoices issued by a plan, with reminders on for the
-// workspace (settings "instalments"), the invoice and the plan.
-func (q Q) DueReminders(ctx context.Context, now time.Time, invoiceID string) ([]ReminderTarget, error) {
-	rows, err := q.db.Query(ctx, `WITH ws AS (
-			SELECT w.id, ($1::timestamptz AT TIME ZONE w.timezone)::date AS today,
-				COALESCE((s.settings->'instalments'->>'remind_before_days')::int, 5) AS before_days,
-				CASE WHEN jsonb_typeof(s.settings->'instalments'->'remind_after_days') = 'array'
-					THEN ARRAY(SELECT jsonb_array_elements_text(s.settings->'instalments'->'remind_after_days')::int)
-					ELSE ARRAY[3, 10] END AS after_days
-			FROM workspaces w LEFT JOIN invoice_settings s ON s.workspace_id = w.id
-			WHERE w.deleted_at IS NULL AND COALESCE((s.settings->'instalments'->>'reminders_enabled')::boolean, true)),
-		inst AS (`+openInstalments("($2 = '' OR scheduled.id = $2)")+`),
-		targets AS (
-			SELECT invoice_id, seq, due_date, cnt, open FROM inst
-			UNION ALL
-			SELECT i.id, i.plan_seq, i.due_date, p.count, GREATEST(0, i.total + i.rounding_amount - i.amount_paid - i.amount_credited)
-			FROM invoices i JOIN instalment_plans p ON p.id = i.plan_id
-			WHERE ($2 = '' OR i.id = $2) AND i.status = 'open' AND i.reminders_enabled AND p.reminders_enabled
-				AND (NOT p.auto_send OR i.sent_at IS NOT NULL))
-		SELECT i.workspace_id, t.invoice_id, t.seq, t.cnt, r.kind, r.off, t.due_date::text, t.open,
-			`+clientEmail+`,
-			i.language, COALESCE(i.number, ''), ws.today::text
-		FROM targets t JOIN invoices i ON i.id = t.invoice_id JOIN clients c ON c.id = i.client_id JOIN ws ON ws.id = i.workspace_id
-		CROSS JOIN LATERAL (
-			SELECT 'before' AS kind, ws.before_days AS off WHERE ws.today >= t.due_date - ws.before_days AND ws.today < t.due_date
-			UNION ALL
-			SELECT 'after', max(a) FROM unnest(ws.after_days) a WHERE ws.today >= t.due_date + a HAVING max(a) IS NOT NULL) r
-		WHERE t.open > 0 AND i.reminders_enabled AND NOT EXISTS (SELECT 1 FROM reminder_log l
-			WHERE l.target_id = t.invoice_id AND l.seq = t.seq AND l.kind = r.kind AND l.offset_days = r.off)
-		ORDER BY i.workspace_id, t.invoice_id, t.seq, r.kind`, now, invoiceID)
-	if err != nil {
-		return nil, err
-	}
-	return pgx.CollectRows(rows, func(r pgx.CollectableRow) (ReminderTarget, error) {
-		var t ReminderTarget
-		err := r.Scan(&t.WorkspaceID, &t.InvoiceID, &t.Seq, &t.Count, &t.Kind, &t.OffsetDays, &t.DueDate, &t.Open, &t.ClientEmail,
-			&t.Language, &t.Number, &t.Today)
-		return t, err
-	})
-}
-
-// LogReminder claims an unconfirmed reminder before transport. An existing attempt keeps the same step from retrying.
-func (q Q) LogReminder(ctx context.Context, t ReminderTarget, at time.Time) (bool, error) {
-	tag, err := q.db.Exec(ctx, `INSERT INTO reminder_log (workspace_id, target_id, seq, kind, offset_days, sent_at, confirmed, recipients)
-		VALUES ($1, $2, $3, $4, $5, $6, false, ARRAY[$7]) ON CONFLICT DO NOTHING`, t.WorkspaceID, t.InvoiceID, t.Seq, t.Kind, t.OffsetDays, at, t.ClientEmail)
-	return tag.RowsAffected() == 1, err
-}
-
 // DigestRow: one line of the digest's "Instalments" section. Kind is due (within 7 days), overdue, issued (a plan
 // partial issued in the last 24 hours) or not_issued (a plan item whose issue day came, InvoiceID its source draft).
 type DigestRow struct {
@@ -435,55 +367,4 @@ func (q Q) InstalmentDigestWorkspaces(ctx context.Context, now time.Time) ([]Wor
 		err := r.Scan(&w.ID, &w.Name, &w.Timezone)
 		return w, err
 	})
-}
-
-// FinishReminder confirms a recorded attempt or releases it after a definite refusal.
-func (q Q) FinishReminder(ctx context.Context, t ReminderTarget, sent bool) error {
-	statement := "DELETE FROM reminder_log"
-	if sent {
-		statement = "UPDATE reminder_log SET confirmed = true"
-	}
-	_, err := q.db.Exec(ctx, statement+` WHERE workspace_id = $1 AND target_id = $2 AND seq = $3 AND kind = $4 AND offset_days = $5 AND NOT confirmed`,
-		t.WorkspaceID, t.InvoiceID, t.Seq, t.Kind, t.OffsetDays)
-	return err
-}
-
-// ManualReminder is a reminder of one instalment a member sends by hand (POST /invoices/{id}/instalments/{seq}/remind),
-// recorded as an invoice delivery of kind instalment_reminder.
-type ManualReminder struct {
-	Delivery
-	Seq            int
-	IdempotencyKey *string
-}
-
-// ClaimManualReminder records the reminder unconfirmed before the mail server is asked; false when one of the same
-// instalment is still in flight (claimed in the last 15 minutes and neither confirmed nor released) or the key was
-// used, so a double click or a retried request never sends twice. The caller holds the invoice's row lock.
-func (q Q) ClaimManualReminder(ctx context.Context, invoiceID, userID string, r ManualReminder) (bool, error) {
-	tag, err := q.db.Exec(ctx, `INSERT INTO invoice_deliveries (id, invoice_id, recipients, cc, bcc, sent_by, sent_at, kind, seq, confirmed, idempotency_key)
-		SELECT $1, $2, $3, $4, $9, $5, $6, 'instalment_reminder', $7, false, $8
-		WHERE NOT EXISTS (SELECT 1 FROM invoice_deliveries WHERE invoice_id = $2 AND kind = 'instalment_reminder' AND seq = $7
-			AND NOT confirmed AND sent_at > $6::timestamptz - interval '15 minutes')
-		ON CONFLICT DO NOTHING`, r.ID, invoiceID, r.To, r.Cc, userID, r.SentAt, r.Seq, r.IdempotencyKey, r.Bcc)
-	return tag.RowsAffected() == 1, err
-}
-
-// FinishManualReminder confirms a claimed reminder the mail server took, or removes one it refused.
-func (q Q) FinishManualReminder(ctx context.Context, id string, sent bool) error {
-	statement := "DELETE FROM invoice_deliveries"
-	if sent {
-		statement = "UPDATE invoice_deliveries SET confirmed = true"
-	}
-	_, err := q.db.Exec(ctx, statement+` WHERE id = $1 AND kind = 'instalment_reminder' AND NOT confirmed`, id)
-	return err
-}
-
-// ManualReminderByKey: the id of the reminder of the invoice made under idempotency key, or "" when none was.
-func (q Q) ManualReminderByKey(ctx context.Context, invoiceID, key string) (string, error) {
-	var id string
-	err := q.db.QueryRow(ctx, `SELECT id FROM invoice_deliveries WHERE invoice_id = $1 AND idempotency_key = $2`, invoiceID, key).Scan(&id)
-	if errors.Is(err, pgx.ErrNoRows) {
-		return "", nil
-	}
-	return id, err
 }

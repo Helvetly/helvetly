@@ -122,18 +122,22 @@ are the reference.
   client requires restoring the client first (`422 cannot_issue`, reason `client_archived`).
 - **Invoice emails** (`store.InvoiceEmails`, `GET /api/v1/invoices/{id}/emails`, the drawer's Emails tab): one
   history, newest first, of every email Helvetly sent the client about an invoice, merged on read from
-  `invoice_deliveries` (the invoice, payment confirmations, instalment reminders a member sent), `dunning_notices` and
-  `reminder_log` (the automatic instalment reminders, with their recipients since 20261202102054): kind, recipients,
-  time, sender (null = automatic) and `confirmed` (false: the mail server's answer is unknown, never sent again by
-  itself). "Mark as sent" records no email. `GET …/deliveries` keeps listing the invoice and payment confirmations
-  only. A member with invoice write access sends one open instalment's reminder by hand from the instalments panel's
-  bell or the drawer's "…" menu (`GET|POST /api/v1/invoices/{id}/instalments/{seq}/remind`, `instalments/remind.go`;
-  a scheduled invoice's instalment, or a plan partial's own seq): the automatic job's `reminderMessage` (invoice
-  language, PDF attached) to the To/Cc/Bcc confirmed in the dialog; feature `invoice_instalments`, one automatic
-  action, refused for paid or credited instalments and invoices issued elsewhere (`issued_elsewhere`); the delivery is
-  claimed unconfirmed before SMTP (a second one while it is in flight answers 409), an `Idempotency-Key` replays the
-  reminder it made, a refused email removes it, an unknown outcome answers 502 `delivery_uncertain` and stays
-  unconfirmed; audited `invoice.instalment_reminder_sent`.
+  `invoice_deliveries` (the invoice, payment confirmations, and the instalment reminders members sent by hand before
+  instalments were dunned), `dunning_notices` and `reminder_log` (the automatic instalment reminders from before then):
+  kind, recipients, time, sender (null = automatic) and `confirmed` (false: the mail server's answer is unknown, never
+  sent again by itself). "Mark as sent" records no email. `GET …/deliveries` keeps listing the invoice and payment
+  confirmations only.
+- **Payment reminders** (`internal/dunning`, `dunningcalc`): one engine for every issued, open, receivable invoice, in
+  up to ten steps (before the due date, after it, after the previous one) with fees, default interest (OR 104) and a
+  letter with a QR bill. An invoice with an instalment schedule runs the steps for each open instalment from that
+  instalment's due date, for what is open of it (`dunning_notices.seq`, 0 = the whole invoice; the letter names the
+  instalment and carries its reference); a plan's partial is an invoice of its own. The automatic steps run under
+  settings `dunning.enabled` for plain invoices and `instalments.reminders_enabled` ("Also for instalments", Settings
+  → Documents → Dunning and Client emails) for invoices paid in instalments; an invoice's pause (an instalment
+  invoice's own `reminders_enabled` off counts as one), a client's opt-out and the plan's `invoice_reminders` stop
+  them. `GET /api/v1/invoices/{id}/dunning` answers the most pressing step (`next.seq`); "Send now" sends it by hand,
+  automatic or not. Reminders sent by the instalment reminders before 20261202124635 (`reminder_log`) count as the
+  steps up to their day (`dunningcalc.Reached`), so none goes out twice.
 - **Custom portal domains** (`internal/customdomains`, Business feature `custom_portal_domain`, off without
   `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ZONE_ID` and `CUSTOM_DOMAIN_TARGET`): a workspace's portal on its own host
   through Cloudflare for SaaS custom hostnames (`workspace_domains`: one per workspace and hostname among rows not
@@ -522,8 +526,8 @@ are the reference.
   and a person edits a subject or message only for the one email in a Send dialog. The rows of `email_templates` from
   when they could, and a reminder step's former own `text`, are no longer read. Settings → Client emails
   (`/settings/emails`) is the one place every automatic client email is turned on or off: the invoice settings'
-  `payment_confirmation`, `instalments.plan_auto_send` (the default of new plans), `instalments.reminders_enabled` and
-  `dunning.enabled`, and the workspace's `session_reminders` (the client's; the host's still go; portal invitations are
+  `payment_confirmation`, `instalments.plan_auto_send` (the default of new plans), `instalments.reminders_enabled` (the
+  dunning steps for invoices paid in instalments) and `dunning.enabled`, and the workspace's `session_reminders` (the client's; the host's still go; portal invitations are
   never automatic, 00121), through `GET/PUT /api/v1/workspace/client-emails` (owner or
   admin, audited `workspace.client_emails_changed`). Timing (reminder days, dunning steps) stays on its own page. Its body
   is built from the `mail.Letter` blocks (greeting, lead, typed message, summary panel, sections, details, code, call to action, note, fine print,

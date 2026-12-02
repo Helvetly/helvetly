@@ -1,5 +1,6 @@
 import type { ActiveClientsMonth, CashFlowPoint, Dashboard, Expense } from '@/lib/api'
 import type { FinancialEvent, MonthActivity, Period, SelfBillingAgreement } from '@/lib/books'
+import type { Dunning, DunningNotice } from '@/lib/dunning'
 import type { Plan, PlanItem } from '@/lib/instalments'
 import type { Invoice as ApiInvoice, InstalmentSettings } from '@/lib/invoices'
 
@@ -489,8 +490,6 @@ export const instalmentSettings: InstalmentSettings = {
   plan_lead_days: 10,
   plan_auto_send: true,
   reminders_enabled: true,
-  remind_before_days: 5,
-  remind_after_days: [3, 10],
 }
 
 const seller = {
@@ -639,6 +638,34 @@ export const scheduledInvoice: ApiInvoice = {
   },
   plan: null,
   reminders_enabled: true,
+}
+
+const instalmentNotice = (seq: number, sent_on: string): DunningNotice => ({
+  seq,
+  level: 1,
+  levels: 2,
+  title: 'Zahlungserinnerung',
+  sent_at: `${sent_on}T08:00:00Z`,
+  sent_on,
+  open_amount: '360.35',
+  fee: '0.00',
+  interest: '0.00',
+  total: '360.35',
+  interest_rate: '0',
+  interest_from: null,
+  email: 'hello@alpenglow.ch',
+  sent_by: null,
+  confirmed: true,
+})
+
+/** The schedule's reminders: each instalment has its own steps; the first two had theirs, the third is next. */
+export const scheduledDunning: Dunning = {
+  applies: true,
+  enabled: true,
+  client_enabled: true,
+  paused: false,
+  next: { seq: 3, level: 1, levels: 2, title: 'Zahlungserinnerung', due_on: '2027-01-27' },
+  notices: [instalmentNotice(1, '2026-11-26'), instalmentNotice(2, '2026-11-28')],
 }
 
 const planDue = ['2026-10-01', '2026-11-01', '2026-12-01', '2027-01-01', '2027-02-01', '2027-03-01']

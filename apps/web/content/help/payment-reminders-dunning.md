@@ -3,7 +3,7 @@ title: Send payment reminders (dunning)
 description: Chase overdue invoices in up to ten automatic reminder steps, each with its own timing, wording, fees, interest and optional QR bill.
 category: Invoices and getting paid
 order: 12
-updated: 2026-11-28
+updated: 2026-12-02
 ---
 
 Let Helvetly chase overdue invoices for you, politely and on time.
@@ -18,5 +18,5 @@ Automatic reminders need **Pro** or **Business**; each reminder sent uses one au
 
 ## Good to know
 
-- Dunning applies only to invoices without instalments.
+- Invoices paid in instalments get the same steps for each instalment, counted from its own due date, for what is still open of it. To leave them out, turn off **Also for instalments** in **Settings → Documents → Dunning**.
 - You can send a reminder by hand even when automatic sending is off.

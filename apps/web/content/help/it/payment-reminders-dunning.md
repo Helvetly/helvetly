@@ -4,7 +4,7 @@ description: Automatizza i solleciti delle fatture scadute fino a dieci livelli,
 category: Invoices and getting paid
 categoryLabel: Fatture e incassi
 order: 12
-updated: 2026-11-28
+updated: 2026-12-02
 ---
 
 Lascia che Helvetly solleciti le fatture scadute per te, con cortesia e puntualità.
@@ -19,5 +19,5 @@ I solleciti automatici richiedono **Pro** o **Business**; ogni sollecito inviato
 
 ## Da sapere
 
-- La procedura Dunning si applica solo alle fatture senza rate.
+- Le fatture pagate a rate ricevono gli stessi passi per ogni rata, contati dalla sua scadenza e per l’importo ancora aperto. Per escluderle, disattiva l’opzione per le rate in **Impostazioni → Documenti → Solleciti**.
 - Puoi inviare un sollecito manualmente anche se l’invio automatico è disattivato.

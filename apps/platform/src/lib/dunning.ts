@@ -7,6 +7,8 @@ import { translate } from '@/lib/i18n'
 import type { Decimal } from '@/lib/invoices'
 
 export type DunningNotice = {
+  /** 0: the whole invoice; n ≥ 1: instalment n of its schedule, which has its own series of levels. */
+  seq: number
   level: number
   levels: number
   /** In the invoice's language: "Zahlungserinnerung", "2. Mahnung", "Letzte Mahnung". */
@@ -27,12 +29,14 @@ export type DunningNotice = {
 }
 
 export type Dunning = {
-  /** Issued, open, receivable, without instalments. */
+  /** Issued, open, receivable. */
   applies: boolean
+  /** Automatic reminders run for this invoice: the instalments switch for one with instalments, else dunning's. */
   enabled: boolean
   client_enabled: boolean
   paused: boolean
-  next: { level: number; levels: number; title: string; due_on: string } | null
+  /** The most pressing next step; for instalments the earliest due open one's. */
+  next: { level: number; levels: number; title: string; due_on: string; seq: number } | null
   notices: DunningNotice[]
 }
 
@@ -48,7 +52,8 @@ export const dunningApi = {
 }
 
 /** The letter of a sent notice, opened in the browser (the session cookie goes along). */
-export const noticePdfUrl = (id: string, level: number) => `/api/v1${path(id)}/${level}/pdf`
+export const noticePdfUrl = (id: string, level: number, seq = 0) =>
+  `/api/v1${path(id)}/${level}/pdf${seq > 0 ? `?seq=${seq}` : ''}`
 
 export const dunningKey = (id: string) => ['invoices', 'detail', id, 'dunning'] as const
 
@@ -70,16 +75,14 @@ export function useDunningAction(id: string) {
 
 /** What happens next, in a few words, for the invoice's dunning card. */
 export function dunningSummary(dunning: Dunning): string {
-  if (!dunning.applies) return translate('remindersFollowTheInstalmentsOfThisInvoice')
-  if (!dunning.next)
+  if (!dunning.applies || !dunning.next)
     return dunning.notices.length > 0
       ? translate('allRemindersWereSent')
       : translate('nothingIsDue')
   if (!dunning.enabled) return translate('dunningIsOffInTheInvoiceSettingsYouCan')
   if (!dunning.client_enabled) return translate('thisClientGetsNoRemindersYouCanSendBy')
   if (dunning.paused) return translate('pausedNoReminderGoesOutUntilYouResume')
-  return translate('goesOutOn', {
-    title: dunning.next.title,
-    value2: formatDate(dunning.next.due_on),
-  })
+  const { title, seq, due_on } = dunning.next
+  if (seq > 0) return translate('instalmentGoesOutOn', { title, seq, date: formatDate(due_on) })
+  return translate('goesOutOn', { title, value2: formatDate(due_on) })
 }

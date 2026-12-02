@@ -15,31 +15,15 @@ import {
   FileText,
   Mail,
   MailX,
-  Paperclip,
   Send,
   type LucideIcon,
 } from 'lucide-react'
-import { useState } from 'react'
-import { toast } from 'sonner'
 
-import { toastError } from '@/components/billing/upgrade-prompt'
-import { RecipientFields } from '@/components/recipient-fields'
 import { TimelineItem, type TimelineTone } from '@/components/timeline'
 import { Person } from '@/components/user-avatar'
 import { errorMessage } from '@/lib/api'
-import { recipientPeople, useClient } from '@/lib/clients'
 import { translate } from '@/lib/i18n'
-import {
-  formatDay,
-  formatMoney,
-  useInvoiceEmails,
-  useReminderPreview,
-  useSendReminder,
-  type Invoice,
-  type InvoiceEmail,
-} from '@/lib/invoices'
-
-import { emails as split, fieldErrors, FormDialog, recipientErrors } from './invoice-dialogs'
+import { useInvoiceEmails, type Invoice, type InvoiceEmail } from '@/lib/invoices'
 
 // The viewer's own time zone: when the email actually left, not the invoice's civil day.
 const sentAt = new Intl.DateTimeFormat(dateLocale, {
@@ -255,153 +239,5 @@ function Entry({ email, look, last }: { email: InvoiceEmail; look: Look; last: b
         )}
       </div>
     </TimelineItem>
-  )
-}
-
-/**
- * Sends the payment reminder of one instalment now, as the automatic reminders word it (the invoice's language, its
- * PDF attached): the client's address in To, Cc and Bcc as in every send dialog, and the email as the client gets it.
- */
-export function ReminderDialog({
-  invoice,
-  seq,
-  onClose,
-}: {
-  invoice: Invoice
-  seq: number
-  onClose: () => void
-}) {
-  const preview = useReminderPreview(invoice.id, seq)
-  const client = useClient(invoice.client.id).data
-  const send = useSendReminder(invoice.id)
-  // One key per dialog: a retry after a lost answer is the same request, never a second email.
-  const [key] = useState(() => crypto.randomUUID())
-  const [to, setTo] = useState<string | null>(null)
-  const [cc, setCc] = useState('')
-  const [bcc, setBcc] = useState('')
-  const [errors, setErrors] = useState<Record<string, string>>({})
-  const [mailDown, setMailDown] = useState(false)
-  const recipients = to ?? preview.data?.to.join(', ') ?? ''
-  const { count } = instalmentOf(invoice, seq)
-  const data = preview.data
-  const overdue = data?.timing === 'after'
-
-  const submit = () => {
-    const found = recipientErrors(recipients, cc, bcc)
-    setErrors(found)
-    if (Object.keys(found).length || !data) return
-    const list = split(recipients)
-    send.mutate(
-      { seq, to: list, cc: split(cc), bcc: split(bcc), key },
-      {
-        onSuccess: () => {
-          toast.success(translate('emailReminderSent', { to: list.join(', ') }))
-          onClose()
-        },
-        onError: (error) => {
-          if (error.code === 'mail_unavailable') return setMailDown(true)
-          if (error.code === 'delivery_uncertain') {
-            toast.error(translate('reminderDeliveryUnconfirmed'))
-            return onClose()
-          }
-          const fromServer = fieldErrors(error)
-          if (Object.keys(fromServer).length) setErrors(fromServer)
-          else toastError(error)
-        },
-      },
-    )
-  }
-
-  return (
-    <FormDialog
-      title={
-        count
-          ? translate('emailReminderDialogTitle', { seq, count })
-          : translate('emailReminderDialogTitleOne', { seq })
-      }
-      description={translate('emailReminderDialogDescription', { name: invoice.client.name })}
-      action={translate('sendReminder')}
-      wide
-      pending={send.isPending || !data}
-      onSubmit={submit}
-      onClose={onClose}
-    >
-      {mailDown && (
-        <Callout tone="warning" icon={MailX}>
-          {translate('emailReminderMailDown')}
-        </Callout>
-      )}
-      {preview.error ? (
-        <Callout tone="warning" icon={MailX}>
-          {errorMessage(preview.error)}
-        </Callout>
-      ) : (
-        <>
-          <dl className="grid grid-cols-2 gap-px overflow-hidden rounded-lg bg-border/60 text-body-sm">
-            <div className="grid min-w-0 content-start gap-0.5 bg-card px-3 py-2">
-              <dt className="truncate text-caption text-muted-foreground">
-                {translate('emailReminderOpen')}
-              </dt>
-              <dd className="flex h-5 items-center tabular-nums">
-                {data ? formatMoney(data.open, invoice.currency) : '…'}
-              </dd>
-            </div>
-            <div className="grid min-w-0 content-start gap-0.5 bg-card px-3 py-2">
-              <dt className="truncate text-caption text-muted-foreground">
-                {translate('dueDate')}
-              </dt>
-              <dd className="flex min-h-5 flex-wrap items-center gap-x-2 gap-y-1 tabular-nums">
-                {data ? formatDay(data.due_date) : '…'}
-                {data && (
-                  <Badge size="sm" tone={overdue ? 'amber' : 'blue'}>
-                    {timingLabel(data.due_date, data.today)}
-                  </Badge>
-                )}
-              </dd>
-            </div>
-          </dl>
-          <RecipientFields
-            id="remind"
-            to={recipients}
-            onToChange={setTo}
-            toTip={translate('separateSeveralAddressesWithCommasDefaultsToTheClient')}
-            toPlaceholder={translate('accountsClientCh')}
-            toReadOnly={preview.isPending}
-            cc={cc}
-            onCcChange={setCc}
-            bcc={bcc}
-            onBccChange={setBcc}
-            errors={errors}
-            people={recipientPeople(client)}
-          />
-          <section aria-label={translate('emailPreview')} className="grid gap-1.5">
-            <div className="flex min-w-0 items-baseline justify-between gap-3">
-              <span className="text-caption text-muted-foreground">
-                {translate('emailPreview')}
-              </span>
-              {data && (
-                <span className="flex min-w-0 items-center gap-1 text-caption text-muted-foreground">
-                  <Paperclip className="size-3 shrink-0" aria-hidden />
-                  <span className="truncate">{data.attachment}</span>
-                </span>
-              )}
-            </div>
-            <p className="truncate text-body-sm font-medium">{data?.subject ?? '…'}</p>
-            <div className="relative h-72 overflow-hidden rounded-xl border bg-white">
-              {data ? (
-                <iframe
-                  title={translate('emailPreview')}
-                  sandbox=""
-                  srcDoc={data.html}
-                  className="size-full"
-                />
-              ) : (
-                <Loader className="h-full" />
-              )}
-            </div>
-          </section>
-        </>
-      )}
-    </FormDialog>
   )
 }

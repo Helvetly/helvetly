@@ -225,9 +225,8 @@ func run() error {
 	membersSvc.SetCalendars(calendarSvc) // a member leaving: their calendar grants revoked
 	schedulingSvc := wireScheduling(ctx, bg, db, authSvc, invoicesSvc, calendarSvc, mailer, portalScopes, invoicesSvc.MailBrand, cfg)
 	runCalendars(ctx, bg, calendarSvc, schedulingSvc)
-	instalmentsSvc := instalments.New(db, authSvc, invoicesSvc, files, slog.Default())
+	instalmentsSvc := instalments.New(db, authSvc, invoicesSvc, slog.Default())
 	instalmentsSvc.SetMailer(mailer)
-	instalmentsSvc.SetPublicURL(cfg.PublicURL)
 	billingSvc, err := billing.New(ctx, db, authSvc, cfg, slog.Default())
 	if err != nil {
 		return err

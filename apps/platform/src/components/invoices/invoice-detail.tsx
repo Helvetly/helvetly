@@ -9,7 +9,6 @@ import { DropdownMenu, DropdownMenuTrigger } from '@helvetly/ui/components/dropd
 import { Loader } from '@helvetly/ui/components/loader'
 import { Panel } from '@helvetly/ui/components/panel'
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from '@helvetly/ui/components/sheet'
-import { Switch } from '@helvetly/ui/components/switch'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@helvetly/ui/components/tabs'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@helvetly/ui/components/tooltip'
 import { formatDate } from '@helvetly/ui/lib/format'
@@ -52,6 +51,7 @@ import { tabIcons } from '@/components/tab-icons'
 import { Person } from '@/components/user-avatar'
 import { errorMessage } from '@/lib/api'
 import { useInvoiceApproval, type Approval } from '@/lib/approvals'
+import { useDunning, useDunningAction } from '@/lib/dunning'
 import { translate } from '@/lib/i18n'
 import { downloadEinvoice } from '@/lib/invoice-download'
 import {
@@ -65,7 +65,6 @@ import {
   formatIban,
   formatMoney,
   fromCents,
-  invoicesApi,
   groupReference,
   isPositive,
   isReceivable,
@@ -80,7 +79,6 @@ import {
   useDeleteRefund,
   useSendInvoice,
   useInvoice,
-  useInvoiceAction,
   useInvoiceEmails,
   type Invoice,
   type InvoiceListItem,
@@ -90,11 +88,11 @@ import { useSession } from '@/lib/queries'
 import { jurisdictionLabel, useSalesTaxEstimate } from '@/lib/sales-tax'
 
 import { editHref } from './compose'
-import { DunningCard, dunnable } from './dunning-card'
-import { InstalmentSchedule, remindable } from './instalment-schedule'
+import { DunningCard, dunnable, sendLabel } from './dunning-card'
+import { InstalmentSchedule } from './instalment-schedule'
 import { ApprovalBadge, InvoiceStatusBadge, Money } from './invoice-bits'
 import { invoiceActions, useInvoiceActionState, type InvoiceCommand } from './invoice-commands'
-import { InvoiceEmails, ReminderDialog } from './invoice-emails'
+import { InvoiceEmails } from './invoice-emails'
 import { AttachPaymentFile, PaymentFileChips } from './payment-files'
 import { PaymentSummary } from './payment-methods'
 import { PdfView } from './pdf-view'
@@ -472,9 +470,7 @@ function Detail({
   const paidShare =
     payable > 0n ? Number(((payable - toCents(invoice.amount_due)) * 1000n) / payable) / 10 : 0
   const emails = useInvoiceEmails(invoice.id, invoice.status !== 'draft')
-  // The instalment whose reminder dialog is open.
-  const [reminding, setReminding] = useState<number | null>(null)
-  const remind = reminderAction(invoice, canWriteInvoices, setReminding)
+  const remind = useReminderAction(invoice, canWriteInvoices)
   // The refund has its own button in the callout.
   const skip: InvoiceCommand[] = [
     ...(primary.command ? [primary.command] : []),
@@ -702,10 +698,7 @@ function Detail({
           </dl>
         </Panel>
 
-        <InstalmentSchedule invoice={invoice} onRemind={remind ? setReminding : undefined} />
-        {reminding !== null && (
-          <ReminderDialog invoice={invoice} seq={reminding} onClose={() => setReminding(null)} />
-        )}
+        <InstalmentSchedule invoice={invoice} />
         {invoice.plan && <PlanCard planId={invoice.plan.id} canManage={canWriteInvoices} />}
         {dunnable(invoice) && <DunningCard invoice={invoice} canManage={canWriteInvoices} />}
         {invoice.status !== 'draft' && (
@@ -719,9 +712,6 @@ function Detail({
               {translate('of5')}
               {invoice.plan.count}
             </Row>
-          )}
-          {invoice.status !== 'draft' && (invoice.instalments || invoice.plan) && (
-            <RemindersRow invoice={invoice} canManage={canManage} />
           )}
           <Row label={translate('issueDate')}>{formatDay(invoice.issue_date)}</Row>
           <Row label={translate('dueDate')}>{formatDay(invoice.due_date)}</Row>
@@ -866,28 +856,26 @@ function Detail({
 /** The structured XML of an issued invoice: XRechnung or Peppol, e-Factura for a Romanian buyer and KSeF for a Polish seller. */
 /** The e-invoice XML download, a choice of the formats the two countries allow. */
 /**
- * "Send payment reminder…" in the "…" menu of an open invoice with instalments (a schedule, or a plan's partial): it
- * opens the reminder of its most pressing open instalment, the earliest due. None without one, without write access,
- * or for an invoice issued elsewhere, which is never emailed from here.
+ * "Send reminder" in the "…" menu of an open invoice: the same as the reminders card's button, it sends the next
+ * reminder (of the most pressing instalment, if it has any) now. None without one, without write access, or for an
+ * invoice issued elsewhere, which is never emailed from here.
  */
-function reminderAction(
-  invoice: Invoice,
-  canWrite: boolean,
-  open: (seq: number) => void,
-): Action | null {
-  if (!canWrite || invoice.status !== 'open' || invoice.origin === 'imported') return null
-  const seq = invoice.instalments
-    ? invoice.instalments.items.find(remindable)?.seq
-    : invoice.plan && invoice.plan.seq > 0
-      ? invoice.plan.seq
-      : undefined
-  if (seq === undefined) return null
+function useReminderAction(invoice: Invoice, canWrite: boolean): Action | null {
+  const shown = canWrite && invoice.status === 'open' && invoice.origin !== 'imported'
+  const next = useDunning(invoice.id, shown && dunnable(invoice)).data?.next
+  const send = useDunningAction(invoice.id)
+  if (!shown || !next) return null
   return {
     id: 'remind',
     group: 'send',
     icon: <BellRing />,
-    label: translate('emailReminderMenu'),
-    onSelect: () => open(seq),
+    label: sendLabel(next),
+    disabled: send.isPending,
+    onSelect: () =>
+      send.mutate('send', {
+        onSuccess: () => toast.success(translate('reminderSent')),
+        onError: toastError,
+      }),
   }
 }
 
@@ -939,42 +927,6 @@ function useEinvoiceAction(invoice: Invoice): Action {
           onSelect: () => void download(format.value),
         })),
   }
-}
-
-const useToggleReminders = () =>
-  useInvoiceAction(({ id, on }: { id: string; on: boolean }) =>
-    invoicesApi.update(id, { reminders_enabled: on }),
-  )
-
-/** Issued invoices keep one switch: whether the client gets payment reminders. */
-function RemindersRow({ invoice, canManage }: { invoice: Invoice; canManage: boolean }) {
-  const toggle = useToggleReminders()
-  return (
-    <Row label={translate('reminders')} wrap>
-      <span className="flex items-center gap-2">
-        <Switch
-          aria-label={translate('paymentReminders')}
-          checked={invoice.reminders_enabled}
-          disabled={!canManage || toggle.isPending}
-          onCheckedChange={(on) =>
-            toggle.mutate(
-              { id: invoice.id, on },
-              {
-                onSuccess: () =>
-                  toast.success(on ? translate('remindersOn') : translate('remindersOff')),
-                onError: toastError,
-              },
-            )
-          }
-        />
-        <span className="text-[13px] text-muted-foreground">
-          {invoice.reminders_enabled
-            ? translate('sentBeforeAndAfterEachDueDate')
-            : translate('off')}
-        </span>
-      </span>
-    </Row>
-  )
 }
 
 /**

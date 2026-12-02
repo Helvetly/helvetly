@@ -107,12 +107,6 @@ import { legalFormOptions, suggestLegalForm, useLegalForms } from '@/lib/legal-f
 import { useCan } from '@/lib/permissions'
 
 import { DunningSteps, stepErrors, timingProblems, type StepDraft } from './dunning-steps'
-import {
-  InstalmentRemindersHeading,
-  ReminderDaysInput,
-  ReminderTimeline,
-  reminderDays,
-} from './instalment-reminders'
 import { SettingsNotice, SettingsPage, SettingsSection } from './layout'
 import { LogoDropzone } from './logo-upload'
 import { SalesTaxSection } from './sales-tax'
@@ -160,41 +154,11 @@ type Values = {
   instalments_interval: Interval
   instalments_mode: InstalmentSettings['mode']
   instalments_plan_lead_days: string
-  instalments_remind_before_days: string
-  /** As typed: "3, 10". */
-  instalments_remind_after_days: string
+  instalments_reminders_enabled: boolean
   dunning_steps: StepDraft[]
   dunning_interest_enabled: boolean
   dunning_interest_rate: string
   dunning_interest_from: DunningSettings['interest_from']
-}
-
-const afterDays = (typed: string) =>
-  [
-    ...new Set(
-      typed
-        .split(/[\s,;]+/)
-        .filter(Boolean)
-        .map(Number),
-    ),
-  ].toSorted((a, b) => a - b)
-
-const joinDays = (days: number[]) =>
-  days.length < 2
-    ? days.join('')
-    : translate('dynamicAnd', { value1: days.slice(0, -1).join(', '), value2: days.at(-1) })
-
-/** The reminder settings in words, as the client will experience them. */
-export function reminderSummary(beforeTyped: string, afterTyped: string): string {
-  const before = Number(beforeTyped) || 0
-  // Half-typed input ("3, 1x") shows only the days that already read as days.
-  const after = reminderDays(afterTyped)
-  const parts = [
-    before > 0 && `${before} ${before === 1 ? 'day' : 'days'} before`,
-    after.length > 0 && `${joinDays(after)} ${after.at(-1) === 1 ? 'day' : 'days'} after`,
-  ].filter(Boolean)
-  if (parts.length === 0) return translate('noRemindersAreSent')
-  return translate('yourClientGetsAReminderEachDueDateUntil', { value1: parts.join(', and ') })
 }
 
 /** An http(s) URL or a bare domain, as the API accepts it. */
@@ -251,8 +215,7 @@ export function valuesFrom(settings: InvoiceSettings): Values {
     instalments_interval: instalments.interval,
     instalments_mode: instalments.mode,
     instalments_plan_lead_days: String(instalments.plan_lead_days),
-    instalments_remind_before_days: String(instalments.remind_before_days),
-    instalments_remind_after_days: instalments.remind_after_days.join(', '),
+    instalments_reminders_enabled: instalments.reminders_enabled,
     dunning_steps: settings.dunning.steps.map((step, i) => ({
       key: `step-${i}`,
       name: step.name ?? '',
@@ -280,7 +243,7 @@ export type FormInput = Omit<
   | 'instalments'
   | 'dunning'
 > & {
-  instalments: Omit<InstalmentSettings, 'plan_auto_send' | 'reminders_enabled'>
+  instalments: Omit<InstalmentSettings, 'plan_auto_send'>
   dunning: Omit<DunningSettings, 'enabled'>
 }
 
@@ -331,8 +294,7 @@ export function toSettingsInput(values: Values): FormInput {
       interval: values.instalments_interval,
       mode: values.instalments_mode,
       plan_lead_days: Number(values.instalments_plan_lead_days),
-      remind_before_days: Number(values.instalments_remind_before_days),
-      remind_after_days: afterDays(values.instalments_remind_after_days),
+      reminders_enabled: values.instalments_reminders_enabled,
     },
     dunning: {
       steps: values.dunning_steps.map((step) => {
@@ -388,14 +350,6 @@ export function validate(values: Values): FieldErrors {
   if (!whole(values.instalments_count, 2, 12)) errors.instalments_count = translate('from2To122')
   if (!whole(values.instalments_plan_lead_days, 0, 60))
     errors.instalments_plan_lead_days = translate('from0To60Days')
-  if (!whole(values.instalments_remind_before_days, 0, 30))
-    errors.instalments_remind_before_days = translate('from0To30Days')
-  const after = values.instalments_remind_after_days.split(/[\s,;]+/).filter(Boolean)
-  if (
-    after.some((day) => !whole(day, 1, 90)) ||
-    afterDays(values.instalments_remind_after_days).length > 3
-  )
-    errors.instalments_remind_after_days = translate('upToThreeDaysFrom1To90E')
   const timing = timingProblems(values.dunning_steps)
   values.dunning_steps.forEach((step, i) => {
     for (const [field, message] of Object.entries(stepErrors(step)))
@@ -555,8 +509,6 @@ const SECTIONS: {
       'instalments_interval',
       'instalments_mode',
       'instalments_plan_lead_days',
-      'instalments_remind_before_days',
-      'instalments_remind_after_days',
     ],
   },
   {
@@ -567,6 +519,7 @@ const SECTIONS: {
     required: [],
     fields: [
       'dunning_steps',
+      'instalments_reminders_enabled',
       'dunning_interest_enabled',
       'dunning_interest_rate',
       'dunning_interest_from',
@@ -1563,7 +1516,7 @@ function SettingsForm({
                 id="instalments"
                 state={state('instalments')}
                 title={translate('instalments2')}
-                description={translate('howAnInvoicePaidInPartsStartsAndThe')}
+                description={translate('howAnInvoicePaidInPartsStarts')}
               >
                 <FormField
                   id={inputId('instalments_mode')}
@@ -1637,48 +1590,6 @@ function SettingsForm({
                     }
                   />
                 </FormField>
-                <InstalmentRemindersHeading />
-                <FormField
-                  id={inputId('instalments_remind_before_days')}
-                  label={translate('beforeTheDueDate')}
-                  width="md"
-                  error={shown.instalments_remind_before_days}
-                  tip={translate('aFriendlyHeadsUpBeforeTheInstalmentIsDue')}
-                >
-                  <UnitInput
-                    {...describe('instalments_remind_before_days')}
-                    unit={translate('daysBefore')}
-                    inputMode="numeric"
-                    value={values.instalments_remind_before_days}
-                    onChange={(e) =>
-                      set(
-                        'instalments_remind_before_days',
-                        e.target.value.replace(/\D/g, '').slice(0, 2),
-                      )
-                    }
-                  />
-                </FormField>
-                <FormField
-                  id={inputId('instalments_remind_after_days')}
-                  label={translate('afterTheDueDateIfUnpaid')}
-                  width="md"
-                  error={shown.instalments_remind_after_days}
-                  tip={translate('upToThreeRemindersTypeADayAndPressEnter')}
-                >
-                  <ReminderDaysInput
-                    {...describe('instalments_remind_after_days')}
-                    value={values.instalments_remind_after_days}
-                    onChange={(days) => set('instalments_remind_after_days', days)}
-                  />
-                </FormField>
-                <ReminderTimeline
-                  before={Number(values.instalments_remind_before_days) || 0}
-                  after={reminderDays(values.instalments_remind_after_days)}
-                  summary={reminderSummary(
-                    values.instalments_remind_before_days,
-                    values.instalments_remind_after_days,
-                  )}
-                />
               </Section>
             )}
 
@@ -1687,7 +1598,7 @@ function SettingsForm({
                 id="dunning"
                 state={state('dunning')}
                 title={translate('dunning')}
-                description={translate('remindersForInvoicesWithoutInstalmentsInUpToTen')}
+                description={translate('remindersInUpToTenSteps')}
               >
                 <ClientEmailsLink />
                 <DunningSteps
@@ -1695,6 +1606,13 @@ function SettingsForm({
                   currency={values.currency}
                   errors={shown}
                   onChange={(steps) => set('dunning_steps', steps)}
+                />
+                <SwitchRow
+                  id={inputId('instalments_reminders_enabled')}
+                  label={translate('alsoForInstalments')}
+                  description={translate('alsoForInstalmentsDescription')}
+                  checked={values.instalments_reminders_enabled}
+                  onCheckedChange={(on) => set('instalments_reminders_enabled', on)}
                 />
                 <SwitchRow
                   id={inputId('dunning_interest_enabled')}

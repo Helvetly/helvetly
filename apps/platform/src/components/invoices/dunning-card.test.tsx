@@ -28,16 +28,16 @@ const renderCard = (canManage = true, id = 'inv_card') =>
     </QueryClientProvider>,
   )
 
-test('only issued receivable invoices without instalments are dunned', () => {
+test('issued receivable invoices are dunned, instalments included', () => {
   expect(dunnable(open)).toBe(true)
   expect(dunnable({ ...open, status: 'draft' })).toBe(false)
   expect(dunnable({ ...open, kind: 'credit_note' })).toBe(false)
-  expect(dunnable({ ...open, instalments: sampleSchedule() })).toBe(false)
-  expect(dunnable({ ...open, plan: { id: 'pln_1', seq: 1, count: 3 } })).toBe(false)
+  expect(dunnable({ ...open, instalments: sampleSchedule() })).toBe(true)
+  expect(dunnable({ ...open, plan: { id: 'pln_1', seq: 1, count: 3 } })).toBe(true)
 })
 
 test('the send button names the level by its rank', () => {
-  const next = { level: 1, levels: 3, title: 'Zahlungserinnerung', due_on: '2026-12-15' }
+  const next = { seq: 0, level: 1, levels: 3, title: 'Zahlungserinnerung', due_on: '2026-12-15' }
   expect(sendLabel(next)).toBe('Send reminder')
   expect(sendLabel({ ...next, level: 2 })).toBe('Send reminder 2')
   expect(sendLabel({ ...next, level: 3 })).toBe('Send final reminder')
@@ -72,7 +72,13 @@ test('without automatic reminders Pause is off and says why, sending by hand sti
           enabled: false,
           client_enabled: true,
           paused: false,
-          next: { level: 1, levels: 3, title: 'Zahlungserinnerung', due_on: '2026-12-15' },
+          next: {
+            seq: 0,
+            level: 1,
+            levels: 3,
+            title: 'Zahlungserinnerung',
+            due_on: '2026-12-15',
+          },
           notices: [],
         },
       }),
@@ -115,4 +121,40 @@ test('a failed load says so', async () => {
   )
   renderCard(true, 'inv_card_down')
   expect(await screen.findByText(/Couldn’t load the reminders/)).toBeVisible()
+})
+
+test('an instalment invoice: the summary names the instalment, each letter its own', async () => {
+  renderCard(true, 'inv_mock_schedule')
+  expect(
+    await screen.findByText('Zahlungserinnerung for instalment 3 goes out on 27 Jan 2027.'),
+  ).toBeVisible()
+  const sent = screen.getByRole('list', { name: 'Reminders sent' })
+  const items = within(sent).getAllByRole('listitem')
+  expect(items).toHaveLength(2)
+  expect(within(items[0] ?? sent).getByText('Instalment 1')).toBeVisible()
+  expect(within(items[1] ?? sent).getByText('Instalment 2')).toBeVisible()
+  expect(
+    within(items[1] ?? sent).getByRole('link', { name: 'Zahlungserinnerung' }),
+  ).toHaveAttribute('href', '/api/v1/invoices/inv_mock_schedule/dunning/1/pdf?seq=2')
+})
+
+test('with nothing due and nothing sent the card still says so', async () => {
+  server.use(
+    http.get('/api/v1/invoices/:id/dunning', () =>
+      HttpResponse.json({
+        data: {
+          applies: true,
+          enabled: true,
+          client_enabled: true,
+          paused: false,
+          next: null,
+          notices: [],
+        },
+      }),
+    ),
+  )
+  renderCard(true, 'inv_card_quiet')
+  expect(await screen.findByText('Nothing is due.')).toBeVisible()
+  expect(screen.getByRole('heading', { name: 'Reminders' })).toBeVisible()
+  expect(screen.queryByRole('button')).not.toBeInTheDocument()
 })

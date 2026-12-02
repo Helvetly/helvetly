@@ -1,6 +1,10 @@
 package invoicepdf
 
-import "helvetly.com/api/internal/store"
+import (
+	"fmt"
+
+	"helvetly.com/api/internal/store"
+)
 
 // labels is the printed wording of one language. Format verbs: Preceding %s = preceding invoice number, VATOn %s %s =
 // rate and taxable amount, Page %d = page ({nb} becomes the page count).
@@ -161,6 +165,15 @@ func Title(language, kind string) string {
 		return t
 	}
 	return l.Titles["invoice"]
+}
+
+// Instalment: "Rate 2/6", instalment seq of count in the language, as a plan's partial names its part.
+func Instalment(language string, seq, count int) string {
+	l, ok := languages[language]
+	if !ok {
+		l = languages["en"]
+	}
+	return fmt.Sprintf(l.PlanPart, seq, count)
 }
 
 // TitleFor is Title, except that an invoice with deducted prepayments is a final invoice ("Schlussrechnung").

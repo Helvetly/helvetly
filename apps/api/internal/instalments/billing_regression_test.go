@@ -19,50 +19,7 @@ func (m *auditUncertain) Send(_ context.Context, _ mail.Message) error {
 	}
 	return nil
 }
-func TestUncertainInstalmentReminder(t *testing.T) {
-	e := newEnv(t)
-	b := e.ready()
-	plan := e.plan(b, e.client(b, "ap@example.test"), map[string]any{"first_due_date": days(20).In(zone).Format(time.DateOnly), "lead_days": 20, "auto_send": false})
-	e.tick(time.Now())
-	m := &auditUncertain{}
-	e.svc.SetMailer(m)
-	e.tick(days(16))
-	e.tick(days(16))
-	if m.attempts != 1 || e.count("SELECT count(*) FROM reminder_log WHERE confirmed=false") != 1 {
-		t.Fatalf("attempts %d", m.attempts)
-	}
-	var detail struct{ Data store.Invoice }
-	e.do(b, "GET", "/api/v1/invoices/"+*e.get(b, plan.ID).Items[0].InvoiceID, nil, 200, &detail)
-	if len(detail.Data.UnconfirmedReminders) != 1 || detail.Data.UnconfirmedReminders[0].Seq != 1 {
-		t.Fatal(detail.Data.UnconfirmedReminders)
-	}
-}
-func TestReminderAfterOptOutAndAddressChange(t *testing.T) {
-	for name, optOut := range map[string]bool{"disabled": true, "address changed": false} {
-		t.Run(name, func(t *testing.T) {
-			e := newEnv(t)
-			b := e.ready()
-			client := e.client(b, "old@example.test")
-			p := e.plan(b, client, map[string]any{"first_due_date": days(20).In(zone).Format(time.DateOnly), "lead_days": 20, "auto_send": false})
-			e.tick(time.Now())
-			id := *e.get(b, p.ID).Items[0].InvoiceID
-			e.svc.files = &paymentDuringRemind{Storage: e.svc.files, pay: func() {
-				_, err := e.pool.Exec(context.Background(), "UPDATE clients SET email=$2 WHERE id=$1", client, "new@example.test")
-				if err != nil {
-					t.Fatal(err)
-				}
-				if optOut {
-					e.do(b, "PATCH", "/api/v1/invoices/"+id, map[string]any{"reminders_enabled": false}, 200, nil)
-				}
-			}}
-			e.tick(days(16))
-			msgs := e.mail.with("Zahlungserinnerung")
-			if optOut && len(msgs) != 0 || !optOut && (len(msgs) != 1 || msgs[0].To[0] != "new@example.test") {
-				t.Fatalf("%+v", msgs)
-			}
-		})
-	}
-}
+
 func TestPlanEmailFormat(t *testing.T) {
 	e := newEnv(t)
 	b := e.ready()
@@ -111,6 +68,7 @@ func TestImpossiblePlan(t *testing.T) {
 	e.do(b, "POST", url+"/plan", map[string]any{"count": 3, "interval": "monthly", "first_due_date": today()}, 422, nil)
 	e.do(b, "PATCH", url, map[string]any{"reference": "editable"}, 200, nil)
 }
+
 func TestAutoManualDuplicateDelivery(t *testing.T) {
 	e := newEnv(t)
 	b := e.ready()

@@ -292,7 +292,7 @@ func TestSettingsInstalmentsValidation(t *testing.T) {
 	var got struct{ Data Settings }
 	e.do(b, "GET", "/api/v1/invoice-settings", nil, http.StatusOK, &got)
 	if d := got.Data.Instalments; d.Count != 3 || d.Interval != "monthly" || d.Mode != "schedule" || d.PlanLeadDays != 10 ||
-		!d.PlanAutoSend || !d.RemindersEnabled || d.RemindBeforeDays != 5 || !slices.Equal(d.RemindAfterDays, []int{3, 10}) {
+		!d.PlanAutoSend || !d.RemindersEnabled {
 		t.Fatalf("defaults %+v", d)
 	}
 	for _, tc := range []struct {
@@ -300,16 +300,18 @@ func TestSettingsInstalmentsValidation(t *testing.T) {
 		value any
 	}{
 		{"count", 1}, {"count", 13}, {"interval", "daily"}, {"mode", "both"}, {"plan_lead_days", 61}, {"plan_lead_days", -1},
-		{"plan_auto_send", nil}, {"reminders_enabled", "yes"}, {"remind_before_days", 31}, {"remind_after_days", []int{1, 2, 3, 4}},
-		{"remind_after_days", []int{0}}, {"remind_after_days", []int{91}}, {"remind_after_days", []int{5, 5}},
+		{"plan_auto_send", nil}, {"reminders_enabled", "yes"},
 	} {
 		e.fails(b, "PUT", "/api/v1/invoice-settings", map[string]any{"instalments": map[string]any{tc.field: tc.value}},
 			http.StatusUnprocessableEntity, "validation_failed", "instalments."+tc.field)
 	}
-	e.fails(b, "PUT", "/api/v1/invoice-settings", map[string]any{"instalments": map[string]any{"nope": 1}}, http.StatusBadRequest, "invalid_request")
-	e.do(b, "PUT", "/api/v1/invoice-settings", map[string]any{"instalments": map[string]any{"plan_lead_days": 0, "remind_after_days": []int{30, 7},
+	// the reminder days went with instalments' own reminders: the dunning steps run for instalments now
+	for _, gone := range []string{"nope", "remind_before_days", "remind_after_days"} {
+		e.fails(b, "PUT", "/api/v1/invoice-settings", map[string]any{"instalments": map[string]any{gone: 1}}, http.StatusBadRequest, "invalid_request")
+	}
+	e.do(b, "PUT", "/api/v1/invoice-settings", map[string]any{"instalments": map[string]any{"plan_lead_days": 0,
 		"reminders_enabled": false}}, http.StatusOK, &got)
-	if d := got.Data.Instalments; d.PlanLeadDays != 0 || !slices.Equal(d.RemindAfterDays, []int{7, 30}) || d.RemindersEnabled || d.Count != 3 {
+	if d := got.Data.Instalments; d.PlanLeadDays != 0 || d.RemindersEnabled || d.Count != 3 {
 		t.Fatalf("saved %+v", d)
 	}
 	// new invoices start with the workspace's reminders switch; an issued one takes {reminders_enabled} alone

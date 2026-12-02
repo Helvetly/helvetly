@@ -4,7 +4,7 @@ description: Skicka betalningspåminnelser i upp till tio steg, med möjlighet a
 category: Invoices and getting paid
 categoryLabel: Fakturor och betalningar
 order: 12
-updated: 2026-11-28
+updated: 2026-12-02
 ---
 
 Låt Helvetly följa upp förfallna fakturor åt dig, artigt och i tid.
@@ -19,5 +19,5 @@ Automatiska påminnelser kräver **Pro** eller **Business**; varje skickad påmi
 
 ## Bra att veta
 
-- Kravhantering gäller bara fakturor utan delbetalningar.
+- Fakturor med delbetalningar får samma steg för varje delbetalning, räknat från dess eget förfallodatum och för det som återstår av den. Vill du undanta dem stänger du av alternativet för delbetalningar under **Inställningar → Dokument → Kravhantering**.
 - Du kan skicka en påminnelse manuellt även om automatisk sändning är avstängd.

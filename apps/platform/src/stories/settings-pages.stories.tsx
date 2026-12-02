@@ -518,8 +518,8 @@ export const Documents: Story = {
   },
 }
 
-/** Instalment reminders read as emails: chips of days after the due date and a timeline; the document language is a
- * flag select beside the currency, as tall and as wide. */
+/** Instalments follow the dunning steps ("Also for instalments" in Dunning, no reminder days of their own); the
+ * document language is a flag select beside the currency, as tall and as wide. */
 export const DocumentReminderEmails: Story = {
   parameters: {
     nextjs: { navigation: { pathname: '/settings/documents' } },
@@ -548,22 +548,13 @@ export const DocumentReminderEmails: Story = {
     await expect(language).toHaveTextContent('Français')
 
     const instalments = within(canvas.getByRole('region', { name: 'Instalments' }))
-    await expect(
-      instalments.getByRole('heading', { name: 'Instalment reminder emails' }),
-    ).toBeVisible()
-    await expect(instalments.getByRole('link', { name: 'Client emails' })).toBeVisible()
-    const schedule = instalments.getByRole('status', { name: 'Reminder schedule' })
-    await expect(schedule).toHaveTextContent('5 days before')
-    await expect(schedule).toHaveTextContent('10 days after')
-    const after = instalments.getByRole('textbox', { name: 'After the due date, if unpaid' })
-    await userEvent.type(after, '20{Enter}')
-    await expect(schedule).toHaveTextContent('20 days after')
-    await expect(after).toBeDisabled()
-    await userEvent.click(
-      instalments.getByRole('button', { name: 'Remove the reminder 3 days after' }),
-    )
-    await expect(schedule).not.toHaveTextContent('3 days after')
-    await expect(after).toBeEnabled()
+    await expect(instalments.queryByRole('textbox', { name: /due date/ })).toBeNull()
+    const dunning = within(canvas.getByRole('region', { name: 'Dunning' }))
+    const also = dunning.getByRole('switch', { name: 'Also for instalments' })
+    await expect(also).toBeChecked()
+    await userEvent.click(also)
+    await expect(also).not.toBeChecked()
+    await expect(dunning.getByText('Unsaved changes')).toBeVisible()
   },
 }
 

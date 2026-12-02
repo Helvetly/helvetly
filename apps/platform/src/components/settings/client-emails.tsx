@@ -116,10 +116,7 @@ function AutomaticEmails({ manager }: { manager: boolean }) {
       description: translate('emailsTheClientBeforeAndAfterEachInstalmentIs'),
       checked: invoices.instalments.reminders_enabled,
       ...invoiceRow((on) => ({ instalments: { reminders_enabled: on } })),
-      link: {
-        href: '/settings/documents#instalments',
-        label: translate('clientEmailsReminderDays'),
-      },
+      link: { href: '/settings/documents#dunning', label: translate('clientEmailsReminderSteps') },
     },
     {
       id: 'dunning',

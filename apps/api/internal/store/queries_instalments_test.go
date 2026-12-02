@@ -243,30 +243,13 @@ func TestMarkPlanItemIssuedOnce(t *testing.T) {
 	}
 }
 
-func TestLogReminderOnce(t *testing.T) {
+// Dunning runs per open instalment of a schedule (from its own due date) and on a plan's partial as a whole, under
+// settings instalments.reminders_enabled; a plain invoice under dunning.enabled.
+func TestDunningCandidatesInstalments(t *testing.T) {
 	q, pool := typesDB(t)
 	ctx := context.Background()
-	seedInvoice(t, pool, "inv", "invoice", "open", 900, "2026-12-31", 0)
-	r := ReminderTarget{WorkspaceID: "wsp_a", InvoiceID: "inv", Seq: 1, Kind: "before", OffsetDays: 5}
-	if ok, err := q.LogReminder(ctx, r, typesNow); err != nil || !ok {
-		t.Fatalf("first = %v, %v", ok, err)
-	}
-	if ok, err := q.LogReminder(ctx, r, typesNow.Add(time.Hour)); err != nil || ok {
-		t.Fatalf("second = %v, %v; want false", ok, err)
-	}
-	r.OffsetDays = 3
-	if ok, _ := q.LogReminder(ctx, r, typesNow); !ok {
-		t.Fatal("another offset is another key")
-	}
-}
-
-func TestDueRemindersOffsets(t *testing.T) {
-	q, pool := typesDB(t)
-	ctx := context.Background()
-	exec(t, pool, `INSERT INTO client_contacts (id, client_id, workspace_id, name, email, is_primary, created_at, updated_at)
-		VALUES ('con_1', 'cli_1', 'wsp_a', 'Ann', 'ann@example.com', true, now(), now())`)
-	// today 2026-11-07: A1 3 days late, A2 due in 3 days, A3 far off; B1 late but paid, B2 due in 5 days;
-	// C1 10 days late (only the 10-day reminder); D is a plan partial 3 days late.
+	// today 2026-11-07, notes up to 30 days ahead: A1 late, A2 due in 3 days, A3 too far; B1 paid, B2 due in 5 days;
+	// C1 10 days late, C2 too far; D a plan partial 3 days late; E a plain invoice 3 days late.
 	seedInvoice(t, pool, "A", "invoice", "open", 900, "2026-12-31", 0)
 	setInstalments(t, q, "A", []string{"2026-11-04", "2026-11-10", "2026-12-31"}, []int64{300, 300, 300})
 	seedInvoice(t, pool, "B", "invoice", "open", 600, "2026-11-12", 0)
@@ -279,52 +262,64 @@ func TestDueRemindersOffsets(t *testing.T) {
 	if ok, err := q.MarkPlanItemIssued(ctx, "pln_1", 1, "D", typesNow); err != nil || !ok {
 		t.Fatal(ok, err)
 	}
-	// D's original was handed over; its automatic reminders can now start.
-	exec(t, pool, `UPDATE invoices SET sent_at=now() WHERE id='D'`)
+	seedInvoice(t, pool, "E", "invoice", "open", 500, "2026-11-04", 0)
 	keys := func() []string {
 		t.Helper()
-		list, err := q.DueReminders(ctx, typesNow, "")
+		list, err := q.DunningCandidates(ctx, typesNow, 30)
 		if err != nil {
 			t.Fatal(err)
 		}
 		var out []string
-		for _, r := range list {
-			out = append(out, fmt.Sprintf("%s%d %s %d %d %s", r.InvoiceID, r.Seq, r.Kind, r.OffsetDays, r.Open, r.DueDate))
-			if r.ClientEmail != "ann@example.com" || r.Language != "de" || r.Number != r.InvoiceID || r.WorkspaceID != "wsp_a" ||
-				r.Today != "2026-11-07" {
-				t.Errorf("target = %+v", r)
-			}
+		for _, c := range list {
+			out = append(out, fmt.Sprintf("%s%d %s %d", c.InvoiceID, c.Seq, c.DueDate, c.LastLevel))
 		}
 		slices.Sort(out)
 		return out
 	}
-	want := []string{"A1 after 3 300 2026-11-04", "A2 before 5 300 2026-11-10", "B2 before 5 300 2026-11-12",
-		"C1 after 10 300 2026-10-28", "D1 after 3 450 2026-11-04"}
+	want := []string{"A1 2026-11-04 0", "A2 2026-11-10 0", "B2 2026-11-12 0", "C1 2026-10-28 0", "D0 2026-11-04 0"}
 	if got := keys(); !slices.Equal(got, want) {
-		t.Fatalf("targets = %q\nwant      %q", got, want)
+		t.Fatalf("candidates = %q\nwant         %q", got, want)
 	}
-	if ok, _ := q.LogReminder(ctx, ReminderTarget{WorkspaceID: "wsp_a", InvoiceID: "A", Seq: 1, Kind: "after", OffsetDays: 3}, typesNow); !ok {
-		t.Fatal("log")
+	// Each instalment has its own steps: the same level for A1 and A2 is recorded twice, and once each.
+	for i, seq := range []int{1, 2, 1} {
+		ok, err := q.LogDunningNotice(ctx, "wsp_a", DunningNotice{InvoiceID: "A", Seq: seq, Level: 1, Levels: 3, SentAt: typesNow,
+			SentOn: "2026-11-07", Email: "x@example.com"}, nil)
+		if err != nil || ok != (i < 2) {
+			t.Fatal(i, seq, ok, err)
+		}
 	}
+	if n, err := q.DunningNotices(ctx, "wsp_a", "A"); err != nil || len(n) != 2 || n[0].Seq != 1 || n[1].Seq != 2 {
+		t.Fatalf("notices = %+v, %v", n, err)
+	}
+	// Reminders switched off on an instalment invoice pause it; resuming turns them on again.
 	if err := q.SetRemindersEnabled(ctx, "B", false); err != nil {
 		t.Fatal(err)
 	}
-	exec(t, pool, `UPDATE instalment_plans SET reminders_enabled = false WHERE id = 'pln_1'`)
-	if got, want := keys(), []string{"A2 before 5 300 2026-11-10", "C1 after 10 300 2026-10-28"}; !slices.Equal(got, want) {
-		t.Fatalf("after log and switches = %q, want %q", got, want)
+	if f, err := q.DunningFlags(ctx, "wsp_a", "B"); err != nil || !f.Applies || !f.Instalments || !f.Paused {
+		t.Fatalf("flags of B = %+v, %v", f, err)
 	}
-	// Workspace settings: custom days, then off.
-	if err := q.PutInvoiceSettings(ctx, "wsp_a", map[string]any{"instalments": map[string]any{"remind_before_days": 2, "remind_after_days": []int{}}}, typesNow); err != nil {
+	want = []string{"A1 2026-11-04 1", "A2 2026-11-10 1", "C1 2026-10-28 0", "D0 2026-11-04 0"}
+	if got := keys(); !slices.Equal(got, want) {
+		t.Fatalf("after notices and B off = %q\nwant %q", got, want)
+	}
+	if err := q.SetDunningPaused(ctx, "wsp_a", "B", false); err != nil {
 		t.Fatal(err)
 	}
-	if got := keys(); len(got) != 0 {
-		t.Fatalf("2 days before, no after = %q", got)
+	if f, _ := q.DunningFlags(ctx, "wsp_a", "B"); f.Paused {
+		t.Fatal("resume must turn B's reminders on")
 	}
-	if err := q.PutInvoiceSettings(ctx, "wsp_a", map[string]any{"instalments": map[string]any{"reminders_enabled": false}}, typesNow); err != nil {
+	// Dunning on brings in plain invoices; instalments off leaves out every instalment invoice.
+	if err := q.PutInvoiceSettings(ctx, "wsp_a", map[string]any{"dunning": map[string]any{"enabled": true},
+		"instalments": map[string]any{"reminders_enabled": false}}, typesNow); err != nil {
 		t.Fatal(err)
 	}
-	if got := keys(); len(got) != 0 {
-		t.Fatalf("workspace off = %q", got)
+	if got := keys(); !slices.Equal(got, []string{"E0 2026-11-04 0"}) {
+		t.Fatalf("instalments off = %q", got)
+	}
+	exec(t, pool, `INSERT INTO reminder_log (workspace_id, target_id, seq, kind, offset_days, sent_at) VALUES
+		('wsp_a', 'A', 1, 'after', 3, $1), ('wsp_a', 'A', 2, 'before', 5, $2)`, typesNow, typesNow.Add(-time.Hour))
+	if l, err := q.LegacyReminders(ctx, "wsp_a", "A"); err != nil || len(l) != 2 || l[0].Seq != 2 || l[1].Kind != "after" || l[1].Days != 3 {
+		t.Fatalf("legacy = %+v, %v", l, err)
 	}
 }
 

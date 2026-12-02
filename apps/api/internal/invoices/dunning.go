@@ -33,6 +33,9 @@ type DunningSettings struct {
 	InterestEnabled bool                `json:"interest_enabled"`
 	InterestRate    invoicecalc.Percent `json:"interest_rate"`
 	InterestFrom    string              `json:"interest_from"`
+	// Instalments: the steps run for invoices paid in instalments too, each instalment from its own due date (settings
+	// instalments.reminders_enabled, which DunningSettingsOf fills in; stored and changed there).
+	Instalments bool `json:"-"`
 }
 
 // UnmarshalJSON reads stored settings, also those saved before steps: their "levels" (1 to 3; the first after the
@@ -195,6 +198,7 @@ func parseDunningStep(p *parser, key string, raw json.RawMessage, s *DunningStep
 // DunningSettingsOf: the workspace's dunning settings (defaults where unset).
 func (s *Service) DunningSettingsOf(ctx context.Context, q store.Q, workspaceID string) (DunningSettings, error) {
 	set, err := loadSettings(ctx, q, workspaceID)
+	set.Dunning.Instalments = set.Instalments.RemindersEnabled
 	return set.Dunning, err
 }
 

@@ -3,8 +3,9 @@ import { http, HttpResponse } from 'msw'
 import { expect, userEvent, waitFor, within } from 'storybook/test'
 
 import { InvoicesPage } from '@/components/invoices/invoices-page'
-import type { InvoiceEmail, ReminderPreview } from '@/lib/invoices'
-import { scheduledInvoice } from '@/mocks/data'
+import type { Dunning } from '@/lib/dunning'
+import type { InvoiceEmail } from '@/lib/invoices'
+import { scheduledDunning, scheduledInvoice } from '@/mocks/data'
 
 import { closeHeidi, dark, desktop, Frame, pageParameters, phone } from './frame'
 
@@ -74,25 +75,8 @@ const history: InvoiceEmail[] = [
   email({ id: 'dlv_first', kind: 'invoice', sent_at: '2026-11-02T08:31:00Z' }),
 ]
 
-const preview: ReminderPreview = {
-  to: ['hello@alpenglow.ch'],
-  subject: 'Zahlungserinnerung: Rate 2 von 3 der Rechnung 2026-042',
-  html: `<!doctype html><body style="margin:0;background:#fff;font:14px/1.5 sans-serif;color:#1f2937">
-    <div style="max-width:520px;margin:24px auto;border:1px solid #e5e7eb;border-radius:12px;padding:24px">
-    <p style="margin:0 0 4px;font-size:12px;color:#b45309">Zahlungserinnerung</p>
-    <p>Guten Tag Alpenglow Studio GmbH</p>
-    <p>Die Zahlung für Rate 2 von 3 der Rechnung 2026-042, fällig am 01.01.2027, ist bei uns noch nicht eingegangen.</p>
-    <p style="background:#f8fafc;border-radius:8px;padding:12px">Offener Betrag: CHF 220.70</p>
-    <p>Freundliche Grüsse<br>Muster GmbH</p></div></body>`,
-  attachment: 'Rechnung-2026-042.pdf',
-  due_date: '2027-01-01',
-  today: '2027-01-05',
-  open: '220.70',
-  timing: 'after',
-}
-
-const sent: { body: unknown; key: string | null } = { body: null, key: null }
-const lastSent = () => sent
+const sent: { count: number } = { count: 0 }
+const sentCount = () => sent.count
 
 const drawer = (emails: InvoiceEmail[]) =>
   pageParameters('/invoices', { id: scheduledInvoice.id }, [
@@ -102,17 +86,24 @@ const drawer = (emails: InvoiceEmail[]) =>
     http.get(`/api/v1/invoices/${scheduledInvoice.id}/emails`, () =>
       HttpResponse.json({ data: emails }),
     ),
-    http.get(`/api/v1/invoices/${scheduledInvoice.id}/instalments/2/remind`, () =>
-      HttpResponse.json({ data: preview }),
+    http.get(`/api/v1/invoices/${scheduledInvoice.id}/dunning`, () =>
+      HttpResponse.json({ data: scheduledDunning }),
     ),
-    http.post(
-      `/api/v1/invoices/${scheduledInvoice.id}/instalments/2/remind`,
-      async ({ request }) => {
-        sent.body = await request.json()
-        sent.key = request.headers.get('Idempotency-Key')
-        return HttpResponse.json({ data: history[0] }, { status: 201 })
-      },
-    ),
+    http.post(`/api/v1/invoices/${scheduledInvoice.id}/dunning/send`, () => {
+      sent.count += 1
+      const after: Dunning = {
+        ...scheduledDunning,
+        next: {
+          ...scheduledDunning.next,
+          seq: 3,
+          level: 2,
+          levels: 2,
+          title: 'Letzte Mahnung',
+          due_on: '2027-02-11',
+        },
+      }
+      return HttpResponse.json({ data: after })
+    }),
   ])
 
 const openEmails = async (canvasElement: HTMLElement) => {
@@ -160,59 +151,29 @@ export const HistoryEmpty: Story = {
   },
 }
 
-/** The bell of an open instalment opens its reminder: the client's address, the email as the client gets it, and one
- * Idempotency-Key, so a retried send never mails twice. */
+/** An invoice with instalments: the reminders card under the schedule names the instalment that goes next, and "Send
+ * reminder" in the "…" menu sends that one, the same as the card's button. */
 export const RemindInstalment: Story = {
   parameters: drawer(history),
   play: async ({ canvasElement }) => {
-    sent.body = null
-    sent.key = null
+    sent.count = 0
     const body = within(canvasElement.ownerDocument.body)
     const sheet = within(await body.findByRole('dialog'))
-    const schedule = await sheet.findByRole('region', { name: 'Instalments' })
-    // A paid instalment has nothing to remind of.
+    const card = await sheet.findByRole('region', { name: 'Reminders' })
     await expect(
-      within(schedule).queryByRole('button', { name: 'Send a reminder for instalment 1' }),
-    ).toBeNull()
-    await userEvent.click(
-      within(schedule).getByRole('button', { name: 'Send a reminder for instalment 2' }),
-    )
-    const dialog = within(await body.findByRole('dialog', { name: 'Remind of instalment 2 of 3' }))
-    await expect(await dialog.findByText(preview.subject)).toBeVisible()
-    await expect(dialog.getByText('4 days overdue')).toBeVisible()
-    await expect(dialog.getByText('Rechnung-2026-042.pdf')).toBeVisible()
-    const to = dialog.getByRole('textbox', { name: /^To/ })
-    await waitFor(() => expect(to).toHaveValue('hello@alpenglow.ch'))
-    await userEvent.click(dialog.getByRole('button', { name: 'Cc' }))
-    await userEvent.type(dialog.getByRole('textbox', { name: 'Cc' }), 'finance@alpenglow.ch')
-    await userEvent.click(dialog.getByRole('button', { name: 'Send reminder' }))
-    await waitFor(() =>
-      expect(lastSent().body).toEqual({
-        to: ['hello@alpenglow.ch'],
-        cc: ['finance@alpenglow.ch'],
-        bcc: [],
-      }),
-    )
-    await expect(lastSent().key).toMatch(/^[0-9a-f-]{36}$/)
-    await expect(await body.findByText('Reminder sent to hello@alpenglow.ch')).toBeInTheDocument()
+      await within(card).findByText('Zahlungserinnerung for instalment 3 goes out on 27 Jan 2027.'),
+    ).toBeVisible()
+    await expect(within(card).getByText('Instalment 2')).toBeVisible()
+    // The schedule has no reminder buttons of its own any more.
+    const schedule = sheet.getByRole('region', { name: 'Instalments' })
+    await expect(within(schedule).queryByRole('button')).toBeNull()
+    await userEvent.click(sheet.getByRole('button', { name: 'More actions' }))
+    await userEvent.click(await body.findByRole('menuitem', { name: 'Send reminder' }))
+    await waitFor(() => expect(sentCount()).toBe(1))
+    await expect(
+      await within(card).findByText('Letzte Mahnung for instalment 3 goes out on 11 Feb 2027.'),
+    ).toBeVisible()
   },
 }
 export const RemindInstalmentDark = dark(RemindInstalment)
 export const RemindInstalmentPhone = phone(RemindInstalment)
-
-/** The dialog itself, open for a look in both themes and widths. */
-export const ReminderDialogOpen: Story = {
-  parameters: drawer(history),
-  play: async ({ canvasElement }) => {
-    const body = within(canvasElement.ownerDocument.body)
-    const sheet = within(await body.findByRole('dialog'))
-    const schedule = await sheet.findByRole('region', { name: 'Instalments' })
-    await userEvent.click(
-      within(schedule).getByRole('button', { name: 'Send a reminder for instalment 2' }),
-    )
-    const dialog = within(await body.findByRole('dialog', { name: 'Remind of instalment 2 of 3' }))
-    await expect(await dialog.findByTitle('Email preview')).toBeVisible()
-  },
-}
-export const ReminderDialogDark = dark(ReminderDialogOpen)
-export const ReminderDialogPhone = phone(ReminderDialogOpen)

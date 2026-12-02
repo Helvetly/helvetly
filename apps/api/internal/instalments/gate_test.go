@@ -31,27 +31,3 @@ func TestDueItemWaitsForAPlanWithInstalments(t *testing.T) {
 		t.Fatalf("Pro: %d partials, %d mails", n, len(e.mail.with("")))
 	}
 }
-
-// TestInstalmentRemindersWaitForAPlanWithInstalments: an issued partial's due reminder is not sent or logged on
-// Basic; on Pro the next tick sends it.
-func TestInstalmentRemindersWaitForAPlanWithInstalments(t *testing.T) {
-	e := newEnv(t)
-	b := e.ready()
-	p := e.plan(b, e.client(b, "ap@kunde.ch"), map[string]any{"first_due_date": days(20).In(zone).Format(time.DateOnly),
-		"lead_days": 20, "auto_send": false})
-	e.tick(time.Now())
-	invoiceID := *e.get(b, p.ID).Items[0].InvoiceID
-	billingtest.Wire(t, e.st)
-	billingtest.On(t, e.st, b.workspace, billing.Basic)
-	logged := func() int { return e.count(`SELECT count(*) FROM reminder_log WHERE target_id = $1`, invoiceID) }
-
-	e.tick(days(16))
-	if n := len(e.mail.with("Zahlungserinnerung")); n != 0 || logged() != 0 {
-		t.Fatalf("Basic: %d reminders, %d logged", n, logged())
-	}
-	billingtest.On(t, e.st, b.workspace, billing.Pro)
-	e.tick(days(16))
-	if n := len(e.mail.with("Zahlungserinnerung")); n != 1 || logged() != 1 {
-		t.Fatalf("Pro: %d reminders, %d logged", n, logged())
-	}
-}

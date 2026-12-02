@@ -3,7 +3,7 @@ title: Odesílání upomínek plateb (dunning)
 description: Nastavte až deset kroků automatických upomínek s termínem, poplatky, úroky a QR fakturou, nebo upomínku k faktuře pošlete či pozastavte ručně.
 category: Invoices and getting paid
 order: 12
-updated: 2026-11-28
+updated: 2026-12-02
 ---
 
 Nechte Helvetly zdvořile a včas upomínat nezaplacené faktury.
@@ -18,5 +18,5 @@ Automatické upomínky vyžadují **Pro** nebo **Business**; každá odeslaná u
 
 ## Co je dobré vědět
 
-- Dunning platí jen pro faktury bez splátek.
+- Faktury placené ve splátkách dostávají stejné kroky pro každou splátku, počítané od její vlastní splatnosti a z částky, která z ní zbývá. Chcete-li je vynechat, vypněte volbu pro splátky v **Nastavení → Dokumenty → Upomínky**.
 - Upomínku můžete odeslat ručně i při vypnutém automatickém odesílání.

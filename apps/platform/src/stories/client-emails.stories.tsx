@@ -65,10 +65,12 @@ export const Switches: Story = {
     const canvas = within(canvasElement)
     const list = within(await canvas.findByRole('region', { name: 'Automatic emails' }))
     await expect(list.getAllByRole('switch')).toHaveLength(5)
-    await expect(list.getByRole('link', { name: 'Reminder steps' })).toHaveAttribute(
-      'href',
+    // Instalment reminders follow the same steps as overdue ones, so both rows link there.
+    const steps = list.getAllByRole('link', { name: 'Reminder steps' })
+    await expect(steps.map((link) => link.getAttribute('href'))).toEqual([
       '/settings/documents/#dunning',
-    )
+      '/settings/documents/#dunning',
+    ])
 
     await userEvent.click(
       list.getByRole('switch', { name: 'Email clients a payment confirmation' }),
