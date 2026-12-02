@@ -12,7 +12,7 @@
     "./form-buttons": "./src/form-buttons.ts"
   },
   "dependencies": {
-    "@testing-library/jest-dom": "^7.0.1",
+    "@testing-library/jest-dom": "^8.0.0",
     "@testing-library/react": "catalog:",
     "@testing-library/user-event": "catalog:",
     "@vitejs/plugin-react": "^6.3.0",
