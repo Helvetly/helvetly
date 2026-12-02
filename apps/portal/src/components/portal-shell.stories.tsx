@@ -476,6 +476,9 @@ export const ScrolledHeader: Story = {
     const header = canvasElement.querySelector('header')!
     await expect(header).not.toHaveAttribute('data-scrolled')
     await expect(getComputedStyle(header).borderBottomColor).toBe('rgba(0, 0, 0, 0)')
+    // Let a frame see the page at the top first: the story before this one may have left it scrolled exactly as
+    // far, and Chromium fires no scroll event when a frame finds the same offset as the last one.
+    await new Promise((resolve) => requestAnimationFrame(resolve))
     // Well short of the end of the page, so every renderer stops at the same place.
     window.scrollTo(0, 120)
     await waitFor(() => expect(header).toHaveAttribute('data-scrolled'))
