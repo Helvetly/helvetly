@@ -423,6 +423,13 @@ func TestImportIssuedElsewhere(t *testing.T) {
 	if events, _ := e.st.Events(ctx, b.workspace, 0, 100); len(events) != 3 {
 		t.Fatalf("a refused import logged events: %d", len(events))
 	}
+	// Recording that it went out (or that it won't) elsewhere is allowed, and taking that back.
+	for _, body := range []map[string]any{
+		{"email": false, "skipped": true}, {"email": false, "skipped": false},
+		{"email": false}, {"email": false, "sent": false},
+	} {
+		e.do(b, "POST", "/api/v1/invoices/"+id+"/send", body, http.StatusOK, nil)
+	}
 }
 
 func TestOverwriteImport(t *testing.T) {

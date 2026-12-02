@@ -50,9 +50,8 @@ func (s *Service) send(w http.ResponseWriter, r *http.Request, sess store.Sessio
 	if inv.Status == "draft" || inv.Status == "void" || inv.Status == "replaced" {
 		return invalidState("Only a current issued document can be sent.")
 	}
-	if inv.IssuedElsewhere() {
-		return ErrIssuedElsewhere
-	}
+	// Marking it sent or skipping the send only records what happened outside Helvetly, so an invoice issued in
+	// another system allows them; emailing it from here is refused.
 	if body.Email != nil && !*body.Email {
 		if body.Skipped != nil {
 			return s.skipSend(w, r, sess, inv, *body.Skipped)
@@ -61,6 +60,9 @@ func (s *Service) send(w http.ResponseWriter, r *http.Request, sess store.Sessio
 			return s.unmarkSent(w, r, sess, inv)
 		}
 		return s.markSent(w, r, sess, inv)
+	}
+	if inv.IssuedElsewhere() {
+		return ErrIssuedElsewhere
 	}
 	if err := s.emailInvoice(ctx, sess, inv, body, &sess.User.ID); err != nil {
 		if errors.Is(err, mail.ErrUncertain) {
