@@ -1,9 +1,16 @@
 'use client'
 import { Button } from '@helvetly/ui/components/button'
 import { Checkbox } from '@helvetly/ui/components/checkbox'
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
+  DropdownMenuTrigger,
+} from '@helvetly/ui/components/dropdown-menu'
 import { Popover, PopoverContent, PopoverTrigger } from '@helvetly/ui/components/popover'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@helvetly/ui/components/tooltip'
-import { ArrowDown, ArrowUp, Columns3, RotateCcw, SlidersHorizontal } from 'lucide-react'
+import { ArrowDown, ArrowUp, RotateCcw, SlidersHorizontal } from 'lucide-react'
 import {
   useId,
   useLayoutEffect,
@@ -27,8 +34,9 @@ import {
   moveDashboardCard,
   packDashboardRows,
   passesMiddle,
-  THIRD,
-  type CardSpan,
+  CARD_WIDTHS,
+  dropBeside,
+  type CardWidth,
   type DashboardLayout,
 } from './dashboard-layout'
 import { SpendingCard } from './spending-card'
@@ -37,26 +45,32 @@ export type DashboardCardEntry = {
   id: string
   label: string
   Component: ComponentType<{ className?: string }>
-  /**
-   * The card's share of a 12-column row: charts prefer two thirds and take at least half, lists a third. A chart the
-   * person narrows takes a third on a wide page (`THIRD`), so three cards fit in a row.
-   */
-  span: CardSpan
+  /** Its width until the person chooses another: charts two thirds of a row, lists a third. */
+  width: CardWidth
   /** Shown to anyone with one of these permissions. */
   requiresAny: readonly Need[]
   /** Hidden until the person shows it under Customize. */
   hiddenByDefault?: boolean
 }
 
-const CHART: CardSpan = { min: 6, preferred: 8 }
-const LIST = THIRD
-/** Whether a card can be narrowed: it is wider than a third by default. */
-const narrowable = (card: DashboardCardEntry) => card.span.min > THIRD.min
+const CHART: CardWidth = 8
+const LIST: CardWidth = 4
+/**
+ * Where three cards fit in a row (the `@4xl` container, 56rem): a third is then at least 18rem, enough for a chart's
+ * title, tabs and legend. From 36rem (`@xl`) two fit, each card a half or the full row; below, one column.
+ */
+const WIDE_REM = 56
 // Whole class names, so Tailwind sees each span.
 const SPANS: Record<number, string> = {
-  1: '@4xl/dashboard:col-span-1',
-  2: '@4xl/dashboard:col-span-2',
-  3: '@4xl/dashboard:col-span-3',
+  6: '@xl/dashboard:col-span-6',
+  7: '@xl/dashboard:col-span-7',
+  8: '@xl/dashboard:col-span-8',
+  9: '@xl/dashboard:col-span-9',
+  10: '@xl/dashboard:col-span-10',
+  11: '@xl/dashboard:col-span-11',
+  12: '@xl/dashboard:col-span-12',
+}
+const WIDE_SPANS: Record<number, string> = {
   4: '@4xl/dashboard:col-span-4',
   5: '@4xl/dashboard:col-span-5',
   6: '@4xl/dashboard:col-span-6',
@@ -67,21 +81,21 @@ const SPANS: Record<number, string> = {
   11: '@4xl/dashboard:col-span-11',
   12: '@4xl/dashboard:col-span-12',
 }
-// From 64rem a narrowed chart takes a third; between 56rem and 64rem it keeps its own span, too tight for three.
-const WIDE_SPANS: Record<number, string> = {
-  1: '@5xl/dashboard:col-span-1',
-  2: '@5xl/dashboard:col-span-2',
-  3: '@5xl/dashboard:col-span-3',
-  4: '@5xl/dashboard:col-span-4',
-  5: '@5xl/dashboard:col-span-5',
-  6: '@5xl/dashboard:col-span-6',
-  7: '@5xl/dashboard:col-span-7',
-  8: '@5xl/dashboard:col-span-8',
-  9: '@5xl/dashboard:col-span-9',
-  10: '@5xl/dashboard:col-span-10',
-  11: '@5xl/dashboard:col-span-11',
-  12: '@5xl/dashboard:col-span-12',
-}
+const WIDTH_NAMES = {
+  4: 'dashboardWidthThird',
+  6: 'dashboardWidthHalf',
+  8: 'dashboardWidthTwoThirds',
+  12: 'dashboardWidthFull',
+} as const
+const widthOf = (card: DashboardCardEntry, widths: DashboardLayout['widths']) =>
+  widths[card.id] ?? card.width
+/** The widths chosen, without those back at their card's default, so an unchanged layout reads as the default. */
+const chosen = (widths: DashboardLayout['widths']) =>
+  Object.fromEntries(
+    Object.entries(widths).filter(
+      ([id, width]) => DASHBOARD_CARDS.find((card) => card.id === id)?.width !== width,
+    ),
+  )
 
 /** Every card below the key figures, in its default order. A new card joins saved layouts at its place here. */
 export const DASHBOARD_CARDS: readonly DashboardCardEntry[] = [
@@ -89,49 +103,49 @@ export const DASHBOARD_CARDS: readonly DashboardCardEntry[] = [
     id: 'cash-flow',
     label: translate('cashFlow'),
     Component: CashFlowCard,
-    span: CHART,
+    width: CHART,
     requiresAny: ['read:invoices', 'read:expenses'],
   },
   {
     id: 'attention',
     label: translate('needsAttention'),
     Component: NeedsAttention,
-    span: LIST,
+    width: LIST,
     requiresAny: ['read:invoices', 'read:periods', 'read:vat-return'],
   },
   {
     id: 'year-over-year',
     label: translate('yearOverYear'),
     Component: YearOverYearCard,
-    span: CHART,
+    width: CHART,
     requiresAny: ['read:invoices', 'read:expenses'],
   },
   {
     id: 'spending',
     label: translate('spendingByCategory'),
     Component: SpendingCard,
-    span: LIST,
+    width: LIST,
     requiresAny: ['read:expenses'],
   },
   {
     id: 'today',
     label: translate('schedToday'),
     Component: TodayCard,
-    span: LIST,
+    width: LIST,
     requiresAny: ['read:scheduling'],
   },
   {
     id: 'engagements',
     label: translate('engagements'),
     Component: EngagementsCard,
-    span: LIST,
+    width: LIST,
     requiresAny: ['read:engagements'],
   },
   {
     id: 'active-clients',
     label: translate('activeClients'),
     Component: ActiveClientsCard,
-    span: CHART,
+    width: CHART,
     requiresAny: ['read:engagements'],
     hiddenByDefault: true,
   },
@@ -146,8 +160,20 @@ const idOf = (element: Element | null | undefined) =>
   element?.closest<HTMLElement>(CARD)?.dataset.dashboardCard
 const reducedMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches
 
+const pack = (laidOut: { id: string; width: CardWidth }[]) =>
+  new Map(
+    packDashboardRows(laidOut)
+      .flat()
+      .map(({ id, span }) => [id, span]),
+  )
+
 /** A card being moved: by pointer it follows as a ghost, by keyboard it moves place by place. */
-type Lift = { id: string; order: string[]; by: 'pointer' | 'keyboard' }
+type Lift = {
+  id: string
+  order: string[]
+  widths: DashboardLayout['widths']
+  by: 'pointer' | 'keyboard'
+}
 
 /** A see-through copy of the card that follows the pointer while the card's place shows where it drops. */
 function makeGhost(card: HTMLElement) {
@@ -197,22 +223,17 @@ export function DashboardGrid({
   const [blank, setBlank] = useState<string[]>([])
   const grid = useRef<HTMLDivElement>(null)
   const order = lift?.order ?? layout.order
-  const laidOut = cards
-    .filter((card) => !blank.includes(card.id))
-    .toSorted((a, b) => order.indexOf(a.id) - order.indexOf(b.id))
-  const pack = (narrowed: readonly string[]) =>
-    new Map(
-      packDashboardRows(
-        laidOut.map((card) => ({
-          id: card.id,
-          ...(narrowed.includes(card.id) ? THIRD : card.span),
-        })),
-      )
-        .flat()
-        .map(({ id, span }) => [id, span]),
-    )
-  const spans = pack([])
-  const wideSpans = pack(layout.narrow)
+  const widths = lift?.widths ?? layout.widths
+  const sized = (ids: readonly string[], chosenWidths: DashboardLayout['widths']) =>
+    cards
+      .filter((card) => !blank.includes(card.id))
+      .toSorted((a, b) => ids.indexOf(a.id) - ids.indexOf(b.id))
+      .map((card) => ({ id: card.id, width: widthOf(card, chosenWidths) }))
+  const wideSpans = pack(sized(order, widths))
+  // Two to a row: a third or a half takes half the row, wider cards all of it.
+  const spans = pack(
+    sized(order, widths).map((card) => ({ ...card, width: card.width <= 6 ? 6 : 12 })),
+  )
   // Window listeners read the latest values, not the render they were added in.
   const latest = useRef({ lift, layout, onChange })
   useLayoutEffect(() => {
@@ -253,9 +274,13 @@ export function DashboardGrid({
       }),
     )
   }
-  const commit = (next: string[]) => {
+  const commit = (next: string[], nextWidths = latest.current.layout.widths) => {
     const { layout: current, onChange: change } = latest.current
-    if (next.some((id, i) => id !== current.order[i])) change({ ...current, order: next })
+    if (
+      next.some((id, i) => id !== current.order[i]) ||
+      JSON.stringify(nextWidths) !== JSON.stringify(current.widths)
+    )
+      change({ ...current, order: next, widths: nextWidths })
   }
 
   useLayoutEffect(() => {
@@ -306,6 +331,11 @@ export function DashboardGrid({
     const section = down.currentTarget.closest<HTMLElement>(CARD)
     if (!section) return
     const start = { x: down.clientX, y: down.clientY }
+    const from = latest.current.layout
+    // Where three fit, a card dropped beside another joins its row; narrower, it only changes places.
+    const rem = parseFloat(getComputedStyle(document.documentElement).fontSize)
+    const wide = (grid.current?.offsetWidth ?? 0) >= WIDE_REM * rem
+    const laidOut = sized(from.order, from.widths)
     let ghost: HTMLElement | null = null
     const move = (event: globalThis.PointerEvent) => {
       if (event.pointerId !== down.pointerId) return
@@ -316,7 +346,7 @@ export function DashboardGrid({
         if (Math.hypot(dx, dy) < 4) return
         ghost = makeGhost(section)
         document.documentElement.style.cursor = 'grabbing'
-        setLift({ id: card.id, order: latest.current.layout.order, by: 'pointer' })
+        setLift({ id: card.id, order: from.order, widths: from.widths, by: 'pointer' })
       }
       ghost.style.transform = `translate(${dx}px, ${dy}px)`
       const current = latest.current.lift
@@ -327,6 +357,24 @@ export function DashboardGrid({
       if (!own || !over) return
       const ownRect = own.getBoundingClientRect()
       const overRect = over.getBoundingClientRect()
+      if (wide) {
+        const after = event.clientX > overRect.left + overRect.width / 2
+        const dropped = dropBeside(laidOut, card.id, target, after)
+        if (!dropped) return
+        const sequence = dropped.map(({ id }) => id).values()
+        const shown = new Set(laidOut.map(({ id }) => id))
+        const next = {
+          ...current,
+          // Hidden cards keep their places in the order.
+          order: from.order.map((id) => (shown.has(id) ? (sequence.next().value ?? id) : id)),
+          widths: chosen({
+            ...from.widths,
+            ...Object.fromEntries(dropped.map(({ id, width }) => [id, width])),
+          }),
+        }
+        if (JSON.stringify(next) !== JSON.stringify(current)) setLift(next)
+        return
+      }
       const forward = current.order.indexOf(target) > current.order.indexOf(card.id)
       const sameRow = Math.abs(overRect.top - ownRect.top) < overRect.height / 2
       if (!passesMiddle(overRect, { x: event.clientX, y: event.clientY }, forward, sameRow)) return
@@ -340,12 +388,13 @@ export function DashboardGrid({
       if (!ghost) return
       ghost.remove()
       document.documentElement.style.cursor = ''
-      const dropped = latest.current.lift?.order ?? latest.current.layout.order
+      const lifted = latest.current.lift
+      const dropped = lifted?.order ?? latest.current.layout.order
       if (drop) {
         // The cards are already where they drop: no slide.
         latest.current.lift = null
         setLiftState(null)
-        commit(dropped)
+        commit(dropped, lifted?.widths)
         say('dashboardCardDropped', card, dropped)
       } else {
         setLift(null)
@@ -380,7 +429,7 @@ export function DashboardGrid({
         // The card's grip moves in the page with the drop; keep the keyboard on it.
         requestAnimationFrame(() => handle.focus())
       } else {
-        setLift({ id: card.id, order: layout.order, by: 'keyboard' })
+        setLift({ id: card.id, order: layout.order, widths: layout.widths, by: 'keyboard' })
         say('dashboardCardPickedUp', card, layout.order)
       }
       return
@@ -411,12 +460,12 @@ export function DashboardGrid({
   }
 
   return (
-    // One column on a narrow page; from 56rem twelve, in rows of one height (a chart card's) packed by `packDashboardRows`:
-    // up to two charts a row, from 64rem up to three when the person narrowed them.
+    // One column on a narrow page; from 36rem twelve, in rows of one height (a chart card's) packed by `packDashboardRows`:
+    // up to two cards a row, from 56rem up to three, at the widths the person chose.
     <div className="@container/dashboard">
       <div
         ref={grid}
-        className="grid grid-cols-1 gap-4 @4xl/dashboard:auto-rows-[24.75rem] @4xl/dashboard:grid-cols-12"
+        className="grid grid-cols-1 gap-4 @xl/dashboard:auto-rows-[24.75rem] @xl/dashboard:grid-cols-12"
       >
         {cards.map((card) => (
           <CardDragContext
@@ -469,7 +518,7 @@ export function DashboardCustomize({
     layout.hidden.length !== DEFAULT_HIDDEN.length ||
     layout.hidden.some((card) => !DEFAULT_HIDDEN.includes(card)) ||
     layout.order.some((card, i) => card !== DEFAULT_CARD_ORDER[i]) ||
-    layout.narrow.length > 0
+    Object.keys(layout.widths).length > 0
   const move = (card: DashboardCardEntry, target: string | undefined) => {
     if (!target) return
     onChange({ ...layout, order: moveDashboardCard(layout.order, card.id, target) })
@@ -529,12 +578,7 @@ export function DashboardCustomize({
                 >
                   {card.label}
                 </label>
-                {narrowable(card) ? (
-                  <NarrowToggle card={card} layout={layout} onChange={onChange} />
-                ) : (
-                  // Keeps the arrows of every row in one column.
-                  <span aria-hidden className="size-6 shrink-0" />
-                )}
+                <WidthMenu card={card} layout={layout} onChange={onChange} />
                 {(
                   [
                     [-1, ArrowUp, 'dashboardMoveCardUp'],
@@ -588,8 +632,26 @@ export function DashboardCustomize({
   )
 }
 
-/** Narrows a chart to a third of a row, so three cards fit side by side on a wide page; pressed again, back to its width. */
-function NarrowToggle({
+/** A card's width as a bar filling its share of a row. */
+function WidthIcon({ width }: { width: CardWidth }) {
+  return (
+    <svg aria-hidden viewBox="0 0 16 16" fill="none" className="size-4">
+      <rect
+        x="1.5"
+        y="4.5"
+        width="13"
+        height="7"
+        rx="1.5"
+        stroke="currentColor"
+        strokeOpacity={0.5}
+      />
+      <rect x="3" y="6" width={(10 * width) / 12} height="4" rx="0.5" fill="currentColor" />
+    </svg>
+  )
+}
+
+/** Chooses how much of a row a card takes; its row's cards still stretch to fill any room left. */
+function WidthMenu({
   card,
   layout,
   onChange,
@@ -598,31 +660,42 @@ function NarrowToggle({
   layout: DashboardLayout
   onChange: (layout: DashboardLayout) => void
 }) {
-  const narrow = layout.narrow.includes(card.id)
-  const name = translate('dashboardNarrowCard', { name: card.label })
+  const width = widthOf(card, layout.widths)
+  const name = translate('dashboardCardWidth', { name: card.label })
   return (
-    <Tooltip>
-      <TooltipTrigger asChild>
-        <Button
-          type="button"
-          variant="ghost"
-          size="icon-xs"
-          aria-label={name}
-          aria-pressed={narrow}
-          className="text-muted-foreground aria-pressed:bg-muted aria-pressed:text-foreground"
-          onClick={() =>
-            onChange({
-              ...layout,
-              narrow: narrow
-                ? layout.narrow.filter((id) => id !== card.id)
-                : [...layout.narrow, card.id],
-            })
-          }
+    <DropdownMenu>
+      <Tooltip>
+        <TooltipTrigger asChild>
+          <DropdownMenuTrigger asChild>
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon-xs"
+              aria-label={`${name}: ${translate(WIDTH_NAMES[width])}`}
+              className="text-muted-foreground"
+            >
+              <WidthIcon width={width} />
+            </Button>
+          </DropdownMenuTrigger>
+        </TooltipTrigger>
+        <TooltipContent>{name}</TooltipContent>
+      </Tooltip>
+      <DropdownMenuContent align="end" aria-label={name}>
+        <DropdownMenuRadioGroup
+          value={String(width)}
+          onValueChange={(value) => {
+            const next = CARD_WIDTHS.find((option) => String(option) === value)
+            if (next) onChange({ ...layout, widths: chosen({ ...layout.widths, [card.id]: next }) })
+          }}
         >
-          <Columns3 aria-hidden className="stroke-[1.5]" />
-        </Button>
-      </TooltipTrigger>
-      <TooltipContent>{name}</TooltipContent>
-    </Tooltip>
+          {CARD_WIDTHS.map((option) => (
+            <DropdownMenuRadioItem key={option} value={String(option)}>
+              <WidthIcon width={option} />
+              {translate(WIDTH_NAMES[option])}
+            </DropdownMenuRadioItem>
+          ))}
+        </DropdownMenuRadioGroup>
+      </DropdownMenuContent>
+    </DropdownMenu>
   )
 }

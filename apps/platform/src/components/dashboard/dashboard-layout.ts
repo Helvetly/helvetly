@@ -1,5 +1,13 @@
-/** `narrow`: cards the person set to a third of a row, so three fit side by side. */
-export type DashboardLayout = { order: string[]; hidden: string[]; narrow: string[] }
+/** A card's width in a 12-column row: a third, a half, two thirds or the full row. */
+export type CardWidth = 4 | 6 | 8 | 12
+export const CARD_WIDTHS: readonly CardWidth[] = [4, 6, 8, 12]
+const isWidth = (value: unknown): value is CardWidth => CARD_WIDTHS.some((width) => width === value)
+/** `widths`: the widths the person chose, by card; a card not listed keeps its default. */
+export type DashboardLayout = {
+  order: string[]
+  hidden: string[]
+  widths: Record<string, CardWidth>
+}
 
 export function dashboardLayoutKey(workspaceId: string, userId: string) {
   return `helvetly.dashboard.layout:${JSON.stringify([workspaceId, userId])}`
@@ -26,12 +34,18 @@ export function mergeDashboardLayout(
   const saved = stored && typeof stored === 'object' ? stored : {}
   const order = known('order' in saved ? saved.order : undefined)
   const hidden = known('hidden' in saved ? saved.hidden : undefined)
-  const narrow = known('narrow' in saved ? saved.narrow : undefined)
+  const savedWidths: unknown = 'widths' in saved ? saved.widths : undefined
+  const widths: Record<string, CardWidth> = {}
+  if (savedWidths && typeof savedWidths === 'object')
+    for (const [id, width] of Object.entries(savedWidths))
+      if (knownIds.has(id) && isWidth(width)) widths[id] = width
+  // Layouts saved before widths listed the cards narrowed to a third.
+  for (const id of known('narrow' in saved ? saved.narrow : undefined)) widths[id] ??= 4
   for (const id of defaultHidden) if (!order.includes(id) && !hidden.includes(id)) hidden.push(id)
   for (const [index, id] of defaultOrder.entries()) {
     if (!order.includes(id)) order.splice(index, 0, id)
   }
-  return { order, hidden, narrow }
+  return { order, hidden, widths }
 }
 
 export function loadDashboardLayout(
@@ -85,45 +99,70 @@ export function passesMiddle(
   return forward ? along > 0 : along < 0
 }
 
-/** How much of a 12-column row a card takes: its preferred share, never less than its minimum. */
-export type CardSpan = { min: number; preferred: number }
 export const DASHBOARD_COLUMNS = 12
-/** A third of a row: lists always, a chart the person narrowed. */
-export const THIRD: CardSpan = { min: 4, preferred: 4 }
+type Sized = { id: string; width: CardWidth }
+const total = (row: readonly Sized[]) => row.reduce((sum, card) => sum + card.width, 0)
 
 /**
- * Lays cards out in rows, in order: a card joins the row while every card in it still gets its
- * minimum, else it starts the next. Each row is then filled exactly: over-full rows give back down to
- * the minimums, the widest first; room left over is shared evenly (the last card takes any rest), so a
- * row never has a gap or an odd narrow leftover.
+ * Lays cards out in rows, in order, at the widths chosen: a card joins the row while it fits, else starts the next.
+ * A row with room left shares it evenly (the last card takes any rest), so two thirds show as halves and a card
+ * alone fills its row; the chosen widths stay as they are.
  */
-export function packDashboardRows<T extends CardSpan & { id: string }>(
-  cards: readonly T[],
-  columns = DASHBOARD_COLUMNS,
-): { id: string; span: number }[][] {
+export function packDashboardRows(cards: readonly Sized[], columns = DASHBOARD_COLUMNS) {
+  return splitRows(cards, columns).map((row) => {
+    const room = columns - row.reduce((sum, card) => sum + Math.min(card.width, columns), 0)
+    const share = Math.floor(room / row.length)
+    return row.map((card, i) => ({
+      id: card.id,
+      span: Math.min(card.width, columns) + share + (i === row.length - 1 ? room % row.length : 0),
+    }))
+  })
+}
+
+function splitRows<T extends Sized>(cards: readonly T[], columns = DASHBOARD_COLUMNS) {
   const rows: T[][] = []
   for (const card of cards) {
     const row = rows.at(-1)
-    const used = row?.reduce((sum, other) => sum + other.min, 0) ?? columns
-    if (row && used + card.min <= columns) row.push(card)
+    if (row && total(row) + card.width <= columns) row.push(card)
     else rows.push([card])
   }
-  return rows.map((row) => {
-    const spans = row.map((card) => Math.min(card.preferred, columns))
-    let extra = spans.reduce((sum, span) => sum + span, 0) - columns
-    while (extra > 0) {
-      // Take one column from the widest card still above its minimum.
-      let widest = -1
-      for (const [i, card] of row.entries())
-        if (spans[i]! > card.min && (widest === -1 || spans[i]! > spans[widest]!)) widest = i
-      spans[widest]! -= 1
-      extra -= 1
+  return rows
+}
+
+const step = (width: CardWidth, by: 1 | -1) =>
+  CARD_WIDTHS[Math.min(Math.max(CARD_WIDTHS.indexOf(width) + by, 0), CARD_WIDTHS.length - 1)]!
+
+/**
+ * Drops card `id` beside `target`, into target's row as `cards` lay out: the row's cards give up width, widest first
+ * and down to a third, until it fits; a row that holds three already takes it no more, and it wraps on instead.
+ * Rows stay as they stood otherwise: a row the next card would now join (the one it left) widens to fill.
+ */
+export function dropBeside(cards: readonly Sized[], id: string, target: string, after: boolean) {
+  const moved = cards.find((card) => card.id === id)
+  if (!moved || id === target) return null
+  const rows = splitRows(cards)
+    .map((row) => row.filter((card) => card.id !== id).map((card) => ({ ...card })))
+    .filter((row) => row.length > 0)
+  const row = rows.find((candidate) => candidate.some((card) => card.id === target))
+  if (!row) return null
+  const index = row.findIndex((card) => card.id === target) + (after ? 1 : 0)
+  if (row.length >= 3) {
+    // No room: placed in the order after or before target, at its own width.
+    const order = cards.filter((card) => card.id !== id)
+    order.splice(order.findIndex((card) => card.id === target) + (after ? 1 : 0), 0, moved)
+    return order
+  }
+  row.splice(index, 0, { ...moved })
+  while (total(row) > DASHBOARD_COLUMNS) {
+    const widest = row.reduce((wide, card) => (card.width > wide.width ? card : wide))
+    widest.width = step(widest.width, -1)
+  }
+  for (const [i, current] of rows.entries()) {
+    const next = rows[i + 1]?.[0]?.width ?? DASHBOARD_COLUMNS
+    while (total(current) + next <= DASHBOARD_COLUMNS) {
+      const narrowest = current.reduce((thin, card) => (card.width < thin.width ? card : thin))
+      narrowest.width = step(narrowest.width, 1)
     }
-    const share = Math.floor(-extra / row.length)
-    const rest = -extra - share * row.length
-    return row.map((card, i) => ({
-      id: card.id,
-      span: spans[i]! + share + (i === row.length - 1 ? rest : 0),
-    }))
-  })
+  }
+  return rows.flat()
 }

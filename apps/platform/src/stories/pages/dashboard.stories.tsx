@@ -474,8 +474,9 @@ const shownOrder = () =>
       return first.top - second.top || first.left - second.left
     })
     .map((card) => card.querySelector('h2')?.textContent)
-const pointer = (type: string, x: number, y: number) =>
+const pointer = (type: string, x: number, y: number, pointerType = 'mouse') =>
   new PointerEvent(type, {
+    pointerType,
     bubbles: true,
     isPrimary: true,
     button: 0,
@@ -595,7 +596,10 @@ export const KeyboardReorder: Story = {
   },
 }
 
-/** Needs attention moved to the bottom: the two charts fill their row half and half, every row is full. */
+/**
+ * Needs attention moved to the bottom: the two charts, two thirds wide each, take a row each and stretch to fill it;
+ * the three lists share the last row. Every row is full.
+ */
 export const NeedsAttentionAtTheBottom: Story = {
   beforeEach: () => {
     localStorage.setItem(
@@ -610,23 +614,7 @@ export const NeedsAttentionAtTheBottom: Story = {
   play: async (context) => {
     await shows(/Cash flow/i)?.(context)
     await cardNamed('Needs attention')
-    await waitFor(() => {
-      const { 'cash-flow': cash, 'year-over-year': years } = boxes()
-      expect(years?.top).toBe(cash?.top)
-      expect(Math.abs((years?.width ?? 0) - (cash?.width ?? 0))).toBeLessThan(1)
-    })
-    // Rows are filled: each row's cards and their gaps span the grid's width.
-    const grid = document
-      .querySelector('[data-dashboard-card]')
-      ?.parentElement?.getBoundingClientRect()
-    const rows = new Map<number, { width: number; cards: number }>()
-    for (const box of Object.values(boxes())) {
-      const row = rows.get(Math.round(box.top)) ?? { width: 0, cards: 0 }
-      rows.set(Math.round(box.top), { width: row.width + box.width, cards: row.cards + 1 })
-    }
-    await expect(
-      [...rows.values()].map(({ width, cards }) => Math.round(width + 16 * (cards - 1))),
-    ).toEqual([...rows.values()].map(() => Math.round(grid?.width ?? 0)))
+    await waitFor(() => expect(rowsFill()).toBe(true))
     await expect(order().at(-1)).toBe('Needs attention')
   },
 }
@@ -684,9 +672,57 @@ const overflowing = (card: Element) => {
     .map(([element]) => element.getAttribute('class') ?? element.tagName)
 }
 
+/** The cards' ids, row by row, as they show. */
+const rows = () => {
+  const lines = new Map<number, string[]>()
+  for (const [id, box] of Object.entries(boxes()).toSorted(
+    ([, a], [, b]) => a.top - b.top || a.left - b.left,
+  ))
+    lines.set(Math.round(box.top), [...(lines.get(Math.round(box.top)) ?? []), id])
+  return [...lines.values()]
+}
+/** The cards' grid: the dashboard area its breakpoints follow. */
+const gridBox = () =>
+  document.querySelector('[data-dashboard-card]')?.parentElement?.getBoundingClientRect()
+/** Every row's cards and their gaps span the grid's width: no row leaves a gap. */
+const rowsFill = () => {
+  const cards = boxes()
+  const width = gridBox()?.width ?? 0
+  return rows().every(
+    (row) =>
+      Math.abs(
+        row.reduce((sum, id) => sum + (cards[id]?.width ?? 0), 16 * (row.length - 1)) - width,
+      ) < 1,
+  )
+}
+/** How many cards a row holds at most where the grid is this wide: three from 56rem, two from 36rem, else one. */
+const columnsAt = (width: number) => (width >= 56 * 16 ? 3 : width >= 36 * 16 ? 2 : 1)
+/** Waits for every drawn card's content to sit inside it (Recharts animates bars to a new width first). */
+const expectNoOverflow = () =>
+  Promise.all(
+    [...document.querySelectorAll('[data-dashboard-card]')].map((card) =>
+      waitFor(() => expect(overflowing(card)).toEqual([]), { timeout: 5000 }),
+    ),
+  )
+/** Opens Customize and sets a card's width from its width menu. */
+const setWidth = async (name: string, width: string) => {
+  await userEvent.click(body().getByRole('button', { name: 'Customize' }))
+  const panel = within(await body().findByRole('dialog', { name: 'Customize' }))
+  await userEvent.click(panel.getByRole('button', { name: new RegExp(`^Width of ${name}:`) }))
+  await userEvent.click(await body().findByRole('menuitemradio', { name: width }))
+  await waitFor(() => expect(body().queryByRole('menu')).toBeNull())
+  await waitFor(() =>
+    expect(panel.getByRole('button', { name: `Width of ${name}: ${width}` })).toBeVisible(),
+  )
+  // The menu gives focus back to its button, whose tooltip takes the first Escape.
+  await userEvent.click(body().getByRole('button', { name: 'Customize' }))
+  await waitFor(() => expect(body().queryByRole('dialog', { name: 'Customize' })).toBeNull())
+}
+const savedLayout = () => JSON.parse(localStorage.getItem(LAYOUT_KEY) ?? 'null')
+
 /**
- * Three charts narrowed under Customize share one row at a third each; their titles, controls, legends and plots fit
- * inside their cards, and the choice is saved.
+ * Three charts set to a third under Customize share one row; their titles, controls, legends and plots fit inside
+ * their cards, and the widths are saved.
  */
 export const ThreeInARow: Story = {
   beforeEach: () => {
@@ -702,52 +738,268 @@ export const ThreeInARow: Story = {
   play: async (context) => {
     await shows(/Cash flow/i)?.(context)
     await cardNamed('Active clients')
-    await userEvent.click(body().getByRole('button', { name: 'Customize' }))
-    const panel = within(await body().findByRole('dialog', { name: 'Customize' }))
-    // Lists are a third already: only charts can be narrowed.
-    await expect(
-      panel.queryByRole('button', { name: 'Narrow Needs attention to a third of the row' }),
-    ).toBeNull()
     await ['Cash flow', 'Active clients', 'Year over year'].reduce(
-      (previous, name) =>
-        previous.then(async () => {
-          const toggle = panel.getByRole('button', { name: `Narrow ${name} to a third of the row` })
-          await userEvent.click(toggle)
-          await expect(toggle).toHaveAttribute('aria-pressed', 'true')
-        }),
+      (previous, name) => previous.then(() => setWidth(name, 'A third')),
       Promise.resolve(),
     )
-    await userEvent.keyboard('{Escape}')
-    await expect(JSON.parse(localStorage.getItem(LAYOUT_KEY) ?? 'null').narrow).toEqual([
-      'cash-flow',
-      'active-clients',
-      'year-over-year',
-    ])
-    const ids = ['cash-flow', 'active-clients', 'year-over-year']
-    await waitFor(() => {
-      const cards = boxes()
-      const [first, ...rest] = ids.map((id) => cards[id])
-      for (const card of rest) {
-        expect(card?.top).toBe(first?.top)
-        expect(Math.abs((card?.width ?? 0) - (first?.width ?? 0))).toBeLessThan(1)
-      }
-      // Needs attention starts the next row.
-      expect(cards.attention?.top).toBeGreaterThan(first?.bottom ?? 0)
+    await expect(savedLayout().widths).toEqual({
+      'cash-flow': 4,
+      'active-clients': 4,
+      'year-over-year': 4,
     })
-    await Promise.all(
-      ids.map(async (id) => {
-        const card = document.querySelector(`[data-dashboard-card="${id}"]`)
-        if (!card) throw new Error(`${id} is not drawn`)
-        await waitFor(() =>
-          expect(
-            card.querySelector('.recharts-cartesian-grid')?.getBoundingClientRect().height,
-          ).toBeGreaterThan(100),
-        )
-        // Recharts animates bars from the card's former width to its new one: wait until they settle.
-        // Real overflow never settles, so this still fails on it.
-        await waitFor(() => expect(overflowing(card)).toEqual([]), { timeout: 5000 })
-      }),
+    await waitFor(() =>
+      expect(rows()[0]).toEqual(
+        columnsAt(gridBox()?.width ?? 0) === 3
+          ? ['cash-flow', 'active-clients', 'year-over-year']
+          : ['cash-flow', 'active-clients'],
+      ),
     )
+    await waitFor(() => expect(rowsFill()).toBe(true))
+    await expectNoOverflow()
   },
 }
 export const ThreeInARowDark = dark(ThreeInARow)
+
+/** Three charts at a third, then the lists: the layout every width story lays out. */
+const thirds = {
+  order: [
+    'cash-flow',
+    'active-clients',
+    'year-over-year',
+    'attention',
+    'spending',
+    'today',
+    'engagements',
+  ],
+  hidden: [],
+  widths: { 'cash-flow': 4, 'active-clients': 4, 'year-over-year': 4 },
+}
+/**
+ * The same saved layout at one window width, sidebar open or collapsed: the grid holds as many cards a row as its
+ * own width allows (three from 56rem, two from 36rem, one below), every row is full, nothing spills out of a card,
+ * and the saved order is kept. `columns`: what this width shows; the check runs whenever the window is that wide.
+ */
+const atWidth = (
+  width: number,
+  columns: number,
+  sidebar: 'expanded' | 'collapsed' = 'expanded',
+): Story => ({
+  parameters: {
+    viewport: {
+      options: {
+        [`w${width}`]: { name: `${width}px`, styles: { width: `${width}px`, height: '900px' } },
+      },
+    },
+  },
+  globals: { viewport: { value: `w${width}` } },
+  beforeEach: () => {
+    localStorage.setItem(LAYOUT_KEY, JSON.stringify(thirds))
+    localStorage.setItem('helvetly:sidebar', sidebar)
+    return () => {
+      localStorage.removeItem(LAYOUT_KEY)
+      localStorage.removeItem('helvetly:sidebar')
+    }
+  },
+  play: async (context) => {
+    await shows(/Cash flow/i)?.(context)
+    await cardNamed('Engagements')
+    const expected = columnsAt(gridBox()?.width ?? 0)
+    // Run at another width (the visual suites take every story at 1440 and 390), the grid follows that width.
+    if (window.innerWidth === width) await expect(expected).toBe(columns)
+    await waitFor(() => expect(Math.max(...rows().map((row) => row.length))).toBe(expected))
+    await expect(rows().flat()).toEqual(thirds.order.filter((id) => id in boxes()))
+    await waitFor(() => expect(rowsFill()).toBe(true))
+    // An ultrawide page stops at 120rem, so a card alone in its row stays readable.
+    await expect(gridBox()?.width).toBeLessThanOrEqual(120 * 16)
+    await expectNoOverflow()
+  },
+})
+export const WidthPhone = atWidth(390, 1)
+/** A tablet upright: the sidebar is a rail, two cards a row. */
+export const WidthTablet = atWidth(768, 2)
+export const WidthTabletLandscape = atWidth(1024, 2)
+/** The sidebar collapsed gives three a row their room. */
+export const WidthTabletLandscapeCollapsed = atWidth(1024, 3, 'collapsed')
+export const WidthLaptop = atWidth(1280, 3)
+export const WidthLaptopLarge = atWidth(1440, 3)
+export const WidthDesktop = atWidth(1728, 3)
+export const WidthFullHd = atWidth(1920, 3)
+export const WidthUltrawide = atWidth(2560, 3)
+
+/**
+ * Two cards set to a third, then one two thirds wide: the thirds share their row as halves, the wide card fills
+ * the next. The chosen widths stay saved as they are.
+ */
+export const RowsFill: Story = {
+  beforeEach: () => {
+    localStorage.setItem(
+      LAYOUT_KEY,
+      JSON.stringify({
+        order: ['cash-flow', 'year-over-year', 'active-clients', 'attention', 'spending'],
+        hidden: [],
+        widths: { 'cash-flow': 4, 'year-over-year': 4 },
+      }),
+    )
+    return () => localStorage.removeItem(LAYOUT_KEY)
+  },
+  play: async (context) => {
+    await shows(/Cash flow/i)?.(context)
+    await cardNamed('Active clients')
+    await waitFor(() => {
+      const [first, second] = rows()
+      expect(first).toEqual(['cash-flow', 'year-over-year'])
+      expect(second).toEqual(['active-clients', 'attention'])
+      const cards = boxes()
+      expect(
+        Math.abs((cards['cash-flow']?.width ?? 0) - (cards['year-over-year']?.width ?? 0)),
+      ).toBeLessThan(1)
+    })
+    await waitFor(() => expect(rowsFill()).toBe(true))
+    await expect(savedLayout().widths).toEqual({ 'cash-flow': 4, 'year-over-year': 4 })
+    await expectNoOverflow()
+  },
+}
+
+/**
+ * Any card has a width, lists too: Needs attention set to the full row takes a row of its own, and back at a third
+ * sits beside Cash flow again; a width back at its default is no longer saved, so Reset has nothing left to undo.
+ */
+export const ListWidth: Story = {
+  beforeEach: () => {
+    localStorage.removeItem(LAYOUT_KEY)
+    return () => localStorage.removeItem(LAYOUT_KEY)
+  },
+  play: async (context) => {
+    await shows(/Cash flow/i)?.(context)
+    await cardNamed('Spending by category')
+    await setWidth('Needs attention', 'Full row')
+    await expect(savedLayout().widths).toEqual({ attention: 12 })
+    await waitFor(() => expect(rows().slice(0, 2)).toEqual([['cash-flow'], ['attention']]))
+    await waitFor(() => expect(rowsFill()).toBe(true))
+    await setWidth('Needs attention', 'A third')
+    await expect(savedLayout().widths).toEqual({})
+    await waitFor(() => expect(rows()[0]).toEqual(['cash-flow', 'attention']))
+    await userEvent.click(body().getByRole('button', { name: 'Customize' }))
+    const panel = within(await body().findByRole('dialog', { name: 'Customize' }))
+    await expect(panel.getByRole('button', { name: 'Reset layout' })).toBeDisabled()
+    await userEvent.keyboard('{Escape}')
+  },
+}
+
+/** Drags a card's grip to a point, step by step, and drops it there. */
+const dragTo = async (
+  name: string,
+  to: () => { x: number; y: number },
+  pointerType: 'mouse' | 'touch' = 'mouse',
+) => {
+  const grip = body().getByRole('button', { name: `Move ${name}` })
+  const from = grip.getBoundingClientRect()
+  grip.dispatchEvent(pointer('pointerdown', from.x + 4, from.y + 4, pointerType))
+  const target = to()
+  for (let step = 1; step <= 5; step++)
+    window.dispatchEvent(
+      pointer(
+        'pointermove',
+        from.x + ((target.x - from.x) * step) / 5,
+        from.y + ((target.y - from.y) * step) / 5,
+        pointerType,
+      ),
+    )
+  return target
+}
+
+/**
+ * Where three fit, a card dropped beside another joins its row: Needs attention dragged onto the left of Year over
+ * year makes Spending, Needs attention and Year over year a row of thirds, and Cash flow, left alone in its row,
+ * fills it. The preview shows this before the drop; the drop saves order and widths.
+ */
+export const DragIntoRow: Story = {
+  beforeEach: () => {
+    localStorage.setItem(
+      LAYOUT_KEY,
+      JSON.stringify({
+        order: ['spending', 'year-over-year', 'attention', 'cash-flow', 'today', 'engagements'],
+        hidden: [],
+      }),
+    )
+    return () => localStorage.removeItem(LAYOUT_KEY)
+  },
+  play: async (context) => {
+    await shows(/Cash flow/i)?.(context)
+    await cardNamed('Engagements')
+    if (columnsAt(gridBox()?.width ?? 0) < 3) return
+    await waitFor(() =>
+      expect(rows().slice(0, 2)).toEqual([
+        ['spending', 'year-over-year'],
+        ['attention', 'cash-flow'],
+      ]),
+    )
+    document.querySelector('[data-dashboard-card="spending"]')?.scrollIntoView({ block: 'start' })
+    const target = await dragTo('Needs attention', () => {
+      const years = boxes()['year-over-year']
+      if (!years) throw new Error('Year over year is not drawn')
+      // Left of its middle, and over the card in the row that the preview leaves there, whichever it shows.
+      return { x: years.left + years.width * 0.4, y: years.top + 60 }
+    })
+    await waitFor(() =>
+      expect(rows().slice(0, 2)).toEqual([
+        ['spending', 'attention', 'year-over-year'],
+        ['cash-flow'],
+      ]),
+    )
+    await expect(document.querySelector('[data-dashboard-card="attention"]')).toHaveAttribute(
+      'data-placeholder',
+      'pointer',
+    )
+    window.dispatchEvent(pointer('pointerup', target.x, target.y))
+    await waitFor(() => expect(document.querySelector('[data-placeholder]')).toBeNull())
+    await waitFor(() => expect(rowsFill()).toBe(true))
+    await expect(rows().slice(0, 2)).toEqual([
+      ['spending', 'attention', 'year-over-year'],
+      ['cash-flow'],
+    ])
+    await expect(savedLayout()).toMatchObject({
+      order: [
+        'spending',
+        'attention',
+        'year-over-year',
+        'cash-flow',
+        'today',
+        'engagements',
+        'active-clients',
+      ],
+      widths: { 'year-over-year': 4 },
+    })
+    await expectNoOverflow()
+  },
+}
+
+/** On a tablet (two a row) a touch drag changes places: the card moves past the next one, widths untouched. */
+export const DragOnTablet: Story = {
+  ...atWidth(768, 2),
+  beforeEach: () => {
+    localStorage.removeItem(LAYOUT_KEY)
+    return () => localStorage.removeItem(LAYOUT_KEY)
+  },
+  play: async (context) => {
+    await shows(/Cash flow/i)?.(context)
+    await cardNamed('Spending by category')
+    if (columnsAt(gridBox()?.width ?? 0) !== 2) return
+    document.querySelector('[data-dashboard-card="cash-flow"]')?.scrollIntoView({ block: 'start' })
+    const target = await dragTo(
+      'Cash flow',
+      () => {
+        const attention = boxes().attention
+        if (!attention) throw new Error('Needs attention is not drawn')
+        return { x: attention.left + attention.width / 2, y: attention.bottom - 20 }
+      },
+      'touch',
+    )
+    await waitFor(() => expect(shownOrder().slice(0, 2)).toEqual(['Needs attention', 'Cash flow']))
+    window.dispatchEvent(pointer('pointerup', target.x, target.y, 'touch'))
+    await waitFor(() =>
+      expect(savedLayout()?.order.slice(0, 2)).toEqual(['attention', 'cash-flow']),
+    )
+    await expect(savedLayout().widths).toEqual({})
+  },
+}
