@@ -36,7 +36,7 @@
     "@testing-library/user-event": "catalog:",
     "@types/react": "catalog:",
     "@types/react-dom": "catalog:",
-    "beasties": "0.5.5",
+    "beasties": "0.5.7",
     "tailwindcss": "catalog:",
     "vitest": "catalog:"
   }
