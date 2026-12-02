@@ -171,7 +171,8 @@ function primaryFor(invoice: Invoice): {
   if (invoice.status === 'draft' && invoice.plan?.seq !== 0)
     return { command: 'issue', label: translate('issue3'), icon: <Stamp /> }
   if (invoice.status === 'open' && invoice.kind !== 'credit_note') {
-    if (!invoice.sent_at) return { command: 'send', label: translate('send'), icon: <Send /> }
+    if (!invoice.sent_at && invoice.origin !== 'imported')
+      return { command: 'send', label: translate('send'), icon: <Send /> }
     if (invoice.kind === 'proforma')
       return {
         command: 'convert_invoice',

@@ -112,7 +112,7 @@ const deriveApi = ({ command, id }: { command: DeriveCommand; id: string }) =>
       : invoicesApi.convert(id, command === 'convert_invoice' ? 'invoice' : 'prepayment')
 
 /** A list row, or the full invoice (the drawer), which also knows its plan and schedule. */
-type CommandTarget = InvoiceListItem & Partial<Pick<Invoice, 'plan' | 'instalments'>>
+type CommandTarget = InvoiceListItem & Partial<Pick<Invoice, 'plan' | 'instalments' | 'origin'>>
 
 /** What can be done to an invoice in its state (the drawer's and the row's menus). */
 export function availableCommands(invoice: CommandTarget, canManage: boolean) {
@@ -129,7 +129,7 @@ export function availableCommands(invoice: CommandTarget, canManage: boolean) {
   return {
     edit: editable,
     issue: editable,
-    send: issued,
+    send: issued && invoice.origin !== 'imported',
     payment: open && payable && isPositive(invoice.amount_due),
     duplicate: ['invoice', 'partial', 'prepayment', 'proforma', 'self_billed'].includes(
       invoice.kind,
