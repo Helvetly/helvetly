@@ -143,7 +143,8 @@ export function FieldBox({
         ...position,
         borderColor: muted ? `${color}55` : color,
         backgroundColor: `${color}${muted ? '0d' : '1f'}`,
-        color,
+        // The signer's colour darkened for the label: the pure colour on its own tint is under 4.5:1 for most signers.
+        color: `color-mix(in oklab, ${color} 60%, black)`,
         outline: selected ? `2px solid ${color}` : undefined,
         outlineOffset: 1,
         ...style,
