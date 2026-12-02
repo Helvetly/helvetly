@@ -103,7 +103,7 @@ The separately maintained developer documentation has its own locale registry an
 ## Requirements
 
 - Node 26 (`.nvmrc`) and pnpm 12. Node 26 does not ship Corepack: install pnpm with
-  `npm install --global pnpm@12.16.1` (the version in `package.json`).
+  `npm install --global pnpm@12.25.1` (the version in `package.json`).
 - Go 1.27 (`apps/api/go.mod`).
 - Docker with Compose, for the local PostgreSQL, S3 (MaxIOFS), Mailpit and Stripe CLI services.
 

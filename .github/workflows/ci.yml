@@ -84,7 +84,7 @@ jobs:
           node-version-file: .nvmrc
           cache: pnpm
       - if: needs.changes.outputs.backend == 'true'
-        uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: apps/api/go.mod
           cache: false
@@ -141,7 +141,7 @@ jobs:
       - *pnpm
       - *node
       - &go
-        uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: apps/api/go.mod
           cache: false # setup-go saves its cache once per go.sum; this one follows the code
@@ -189,7 +189,7 @@ jobs:
       postgres: &postgres
         # Debian, not Alpine: Alpine has no `locale`, so initdb warns that no system locales were found. The
         # builtin C.UTF-8 locale sorts by code point like Alpine's did, and password auth replaces initdb's "trust".
-        image: postgres:18.6-trixie
+        image: postgres:18.7-trixie
         env:
           POSTGRES_USER: helvetly
           POSTGRES_PASSWORD: helvetly

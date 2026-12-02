@@ -8,9 +8,9 @@
 # apps/api/go.mod; pnpm follows `packageManager` in package.json.
 
 # --- 1. Platform and portal: static exports ------------------------------------------------------------------------
-FROM node:26.13.1-alpine@sha256:6bd9ab43c0ec0190ca7b2d193906cb8b7edf6e7f4afa43ddeccd6452710bffb5 AS web
+FROM node:26.14.0-alpine@sha256:0b8e30cad39525bc7475b098af04fae90f37a981945a51bc129288087ec9129f AS web
 # Node 26 does not ship Corepack; install the pnpm version package.json pins.
-RUN npm install --global --no-fund --no-audit pnpm@12.16.1
+RUN npm install --global --no-fund --no-audit pnpm@12.25.1
 WORKDIR /src
 ENV NEXT_TELEMETRY_DISABLED=1 CI=1
 # Baked into the client bundles at build time (public URLs only, never a secret).
@@ -35,7 +35,7 @@ ARG VERSION=dev
 RUN go build -trimpath -buildvcs=false -ldflags="-s -w -buildid= -X main.version=${VERSION}" -o /out/helvetly ./cmd/helvetly
 
 # --- 3. Runtime: no shell, no package manager, uid 65532 -------------------------------------------------------------
-FROM gcr.io/distroless/static-debian13:nonroot@sha256:aafe993665bf6200db38a02c11a9351e782a84b6a45e7f33b6695638c88e3931
+FROM gcr.io/distroless/static-debian13:nonroot@sha256:8ce6dd87e9823c5b48dcfb2c8604714ccb351ce59607327bcc4957448da279b5
 ARG VERSION=dev
 LABEL org.opencontainers.image.title="helvetly" \
   org.opencontainers.image.version="$VERSION" \

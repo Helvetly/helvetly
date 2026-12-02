@@ -7,7 +7,7 @@
     "build": "rm -rf internal/platform/dist internal/platform/portal-dist && cp -R ../platform/out internal/platform/dist && cp -R ../portal/out internal/platform/portal-dist && touch internal/platform/dist/.gitkeep internal/platform/portal-dist/.gitkeep && CGO_ENABLED=0 go build -trimpath -ldflags='-s -w' -o bin/helvetly ./cmd/helvetly",
     "test": "go test -race ./...",
     "lint": "go vet ./... && test -z \"$(gofmt -l .)\"",
-    "vulncheck": "go run golang.org/x/vuln/cmd/govulncheck@v1.9.0 ./...",
+    "vulncheck": "go run golang.org/x/vuln/cmd/govulncheck@v1.10.0 ./...",
     "test:xsd": "HELVETLY_TEST_XSD=1 go test -count=1 -run 'ECH0217|ReportXML|XMLExport|FA3' ./internal/vatreturn ./internal/einvoice"
   },
   "devDependencies": {
