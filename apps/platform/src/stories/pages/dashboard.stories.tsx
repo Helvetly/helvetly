@@ -743,7 +743,9 @@ export const ThreeInARow: Story = {
             card.querySelector('.recharts-cartesian-grid')?.getBoundingClientRect().height,
           ).toBeGreaterThan(100),
         )
-        await expect(overflowing(card)).toEqual([])
+        // Recharts animates bars from the card's former width to its new one: wait until they settle.
+        // Real overflow never settles, so this still fails on it.
+        await waitFor(() => expect(overflowing(card)).toEqual([]), { timeout: 5000 })
       }),
     )
   },
