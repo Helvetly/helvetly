@@ -8,7 +8,7 @@ import { Kbd } from '@helvetly/ui/components/kbd'
 import { Segmented } from '@helvetly/ui/components/segmented'
 import { cn } from '@helvetly/ui/lib/utils'
 import { Copy, Ellipsis, Plus, Tag, Trash2 } from 'lucide-react'
-import { useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react'
+import { useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 
 import { inputClass } from '@/components/clients/fields'
 import { keepFocus } from '@/components/invoices/lines-editor'
@@ -30,9 +30,8 @@ import {
 
 const RATE_CHOICES = [...VAT_RATES, '0']
 const MAX_LINES = 20
-// One amount: amount | VAT; several rates add a label and a remove button.
-// The amount as wide as the currency above it (half the column, less half its gap), the VAT beside it.
-const SINGLE_GRID = 'grid-cols-[minmax(0,1fr)_92px] sm:grid-cols-[calc(50%-0.5rem)_92px]'
+// One amount: currency | amount | VAT; several rates (currency above) add a label and a remove button.
+const SINGLE_GRID = 'grid-cols-[minmax(0,1fr)_minmax(0,1fr)_92px]'
 const RATES_GRID =
   'grid-cols-[minmax(0,1fr)_136px_92px_32px] max-sm:grid-cols-[minmax(0,1fr)_120px_84px_32px]'
 // Items, sized by the form's column (not the screen): a table row each where it fits, # | item | qty | unit price |
@@ -67,6 +66,8 @@ const Required = () => <span className="ml-0.5 text-destructive">*</span>
  * own. Switching items back to one amount adds them up per rate, after asking when that drops what was entered.
  */
 export function ExpenseLines({
+  currency,
+  currencyInput,
   values,
   errors,
   newRate,
@@ -74,6 +75,10 @@ export function ExpenseLines({
   onValues,
   onLine,
 }: {
+  /** The labelled currency field, above several lines or the items. */
+  currency: ReactNode
+  /** The bare currency picker, first in a single amount's row. */
+  currencyInput: ReactNode
   values: FormValues
   errors: FieldErrors
   /** The VAT rate a new line starts with. */
@@ -85,6 +90,7 @@ export function ExpenseLines({
 }) {
   const [merging, setMerging] = useState(false)
   const itemised = values.entry_mode === 'itemised'
+  const inline = !itemised && values.lines.length === 1
   const switchTo = (mode: EntryMode) => {
     if (mode === 'single' && mergeLoses(values.lines)) return setMerging(true)
     const next = withEntryMode(values, mode)
@@ -102,6 +108,7 @@ export function ExpenseLines({
         ]}
         onChange={switchTo}
       />
+      {!inline && currency}
       {itemised ? (
         <ItemTable
           values={values}
@@ -113,6 +120,7 @@ export function ExpenseLines({
         />
       ) : (
         <RateLines
+          currency={inline ? currencyInput : undefined}
           values={values}
           errors={errors}
           newRate={newRate}
@@ -147,7 +155,7 @@ export function ExpenseLines({
   )
 }
 
-type LinesProps = Parameters<typeof ExpenseLines>[0]
+type LinesProps = Omit<Parameters<typeof ExpenseLines>[0], 'currency' | 'currencyInput'>
 
 const lineError = (errors: FieldErrors, index: number) => {
   const field = LINE_ERRORS.find((name) => errors[`lines.${index}.${name}`])
@@ -155,7 +163,15 @@ const lineError = (errors: FieldErrors, index: number) => {
 }
 
 /** One amount: a single line is described by the expense's "What for"; several (one per VAT rate) each need a label. */
-function RateLines({ values, errors, newRate, describe, onValues, onLine }: LinesProps) {
+function RateLines({
+  currency,
+  values,
+  errors,
+  newRate,
+  describe,
+  onValues,
+  onLine,
+}: LinesProps & { currency?: ReactNode }) {
   const several = values.lines.length > 1
   return (
     <div className="grid gap-1.5">
@@ -163,6 +179,12 @@ function RateLines({ values, errors, newRate, describe, onValues, onLine }: Line
         aria-hidden
         className={cn('grid gap-2 text-body-sm font-medium', several ? RATES_GRID : SINGLE_GRID)}
       >
+        {currency && (
+          <span>
+            {translate('currency')}
+            <Required />
+          </span>
+        )}
         {several && (
           <span>
             {translate('item')}
@@ -182,6 +204,7 @@ function RateLines({ values, errors, newRate, describe, onValues, onLine }: Line
         return (
           <div key={line.key} className="grid gap-1">
             <div className={cn('grid items-center gap-2', several ? RATES_GRID : SINGLE_GRID)}>
+              {currency}
               {several && (
                 <input
                   {...describe(`lines.${index}.description`)}
