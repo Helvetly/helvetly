@@ -197,6 +197,78 @@ export const Drawer: Story = {
   },
 }
 
+// A notification's link: the import it is about, on its page (`/documents?import=imp_auto`).
+const linked = { nextjs: { navigation: { pathname: '/documents', query: { import: 'imp_auto' } } } }
+const finished = () => [
+  sessionHandler(),
+  http.get('/api/v1/imports', () => HttpResponse.json({ data: [] })),
+]
+
+/** Opened from "Your document import is ready to review": straight to that import's review, nothing to pick first. */
+export const OpenedFromNotification: Story = {
+  render: () => <ImportDrawer kind="auto" onClose={() => {}} />,
+  beforeEach: setUp,
+  parameters: {
+    ...linked,
+    msw: { handlers: [...finished(), ...handlers().slice(2)] },
+  },
+  play: async () => {
+    await waitFor(() => expect(body().getByRole('dialog')).toBeVisible())
+    await expect(
+      await body().findByRole('region', { name: 'invoices.zip › 2025-IN-001.pdf' }),
+    ).toBeVisible()
+    await expect(body().queryByText('No files chosen yet')).toBeNull()
+    await expect(body().queryByRole('button', { name: 'Continue import' })).toBeNull()
+  },
+}
+
+/** The linked import was imported to the end, discarded or expired: a short message, never an empty upload step. */
+export const OpenedFromNotificationGone: Story = {
+  render: () => <ImportDrawer kind="auto" onClose={() => {}} />,
+  beforeEach: setUp,
+  parameters: {
+    ...linked,
+    msw: {
+      handlers: [
+        ...finished(),
+        http.get('/api/v1/imports/:id', () =>
+          HttpResponse.json(
+            { error: { code: 'not_found', message: 'Not found.' } },
+            { status: 404 },
+          ),
+        ),
+      ],
+    },
+  },
+  play: async () => {
+    await expect(await body().findByText('This import is no longer open')).toBeVisible()
+    await expect(body().queryByText('No files chosen yet')).toBeNull()
+    await userEvent.click(body().getByRole('button', { name: 'Start a new import' }))
+    await expect(await body().findByText('No files chosen yet')).toBeVisible()
+  },
+}
+
+/** Opened again after everything in it was imported or skipped: it says so and ends with Done. */
+export const OpenedFromNotificationFinished: Story = {
+  render: () => <ImportDrawer kind="auto" onClose={() => {}} />,
+  beforeEach: () => {
+    current = batch(
+      [client, invoice, repeated, engagement].map((r) => ({
+        ...r,
+        status: (r.duplicate ? 'skipped' : 'created') as ImportRecord['status'],
+      })),
+    )
+  },
+  parameters: { ...linked, msw: { handlers: [...finished(), ...handlers().slice(2)] } },
+  play: async () => {
+    await expect(
+      await body().findByText('Everything in this import was imported or skipped.'),
+    ).toBeVisible()
+    await expect(body().getByRole('button', { name: 'Done' })).toBeVisible()
+    await expect(body().queryByRole('button', { name: /^Import/ })).toBeNull()
+  },
+}
+
 /** Heidi's answer follows the import in the chat: file types, what was found, warnings, and Import right there. */
 export const InChat: Story = {
   render: () => (

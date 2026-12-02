@@ -60,3 +60,66 @@ func TestBatchDoneRespectsPrefsAndWaitsForEveryFile(t *testing.T) {
 		t.Fatalf("switched off, still told: %+v", got)
 	}
 }
+
+// The "ready to review" notification resolves once the import no longer waits for the uploader: every record
+// created (or skipped), the import discarded, or expired. Until then it stays open.
+func TestReadyNotificationResolvesWhenTheImportIsDone(t *testing.T) {
+	open := func(e *env) bool {
+		e.t.Helper()
+		ctx := context.Background()
+		if _, err := e.db.ResolveNotifications(ctx, "ws_a", "usr_a", time.Now()); err != nil {
+			e.t.Fatal(err)
+		}
+		got, err := e.db.Notifications(ctx, "ws_a", "usr_a", store.NotificationFilter{Limit: 50})
+		if err != nil || len(got) != 1 || got[0].Event != "import.ready" {
+			e.t.Fatalf("bell %+v %v", got, err)
+		}
+		if (got[0].ResolvedAt == nil) != (got[0].ReadAt == nil) {
+			e.t.Fatalf("resolved but unread: %+v", got[0])
+		}
+		return got[0].ResolvedAt == nil
+	}
+	for _, c := range []struct {
+		name string
+		act  func(e *env, b store.ImportBatch)
+	}{
+		{"imported", func(e *env, b store.ImportBatch) {
+			ids := []string{b.Records[0].ID, b.Records[1].ID}
+			e.do("POST", "/api/v1/imports/"+b.ID+"/commit", map[string]any{"record_ids": ids[:1]})
+			if !open(e) {
+				e.t.Fatal("resolved with a record still to review")
+			}
+			e.do("POST", "/api/v1/imports/"+b.ID+"/commit", map[string]any{"record_ids": ids[1:]})
+		}},
+		{"discarded", func(e *env, b store.ImportBatch) {
+			if w := e.do("DELETE", "/api/v1/imports/"+b.ID, nil); w.Code != 204 {
+				e.t.Fatalf("discard %d", w.Code)
+			}
+		}},
+		{"expired", func(e *env, b store.ImportBatch) {
+			e.idle(b, store.ImportExpiry+time.Minute)
+			if err := e.s.ExpireTick(context.Background()); err != nil {
+				e.t.Fatal(err)
+			}
+		}},
+		{"every record skipped", func(e *env, b store.ImportBatch) {
+			ids := []string{b.Records[0].ID, b.Records[1].ID}
+			e.do("POST", "/api/v1/imports/"+b.ID+"/commit", map[string]any{"record_ids": ids,
+				"resolutions": map[string]string{ids[0]: Skip, ids[1]: Skip}})
+		}},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			e := newEnv(t)
+			e.consent("ws_a", "usr_a")
+			e.model.replies = append(e.model.replies, answer(`{"records":[{"name":"Acme AG"},{"name":"Beta GmbH"}]}`))
+			b := e.extracted(decode[store.ImportBatch](t, e.upload("clients", map[string][]byte{"c.pdf": []byte("%PDF-1.7 fake")})).ID)
+			if len(b.Records) != 2 || !open(e) {
+				t.Fatalf("not open after reading: %+v", b.Records)
+			}
+			c.act(e, b)
+			if open(e) {
+				t.Fatal("still open")
+			}
+		})
+	}
+}

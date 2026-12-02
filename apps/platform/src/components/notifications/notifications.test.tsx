@@ -45,6 +45,7 @@ import {
   BUBBLE_KEEP_MS,
   byDay,
   listQuery,
+  refreshAfterChange,
   shortTime,
   type Notification,
 } from '@/lib/notifications'
@@ -178,7 +179,7 @@ test('the bubble asks for what was read in the last five minutes, by the clock a
   )
 })
 
-test('the bubble counts and sections: a settled item stays under Needs you but no longer counts', () => {
+test('the bubble counts and sections: a settled item leaves Needs you for Updates', () => {
   const overdue = { ...at('2026-11-10T09:00:00Z'), needs_you: true }
   const settled = {
     ...at('2026-11-10T08:00:00Z'),
@@ -192,13 +193,25 @@ test('the bubble counts and sections: a settled item stays under Needs you but n
   }
   const update = at('2026-11-10T07:00:00Z')
   const items = [overdue, settled, update]
-  expect(bellCounts(items)).toEqual({ all: 3, needs: 1, updates: 1 })
+  expect(bellCounts(items)).toEqual({ all: 3, needs: 1, updates: 2 })
   expect(bellSections(items, 'all').map((s) => [s.label, s.items.length])).toEqual([
-    ['Needs you', 2],
-    ['Updates', 1],
+    ['Needs you', 1],
+    ['Updates', 2],
   ])
+  expect(bellSections(items, 'needs')[0]?.items).toEqual([overdue])
   expect(bellSections(items, 'updates').map((s) => s.label)).toEqual(['Updates'])
   expect(bellSections([update], 'needs')).toEqual([])
+})
+
+test('any change but the bell’s own loads the notifications again', () => {
+  const client = new QueryClient()
+  const invalidate = vi.spyOn(client, 'invalidateQueries').mockResolvedValue()
+  refreshAfterChange(client, ['notifications'])
+  expect(invalidate).not.toHaveBeenCalled()
+  refreshAfterChange(client, undefined)
+  refreshAfterChange(client, ['imports', 'commit'])
+  expect(invalidate).toHaveBeenCalledTimes(2)
+  expect(invalidate).toHaveBeenCalledWith({ queryKey: ['notifications'] })
 })
 
 test('arrow keys, Home and End step through the rows and stop at the ends', () => {

@@ -3,6 +3,7 @@ package store
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"time"
 )
 
@@ -15,8 +16,9 @@ type Notification struct {
 	Data                 json.RawMessage
 	CreatedAt            time.Time
 	ReadAt               *time.Time
-	Email, WorkspaceName string // the email batch only
-	WorkspaceTimezone    string // the email batch only
+	ResolvedAt           *time.Time // its record no longer waits for the reader (ResolveNotifications)
+	Email, WorkspaceName string     // the email batch only
+	WorkspaceTimezone    string     // the email batch only
 }
 
 // NotificationChoice is one event's setting; NotificationPrefs keeps only the events a person changed.
@@ -71,7 +73,7 @@ type NotificationFilter struct {
 
 // Notifications is the person's bell in the workspace, newest first.
 func (q Q) Notifications(ctx context.Context, workspaceID, userID string, f NotificationFilter) ([]Notification, error) {
-	rows, err := q.db.Query(ctx, `SELECT id, event, data, created_at, read_at FROM notifications
+	rows, err := q.db.Query(ctx, `SELECT id, event, data, created_at, read_at, resolved_at FROM notifications
 		WHERE user_id = $1 AND workspace_id = $2 AND in_app AND ($3 = 0 OR id < $3)
 			AND (NOT $5 OR read_at IS NULL) AND ($6::text[] IS NULL OR event = ANY($6))
 			AND ($7::timestamptz IS NULL OR read_at IS NULL OR read_at > $7)
@@ -83,12 +85,84 @@ func (q Q) Notifications(ctx context.Context, workspaceID, userID string, f Noti
 	out := []Notification{}
 	for rows.Next() {
 		n := Notification{WorkspaceID: workspaceID, UserID: userID}
-		if err := rows.Scan(&n.ID, &n.Event, &n.Data, &n.CreatedAt, &n.ReadAt); err != nil {
+		if err := rows.Scan(&n.ID, &n.Event, &n.Data, &n.CreatedAt, &n.ReadAt, &n.ResolvedAt); err != nil {
 			return nil, err
 		}
 		out = append(out, n)
 	}
 	return out, rows.Err()
+}
+
+// approvalDoc: the draft an approval notification is about is still a draft (notifications from before quotes and
+// expenses name only invoice_id).
+const approvalDoc = `(CASE n.data->>'doc_type'
+	WHEN 'quote' THEN EXISTS (SELECT 1 FROM quotes d WHERE d.id = n.data->>'doc_id' AND d.workspace_id = n.workspace_id AND d.status = 'draft')
+	WHEN 'expense' THEN EXISTS (SELECT 1 FROM expenses d WHERE d.id = n.data->>'doc_id' AND d.workspace_id = n.workspace_id
+		AND d.status = 'draft' AND d.deleted_at IS NULL)
+	ELSE EXISTS (SELECT 1 FROM invoices d WHERE d.id = coalesce(n.data->>'doc_id', n.data->>'invoice_id')
+		AND d.workspace_id = n.workspace_id AND d.status = 'draft') END)`
+
+// approvalOpen: the document has a request in one of the states.
+const approvalOpen = `EXISTS (SELECT 1 FROM approval_requests a WHERE a.workspace_id = n.workspace_id
+	AND a.doc_id = coalesce(n.data->>'doc_id', n.data->>'invoice_id') AND a.status = ANY(%s))`
+
+// stillWaits: per event that asks the reader to act, whether its record still waits for them; every other event,
+// and one whose record has no state to tell (a declined signature, a VAT return due), stays as it is.
+var stillWaits = `CASE n.event
+	WHEN 'import.ready' THEN EXISTS (SELECT 1 FROM import_batches b WHERE b.id = n.data->>'batch_id' AND b.workspace_id = n.workspace_id
+		AND (EXISTS (SELECT 1 FROM import_records r WHERE r.batch_id = b.id AND r.status NOT IN ('created', 'skipped'))
+			OR EXISTS (SELECT 1 FROM import_files f WHERE f.batch_id = b.id AND f.status IN ('queued', 'extracting'))))
+	WHEN 'import.failed' THEN EXISTS (SELECT 1 FROM import_batches b WHERE b.id = n.data->>'batch_id' AND b.workspace_id = n.workspace_id)
+	WHEN 'invoice.overdue' THEN EXISTS (SELECT 1 FROM invoices i WHERE i.id = n.data->>'invoice_id' AND i.workspace_id = n.workspace_id
+		AND i.status = 'open')
+	WHEN 'einvoice.delivery_failed' THEN EXISTS (SELECT 1 FROM invoices i WHERE i.id = n.data->>'invoice_id'
+			AND i.workspace_id = n.workspace_id AND i.status IN ('open', 'paid'))
+		AND NOT EXISTS (SELECT 1 FROM einvoice_transmissions t WHERE t.invoice_id = n.data->>'invoice_id'
+			AND t.workspace_id = n.workspace_id AND t.created_at > n.created_at)
+	WHEN 'engagement.draft_created' THEN EXISTS (SELECT 1 FROM invoices i WHERE i.id = n.data->>'invoice_id'
+		AND i.workspace_id = n.workspace_id AND i.status = 'draft')
+	WHEN 'quote.accepted' THEN EXISTS (SELECT 1 FROM quotes x WHERE x.id = n.data->>'quote_id' AND x.workspace_id = n.workspace_id
+		AND x.status = 'accepted' AND x.invoice_id IS NULL)
+	WHEN 'client.change_requested' THEN EXISTS (SELECT 1 FROM client_change_requests c WHERE c.client_id = n.data->>'client_id'
+		AND c.workspace_id = n.workspace_id AND c.status = 'pending')
+	WHEN 'portal.domain_failed' THEN EXISTS (SELECT 1 FROM workspace_domains d WHERE d.workspace_id = n.workspace_id
+		AND d.hostname = n.data->>'hostname' AND d.status IN ('pending', 'failed'))
+	WHEN 'approval.requested' THEN EXISTS (SELECT 1 FROM approval_requests a WHERE a.workspace_id = n.workspace_id
+		AND a.doc_id = coalesce(n.data->>'doc_id', n.data->>'invoice_id') AND a.status = 'pending'
+		AND NOT EXISTS (SELECT 1 FROM approval_decisions x WHERE x.request_id = a.id AND x.user_id = n.user_id))
+	WHEN 'approval.approved' THEN ` + approvalDoc + ` AND ` + fmt.Sprintf(approvalOpen, `'{approved}'`) + `
+	WHEN 'approval.rejected' THEN ` + approvalDoc + ` AND NOT ` + fmt.Sprintf(approvalOpen, `'{pending,approved}'`) + `
+	WHEN 'scheduling.booking_requested' THEN EXISTS (SELECT 1 FROM scheduling_requests r WHERE r.occurrence_id = n.data->>'occurrence_id'
+		AND r.workspace_id = n.workspace_id AND r.kind = 'booking' AND r.status = 'pending')
+	WHEN 'scheduling.cancel_requested' THEN EXISTS (SELECT 1 FROM scheduling_requests r WHERE r.occurrence_id = n.data->>'occurrence_id'
+		AND r.workspace_id = n.workspace_id AND r.kind = 'cancel' AND r.status = 'pending')
+	WHEN 'scheduling.reschedule_requested' THEN EXISTS (SELECT 1 FROM scheduling_requests r WHERE r.occurrence_id = n.data->>'occurrence_id'
+		AND r.workspace_id = n.workspace_id AND r.kind = 'reschedule' AND r.status = 'pending')
+	WHEN 'scheduling.calendar_disconnected' THEN CASE WHEN n.data->>'provider' = 'zoom'
+		THEN NOT EXISTS (SELECT 1 FROM zoom_connections z WHERE z.workspace_id = n.workspace_id AND z.user_id = n.user_id AND z.status = 'active')
+		ELSE NOT EXISTS (SELECT 1 FROM calendar_connections c WHERE c.workspace_id = n.workspace_id AND c.user_id = n.user_id
+			AND c.provider = n.data->>'provider' AND c.status = 'active') END
+	WHEN 'scheduling.event_detached' THEN EXISTS (SELECT 1 FROM calendar_event_links l JOIN scheduling_occurrences o ON o.id = l.occurrence_id
+		WHERE l.occurrence_id = n.data->>'occurrence_id' AND o.workspace_id = n.workspace_id AND l.state = 'detached'
+			AND o.status IN ('requested', 'scheduled', 'rescheduled'))
+	WHEN 'billing.trial_ending' THEN EXISTS (SELECT 1 FROM workspace_billing w WHERE w.workspace_id = n.workspace_id AND w.status = 'trialing')
+	WHEN 'billing.payment_failed' THEN EXISTS (SELECT 1 FROM workspace_billing w WHERE w.workspace_id = n.workspace_id
+		AND w.status IN ('past_due', 'unpaid'))
+	WHEN 'billing.payment_disputed' THEN NOT EXISTS (SELECT 1 FROM billing_disputes d WHERE d.workspace_id = n.workspace_id
+		AND d.id = split_part(n.once_key, ':', 2) AND d.status IN ('won', 'lost', 'warning_closed'))
+	WHEN 'documents.zip_ready' THEN EXISTS (SELECT 1 FROM document_zip_exports z WHERE z.id = n.data->>'export_id'
+		AND z.workspace_id = n.workspace_id AND (z.expires_at IS NULL OR z.expires_at > $3))
+	ELSE true END`
+
+// ResolveNotifications resolves the person's notifications whose record no longer waits for them (and marks them
+// read, so they leave the unread count), and answers how many it resolved. It runs as the bell is read, so whatever
+// settled a record (here, by a teammate, a job or a client) shows on the next look without each path telling the bell.
+// shortcut: checks every open notification of the person on each look; keep an index on resolved_at if bells grow.
+func (q Q) ResolveNotifications(ctx context.Context, workspaceID, userID string, now time.Time) (int64, error) {
+	tag, err := q.db.Exec(ctx, `UPDATE notifications n SET resolved_at = $3, read_at = coalesce(n.read_at, $3)
+		WHERE n.user_id = $1 AND n.workspace_id = $2 AND n.in_app AND n.resolved_at IS NULL AND NOT (`+stillWaits+`)`,
+		userID, workspaceID, now)
+	return tag.RowsAffected(), err
 }
 
 // LaterNotifications: the person's bell notifications of these events after the id, oldest first.

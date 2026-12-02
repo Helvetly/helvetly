@@ -19,6 +19,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/jackc/pgx/v5/pgxpool"
+
 	"helvetly.com/api/internal/auth"
 	"helvetly.com/api/internal/config"
 	"helvetly.com/api/internal/mail"
@@ -41,6 +43,7 @@ func (f *fakeMailer) Send(_ context.Context, m mail.Message) error {
 type env struct {
 	t    *testing.T
 	st   *store.Store
+	pool *pgxpool.Pool
 	svc  *Service
 	mail *fakeMailer
 	srv  *httptest.Server
@@ -49,7 +52,7 @@ type env struct {
 func newEnv(t *testing.T) *env {
 	t.Helper()
 	t.Parallel()
-	st, _ := storetest.New(t)
+	st, pool := storetest.New(t)
 	discard := slog.New(slog.NewTextHandler(io.Discard, nil))
 	key := bytes.Repeat([]byte{7}, 32)
 	a, err := auth.New(config.Config{PublicURL: "https://helvetly.example.com", SecretKey: key, SessionTTL: time.Hour}, st, discard)
@@ -63,7 +66,7 @@ func newEnv(t *testing.T) *env {
 	svc.Register(mux)
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
-	return &env{t: t, st: st, svc: svc, mail: m, srv: srv}
+	return &env{t: t, st: st, pool: pool, svc: svc, mail: m, srv: srv}
 }
 
 type browser struct{ token, csrf, workspace, user string }
@@ -145,6 +148,28 @@ func (e *env) bell(b *browser, query string) page {
 		e.t.Fatal(err)
 	}
 	return p
+}
+
+func (e *env) exec(sql string, args ...any) {
+	e.t.Helper()
+	if _, err := e.pool.Exec(context.Background(), sql, args...); err != nil {
+		e.t.Fatal(err)
+	}
+}
+
+// invoice adds an invoice in the status (with its client) for a notification to be about.
+func (e *env) invoice(ws, id, status string) {
+	e.t.Helper()
+	e.exec(`INSERT INTO clients (id, workspace_id, number, name, created_at, updated_at)
+		VALUES ('cli_'||$1, $2, (SELECT count(*)+1 FROM clients), 'Muster AG', now(), now())`, id, ws)
+	var number any
+	if status != "draft" {
+		number = "RE-" + id
+	}
+	e.exec(`INSERT INTO invoices (id, workspace_id, kind, status, number, client_id, issue_date, due_date, currency, language, vat_mode,
+		discount_percent, subtotal, discount_amount, net_total, vat_total, total, rounding_amount, vat_breakdown, created_at, updated_at)
+		VALUES ($1,$2,'invoice',$3,$4,'cli_'||$1,'2026-01-05','2026-02-05','CHF','en','none',0,10000,0,10000,0,10000,0,'[]',now(),now())`,
+		id, ws, status, number)
 }
 
 func paid(n string) map[string]any {
@@ -622,12 +647,15 @@ func TestOverdueSettledByPayment(t *testing.T) {
 		}
 		return p.Data
 	}
+	e.invoice(ws, "inv_1", "open")
+	e.invoice(ws, "inv_2", "open")
 	e.notify(ws, "invoice.overdue", paid("1"), store.NotifyTo{Roles: Managers}, now)
 	e.notify(ws, "invoice.overdue", paid("2"), store.NotifyTo{Roles: Managers}, now)
 	if got := list(); len(got) != 2 || !got[0].NeedsYou || got[0].Resolved != nil || got[0].Action != "View invoice" {
 		t.Fatalf("before payment %+v", got)
 	}
 	// Invoice 1 is paid: its overdue item shows the payment; invoice 2 still needs you.
+	e.exec(`UPDATE invoices SET status = 'paid' WHERE id = 'inv_1'`)
 	e.notify(ws, "invoice.paid", paid("1"), store.NotifyTo{Roles: Managers}, now)
 	got := list()
 	if len(got) != 3 || got[0].Event != "invoice.paid" || got[0].NeedsYou {
@@ -638,6 +666,116 @@ func TestOverdueSettledByPayment(t *testing.T) {
 	}
 	if r := got[2].Resolved; r == nil || r.Title != "Invoice RE-1 was paid" || r.Action != "View invoice" {
 		t.Fatalf("invoice 1 not settled: %+v", got[2])
+	}
+	// The paid invoice's update stays unread; the settled overdue one left the count.
+	if p := e.bell(admin, ""); p.Unread != 2 {
+		t.Fatalf("unread %d", p.Unread)
+	}
+}
+
+// Every event that asks the reader to act is resolved once its record no longer waits for them (here: it is gone),
+// leaving "Needs you" and the unread count, while one whose record has no state to tell and every update stay.
+func TestNeedsYouResolvesWhenItsRecordIsDone(t *testing.T) {
+	e := newEnv(t)
+	ws := e.workspace()
+	owner := e.join(ws, "owner")
+	to := store.NotifyTo{UserIDs: []string{owner.user}}
+	resolves := map[string]map[string]any{
+		"import.ready":                    {"batch_id": "imp_gone", "kind": "document", "path": "/documents", "records": 1, "files": 1},
+		"import.failed":                   {"batch_id": "imp_gone", "kind": "clients", "path": "/clients"},
+		"invoice.overdue":                 {"invoice_id": "inv_gone"},
+		"einvoice.delivery_failed":        {"invoice_id": "inv_gone"},
+		"engagement.draft_created":        {"invoice_id": "inv_gone"},
+		"quote.accepted":                  {"quote_id": "quo_gone"},
+		"client.change_requested":         {"client_id": "cli_gone"},
+		"portal.domain_failed":            {"hostname": "billing.example.com"},
+		"approval.requested":              {"doc_type": "invoice", "doc_id": "inv_gone", "invoice_id": "inv_gone"},
+		"approval.approved":               {"doc_type": "quote", "doc_id": "quo_gone"},
+		"approval.rejected":               {"doc_type": "expense", "doc_id": "exp_gone"},
+		"scheduling.booking_requested":    {"occurrence_id": "soc_gone"},
+		"scheduling.cancel_requested":     {"occurrence_id": "soc_gone"},
+		"scheduling.reschedule_requested": {"occurrence_id": "soc_gone"},
+		"scheduling.event_detached":       {"occurrence_id": "soc_gone", "provider": "google"},
+		"billing.trial_ending":            {"trial_end": "2026-12-24"},
+		"billing.payment_failed":          {"plan": "Pro"},
+		"documents.zip_ready":             {"export_id": "zip_gone", "name": "a.zip", "files": 2},
+	}
+	stays := map[string]map[string]any{
+		"scheduling.calendar_disconnected": {"provider": "google"}, // no active connection: still to connect again
+		"billing.payment_disputed":         {"for": "subscription"},
+		"signature.declined":               {"request_id": "sig_1", "title": "NDA"},
+		"vat.return_due":                   {"period": "2026-Q3"},
+		"invoice.paid":                     paid("9"),
+	}
+	now := time.Now()
+	for ev, data := range resolves {
+		e.notify(ws, ev, data, to, now)
+	}
+	for ev, data := range stays {
+		e.notify(ws, ev, data, to, now)
+	}
+	type item struct {
+		Event    string
+		Read     bool
+		NeedsYou bool `json:"needs_you"`
+		Resolved *struct{ Title, Body string }
+	}
+	var p struct {
+		Data   []item
+		Unread int
+	}
+	if err := json.Unmarshal(e.want(owner, "GET", "/api/v1/notifications?limit=50", nil, 200), &p); err != nil {
+		t.Fatal(err)
+	}
+	if len(p.Data) != len(resolves)+len(stays) || p.Unread != len(stays) {
+		t.Fatalf("%d listed, %d unread", len(p.Data), p.Unread)
+	}
+	for _, n := range p.Data {
+		_, done := resolves[n.Event]
+		if done != (n.Resolved != nil) || done != n.Read {
+			t.Errorf("%s: resolved %+v, read %v", n.Event, n.Resolved, n.Read)
+		}
+		if done && (!n.NeedsYou || n.Resolved.Body != doneBody) {
+			t.Errorf("%s: %+v", n.Event, n)
+		}
+	}
+}
+
+// A record that still waits keeps its notification open: an overdue invoice, a pending change request, a draft
+// from an engagement.
+func TestNeedsYouStaysWhileItsRecordWaits(t *testing.T) {
+	e := newEnv(t)
+	ws := e.workspace()
+	owner := e.join(ws, "owner")
+	to := store.NotifyTo{UserIDs: []string{owner.user}}
+	e.invoice(ws, "inv_open", "open")
+	e.invoice(ws, "inv_draft", "draft")
+	e.exec(`INSERT INTO client_change_requests (id, workspace_id, client_id, fields, created_at) VALUES ('ccr_1',$1,'cli_inv_open','{}',now())`, ws)
+	now := time.Now()
+	e.notify(ws, "invoice.overdue", map[string]any{"invoice_id": "inv_open"}, to, now)
+	e.notify(ws, "engagement.draft_created", map[string]any{"invoice_id": "inv_draft"}, to, now)
+	e.notify(ws, "client.change_requested", map[string]any{"client_id": "cli_inv_open"}, to, now)
+	if p := e.bell(owner, ""); p.Unread != 3 {
+		t.Fatalf("unread %d", p.Unread)
+	}
+	// The change is approved, the draft issued: both leave the count, the overdue invoice still needs you.
+	e.exec(`UPDATE client_change_requests SET status = 'approved', decided_at = now() WHERE id = 'ccr_1'`)
+	e.exec(`UPDATE invoices SET status = 'open', number = 'RE-9' WHERE id = 'inv_draft'`)
+	if p := e.bell(owner, ""); p.Unread != 1 {
+		t.Fatalf("unread %d", p.Unread)
+	}
+}
+
+func TestRenderImportReady(t *testing.T) {
+	m := render(store.Notification{Event: "import.ready",
+		Data: []byte(`{"batch_id":"imp_1","kind":"document","path":"/documents","records":1,"files":1}`)})
+	if m.title != "Your document import is ready to review" || m.body != "1 record found in 1 file." ||
+		m.href != "/documents?import=imp_1" {
+		t.Fatalf("%+v", m)
+	}
+	if m := render(store.Notification{Event: "import.ready", Data: []byte(`{"records":12,"files":3,"path":"/expenses"}`)}); m.body !=
+		"12 records found in 3 files." || m.href != "/expenses?import=1" {
+		t.Fatalf("%+v", m)
 	}
 }
 
