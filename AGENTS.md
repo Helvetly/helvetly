@@ -120,6 +120,20 @@ are the reference.
   Only `status=archived` lists archived clients. Restore puts them in Inactive. Archive and restore changes are
   audited per client. The client, its history and its files stay readable. Issuing an invoice for an archived
   client requires restoring the client first (`422 cannot_issue`, reason `client_archived`).
+- **Invoice emails** (`store.InvoiceEmails`, `GET /api/v1/invoices/{id}/emails`, the drawer's Emails tab): one
+  history, newest first, of every email Helvetly sent the client about an invoice, merged on read from
+  `invoice_deliveries` (the invoice, payment confirmations, instalment reminders a member sent), `dunning_notices` and
+  `reminder_log` (the automatic instalment reminders, with their recipients since 20261202102054): kind, recipients,
+  time, sender (null = automatic) and `confirmed` (false: the mail server's answer is unknown, never sent again by
+  itself). "Mark as sent" records no email. `GET …/deliveries` keeps listing the invoice and payment confirmations
+  only. A member with invoice write access sends one open instalment's reminder by hand from the instalments panel's
+  bell or the drawer's "…" menu (`GET|POST /api/v1/invoices/{id}/instalments/{seq}/remind`, `instalments/remind.go`;
+  a scheduled invoice's instalment, or a plan partial's own seq): the automatic job's `reminderMessage` (invoice
+  language, PDF attached) to the To/Cc/Bcc confirmed in the dialog; feature `invoice_instalments`, one automatic
+  action, refused for paid or credited instalments and invoices issued elsewhere (`issued_elsewhere`); the delivery is
+  claimed unconfirmed before SMTP (a second one while it is in flight answers 409), an `Idempotency-Key` replays the
+  reminder it made, a refused email removes it, an unknown outcome answers 502 `delivery_uncertain` and stays
+  unconfirmed; audited `invoice.instalment_reminder_sent`.
 - **Custom portal domains** (`internal/customdomains`, Business feature `custom_portal_domain`, off without
   `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ZONE_ID` and `CUSTOM_DOMAIN_TARGET`): a workspace's portal on its own host
   through Cloudflare for SaaS custom hostnames (`workspace_domains`: one per workspace and hostname among rows not

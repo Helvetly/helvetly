@@ -127,6 +127,7 @@ func (s *Service) Register(mux *http.ServeMux) {
 	handle("POST /api/v1/invoices/{id}/send", s.send)
 	handle("GET /api/v1/invoices/{id}/email", s.emailDraft)
 	handle("GET /api/v1/invoices/{id}/deliveries", s.deliveries)
+	handle("GET /api/v1/invoices/{id}/emails", s.emails)
 	handle("GET /api/v1/invoices/{id}/pdf", s.pdf)
 	s.registerDerived(mux)
 	s.registerApproval(handle)

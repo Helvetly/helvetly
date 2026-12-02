@@ -11,6 +11,7 @@ import (
 var AuditKinds = []string{
 	"invoice.issued", "invoice.import_overwritten", "invoice.xml_archived", "invoice.voided", "invoice.replaced",
 	"invoice.payment_file_attached", "invoice.payment_file_removed", "invoice.send_skipped", "invoice.send_unskipped",
+	"invoice.instalment_reminder_sent",
 	"payment.added", "payment.deleted", "refund.added", "refund.deleted", "credit.issued",
 	"plan.created", "plan.cancelled",
 	"expense.booked", "expense.voided", "expense.payment_changed", "expense.private_deductions_exported",

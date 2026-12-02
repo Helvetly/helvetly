@@ -3020,7 +3020,7 @@
         "operationId": "list_invoice_deliveries",
         "tags": ["Invoices"],
         "summary": "List an invoice's email deliveries",
-        "description": "Every send_invoice email of the invoice, newest first, with recipients and sender. Dunning mails are not listed here (see get_invoice_dunning).",
+        "description": "Every send_invoice email and payment confirmation of the invoice, newest first, with recipients and sender. Reminders are not listed here: list_invoice_emails has every email.",
         "parameters": [
           {
             "name": "id",
@@ -3039,6 +3039,40 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/InvoiceDeliveryList"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/api/v1/invoices/{id}/emails": {
+      "get": {
+        "operationId": "list_invoice_emails",
+        "tags": ["Invoices"],
+        "summary": "List every email sent about an invoice",
+        "description": "One history of every email Helvetly sent the client about the invoice, newest first: the invoice itself, payment confirmations, dunning notices and instalment reminders (automatic or sent by a member). sent_by is null for automatic ones; confirmed is false while the mail server's acceptance is unknown, and such an email is never sent again by itself. Marking an invoice as sent records no email.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "The invoice's id.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InvoiceEmailList"
                 }
               }
             }
@@ -11530,6 +11564,55 @@
           }
         },
         "required": ["month", "invoiced", "paid"]
+      },
+      "InvoiceEmailList": {
+        "type": "object",
+        "properties": {
+          "data": { "type": "array", "items": { "$ref": "#/components/schemas/InvoiceEmail" } }
+        },
+        "required": ["data"]
+      },
+      "InvoiceEmail": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "string" },
+          "kind": {
+            "type": "string",
+            "enum": ["invoice", "payment_confirmation", "dunning", "instalment_reminder"]
+          },
+          "sent_at": { "type": "string", "format": "date-time" },
+          "to": {
+            "type": "array",
+            "items": { "type": "string" },
+            "description": "Empty for an automatic instalment reminder recorded before recipients were kept."
+          },
+          "cc": { "type": "array", "items": { "type": "string" } },
+          "sent_by": {
+            "anyOf": [{ "$ref": "#/components/schemas/Person" }, { "type": "null" }],
+            "description": "null: sent automatically."
+          },
+          "confirmed": { "type": "boolean" },
+          "seq": {
+            "type": ["integer", "null"],
+            "description": "The instalment of an instalment reminder."
+          },
+          "level": { "type": ["integer", "null"], "description": "A dunning notice's step." },
+          "levels": { "type": ["integer", "null"] },
+          "title": { "type": ["string", "null"], "description": "A dunning notice's title." }
+        },
+        "required": [
+          "id",
+          "kind",
+          "sent_at",
+          "to",
+          "cc",
+          "sent_by",
+          "confirmed",
+          "seq",
+          "level",
+          "levels",
+          "title"
+        ]
       },
       "InvoiceDeliveryList": {
         "type": "object",
