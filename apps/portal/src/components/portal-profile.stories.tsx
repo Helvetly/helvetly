@@ -135,7 +135,7 @@ export const PendingRequestDark: Story = {
     const canvas = within(context.canvasElement)
     await canvas.findByRole('heading', { name: 'Photo' })
     const titles = canvas.getAllByRole('heading', { level: 2 }).map((h) => h.textContent)
-    await expect(titles).toEqual(['Photo', 'Company', 'Contact', 'Address', 'Tax IDs'])
+    await expect(titles).toEqual(['Photo', 'Company', 'Contact', 'Address', 'Tax IDs', 'Language'])
     // The banner comes before the form.
     const banner = canvas.getByRole('region', { name: 'Pending change request' })
     await expect(

@@ -11,6 +11,7 @@ import (
 var AuditKinds = []string{
 	"invoice.issued", "invoice.import_overwritten", "invoice.xml_archived", "invoice.voided", "invoice.replaced",
 	"invoice.payment_file_attached", "invoice.payment_file_removed", "invoice.send_skipped", "invoice.send_unskipped",
+	"invoice.instalment_reminder_sent",
 	"payment.added", "payment.deleted", "refund.added", "refund.deleted", "credit.issued",
 	"plan.created", "plan.cancelled",
 	"expense.booked", "expense.voided", "expense.payment_changed", "expense.private_deductions_exported",
@@ -23,7 +24,7 @@ var AuditKinds = []string{
 	"sales_tax.connected", "sales_tax.disconnected",
 	"portal.preview_started", "portal.preview_ended", "auth.login_link_used",
 	"portal.participant_signed_in", "portal.participant_signed_out", "portal.participant_access_granted",
-	"portal.participant_access_revoked", "client.merged_into_participant", "client.archived", "client.unarchived",
+	"portal.participant_access_revoked", "portal.email_language_chosen", "client.merged_into_participant", "client.archived", "client.unarchived",
 	"documents.exported", "documents.folder_repaired", "documents.upload_filed", "documents.import_sources_removed", "documents.folder_shared", "documents.folder_unshared",
 	"imports.expired", "email_template.ai_written",
 	"quote.contract_drafted", "quote.contract_written", "documents.ai_written", "contract.signature_applied",

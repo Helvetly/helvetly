@@ -16,6 +16,7 @@ import { formatDate } from '@helvetly/ui/lib/format'
 import { cn } from '@helvetly/ui/lib/utils'
 import {
   ArrowRightLeft,
+  BellRing,
   Check,
   CircleHelp,
   Download,
@@ -23,7 +24,6 @@ import {
   FileCode2,
   ExternalLink,
   FolderOpen,
-  Mail,
   Minus,
   Pencil,
   Send,
@@ -81,7 +81,7 @@ import {
   useSendInvoice,
   useInvoice,
   useInvoiceAction,
-  useInvoiceDeliveries,
+  useInvoiceEmails,
   type Invoice,
   type InvoiceListItem,
 } from '@/lib/invoices'
@@ -91,9 +91,10 @@ import { jurisdictionLabel, useSalesTaxEstimate } from '@/lib/sales-tax'
 
 import { editHref } from './compose'
 import { DunningCard, dunnable } from './dunning-card'
-import { InstalmentSchedule } from './instalment-schedule'
+import { InstalmentSchedule, remindable } from './instalment-schedule'
 import { ApprovalBadge, InvoiceStatusBadge, Money } from './invoice-bits'
 import { invoiceActions, useInvoiceActionState, type InvoiceCommand } from './invoice-commands'
+import { InvoiceEmails, ReminderDialog } from './invoice-emails'
 import { AttachPaymentFile, PaymentFileChips } from './payment-files'
 import { PaymentSummary } from './payment-methods'
 import { PdfView } from './pdf-view'
@@ -470,7 +471,10 @@ function Detail({
   const payable = toCents(invoice.payable_total)
   const paidShare =
     payable > 0n ? Number(((payable - toCents(invoice.amount_due)) * 1000n) / payable) / 10 : 0
-  const deliveries = useInvoiceDeliveries(invoice.id, invoice.status !== 'draft')
+  const emails = useInvoiceEmails(invoice.id, invoice.status !== 'draft')
+  // The instalment whose reminder dialog is open.
+  const [reminding, setReminding] = useState<number | null>(null)
+  const remind = reminderAction(invoice, canWriteInvoices, setReminding)
   // The refund has its own button in the callout.
   const skip: InvoiceCommand[] = [
     ...(primary.command ? [primary.command] : []),
@@ -505,6 +509,7 @@ function Detail({
                   header: `${invoice.number ?? translate('draft')} · ${invoice.client.name}`,
                   actions: [
                     ...invoiceActions({ invoice, canManage, state: actionState, run, skip }),
+                    remind,
                     invoice.status !== 'draft' && einvoice,
                   ],
                 }}
@@ -585,7 +590,7 @@ function Detail({
 
           <Timeline invoice={invoice} canManage={canWriteInvoices} approval={approval} />
 
-          <TabsList variant="line" className="-mb-px h-10 gap-4 p-0">
+          <TabsList variant="line" className="-mb-px h-10 gap-3 p-0 sm:gap-4">
             {[
               { value: 'overview' as const, label: translate('overview') },
               {
@@ -597,7 +602,7 @@ function Detail({
               {
                 value: 'emails' as const,
                 label: translate('emails'),
-                count: deliveries.data?.length,
+                count: emails.data?.length,
                 hidden: invoice.status === 'draft',
               },
               { value: 'pdf' as const, label: 'PDF' },
@@ -697,7 +702,10 @@ function Detail({
           </dl>
         </Panel>
 
-        <InstalmentSchedule invoice={invoice} />
+        <InstalmentSchedule invoice={invoice} onRemind={remind ? setReminding : undefined} />
+        {reminding !== null && (
+          <ReminderDialog invoice={invoice} seq={reminding} onClose={() => setReminding(null)} />
+        )}
         {invoice.plan && <PlanCard planId={invoice.plan.id} canManage={canWriteInvoices} />}
         {dunnable(invoice) && <DunningCard invoice={invoice} canManage={canWriteInvoices} />}
         {invoice.status !== 'draft' && (
@@ -806,67 +814,14 @@ function Detail({
       </TabsContent>
 
       <TabsContent value="emails" className="p-4 sm:p-5">
-        <Panel
-          title={translate('sentByEmail')}
-          action={
-            (invoice.status === 'open' || invoice.status === 'paid') && (
-              <Button
-                variant="ghost"
-                size="sm"
-                className="text-muted-foreground"
-                onClick={() => run('send', invoice)}
-              >
-                <Send className="size-3.5" />{' '}
-                {invoice.sent_at ? translate('sendAgain') : translate('send')}
-              </Button>
-            )
+        <InvoiceEmails
+          invoice={invoice}
+          onSend={
+            invoice.status === 'open' || invoice.status === 'paid'
+              ? () => run('send', invoice)
+              : undefined
           }
-        >
-          {invoice.send_uncertain_at && (
-            <p className="py-2 text-sm">
-              {formatDate(invoice.send_uncertain_at)} · {translate('reminderDeliveryUnconfirmed')}
-            </p>
-          )}
-          {invoice.unconfirmed_reminders?.map((r) => (
-            <p key={`${r.seq}-${r.kind}-${r.offset_days}`} className="py-2 text-sm">
-              {translate('instalment')} {r.seq} · {formatDate(r.at)} ·{' '}
-              {translate('reminderDeliveryUnconfirmed')}
-            </p>
-          ))}
-          {deliveries.data?.length ? (
-            <ul className="divide-y divide-border/60">
-              {deliveries.data.map((delivery) => (
-                <li key={delivery.id} className="flex items-center gap-3 py-2.5">
-                  <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-muted text-muted-foreground">
-                    <Mail className="size-4 stroke-[1.5]" />
-                  </span>
-                  <span className="grid min-w-0 flex-1 leading-tight">
-                    <span className="truncate text-[14px]">{delivery.to.join(', ')}</span>
-                    <span className="text-[12.5px] text-muted-foreground">
-                      {delivery.kind === 'payment_confirmation' &&
-                        `${translate('paymentConfirmation')} · `}
-                      {translate('by2')}
-                      {delivery.sent_by ? (
-                        <Person person={delivery.sent_by} size="xs" />
-                      ) : (
-                        translate('system')
-                      )}
-                    </span>
-                  </span>
-                  <span className="text-[13px] text-muted-foreground tabular-nums">
-                    {formatDate(delivery.sent_at)}
-                  </span>
-                </li>
-              ))}
-            </ul>
-          ) : invoice.send_uncertain_at || invoice.unconfirmed_reminders?.length ? null : (
-            <p className="py-6 text-center text-[13.5px] text-muted-foreground">
-              {deliveries.isLoading
-                ? translate('loading')
-                : translate('notSentYetSendItFromHereOrDownload')}
-            </p>
-          )}
-        </Panel>
+        />
       </TabsContent>
 
       <TabsContent value="pdf" className="flex min-h-0 flex-col gap-3 p-4 sm:p-5">
@@ -910,6 +865,32 @@ function Detail({
 
 /** The structured XML of an issued invoice: XRechnung or Peppol, e-Factura for a Romanian buyer and KSeF for a Polish seller. */
 /** The e-invoice XML download, a choice of the formats the two countries allow. */
+/**
+ * "Send payment reminder…" in the "…" menu of an open invoice with instalments (a schedule, or a plan's partial): it
+ * opens the reminder of its most pressing open instalment, the earliest due. None without one, without write access,
+ * or for an invoice issued elsewhere, which is never emailed from here.
+ */
+function reminderAction(
+  invoice: Invoice,
+  canWrite: boolean,
+  open: (seq: number) => void,
+): Action | null {
+  if (!canWrite || invoice.status !== 'open' || invoice.origin === 'imported') return null
+  const seq = invoice.instalments
+    ? invoice.instalments.items.find(remindable)?.seq
+    : invoice.plan && invoice.plan.seq > 0
+      ? invoice.plan.seq
+      : undefined
+  if (seq === undefined) return null
+  return {
+    id: 'remind',
+    group: 'send',
+    icon: <BellRing />,
+    label: translate('emailReminderMenu'),
+    onSelect: () => open(seq),
+  }
+}
+
 function useEinvoiceAction(invoice: Invoice): Action {
   const [busy, setBusy] = useState(false)
   const lock = useFeatureLock('einvoice_xml')

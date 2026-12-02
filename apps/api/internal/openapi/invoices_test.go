@@ -16,6 +16,7 @@ func TestSchemasMatchGoTypesInvoices(t *testing.T) {
 		typ    reflect.Type
 	}{
 		{"InvoiceDelivery", reflect.TypeFor[store.Delivery]()},
+		{"InvoiceEmail", reflect.TypeFor[store.InvoiceEmail]()},
 		{"InvoiceSummary", reflect.TypeFor[store.InvoiceSummary]()},
 		{"InvoiceSummaryAmount", reflect.TypeFor[store.Amount]()},
 		{"InvoiceSummaryMonth", reflect.TypeFor[store.MonthTotals]()},

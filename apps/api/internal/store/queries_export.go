@@ -234,6 +234,7 @@ var ExportExcluded = map[string]string{
 	"document_filings":           "AI suggestions and processing state; the resulting document placement and tags are exported",
 	"portal_sessions":            "portal sign-ins, not business data",
 	"portal_avatars":             "personal portal profile photos, not workspace business data",
+	"portal_languages":           "a portal login's own interface language, not workspace business data",
 	"import_batches":             "upload and review state; created business records are exported",
 	"import_files":               "upload and review state; originals and receipts retained by a record are exported",
 	"import_records":             "review proposals; created business records are exported",

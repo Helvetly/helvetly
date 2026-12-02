@@ -903,7 +903,8 @@ func (q Q) CreateDelivery(ctx context.Context, invoiceID string, userID *string,
 // Deliveries: the invoice's sends, newest first.
 func (q Q) Deliveries(ctx context.Context, invoiceID string) ([]Delivery, error) {
 	rows, err := q.db.Query(ctx, `SELECT d.id, d.recipients, d.cc, d.bcc, d.sent_at, d.kind, u.id, u.name, `+avatarColumn+` FROM invoice_deliveries d
-		LEFT JOIN users u ON u.id = d.sent_by WHERE d.invoice_id = $1 ORDER BY d.sent_at DESC, d.id DESC`, invoiceID)
+		LEFT JOIN users u ON u.id = d.sent_by WHERE d.invoice_id = $1 AND d.kind IN ('invoice', 'payment_confirmation')
+		ORDER BY d.sent_at DESC, d.id DESC`, invoiceID)
 	if err != nil {
 		return nil, err
 	}
@@ -913,6 +914,50 @@ func (q Q) Deliveries(ctx context.Context, invoiceID string) ([]Delivery, error)
 		err := r.Scan(&d.ID, &d.To, &d.Cc, &d.Bcc, &d.SentAt, &d.Kind, &uid, &uname, &uavatar)
 		d.SentBy = uploader(uid, uname, uavatar)
 		return d, err
+	})
+}
+
+// InvoiceEmail is one email Helvetly sent the client about an invoice, from whichever table recorded it: the invoice
+// itself and payment confirmations (invoice_deliveries), dunning notices, and instalment reminders (reminder_log for
+// the automatic ones, invoice_deliveries for those a member sent by hand).
+type InvoiceEmail struct {
+	ID        string    `json:"id"`
+	Kind      string    `json:"kind"` // invoice, payment_confirmation, dunning or instalment_reminder
+	SentAt    time.Time `json:"sent_at"`
+	To        []string  `json:"to"` // empty for an automatic instalment reminder recorded before recipients were kept
+	Cc        []string  `json:"cc"`
+	SentBy    *Uploader `json:"sent_by"`   // nil: sent automatically
+	Confirmed bool      `json:"confirmed"` // false: the mail server may or may not have taken it
+	Seq       *int      `json:"seq"`       // the instalment of an instalment reminder
+	Level     *int      `json:"level"`     // a dunning notice's step, of Levels
+	Levels    *int      `json:"levels"`
+	Title     *string   `json:"title"` // a dunning notice's stored title; nil for one sent before titles were stored
+}
+
+// InvoiceEmails: every email of the invoice, newest first. The caller has checked the invoice is the workspace's.
+func (q Q) InvoiceEmails(ctx context.Context, workspaceID, invoiceID string) ([]InvoiceEmail, error) {
+	rows, err := q.db.Query(ctx, `SELECT e.id, e.kind, e.sent_at, e.recipients, e.cc, e.confirmed, e.seq, e.level, e.levels, e.title,
+			u.id, u.name, `+avatarColumn+`
+		FROM (
+			SELECT d.id, d.kind, d.sent_at, d.recipients, d.cc, d.sent_by, d.confirmed, d.seq, NULL::int AS level, NULL::int AS levels,
+				NULL::text AS title FROM invoice_deliveries d WHERE d.invoice_id = $2
+			UNION ALL
+			SELECT 'dun_' || n.level, 'dunning', n.sent_at, ARRAY[n.email], '{}', n.sent_by, n.confirmed, NULL, n.level, n.levels, n.title
+			FROM dunning_notices n WHERE n.workspace_id = $1 AND n.invoice_id = $2
+			UNION ALL
+			SELECT 'rem_' || l.seq || '_' || l.kind || '_' || l.offset_days, 'instalment_reminder', l.sent_at, coalesce(l.recipients, '{}'),
+				'{}', NULL, l.confirmed, l.seq, NULL, NULL, NULL
+			FROM reminder_log l WHERE l.workspace_id = $1 AND l.target_id = $2
+		) e LEFT JOIN users u ON u.id = e.sent_by ORDER BY e.sent_at DESC, e.id DESC`, workspaceID, invoiceID)
+	if err != nil {
+		return nil, err
+	}
+	return pgx.CollectRows(rows, func(r pgx.CollectableRow) (InvoiceEmail, error) {
+		var e InvoiceEmail
+		var uid, uname, uavatar *string
+		err := r.Scan(&e.ID, &e.Kind, &e.SentAt, &e.To, &e.Cc, &e.Confirmed, &e.Seq, &e.Level, &e.Levels, &e.Title, &uid, &uname, &uavatar)
+		e.SentBy = uploader(uid, uname, uavatar)
+		return e, err
 	})
 }
 

@@ -36,7 +36,7 @@ host_ids host_reminders host_user_id hours id inbox included income incomplete i
 input_vat instalments interest interest_from interest_rate internal_id interval intro invoice invoice_count
 invoice_detail invoice_id invoiced invoiced_quantity invoices is_active is_archived is_company is_complete
 is_draft is_exception is_overdue is_primary is_you issue_date issue_on issued issued_at item_count items
-journal kind label label_de label_en language last_month late lead_days leitweg_id level levels lines
+journal kind label label_de label_en language language_chosen_in_portal_at last_month late lead_days leitweg_id level levels lines
 linked_to links location locked_tags max_horizon_days meeting meeting_provider message meta method
 min_notice_minutes minutes missing_fields mode month monthly months movements name natural_ends_on net
 net_rates net_total next next_cursor note notice_minutes notices notifications number occurrence occurrence_id
