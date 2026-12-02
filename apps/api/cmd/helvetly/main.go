@@ -227,6 +227,7 @@ func run() error {
 	runCalendars(ctx, bg, calendarSvc, schedulingSvc)
 	instalmentsSvc := instalments.New(db, authSvc, invoicesSvc, files, slog.Default())
 	instalmentsSvc.SetMailer(mailer)
+	instalmentsSvc.SetPublicURL(cfg.PublicURL)
 	billingSvc, err := billing.New(ctx, db, authSvc, cfg, slog.Default())
 	if err != nil {
 		return err

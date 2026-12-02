@@ -2,6 +2,7 @@ package store
 
 import (
 	"context"
+	"errors"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -353,8 +354,8 @@ func (q Q) DueReminders(ctx context.Context, now time.Time, invoiceID string) ([
 
 // LogReminder claims an unconfirmed reminder before transport. An existing attempt keeps the same step from retrying.
 func (q Q) LogReminder(ctx context.Context, t ReminderTarget, at time.Time) (bool, error) {
-	tag, err := q.db.Exec(ctx, `INSERT INTO reminder_log (workspace_id, target_id, seq, kind, offset_days, sent_at, confirmed) VALUES ($1, $2, $3, $4, $5, $6, false)
-		ON CONFLICT DO NOTHING`, t.WorkspaceID, t.InvoiceID, t.Seq, t.Kind, t.OffsetDays, at)
+	tag, err := q.db.Exec(ctx, `INSERT INTO reminder_log (workspace_id, target_id, seq, kind, offset_days, sent_at, confirmed, recipients)
+		VALUES ($1, $2, $3, $4, $5, $6, false, ARRAY[$7]) ON CONFLICT DO NOTHING`, t.WorkspaceID, t.InvoiceID, t.Seq, t.Kind, t.OffsetDays, at, t.ClientEmail)
 	return tag.RowsAffected() == 1, err
 }
 
@@ -445,4 +446,44 @@ func (q Q) FinishReminder(ctx context.Context, t ReminderTarget, sent bool) erro
 	_, err := q.db.Exec(ctx, statement+` WHERE workspace_id = $1 AND target_id = $2 AND seq = $3 AND kind = $4 AND offset_days = $5 AND NOT confirmed`,
 		t.WorkspaceID, t.InvoiceID, t.Seq, t.Kind, t.OffsetDays)
 	return err
+}
+
+// ManualReminder is a reminder of one instalment a member sends by hand (POST /invoices/{id}/instalments/{seq}/remind),
+// recorded as an invoice delivery of kind instalment_reminder.
+type ManualReminder struct {
+	Delivery
+	Seq            int
+	IdempotencyKey *string
+}
+
+// ClaimManualReminder records the reminder unconfirmed before the mail server is asked; false when one of the same
+// instalment is still in flight (claimed in the last 15 minutes and neither confirmed nor released) or the key was
+// used, so a double click or a retried request never sends twice. The caller holds the invoice's row lock.
+func (q Q) ClaimManualReminder(ctx context.Context, invoiceID, userID string, r ManualReminder) (bool, error) {
+	tag, err := q.db.Exec(ctx, `INSERT INTO invoice_deliveries (id, invoice_id, recipients, cc, bcc, sent_by, sent_at, kind, seq, confirmed, idempotency_key)
+		SELECT $1, $2, $3, $4, $9, $5, $6, 'instalment_reminder', $7, false, $8
+		WHERE NOT EXISTS (SELECT 1 FROM invoice_deliveries WHERE invoice_id = $2 AND kind = 'instalment_reminder' AND seq = $7
+			AND NOT confirmed AND sent_at > $6::timestamptz - interval '15 minutes')
+		ON CONFLICT DO NOTHING`, r.ID, invoiceID, r.To, r.Cc, userID, r.SentAt, r.Seq, r.IdempotencyKey, r.Bcc)
+	return tag.RowsAffected() == 1, err
+}
+
+// FinishManualReminder confirms a claimed reminder the mail server took, or removes one it refused.
+func (q Q) FinishManualReminder(ctx context.Context, id string, sent bool) error {
+	statement := "DELETE FROM invoice_deliveries"
+	if sent {
+		statement = "UPDATE invoice_deliveries SET confirmed = true"
+	}
+	_, err := q.db.Exec(ctx, statement+` WHERE id = $1 AND kind = 'instalment_reminder' AND NOT confirmed`, id)
+	return err
+}
+
+// ManualReminderByKey: the id of the reminder of the invoice made under idempotency key, or "" when none was.
+func (q Q) ManualReminderByKey(ctx context.Context, invoiceID, key string) (string, error) {
+	var id string
+	err := q.db.QueryRow(ctx, `SELECT id FROM invoice_deliveries WHERE invoice_id = $1 AND idempotency_key = $2`, invoiceID, key).Scan(&id)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return "", nil
+	}
+	return id, err
 }

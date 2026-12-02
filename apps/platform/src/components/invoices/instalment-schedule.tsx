@@ -1,7 +1,9 @@
 'use client'
 import { Badge } from '@helvetly/ui/components/badge'
+import { Button } from '@helvetly/ui/components/button'
+import { Tooltip, TooltipContent, TooltipTrigger } from '@helvetly/ui/components/tooltip'
 import { STATUS_TONES } from '@helvetly/ui/lib/status-tones'
-import { QrCode } from 'lucide-react'
+import { BellRing, QrCode } from 'lucide-react'
 
 import { translate } from '@/lib/i18n'
 import {
@@ -19,11 +21,20 @@ import {
 /** What credit notes took off the instalment. */
 const credited = (item: InstalmentItem) => toCents(item.amount) - toCents(item.effective)
 
-/** An invoice's instalments with what each still owes; every one has its own QR bill page. */
+/** An instalment the client can still be reminded of. */
+export const remindable = (item: InstalmentItem) =>
+  item.status !== 'paid' && item.status !== 'credited'
+
+/**
+ * An invoice's instalments with what each still owes; every one has its own QR bill page. With `onRemind`, each open
+ * instalment has a bell that sends its payment reminder now.
+ */
 export function InstalmentSchedule({
   invoice,
+  onRemind,
 }: {
   invoice: Pick<Invoice, 'instalments' | 'currency' | 'status' | 'payment'>
+  onRemind?: (seq: number) => void
 }) {
   const schedule = invoice.instalments
   if (!schedule) return null
@@ -53,6 +64,7 @@ export function InstalmentSchedule({
             <th>{translate('amount')}</th>
             <th className="max-sm:hidden">{translate('open')}</th>
             <th>{translate('status')}</th>
+            {onRemind && <th>{translate('emailReminderAction')}</th>}
           </tr>
         </thead>
         <tbody className="divide-y divide-border/60">
@@ -95,6 +107,26 @@ export function InstalmentSchedule({
                   {INSTALMENT_STATUS_LABELS[item.status]}
                 </Badge>
               </td>
+              {onRemind && (
+                <td className="w-9 py-1 pl-1.5 text-right">
+                  {remindable(item) && (
+                    <Tooltip>
+                      <TooltipTrigger asChild>
+                        <Button
+                          variant="ghost"
+                          size="icon-sm"
+                          className="text-muted-foreground"
+                          aria-label={translate('emailRemindInstalment', { seq: item.seq })}
+                          onClick={() => onRemind(item.seq)}
+                        >
+                          <BellRing />
+                        </Button>
+                      </TooltipTrigger>
+                      <TooltipContent>{translate('emailRemindInstalmentTip')}</TooltipContent>
+                    </Tooltip>
+                  )}
+                </td>
+              )}
             </tr>
           ))}
         </tbody>

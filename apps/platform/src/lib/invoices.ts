@@ -484,13 +484,37 @@ export type Refund = {
   documents: PaymentDocument[]
 }
 
-export type Delivery = {
+/** One email Helvetly sent the client about an invoice (`GET /invoices/{id}/emails`), newest first. */
+export type InvoiceEmail = {
   id: string
-  /** `payment_confirmation`: the client was told a payment arrived; `invoice`: the document went out. */
-  kind?: 'invoice' | 'payment_confirmation'
-  to: string[]
+  kind: 'invoice' | 'payment_confirmation' | 'dunning' | 'instalment_reminder'
   sent_at: string
+  /** Empty for an automatic instalment reminder sent before recipients were kept. */
+  to: string[]
+  cc: string[]
+  /** null: sent automatically. */
   sent_by: { id: string; name: string; avatar_url?: string | null } | null
+  /** false: the mail server may or may not have taken it, so it is never sent again by itself. */
+  confirmed: boolean
+  /** The instalment of an instalment reminder. */
+  seq: number | null
+  /** A dunning notice's step of `levels`, and its title. */
+  level: number | null
+  levels: number | null
+  title: string | null
+}
+
+/** What the reminder dialog shows before a member sends an instalment's reminder by hand. */
+export type ReminderPreview = {
+  to: string[]
+  subject: string
+  html: string
+  attachment: string
+  due_date: string
+  /** The workspace's today, for "3 days overdue". */
+  today: string
+  open: Decimal
+  timing: 'before' | 'after'
 }
 
 type CurrencyBalance = {
@@ -1652,7 +1676,19 @@ export const invoicesApi = {
       method: 'DELETE',
     }),
   send: (id: string, input: SendInput) => request<One<Invoice>>(`${path(id)}/send`, post(input)),
-  deliveries: (id: string) => request<One<Delivery[]>>(`${path(id)}/deliveries`),
+  emails: (id: string) => request<One<InvoiceEmail[]>>(`${path(id)}/emails`),
+  reminderPreview: (id: string, seq: number) =>
+    request<One<ReminderPreview>>(`${path(id)}/instalments/${seq}/remind`),
+  remind: (
+    id: string,
+    seq: number,
+    input: { to: string[]; cc: string[]; bcc: string[] },
+    key: string,
+  ) =>
+    request<One<InvoiceEmail>>(`${path(id)}/instalments/${seq}/remind`, {
+      ...post(input),
+      idempotencyKey: key,
+    }),
   settings: async () =>
     settingsFrom((await request<One<InvoiceSettingsResponse>>('/invoice-settings')).data),
   saveSettings: async (input: SettingsInput) =>
@@ -1696,7 +1732,7 @@ export const invoiceKeys = {
   list: (query: string) => ['invoices', 'list', query] as const,
   summary: ['invoices', 'summary'] as const,
   detail: (id: string) => ['invoices', 'detail', id] as const,
-  deliveries: (id: string) => ['invoices', 'detail', id, 'deliveries'] as const,
+  emails: (id: string) => ['invoices', 'detail', id, 'emails'] as const,
   preview: (input: string) => ['invoices', 'preview', input] as const,
   settings: ['invoice-settings'] as const,
 }
@@ -1774,11 +1810,36 @@ export function useNextInvoiceNumber(id: string | null) {
   )
 }
 
-export function useInvoiceDeliveries(id: string, enabled = true) {
+export function useInvoiceEmails(id: string, enabled = true) {
   return useQuery({
-    queryKey: invoiceKeys.deliveries(id),
-    queryFn: async () => (await invoicesApi.deliveries(id)).data,
+    queryKey: invoiceKeys.emails(id),
+    queryFn: async () => (await invoicesApi.emails(id)).data,
     enabled,
+  })
+}
+
+/** The reminder of instalment `seq` as it would go out now; `seq` null pauses it. */
+export function useReminderPreview(id: string, seq: number | null) {
+  return useQuery({
+    queryKey: [...invoiceKeys.emails(id), 'preview', seq],
+    queryFn: async () => (await invoicesApi.reminderPreview(id, seq ?? 0)).data,
+    enabled: seq !== null,
+    gcTime: 0, // the open amount may change between two openings
+    retry: false,
+  })
+}
+
+/** Sends an instalment's reminder now; the history and the invoice are read again afterwards. */
+export function useSendReminder(id: string) {
+  const queryClient = useQueryClient()
+  return useMutation<
+    InvoiceEmail,
+    ApiError,
+    { seq: number; to: string[]; cc: string[]; bcc: string[]; key: string }
+  >({
+    mutationFn: async ({ seq, key, ...input }) =>
+      (await invoicesApi.remind(id, seq, input, key)).data,
+    onSettled: () => void queryClient.invalidateQueries({ queryKey: invoiceKeys.detail(id) }),
   })
 }
 
@@ -1863,7 +1924,7 @@ export const useSendInvoice = () =>
   useInvoiceAction(
     ({ id, input }: { id: string; input: SendInput }) => invoicesApi.send(id, input),
     (invoice, queryClient) =>
-      void queryClient.invalidateQueries({ queryKey: invoiceKeys.deliveries(invoice.id) }),
+      void queryClient.invalidateQueries({ queryKey: invoiceKeys.emails(invoice.id) }),
   )
 
 // The invoice in the answer carries its payments, so its cache is all that changes.

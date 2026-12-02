@@ -257,6 +257,27 @@ func (s *Service) deliveries(w http.ResponseWriter, r *http.Request, sess store.
 	return nil
 }
 
+// emails: GET /emails, every email Helvetly sent the client about the invoice (store.InvoiceEmails), a dunning notice
+// sent before titles were stored named as it was then.
+func (s *Service) emails(w http.ResponseWriter, r *http.Request, sess store.Session) error {
+	inv, err := s.db.Invoice(r.Context(), sess.Workspace.ID, r.PathValue("id"), s.today(sess.Workspace), false)
+	if err != nil {
+		return err
+	}
+	list, err := s.db.InvoiceEmails(r.Context(), sess.Workspace.ID, inv.ID)
+	if err != nil {
+		return err
+	}
+	for i, e := range list {
+		if e.Kind == "dunning" && e.Title == nil {
+			title := invoicepdf.LegacyReminderWords(inv.Language, *e.Level, *e.Levels).Title
+			list[i].Title = &title
+		}
+	}
+	auth.WriteJSON(w, http.StatusOK, data(list))
+	return nil
+}
+
 func (s *Service) pdf(w http.ResponseWriter, r *http.Request, sess store.Session) error {
 	ctx := r.Context()
 	inv, err := s.load(ctx, s.db.Q, sess, r.PathValue("id"), false)

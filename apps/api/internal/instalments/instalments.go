@@ -21,6 +21,7 @@ import (
 type Auth interface {
 	SignedIn(func(http.ResponseWriter, *http.Request, store.Session)) http.HandlerFunc
 	WriteError(http.ResponseWriter, *http.Request, error)
+	Decode(http.ResponseWriter, *http.Request, any) bool
 }
 
 // Storage reads the issued invoice PDFs the reminders attach (the invoices package's storage).
@@ -46,8 +47,10 @@ type Service struct {
 	mailer Mailer
 	limits Limits
 	log    *slog.Logger
-	now    func() time.Time
-	wake   chan struct{}
+	// publicURL is the platform's origin, for the reminder's email preview.
+	publicURL string
+	now       func() time.Time
+	wake      chan struct{}
 }
 
 func New(db *store.Store, a Auth, inv *invoices.Service, files Storage, log *slog.Logger) *Service {
@@ -66,6 +69,9 @@ func (s *Service) Wake() {
 
 // SetMailer enables the reminders.
 func (s *Service) SetMailer(m Mailer) { s.mailer = m }
+
+// SetPublicURL is the platform's origin, for the email preview of a reminder sent by hand.
+func (s *Service) SetPublicURL(u string) { s.publicURL = u }
 
 // SetLimits makes the job respect the billing plan's invoice limit.
 func (s *Service) SetLimits(l Limits) { s.limits = l }
@@ -100,6 +106,8 @@ func (s *Service) Register(mux *http.ServeMux) {
 	handle("POST /api/v1/instalment-plans/{id}/pause", s.transition("paused", "active"))
 	handle("POST /api/v1/instalment-plans/{id}/resume", s.transition("active", "paused"))
 	handle("POST /api/v1/instalment-plans/{id}/cancel", s.transition("cancelled", "active", "paused"))
+	handle("GET /api/v1/invoices/{id}/instalments/{seq}/remind", s.remindPreview)
+	handle("POST /api/v1/invoices/{id}/instalments/{seq}/remind", s.remindNow)
 }
 
 func data(v any) map[string]any { return map[string]any{"data": v} }
