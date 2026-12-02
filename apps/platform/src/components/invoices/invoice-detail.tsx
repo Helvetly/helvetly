@@ -815,7 +815,8 @@ function Detail({
                 className="text-muted-foreground"
                 onClick={() => run('send', invoice)}
               >
-                <Send className="size-3.5" /> {invoice.sent_at ? translate('sendAgain') : translate('send')}
+                <Send className="size-3.5" />{' '}
+                {invoice.sent_at ? translate('sendAgain') : translate('send')}
               </Button>
             )
           }
