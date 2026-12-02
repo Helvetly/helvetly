@@ -3,6 +3,9 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { request } from '@/lib/api'
 
 import {
+  advancedDeadline,
+  cancelRule,
+  deadlineProblems,
   DEFAULT_SETTINGS,
   durationMinutes,
   noticeAmount,
@@ -17,6 +20,9 @@ import {
   strictPolicy,
   syncedAgo,
   windowProblem,
+  type CancelDeadline,
+  type CancelRule,
+  type NoticeUnit,
 } from './scheduling-settings'
 
 describe('presetText', () => {
@@ -84,88 +90,199 @@ describe('windowProblem', () => {
   })
 })
 
+const weekdays = [5, 1, 2, 3, 4]
+const notice = (minutes: number, unit: NoticeUnit | '' = ''): CancelDeadline => ({
+  rule: { ...cancelRule('notice'), notice_minutes: minutes, notice_unit: unit },
+  weekend: null,
+  skip_holidays: false,
+})
+const cutoff = (minutes: number, time = '14:00', days = weekdays): CancelDeadline => ({
+  rule: { ...cancelRule('cutoff'), notice_minutes: minutes, time, days },
+  weekend: null,
+  skip_holidays: false,
+})
+const friday: CancelRule = { ...cancelRule('week'), weekday: 5, time: '18:00' }
+const week = (weekday: number, time: string): CancelDeadline => ({
+  rule: { ...cancelRule('week'), weekday, time },
+  weekend: null,
+  skip_holidays: false,
+})
+const month = (day: number, time: string): CancelDeadline => ({
+  rule: { ...cancelRule('month'), day, time },
+  weekend: null,
+  skip_holidays: false,
+})
+
 describe('policyText', () => {
   // The same cases and words as Go's TestPolicyText (internal/schedpolicy): the portal shows that sentence.
-  const weekdays = [5, 1, 2, 3, 4]
-  const policy = (
-    notice_minutes: number,
-    cutoff_time: string | null = null,
-    cutoff_days = weekdays,
-  ) => ({
-    notice_minutes,
-    cutoff_time,
-    cutoff_days,
-  })
+  const split: CancelDeadline = { ...notice(1440), weekend: friday }
   it.each([
-    ['en', policy(0), 'Free cancellation until the session starts.'],
-    ['en', policy(1440), 'Free cancellation up to 24 hours before the session.'],
-    ['en', policy(60), 'Free cancellation up to 1 hour before the session.'],
-    ['en', policy(2880), 'Free cancellation up to 2 days before the session.'],
-    ['en', policy(90), 'Free cancellation up to 90 minutes before the session.'],
-    ['en', policy(1), 'Free cancellation up to 1 minute before the session.'],
+    ['en', notice(0), 'Free cancellation until the session starts.'],
+    ['en', notice(1440), 'Free cancellation up to 24 hours before the session.'],
+    ['en', notice(60), 'Free cancellation up to 1 hour before the session.'],
+    ['en', notice(2880), 'Free cancellation up to 2 days before the session.'],
+    ['en', notice(90), 'Free cancellation up to 90 minutes before the session.'],
+    ['en', notice(1), 'Free cancellation up to 1 minute before the session.'],
+    // The owner's unit: hours keep whole days in hours, days words even one day as a day.
+    ['en', notice(2880, 'hours'), 'Free cancellation up to 48 hours before the session.'],
+    ['en', notice(1440, 'days'), 'Free cancellation up to 1 day before the session.'],
+    ['en', notice(1500, 'days'), 'Free cancellation up to 25 hours before the session.'],
+    ['de', notice(4320, 'hours'), 'Kostenlose Absage bis 72 Stunden vor dem Termin.'],
+    ['en', cutoff(1440), 'Free cancellation until 14:00 on the business day before the session.'],
     [
       'en',
-      policy(1440, '14:00'),
-      'Free cancellation until 14:00 on the business day before the session.',
-    ],
-    [
-      'en',
-      policy(1440, '14:00', [1, 2, 3, 4, 5, 6, 7]),
+      cutoff(1440, '14:00', [1, 2, 3, 4, 5, 6, 7]),
       'Free cancellation until 14:00 on the day before the session.',
     ],
     [
       'en',
-      policy(2880, '14:00'),
+      cutoff(2880),
       'Free cancellation until the last business day at 14:00 that is at least 2 days before the session.',
     ],
     [
       'en',
-      policy(0, '14:00', [5, 1]),
+      cutoff(0, '14:00', [5, 1]),
       'Free cancellation until the last Monday or Friday at 14:00 before the session.',
     ],
     [
       'en',
-      policy(1440, '14:00', [5]),
+      cutoff(0, '14:00', [7, 1]),
+      'Free cancellation until the last Sunday or Monday at 14:00 before the session.',
+    ],
+    [
+      'en',
+      cutoff(1440, '14:00', [5]),
       'Free cancellation until the last Friday at 14:00 that is at least 24 hours before the session.',
     ],
     [
       'en',
-      policy(0, '14:00', [1, 3, 5]),
+      cutoff(0, '14:00', [1, 3, 5]),
       'Free cancellation until the last Monday, Wednesday or Friday at 14:00 before the session.',
     ],
-    ['de', policy(1440, '14:00'), 'Kostenlose Absage bis 14:00 Uhr am Werktag vor dem Termin.'],
-    ['de', policy(60), 'Kostenlose Absage bis 1 Stunde vor dem Termin.'],
-    [
-      'fr',
-      policy(1440, '14:00'),
-      'Annulation gratuite jusqu’à 14:00 le jour ouvrable précédant la séance.',
-    ],
-    ['fr', policy(4320), 'Annulation gratuite jusqu’à 3 jours avant la séance.'],
+    ['de', cutoff(1440), 'Kostenlose Absage bis 14:00 Uhr am Werktag vor dem Termin.'],
+    ['de', notice(60), 'Kostenlose Absage bis 1 Stunde vor dem Termin.'],
+    ['fr', cutoff(1440), 'Annulation gratuite jusqu’à 14:00 le jour ouvrable précédant la séance.'],
+    ['fr', notice(4320), 'Annulation gratuite jusqu’à 3 jours avant la séance.'],
     [
       'it',
-      policy(1440, '14:00'),
+      cutoff(1440),
       'Disdetta gratuita fino alle 14:00 del giorno feriale precedente la seduta.',
     ],
-    ['it', policy(0), 'Disdetta gratuita fino all’inizio della seduta.'],
-  ] as const)('%s %j → %s', (language, settings, text) =>
-    expect(policyText(settings, language)).toBe(text),
+    ['it', notice(0), 'Disdetta gratuita fino all’inizio della seduta.'],
+
+    ['en', week(5, '18:00'), 'Free cancellation until Friday 18:00 of the week before.'],
+    ['de', week(5, '18:00'), 'Kostenlose Absage bis Freitag, 18:00 Uhr, der Vorwoche.'],
+    [
+      'fr',
+      week(5, '18:00'),
+      'Annulation gratuite jusqu’au vendredi de la semaine précédente à 18:00.',
+    ],
+    [
+      'it',
+      week(5, '18:00'),
+      'Disdetta gratuita fino alle 18:00 di venerdì della settimana precedente.',
+    ],
+    ['en', week(7, '24:00'), 'Free cancellation until Sunday 24:00 of the week before.'],
+    ['en', month(0, '24:00'), 'Free cancellation until the last day of the month before, 24:00.'],
+    ['en', month(31, '24:00'), 'Free cancellation until the last day of the month before, 24:00.'],
+    ['de', month(0, '24:00'), 'Kostenlose Absage bis zum letzten Tag des Vormonats, 24:00 Uhr.'],
+    [
+      'fr',
+      month(0, '24:00'),
+      'Annulation gratuite jusqu’au dernier jour du mois précédent à 24:00.',
+    ],
+    [
+      'it',
+      month(0, '24:00'),
+      'Disdetta gratuita fino alle 24:00 dell’ultimo giorno del mese precedente.',
+    ],
+    ['en', month(1, '12:00'), 'Free cancellation until the 1st of the month before, 12:00.'],
+    ['en', month(22, '12:00'), 'Free cancellation until the 22nd of the month before, 12:00.'],
+    ['en', month(13, '12:00'), 'Free cancellation until the 13th of the month before, 12:00.'],
+    ['de', month(20, '12:00'), 'Kostenlose Absage bis zum 20. des Vormonats, 12:00 Uhr.'],
+    ['fr', month(1, '12:00'), 'Annulation gratuite jusqu’au 1er du mois précédent à 12:00.'],
+    [
+      'it',
+      month(20, '12:00'),
+      'Disdetta gratuita fino alle 12:00 del giorno 20 del mese precedente.',
+    ],
+    [
+      'en',
+      split,
+      'Sessions on weekdays: free cancellation up to 24 hours before the session. Sessions on weekends: free cancellation until Friday 18:00 of the week before.',
+    ],
+    [
+      'de',
+      split,
+      'Termine unter der Woche: kostenlose Absage bis 24 Stunden vor dem Termin. Termine am Wochenende: kostenlose Absage bis Freitag, 18:00 Uhr, der Vorwoche.',
+    ],
+    [
+      'fr',
+      split,
+      'Séances en semaine\u00a0: annulation gratuite jusqu’à 24 heures avant la séance. Séances le week-end\u00a0: annulation gratuite jusqu’au vendredi de la semaine précédente à 18:00.',
+    ],
+    [
+      'it',
+      split,
+      'Sedute nei giorni feriali: disdetta gratuita fino a 24 ore prima della seduta. Sedute nel fine settimana: disdetta gratuita fino alle 18:00 di venerdì della settimana precedente.',
+    ],
+  ] as const)('%s %j → %s', (language, deadline, text) =>
+    expect(policyText(deadline, language)).toBe(text),
   )
 
-  // The same cases as Go's TestPolicyText with NoticeUnit: the saved unit words the window on both sides.
-  it.each([
-    ['en', 2880, 'hours', 'Free cancellation up to 48 hours before the session.'],
-    ['en', 1440, 'days', 'Free cancellation up to 1 day before the session.'],
-    ['en', 1500, 'days', 'Free cancellation up to 25 hours before the session.'],
-    ['de', 4320, 'hours', 'Kostenlose Absage bis 72 Stunden vor dem Termin.'],
-  ] as const)('%s %i in %s → %s', (language, minutes, unit, text) => {
-    expect(policyText({ ...policy(minutes), notice_unit: unit }, language)).toBe(text)
-    expect(policyText(policy(minutes), language, unit)).toBe(text)
+  it.each(['nl', 'sv', 'cs'] as const)('words every kind in %s', (language) => {
+    for (const deadline of [week(5, '18:00'), month(0, '24:00'), month(2, '12:00'), split])
+      expect(policyText(deadline, language)).toMatch(/^\S.*\.$/)
+  })
+})
+
+describe('cancelRule and deadlineProblems', () => {
+  it('fills a new kind with its usual values and keeps what still applies', () => {
+    const days = { ...cancelRule('notice'), notice_minutes: 2880, notice_unit: 'days' as const }
+    expect(cancelRule('cutoff', days)).toMatchObject({
+      kind: 'cutoff',
+      notice_minutes: 2880,
+      notice_unit: 'days',
+      time: '14:00',
+      days: [1, 2, 3, 4, 5],
+    })
+    expect(cancelRule('week', days)).toMatchObject({ kind: 'week', weekday: 5, time: '18:00' })
+    expect(cancelRule('month', days)).toMatchObject({ kind: 'month', day: 0, time: '24:00' })
+    expect(cancelRule('notice', cancelRule('month'))).toMatchObject({ notice_minutes: 1440 })
+  })
+  it('keys problems as the API does', () => {
+    const deadline: CancelDeadline = {
+      rule: { ...cancelRule('cutoff'), time: '25:00', days: [] },
+      weekend: { ...cancelRule('month'), time: '24:30' },
+      skip_holidays: true,
+    }
+    expect(Object.keys(deadlineProblems(deadline, 'cancel_deadline.')).toSorted()).toEqual([
+      'cancel_deadline.rule.days',
+      'cancel_deadline.rule.time',
+      'cancel_deadline.weekend.time',
+    ])
+    expect(deadlineProblems(DEFAULT_SETTINGS.cancel_deadline)).toEqual({})
+  })
+  it('opens Advanced only for more than a plain notice', () => {
+    expect(advancedDeadline(DEFAULT_SETTINGS.cancel_deadline)).toBe(false)
+    expect(
+      advancedDeadline({ ...DEFAULT_SETTINGS.cancel_deadline, rule: cancelRule('month') }),
+    ).toBe(true)
+    expect(
+      advancedDeadline({ ...DEFAULT_SETTINGS.cancel_deadline, weekend: cancelRule('notice') }),
+    ).toBe(true)
   })
 })
 
 describe('policySummary', () => {
   it('names only the window when cancelling is free until the start', () => {
-    const text = policySummary({ ...DEFAULT_SETTINGS, notice_minutes: 0 })
+    const text = policySummary({
+      ...DEFAULT_SETTINGS,
+      cancel_deadline: {
+        ...DEFAULT_SETTINGS.cancel_deadline,
+        rule: { ...cancelRule('notice'), notice_minutes: 0 },
+      },
+    })
     expect(text).toMatch(/^Free cancellation until the session starts\. A no-show/)
     expect(text).not.toContain('later cancellation')
   })
@@ -182,6 +299,15 @@ describe('policySummary', () => {
       'Free cancellation up to 24 hours before the session. A later cancellation is still free. A later reschedule counts as used. A no-show doesn’t count as used. You review every cancellation request. A cancelled session of a series moves to the end of the series.',
     )
   })
+  it('says holidays do not count once a deadline falls on a day', () => {
+    const text = policySummary({
+      ...DEFAULT_SETTINGS,
+      cancel_deadline: { rule: cancelRule('month'), weekend: null, skip_holidays: true },
+    })
+    expect(text).toMatch(
+      /^Free cancellation until the last day of the month before, 24:00\. Holidays and days off don’t count for the deadline\./,
+    )
+  })
 })
 
 describe('strictPolicy', () => {
@@ -189,7 +315,20 @@ describe('strictPolicy', () => {
     [{}, true],
     [{ late_cancel_counts: false }, false],
     [{ no_show_counts: false }, false],
-    [{ late_cancel_counts: false, cutoff_time: '14:00' }, true],
+    [
+      {
+        late_cancel_counts: false,
+        cancel_deadline: { rule: cancelRule('cutoff'), weekend: null, skip_holidays: true },
+      },
+      true,
+    ],
+    [
+      {
+        late_cancel_counts: false,
+        cancel_deadline: { ...DEFAULT_SETTINGS.cancel_deadline, weekend: cancelRule('week') },
+      },
+      true,
+    ],
   ])('%j → %s', (over, strict) =>
     expect(strictPolicy({ ...DEFAULT_SETTINGS, ...over })).toBe(strict),
   )

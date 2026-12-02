@@ -1055,5 +1055,10 @@
   "Your verified email address remains a sign-in method.": "Je kunt nog steeds inloggen met je geverifieerde e-mailadres.",
   "Your workspace permissions have changed. Ask again.": "Je rechten in de werkruimte zijn gewijzigd. Stel je vraag opnieuw.",
   "Your workspace permissions have changed. Cancel and ask again.": "Je rechten in de werkruimte zijn gewijzigd. Annuleer en stel je vraag opnieuw.",
-  "Choose one of the languages Helvetly is available in.": "Kies een van de talen waarin Helvetly beschikbaar is."
+  "Choose one of the languages Helvetly is available in.": "Kies een van de talen waarin Helvetly beschikbaar is.",
+  "Choose a weekday (1 = Monday … 7 = Sunday).": "Kies een dag van de week (1 = maandag … 7 = zondag).",
+  "Choose a day of the month (1 to 31), or 0 for its last day.": "Kies een dag van de maand (1 tot 31), of 0 voor de laatste dag.",
+  "Choose notice, cutoff, week or month.": "Kies notice, cutoff, week of month.",
+  "Enter a time from 00:00 to 24:00.": "Voer een tijd in van 00:00 tot 24:00.",
+  "Choose a cancellation deadline, or null for the workspace's.": "Kies een annuleringstermijn, of null voor die van de werkruimte."
 }

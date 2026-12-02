@@ -15010,6 +15010,64 @@
         "required": ["id", "name", "avatar_url"],
         "description": "The member who holds a session."
       },
+      "SchedulingCancelRule": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": ["notice", "cutoff", "week", "month"],
+            "description": "notice: a time before the start; cutoff: a time of day on chosen weekdays, at least the notice before; week: a weekday and time of the week before (weeks start on Monday); month: a day and time of the month before."
+          },
+          "notice_minutes": {
+            "type": "integer",
+            "description": "notice and cutoff: minutes before the start, 0 to 20160."
+          },
+          "notice_unit": {
+            "type": "string",
+            "enum": ["", "hours", "days"],
+            "description": "How texts word the notice; empty: days once it is several whole days."
+          },
+          "time": {
+            "type": "string",
+            "description": "cutoff, week and month: HH:MM in the workspace zone; week and month may say 24:00."
+          },
+          "days": {
+            "type": ["array", "null"],
+            "items": {
+              "type": "integer"
+            },
+            "description": "cutoff: the ISO weekdays it falls on (1 = Monday)."
+          },
+          "weekday": {
+            "type": "integer",
+            "description": "week: the ISO weekday of the week before."
+          },
+          "day": {
+            "type": "integer",
+            "description": "month: the day of the month before, 1 to 31 (a shorter month's last day), 0 = its last day."
+          }
+        },
+        "required": ["kind", "notice_minutes", "notice_unit", "time", "days", "weekday", "day"],
+        "description": "One free-cancellation deadline."
+      },
+      "SchedulingCancelDeadline": {
+        "type": "object",
+        "properties": {
+          "rule": {
+            "$ref": "#/components/schemas/SchedulingCancelRule"
+          },
+          "weekend": {
+            "anyOf": [{ "$ref": "#/components/schemas/SchedulingCancelRule" }, { "type": "null" }],
+            "description": "The rule for sessions starting on a Saturday or Sunday; null: the same rule."
+          },
+          "skip_holidays": {
+            "type": "boolean",
+            "description": "A cutoff, week or month deadline on a holiday moves to the working day before."
+          }
+        },
+        "required": ["rule", "weekend", "skip_holidays"],
+        "description": "A free-cancellation policy."
+      },
       "SchedulingEngagementRef": {
         "type": "object",
         "properties": {
@@ -15205,6 +15263,13 @@
             "type": ["string", "null"],
             "enum": ["on", "off", null],
             "description": "Whether a client who cancels a session of this series may add one at its end: on, off, or null to follow the workspace setting."
+          },
+          "cancel_deadline": {
+            "anyOf": [
+              { "$ref": "#/components/schemas/SchedulingCancelDeadline" },
+              { "type": "null" }
+            ],
+            "description": "The series' own free-cancellation deadline, or null to follow its event type's, else the workspace's."
           },
           "attendees": {
             "type": "array",
@@ -15808,6 +15873,13 @@
           },
           "color": {
             "type": ["string", "null"]
+          },
+          "cancel_deadline": {
+            "anyOf": [
+              { "$ref": "#/components/schemas/SchedulingCancelDeadline" },
+              { "type": "null" }
+            ],
+            "description": "The type's own free-cancellation deadline, or null to follow the workspace's."
           },
           "archived_at": {
             "type": ["string", "null"],

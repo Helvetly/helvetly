@@ -12,6 +12,7 @@ import {
   InputGroupText,
 } from '@helvetly/ui/components/input-group'
 import { MetaItem, MetaList } from '@helvetly/ui/components/meta-list'
+import { Segmented } from '@helvetly/ui/components/segmented'
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from '@helvetly/ui/components/sheet'
 import { SwitchRow } from '@helvetly/ui/components/switch-row'
 import { Textarea } from '@helvetly/ui/components/textarea'
@@ -19,6 +20,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from '@helvetly/ui/components
 import {
   CalendarCheck,
   CalendarClock,
+  CalendarX2,
   Clock,
   Eye,
   FileText,
@@ -40,17 +42,23 @@ import { SettingsEmpty, SettingsRow, SettingsSection } from '@/components/settin
 import { translate } from '@/lib/i18n'
 import { useMembers } from '@/lib/members'
 import {
+  DEFAULT_SETTINGS,
+  deadlineProblems,
   durationText,
+  policyText,
   useCreateEventType,
   useDeleteEventType,
   useEventTypes,
+  useSchedulingSettings,
   useUpdateEventType,
+  type CancelDeadline,
   type EventType,
   type EventTypeInput,
 } from '@/lib/scheduling-settings'
 
 import { AddressInput } from '../address-input'
 import { GoogleMeetMark, TeamsMark, ZoomMark } from './calendar-marks'
+import { CancelDeadlineFields } from './cancel-deadline'
 import { DurationSelect } from './duration-select'
 
 /** The editor starts from writable fields; the list response also contains server-owned metadata. */
@@ -73,6 +81,7 @@ export function eventTypeDraft(type: EventType | null): EventTypeInput {
     slot_step_minutes: type?.slot_step_minutes ?? null,
     bookable: type?.bookable ?? true,
     color: type?.color ?? null,
+    cancel_deadline: type?.cancel_deadline ?? null,
   }
 }
 
@@ -103,6 +112,8 @@ export function eventTypeProblems(input: EventTypeInput): FieldErrors {
     problems.max_horizon_days = translate('schedulingSettingsHorizonRange')
   if (!inRange(input.min_notice_minutes, 0, 525600))
     problems.min_notice_minutes = translate('schedulingSettingsNoticeRange')
+  if (input.cancel_deadline)
+    Object.assign(problems, deadlineProblems(input.cancel_deadline, 'cancel_deadline.'))
   return problems
 }
 
@@ -643,6 +654,13 @@ function EventTypeDrawer({ type, onClose }: { type: EventType | null; onClose: (
                 </FormField>
               </div>
             </FormSection>
+            <FormSection icon={CalendarX2} title={translate('schedulingSettingsPolicy')}>
+              <DeadlineOverride
+                value={draft.cancel_deadline}
+                onChange={(cancel_deadline) => set({ cancel_deadline })}
+                errors={errors}
+              />
+            </FormSection>
             <FormSection icon={Eye} title={translate('schedulingEventTypeVisibility')}>
               <SwitchRow
                 label={translate('schedulingSettingsBookableSwitch')}
@@ -667,6 +685,66 @@ function EventTypeDrawer({ type, onClose }: { type: EventType | null; onClose: (
 }
 
 /** A service's logo at the size of a list icon. */
+/**
+ * An event type's (or a series') own free-cancellation deadline: the workspace's (or what it follows), shown in words,
+ * or a custom one in the same fields as the workspace's, starting from it.
+ */
+export function DeadlineOverride({
+  value,
+  onChange,
+  errors,
+  fallback,
+}: {
+  value: CancelDeadline | null
+  onChange: (deadline: CancelDeadline | null) => void
+  errors: FieldErrors
+  /** What the default is; the workspace's when left out. */
+  fallback?: CancelDeadline
+}) {
+  const workspace = useSchedulingSettings().data?.cancel_deadline
+  const inherited = fallback ?? workspace ?? DEFAULT_SETTINGS.cancel_deadline
+  const prefix = 'cancel_deadline.'
+  const deadlineErrors = Object.fromEntries(
+    Object.entries(errors).flatMap(([key, message]) =>
+      key.startsWith(prefix) ? [[key.slice(prefix.length), message]] : [],
+    ),
+  )
+  return (
+    <>
+      <FormField
+        id="cancel-deadline-override"
+        label={translate('schedulingDeadlineOverride')}
+        tip={translate('schedulingDeadlineOverrideTip')}
+        group
+        status={value ? undefined : policyText(inherited)}
+      >
+        <Segmented
+          label={translate('schedulingDeadlineOverride')}
+          value={value ? 'custom' : 'default'}
+          onChange={(choice) => onChange(choice === 'custom' ? inherited : null)}
+          options={[
+            {
+              value: 'default',
+              label: translate(
+                fallback ? 'schedulingDeadlineDefault' : 'schedulingDeadlineWorkspace',
+              ),
+            },
+            { value: 'custom', label: translate('schedulingDeadlineCustom') },
+          ]}
+        />
+      </FormField>
+      {value && (
+        <CancelDeadlineFields
+          id="cancel-deadline-override"
+          value={value}
+          onChange={onChange}
+          errors={deadlineErrors}
+        />
+      )}
+    </>
+  )
+}
+
 function ProviderLogo({ mark }: { mark: ReactNode }) {
   return <span className="flex size-4 shrink-0 [&_svg]:size-4">{mark}</span>
 }

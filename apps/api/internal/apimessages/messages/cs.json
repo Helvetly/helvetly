@@ -1055,5 +1055,10 @@
   "Your verified email address remains a sign-in method.": "Vaše ověřená e-mailová adresa zůstává jedním ze způsobů přihlášení.",
   "Your workspace permissions have changed. Ask again.": "Vaše oprávnění v pracovním prostoru se změnila. Zeptejte se znovu.",
   "Your workspace permissions have changed. Cancel and ask again.": "Vaše oprávnění v pracovním prostoru se změnila. Zrušte požadavek a zeptejte se znovu.",
-  "Choose one of the languages Helvetly is available in.": "Vyberte jeden z jazyků, ve kterých je Helvetly k dispozici."
+  "Choose one of the languages Helvetly is available in.": "Vyberte jeden z jazyků, ve kterých je Helvetly k dispozici.",
+  "Choose a weekday (1 = Monday … 7 = Sunday).": "Vyberte den v týdnu (1 = pondělí … 7 = neděle).",
+  "Choose a day of the month (1 to 31), or 0 for its last day.": "Vyberte den v měsíci (1 až 31), nebo 0 pro jeho poslední den.",
+  "Choose notice, cutoff, week or month.": "Vyberte notice, cutoff, week nebo month.",
+  "Enter a time from 00:00 to 24:00.": "Zadejte čas od 00:00 do 24:00.",
+  "Choose a cancellation deadline, or null for the workspace's.": "Vyberte lhůtu pro zrušení, nebo null pro lhůtu pracovního prostoru."
 }

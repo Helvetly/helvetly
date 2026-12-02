@@ -107,6 +107,7 @@ export const event = (over: Partial<SchedEvent> = {}): SchedEvent => ({
   recurrence: null,
   skip_holidays: false,
   make_up: null,
+  cancel_deadline: null,
   attendees: ['lena@alpenglow.example'],
   units_per_session: null,
   unit_price: null,
@@ -516,6 +517,17 @@ export function schedulingHandlers(state: SchedulingState = sampleState(), now =
         if (!found.recurrence)
           return fail(422, 'not_a_series', 'Only a series has make-up sessions.')
         const next = { ...found, make_up }
+        state.events = state.events.map((entry) => (entry.id === next.id ? next : entry))
+        return HttpResponse.json({ data: next })
+      },
+    ),
+    http.put<{ id: string }, { cancel_deadline: SchedEvent['cancel_deadline'] }>(
+      '/api/v1/scheduling/events/:id/cancel-deadline',
+      async ({ params, request }) => {
+        const found = state.events.find((entry) => entry.id === params.id)
+        if (!found) return notFound()
+        const { cancel_deadline } = await request.json()
+        const next = { ...found, cancel_deadline }
         state.events = state.events.map((entry) => (entry.id === next.id ? next : entry))
         return HttpResponse.json({ data: next })
       },

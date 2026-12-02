@@ -156,6 +156,7 @@ func (s *Service) Register(mux *http.ServeMux) {
 	handle("POST /api/v1/scheduling/events", s.createEvent)
 	handle("GET /api/v1/scheduling/events/{id}", s.getEvent)
 	handle("PUT /api/v1/scheduling/events/{id}/make-up", s.putEventMakeUp)
+	handle("PUT /api/v1/scheduling/events/{id}/cancel-deadline", s.putEventCancelDeadline)
 	handle("GET /api/v1/scheduling/requests", s.listRequests)
 	handle("POST /api/v1/scheduling/requests/{id}/approve", s.approveRequest)
 	handle("POST /api/v1/scheduling/requests/{id}/decline", s.declineRequest)

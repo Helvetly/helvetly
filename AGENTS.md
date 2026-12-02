@@ -439,7 +439,13 @@ are the reference.
   (preselected) or "Just cancel"; a late request keeps the wish (`scheduling_requests.make_up`) and approving adds it.
   A member cancelling one session of a series with an end picks the same, preselected to the policy and previewed
   (`GET /api/v1/scheduling/occurrences/{id}/make-up`), applied at once (`make_up` on the cancel, scope `this`). Both
-  audit `scheduling.make_up_added`, and the client's cancellation email names the added session. Cancelling every remaining session of a series that would go on ends its rule there.
+  audit `scheduling.make_up_added`, and the client's cancellation email names the added session. The free-cancellation deadline
+  (`schedpolicy.Policy`, jsonb `cancel_deadline` on `scheduling_settings`, `scheduling_event_types` and `scheduling_events`)
+  is a rule of kind `notice`, `cutoff` (a time on chosen weekdays), `week` (a weekday and time of the week before, weeks
+  from Monday) or `month` (a day, 0 = the last, and time of the month before), optionally a second rule for Saturday and
+  Sunday sessions, and whether a deadline on a holiday moves to the day before; a series' own, else its event type's,
+  else the workspace's applies (`policyFor`, where every lateness check and client policy text resolves it), and the
+  workspace's notice and cut-off columns mirror its rule (a NULL policy is the one they say). Cancelling every remaining session of a series that would go on ends its rule there.
   Booking links for new clients exist only once a member makes one (expiry or none, revocable); a booking
   through one creates the client. Calendar sync (Google, Microsoft; each pair of settings both or neither; feature `calendar_sync`,
   every paid plan, not Free, whose sessions keep the iCal feed) is per workspace and member: tokens sealed (HKDF of `SECRET_KEY`, AAD workspace + connection + field), each occurrence

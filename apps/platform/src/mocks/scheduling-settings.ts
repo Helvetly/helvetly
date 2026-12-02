@@ -40,6 +40,7 @@ export const sampleEventType: EventType = {
   slot_step_minutes: null,
   bookable: true,
   color: null,
+  cancel_deadline: null,
   archived_at: null,
 }
 
@@ -127,6 +128,10 @@ export const schedulingCalls = () => calls
 /** The hours the fake holds, as last saved. */
 export const savedHours = () => hours
 
+/** The settings and event types the fake holds, as last saved. */
+export const savedSettings = () => settings
+export const savedEventTypes = () => eventTypes
+
 const note = (request: Request) => {
   const url = new URL(request.url)
   calls.push(`${request.method} ${url.pathname.replace('/api/v1', '')}${url.search}`)
@@ -149,11 +154,21 @@ export const schedulingSettingsHandlers = [
   http.put<never, SchedulingSettings>('/api/v1/scheduling/settings', async ({ request }) => {
     note(request)
     const body = await request.json()
-    if (body.notice_minutes < 0 || body.notice_minutes > 20160)
+    const rule = body.cancel_deadline.rule
+    if (rule.notice_minutes < 0 || rule.notice_minutes > 20160)
       return fail(422, 'validation_failed', 'Check the fields.', {
-        notice_minutes: 'Enter between 0 minutes and 14 days.',
+        'cancel_deadline.rule.notice_minutes': 'Enter 0 to 20160 minutes (14 days).',
       })
-    settings = body
+    // As the API does: the notice and cut-off fields mirror the policy's rule.
+    const cutoff = rule.kind === 'cutoff'
+    settings = {
+      ...body,
+      notice_minutes: rule.notice_minutes,
+      notice_unit: rule.notice_unit || null,
+      cutoff_time: cutoff ? rule.time : null,
+      cutoff_days: cutoff ? (rule.days ?? []) : body.cutoff_days,
+      cutoff_skips_holidays: body.cancel_deadline.skip_holidays,
+    }
     return HttpResponse.json({ data: settings })
   }),
   http.get('/api/v1/scheduling/holidays', ({ request }) => {

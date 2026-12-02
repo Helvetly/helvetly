@@ -8,6 +8,8 @@ import (
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
+
+	"helvetly.com/api/internal/schedpolicy"
 )
 
 // Scheduled sessions (00051_scheduling.sql): an event is a one-off or a series; its occurrences are materialised rows,
@@ -67,18 +69,22 @@ type SchedEvent struct {
 	ParticipantContactID *string
 	// MakeUp: whether a client's cancellation may add a session at the series' end: "on", "off", nil = the workspace's.
 	MakeUp *string
+	// CancelDeadline is the series' own free-cancellation policy; nil: its event type's, else the workspace's.
+	CancelDeadline *schedpolicy.Policy
 }
 
 const schedEventColumns = `id, workspace_id, client_id, engagement_id, event_type_id, host_user_id, title, description, client_note, mode,
 	meeting_provider, meeting_url, meeting_ref, location, time_zone, starts_local, duration_minutes, rrule, until_date::text, count,
-	skip_holidays, attendees, units_per_session, unit_price, currency, sequence, materialised_until, created_by, created_at, updated_at, participant_contact_id, make_up`
+	skip_holidays, attendees, units_per_session, unit_price, currency, sequence, materialised_until, created_by, created_at, updated_at, participant_contact_id, make_up,
+	cancel_deadline`
 
 func scanSchedEvent(r interface{ Scan(...any) error }) (SchedEvent, error) {
 	var e SchedEvent
 	err := r.Scan(&e.ID, &e.WorkspaceID, &e.ClientID, &e.EngagementID, &e.EventTypeID, &e.HostUserID, &e.Title, &e.Description,
 		&e.ClientNote, &e.Mode, &e.MeetingProvider, &e.MeetingURL, &e.MeetingRef, &e.Location, &e.TimeZone, &e.StartsLocal,
 		&e.DurationMinutes, &e.RRule, &e.UntilDate, &e.Count, &e.SkipHolidays, &e.Attendees, &e.UnitsPerSession, &e.UnitPrice,
-		&e.Currency, &e.Sequence, &e.MaterialisedUntil, &e.CreatedBy, &e.CreatedAt, &e.UpdatedAt, &e.ParticipantContactID, &e.MakeUp)
+		&e.Currency, &e.Sequence, &e.MaterialisedUntil, &e.CreatedBy, &e.CreatedAt, &e.UpdatedAt, &e.ParticipantContactID, &e.MakeUp,
+		&e.CancelDeadline)
 	return e, err
 }
 
@@ -102,11 +108,11 @@ func (q Q) CreateSchedEvent(ctx context.Context, e SchedEvent) error {
 // InsertSchedEvent stores an event without counting it: the new half of a series split ("following").
 func (q Q) InsertSchedEvent(ctx context.Context, e SchedEvent) error {
 	_, err := q.db.Exec(ctx, `INSERT INTO scheduling_events (`+strings.Replace(schedEventColumns, "::text", "", 1)+`) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10,
-		$11, $12, $13, $14, $15, $16, $17, $18, $19::date, $20, $21, $22, $23, $24, $25, $26, $27, $28, $29, $30, $31, $32)`,
+		$11, $12, $13, $14, $15, $16, $17, $18, $19::date, $20, $21, $22, $23, $24, $25, $26, $27, $28, $29, $30, $31, $32, $33)`,
 		e.ID, e.WorkspaceID, e.ClientID, e.EngagementID, e.EventTypeID, e.HostUserID, e.Title, e.Description, e.ClientNote, e.Mode,
 		e.MeetingProvider, e.MeetingURL, e.MeetingRef, e.Location, e.TimeZone, wallClock(e.StartsLocal), e.DurationMinutes, e.RRule,
 		e.UntilDate, e.Count, e.SkipHolidays, nonNil(e.Attendees), e.UnitsPerSession, e.UnitPrice, e.Currency, e.Sequence,
-		e.MaterialisedUntil, e.CreatedBy, e.CreatedAt, e.UpdatedAt, e.ParticipantContactID, e.MakeUp)
+		e.MaterialisedUntil, e.CreatedBy, e.CreatedAt, e.UpdatedAt, e.ParticipantContactID, e.MakeUp, e.CancelDeadline)
 	return err
 }
 
@@ -117,11 +123,11 @@ func (q Q) SaveSchedEvent(ctx context.Context, e SchedEvent) error {
 		description = $7, client_note = $8, mode = $9, meeting_provider = $10, meeting_url = $11, meeting_ref = $12, location = $13,
 		time_zone = $14, starts_local = $15, duration_minutes = $16, rrule = $17, until_date = $18::date, count = $19,
 		skip_holidays = $20, attendees = $21, units_per_session = $22, unit_price = $23, currency = $24, sequence = $25,
-		updated_at = $26, participant_contact_id = $27, make_up = $28 WHERE workspace_id = $1 AND id = $2`,
+		updated_at = $26, participant_contact_id = $27, make_up = $28, cancel_deadline = $29 WHERE workspace_id = $1 AND id = $2`,
 		e.WorkspaceID, e.ID, e.EngagementID, e.EventTypeID, e.HostUserID, e.Title, e.Description, e.ClientNote, e.Mode,
 		e.MeetingProvider, e.MeetingURL, e.MeetingRef, e.Location, e.TimeZone, wallClock(e.StartsLocal), e.DurationMinutes, e.RRule,
 		e.UntilDate, e.Count, e.SkipHolidays, nonNil(e.Attendees), e.UnitsPerSession, e.UnitPrice, e.Currency, e.Sequence, e.UpdatedAt,
-		e.ParticipantContactID, e.MakeUp)
+		e.ParticipantContactID, e.MakeUp, e.CancelDeadline)
 	return affected(tag, err)
 }
 

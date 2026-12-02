@@ -1,13 +1,12 @@
 'use client'
 import { Callout } from '@helvetly/ui/components/callout'
 import { ChoiceCards } from '@helvetly/ui/components/choice-cards'
-import { describedBy, FormField } from '@helvetly/ui/components/form-field'
+import { FormField } from '@helvetly/ui/components/form-field'
 import { Input } from '@helvetly/ui/components/input'
 import { Loader } from '@helvetly/ui/components/loader'
 import { Segmented } from '@helvetly/ui/components/segmented'
 import { SwitchRow } from '@helvetly/ui/components/switch-row'
 import { Bell, CalendarDays, CalendarPlus, CalendarX2, MapPin } from 'lucide-react'
-import { useState } from 'react'
 
 import { apiFieldErrors, useSectionForm } from '@/components/section-form'
 import {
@@ -22,9 +21,7 @@ import { translate } from '@/lib/i18n'
 import { useCan } from '@/lib/permissions'
 import { useSession } from '@/lib/queries'
 import {
-  isClock,
-  MAX_NOTICE_MINUTES,
-  noticeUnit,
+  deadlineProblems,
   policySummary,
   strictPolicy,
   useSaveSchedulingSettings,
@@ -33,12 +30,11 @@ import {
 } from '@/lib/scheduling-settings'
 
 import { Calendars } from './calendars'
+import { CancelDeadlineFields } from './cancel-deadline'
 import { DurationSelect } from './duration-select'
 import { EventTypesSection } from './event-types'
 import { HolidaysSection } from './holidays'
 import { LeadTimeChips } from './lead-time-chips'
-import { NoticeInput } from './notice-input'
-import { WeekdayPicker } from './weekday-picker'
 
 type SectionId = 'booking' | 'policy' | 'reminders' | 'calendar'
 
@@ -47,11 +43,7 @@ const SECTIONS: { id: SectionId; fields: (keyof SchedulingSettings & string)[] }
   {
     id: 'policy',
     fields: [
-      'notice_minutes',
-      'notice_unit',
-      'cutoff_time',
-      'cutoff_days',
-      'cutoff_skips_holidays',
+      'cancel_deadline',
       'auto_approve_on_time',
       'late_cancel_counts',
       'no_show_counts',
@@ -66,17 +58,10 @@ const SECTIONS: { id: SectionId; fields: (keyof SchedulingSettings & string)[] }
 const AUTO_ATTEND_PRESETS = [60, 120, 240, 720, 1440, 2880, 4320, 10080]
 
 export function settingsProblems(values: SchedulingSettings) {
-  const problems: Record<string, string> = {}
-  if (
-    !Number.isInteger(values.notice_minutes) ||
-    values.notice_minutes < 0 ||
-    values.notice_minutes > MAX_NOTICE_MINUTES
+  const problems: Record<string, string> = deadlineProblems(
+    values.cancel_deadline,
+    'cancel_deadline.',
   )
-    problems.notice_minutes = translate('schedulingSettingsNoticeWindowRange')
-  if (values.cutoff_time !== null && !isClock(values.cutoff_time))
-    problems.cutoff_time = translate('schedulingSettingsCutoffInvalid')
-  if (values.cutoff_time !== null && values.cutoff_days.length === 0)
-    problems.cutoff_days = translate('schedulingSettingsCutoffDaysNeeded')
   const after = values.auto_attended_after_hours
   if (after !== null && (!Number.isInteger(after) || after < 1 || after > 720))
     problems.auto_attended_after_hours = translate('schedulingSettingsAutoAttendRange')
@@ -145,8 +130,9 @@ function SettingsForm({ saved, canEdit }: { saved: SchedulingSettings; canEdit: 
   })
   const v = form.values
   const e = form.errors
-  const [clock, setClock] = useState(v.cutoff_time ?? '14:00')
-  const unit = v.notice_unit ?? noticeUnit(v.notice_minutes)
+  const deadlineErrors = Object.fromEntries(
+    Object.entries(e).map(([key, message]) => [key.replace(/^cancel_deadline\./, ''), message]),
+  )
   const footer = (id: SectionId) => (canEdit ? form.section(id) : undefined)
 
   return (
@@ -229,78 +215,13 @@ function SettingsForm({ saved, canEdit }: { saved: SchedulingSettings; canEdit: 
               ]}
             />
           </FormField>
-          <FieldGrid>
-            <FormField
-              id="policy-notice"
-              label={translate('schedulingSettingsNotice')}
-              width="md"
-              error={e.notice_minutes}
-              status={translate(
-                v.notice_minutes === 0
-                  ? 'schedulingSettingsNoticeZero'
-                  : 'schedulingSettingsNoticeZeroHint',
-              )}
-            >
-              <NoticeInput
-                id="policy-notice"
-                value={v.notice_minutes}
-                unit={unit}
-                onUnit={(next) => form.set('notice_unit', next)}
-                onChange={(minutes) => {
-                  // The unit typed in stays the window's unit, also when the value would read as days.
-                  if (v.notice_unit === null) form.set('notice_unit', unit)
-                  form.set('notice_minutes', minutes)
-                }}
-                invalid={Boolean(e.notice_minutes)}
-              />
-            </FormField>
-          </FieldGrid>
-          <Callout tone={strictPolicy(v) ? 'warning' : 'info'}>{policySummary(v)}</Callout>
-          <SwitchRow
-            label={translate('schedulingSettingsCutoff')}
-            description={translate('schedulingSettingsCutoffDescription')}
-            checked={v.cutoff_time !== null}
-            onCheckedChange={(on) => form.set('cutoff_time', on ? clock : null)}
+          <CancelDeadlineFields
+            id="policy"
+            value={v.cancel_deadline}
+            onChange={(deadline) => form.set('cancel_deadline', deadline)}
+            errors={deadlineErrors}
           />
-          {v.cutoff_time !== null && (
-            <>
-              <FieldGrid>
-                <FormField
-                  id="policy-cutoff-time"
-                  label={translate('schedulingSettingsCutoffTime')}
-                  width="xs"
-                  error={e.cutoff_time}
-                >
-                  <Input
-                    {...describedBy('policy-cutoff-time', e.cutoff_time)}
-                    type="time"
-                    value={v.cutoff_time}
-                    onChange={(event) => {
-                      setClock(event.target.value)
-                      form.set('cutoff_time', event.target.value)
-                    }}
-                  />
-                </FormField>
-              </FieldGrid>
-              <FormField
-                id="policy-cutoff-days"
-                label={translate('schedulingSettingsCutoffDays')}
-                group
-                error={e.cutoff_days}
-              >
-                <WeekdayPicker
-                  label={translate('schedulingSettingsCutoffDays')}
-                  value={v.cutoff_days}
-                  onChange={(days) => form.set('cutoff_days', days)}
-                />
-              </FormField>
-              <SwitchRow
-                label={translate('schedulingSettingsCutoffSkipsHolidays')}
-                checked={v.cutoff_skips_holidays}
-                onCheckedChange={(on) => form.set('cutoff_skips_holidays', on)}
-              />
-            </>
-          )}
+          <Callout tone={strictPolicy(v) ? 'warning' : 'info'}>{policySummary(v)}</Callout>
           <SwitchRow
             label={translate('schedulingSettingsLateCounts')}
             description={translate('schedulingSettingsLateCountsDescription')}

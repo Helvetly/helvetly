@@ -1055,5 +1055,10 @@
   "Your verified email address remains a sign-in method.": "Ihre bestätigte E-Mail-Adresse bleibt eine Anmeldemethode.",
   "Your workspace permissions have changed. Ask again.": "Ihre Berechtigungen für den Arbeitsbereich haben sich geändert. Fragen Sie erneut.",
   "Your workspace permissions have changed. Cancel and ask again.": "Ihre Berechtigungen für den Arbeitsbereich haben sich geändert. Brechen Sie ab und fragen Sie erneut.",
-  "Choose one of the languages Helvetly is available in.": "Wählen Sie eine der Sprachen, in denen Helvetly verfügbar ist."
+  "Choose one of the languages Helvetly is available in.": "Wählen Sie eine der Sprachen, in denen Helvetly verfügbar ist.",
+  "Choose a weekday (1 = Monday … 7 = Sunday).": "Wählen Sie einen Wochentag (1 = Montag … 7 = Sonntag).",
+  "Choose a day of the month (1 to 31), or 0 for its last day.": "Wählen Sie einen Tag des Monats (1 bis 31) oder 0 für seinen letzten Tag.",
+  "Choose notice, cutoff, week or month.": "Wählen Sie notice, cutoff, week oder month.",
+  "Enter a time from 00:00 to 24:00.": "Geben Sie eine Uhrzeit von 00:00 bis 24:00 ein.",
+  "Choose a cancellation deadline, or null for the workspace's.": "Wählen Sie eine Absagefrist oder null für die des Arbeitsbereichs."
 }

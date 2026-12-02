@@ -93,7 +93,7 @@ func (s *Service) sessions(w http.ResponseWriter, r *http.Request, sess store.Po
 	if err != nil {
 		return err
 	}
-	list, err := s.sched.ClientSessions(r.Context(), sess.Workspace, sess.ClientID, sess.ParticipantID, deref(zone), when)
+	list, err := s.sched.ClientSessions(r.Context(), sess.Workspace, sess.ClientID, sess.ParticipantID, deref(zone), when, lang(r))
 	if err != nil {
 		return err
 	}

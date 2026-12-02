@@ -222,7 +222,7 @@ func (s *Service) RequestCancelMany(ctx context.Context, ws store.Workspace, cli
 			}
 			offered := offersMakeUp(set, e)
 			out.MakeUpOffered = out.MakeUpOffered || offered
-			req, err := s.askCancel(ctx, q, ws, set, &o, clientID, email, &in.Reason, in.MakeUp && offered)
+			req, err := s.askCancel(ctx, q, ws, set, e, &o, clientID, email, &in.Reason, in.MakeUp && offered)
 			if err != nil {
 				return err
 			}

@@ -10,6 +10,7 @@ import { useEffect } from 'react'
 import { ApiError, errorMessage, request } from '@/lib/api'
 import { translate } from '@/lib/i18n'
 import type { Decimal } from '@/lib/invoices'
+import type { CancelDeadline } from '@/lib/scheduling-settings'
 
 export type Status =
   | 'requested'
@@ -73,6 +74,8 @@ export type SchedEvent = {
   skip_holidays: boolean
   /** A series' own cancellation policy (on: move to the end); null follows the workspace's `cancel_policy`. */
   make_up: MakeUp | null
+  /** The series' own free-cancellation deadline; null follows its event type's, else the workspace's. */
+  cancel_deadline: CancelDeadline | null
   attendees: string[]
   units_per_session: Decimal | null
   unit_price: Decimal | null
@@ -375,6 +378,20 @@ export const schedulingApi = {
       await request<One<SchedEvent>>(
         `/scheduling/events/${enc(id)}/make-up`,
         send('PUT', { make_up }),
+      )
+    ).data,
+  /** A series' own free-cancellation deadline; null follows its event type's, else the workspace's. */
+  setCancelDeadline: async ({
+    id,
+    cancel_deadline,
+  }: {
+    id: string
+    cancel_deadline: CancelDeadline | null
+  }) =>
+    (
+      await request<One<SchedEvent>>(
+        `/scheduling/events/${enc(id)}/cancel-deadline`,
+        send('PUT', { cancel_deadline }),
       )
     ).data,
   busy: async (query: { from: string; to: string; host?: string }) =>

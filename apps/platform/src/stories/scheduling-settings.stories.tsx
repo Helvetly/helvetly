@@ -13,7 +13,9 @@ import {
   googleConnection,
   resetSchedulingSettings,
   sampleEventType,
+  savedEventTypes,
   savedHours,
+  savedSettings,
   schedulingCalls,
   schedulingSettingsHandlers,
 } from '@/mocks/scheduling-settings'
@@ -129,7 +131,11 @@ export const PolicySummary: Story = {
     await expect(callout).not.toHaveTextContent(/end of the series/)
     await userEvent.click(moveToEnd)
 
-    await userEvent.click(canvas.getByRole('switch', { name: 'Weekday cut-off' }))
+    await userEvent.click(canvas.getByRole('button', { name: 'Advanced' }))
+    await userEvent.selectOptions(
+      canvas.getByRole('combobox', { name: 'Deadline' }),
+      'By a time on the days before',
+    )
     await expect(callout).toHaveAttribute('data-tone', 'warning')
     await expect(callout).toHaveTextContent(
       'Free cancellation until 14:00 on the business day before the session.',
@@ -217,7 +223,7 @@ export const NoticeValidation: Story = {
   },
 }
 
-/** The API's own refusal of the window (422 with fields.notice_minutes) shows under the field. */
+/** The API's own refusal of the window (422 with fields."cancel_deadline.rule.notice_minutes") shows under the field. */
 export const NoticeRefusedByServer: Story = {
   parameters: {
     msw: {
@@ -228,7 +234,11 @@ export const NoticeRefusedByServer: Story = {
               error: {
                 code: 'validation_failed',
                 message: 'Check the fields.',
-                details: { fields: { notice_minutes: 'Enter between 0 minutes and 14 days.' } },
+                details: {
+                  fields: {
+                    'cancel_deadline.rule.notice_minutes': 'Enter between 0 minutes and 14 days.',
+                  },
+                },
               },
             },
             { status: 422 },
@@ -253,6 +263,159 @@ export const NoticeRefusedByServer: Story = {
     )
     await userEvent.click(policy.getByRole('button', { name: 'Save' }))
     await expect(await canvas.findByText('Enter between 0 minutes and 14 days.')).toBeVisible()
+  },
+}
+
+/**
+ * Advanced stays closed for a plain notice. Opened, it offers the kind of deadline (the week before here, which
+ * replaces the notice field), a deadline of its own for weekend sessions and skipping holidays; the summary words
+ * it as the portal will, and it is saved as one policy.
+ */
+export const AdvancedDeadline: Story = {
+  parameters: page('owner'),
+  render: () => (
+    <Shell>
+      <SchedulingSettingsPage />
+    </Shell>
+  ),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement)
+    const callout = await summary(canvasElement)
+    const advanced = canvas.getByRole('button', { name: 'Advanced' })
+    await expect(advanced).toHaveAttribute('aria-expanded', 'false')
+    await expect(canvas.queryByRole('combobox', { name: 'Deadline' })).not.toBeInTheDocument()
+
+    await userEvent.click(advanced)
+    await expect(advanced).toHaveAttribute('aria-expanded', 'true')
+    const kind = canvas.getByRole('combobox', { name: 'Deadline' })
+    await expect(kind).toHaveValue('notice')
+    // Holidays only matter once a deadline falls on a day.
+    await expect(
+      canvas.queryByRole('switch', { name: 'Skip holidays and days off' }),
+    ).not.toBeInTheDocument()
+
+    await userEvent.selectOptions(kind, 'By the end of the week before')
+    await expect(
+      canvas.queryByRole('textbox', { name: 'Free cancellation until' }),
+    ).not.toBeInTheDocument()
+    await expect(canvas.getByRole('combobox', { name: 'Day of the week before' })).toHaveValue('5')
+    await expect(canvas.getByRole('combobox', { name: 'Time' })).toHaveValue('18:00')
+    await expect(callout).toHaveTextContent(
+      'Free cancellation until Friday 18:00 of the week before. Holidays and days off don’t count for the deadline.',
+    )
+    await expect(callout).toHaveAttribute('data-tone', 'warning')
+    await expect(canvas.getByRole('switch', { name: 'Skip holidays and days off' })).toBeChecked()
+
+    await userEvent.click(
+      canvas.getByRole('switch', { name: 'Different deadline for weekend sessions' }),
+    )
+    await userEvent.selectOptions(
+      canvas.getByRole('combobox', { name: 'Weekend deadline' }),
+      'By the end of the month before',
+    )
+    await expect(callout).toHaveTextContent(
+      'Sessions on weekdays: free cancellation until Friday 18:00 of the week before. Sessions on weekends: free cancellation until the last day of the month before, 24:00.',
+    )
+
+    const policy = within(
+      canvasElement.querySelector<HTMLElement>('#scheduling-policy') ?? canvasElement,
+    )
+    await userEvent.click(policy.getByRole('button', { name: 'Save' }))
+    await waitFor(() =>
+      expect(savedSettings().cancel_deadline).toMatchObject({
+        rule: { kind: 'week', notice_minutes: 0, time: '18:00', weekday: 5 },
+        weekend: { kind: 'month', notice_minutes: 0, time: '24:00', day: 0 },
+        skip_holidays: true,
+      }),
+    )
+    // Loaded again from what was saved, Advanced opens by itself.
+    await waitFor(() =>
+      expect(canvas.getByRole('button', { name: 'Advanced' })).toHaveAttribute(
+        'aria-expanded',
+        'true',
+      ),
+    )
+    await expect(canvas.getByRole('combobox', { name: 'Weekend deadline' })).toHaveValue('month')
+  },
+}
+
+/** A saved policy that uses more than a notice opens Advanced, and a bad time from the server shows on its field. */
+export const AdvancedDeadlineSaved: Story = {
+  parameters: {
+    msw: {
+      handlers: [
+        http.put('/api/v1/scheduling/settings', () =>
+          HttpResponse.json(
+            {
+              error: {
+                code: 'validation_failed',
+                message: 'Check the fields.',
+                details: {
+                  fields: { 'cancel_deadline.rule.time': 'Enter a time from 00:00 to 24:00.' },
+                },
+              },
+            },
+            { status: 422 },
+          ),
+        ),
+        ...page('owner').msw.handlers,
+      ],
+    },
+  },
+  beforeEach: () =>
+    resetSchedulingSettings({
+      settings: {
+        cancel_deadline: {
+          rule: {
+            kind: 'month',
+            notice_minutes: 0,
+            notice_unit: '',
+            time: '12:00',
+            days: null,
+            weekday: 0,
+            day: 20,
+          },
+          weekend: null,
+          skip_holidays: false,
+        },
+      },
+    }),
+  render: () => (
+    <Shell>
+      <SchedulingSettingsPage />
+    </Shell>
+  ),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement)
+    const callout = await summary(canvasElement)
+    await expect(canvas.getByRole('button', { name: 'Advanced' })).toHaveAttribute(
+      'aria-expanded',
+      'true',
+    )
+    await expect(canvas.getByRole('combobox', { name: 'Deadline' })).toHaveValue('month')
+    await expect(canvas.getByRole('combobox', { name: 'Day of the month before' })).toHaveValue(
+      '20',
+    )
+    await expect(callout).toHaveTextContent(
+      'Free cancellation until the 20th of the month before, 12:00.',
+    )
+    await expect(callout).not.toHaveTextContent('Holidays')
+    await userEvent.selectOptions(
+      canvas.getByRole('combobox', { name: 'Day of the month before' }),
+      'Last day',
+    )
+    await expect(callout).toHaveTextContent(
+      'Free cancellation until the last day of the month before, 12:00.',
+    )
+    const policy = within(
+      canvasElement.querySelector<HTMLElement>('#scheduling-policy') ?? canvasElement,
+    )
+    await userEvent.click(policy.getByRole('button', { name: 'Save' }))
+    await expect(await canvas.findByText('Enter a time from 00:00 to 24:00.')).toBeVisible()
+    await expect(canvas.getByRole('combobox', { name: 'Time' })).toHaveAttribute(
+      'aria-invalid',
+      'true',
+    )
   },
 }
 
@@ -635,6 +798,65 @@ export const EventTypeDrawerEdit: Story = {
     await userEvent.clear(minutes)
     await userEvent.type(minutes, '30')
     await userEvent.click(drawer.getByRole('radio', { name: '30 min' }))
+  },
+}
+
+/**
+ * An event type follows the workspace's cancellation deadline, worded under the choice, until it gets its own: the
+ * same fields as the workspace's, starting from them. Back on the default it saves null.
+ */
+export const EventTypeDeadlineOverride: Story = {
+  parameters: page('owner'),
+  beforeEach: () => resetSchedulingSettings({ eventTypes: [sampleEventType] }),
+  render: () => (
+    <Shell>
+      <SchedulingSettingsPage />
+    </Shell>
+  ),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement)
+    await userEvent.click(await canvas.findByRole('button', { name: 'Edit Intro call' }))
+    const drawer = within(
+      await body(canvasElement).findByRole('dialog', { name: 'Edit event type' }),
+    )
+    const workspace = drawer.getByRole('radio', { name: 'Workspace default' })
+    await expect(workspace).toBeChecked()
+    await expect(
+      drawer.getByText('Free cancellation up to 24 hours before the session.'),
+    ).toBeVisible()
+    await expect(
+      drawer.queryByRole('textbox', { name: 'Free cancellation until' }),
+    ).not.toBeInTheDocument()
+
+    await userEvent.click(drawer.getByRole('radio', { name: 'Custom' }))
+    const amount = drawer.getByRole('textbox', { name: 'Free cancellation until' })
+    await expect(amount).toHaveValue('24')
+    await userEvent.click(drawer.getByRole('button', { name: 'Advanced' }))
+    await userEvent.selectOptions(
+      drawer.getByRole('combobox', { name: 'Deadline' }),
+      'By the end of the week before',
+    )
+    await userEvent.selectOptions(
+      drawer.getByRole('combobox', { name: 'Day of the week before' }),
+      'Thursday',
+    )
+    await userEvent.click(drawer.getByRole('button', { name: 'Save event type' }))
+    await waitFor(() =>
+      expect(savedEventTypes()[0]?.cancel_deadline).toMatchObject({
+        rule: { kind: 'week', weekday: 4, time: '18:00' },
+        weekend: null,
+      }),
+    )
+
+    await userEvent.click(await canvas.findByRole('button', { name: 'Edit Intro call' }))
+    const again = within(
+      await body(canvasElement).findByRole('dialog', { name: 'Edit event type' }),
+    )
+    await expect(again.getByRole('radio', { name: 'Custom' })).toBeChecked()
+    await expect(again.getByRole('combobox', { name: 'Deadline' })).toHaveValue('week')
+    await userEvent.click(again.getByRole('radio', { name: 'Workspace default' }))
+    await userEvent.click(again.getByRole('button', { name: 'Save event type' }))
+    await waitFor(() => expect(savedEventTypes()[0]?.cancel_deadline).toBeNull())
   },
 }
 

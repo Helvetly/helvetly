@@ -10,7 +10,6 @@ import (
 
 	"helvetly.com/api/internal/auth"
 	"helvetly.com/api/internal/recur"
-	"helvetly.com/api/internal/schedpolicy"
 	"helvetly.com/api/internal/store"
 )
 
@@ -603,7 +602,7 @@ func (s *Service) cancelOccurrence(w http.ResponseWriter, r *http.Request, sess 
 		}
 		late := as == "late"
 		if as == "" {
-			deadline, err := s.deadline(ctx, q, sess.Workspace, set, o.StartsAt)
+			deadline, err := s.deadline(ctx, q, sess.Workspace, set, e, o.StartsAt)
 			if err != nil {
 				return err
 			}
@@ -655,28 +654,6 @@ func (s *Service) cancelOccurrence(w http.ResponseWriter, r *http.Request, sess 
 	s.tell(ctx, cs)
 	auth.WriteJSON(w, http.StatusOK, data(out))
 	return nil
-}
-
-// deadline is the last moment an occurrence starting at start can be cancelled on time under the settings.
-func (s *Service) deadline(ctx context.Context, q store.Q, ws store.Workspace, set store.SchedSettings, start time.Time) (time.Time, error) {
-	holidays, err := holidaySet(ctx, q, ws.ID)
-	if err != nil {
-		return time.Time{}, err
-	}
-	return schedpolicy.Deadline(start, policyOf(set), holidays, ws.Location()), nil
-}
-
-func policyOf(set store.SchedSettings) schedpolicy.Policy {
-	p := schedpolicy.Policy{NoticeMinutes: set.NoticeMinutes, CutoffSkipsHolidays: set.CutoffSkipsHolidays, NoticeUnit: deref(set.NoticeUnit)}
-	if set.CutoffTime != nil {
-		if c, err := schedpolicy.ParseClock(*set.CutoffTime); err == nil {
-			p.Cutoff = &c
-		}
-	}
-	for _, d := range set.CutoffDays {
-		p.CutoffDays = append(p.CutoffDays, time.Weekday(d%7))
-	}
-	return p
 }
 
 // cancelOne cancels an open occurrence on time or late; a late one that counts logs its engagement entry.

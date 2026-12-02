@@ -365,7 +365,7 @@ func (s *Service) RequestCancel(ctx context.Context, ws store.Workspace, clientI
 		if err != nil {
 			return err
 		}
-		req, err := s.askCancel(ctx, q, ws, set, &o, clientID, email, note, false)
+		req, err := s.askCancel(ctx, q, ws, set, e, &o, clientID, email, note, false)
 		if err != nil {
 			return err
 		}
@@ -389,9 +389,9 @@ func (s *Service) RequestCancel(ctx context.Context, ws store.Workspace, clientI
 // the policy; an on-time request with auto_approve_on_time cancels at once (the request comes back approved, the
 // calendars are queued), any other waits for the business. makeUp keeps the client's wish for a session at the
 // series' end in its place.
-func (s *Service) askCancel(ctx context.Context, q store.Q, ws store.Workspace, set store.SchedSettings, o *store.SchedOccurrence,
-	clientID, email string, note *string, makeUp bool) (store.SchedRequest, error) {
-	deadline, err := s.deadline(ctx, q, ws, set, o.StartsAt)
+func (s *Service) askCancel(ctx context.Context, q store.Q, ws store.Workspace, set store.SchedSettings, e store.SchedEvent,
+	o *store.SchedOccurrence, clientID, email string, note *string, makeUp bool) (store.SchedRequest, error) {
+	deadline, err := s.deadline(ctx, q, ws, set, e, o.StartsAt)
 	if err != nil {
 		return store.SchedRequest{}, err
 	}
@@ -447,7 +447,7 @@ func (s *Service) RequestReschedule(ctx context.Context, ws store.Workspace, cli
 		if err != nil {
 			return err
 		}
-		deadline, err := s.deadline(ctx, q, ws, set, o.StartsAt)
+		deadline, err := s.deadline(ctx, q, ws, set, e, o.StartsAt)
 		if err != nil {
 			return err
 		}
