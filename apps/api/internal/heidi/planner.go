@@ -294,6 +294,14 @@ func (s *Service) planOperation(r *http.Request, sess store.Session, budget aimo
 		return status == 400 || status == 404 || status == 409 || status == 413 || status == 422
 	}
 	for i := 0; i <= maxLookups; i++ {
+		if operation == "client_action" {
+			t, err := s.clientActionStep(generate, sess)
+			if err != nil {
+				return answerOf(sess, ProviderReply{}, spent, err)
+			}
+			t.Tokens = spent
+			return t, nil
+		}
 		if operation == "interact_with_screen" {
 			controls, _ := offeredControls(r.PostFormValue("controls"))
 			t, err := s.screenAction(generate, controls)

@@ -3,9 +3,12 @@ import { dateLocale } from '@helvetly/i18n'
 import { Button } from '@helvetly/ui/components/button'
 import { ConfirmDialog } from '@helvetly/ui/components/confirm-dialog'
 import { HeidiSparkle } from '@helvetly/ui/components/heidi-mark'
+import { switchLanguage } from '@helvetly/ui/components/language-switcher'
+import { useSidebarIfAny } from '@helvetly/ui/components/sidebar'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@helvetly/ui/components/tooltip'
 import { cn } from '@helvetly/ui/lib/utils'
 import { AlertCircle, Check, Copy, FileText, RotateCw } from 'lucide-react'
+import { useTheme } from 'next-themes'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { lazy, Suspense, useRef, useState } from 'react'
@@ -42,6 +45,8 @@ function Actions({ actions, screen }: { actions: HeidiAction[]; screen?: BoundSc
   const openHref = useOpenHref()
   const [sending, setSending] = useState<Extract<HeidiAction, { id: 'send_invoice' }> | null>(null)
   const send = useSendInvoice()
+  const { setTheme } = useTheme()
+  const sidebar = useSidebarIfAny()
 
   const run = (action: HeidiAction) => {
     switch (action.id) {
@@ -61,6 +66,15 @@ function Actions({ actions, screen }: { actions: HeidiAction[]; screen?: BoundSc
         return openHref('/invoices/new')
       case 'send_invoice':
         return setSending(action)
+      // The same code as the language menu, the theme menu and ⌘B: the person sees the change at once.
+      case 'set_language':
+        return switchLanguage(action.value)
+      case 'set_theme':
+        return setTheme(action.value)
+      case 'toggle_sidebar':
+        return sidebar?.toggleSidebar()
+      case 'open_page':
+        return openHref(action.href)
     }
   }
 

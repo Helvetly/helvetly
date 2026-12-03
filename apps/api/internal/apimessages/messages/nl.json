@@ -792,6 +792,7 @@
   "The request has changed. Review the current changes before deciding.": "Het verzoek is gewijzigd. Bekijk de huidige wijzigingen voordat je beslist.",
   "The schedule and the client cannot change once there are entries or invoices.": "Je kunt het schema en de klant niet meer wijzigen zodra er boekingen of facturen zijn.",
   "The screen action could not be identified.": "De actie op het scherm kon niet worden herkend.",
+  "The interface action could not be identified.": "De actie in de interface kon niet worden herkend.",
   "The screen address is too long.": "Het schermadres is te lang.",
   "The session's date is outside the engagement's open periods: it has ended, or its period has not started yet.": "De datum van de sessie valt buiten de open periodes van de opdracht: de opdracht is beëindigd of de periode is nog niet begonnen.",
   "The start date must be on or before the end date.": "De begindatum moet op of vóór de einddatum vallen.",
