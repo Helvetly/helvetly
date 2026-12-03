@@ -1063,5 +1063,6 @@
   "Choose a day of the month (1 to 31), or 0 for its last day.": "Välj en dag i månaden (1 till 31), eller 0 för dess sista dag.",
   "Choose notice, cutoff, week or month.": "Välj notice, cutoff, week eller month.",
   "Enter a time from 00:00 to 24:00.": "Ange en tid från 00:00 till 24:00.",
-  "Choose a cancellation deadline, or null for the workspace's.": "Välj en avbokningsfrist, eller null för arbetsytans."
+  "Choose a cancellation deadline, or null for the workspace's.": "Välj en avbokningsfrist, eller null för arbetsytans.",
+  "The attachments are larger than one email can carry. Send fewer files, or download them to send yourself.": "Bilagorna är större än ett e-postmeddelande kan bära. Skicka färre filer, eller ladda ned dem och skicka dem själv."
 }

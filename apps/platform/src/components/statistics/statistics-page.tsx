@@ -471,10 +471,9 @@ function VATCard({ data }: { data: Statistics }) {
           />
         }
       >
-        <div
+        <section
           // a narrow screen scrolls the table sideways, by keyboard too
           tabIndex={0}
-          role="region"
           aria-label={translate(sales ? 'statsSalesTax' : 'statsVat')}
           className="overflow-x-auto rounded-md px-1 pb-2 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
         >
@@ -509,7 +508,7 @@ function VATCard({ data }: { data: Statistics }) {
               {row({ ...vat.total, current: false }, true)}
             </tbody>
           </table>
-        </div>
+        </section>
       </DashboardCard>
     </div>
   )
@@ -642,10 +641,9 @@ function Months({ data }: { data: Statistics }) {
           </ComposedChart>
         </ChartContainer>
         {table && (
-          <div
+          <section
             id="statistics-months"
             tabIndex={0}
-            role="region"
             aria-label={translate('statsMonthByMonth')}
             className="overflow-x-auto rounded-md focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
           >
@@ -684,7 +682,7 @@ function Months({ data }: { data: Statistics }) {
                 ))}
               </tbody>
             </table>
-          </div>
+          </section>
         )}
       </div>
     </DashboardCard>

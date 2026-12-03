@@ -2224,7 +2224,6 @@
   "notSavedRetry": " Inte sparat · Försök igen",
   "notSent": "Inte skickat",
   "notSentYet": "Inte skickat ännu",
-  "notSentYetSendItFromHereOrDownload": "Inte skickat ännu. Skicka det härifrån, eller ladda ner PDF-filen och skicka själv.",
   "notSet": "Inte inställd",
   "notSharedWithAnyoneYet": "Inte delat med någon ännu.",
   "notStarted": "Inte startat",
@@ -4824,7 +4823,6 @@
   "customDomainBenefitSetup": "En DNS-post, klar på några minuter",
   "optionalStep": "valfritt steg",
   "stepNotRecorded": "Skippad: inte registrerad",
-  "sendTip": "Granska och e-posta den till kunden. Inget skickas förrän du bekräftar.",
   "approval": "Godkännande",
   "approvals": "Godkännanden",
   "documentApprovals": "dokumentgodkännanden",
@@ -7067,5 +7065,13 @@
   "statsOtherCurrency": "{count, plural, one {# dokument} other {# dokument}} i {currency}",
   "statsLoadError": "Statistiken kunde inte läsas in.",
   "statsRetry": "Försök igen",
-  "statsLoading": "Läser in statistik"
+  "statsLoading": "Läser in statistik",
+  "editEmailAndAttachments": "Redigera e-post och bilagor…",
+  "notSentYetUseSendAboveOrDownload": "Inte skickad än. Använd Skicka längst upp, eller ladda ned PDF:en och skicka den själv.",
+  "emailAlsoAttached": "Även bifogat: {names}",
+  "attachFromComputer": "Från datorn",
+  "attachFromComputerTip": "Sparas med kundens dokument och bifogas sedan. Du kan också släppa filer här.",
+  "attachFromDocuments": "Från Dokument",
+  "attachmentsTooLargeForEmail": "Filerna är sammanlagt {size}; ett e-postmeddelande kan bära högst {max}. Ta bort några, eller ladda ned dem och skicka dem själv.",
+  "sendNowTip": "Skickar det nu med e-post till kunden, med PDF:en och det vanliga meddelandet. Använd gemet för att ändra e-postmeddelandet eller bifoga filer."
 }

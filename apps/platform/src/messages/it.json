@@ -2224,7 +2224,6 @@
   "notSavedRetry": " Non salvato · Riprova",
   "notSent": "Non inviato",
   "notSentYet": "Non ancora inviato",
-  "notSentYetSendItFromHereOrDownload": "Non ancora inviato. Invialo da qui oppure scarica PDF e invialo tu stesso.",
   "notSet": "Non impostato",
   "notSharedWithAnyoneYet": "Non ancora condiviso con nessuno.",
   "notStarted": "Non avviato",
@@ -4824,7 +4823,6 @@
   "customDomainBenefitSetup": "Un solo record DNS, pronto in pochi minuti",
   "optionalStep": "facoltativo",
   "stepNotRecorded": "Saltato: non registrato",
-  "sendTip": "Controlla e invia via e-mail al cliente. Nulla parte prima della tua conferma.",
   "approval": "Approvazione",
   "approvals": "Approvazioni",
   "documentApprovals": "le approvazioni dei documenti",
@@ -7067,5 +7065,13 @@
   "statsOtherCurrency": "{count, plural, one {# documento} other {# documenti}} in {currency}",
   "statsLoadError": "Non è stato possibile caricare le statistiche.",
   "statsRetry": "Riprova",
-  "statsLoading": "Caricamento delle statistiche"
+  "statsLoading": "Caricamento delle statistiche",
+  "editEmailAndAttachments": "Modifica e-mail e allegati…",
+  "notSentYetUseSendAboveOrDownload": "Non ancora inviata. Usate «Invia» in alto, oppure scaricate il PDF e inviatelo voi stessi.",
+  "emailAlsoAttached": "Allegati anche: {names}",
+  "attachFromComputer": "Dal computer",
+  "attachFromComputerTip": "Salvato tra i documenti del cliente, poi allegato. Potete anche trascinare qui i file.",
+  "attachFromDocuments": "Da Documenti",
+  "attachmentsTooLargeForEmail": "Questi file sommano {size}; un'e-mail può contenerne al massimo {max}. Rimuovetene alcuni, oppure scaricateli e inviateli voi stessi.",
+  "sendNowTip": "Lo invia ora per e-mail al cliente, con il PDF e il messaggio abituale. Per modificare l'e-mail o allegare file, usate la graffetta."
 }

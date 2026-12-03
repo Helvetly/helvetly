@@ -1063,5 +1063,6 @@
   "Choose a day of the month (1 to 31), or 0 for its last day.": "Kies een dag van de maand (1 tot 31), of 0 voor de laatste dag.",
   "Choose notice, cutoff, week or month.": "Kies notice, cutoff, week of month.",
   "Enter a time from 00:00 to 24:00.": "Voer een tijd in van 00:00 tot 24:00.",
-  "Choose a cancellation deadline, or null for the workspace's.": "Kies een annuleringstermijn, of null voor die van de werkruimte."
+  "Choose a cancellation deadline, or null for the workspace's.": "Kies een annuleringstermijn, of null voor die van de werkruimte.",
+  "The attachments are larger than one email can carry. Send fewer files, or download them to send yourself.": "De bijlagen zijn groter dan één e-mail kan bevatten. Verstuur minder bestanden, of download ze en verstuur ze zelf."
 }

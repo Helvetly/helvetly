@@ -14,7 +14,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from '@helvetly/ui/components
 import { formatDate } from '@helvetly/ui/lib/format'
 import { cn } from '@helvetly/ui/lib/utils'
 import { useQueryClient } from '@tanstack/react-query'
-import { ArrowRight, MailCheck, MailX } from 'lucide-react'
+import { ArrowRight, MailCheck, MailX, Send } from 'lucide-react'
 import { useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { toast } from 'sonner'
 
@@ -30,9 +30,11 @@ import {
   type Fix,
 } from '@/components/fix-list'
 import { RecordLink } from '@/components/record-link'
+import { useQuickSend } from '@/components/send-split-button'
 import { ApiError, errorMessage } from '@/lib/api'
-import { recipientPeople, useClient } from '@/lib/clients'
-import { useInvoiceEmailDraft } from '@/lib/email-texts'
+import { emailAttachmentCap, useBilling } from '@/lib/billing'
+import { clientQuery, recipientPeople, useClient } from '@/lib/clients'
+import { invoiceDraftQuery, useInvoiceEmailDraft } from '@/lib/email-texts'
 import { translate } from '@/lib/i18n'
 import {
   documentName,
@@ -55,6 +57,8 @@ import {
   type SendInput,
 } from '@/lib/invoices'
 
+import { attachmentsTooLarge, SendAttachments, type ExtraAttachment } from './send-attachments'
+
 /** A small form dialog: title, a line of context, the fields, Cancel + the action. */
 export function FormDialog({
   title,
@@ -66,10 +70,13 @@ export function FormDialog({
   children,
   aside,
   wide = false,
+  actionIcon,
 }: {
   title: string
   description: ReactNode
   action: string
+  /** Shown before the action's label, e.g. a send's paper plane. */
+  actionIcon?: ReactNode
   pending: boolean
   onSubmit: () => void
   onClose: () => void
@@ -106,7 +113,14 @@ export function FormDialog({
               {translate('cancel')}
             </Button>
             <Button type="submit" disabled={pending}>
-              {pending ? translate('working') : action}
+              {pending ? (
+                translate('working')
+              ) : (
+                <>
+                  {actionIcon}
+                  {action}
+                </>
+              )}
             </Button>
           </div>
         </form>
@@ -489,6 +503,48 @@ export function recipientErrors(to: string, cc: string, bcc = ''): Record<string
   return found
 }
 
+/**
+ * The drawer's Send: emails the invoice at once to the address the dialog would prefill (the draft's, else the
+ * client's billing email, else its email) with the draft's subject and message; else the dialog opens.
+ */
+export function useQuickSendInvoice(invoice: InvoiceListItem, onCompose: () => void) {
+  const queryClient = useQueryClient()
+  const send = useSendInvoice()
+  return useQuickSend({
+    onCompose,
+    refresh: invoiceKeys.detail(invoice.id),
+    prepare: async () => {
+      const [draft, client] = await Promise.all([
+        queryClient.fetchQuery(invoiceDraftQuery(invoice.id)),
+        queryClient.fetchQuery(clientQuery(invoice.client.id)).catch(() => null),
+      ])
+      const to = draft.to.join(', ') || (client?.billing_email ?? client?.email ?? '')
+      if (
+        Object.keys(recipientErrors(to, '')).length ||
+        !draft.subject.trim() ||
+        !draft.message.trim()
+      )
+        return null
+      const input: SendInput = {
+        to: emails(to),
+        subject: draft.subject.trim(),
+        message: draft.message.trim(),
+        ...(draft.amount_due !== undefined ? { expected_amount_due: draft.amount_due } : {}),
+      }
+      return {
+        input,
+        post: async (body: SendInput) => {
+          await send.mutateAsync({ id: invoice.id, input: body })
+          return translate('sentTo', {
+            value1: documentName(invoice),
+            value2: emails(to).join(', '),
+          })
+        },
+      }
+    },
+  })
+}
+
 /** Sends the issued document by email with its PDF attached, or only marks it sent to send it yourself. */
 export function SendDialog({
   invoice,
@@ -509,6 +565,9 @@ export function SendDialog({
   const [message, setMessage] = useState<string | null>(null)
   const [errors, setErrors] = useState<Record<string, string>>({})
   const [mailDown, setMailDown] = useState(false)
+  const [extra, setExtra] = useState<ExtraAttachment[]>([])
+  const [uploading, setUploading] = useState(false)
+  const cap = emailAttachmentCap(useBilling().data)
   const send = useSendInvoice()
   const recipients = to ?? (draft.data?.to.join(', ') || fallback)
   const shownSubject = subject ?? draft.data?.subject ?? ''
@@ -532,7 +591,12 @@ export function SendDialog({
           }
           if (error instanceof ApiError && error.status === 409) void draft.refetch()
           const fromServer = fieldErrors(error)
-          if (Object.keys(fromServer).length) setErrors(fromServer)
+          // A refused attachment has no field of its own here: its message is the toast.
+          const attachment = Object.entries(fromServer).find(([key]) =>
+            key.startsWith('document_ids'),
+          )?.[1]
+          if (attachment) toast.error(attachment)
+          else if (Object.keys(fromServer).length) setErrors(fromServer)
           else toast.error(errorMessage(error))
         },
       },
@@ -546,10 +610,11 @@ export function SendDialog({
       ...(shownMessage.trim() ? {} : { message: translate('emailMessageRequired') }),
     }
     setErrors(found)
-    if (Object.keys(found).length) return
+    if (Object.keys(found).length || attachmentsTooLarge(extra, cap)) return
     run(
       {
         to: list,
+        ...(extra.length ? { document_ids: extra.map((file) => file.id) } : {}),
         ...(emails(cc).length ? { cc: emails(cc) } : {}),
         ...(emails(bcc).length ? { bcc: emails(bcc) } : {}),
         ...(draft.data?.amount_due !== undefined
@@ -572,8 +637,9 @@ export function SendDialog({
         name: invoice.client.name,
       })}
       action={translate('send')}
+      actionIcon={<Send />}
       wide
-      pending={send.isPending || markSent.pending}
+      pending={send.isPending || markSent.pending || uploading}
       onSubmit={submit}
       onClose={onClose}
       aside={
@@ -607,13 +673,20 @@ export function SendDialog({
         disabled={draft.isPending}
         errors={errors}
         replyTo={draft.data?.reply_to}
-        attachments={[`${documentName(invoice)}.pdf`]}
         context={{
           document: documentName(invoice),
           client: invoice.client.name,
           amount: formatMoney(invoice.amount_due, invoice.currency),
           due_date: formatDate(invoice.due_date),
         }}
+      />
+      <SendAttachments
+        id="send-attachments"
+        fixed={[`${documentName(invoice)}.pdf`]}
+        clientId={invoice.client.id}
+        extra={extra}
+        onChange={setExtra}
+        onUploading={setUploading}
       />
     </FormDialog>
   )

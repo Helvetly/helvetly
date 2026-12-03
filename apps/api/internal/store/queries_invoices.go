@@ -282,6 +282,8 @@ type Delivery struct {
 	SentAt time.Time `json:"sent_at"`
 	SentBy *Uploader `json:"sent_by"`
 	Kind   string    `json:"kind"` // invoice (the document itself) or payment_confirmation
+	// Attachments: the names of the files a member added besides the document's own; written only, read by InvoiceEmails.
+	Attachments []string `json:"-"`
 }
 
 type InvoiceListItem struct {
@@ -895,8 +897,12 @@ func (q Q) RefundAvailableOn(ctx context.Context, id, day string, payable Money)
 
 // CreateDelivery records a send; userID is nil when the system sent it (an instalment plan).
 func (q Q) CreateDelivery(ctx context.Context, invoiceID string, userID *string, d Delivery) error {
-	_, err := q.db.Exec(ctx, `INSERT INTO invoice_deliveries (id, invoice_id, recipients, cc, bcc, sent_by, sent_at, kind)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, coalesce(nullif($8, ''), 'invoice'))`, d.ID, invoiceID, d.To, d.Cc, d.Bcc, userID, d.SentAt, d.Kind)
+	attachments := d.Attachments
+	if attachments == nil {
+		attachments = []string{}
+	}
+	_, err := q.db.Exec(ctx, `INSERT INTO invoice_deliveries (id, invoice_id, recipients, cc, bcc, sent_by, sent_at, kind, attachments)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, coalesce(nullif($8, ''), 'invoice'), $9)`, d.ID, invoiceID, d.To, d.Cc, d.Bcc, userID, d.SentAt, d.Kind, attachments)
 	return err
 }
 
@@ -932,22 +938,24 @@ type InvoiceEmail struct {
 	Level     *int      `json:"level"`     // a dunning notice's step, of Levels
 	Levels    *int      `json:"levels"`
 	Title     *string   `json:"title"` // a dunning notice's stored title; nil for one sent before titles were stored
+	// Attachments: the names of the files a member added to the email besides the document's own.
+	Attachments []string `json:"attachments"`
 }
 
 // InvoiceEmails: every email of the invoice, newest first. The caller has checked the invoice is the workspace's.
 func (q Q) InvoiceEmails(ctx context.Context, workspaceID, invoiceID string) ([]InvoiceEmail, error) {
-	rows, err := q.db.Query(ctx, `SELECT e.id, e.kind, e.sent_at, e.recipients, e.cc, e.confirmed, e.seq, e.level, e.levels, e.title,
+	rows, err := q.db.Query(ctx, `SELECT e.id, e.kind, e.sent_at, e.recipients, e.cc, e.confirmed, e.seq, e.level, e.levels, e.title, e.attachments,
 			u.id, u.name, `+avatarColumn+`
 		FROM (
 			SELECT d.id, d.kind, d.sent_at, d.recipients, d.cc, d.sent_by, d.confirmed, d.seq, NULL::int AS level, NULL::int AS levels,
-				NULL::text AS title FROM invoice_deliveries d WHERE d.invoice_id = $2
+				NULL::text AS title, d.attachments FROM invoice_deliveries d WHERE d.invoice_id = $2
 			UNION ALL
 			SELECT 'dun_' || CASE WHEN n.seq > 0 THEN n.seq || '_' ELSE '' END || n.level, 'dunning', n.sent_at, ARRAY[n.email], '{}',
-				n.sent_by, n.confirmed, NULLIF(n.seq, 0), n.level, n.levels, n.title
+				n.sent_by, n.confirmed, NULLIF(n.seq, 0), n.level, n.levels, n.title, '{}'
 			FROM dunning_notices n WHERE n.workspace_id = $1 AND n.invoice_id = $2
 			UNION ALL
 			SELECT 'rem_' || l.seq || '_' || l.kind || '_' || l.offset_days, 'instalment_reminder', l.sent_at, coalesce(l.recipients, '{}'),
-				'{}', NULL, l.confirmed, l.seq, NULL, NULL, NULL
+				'{}', NULL, l.confirmed, l.seq, NULL, NULL, NULL, '{}'
 			FROM reminder_log l WHERE l.workspace_id = $1 AND l.target_id = $2
 		) e LEFT JOIN users u ON u.id = e.sent_by ORDER BY e.sent_at DESC, e.id DESC`, workspaceID, invoiceID)
 	if err != nil {
@@ -956,7 +964,7 @@ func (q Q) InvoiceEmails(ctx context.Context, workspaceID, invoiceID string) ([]
 	return pgx.CollectRows(rows, func(r pgx.CollectableRow) (InvoiceEmail, error) {
 		var e InvoiceEmail
 		var uid, uname, uavatar *string
-		err := r.Scan(&e.ID, &e.Kind, &e.SentAt, &e.To, &e.Cc, &e.Confirmed, &e.Seq, &e.Level, &e.Levels, &e.Title, &uid, &uname, &uavatar)
+		err := r.Scan(&e.ID, &e.Kind, &e.SentAt, &e.To, &e.Cc, &e.Confirmed, &e.Seq, &e.Level, &e.Levels, &e.Title, &e.Attachments, &uid, &uname, &uavatar)
 		e.SentBy = uploader(uid, uname, uavatar)
 		return e, err
 	})

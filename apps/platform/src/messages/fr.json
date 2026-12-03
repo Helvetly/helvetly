@@ -2224,7 +2224,6 @@
   "notSavedRetry": " Non enregistré · Réessayer",
   "notSent": "Non envoyé",
   "notSentYet": "Pas encore envoyé",
-  "notSentYetSendItFromHereOrDownload": "Pas encore envoyé. Envoyez-le à partir d’ici, ou téléchargez le PDF et envoyez-le vous-même.",
   "notSet": "Non défini",
   "notSharedWithAnyoneYet": "Pas encore partagé avec qui que ce soit.",
   "notStarted": "Non démarré",
@@ -4824,7 +4823,6 @@
   "customDomainBenefitSetup": "Un seul enregistrement DNS, prêt en quelques minutes",
   "optionalStep": "facultatif",
   "stepNotRecorded": "Ignoré : non enregistré",
-  "sendTip": "Vérifier et envoyer par e-mail au client. Rien ne part avant votre confirmation.",
   "approval": "Approbation",
   "approvals": "Approbations",
   "documentApprovals": "les approbations de documents",
@@ -7067,5 +7065,13 @@
   "statsOtherCurrency": "{count, plural, one {# document} other {# documents}} en {currency}",
   "statsLoadError": "Les statistiques n’ont pas pu être chargées.",
   "statsRetry": "Réessayer",
-  "statsLoading": "Chargement des statistiques"
+  "statsLoading": "Chargement des statistiques",
+  "editEmailAndAttachments": "Modifier l'e-mail et les pièces jointes…",
+  "notSentYetUseSendAboveOrDownload": "Pas encore envoyée. Utilisez « Envoyer » en haut, ou téléchargez le PDF et envoyez-le vous-même.",
+  "emailAlsoAttached": "Également joint : {names}",
+  "attachFromComputer": "Depuis l'ordinateur",
+  "attachFromComputerTip": "Enregistré avec les documents du client, puis joint. Vous pouvez aussi déposer des fichiers ici.",
+  "attachFromDocuments": "Depuis Documents",
+  "attachmentsTooLargeForEmail": "Ces fichiers totalisent {size} ; un e-mail peut en contenir au plus {max}. Retirez-en quelques-uns, ou téléchargez-les pour les envoyer vous-même.",
+  "sendNowTip": "L'envoie maintenant par e-mail au client, avec son PDF et le message habituel. Pour modifier l'e-mail ou joindre des fichiers, utilisez le trombone."
 }
