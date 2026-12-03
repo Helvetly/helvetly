@@ -25,7 +25,8 @@ func NewFrame(pdf *fpdf.Fpdf, txt *pdffont.Text, lang string, logo []byte, pageH
 	}
 	d := Document{Logo: logo}
 	d.Invoice.Language = lang
-	return &Frame{r: &renderer{pdf: pdf, txt: txt, l: l, d: d, bottom: pageBottom, offset: 297 - pageH}}
+	pageW, _ := pdf.GetPageSize()
+	return &Frame{r: &renderer{pdf: pdf, txt: txt, l: l, d: d, bottom: pageBottom, offset: 297 - pageH, pageW: pageW}}
 }
 
 // Header draws the logo and, right-aligned, the title and its label: value pairs; it returns the y below them.
@@ -36,15 +37,16 @@ func (f *Frame) Parties(y float64, leftHeading, rightHeading string, a, b store.
 	return f.r.partiesUnder(y, leftHeading, rightHeading, a, b)
 }
 
-// Footer prints the contact line and the page text ("Page 1 of 2") as invoices do; call it from the footer func.
-func (f *Frame) Footer(contact, page string) {
+// Footer prints the contact line and, centred on the page as invoices do, the texts that are not empty (a label and
+// the page text, "Page 1 of 2"); call it from the footer func.
+func (f *Frame) Footer(contact string, texts ...string) {
 	r := f.r
 	r.set("", 8)
 	r.pdf.SetTextColor(110, 110, 110)
 	if contact != "" {
-		r.cell(left, contactY-r.offset, contentW, 4, contact, "C")
+		r.cell(0, contactY-r.offset, r.pageW, 4, contact, "C")
 	}
-	r.cell(left, pageNoY-r.offset, contentW, 4, withHelvetly(page, r.l, f.SentWith), "C")
+	r.cell(0, pageNoY-r.offset, r.pageW, 4, footerLine(r.l, f.SentWith, texts...), "C")
 	r.pdf.SetTextColor(0, 0, 0)
 }
 

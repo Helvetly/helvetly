@@ -211,7 +211,7 @@ func TestRenderLetter(t *testing.T) {
 		want, not  []string
 	}{
 		{"to a client, signed", true, true, []string{"Absender", "Empfänger", "Müller AG", "Unterschriften"}, []string{"Vertrag 2026", "Auftraggeber"}},
-		{"to nobody, unsigned", false, false, []string{"Seite 1 von"}, []string{"Vertrag 2026", "Empfänger", "Unterschriften", "Müller AG"}},
+		{"to nobody, unsigned", false, false, nil, []string{"Seite 1 von", "Vertrag 2026", "Empfänger", "Unterschriften", "Müller AG"}},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
