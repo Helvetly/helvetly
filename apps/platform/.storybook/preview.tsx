@@ -43,6 +43,22 @@ const queryCache = () =>
     },
   })
 
+// The story's query client, so afterEach can wait for what the play left in flight.
+let storyClient: QueryClient | null = null
+
+/** Resolves once nothing is saving or loading, or after `cap` ms: a story may hold a request open on purpose. */
+const idle = (client: QueryClient | null, cap: number) =>
+  new Promise<void>((resolve) => {
+    const end = Date.now() + cap
+    const check = () => {
+      if (!client || (client.isMutating() === 0 && client.isFetching() === 0) || Date.now() > end)
+        resolve()
+      else setTimeout(check, 20)
+    }
+    check()
+  })
+const frame = () => new Promise((resolve) => requestAnimationFrame(resolve))
+
 function StoryProviders({
   children,
   ownMain,
@@ -67,6 +83,12 @@ function StoryProviders({
     })
     return queryClient
   })
+  useEffect(() => {
+    storyClient = client
+    return () => {
+      if (storyClient === client) storyClient = null
+    }
+  }, [client])
   // The upgrade drawer's state is app-wide: a story leaving it open must not open it in the next.
   useEffect(() => closeUpgrade, [])
   const Surface = ownMain ? 'div' : 'main'
@@ -120,6 +142,12 @@ const preview: Preview = {
   },
   // Every story, after its play: no visible control's focus ring is cut off by an ancestor's overflow.
   afterEach: async () => {
+    // This runs before the accessibility check. A play may end while a save it started is still pending: the buttons
+    // it disabled are enabled only when it settles, and fade back in (Button's transition), so the check would measure
+    // a half-transparent button. Wait for the requests, React's render of their result and the transitions it starts.
+    await idle(storyClient, 3000)
+    await frame()
+    await frame()
     // Measure the settled layout: a drawer still sliding in or a list still growing is not a cut-off.
     const finite = document
       .getAnimations()
