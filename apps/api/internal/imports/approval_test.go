@@ -21,7 +21,7 @@ func TestUploadNeedsTheUploadersOwnApproval(t *testing.T) {
 	for _, err := range []error{ // the same person approved in another workspace
 		e.db.CreateWorkspace(ctx, store.Workspace{ID: "ws_b", Name: "ws_b"}, "UTC", now),
 		e.db.JoinMember(ctx, "ws_b", "usr_b", "owner", nil, now),
-		e.db.SetAIConsent(ctx, "ws_b", "usr_b", true, now),
+		e.db.SetAIConsent(ctx, "ws_b", "usr_b", true, "", "", now),
 	} {
 		if err != nil {
 			t.Fatal(err)
@@ -46,7 +46,7 @@ func TestUploadNeedsTheUploadersOwnApproval(t *testing.T) {
 func TestQueuedReadingNeedsTheUploaderAsTheyAreNow(t *testing.T) {
 	for name, change := range map[string]func(e *env) error{
 		"approval withdrawn": func(e *env) error {
-			return e.db.SetAIConsent(context.Background(), "ws_a", "usr_m", false, time.Now().Add(time.Second))
+			return e.db.SetAIConsent(context.Background(), "ws_a", "usr_m", false, "", "", time.Now().Add(time.Second))
 		},
 		"approval of an earlier notice": func(e *env) error {
 			storetest.OutdateAIConsent(e.t, e.raw, "ws_a", "usr_m")

@@ -131,8 +131,13 @@ export function AIApprovalProvider({ children }: { children: ReactNode }) {
     }
   }, [identity, settle])
 
-  const approve = useMutation<{ data: HeidiConsent }, Error, { ask: Ask; version: string }>({
-    mutationFn: ({ version }) => heidiApi.setConsent(true, version),
+  const approve = useMutation<
+    { data: HeidiConsent },
+    Error,
+    { ask: Ask; version: string; language: string }
+  >({
+    mutationFn: ({ version, language }) =>
+      heidiApi.setConsent({ granted: true, version, language, method: 'checkbox' }),
     onSuccess: ({ data }, { ask }) => {
       // A late answer for a question already dropped (Not now, another workspace) changes nothing here.
       if (pending.current !== ask || current.current !== ask.identity) return
@@ -298,7 +303,11 @@ export function AIApprovalProvider({ children }: { children: ReactNode }) {
               onClick={() =>
                 pending.current &&
                 text &&
-                approve.mutate({ ask: pending.current, version: text.version })
+                approve.mutate({
+                  ask: pending.current,
+                  version: text.version,
+                  language: text.language,
+                })
               }
             >
               {approve.isPending

@@ -194,7 +194,7 @@ func TestAuditPlanAndRunAllowance(t *testing.T) {
 	check(db.CreateWorkspace(ctx, ws, ws.Timezone, now))
 	check(db.CreateUser(ctx, user, now))
 	check(db.AddMember(ctx, ws.ID, user.ID, "owner", now))
-	check(db.SetAIConsent(ctx, ws.ID, user.ID, true, now))
+	check(db.SetAIConsent(ctx, ws.ID, user.ID, true, "", "", now))
 	a := &sessionAuth{current: store.Session{User: user, Workspace: ws, Role: "owner"}}
 	svc := New(db, a, nil, &aimodel.Fake{}, aimodel.Budget{})
 	svc.now = func() time.Time { return now }
@@ -301,7 +301,7 @@ func TestAuditRoutesScopeConsentCacheAndOriginals(t *testing.T) {
 	if file.opened != 0 {
 		t.Fatal("read before consent")
 	}
-	check(db.SetAIConsent(ctx, ws.ID, user.ID, true, now))
+	check(db.SetAIConsent(ctx, ws.ID, user.ID, true, "", "", now))
 	var r report
 	full := call("", 200)
 	if string(call("?areas=", 200)) != string(full) {
@@ -366,7 +366,7 @@ func TestAuditRoutesScopeConsentCacheAndOriginals(t *testing.T) {
 		t.Fatal(string(payload))
 	}
 	a.current.Role = "owner"
-	check(db.SetAIConsent(ctx, ws.ID, user.ID, false, now))
+	check(db.SetAIConsent(ctx, ws.ID, user.ID, false, "", "", now))
 	call("", 403)
 	call("/documents/own", 403)
 	_, err = db.AuditSource(ctx, "outside", "en", "own")

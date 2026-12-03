@@ -131,7 +131,10 @@ test('approving writes only the own approval, runs the action once, and is not a
   )
   await userEvent.click(screen.getByRole('button', { name: 'Approve and continue' }))
   await waitFor(() => expect(answers.toSorted()).toEqual([false, true]))
-  expect(puts).toEqual([{ granted: true, version: aiNotice.version }])
+  // the checkbox approval names the version and the language the notice was served in
+  expect(puts).toEqual([
+    { granted: true, version: aiNotice.version, language: 'en', method: 'checkbox' },
+  ])
   await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
   await run()
   await waitFor(() => expect(answers).toHaveLength(3))
@@ -332,7 +335,7 @@ test('a notice that fails to load cannot be approved; trying again shows it', as
 })
 
 test('a notice that changed while shown is shown again and approved only when the person approves it', async () => {
-  const old = { ...aiNotice, version: '2000-01-01', lead: 'The earlier notice.' }
+  const old = { ...aiNotice, version: '2000-01-01', language: 'de', lead: 'The earlier notice.' }
   let reads = 0
   const puts: { granted: boolean; version: string }[] = []
   server.use(
@@ -369,15 +372,17 @@ test('a notice that changed while shown is shown again and approved only when th
   )
   await waitFor(() => expect(dialog).toHaveAccessibleDescription(aiNotice.lead))
   expect(answers).toEqual([]) // never approved on the person's behalf
-  expect(puts).toEqual([{ granted: true, version: '2000-01-01' }])
+  expect(puts).toEqual([
+    { granted: true, version: '2000-01-01', language: 'de', method: 'checkbox' },
+  ])
   await userEvent.click(
     await screen.findByRole('checkbox', { name: /I have read what Helvetly sends/ }),
   )
   await userEvent.click(screen.getByRole('button', { name: 'Approve and continue' }))
   await waitFor(() => expect(answers).toEqual([true]))
   expect(puts).toEqual([
-    { granted: true, version: '2000-01-01' },
-    { granted: true, version: aiNotice.version },
+    { granted: true, version: '2000-01-01', language: 'de', method: 'checkbox' },
+    { granted: true, version: aiNotice.version, language: 'en', method: 'checkbox' },
   ])
 })
 

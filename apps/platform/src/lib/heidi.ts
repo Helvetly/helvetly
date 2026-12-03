@@ -167,11 +167,17 @@ export type HeidiConsent = {
   current_version: string
   changed_at: string | null
   changed_by: string
+  /** How the latest choice was made (`checkbox`, `settings`); null for choices from before it was recorded. */
+  method: string | null
+  /** The language of the notice an approval was given for; null for withdrawals and older choices. */
+  language: string | null
 }
 
 /** The AI-use notice people approve, from the API in the page's language; point ids pick the icons. */
 export type AINotice = {
   version: string
+  /** The language the texts are in (English where there is no translation); an approval sends it back. */
+  language: string
   title: string
   lead: string
   sections: { id: string; title: string; points: { id: string; text: string }[] }[]
@@ -499,12 +505,15 @@ export const heidiApi = {
     request<{ data: HeidiConsent; notice: AINotice }>(
       `/heidi/consent?${new URLSearchParams({ lang: locale })}`,
     ),
-  /** Approving names the notice version that was shown; the server refuses any other (ai_consent_version_changed). */
-  setConsent: (granted: boolean, version: string) =>
-    request<{ data: HeidiConsent }>('/heidi/consent', {
-      method: 'PUT',
-      json: { granted, version },
-    }),
+  /**
+   * Approving names the notice version and language that were shown; the server refuses any other version
+   * (ai_consent_version_changed). `method`: `checkbox` for an approval in the dialog, `settings` for a withdrawal there.
+   */
+  setConsent: (
+    consent:
+      | { granted: true; version: string; language: string; method: 'checkbox' }
+      | { granted: false; method: 'settings' },
+  ) => request<{ data: HeidiConsent }>('/heidi/consent', { method: 'PUT', json: consent }),
   /** The page's suggestions; `client` is the client open in its drawer, whose topics come first. */
   suggestions: (page: HeidiPage, client?: string) =>
     request<{ data: HeidiSuggestion[] }>(

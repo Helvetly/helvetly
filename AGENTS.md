@@ -660,7 +660,8 @@ are the reference.
   `ledger/us.go`). Session-only, read access to invoices or expenses, audited `ledger.exported`.
 - **Optional integrations**: Stripe billing (`internal/billing`, off without `STRIPE_SECRET_KEY`), the AI model
   (`internal/aimodel`, off without `OPENAI_API_KEY`, gated by each user's approval in each workspace
-  and a monthly token budget per pool: Heidi's chat (`ai_tokens_per_month`) and the automation pool of AI import
+  (`workspace_ai_consents`, append-only: each row records `method`, `checkbox` or `settings`, and an approval the
+  served notice's `language`; NULL on older rows, never backfilled) and a monthly token budget per pool: Heidi's chat (`ai_tokens_per_month`) and the automation pool of AI import
   and document filing (`ai_automation_tokens_per_month`), never one for the other; each call reserves its tokens
   and rate-card cost first. AI token packs (`billing.ai_packs` of the offer, `ai_token_packs`) top up one pool on Pro
   and Business for 3 months: `store.SaveHeidiUsage` draws the month's usage beyond the plan's allowance

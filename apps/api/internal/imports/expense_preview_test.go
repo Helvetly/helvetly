@@ -486,7 +486,7 @@ func TestPreviewNeedsThePersonsOwnApproval(t *testing.T) {
 
 func TestPreviewWithdrawnApprovalStopsTheNextRead(t *testing.T) {
 	e := previewEnv(t)
-	if err := e.db.SetAIConsent(t.Context(), "ws_a", "usr_a", false, time.Now().Add(time.Second)); err != nil {
+	if err := e.db.SetAIConsent(t.Context(), "ws_a", "usr_a", false, "", "", time.Now().Add(time.Second)); err != nil {
 		t.Fatal(err)
 	}
 	if w := e.preview("request-0001", pngBytes(t), nil); w.Code != http.StatusForbidden || code(w) != "ai_consent_required" {

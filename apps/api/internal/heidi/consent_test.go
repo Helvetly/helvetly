@@ -4,6 +4,8 @@ import (
 	"context"
 	"encoding/json"
 	"net/http"
+	"net/http/httptest"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -18,7 +20,7 @@ import (
 
 func grant(t *testing.T, mux http.Handler) {
 	t.Helper()
-	if w := call(mux, "PUT", "/api/v1/heidi/consent", `{"granted":true,"version":"`+ainotice.Version+`"}`, "application/json"); w.Code != 200 {
+	if w := call(mux, "PUT", "/api/v1/heidi/consent", `{"granted":true,"version":"`+ainotice.Version+`","method":"checkbox","language":"de"}`, "application/json"); w.Code != 200 {
 		t.Fatalf("grant: %d %s", w.Code, w.Body)
 	}
 }
@@ -53,7 +55,7 @@ func TestNothingReachesOpenAIWithoutTheSendersOwnApproval(t *testing.T) {
 	// An owner's approval written before approvals were per person counts only for that owner.
 	other := store.User{ID: "usr_other", Email: "other@example.test", Name: "Other"}
 	for _, err := range []error{s.db.CreateUser(ctx, other, now), s.db.AddMember(ctx, sess.Workspace.ID, other.ID, "owner", now),
-		s.db.SetAIConsent(ctx, sess.Workspace.ID, other.ID, true, now)} {
+		s.db.SetAIConsent(ctx, sess.Workspace.ID, other.ID, true, "", "", now)} {
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -82,7 +84,7 @@ func TestNothingReachesOpenAIWithoutTheSendersOwnApproval(t *testing.T) {
 		t.Fatalf("with approval: %d calls=%d %s", w.Code, p.calls.Load(), w.Body)
 	}
 
-	if w := call(mux, "PUT", "/api/v1/heidi/consent", `{"granted":false}`, "application/json"); w.Code != 200 {
+	if w := call(mux, "PUT", "/api/v1/heidi/consent", `{"granted":false,"method":"settings"}`, "application/json"); w.Code != 200 {
 		t.Fatalf("withdraw: %d %s", w.Code, w.Body)
 	}
 	before := [3]int32{p.counted.Load(), p.classified.Load(), p.calls.Load()}
@@ -109,7 +111,7 @@ func TestConsentWithdrawnDuringATurnStopsTheMainCall(t *testing.T) {
 		return ProviderReply{}, nil
 	}}
 	p.scope = func(ProviderRequest) (ProviderReply, error) {
-		if err := s.db.SetAIConsent(context.Background(), sess.Workspace.ID, sess.User.ID, false, time.Now()); err != nil {
+		if err := s.db.SetAIConsent(context.Background(), sess.Workspace.ID, sess.User.ID, false, "", "", time.Now()); err != nil {
 			t.Error(err)
 		}
 		zero := int64(0)
@@ -143,7 +145,7 @@ func TestApprovalDoesNotCarryToAnotherWorkspace(t *testing.T) {
 	ctx, now := context.Background(), time.Now()
 	other := store.Workspace{ID: "ws_other", Name: "Other", Timezone: "Europe/Zurich"}
 	for _, err := range []error{s.db.CreateWorkspace(ctx, other, other.Timezone, now), s.db.AddMember(ctx, other.ID, sess.User.ID, "owner", now),
-		s.db.SetAIConsent(ctx, other.ID, sess.User.ID, true, now)} {
+		s.db.SetAIConsent(ctx, other.ID, sess.User.ID, true, "", "", now)} {
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -187,16 +189,16 @@ func TestApprovalNamesTheNoticeInForce(t *testing.T) {
 	}
 
 	for _, c := range []struct{ name, body string }{
-		{"no version (a platform from before versions)", `{"granted":true}`},
-		{"an earlier version", `{"granted":true,"version":"2000-01-01"}`},
-		{"an empty version", `{"granted":true,"version":""}`},
+		{"no version (a platform from before versions)", `{"granted":true,"method":"checkbox","language":"en"}`},
+		{"an earlier version", `{"granted":true,"version":"2000-01-01","method":"checkbox","language":"en"}`},
+		{"an empty version", `{"granted":true,"version":"","method":"checkbox","language":"en"}`},
 	} {
 		w := call(mux, "PUT", "/api/v1/heidi/consent", c.body, "application/json")
 		if w.Code != 409 || !strings.Contains(w.Body.String(), `"ai_consent_version_changed"`) || rows() != 0 {
 			t.Fatalf("%s: %d %s, %d rows", c.name, w.Code, w.Body, rows())
 		}
 	}
-	if w := call(mux, "PUT", "/api/v1/heidi/consent", `{"granted":true,"version":"`+ainotice.Version+`","workspace_id":"ws_other"}`, "application/json"); w.Code != 400 || rows() != 0 {
+	if w := call(mux, "PUT", "/api/v1/heidi/consent", `{"granted":true,"version":"`+ainotice.Version+`","method":"checkbox","language":"de","workspace_id":"ws_other"}`, "application/json"); w.Code != 400 || rows() != 0 {
 		t.Fatalf("a target workspace was accepted: %d %s", w.Code, w.Body)
 	}
 
@@ -217,13 +219,13 @@ func TestApprovalNamesTheNoticeInForce(t *testing.T) {
 		t.Fatal("RequireAIConsent let an approval of an earlier notice through")
 	}
 	// A withdrawal from a card still showing the earlier notice is recorded under the notice in force.
-	if w := call(mux, "PUT", "/api/v1/heidi/consent", `{"granted":false,"version":"2000-01-01"}`, "application/json"); w.Code != 200 || rows() != 2 {
+	if w := call(mux, "PUT", "/api/v1/heidi/consent", `{"granted":false,"version":"2000-01-01","method":"settings"}`, "application/json"); w.Code != 200 || rows() != 2 {
 		t.Fatalf("stale withdrawal: %d %s, %d rows", w.Code, w.Body, rows())
 	}
 	if got := get("en").Data; got.Granted || got.Version != ainotice.Version {
 		t.Fatalf("after withdrawal: %+v", got)
 	}
-	if w := call(mux, "PUT", "/api/v1/heidi/consent", `{"granted":false}`, "application/json"); w.Code != 200 || rows() != 2 {
+	if w := call(mux, "PUT", "/api/v1/heidi/consent", `{"granted":false,"method":"settings"}`, "application/json"); w.Code != 200 || rows() != 2 {
 		t.Fatalf("withdrawal without a version: %d %s, %d rows", w.Code, w.Body, rows())
 	}
 }
@@ -243,14 +245,14 @@ func TestHeidiNeedsTheOwnApprovalOfTheNoticeInForce(t *testing.T) {
 		}, false},
 		{"withdrawn after approval", func(t *testing.T, _ *Service, mux http.Handler, _ *store.Session, _ *pgxpool.Pool) {
 			grant(t, mux)
-			if w := call(mux, "PUT", "/api/v1/heidi/consent", `{"granted":false}`, "application/json"); w.Code != 200 {
+			if w := call(mux, "PUT", "/api/v1/heidi/consent", `{"granted":false,"method":"settings"}`, "application/json"); w.Code != 200 {
 				t.Fatal(w.Body)
 			}
 		}, false},
 		{"another member approved", func(t *testing.T, s *Service, _ http.Handler, sess *store.Session, _ *pgxpool.Pool) {
 			ctx, now := context.Background(), time.Now()
 			for _, err := range []error{s.db.CreateUser(ctx, store.User{ID: "usr_o", Email: "o@example.test"}, now),
-				s.db.AddMember(ctx, sess.Workspace.ID, "usr_o", "owner", now), s.db.SetAIConsent(ctx, sess.Workspace.ID, "usr_o", true, now)} {
+				s.db.AddMember(ctx, sess.Workspace.ID, "usr_o", "owner", now), s.db.SetAIConsent(ctx, sess.Workspace.ID, "usr_o", true, "", "", now)} {
 				if err != nil {
 					t.Fatal(err)
 				}
@@ -301,5 +303,105 @@ func TestNoticeChangedDuringATurnStopsTheMainCall(t *testing.T) {
 	w := chat(t, mux, "changed", "Explain what this receipt says", "%PDF-1.7 private receipt")
 	if p.counted.Load() != 1 || p.classified.Load() != 1 || p.calls.Load() != 0 || !strings.Contains(w.Body.String(), `"code":"ai_consent_required"`) {
 		t.Fatalf("counted=%d classified=%d calls=%d: %d %s", p.counted.Load(), p.classified.Load(), p.calls.Load(), w.Code, w.Body)
+	}
+}
+
+// Every choice records how it was made and an approval the language the notice was served in; a request without them
+// is refused field by field and writes nothing. Rows from before stay unknown (null), never guessed.
+func TestConsentRecordsMethodAndLanguage(t *testing.T) {
+	s, mux, sess, _, raw := fixtureRaw(t)
+	ctx := context.Background()
+	latest := func() (method, language *string) {
+		t.Helper()
+		if err := raw.QueryRow(ctx, `SELECT method, language FROM workspace_ai_consents WHERE workspace_id = $1 ORDER BY id DESC LIMIT 1`,
+			sess.Workspace.ID).Scan(&method, &language); err != nil {
+			t.Fatal(err)
+		}
+		return method, language
+	}
+	put := func(body string) *httptest.ResponseRecorder {
+		return call(mux, "PUT", "/api/v1/heidi/consent", body, "application/json")
+	}
+	str := func(p *string) string {
+		if p == nil {
+			return "<nil>"
+		}
+		return *p
+	}
+
+	// The notice says which language it was served in: the asked one when it has texts in it, else English.
+	for lang, want := range map[string]string{"de": "de", "it": "it", "cs": "en", "": "en"} {
+		if got := ainotice.For(lang).Language; got != want {
+			t.Fatalf("For(%q).Language = %q, want %q", lang, got, want)
+		}
+	}
+
+	// A row from before the columns: both unknown, also when read.
+	if err := s.db.SetAIConsent(ctx, sess.Workspace.ID, sess.User.ID, true, "", "", time.Now()); err != nil {
+		t.Fatal(err)
+	}
+	if m, l := latest(); m != nil || l != nil {
+		t.Fatalf("old row: method %s language %s", str(m), str(l))
+	}
+	if c, err := s.db.AIConsent(ctx, sess.Workspace.ID, sess.User.ID); err != nil || c.Method != nil || c.Language != nil {
+		t.Fatalf("old row read: %+v %v", c, err)
+	}
+	if _, err := raw.Exec(ctx, `DELETE FROM workspace_ai_consents WHERE workspace_id = $1`, sess.Workspace.ID); err != nil {
+		t.Fatal(err)
+	}
+
+	version := `"version":"` + ainotice.Version + `"`
+	for body, fields := range map[string]string{
+		`{"granted":true,` + version + `}`:                                          "language method",
+		`{"granted":true,` + version + `,"method":"checkbox"}`:                      "language",
+		`{"granted":true,` + version + `,"method":"checkbox","language":"cs"}`:      "language", // never served in Czech
+		`{"granted":true,` + version + `,"method":"settings","language":"de"}`:      "method",
+		`{"granted":true,` + version + `,"method":"checkbox","language":"klingon"}`: "language",
+		`{"granted":false}`:                     "method",
+		`{"granted":false,"method":"checkbox"}`: "method",
+	} {
+		w := put(body)
+		var out struct {
+			Error struct {
+				Code    string `json:"code"`
+				Details struct {
+					Fields map[string]string `json:"fields"`
+				} `json:"details"`
+			} `json:"error"`
+		}
+		_ = json.Unmarshal(w.Body.Bytes(), &out)
+		got := make([]string, 0, 2)
+		for f := range out.Error.Details.Fields {
+			got = append(got, f)
+		}
+		slices.Sort(got)
+		if w.Code != 422 || out.Error.Code != "validation_failed" || strings.Join(got, " ") != fields {
+			t.Fatalf("%s: %d %s", body, w.Code, w.Body)
+		}
+	}
+	var n int
+	if err := raw.QueryRow(ctx, `SELECT count(*) FROM workspace_ai_consents WHERE workspace_id = $1`, sess.Workspace.ID).Scan(&n); err != nil || n != 0 {
+		t.Fatalf("a refused choice wrote %d rows (%v)", n, err)
+	}
+
+	w := put(`{"granted":true,` + version + `,"method":"checkbox","language":"fr"}`)
+	var got struct {
+		Data store.AIConsent `json:"data"`
+	}
+	if w.Code != 200 || json.Unmarshal(w.Body.Bytes(), &got) != nil || !got.Data.Granted || str(got.Data.Method) != "checkbox" || str(got.Data.Language) != "fr" {
+		t.Fatalf("grant: %d %s", w.Code, w.Body)
+	}
+	if m, l := latest(); str(m) != "checkbox" || str(l) != "fr" {
+		t.Fatalf("grant row: method %s language %s", str(m), str(l))
+	}
+	// A withdrawal records its method; no notice was shown, so no language even when one is sent.
+	if w := put(`{"granted":false,"method":"settings","language":"fr"}`); w.Code != 200 {
+		t.Fatalf("withdrawal: %d %s", w.Code, w.Body)
+	}
+	if m, l := latest(); str(m) != "settings" || l != nil {
+		t.Fatalf("withdrawal row: method %s language %s", str(m), str(l))
+	}
+	if c, err := s.db.AIConsent(ctx, sess.Workspace.ID, sess.User.ID); err != nil || c.Granted || str(c.Method) != "settings" || c.Language != nil {
+		t.Fatalf("withdrawal read: %+v %v", c, err)
 	}
 }
