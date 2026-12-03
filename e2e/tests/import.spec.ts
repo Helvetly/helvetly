@@ -97,7 +97,7 @@ test("a PDF imported from a client's drawer becomes that client's invoice", asyn
   })
   await drawer.getByRole('button', { name: 'Process with AI', exact: true }).click()
   const table = drawer.getByRole('table', { name: 'Records found' })
-  await expect(table.getByText(number)).toBeVisible({ timeout: 30_000 })
+  await expect(table.getByText(number, { exact: true })).toBeVisible({ timeout: 30_000 })
   await drawer.getByRole('button', { name: /^Import 1/ }).click()
   await expect(drawer.getByText('1 created', { exact: false })).toBeVisible()
 
@@ -263,7 +263,7 @@ test('a quote PDF imported from the quotes page becomes a sent quote with its ow
   })
   await drawer.getByRole('button', { name: 'Process with AI', exact: true }).click()
   const table = drawer.getByRole('table', { name: 'Records found' })
-  await expect(table.getByText(number)).toBeVisible({ timeout: 30_000 })
+  await expect(table.getByText(number, { exact: true })).toBeVisible({ timeout: 30_000 })
 
   // The quote is the client's chosen in review, whatever the document's buyer was called.
   await drawer.getByRole('button', { name: `Edit ${number}` }).click()
