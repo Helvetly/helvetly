@@ -235,8 +235,24 @@ export const Wordmark: Story = {
   },
 }
 
+/**
+ * The dialog at rest: the picture loaded and "Use this logo" enabled. Its fade from the disabled look ends first,
+ * or the accessibility check reads the button's contrast halfway.
+ */
+const loadedAtRest: Story['play'] = async ({ canvasElement }) => {
+  const use = await within(canvasElement.ownerDocument.body).findByRole('button', {
+    name: 'Use this logo',
+  })
+  await waitFor(() => expect(use).toBeEnabled())
+  await Promise.all(use.getAnimations().map((animation) => animation.finished))
+}
+
 /** A tall picture: a strip of it fills the frame until it is zoomed out. */
-export const Tall: Story = { loaders: [pictureLoader(400, 900)], render: renderLoaded }
+export const Tall: Story = {
+  loaders: [pictureLoader(400, 900)],
+  render: renderLoaded,
+  play: loadedAtRest,
+}
 
 /** A 1600 × 1000 picture like a screenshot, a red wordmark in the middle of a white page. */
 async function screenshot() {
@@ -419,7 +435,11 @@ export const ExactRatio: Story = {
 }
 
 /** The smallest allowed picture, on white instead of transparent. */
-export const Tiny: Story = { loaders: [pictureLoader(64, 64, false)], render: renderLoaded }
+export const Tiny: Story = {
+  loaders: [pictureLoader(64, 64, false)],
+  render: renderLoaded,
+  play: loadedAtRest,
+}
 
 const keepsTheDiscRound: Story['play'] = async ({ canvasElement }) => {
   const body = within(canvasElement.ownerDocument.body)

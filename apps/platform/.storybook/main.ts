@@ -4,6 +4,19 @@ import type { StorybookConfig } from '@storybook/nextjs-vite'
 
 const config: StorybookConfig = {
   stories: ['../src/**/*.stories.@(ts|tsx)'],
+  storySorts: [
+    {
+      order: [
+        'Design system',
+        'Shared flows',
+        'Authentication',
+        'Catalogue',
+        'Clients',
+        'Expenses',
+        'Heidi',
+      ],
+    },
+  ],
   addons: ['@storybook/addon-docs', '@storybook/addon-a11y', '@storybook/addon-vitest'],
   framework: {
     name: '@storybook/nextjs-vite',

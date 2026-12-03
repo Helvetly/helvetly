@@ -1174,7 +1174,8 @@ export const InsideAGroup: Story = {
     )
     clicks.mockRestore()
 
-    // a crumb goes back a level, keeping the grouping
+    // a crumb goes back a level, keeping the grouping (once the closing menu stops hiding the page)
+    await waitFor(() => expect(body.queryByRole('menu')).toBeNull())
     await userEvent.click(crumbs.getByRole('button', { name: 'By type' }))
     await waitFor(() => expect(url(canvasElement).has('type')).toBe(false))
     await expect(url(canvasElement).get('group')).toBe('type,year')
@@ -1297,6 +1298,8 @@ export const ZipInBackground: Story = {
       ),
     )
     await userEvent.keyboard('{Escape}')
+    // The accessibility check runs after the play: the closing menu still hides the page from it.
+    await waitFor(() => expect(body.queryByRole('menu')).toBeNull())
   },
 }
 

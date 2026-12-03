@@ -31,5 +31,7 @@ catalog:
   recharts: ^3.11.3
   qrcode.react: ^4.2.0
   react-easy-crop: 6.2.5
+  # Storybook's docs prop tables: TypeScript 7.0 has no API for its server-side docgen, so it falls back to react-docgen.
+  react-docgen: ^8.0.4
   '@stripe/connect-js': 3.5.1
   '@stripe/react-connect-js': 3.5.2

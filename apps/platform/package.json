@@ -9,7 +9,7 @@
     "start": "next start --port 8000",
     "typecheck": "next typegen && tsc",
     "test": "vitest run",
-    "storybook": "storybook dev -p 6006 --no-open --disable-telemetry",
+    "storybook": "storybook dev -p 6006 --disable-telemetry",
     "storybook:build": "storybook build --disable-telemetry",
     "test:storybook": "vitest run --config vitest.storybook.config.ts"
   },
@@ -36,10 +36,10 @@
   "devDependencies": {
     "@helvetly/typescript-config": "workspace:*",
     "@helvetly/vitest-config": "workspace:*",
-    "@storybook/addon-a11y": "10.6.6",
-    "@storybook/addon-docs": "10.6.6",
-    "@storybook/addon-vitest": "10.6.6",
-    "@storybook/nextjs-vite": "10.6.6",
+    "@storybook/addon-a11y": "11.0.0",
+    "@storybook/addon-docs": "11.0.0",
+    "@storybook/addon-vitest": "11.0.0",
+    "@storybook/nextjs-vite": "11.0.0",
     "@tailwindcss/postcss": "catalog:",
     "@testing-library/react": "catalog:",
     "@testing-library/user-event": "catalog:",
@@ -48,7 +48,8 @@
     "@vitest/browser-playwright": "5.1.2",
     "msw": "catalog:",
     "playwright": "1.65.1",
-    "storybook": "10.6.6",
+    "react-docgen": "catalog:",
+    "storybook": "11.0.0",
     "tailwindcss": "catalog:",
     "vitest": "catalog:"
   },
