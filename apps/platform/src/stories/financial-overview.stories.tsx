@@ -231,9 +231,12 @@ export const KeyFiguresPeriod: Story = {
   render: () => <Dashboard />,
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement)
-    // One view: no tabs, no "+" and no visible title; the greeting leads the page.
-    await expect(await canvas.findByRole('heading', { name: 'Dashboard' })).toHaveClass('sr-only')
-    await expect(canvas.queryByRole('navigation', { name: 'Views' })).not.toBeInTheDocument()
+    // Dashboard and Statistics are pages, not saved views: tabs without a "+".
+    const tabs = within(await canvas.findByRole('navigation', { name: 'Views' }))
+    await expect(tabs.getByRole('button', { name: 'Dashboard' })).toHaveAttribute(
+      'aria-current',
+      'page',
+    )
     await expect(canvas.queryByRole('button', { name: 'Save a view' })).not.toBeInTheDocument()
 
     const figures = canvas.getByRole('region', { name: 'Key figures' })
