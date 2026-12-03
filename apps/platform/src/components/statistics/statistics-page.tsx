@@ -14,26 +14,27 @@ import { Segmented } from '@helvetly/ui/components/segmented'
 import { formatDate, formatMoney, formatWhole } from '@helvetly/ui/lib/format'
 import { cn } from '@helvetly/ui/lib/utils'
 import {
-  ArrowDownRight,
-  ArrowRight,
-  ArrowUpRight,
   ChartColumn,
   ChartNoAxesColumn,
   Clock,
+  FileText,
   HandCoins,
   Landmark,
+  Receipt,
+  Scale,
   ShoppingBag,
   Truck,
   Users,
-  Wallet,
 } from 'lucide-react'
 import Link from 'next/link'
-import { useState, type ReactNode } from 'react'
+import { isValidElement, useState, type ReactElement } from 'react'
 import { Bar, CartesianGrid, ComposedChart, XAxis, YAxis } from 'recharts'
 
-import { NativeSelect } from '@/components/clients/fields'
 import { LegendChip } from '@/components/dashboard/cash-flow-card'
-import { DashboardCard, SERIES } from '@/components/dashboard/dashboard-card'
+import { BAR_LIST, BarRow, DashboardCard, SERIES } from '@/components/dashboard/dashboard-card'
+import { Change, KpiCard, KpiRow, MiniBars } from '@/components/dashboard/dashboard-kpis'
+import { PeriodMenu } from '@/components/dashboard/period-menu'
+import { Money } from '@/components/invoices/invoice-bits'
 import { RecordLink } from '@/components/record-link'
 import { HelpTip } from '@/components/settings/help-tip'
 import { PageHeader } from '@/components/shell/page-header'
@@ -78,12 +79,37 @@ const SOURCE_LABELS: Record<string, string> = {
   sessions: translate('statsSourceSessions'),
   instalments: translate('statsSourceInstalments'),
 }
-const AGEING: { key: AgeingKey; label: string; href: string }[] = [
-  { key: 'current', label: translate('statsAgeingCurrent'), href: '/invoices?status=open' },
-  { key: '1_30', label: translate('statsAgeing1to30'), href: '/invoices?status=overdue' },
-  { key: '31_60', label: translate('statsAgeing31to60'), href: '/invoices?status=overdue' },
-  { key: '61_90', label: translate('statsAgeing61to90'), href: '/invoices?status=overdue' },
-  { key: 'over_90', label: translate('statsAgeingOver90'), href: '/invoices?status=overdue' },
+const AGEING: { key: AgeingKey; label: string; href: string; color: string }[] = [
+  {
+    key: 'current',
+    label: translate('statsAgeingCurrent'),
+    href: '/invoices?status=open',
+    color: SERIES[0],
+  },
+  {
+    key: '1_30',
+    label: translate('statsAgeing1to30'),
+    href: '/invoices?status=overdue',
+    color: 'var(--warning-solid)',
+  },
+  {
+    key: '31_60',
+    label: translate('statsAgeing31to60'),
+    href: '/invoices?status=overdue',
+    color: 'var(--destructive)',
+  },
+  {
+    key: '61_90',
+    label: translate('statsAgeing61to90'),
+    href: '/invoices?status=overdue',
+    color: 'var(--destructive)',
+  },
+  {
+    key: 'over_90',
+    label: translate('statsAgeingOver90'),
+    href: '/invoices?status=overdue',
+    color: 'var(--destructive)',
+  },
 ]
 
 /** The year's figures: what came in, what went out, the VAT and where the money comes from and goes. */
@@ -91,7 +117,9 @@ export function StatisticsPage() {
   const [year, setYear] = useState(() => new Date().getFullYear())
   const statistics = useStatistics(year)
   const data = statistics.data
-  const years = data?.years.includes(year) ? data.years : [year, ...(data?.years ?? [])]
+  const years = [
+    ...new Set(data?.years.includes(year) ? data.years : [year, ...(data?.years ?? [])]),
+  ]
 
   return (
     <>
@@ -100,20 +128,17 @@ export function StatisticsPage() {
         tabIcons={[ChartColumn]}
         savedViews={false}
         actions={
-          <NativeSelect
-            aria-label={translate('statsYear')}
-            value={year}
-            onChange={(event) => setYear(Number(event.target.value))}
-          >
-            {[...new Set(years)].map((value) => (
-              <option key={value} value={value}>
-                {value}
-              </option>
-            ))}
-          </NativeSelect>
+          <PeriodMenu
+            name={translate('statsYear')}
+            heading={translate('statsYear')}
+            value={String(year)}
+            options={years.map((value) => ({ value: String(value), label: String(value) }))}
+            onChange={(value) => setYear(Number(value))}
+          />
         }
       />
-      <div className="mx-auto grid w-full max-w-6xl min-w-0 content-start gap-4 p-4 md:p-6">
+      {/* The dashboard's page: on an ultrawide screen the content stops at 120rem, centred. */}
+      <div className="grid flex-1 grid-cols-[minmax(0,120rem)] content-start justify-center gap-4 p-4 md:p-6">
         {statistics.error ? (
           <div className="grid justify-items-start gap-3">
             <p role="alert" className="text-sm text-muted-foreground">
@@ -144,60 +169,35 @@ function Year({ data }: { data: Statistics }) {
           icon={ChartNoAxesColumn}
           title={translate('statsEmptyTitle', { year: String(data.year) })}
           description={translate('statsEmptyBody')}
-          className="min-h-64 rounded-xl border"
+          className="min-h-64 rounded-xl border bg-card"
         />
       ) : (
-        <>
-          <Figures data={data} />
-          <VATNow data={data} />
-          <Months data={data} />
-          <div className="grid gap-4 lg:grid-cols-2">
-            {data.sources.length > 0 && <Sources data={data} />}
-            {data.clients && data.clients.top.length > 0 && (
-              <ClientsCard data={data} ranking={data.clients} />
-            )}
-            {data.categories && data.categories.top.length > 0 && (
-              <RankingCard
-                title={translate('statsCategories')}
-                help={translate('statsCategoriesHelp')}
-                icon={ShoppingBag}
-                tone="warning"
-                ranking={data.categories}
-                currency={data.currency}
-                others={(count) => translate('statsOthersCategories', { count })}
-                name={(entry) => entry.name || entry.id}
-              />
-            )}
-            {data.suppliers && data.suppliers.top.length > 0 && (
-              <RankingCard
-                title={translate('statsSuppliers')}
-                help={translate('statsSuppliersHelp')}
-                icon={Truck}
-                tone="warning"
-                ranking={data.suppliers}
-                currency={data.currency}
-                others={(count) => translate('statsOthersSuppliers', { count })}
-                name={(entry) => entry.name || translate('statsNoSupplier')}
-              />
-            )}
-          </div>
-        </>
+        <Figures data={data} />
       )}
-      <VATCard data={data} />
-      <Ageing data={data} />
-      <FinePrint data={data} />
+      <Cards data={data} empty={empty} />
     </>
   )
 }
 
-/** One sentence that says the year in words, before the figures. */
+/** The page's heading and the year in one sentence; what the amounts are and leave out sits in its (?). */
 function Summary({ data }: { data: Statistics }) {
-  const year = String(data.year)
+  const heading = translate(data.through ? 'statsHeadingSoFar' : 'statsHeading', {
+    year: String(data.year),
+  })
+  const left = data.other_currencies
+    .map(({ currency, count }) => translate('statsOtherCurrency', { count, currency }))
+    .join(', ')
   return (
     <div className="grid min-w-0 gap-1">
-      <h1 className="text-page leading-tight font-medium tracking-[-0.01em]">
-        {translate(data.through ? 'statsHeadingSoFar' : 'statsHeading', { year })}
-      </h1>
+      <div className="flex min-w-0 items-center gap-1.5">
+        <h1 className="truncate text-page leading-tight font-medium tracking-[-0.01em]">
+          {heading}
+        </h1>
+        <HelpTip label={translate('aboutDynamic', { title: heading })}>
+          {translate('statsFinePrint', { currency: data.currency })}
+          {left && ` ${translate('statsNotIncluded', { list: left })}`}
+        </HelpTip>
+      </div>
       {data.revenue && data.expenses && hasFigures(data) && (
         <p className="text-body-sm text-muted-foreground">
           {translate(data.through ? 'statsSummarySoFar' : 'statsSummary', {
@@ -224,8 +224,8 @@ function HiddenNote({ hidden }: { hidden: Statistics['hidden'] }) {
   )
 }
 
-/** "↗ +107 % vs 2025": green when it is good news, red when it is not. */
-function Change({
+/** "↗ +107% vs Dec 3, 2025" in the dashboard's words: green when it is good news, red when it is not. */
+function Versus({
   figure,
   upIsGood,
   data,
@@ -235,141 +235,236 @@ function Change({
   data: Statistics
 }) {
   const change = changeOf(figure.amount, figure.previous)
+  if (change === null) return translate('statsNoComparison', { year: String(data.year - 1) })
   const versus = data.through
     ? translate('statsVsDate', { date: formatDate(sameDayBefore(data.through)) })
     : translate('statsVsYear', { year: String(data.year - 1) })
-  if (change === null) {
-    return (
-      <p className="text-caption text-muted-foreground">
-        {translate('statsNoComparison', { year: String(data.year - 1) })}
-      </p>
-    )
-  }
-  const tone = changeTone(change, upIsGood)
-  const Arrow = tone === 'flat' ? ArrowRight : change > 0 ? ArrowUpRight : ArrowDownRight
   return (
-    <p className="flex flex-wrap items-center gap-x-1 text-caption">
-      <span
-        className={cn(
-          'inline-flex items-center gap-0.5 font-medium tabular-nums',
-          tone === 'good' && 'text-success',
-          tone === 'bad' && 'text-destructive',
-          tone === 'flat' && 'text-muted-foreground',
-        )}
-      >
-        <Arrow aria-hidden className="size-3.5" />
-        {percent.format(change)}
-      </span>
-      <span className="text-muted-foreground">{versus}</span>
-    </p>
+    <Change value={change} good={changeTone(change, upIsGood) !== 'bad'}>
+      {versus}
+    </Change>
   )
 }
 
-function Figure({
-  label,
-  help,
-  figure,
-  upIsGood = true,
-  data,
-  href,
-  children,
-}: {
-  label: string
-  help: string
-  figure: StatisticsFigure
-  upIsGood?: boolean
-  data: Statistics
-  href?: string
-  children?: ReactNode
-}) {
-  const amount = (
-    <output className="block text-display leading-none tracking-[-0.02em] whitespace-nowrap tabular-nums">
-      <span className="mr-1.5 text-body-sm tracking-normal text-muted-foreground">
-        {data.currency}
-      </span>
-      {formatWhole(amountOf(figure.amount))}
-    </output>
-  )
-  return (
-    <section
-      aria-label={label}
-      className="grid min-w-0 content-start gap-2 rounded-xl border bg-card p-4"
-    >
-      <div className="flex items-center gap-1.5">
-        <h2 className="text-body-sm font-medium text-muted-foreground">{label}</h2>
-        <HelpTip label={translate('aboutDynamic', { title: label })}>{help}</HelpTip>
-      </div>
-      {href ? (
-        <Link
-          href={href}
-          className="rounded-md hover:opacity-80 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
-        >
-          {amount}
-        </Link>
-      ) : (
-        amount
-      )}
-      <Change figure={figure} upIsGood={upIsGood} data={data} />
-      {children}
-    </section>
-  )
-}
+/** The months so far (the whole year once it is over), as the key figures' small bars. */
+const monthsSoFar = (data: Statistics) =>
+  data.months.filter((m) => !data.through || m.month <= data.through.slice(0, 7))
 
+/** The year's key figures in the dashboard's cards: revenue, expenses, the estimated result and the VAT due now. */
 function Figures({ data }: { data: Statistics }) {
   const { revenue, expenses, result } = data
   if (!revenue && !expenses) return null
+  const months = monthsSoFar(data)
+  const bars = (value: (m: Statistics['months'][number]) => number) => (
+    <MiniBars values={months.map((m) => ({ key: m.month, value: value(m) }))} />
+  )
+  const vat = currentVAT(data)
+  const ids = [
+    revenue && 'revenue',
+    expenses && 'expenses',
+    result && 'result',
+    vat && 'vat',
+  ].filter((id): id is string => Boolean(id))
   const from = `${data.year}-01-01`
   const to = `${data.year}-12-31`
   return (
-    <div className="grid gap-4 sm:grid-cols-3">
+    <KpiRow ids={ids}>
       {revenue && (
-        <Figure
+        <KpiCard
+          id="revenue"
+          href="/invoices"
+          icon={FileText}
+          tone="brand"
           label={translate('statsRevenue')}
           help={translate('statsRevenueHelp')}
-          figure={revenue}
-          data={data}
-          href="/invoices"
-        >
-          <p className="text-caption text-muted-foreground">
-            {translate('statsInvoiceCount', { count: revenue.count })}
-          </p>
-        </Figure>
+          unit={data.currency}
+          value={formatWhole(amountOf(revenue.amount))}
+          context={<Versus figure={revenue} upIsGood data={data} />}
+          note={translate('statsInvoiceCount', { count: revenue.count })}
+          chart={bars((m) => amountOf(m.revenue))}
+        />
       )}
       {expenses && (
-        <Figure
+        <KpiCard
+          id="expenses"
+          href="/expenses"
+          icon={Receipt}
+          tone="violet"
           label={translate('statsExpenses')}
           help={translate('statsExpensesHelp')}
-          figure={expenses}
-          upIsGood={false}
-          data={data}
-          href="/expenses"
-        >
-          {data.expenses_to_check > 0 ? (
-            <Link
-              href={`/expenses?view=review&from=${from}&to=${to}`}
-              className="text-caption text-link underline underline-offset-4"
-            >
-              {translate('statsExpensesToCheck', { count: data.expenses_to_check })}
-            </Link>
-          ) : (
-            <p className="text-caption text-muted-foreground">
-              {translate('statsExpenseCount', { count: expenses.count })}
-            </p>
-          )}
-        </Figure>
+          unit={data.currency}
+          value={formatWhole(amountOf(expenses.amount))}
+          context={<Versus figure={expenses} upIsGood={false} data={data} />}
+          note={
+            data.expenses_to_check > 0 ? (
+              <Link
+                href={`/expenses?view=review&from=${from}&to=${to}`}
+                className="text-link underline underline-offset-4"
+              >
+                {translate('statsExpensesToCheck', { count: data.expenses_to_check })}
+              </Link>
+            ) : (
+              translate('statsExpenseCount', { count: expenses.count })
+            )
+          }
+          chart={bars((m) => amountOf(m.expenses))}
+        />
       )}
       {result && (
-        <Figure
+        <KpiCard
+          id="result"
+          icon={Scale}
+          tone="success"
           label={translate('statsResult')}
           help={translate('statsResultHelp')}
-          figure={result}
-          data={data}
-        >
-          <p className="text-caption text-muted-foreground">{translate('statsResultNote')}</p>
-        </Figure>
+          unit={data.currency}
+          value={formatWhole(amountOf(result.amount))}
+          context={<Versus figure={result} upIsGood data={data} />}
+          note={translate('statsResultNote')}
+          chart={bars((m) => amountOf(m.revenue) - amountOf(m.expenses))}
+        />
       )}
+      {vat && (
+        <KpiCard
+          id="vat"
+          href="#vat"
+          icon={Landmark}
+          tone="info"
+          label={translate(vat.credit ? 'statsVatCreditFor' : 'statsVatToPayFor', {
+            period: periodName(vat.current),
+          })}
+          unit={data.currency}
+          value={formatWhole(Math.abs(amountOf(vat.current.payable)))}
+          context={translate('statsSoFar')}
+          note={vat.current.due && translate('statsDueOn', { date: formatDate(vat.current.due) })}
+          chart={
+            <MiniBars
+              values={vat.periods.map((p) => ({
+                key: p.period,
+                value: Math.abs(amountOf(p.payable)),
+              }))}
+            />
+          }
+        />
+      )}
+    </KpiRow>
+  )
+}
+
+/** The running VAT period (and the ones before it this year); none for sales tax. */
+function currentVAT(data: Statistics) {
+  const vat = data.vat
+  if (!vat || vat.kind !== 'vat') return null
+  const all = vat.default === 'halves' ? vat.halves : vat.quarters
+  const index = all.findIndex((p) => p.current)
+  const current = all[index]
+  if (!current) return null
+  return { current, periods: all.slice(0, index + 1), credit: amountOf(current.payable) < 0 }
+}
+
+/**
+ * The cards in the dashboard's grid: from 36rem two to a row, from 56rem the month chart beside where the
+ * money comes from, the rankings three to a row, the VAT beside the unpaid invoices.
+ */
+function Cards({ data, empty }: { data: Statistics; empty: boolean }) {
+  const canReadClients = useCan('read:clients')
+  const rankings = empty
+    ? []
+    : [
+        data.sources.length > 0 && <Sources key="sources" data={data} />,
+        data.clients && data.clients.top.length > 0 && (
+          <RankingCard
+            key="clients"
+            title={translate('statsClients')}
+            help={translate('statsClientsHelp')}
+            icon={Users}
+            tone="brand"
+            ranking={data.clients}
+            currency={data.currency}
+            upIsGood
+            others={(count) => translate('statsOthersClients', { count })}
+            name={(entry) => entry.name}
+            href={(entry) =>
+              canReadClients && entry.id ? `/clients?id=${encodeURIComponent(entry.id)}` : undefined
+            }
+          />
+        ),
+        data.categories && data.categories.top.length > 0 && (
+          <RankingCard
+            key="categories"
+            title={translate('statsCategories')}
+            help={translate('statsCategoriesHelp')}
+            icon={ShoppingBag}
+            tone="violet"
+            ranking={data.categories}
+            currency={data.currency}
+            others={(count) => translate('statsOthersCategories', { count })}
+            name={(entry) => entry.name || entry.id}
+          />
+        ),
+        data.suppliers && data.suppliers.top.length > 0 && (
+          <RankingCard
+            key="suppliers"
+            title={translate('statsSuppliers')}
+            help={translate('statsSuppliersHelp')}
+            icon={Truck}
+            tone="warning"
+            ranking={data.suppliers}
+            currency={data.currency}
+            others={(count) => translate('statsOthersSuppliers', { count })}
+            name={(entry) => entry.name || translate('statsNoSupplier')}
+          />
+        ),
+      ].filter((card): card is ReactElement => isValidElement(card))
+  const hasSources = !empty && data.sources.length > 0
+  // The rankings after the sources share a row of three, or of what there is.
+  const rest = rankings.length - (hasSources ? 1 : 0)
+  const restSpan = rest === 1 ? WIDE[12] : rest === 2 ? WIDE[6] : WIDE[4]
+  const vat = data.vat !== null
+  const ageing = data.ageing.some((b) => b.count > 0)
+  return (
+    <div className="@container/dashboard">
+      <div className="grid grid-cols-1 gap-4 @xl/dashboard:grid-cols-12">
+        {!empty && (
+          <div className={cn('grid min-w-0', HALF[12], WIDE[hasSources ? 8 : 12])}>
+            <Months data={data} />
+          </div>
+        )}
+        {rankings.map((card, i) => (
+          <div
+            key={card.key}
+            className={cn(
+              'grid min-w-0',
+              // Two to a row; the last of an odd number takes the row.
+              HALF[i === rankings.length - 1 && rankings.length % 2 === 1 ? 12 : 6],
+              hasSources && i === 0 ? WIDE[4] : restSpan,
+            )}
+          >
+            {card}
+          </div>
+        ))}
+        {vat && (
+          <div className={cn('grid min-w-0', HALF[12], WIDE[ageing ? 8 : 12])}>
+            <VATCard data={data} />
+          </div>
+        )}
+        {ageing && (
+          <div className={cn('grid min-w-0', HALF[12], WIDE[vat ? 4 : 12])}>
+            <Ageing data={data} />
+          </div>
+        )}
+      </div>
     </div>
   )
+}
+
+// Whole class names, so Tailwind sees each span (the dashboard grid's container and breakpoints).
+const HALF = { 6: '@xl/dashboard:col-span-6', 12: '@xl/dashboard:col-span-12' }
+const WIDE = {
+  4: '@4xl/dashboard:col-span-4',
+  6: '@4xl/dashboard:col-span-6',
+  8: '@4xl/dashboard:col-span-8',
+  12: '@4xl/dashboard:col-span-12',
 }
 
 const periodName = (p: VATPeriod) => {
@@ -379,37 +474,6 @@ const periodName = (p: VATPeriod) => {
     : part.startsWith('H')
       ? translate('statsHalfName', { n: part.slice(1), year })
       : translate('statsYearTotal', { year })
-}
-
-/** The running VAT period in one row: what it comes to so far and when it is due. */
-function VATNow({ data }: { data: Statistics }) {
-  const vat = data.vat
-  if (!vat || vat.kind !== 'vat') return null
-  const current = (vat.default === 'halves' ? vat.halves : vat.quarters).find((p) => p.current)
-  if (!current) return null
-  const credit = amountOf(current.payable) < 0
-  return (
-    <a
-      href="#vat"
-      className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-xl border bg-card px-4 py-3 text-body-sm transition-colors hover:bg-muted/50"
-    >
-      <Landmark aria-hidden className="size-4 text-muted-foreground" />
-      <span className="text-muted-foreground">
-        {translate(credit ? 'statsVatCreditFor' : 'statsVatToPayFor', {
-          period: periodName(current),
-        })}
-      </span>
-      <span className="font-medium tabular-nums">
-        {formatMoney(current.payable.replace(/^-/, ''), data.currency)}
-      </span>
-      {current.due && (
-        <span className="text-muted-foreground">
-          · {translate('statsDueOn', { date: formatDate(current.due) })}
-        </span>
-      )}
-      <span className="ml-auto text-caption text-muted-foreground">{translate('statsSoFar')}</span>
-    </a>
-  )
 }
 
 function VATCard({ data }: { data: Statistics }) {
@@ -451,7 +515,7 @@ function VATCard({ data }: { data: Statistics }) {
     </tr>
   )
   return (
-    <div id="vat" className="scroll-mt-20">
+    <div id="vat" className="grid scroll-mt-20">
       <DashboardCard
         title={translate(sales ? 'statsSalesTax' : 'statsVat')}
         icon={Landmark}
@@ -713,55 +777,14 @@ const MoneyCell = ({
   </td>
 )
 
-/** A row of a ranking: name, its share as a bar, the amount and its change. */
-function RankRow({
-  name,
-  entry,
-  largest,
-  currency,
-  upIsGood,
-  href,
-}: {
-  name: string
-  entry: Pick<StatisticsEntry, 'amount' | 'previous'>
-  largest: string
-  currency: string
-  upIsGood: boolean
-  href?: string
-}) {
+/** A ranking's change against the year before, green when it is good news; "New" without one. */
+function ChangeNote({ entry, upIsGood }: { entry: StatisticsEntry; upIsGood: boolean }) {
   const change = changeOf(entry.amount, entry.previous)
   const tone = changeTone(change, upIsGood)
   return (
-    <li className="grid gap-1.5 px-4 py-2">
-      <div className="flex min-w-0 items-baseline gap-2 text-body-sm">
-        {href ? (
-          <RecordLink href={href} className="min-w-0 truncate underline-offset-4 hover:underline">
-            {name}
-          </RecordLink>
-        ) : (
-          <span className="min-w-0 truncate">{name}</span>
-        )}
-        <span className="ml-auto shrink-0 tabular-nums">{whole(entry.amount, currency)}</span>
-        <span
-          className={cn(
-            'w-12 shrink-0 text-right text-caption tabular-nums',
-            tone === 'good'
-              ? 'text-success'
-              : tone === 'bad'
-                ? 'text-destructive'
-                : 'text-muted-foreground',
-          )}
-        >
-          {change === null ? translate('statsNew') : percent.format(change)}
-        </span>
-      </div>
-      <div aria-hidden className="h-1.5 overflow-hidden rounded-full bg-muted">
-        <div
-          className="h-full rounded-full bg-brand-solid/70"
-          style={{ width: `${barWidth(entry.amount, largest)}%` }}
-        />
-      </div>
-    </li>
+    <span className={cn(tone === 'good' && 'text-success', tone === 'bad' && 'text-destructive')}>
+      {change === null ? translate('statsNew') : percent.format(change)}
+    </span>
   )
 }
 
@@ -791,47 +814,36 @@ function RankingCard({
   const largest = ranking.top[0]?.amount ?? '0'
   return (
     <DashboardCard title={title} icon={icon} tone={tone} help={help}>
-      <ul className="grid pb-2">
-        {ranking.top.map((entry) => (
-          <RankRow
-            key={entry.id}
-            name={name(entry)}
-            entry={entry}
-            largest={largest}
-            currency={currency}
-            upIsGood={upIsGood}
-            href={href?.(entry)}
-          />
-        ))}
+      <ul className={BAR_LIST}>
+        {ranking.top.map((entry, index) => {
+          const link = href?.(entry)
+          return (
+            <BarRow
+              key={entry.id}
+              name={
+                link ? (
+                  <RecordLink href={link} className="underline underline-offset-2">
+                    {name(entry)}
+                  </RecordLink>
+                ) : (
+                  name(entry)
+                )
+              }
+              detail={<ChangeNote entry={entry} upIsGood={upIsGood} />}
+              amount={<Money value={entry.amount} currency={currency} />}
+              width={barWidth(entry.amount, largest)}
+              color={SERIES[index % SERIES.length]}
+            />
+          )
+        })}
         {ranking.others.count > 0 && (
-          <li className="flex items-baseline gap-2 px-4 py-2 text-body-sm text-muted-foreground">
+          <li className="flex items-baseline gap-3 text-body-sm text-muted-foreground">
             <span className="min-w-0 truncate">{others(ranking.others.count)}</span>
-            <span className="ml-auto tabular-nums">{whole(ranking.others.amount, currency)}</span>
-            <span className="w-12 shrink-0" />
+            <Money value={ranking.others.amount} currency={currency} className="ml-auto" />
           </li>
         )}
       </ul>
     </DashboardCard>
-  )
-}
-
-function ClientsCard({ data, ranking }: { data: Statistics; ranking: StatisticsRanking }) {
-  const canReadClients = useCan('read:clients')
-  return (
-    <RankingCard
-      title={translate('statsClients')}
-      help={translate('statsClientsHelp')}
-      icon={Users}
-      tone="brand"
-      ranking={ranking}
-      currency={data.currency}
-      upIsGood
-      others={(count) => translate('statsOthersClients', { count })}
-      name={(entry) => entry.name}
-      href={(entry) =>
-        canReadClients && entry.id ? `/clients?id=${encodeURIComponent(entry.id)}` : undefined
-      }
-    />
   )
 }
 
@@ -844,15 +856,15 @@ function Sources({ data }: { data: Statistics }) {
       tone="success"
       help={translate('statsSourcesHelp')}
     >
-      <ul className="grid pb-2">
-        {data.sources.map((entry) => (
-          <RankRow
+      <ul className={BAR_LIST}>
+        {data.sources.map((entry, index) => (
+          <BarRow
             key={entry.id}
             name={SOURCE_LABELS[entry.id] ?? entry.id}
-            entry={entry}
-            largest={largest}
-            currency={data.currency}
-            upIsGood
+            detail={<ChangeNote entry={entry} upIsGood />}
+            amount={<Money value={entry.amount} currency={data.currency} />}
+            width={barWidth(entry.amount, largest)}
+            color={SERIES[index % SERIES.length]}
           />
         ))}
       </ul>
@@ -862,54 +874,36 @@ function Sources({ data }: { data: Statistics }) {
 
 /** What clients still owe today, by how long it is past due; hidden when nothing is open. */
 function Ageing({ data }: { data: Statistics }) {
-  if (!data.ageing.some((b) => b.count > 0)) return null
+  const largest = data.ageing.reduce(
+    (max, b) => (amountOf(b.amount) > amountOf(max) ? b.amount : max),
+    '0',
+  )
   return (
     <DashboardCard
       title={translate('statsAgeing')}
       icon={Clock}
-      tone="violet"
+      tone="warning"
       help={translate('statsAgeingHelp')}
     >
-      <ul className="grid grid-cols-2 gap-2 px-4 pb-4 sm:grid-cols-5">
-        {AGEING.map(({ key, label, href }) => {
+      <ul className={BAR_LIST}>
+        {AGEING.map(({ key, label, href, color }) => {
           const bucket = data.ageing.find((b) => b.key === key)
-          const late = key !== 'current' && (bucket?.count ?? 0) > 0
           return (
-            <li key={key}>
-              <Link
-                href={href}
-                className="grid gap-1 rounded-lg border px-3 py-2.5 transition-colors hover:bg-muted/50 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
-              >
-                <span className="text-caption text-muted-foreground">{label}</span>
-                <span
-                  className={cn(
-                    'text-body font-medium tabular-nums',
-                    late && key !== '1_30' && 'text-destructive',
-                  )}
-                >
-                  {whole(bucket?.amount ?? '0', data.currency)}
-                </span>
-                <span className="text-caption text-muted-foreground">
-                  {translate('statsInvoiceCount', { count: bucket?.count ?? 0 })}
-                </span>
-              </Link>
-            </li>
+            <BarRow
+              key={key}
+              name={
+                <Link href={href} className="underline underline-offset-2">
+                  {label}
+                </Link>
+              }
+              detail={translate('statsInvoiceCount', { count: bucket?.count ?? 0 })}
+              amount={<Money value={bucket?.amount ?? '0.00'} currency={data.currency} />}
+              width={bucket?.count ? barWidth(bucket.amount, largest) : 0}
+              color={color}
+            />
           )
         })}
       </ul>
     </DashboardCard>
-  )
-}
-
-function FinePrint({ data }: { data: Statistics }) {
-  const left = data.other_currencies
-    .map(({ currency, count }) => translate('statsOtherCurrency', { count, currency }))
-    .join(', ')
-  return (
-    <p className="text-caption text-pretty text-muted-foreground">
-      <Wallet aria-hidden className="mr-1 inline size-3.5 align-[-2px]" />
-      {translate('statsFinePrint', { currency: data.currency })}
-      {left && ` ${translate('statsNotIncluded', { list: left })}`}
-    </p>
   )
 }

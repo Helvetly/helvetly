@@ -165,3 +165,39 @@ export function DashboardCard({
 /** One row of a card's list: a leading tile or avatar, title and meta, then whatever sits right. */
 export const LIST_ROW =
   'flex min-h-14 items-center gap-3 rounded-lg px-3 py-2 transition-colors duration-150 hover:bg-muted/60'
+
+/** A card's list of bars: `BarRow`s, the largest first. */
+export const BAR_LIST = 'grid gap-3 px-4 pt-2 pb-4'
+
+/** One row of a bar list: its name, a muted detail and the amount, over a bar filled to `width` (0–100). */
+export function BarRow({
+  name,
+  detail,
+  amount,
+  width,
+  color,
+}: {
+  name: ReactNode
+  detail?: ReactNode
+  amount: ReactNode
+  width: number
+  color: string | undefined
+}) {
+  return (
+    <li className="grid gap-1.5">
+      <span className="flex min-w-0 items-baseline gap-3 text-body-sm">
+        <span className="min-w-0 truncate">{name}</span>
+        {detail !== undefined && (
+          <span className="shrink-0 text-muted-foreground tabular-nums">{detail}</span>
+        )}
+        <span className="ml-auto shrink-0">{amount}</span>
+      </span>
+      <span className="block h-1.5 overflow-hidden rounded-full bg-muted">
+        <span
+          className="block h-full rounded-full"
+          style={{ width: `${width}%`, background: color }}
+        />
+      </span>
+    </li>
+  )
+}

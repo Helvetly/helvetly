@@ -197,6 +197,25 @@ const section = async (name: string) => {
   if (!card) throw new Error(`${name} is not a section`)
   return within(card)
 }
+/** A key figure's card by its label. */
+const figure = async (label: string) => {
+  const row = await body().findByRole('region', { name: 'Key figures' }, { timeout: 8000 })
+  const card = [...row.children].find((child) => child.textContent?.startsWith(label))
+  if (!(card instanceof HTMLElement)) throw new Error(`No key figure ${label}`)
+  return within(card)
+}
+/** The page scrolls up and down only: nothing sticks out sideways. */
+const fitsSideways = async () => {
+  const main = document.querySelector('main')
+  if (!main) throw new Error('No main')
+  await expect(main.scrollWidth).toBeLessThanOrEqual(main.clientWidth)
+  // A wide table scrolls sideways inside its own region, on purpose.
+  const wide = [...main.querySelectorAll('section')].filter(
+    (card) =>
+      getComputedStyle(card).overflowX === 'visible' && card.scrollWidth > card.clientWidth + 1,
+  )
+  await expect(wide).toEqual([])
+}
 
 /** The year in figures against the year before, the VAT, the months, where money comes from and goes, and ageing. */
 export const Full: Story = {
@@ -206,18 +225,29 @@ export const Full: Story = {
       { name: `Your year ${year} so far`, level: 1 },
       { timeout: 8000 },
     )
-    const revenue = await section('Revenue')
+    // The year is chosen in the page's header, like the dashboard's period.
+    await expect(body().getByRole('button', { name: `Year ${year}` })).toBeVisible()
+    await fitsSideways()
+    const revenue = await figure('Revenue')
     await expect(revenue.getByText('+107%')).toBeVisible()
     await expect(revenue.getByText(/^vs /)).toBeVisible()
-    const expenses = await section('Expenses')
+    await expect(revenue.getByRole('link', { name: 'Revenue' })).toHaveAttribute(
+      'href',
+      '/invoices/',
+    )
+    await expect(revenue.getByRole('button', { name: 'About Revenue' })).toBeVisible()
+    const expenses = await figure('Expenses')
     // less spending is good news
     await expect(expenses.getByText(/7%$/)).toHaveClass('text-success')
     await expect(expenses.getByRole('link', { name: '3 expenses to check' })).toHaveAttribute(
       'href',
       `/expenses/?view=review&from=${year}-01-01&to=${year}-12-31`,
     )
-    await expect(await section('Estimated result')).toBeTruthy()
-    await expect(body().getByRole('link', { name: /VAT to pay for Q\d/ })).toBeVisible()
+    await expect((await figure('Estimated result')).queryByRole('link')).toBeNull()
+    await expect(body().getByRole('link', { name: /^VAT to pay for Q\d/ })).toHaveAttribute(
+      'href',
+      '#vat',
+    )
 
     const vat = await section('VAT to pay')
     await expect(vat.getByRole('row', { current: 'date' })).toHaveTextContent('Current')
@@ -242,7 +272,12 @@ export const Full: Story = {
     await expect(
       (await section('Unpaid invoices by age')).getByText('61–90 days late'),
     ).toBeVisible()
-    await expect(body().getByText(/Not included: 2 documents in EUR/)).toBeVisible()
+    // What the amounts are and leave out: in the heading's (?).
+    await userEvent.hover(body().getByRole('button', { name: `About Your year ${year} so far` }))
+    await expect(
+      (await body().findAllByText(/Not included: 2 documents in EUR/)).length,
+    ).toBeGreaterThan(0)
+    await fitsSideways()
   },
 }
 export const FullDark = dark(Full)
@@ -259,7 +294,21 @@ export const Empty: Story = {
     await expect(body().queryByRole('heading', { name: 'Unpaid invoices by age' })).toBeNull()
   },
 }
+export const EmptyDark = dark(Empty)
 export const EmptyPhone = phone(Empty)
+
+/** Another year from the header's menu. */
+export const ChooseYear: Story = {
+  play: async () => {
+    await userEvent.click(
+      await body().findByRole('button', { name: `Year ${year}` }, { timeout: 8000 }),
+    )
+    await userEvent.click(await body().findByRole('menuitemradio', { name: String(year - 1) }))
+    await expect(
+      await body().findByRole('button', { name: `Year ${year - 1}` }, { timeout: 8000 }),
+    ).toBeVisible()
+  },
+}
 
 /** A member who reads invoices only: no expense or VAT section, and the page says why. */
 export const NoExpensePermission: Story = {
@@ -275,9 +324,9 @@ export const NoExpensePermission: Story = {
     await expect(
       body().getByText(/Expenses, categories and suppliers need access to expenses/),
     ).toBeVisible()
-    await expect(await section('Revenue')).toBeTruthy()
-    await expect(body().queryByRole('heading', { name: 'Expenses', level: 2 })).toBeNull()
-    await expect(body().queryByRole('heading', { name: 'Estimated result' })).toBeNull()
+    await expect(await figure('Revenue')).toBeTruthy()
+    await expect(body().queryByText('Expenses', { selector: 'span' })).toBeNull()
+    await expect(body().queryByText('Estimated result')).toBeNull()
     await expect(body().queryByRole('heading', { name: 'VAT to pay' })).toBeNull()
   },
 }
@@ -290,6 +339,6 @@ export const USSeller: Story = {
     await expect(tax.getByRole('columnheader', { name: 'Collected' })).toBeVisible()
     await expect(tax.queryByRole('columnheader', { name: 'VAT recovered' })).toBeNull()
     await expect(body().queryByRole('link', { name: /VAT to pay for/ })).toBeNull()
-    await expect((await section('Revenue')).getByText(/^USD/)).toBeVisible()
+    await expect((await figure('Revenue')).getByText(/^USD/)).toBeVisible()
   },
 }

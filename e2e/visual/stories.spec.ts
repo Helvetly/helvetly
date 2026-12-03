@@ -9,6 +9,7 @@ const screens: [App, string, section?: string, fullPage?: boolean, screenshot?: 
   ['platform', 'onboarding--terms-required'],
   ['platform', 'onboarding--all-steps'],
   ['platform', 'pages-dashboard--with-data'],
+  ['platform', 'pages-statistics--full'],
   ['platform', 'pages-invoices--list'],
   ['platform', 'pages-invoices--detail'],
   ['platform', 'invoices-send-email-dialogs--invoice-ready'],
