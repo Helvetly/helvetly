@@ -7,6 +7,7 @@ import { QuoteSendDialog } from '@/components/quotes/quote-dialogs'
 import { RecipientFields } from '@/components/recipient-fields'
 import type { Client } from '@/lib/clients'
 import { sampleQuote } from '@/mocks/quotes'
+import { docFile } from '@/test/doc-file'
 import { listItem, sampleInvoice } from '@/test/invoice-api'
 import { sampleClient } from '@/test/invoice-fixtures'
 
@@ -377,5 +378,106 @@ export const RecipientsWithPrefilledCc: Story = {
     await expect(canvas.queryByRole('button', { name: 'Cc' })).toBeNull()
     await expect(canvas.queryByRole('textbox', { name: /^Bcc/ })).toBeNull()
     await expect(canvas.getByRole('button', { name: 'Bcc' })).toBeVisible()
+  },
+}
+
+const capped = http.get('/api/v1/billing', () =>
+  HttpResponse.json({
+    data: {
+      entitlements: [
+        {
+          key: 'max_email_attachment_bytes',
+          kind: 'technical_guard',
+          unit: 'bytes',
+          scope: 'workspace',
+          period: null,
+          state: 'limited',
+          value: 10 * 1024 * 1024,
+          per_seat: false,
+          source: 'plan',
+          expires_at: null,
+          used: null,
+          reset_at: null,
+        },
+      ],
+    },
+  }),
+)
+const attachHandlers = [
+  noClient,
+  sendHandler,
+  capped,
+  http.get('/api/v1/invoices/:id/email', () => HttpResponse.json({ data: draft })),
+  http.get('/api/v1/documents', () =>
+    HttpResponse.json({
+      data: [
+        docFile('doc_terms', 'AGB 2026.pdf'),
+        docFile('doc_scans', 'Scans Oktober.pdf', { size: 12 * 1024 * 1024 }),
+      ],
+      meta: { page: 1, page_size: 20, total: 2, total_pages: 1 },
+    }),
+  ),
+  http.post('/api/v1/clients/:id/files', () =>
+    HttpResponse.json(
+      {
+        data: [
+          { id: 'fil_report', name: 'Rapport.pdf', size: 48_000, content_type: 'application/pdf' },
+        ],
+      },
+      { status: 201 },
+    ),
+  ),
+]
+
+/** Files go with the invoice: from Documents or the computer (stored with the client first), each removable; the
+ * invoice's PDF stays. Send carries the paper plane, like the drawer's. */
+export const InvoiceAttachments: Story = {
+  parameters: { msw: { handlers: attachHandlers } },
+  render: () => <SendDialog invoice={invoice} onClose={() => {}} />,
+  play: async ({ canvasElement }) => {
+    sent.body = null
+    const dialog = within(await within(canvasElement.ownerDocument.body).findByRole('dialog'))
+    await waitFor(() =>
+      expect(dialog.getByRole('textbox', { name: /^Subject/ })).toHaveValue(draft.subject),
+    )
+    const send = dialog.getByRole('button', { name: 'Send' })
+    await expect(send.querySelector('svg')).not.toBeNull()
+    const list = dialog.getByRole('list', { name: 'Attachments' })
+    await expect(list).toHaveTextContent('2026-001.pdf')
+    await expect(dialog.queryByRole('button', { name: /^Remove 2026-001/ })).toBeNull()
+
+    await userEvent.click(dialog.getByRole('button', { name: 'From Documents' }))
+    await userEvent.click(await dialog.findByRole('button', { name: /AGB 2026\.pdf/ }))
+    await expect(list).toHaveTextContent('AGB 2026.pdf')
+    await userEvent.upload(
+      dialog.getByTestId('send-attachments-input'),
+      new File(['%PDF'], 'Rapport.pdf', { type: 'application/pdf' }),
+    )
+    await waitFor(() => expect(list).toHaveTextContent('Rapport.pdf'))
+    await userEvent.click(dialog.getByRole('button', { name: 'Remove AGB 2026.pdf' }))
+    await expect(list).not.toHaveTextContent('AGB 2026.pdf')
+
+    await userEvent.click(send)
+    await waitFor(() => expect(read()?.document_ids).toEqual(['fil_report']))
+  },
+}
+
+/** Files over the plan's cap are named with their size and the cap, and nothing goes out until some are removed. */
+export const InvoiceAttachmentsTooLarge: Story = {
+  parameters: { msw: { handlers: attachHandlers } },
+  render: () => <SendDialog invoice={invoice} onClose={() => {}} />,
+  play: async ({ canvasElement }) => {
+    sent.body = null
+    const dialog = within(await within(canvasElement.ownerDocument.body).findByRole('dialog'))
+    await waitFor(() =>
+      expect(dialog.getByRole('textbox', { name: /^Subject/ })).toHaveValue(draft.subject),
+    )
+    await userEvent.click(dialog.getByRole('button', { name: 'From Documents' }))
+    await userEvent.click(await dialog.findByRole('button', { name: /Scans Oktober\.pdf/ }))
+    await expect(await dialog.findByText(/one email can carry at most 10/)).toBeVisible()
+    await userEvent.click(dialog.getByRole('button', { name: 'Send' }))
+    await expect(read()).toBeNull()
+    await userEvent.click(dialog.getByRole('button', { name: 'Remove Scans Oktober.pdf' }))
+    await expect(dialog.queryByText(/one email can carry at most/)).toBeNull()
   },
 }

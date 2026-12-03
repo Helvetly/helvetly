@@ -49,21 +49,20 @@ export function useEmailTexts() {
   })
 }
 
-export function useInvoiceEmailDraft(id: string) {
-  return useQuery({
-    queryKey: emailKeys.invoiceDraft(id),
-    queryFn: async () =>
-      (await request<One<EmailDraft>>(`/invoices/${encodeURIComponent(id)}/email`)).data,
-  })
-}
+/** The email a send dialog starts from: recipients, subject and message in the document's language. */
+export const invoiceDraftQuery = (id: string) => ({
+  queryKey: emailKeys.invoiceDraft(id),
+  queryFn: async () =>
+    (await request<One<EmailDraft>>(`/invoices/${encodeURIComponent(id)}/email`)).data,
+})
+export const quoteDraftQuery = (id: string) => ({
+  queryKey: emailKeys.quoteDraft(id),
+  queryFn: async () =>
+    (await request<One<EmailDraft>>(`/quotes/${encodeURIComponent(id)}/email`)).data,
+})
 
-export function useQuoteEmailDraft(id: string) {
-  return useQuery({
-    queryKey: emailKeys.quoteDraft(id),
-    queryFn: async () =>
-      (await request<One<EmailDraft>>(`/quotes/${encodeURIComponent(id)}/email`)).data,
-  })
-}
+export const useInvoiceEmailDraft = (id: string) => useQuery(invoiceDraftQuery(id))
+export const useQuoteEmailDraft = (id: string) => useQuery(quoteDraftQuery(id))
 
 /** A language for an email: the client's when it is one of ours, else the given fallback. */
 export const emailLanguage = (

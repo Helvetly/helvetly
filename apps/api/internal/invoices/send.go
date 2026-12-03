@@ -13,7 +13,9 @@ import (
 	"helvetly.com/api/internal/clients"
 	"helvetly.com/api/internal/emailtemplate"
 	"helvetly.com/api/internal/mail"
+	"helvetly.com/api/internal/permissions"
 	"helvetly.com/api/internal/store"
+	fileuploads "helvetly.com/api/internal/uploads"
 )
 
 // revolutLabel is the label of the Revolut payment link line in each language.
@@ -35,6 +37,70 @@ type sendOptions struct {
 	Email             *bool           `json:"email"`
 	Sent              *bool           `json:"sent"`
 	Skipped           *bool           `json:"skipped"`
+	// DocumentIDs: files from Documents (or the client's files) the member adds to the email besides the PDF.
+	DocumentIDs []string `json:"document_ids"`
+	extra       []mail.Attachment
+}
+
+const maxExtraAttachments = 10
+
+// maxExtraAttachmentBytes holds the added files to what mail servers commonly accept in one message even where no plan
+// caps it (self-hosted, billing off); a plan's max_email_attachment_bytes is checked on the whole message by mail.Metered.
+const maxExtraAttachmentBytes = fileuploads.MaxFileBytes
+
+const attachmentsTooLarge = "The attachments are larger than one email can carry. Send fewer files, or download them to send yourself."
+
+// extraAttachments reads the files the member chose to add: each one a Document they can read (store.Document applies
+// their access and never returns HR files or another workspace's), or one of the invoice client's own files when they
+// have no Documents access.
+func (s *Service) extraAttachments(r *http.Request, sess store.Session, inv store.Invoice, ids []string) ([]mail.Attachment, error) {
+	if len(ids) == 0 {
+		return nil, nil
+	}
+	ctx := r.Context()
+	p := newParser()
+	if len(ids) > maxExtraAttachments {
+		p.fail("document_ids", fmt.Sprintf("Attach at most %d files.", maxExtraAttachments))
+		return nil, p.err()
+	}
+	documents := permissions.Allows(sess.Role, sess.Scopes, "read:documents") && auth.TokenAllows(r, "documents", false)
+	var docs []store.Document
+	var total int64
+	for i, id := range ids {
+		if slices.ContainsFunc(docs, func(d store.Document) bool { return d.ID == id }) {
+			continue
+		}
+		key := fmt.Sprintf("document_ids.%d", i)
+		d, err := s.db.Document(ctx, sess.Workspace.ID, id)
+		if err == nil && !documents {
+			_, err = s.db.ClientFile(ctx, inv.ClientID, id)
+		}
+		if errors.Is(err, store.ErrNotFound) || (err == nil && d.DeletedAt != nil) {
+			p.fail(key, "Choose a document from Documents.")
+			continue
+		}
+		if err != nil {
+			return nil, err
+		}
+		docs = append(docs, d)
+		total += d.Size
+	}
+	if err := p.err(); err != nil {
+		return nil, err
+	}
+	if total > maxExtraAttachmentBytes {
+		return nil, auth.Error(http.StatusUnprocessableEntity, "attachments_too_large", attachmentsTooLarge,
+			map[string]any{"max": maxExtraAttachmentBytes})
+	}
+	out := make([]mail.Attachment, 0, len(docs))
+	for _, d := range docs {
+		data, err := s.files.Get(ctx, d.ObjectKey)
+		if err != nil {
+			return nil, fmt.Errorf("read attachment %s: %w", d.ID, err)
+		}
+		out = append(out, mail.Attachment{Name: d.Name, ContentType: d.ContentType, Data: data})
+	}
+	return out, nil
 }
 
 func (s *Service) send(w http.ResponseWriter, r *http.Request, sess store.Session) error {
@@ -63,6 +129,9 @@ func (s *Service) send(w http.ResponseWriter, r *http.Request, sess store.Sessio
 	}
 	if inv.IssuedElsewhere() {
 		return ErrIssuedElsewhere
+	}
+	if body.extra, err = s.extraAttachments(r, sess, inv, body.DocumentIDs); err != nil {
+		return err
 	}
 	if err := s.emailInvoice(ctx, sess, inv, body, &sess.User.ID); err != nil {
 		if errors.Is(err, mail.ErrUncertain) {
@@ -137,6 +206,7 @@ func (s *Service) emailInvoice(ctx context.Context, sess store.Session, inv stor
 			m.Attachments = append(m.Attachments, mail.Attachment{Name: name, ContentType: "application/xml", Data: file})
 		}
 	}
+	m.Attachments = append(m.Attachments, body.extra...)
 	m = withLetter(m, inv)
 	at := s.now()
 	begun, err := s.db.BeginInvoiceSend(ctx, sess.Workspace.ID, inv, by != nil, at)
@@ -165,6 +235,9 @@ func (s *Service) emailInvoice(ctx context.Context, sess store.Session, inv stor
 			accepted = true
 			now := s.now()
 			d := store.Delivery{ID: auth.NewID("dlv"), To: to, Cc: cc, Bcc: bcc, SentAt: now}
+			for _, a := range body.extra {
+				d.Attachments = append(d.Attachments, a.Name)
+			}
 			if err := q.CreateDelivery(recordCtx, inv.ID, by, d); err != nil {
 				return err
 			}

@@ -1062,5 +1062,6 @@
   "Choose a day of the month (1 to 31), or 0 for its last day.": "Scegli un giorno del mese (da 1 a 31), oppure 0 per l’ultimo giorno.",
   "Choose notice, cutoff, week or month.": "Scegli notice, cutoff, week o month.",
   "Enter a time from 00:00 to 24:00.": "Inserisci un orario tra 00:00 e 24:00.",
-  "Choose a cancellation deadline, or null for the workspace's.": "Scegli un termine di disdetta, oppure null per quello dello spazio di lavoro."
+  "Choose a cancellation deadline, or null for the workspace's.": "Scegli un termine di disdetta, oppure null per quello dello spazio di lavoro.",
+  "The attachments are larger than one email can carry. Send fewer files, or download them to send yourself.": "Gli allegati sono più grandi di quanto un'e-mail possa contenere. Inviate meno file, oppure scaricateli e inviateli voi stessi."
 }
