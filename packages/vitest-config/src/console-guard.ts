@@ -7,12 +7,18 @@ let printed: string[] = []
 const text = (args: unknown[]) =>
   args.map((arg) => (arg instanceof Error ? (arg.stack ?? arg.message) : String(arg))).join(' ')
 
+// A ResizeObserver whose callback changes the size it watches (a combobox fitting its chips) makes Chrome dispatch this
+// window error and deliver the remaining sizes in the next frame. A real page's console never shows it, but the
+// browser test runner prints it as console.error, so a story failed or passed by how a frame fell. Only that exact
+// notification is let through; every other window error still fails the story.
+const resizeLoop = /^Error: ResizeObserver loop completed with undelivered notifications\.(\n|$)/
+
 /** Records every console.error and console.warn from now on; it still prints. */
 export function guardConsole() {
   for (const level of ['error', 'warn'] as const) {
     const print = console[level].bind(console)
     console[level] = (...args: unknown[]) => {
-      printed.push(`console.${level}: ${text(args)}`)
+      if (!resizeLoop.test(text(args))) printed.push(`console.${level}: ${text(args)}`)
       print(...args)
     }
   }
