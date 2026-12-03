@@ -307,7 +307,6 @@ func (s *Service) turn(w http.ResponseWriter, r *http.Request, sess store.Sessio
 			if err != nil {
 				return err
 			}
-			result.Text = numberedSteps(result.Text)
 		}
 	}
 	written := []string{}
