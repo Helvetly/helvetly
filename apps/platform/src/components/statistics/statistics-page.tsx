@@ -137,8 +137,8 @@ export function StatisticsPage() {
           />
         }
       />
-      {/* The dashboard's page: on an ultrawide screen the content stops at 120rem, centred. */}
-      <div className="grid flex-1 grid-cols-[minmax(0,120rem)] content-start justify-center gap-4 p-4 md:p-6">
+      {/* The dashboard's page: the content fills the page at every width. */}
+      <div className="grid flex-1 grid-cols-[minmax(0,1fr)] content-start gap-4 p-4 md:p-6">
         {statistics.error ? (
           <div className="grid justify-items-start gap-3">
             <p role="alert" className="text-sm text-muted-foreground">

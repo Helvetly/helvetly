@@ -934,8 +934,15 @@ const atWidth = (
     await waitFor(() => expect(Math.max(...rows().map((row) => row.length))).toBe(expected))
     await expect(rows().flat()).toEqual(thirds.order.filter((id) => id in boxes()))
     await waitFor(() => expect(rowsFill()).toBe(true))
-    // An ultrawide page stops at 120rem, so a card alone in its row stays readable.
-    await expect(gridBox()?.width).toBeLessThanOrEqual(120 * 16)
+    // The grid fills the page at every width (no cap on ultrawide screens): only the page's padding is left.
+    const grid = document.querySelector('[data-dashboard-card]')?.parentElement
+    const page = grid?.parentElement?.closest<HTMLElement>('.flex-1')
+    const style = page ? getComputedStyle(page) : null
+    const inner =
+      page && style
+        ? page.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight)
+        : 0
+    await expect(Math.abs(inner - (gridBox()?.width ?? 0))).toBeLessThanOrEqual(1)
     await expectNoOverflow()
   },
 })

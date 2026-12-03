@@ -128,8 +128,8 @@ function DashboardPage({ session, layoutKey }: { session: Session; layoutKey: st
           </>
         }
       />
-      {/* On an ultrawide screen the content stops at 120rem, centred, so a card alone in its row stays readable. */}
-      <div className="grid flex-1 grid-cols-[minmax(0,120rem)] content-start justify-center gap-4 p-4 md:p-6">
+      {/* The content fills the page at every width; rows hold at most three cards, so cards widen with the screen. */}
+      <div className="grid flex-1 grid-cols-[minmax(0,1fr)] content-start gap-4 p-4 md:p-6">
         <div className="flex min-w-0 flex-wrap items-end justify-between gap-x-4 gap-y-1">
           <div className="grid min-w-0 gap-1">
             {/* The page's heading is the bar's "Dashboard"; the greeting is its welcome. */}
