@@ -208,3 +208,33 @@ test('keeps a confirmation’s digest, changes and known effects, and drops malf
     effects: [{ kind: 'financial' }, { kind: 'email', detail: 'a@b.test' }],
   })
 })
+
+const frame = (actions: unknown[]) => `data: ${JSON.stringify({ type: 'actions', actions })}\n\n`
+
+const actions = (list: unknown[]) => {
+  const [event] = parseAll([frame(list)])
+  return event?.type === 'actions' ? event.actions.map((action) => action.id) : []
+}
+
+test('keeps only client actions the platform can run safely', () => {
+  expect(
+    actions([
+      { id: 'set_language', label: 'Deutsch', value: 'de' },
+      { id: 'open_page', label: 'Overdue', href: '/invoices?status=overdue' },
+    ]),
+  ).toEqual(['set_language', 'open_page'])
+  expect(
+    actions([
+      { id: 'set_language', label: 'Polski', value: 'pl' },
+      { id: 'set_theme', label: 'Neon', value: 'neon' },
+      { id: 'open_page', label: 'Away', href: 'https://evil.test/invoices' },
+      { id: 'open_page', label: 'Key', href: '/invoices?next=/x' },
+    ]),
+  ).toEqual([])
+  expect(
+    actions([
+      { id: 'set_theme', label: 'Dark', value: 'dark' },
+      { id: 'toggle_sidebar', label: 'Sidebar' },
+    ]),
+  ).toEqual(['set_theme', 'toggle_sidebar'])
+})

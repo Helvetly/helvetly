@@ -792,6 +792,7 @@
   "The request has changed. Review the current changes before deciding.": "Begäran har ändrats. Granska de aktuella ändringarna innan du bestämmer dig.",
   "The schedule and the client cannot change once there are entries or invoices.": "Schemat och kunden kan inte ändras när det finns poster eller fakturor.",
   "The screen action could not be identified.": "Åtgärden på skärmen kunde inte identifieras.",
+  "The interface action could not be identified.": "Åtgärden i gränssnittet kunde inte identifieras.",
   "The screen address is too long.": "Skärmens adress är för lång.",
   "The session's date is outside the engagement's open periods: it has ended, or its period has not started yet.": "Tillfällets datum ligger utanför uppdragets öppna perioder. Uppdraget har avslutats eller så har perioden inte börjat än.",
   "The start date must be on or before the end date.": "Startdatumet måste infalla på slutdatumet eller tidigare.",

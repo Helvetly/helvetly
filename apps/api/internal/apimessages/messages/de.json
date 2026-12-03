@@ -792,6 +792,7 @@
   "The request has changed. Review the current changes before deciding.": "Die Anfrage wurde geändert. Prüfen Sie die aktuellen Änderungen, bevor Sie entscheiden.",
   "The schedule and the client cannot change once there are entries or invoices.": "Zeitplan und Kunde können nicht mehr geändert werden, sobald Einträge oder Rechnungen vorliegen.",
   "The screen action could not be identified.": "Die Aktion auf dem Bildschirm konnte nicht erkannt werden.",
+  "The interface action could not be identified.": "Die Aktion in der Oberfläche konnte nicht erkannt werden.",
   "The screen address is too long.": "Die Adresse der Bildschirmansicht ist zu lang.",
   "The session's date is outside the engagement's open periods: it has ended, or its period has not started yet.": "Das Datum des Termins liegt ausserhalb der offenen Perioden des Mandats. Das Mandat ist beendet oder seine Periode hat noch nicht begonnen.",
   "The start date must be on or before the end date.": "Das Startdatum darf nicht nach dem Enddatum liegen.",
