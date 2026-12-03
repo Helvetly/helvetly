@@ -2224,7 +2224,6 @@
   "notSavedRetry": " Nicht gespeichert · Wiederholen",
   "notSent": "Nicht gesendet",
   "notSentYet": "Noch nicht gesendet",
-  "notSentYetSendItFromHereOrDownload": "Noch nicht gesendet. Senden Sie es von hier aus oder laden Sie das PDF herunter und senden Sie es selbst.",
   "notSet": "Nicht festgelegt",
   "notSharedWithAnyoneYet": "Noch nicht mit jemandem geteilt.",
   "notStarted": "Nicht gestartet",
@@ -4824,7 +4823,6 @@
   "customDomainBenefitSetup": "Ein DNS-Eintrag, in Minuten bereit",
   "optionalStep": "optional",
   "stepNotRecorded": "Übersprungen: nicht erfasst",
-  "sendTip": "Prüfen und per E-Mail an den Kunden senden. Nichts geht raus, bevor Sie bestätigen.",
   "approval": "Freigabe",
   "approvals": "Freigaben",
   "documentApprovals": "Dokumentfreigaben",
@@ -6985,5 +6983,13 @@
   "howAnInvoicePaidInPartsStarts": "Wie eine Rechnung in Raten beginnt. Jede Rechnung kann das für sich ändern.",
   "remindersInUpToTenSteps": "Erinnerungen in bis zu zehn Schritten: freundliche Hinweise vor dem Fälligkeitsdatum, danach Erinnerungen. Jede Rechnung kann pausiert und jeder Kunde ausgelassen werden.",
   "alsoForInstalments": "Auch für Raten",
-  "alsoForInstalmentsDescription": "Jede Rate erhält diese Schritte, gezählt ab ihrem eigenen Fälligkeitsdatum. Aus: Raten erhalten keine automatischen Erinnerungen; von Hand können Sie weiterhin eine senden."
+  "alsoForInstalmentsDescription": "Jede Rate erhält diese Schritte, gezählt ab ihrem eigenen Fälligkeitsdatum. Aus: Raten erhalten keine automatischen Erinnerungen; von Hand können Sie weiterhin eine senden.",
+  "editEmailAndAttachments": "E-Mail und Anhänge bearbeiten…",
+  "notSentYetUseSendAboveOrDownload": "Noch nicht gesendet. Verwenden Sie «Senden» oben, oder laden Sie das PDF herunter und senden Sie es selbst.",
+  "emailAlsoAttached": "Zusätzlich angehängt: {names}",
+  "attachFromComputer": "Vom Computer",
+  "attachFromComputerTip": "Wird bei den Dokumenten des Kunden gespeichert und dann angehängt. Sie können Dateien auch hierher ziehen.",
+  "attachFromDocuments": "Aus Dokumente",
+  "attachmentsTooLargeForEmail": "Diese Dateien ergeben zusammen {size}; eine E-Mail kann höchstens {max} tragen. Entfernen Sie einige, oder laden Sie sie herunter und senden Sie sie selbst.",
+  "sendNowTip": "Sendet es jetzt per E-Mail an den Kunden, mit dem PDF und der üblichen Nachricht. Um die E-Mail zu ändern oder Dateien anzuhängen, verwenden Sie die Büroklammer."
 }

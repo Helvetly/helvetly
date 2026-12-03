@@ -2224,7 +2224,6 @@
   "notSavedRetry": " Niet opgeslagen · Opnieuw proberen",
   "notSent": "Niet verzonden",
   "notSentYet": "Nog niet verzonden",
-  "notSentYetSendItFromHereOrDownload": "Nog niet verzonden. Verstuur het hier vandaan, of download de PDF en verstuur het zelf.",
   "notSet": "Niet ingesteld",
   "notSharedWithAnyoneYet": "Nog niet met iemand gedeeld.",
   "notStarted": "Niet gestart",
@@ -4824,7 +4823,6 @@
   "customDomainBenefitSetup": "Één DNS-record, binnen enkele minuten klaar",
   "optionalStep": "optioneel",
   "stepNotRecorded": "Overgeslagen: niet geregistreerd",
-  "sendTip": "Controleer het en e-mail het naar de klant. Er gaat niets uit totdat je bevestigt.",
   "approval": "Goedkeuring",
   "approvals": "Goedkeuringen",
   "documentApprovals": "documentgoedkeuringen",
@@ -6985,5 +6983,13 @@
   "howAnInvoicePaidInPartsStarts": "Hoe een factuur in termijnen begint. Elke factuur kan dit zelf aanpassen.",
   "remindersInUpToTenSteps": "Herinneringen in maximaal tien stappen: vriendelijke berichten vóór de vervaldatum, daarna herinneringen. Elke factuur kan worden gepauzeerd en elke klant uitgesloten.",
   "alsoForInstalments": "Ook voor termijnen",
-  "alsoForInstalmentsDescription": "Elke termijn krijgt deze stappen, gerekend vanaf zijn eigen vervaldatum. Uit: termijnen krijgen geen automatische herinneringen; u kunt er nog steeds een met de hand sturen."
+  "alsoForInstalmentsDescription": "Elke termijn krijgt deze stappen, gerekend vanaf zijn eigen vervaldatum. Uit: termijnen krijgen geen automatische herinneringen; u kunt er nog steeds een met de hand sturen.",
+  "editEmailAndAttachments": "E-mail en bijlagen bewerken…",
+  "notSentYetUseSendAboveOrDownload": "Nog niet verzonden. Gebruik Verzenden bovenaan, of download de pdf en verzend hem zelf.",
+  "emailAlsoAttached": "Ook bijgevoegd: {names}",
+  "attachFromComputer": "Van je computer",
+  "attachFromComputerTip": "Opgeslagen bij de documenten van de klant en dan bijgevoegd. Je kunt bestanden ook hierheen slepen.",
+  "attachFromDocuments": "Uit Documenten",
+  "attachmentsTooLargeForEmail": "Deze bestanden zijn samen {size}; één e-mail kan hooguit {max} bevatten. Verwijder er een paar, of download ze en verstuur ze zelf.",
+  "sendNowTip": "Verzendt het nu per e-mail naar de klant, met de pdf en het gebruikelijke bericht. Gebruik de paperclip om de e-mail te wijzigen of bestanden toe te voegen."
 }

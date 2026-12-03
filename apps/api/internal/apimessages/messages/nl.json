@@ -1066,5 +1066,6 @@
   "Choose a cancellation deadline, or null for the workspace's.": "Kies een annuleringstermijn, of null voor die van de werkruimte.",
   "Enter a percentage above 0 and up to 100 with at most two decimals.": "Voer een percentage boven 0 en tot 100 in, met hoogstens twee decimalen.",
   "Enter an amount above 0 with at most two decimals.": "Voer een bedrag boven 0 in, met hoogstens twee decimalen.",
-  "Send lines, percent or amount, not more than one.": "Stuur regels, een percentage of een bedrag, niet meer dan één daarvan."
+  "Send lines, percent or amount, not more than one.": "Stuur regels, een percentage of een bedrag, niet meer dan één daarvan.",
+  "The attachments are larger than one email can carry. Send fewer files, or download them to send yourself.": "De bijlagen zijn groter dan één e-mail kan bevatten. Verstuur minder bestanden, of download ze en verstuur ze zelf."
 }

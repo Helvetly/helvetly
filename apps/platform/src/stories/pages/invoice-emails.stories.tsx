@@ -1,11 +1,12 @@
 import type { Meta, StoryObj } from '@storybook/nextjs-vite'
-import { http, HttpResponse } from 'msw'
+import { http, HttpResponse, type RequestHandler } from 'msw'
 import { expect, userEvent, waitFor, within } from 'storybook/test'
 
 import { InvoicesPage } from '@/components/invoices/invoices-page'
 import type { Dunning } from '@/lib/dunning'
 import type { InvoiceEmail } from '@/lib/invoices'
 import { scheduledDunning, scheduledInvoice } from '@/mocks/data'
+import { sampleClient } from '@/test/invoice-fixtures'
 
 import { closeHeidi, dark, desktop, Frame, pageParameters, phone } from './frame'
 
@@ -71,6 +72,7 @@ const history: InvoiceEmail[] = [
     kind: 'invoice',
     sent_at: '2026-11-03T14:20:00Z',
     cc: ['finance@alpenglow.ch'],
+    attachments: ['AGB 2026.pdf', 'Rapport Oktober.pdf'],
   }),
   email({ id: 'dlv_first', kind: 'invoice', sent_at: '2026-11-02T08:31:00Z' }),
 ]
@@ -78,10 +80,14 @@ const history: InvoiceEmail[] = [
 const sent: { count: number } = { count: 0 }
 const sentCount = () => sent.count
 
-const drawer = (emails: InvoiceEmail[]) =>
+const drawer = (emails: InvoiceEmail[], invoice = scheduledInvoice, first: RequestHandler[] = []) =>
   pageParameters('/invoices', { id: scheduledInvoice.id }, [
-    http.get(`/api/v1/invoices/${scheduledInvoice.id}`, () =>
-      HttpResponse.json({ data: scheduledInvoice }),
+    ...first,
+    http.get(`/api/v1/invoices/${scheduledInvoice.id}`, () => HttpResponse.json({ data: invoice })),
+    http.get(`/api/v1/invoices/${scheduledInvoice.id}/email`, () =>
+      HttpResponse.json({
+        data: { to: ['hello@alpenglow.ch'], subject: 'Rechnung', message: 'Guten Tag' },
+      }),
     ),
     http.get(`/api/v1/invoices/${scheduledInvoice.id}/emails`, () =>
       HttpResponse.json({ data: emails }),
@@ -131,6 +137,7 @@ export const History: Story = {
     await expect(item(2)).toHaveTextContent('5 days before due')
     await expect(item(3)).toHaveTextContent('Payment confirmation')
     await expect(item(4)).toHaveTextContent('Invoice sent again')
+    await expect(item(4)).toHaveTextContent('Also attached: AGB 2026.pdf, Rapport Oktober.pdf')
     await expect(item(5)).toHaveTextContent('Invoice sent')
     // The drawer never scrolls sideways, even with long recipient lists.
     const scroller = canvasElement.ownerDocument.querySelector('[role=dialog]')
@@ -148,8 +155,69 @@ export const HistoryEmpty: Story = {
   play: async ({ canvasElement }) => {
     const sheet = await openEmails(canvasElement)
     await expect(await sheet.findByText('No emails yet')).toBeVisible()
+    await expect(sheet.getByText(/Use Send at the top/)).toBeVisible()
+    // The card sends nothing itself: Send lives in the drawer's header only.
+    const card = sheet.getByText('No emails yet').closest('section')
+    await expect(card).not.toBeNull()
+    await expect(within(card ?? document.body).queryByRole('button', { name: /Send/ })).toBeNull()
   },
 }
+
+const posted: { body: Record<string, unknown> | null } = { body: null }
+const unsent = { ...scheduledInvoice, sent_at: null }
+const sendHandler = http.post<never, Record<string, unknown>>(
+  `/api/v1/invoices/${scheduledInvoice.id}/send`,
+  async ({ request }) => {
+    posted.body = await request.json()
+    return HttpResponse.json({ data: { ...unsent, sent_at: '2026-12-03T09:00:00Z' } })
+  },
+)
+const splitParts = async (canvasElement: HTMLElement) => {
+  const body = within(canvasElement.ownerDocument.body)
+  const sheet = within(await body.findByRole('dialog'))
+  const group = await sheet.findByRole('group', { name: 'Send' })
+  return {
+    body,
+    main: within(group).getByRole('button', { name: 'Send' }),
+    compose: within(group).getByRole('button', { name: 'Edit email and attachments…' }),
+  }
+}
+
+/** An invoice not sent yet: Send is one split control. Its main part emails the invoice at once to the client with
+ * the usual subject and message and says to whom; the paperclip opens the email to edit, with its attachments. */
+export const SplitSend: Story = {
+  parameters: drawer([], unsent, [sendHandler]),
+  play: async ({ canvasElement }) => {
+    posted.body = null
+    const { body, main, compose } = await splitParts(canvasElement)
+    // One control: both parts are as tall as each other and touch.
+    await expect(main.getBoundingClientRect().height).toBe(compose.getBoundingClientRect().height)
+    await expect(
+      compose.getBoundingClientRect().left - main.getBoundingClientRect().right,
+    ).toBeLessThanOrEqual(1)
+
+    await userEvent.click(compose)
+    const composer = await body.findByRole('dialog', { name: 'Send by email' })
+    await expect(within(composer).getByRole('list', { name: 'Attachments' })).toBeVisible()
+    await expect(within(composer).getByRole('button', { name: 'From Documents' })).toBeVisible()
+    await userEvent.click(within(composer).getByRole('button', { name: 'Cancel' }))
+    await waitFor(() => expect(body.queryByRole('dialog', { name: 'Send by email' })).toBeNull())
+    await expect(posted.body).toBeNull()
+
+    await userEvent.click(main)
+    await waitFor(() =>
+      expect(posted.body).toMatchObject({
+        to: ['hello@alpenglow.ch'],
+        subject: 'Rechnung',
+        message: 'Guten Tag',
+      }),
+    )
+    await expect(await body.findByText(/sent to hello@alpenglow\.ch\./)).toBeInTheDocument()
+    await expect(body.queryByRole('dialog', { name: 'Send by email' })).toBeNull()
+  },
+}
+export const SplitSendDark = dark(SplitSend)
+export const SplitSendPhone = phone(SplitSend)
 
 /** An invoice with instalments: the reminders card under the schedule names the instalment that goes next, and "Send
  * reminder" in the "…" menu sends that one, the same as the card's button. */
@@ -177,3 +245,26 @@ export const RemindInstalment: Story = {
 }
 export const RemindInstalmentDark = dark(RemindInstalment)
 export const RemindInstalmentPhone = phone(RemindInstalment)
+
+/** No address to send to (the draft has none and the client neither): the main part opens the email instead, and
+ * nothing goes out. */
+export const SplitSendNoAddress: Story = {
+  parameters: drawer([], unsent, [
+    sendHandler,
+    http.get(`/api/v1/invoices/${scheduledInvoice.id}/email`, () =>
+      HttpResponse.json({ data: { to: [], subject: 'Rechnung', message: 'Guten Tag' } }),
+    ),
+    http.get('/api/v1/clients/:id', () =>
+      HttpResponse.json({
+        data: sampleClient({ id: unsent.client.id, email: null, billing_email: null }),
+      }),
+    ),
+  ]),
+  play: async ({ canvasElement }) => {
+    posted.body = null
+    const { body, main } = await splitParts(canvasElement)
+    await userEvent.click(main)
+    await expect(await body.findByRole('dialog', { name: 'Send by email' })).toBeVisible()
+    await expect(posted.body).toBeNull()
+  },
+}

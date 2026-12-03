@@ -515,6 +515,17 @@ export function formatBytes(bytes: number): string {
   return `${bytes} B`
 }
 
+/** What the API lets a member add to one email besides the document's own files (25 MiB), whatever the plan. */
+export const MAX_EXTRA_ATTACHMENT_BYTES = 25 * 1024 * 1024
+
+/** The most the files added to one email may weigh: the plan's max_email_attachment_bytes, never above the API's 25 MiB. */
+export function emailAttachmentCap(billing: Pick<Billing, 'entitlements'> | undefined): number {
+  const cap = billing?.entitlements?.find((entry) => entry.key === 'max_email_attachment_bytes')
+  return cap?.state === 'limited' && cap.value !== null
+    ? Math.min(cap.value, MAX_EXTRA_ATTACHMENT_BYTES)
+    : MAX_EXTRA_ATTACHMENT_BYTES
+}
+
 const isBytes = (key: string) => /(^|_)bytes(_|$)/.test(key)
 
 /** A limit's value as people read it: "10", "500 MB", "Unlimited". */

@@ -14,6 +14,8 @@ import {
   formatPrice,
   describeDiscount,
   discounted,
+  emailAttachmentCap,
+  MAX_EXTRA_ATTACHMENT_BYTES,
   isUpgrade,
   limitReached,
   lockedFeature,
@@ -482,4 +484,17 @@ test('meterState: not included at 0, fine while uncounted, near at 12 of 15, ful
 test('formatReset names the moment in UTC, whatever the browser zone', () => {
   expect(formatReset('2026-12-01T00:00:00Z')).toBe('1 Dec, 00:00 UTC')
   expect(formatReset('2026-11-30T23:00:00Z')).toBe('30 Nov, 23:00 UTC')
+})
+
+test('emailAttachmentCap is the plan cap, never above the API ceiling, which also applies without a plan', () => {
+  const [base] = entitlementsFixture('basic')
+  if (!base) throw new Error('fixture has no entitlements')
+  const cap = (value: number | null, state: 'limited' | 'unlimited' = 'limited') => ({
+    entitlements: [{ ...base, key: 'max_email_attachment_bytes', state, value }],
+  })
+  expect(emailAttachmentCap(cap(10 * 1024 * 1024))).toBe(10 * 1024 * 1024)
+  expect(emailAttachmentCap(cap(100 * 1024 * 1024))).toBe(MAX_EXTRA_ATTACHMENT_BYTES)
+  expect(emailAttachmentCap(cap(null, 'unlimited'))).toBe(MAX_EXTRA_ATTACHMENT_BYTES)
+  expect(emailAttachmentCap({ entitlements: null })).toBe(MAX_EXTRA_ATTACHMENT_BYTES)
+  expect(emailAttachmentCap(undefined)).toBe(MAX_EXTRA_ATTACHMENT_BYTES)
 })

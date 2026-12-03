@@ -500,6 +500,8 @@ export type InvoiceEmail = {
   level: number | null
   levels: number | null
   title: string | null
+  /** The files a member added besides the invoice's own; absent before they were kept. */
+  attachments?: string[]
 }
 
 type CurrencyBalance = {
@@ -613,6 +615,8 @@ export type SendInput = {
   sent?: boolean
   /** With email false: true records it won't be sent through Helvetly, false takes that back. */
   skipped?: boolean
+  /** Files from Documents (or the client's files) attached besides the PDF. */
+  document_ids?: string[]
 }
 export type PaymentInput = {
   request_id?: string

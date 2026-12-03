@@ -1066,5 +1066,6 @@
   "Choose a cancellation deadline, or null for the workspace's.": "Välj en avbokningsfrist, eller null för arbetsytans.",
   "Enter a percentage above 0 and up to 100 with at most two decimals.": "Ange en procentsats över 0 och upp till 100 med högst två decimaler.",
   "Enter an amount above 0 with at most two decimals.": "Ange ett belopp över 0 med högst två decimaler.",
-  "Send lines, percent or amount, not more than one.": "Skicka rader, en procentsats eller ett belopp, inte mer än ett av dem."
+  "Send lines, percent or amount, not more than one.": "Skicka rader, en procentsats eller ett belopp, inte mer än ett av dem.",
+  "The attachments are larger than one email can carry. Send fewer files, or download them to send yourself.": "Bilagorna är större än ett e-postmeddelande kan bära. Skicka färre filer, eller ladda ned dem och skicka dem själv."
 }
