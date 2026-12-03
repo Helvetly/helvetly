@@ -792,6 +792,7 @@
   "The request has changed. Review the current changes before deciding.": "Žádost se změnila. Před rozhodnutím zkontrolujte aktuální změny.",
   "The schedule and the client cannot change once there are entries or invoices.": "Jakmile existují záznamy nebo faktury, nelze změnit harmonogram ani klienta.",
   "The screen action could not be identified.": "Akci na obrazovce se nepodařilo určit.",
+  "The interface action could not be identified.": "Akci v rozhraní se nepodařilo určit.",
   "The screen address is too long.": "Adresa obrazovky je příliš dlouhá.",
   "The session's date is outside the engagement's open periods: it has ended, or its period has not started yet.": "Datum setkání je mimo otevřená období zakázky: zakázka skončila nebo období ještě nezačalo.",
   "The start date must be on or before the end date.": "Datum zahájení musí být stejné nebo dřívější než datum ukončení.",
