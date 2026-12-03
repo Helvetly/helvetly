@@ -17,6 +17,7 @@
         "nav:/products",
         "nav:/expenses",
         "nav:/books",
+        "nav:/statistics",
         "nav:/members",
         "nav:/employees",
         "nav:heidi",
@@ -573,6 +574,12 @@
       "guide": "Read the dashboard",
       "status": "api",
       "how": "get_key_figures and the summaries read the dashboard's figures; open_page opens it.",
+      "actions": ["open_page"]
+    },
+    {
+      "guide": "See your year in statistics",
+      "status": "screen",
+      "how": "The yearly statistics are a screen of their own: Heidi opens Statistics (open_page) and get_key_figures answers revenue and spending.",
       "actions": ["open_page"]
     },
     {

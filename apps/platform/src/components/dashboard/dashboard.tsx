@@ -9,7 +9,8 @@ import {
   DropdownMenuTrigger,
 } from '@helvetly/ui/components/dropdown-menu'
 import { Loader } from '@helvetly/ui/components/loader'
-import { CalendarDays, ChevronDown, LayoutGrid } from 'lucide-react'
+import { ArrowRight, CalendarDays, ChartColumn, ChevronDown, LayoutGrid } from 'lucide-react'
+import Link from 'next/link'
 import { useState } from 'react'
 
 import { useDrawers } from '@/components/record-link'
@@ -136,14 +137,30 @@ function DashboardPage({ session, layoutKey }: { session: Session; layoutKey: st
       />
       {/* On an ultrawide screen the content stops at 120rem, centred, so a card alone in its row stays readable. */}
       <div className="grid flex-1 grid-cols-[minmax(0,120rem)] content-start justify-center gap-4 p-4 md:p-6">
-        <div className="grid min-w-0 gap-1">
-          {/* The page's heading is the bar's "Dashboard"; the greeting is its welcome. */}
-          <p className="truncate text-page leading-tight font-medium tracking-[-0.01em]">
-            {greeting(session.user.name)}
-          </p>
-          <p className="text-body-sm text-muted-foreground">
-            {translate('heresWhatSHappeningWithYourBusiness')}
-          </p>
+        <div className="flex min-w-0 flex-wrap items-end justify-between gap-x-4 gap-y-1">
+          <div className="grid min-w-0 gap-1">
+            {/* The page's heading is the bar's "Dashboard"; the greeting is its welcome. */}
+            <p className="truncate text-page leading-tight font-medium tracking-[-0.01em]">
+              {greeting(session.user.name)}
+            </p>
+            <p className="text-body-sm text-muted-foreground">
+              {translate('heresWhatSHappeningWithYourBusiness')}
+            </p>
+          </div>
+          {(canReadInvoices || allows('read:expenses')) && (
+            <Button
+              asChild
+              variant="ghost"
+              size="sm"
+              className="font-normal text-muted-foreground underline-offset-4 hover:underline"
+            >
+              <Link href="/statistics">
+                <ChartColumn className="stroke-[1.5]" />
+                {translate('statsSeeAll')}
+                <ArrowRight className="stroke-[1.5]" />
+              </Link>
+            </Button>
+          )}
         </div>
         <DashboardKpis period={period} extras={layout.kpis} />
         {visible.length > 0 && (

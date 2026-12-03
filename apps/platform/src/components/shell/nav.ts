@@ -4,6 +4,7 @@ import {
   BookOpen,
   Building2,
   CalendarDays,
+  ChartColumn,
   ClipboardCheck,
   FileText,
   FileUp,
@@ -73,6 +74,7 @@ export const NAV: { label?: string; items: NavItem[]; bottom?: boolean }[] = [
         href: '/books',
         pages: ['/books', '/books/vat-return', '/books/ledger'],
       },
+      { label: translate('statistics'), icon: ChartColumn, href: '/statistics' },
     ],
   },
   {

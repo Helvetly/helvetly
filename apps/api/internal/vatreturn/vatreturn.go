@@ -313,3 +313,22 @@ func writeCSV(w http.ResponseWriter, rep Report) error {
 	}
 	return nil
 }
+
+// Totals is one period's return ("2026-Q3", "2026-H1") under the workspace's settings, as the report computes it:
+// the tax due (Ziffer 399), the input tax (479) and the balance (500, or less 510 for a credit).
+func (s *Service) Totals(ctx context.Context, workspaceID, period string) (due, input, payable invoicecalc.Money, err error) {
+	p, ok := parsePeriod(period)
+	if !ok {
+		return 0, 0, 0, errPeriod
+	}
+	set, err := s.db.VATReturnSettings(ctx, workspaceID)
+	if err != nil {
+		return 0, 0, 0, err
+	}
+	rep, err := s.build(ctx, workspaceID, set, p)
+	if err != nil {
+		return 0, 0, 0, err
+	}
+	ret := vatcalc.Return{Lines: rep.Lines}
+	return ret.Line("399").Amount, ret.Line("479").Amount, ret.Line("500").Amount - ret.Line("510").Amount, nil
+}
