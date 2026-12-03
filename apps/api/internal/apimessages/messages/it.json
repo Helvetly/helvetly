@@ -792,6 +792,7 @@
   "The request has changed. Review the current changes before deciding.": "La richiesta è cambiata. Controlla le modifiche attuali prima di decidere.",
   "The schedule and the client cannot change once there are entries or invoices.": "Non puoi cambiare la pianificazione o il cliente quando ci sono già registrazioni o fatture.",
   "The screen action could not be identified.": "Non è stato possibile identificare l’azione sullo schermo.",
+  "The interface action could not be identified.": "Non è stato possibile identificare l’azione nell’interfaccia.",
   "The screen address is too long.": "L’indirizzo della schermata è troppo lungo.",
   "The session's date is outside the engagement's open periods: it has ended, or its period has not started yet.": "La data della sessione è fuori dai periodi aperti del mandato: il mandato è terminato o il periodo non è ancora iniziato.",
   "The start date must be on or before the end date.": "La data di inizio deve precedere o coincidere con la data di fine.",
@@ -1062,5 +1063,6 @@
   "Choose a day of the month (1 to 31), or 0 for its last day.": "Scegli un giorno del mese (da 1 a 31), oppure 0 per l’ultimo giorno.",
   "Choose notice, cutoff, week or month.": "Scegli notice, cutoff, week o month.",
   "Enter a time from 00:00 to 24:00.": "Inserisci un orario tra 00:00 e 24:00.",
-  "Choose a cancellation deadline, or null for the workspace's.": "Scegli un termine di disdetta, oppure null per quello dello spazio di lavoro."
+  "Choose a cancellation deadline, or null for the workspace's.": "Scegli un termine di disdetta, oppure null per quello dello spazio di lavoro.",
+  "The attachments are larger than one email can carry. Send fewer files, or download them to send yourself.": "Gli allegati sono più grandi di quanto un'e-mail possa contenere. Inviate meno file, oppure scaricateli e inviateli voi stessi."
 }

@@ -33,7 +33,7 @@ import {
   X,
 } from 'lucide-react'
 import Link from 'next/link'
-import { useState, type ComponentProps, type ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
 import { toast } from 'sonner'
 
 import {
@@ -44,9 +44,10 @@ import {
 } from '@/components/approvals/approval-panel'
 import { lockedAction, useFeatureLock } from '@/components/billing/feature-lock'
 import { toastError } from '@/components/billing/upgrade-prompt'
-import { useMarkSent } from '@/components/invoices/invoice-dialogs'
+import { useMarkSent, useQuickSendInvoice } from '@/components/invoices/invoice-dialogs'
 import { HeroFact, HeroLink, RecordHero } from '@/components/invoices/record-hero'
 import { RecordLink, RecordPageButton } from '@/components/record-link'
+import { SendSplitButton } from '@/components/send-split-button'
 import { tabIcons } from '@/components/tab-icons'
 import { Person } from '@/components/user-avatar'
 import { errorMessage } from '@/lib/api'
@@ -182,21 +183,6 @@ function primaryFor(invoice: Invoice): {
   }
   // Settled documents: the PDF is what people come for.
   return { command: null, label: translate('downloadPDF'), icon: <Download /> }
-}
-
-/** The header's main button; a tip says what it does when its label alone could worry (Send only opens a review). */
-function PrimaryButton({
-  tip,
-  ...props
-}: ComponentProps<typeof Button> & { tip: string | undefined }) {
-  const button = <Button className="gap-1.5" {...props} />
-  if (!tip) return button
-  return (
-    <Tooltip>
-      <TooltipTrigger asChild>{button}</TooltipTrigger>
-      <TooltipContent className="max-w-64">{tip}</TooltipContent>
-    </Tooltip>
-  )
 }
 
 /** `wrap` lets long text and controls (whose focus ring a truncate would clip) flow onto more lines. */
@@ -481,6 +467,7 @@ function Detail({
   if (!isZero(invoice.amount_paid) || !isZero(invoice.amount_credited)) skip.push('void')
   const actionState = useInvoiceActionState()
   const einvoice = useEinvoiceAction(invoice)
+  const quickSend = useQuickSendInvoice(invoice, () => run('send', invoice))
 
   return (
     <Tabs defaultValue="overview" className="min-h-full gap-0">
@@ -529,15 +516,23 @@ function Detail({
                   {primary.icon} {primary.label}
                 </a>
               </Button>
+            ) : primary.command === 'send' ? (
+              <SendSplitButton
+                label={primary.label}
+                tip={translate('sendNowTip')}
+                disabled={busy || quickSend.pending}
+                onSend={quickSend.sendNow}
+                onCompose={() => run('send', invoice)}
+              />
             ) : (
-              <PrimaryButton
-                tip={primary.command === 'send' ? translate('sendTip') : undefined}
+              <Button
+                className="gap-1.5"
                 // Issue waits for the draft's approval to be known, so it never flips under the pointer.
                 disabled={busy || (primary.command === 'issue' && approvalQuery.isPending)}
                 onClick={() => primary.command && run(primary.command, invoice)}
               >
                 {primary.icon} {primary.label}
-              </PrimaryButton>
+              </Button>
             )}
             <RecordPageButton />
             <Button
@@ -804,14 +799,7 @@ function Detail({
       </TabsContent>
 
       <TabsContent value="emails" className="p-4 sm:p-5">
-        <InvoiceEmails
-          invoice={invoice}
-          onSend={
-            invoice.status === 'open' || invoice.status === 'paid'
-              ? () => run('send', invoice)
-              : undefined
-          }
-        />
+        <InvoiceEmails invoice={invoice} />
       </TabsContent>
 
       <TabsContent value="pdf" className="flex min-h-0 flex-col gap-3 p-4 sm:p-5">

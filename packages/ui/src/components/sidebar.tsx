@@ -45,6 +45,11 @@ function useSidebar() {
   return context
 }
 
+/** The sidebar, or null outside its provider (a panel that may render without one, such as in Storybook). */
+function useSidebarIfAny() {
+  return React.useContext(SidebarContext)
+}
+
 function SidebarProvider({
   defaultOpen = true,
   open: openProp,
@@ -628,4 +633,5 @@ export {
   SidebarSeparator,
   SidebarTrigger,
   useSidebar,
+  useSidebarIfAny,
 }

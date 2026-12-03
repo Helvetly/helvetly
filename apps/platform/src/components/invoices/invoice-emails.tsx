@@ -15,6 +15,7 @@ import {
   FileText,
   Mail,
   MailX,
+  Paperclip,
   Send,
   type LucideIcon,
 } from 'lucide-react'
@@ -110,14 +111,7 @@ export function emailLook(email: InvoiceEmail, invoice: Schedule, again: boolean
  * payment confirmations, dunning and instalment reminders), newest first, each with whom it went to, when, who sent
  * it (or that it went on its own) and whether the mail server confirmed it.
  */
-export function InvoiceEmails({
-  invoice,
-  onSend,
-}: {
-  invoice: Invoice
-  /** Send (again) the invoice itself; none hides the button. */
-  onSend?: () => void
-}) {
+export function InvoiceEmails({ invoice }: { invoice: Invoice }) {
   const query = useInvoiceEmails(invoice.id)
   const list = query.data ?? []
   // The oldest invoice email is its first send; every later one is "sent again".
@@ -129,14 +123,6 @@ export function InvoiceEmails({
           {translate('emailHistoryTitle')}
           <HelpTip label={translate('emailHistoryTitle')}>{translate('emailHistoryTip')}</HelpTip>
         </span>
-      }
-      action={
-        onSend && (
-          <Button variant="ghost" size="sm" className="text-muted-foreground" onClick={onSend}>
-            <Send className="size-3.5" />
-            {invoice.sent_at ? translate('sendAgain') : translate('send')}
-          </Button>
-        )
       }
     >
       {invoice.send_uncertain_at && (
@@ -162,7 +148,7 @@ export function InvoiceEmails({
           icon={Mail}
           className="py-8"
           title={translate('emailHistoryEmpty')}
-          description={translate('notSentYetSendItFromHereOrDownload')}
+          description={translate('notSentYetUseSendAboveOrDownload')}
         />
       ) : (
         <ol aria-label={translate('emailHistoryTitle')} className="grid pt-1">
@@ -212,6 +198,17 @@ function Entry({ email, look, last }: { email: InvoiceEmail; look: Look; last: b
         {translate('reminderSentTo', { email: to })}
         {email.cc.length > 0 && ` · ${translate('emailCc', { cc: email.cc.join(', ') })}`}
       </p>
+      {email.attachments && email.attachments.length > 0 && (
+        <p
+          className="flex min-w-0 items-center gap-1.5 text-body-sm text-muted-foreground"
+          title={email.attachments.join(', ')}
+        >
+          <Paperclip className="size-3.5 shrink-0" aria-hidden />
+          <span className="truncate">
+            {translate('emailAlsoAttached', { names: email.attachments.join(', ') })}
+          </span>
+        </p>
+      )}
       <div className="flex min-h-5 flex-wrap items-center gap-2 pt-0.5 text-caption text-muted-foreground">
         {email.sent_by ? (
           <Person person={email.sent_by} size="xs" />

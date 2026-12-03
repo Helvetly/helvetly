@@ -1,3 +1,4 @@
+import { Separator } from '@helvetly/ui/components/separator'
 import { cva, type VariantProps } from 'class-variance-authority'
 import { cn } from 'cn'
 
@@ -35,4 +36,21 @@ function ButtonGroup({
   )
 }
 
-export { ButtonGroup, buttonGroupVariants }
+/** A thin line between joined buttons whose own borders do not part them, such as the two halves of a primary split
+ * button. */
+function ButtonGroupSeparator({
+  className,
+  orientation = 'vertical',
+  ...props
+}: React.ComponentProps<typeof Separator>) {
+  return (
+    <Separator
+      data-slot="button-group-separator"
+      orientation={orientation}
+      className={cn('relative m-0! self-stretch data-vertical:h-auto', className)}
+      {...props}
+    />
+  )
+}
+
+export { ButtonGroup, ButtonGroupSeparator, buttonGroupVariants }

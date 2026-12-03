@@ -150,7 +150,7 @@ export function PdfPicker({
 const rowClass =
   'flex h-12 cursor-pointer items-center gap-3 rounded-lg px-2.5 text-left transition-colors hover:bg-foreground/[0.04] aria-pressed:bg-brand-solid/[0.08]'
 
-function DocRow({
+export function DocRow({
   file,
   selected,
   onPick,
