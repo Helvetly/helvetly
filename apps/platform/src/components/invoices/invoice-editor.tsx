@@ -1555,6 +1555,7 @@ function Editor({
             owedBack
               ? {
                   label: translate('issueAndRecordRefundNow'),
+                  menuLabel: translate('moreWaysToIssue'),
                   onChoose: () => {
                     setConfirming(false)
                     doIssue(true)
