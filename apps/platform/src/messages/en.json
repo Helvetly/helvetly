@@ -4825,7 +4825,6 @@
   "customDomainBenefitSetup": "One DNS record, ready in minutes",
   "optionalStep": "optional",
   "stepNotRecorded": "Skipped: not recorded",
-  "sendTip": "Review and email it to the client. Nothing goes out until you confirm.",
   "approval": "Approval",
   "approvals": "Approvals",
   "documentApprovals": "document approvals",
@@ -6995,5 +6994,6 @@
   "attachFromComputer": "From your computer",
   "attachFromComputerTip": "Saved with the client's documents, then attached. You can also drop files here.",
   "attachFromDocuments": "From Documents",
-  "attachmentsTooLargeForEmail": "These files add up to {size}; one email can carry at most {max}. Remove some, or download them to send yourself."
+  "attachmentsTooLargeForEmail": "These files add up to {size}; one email can carry at most {max}. Remove some, or download them to send yourself.",
+  "sendNowTip": "Emails it to the client now, with its PDF and the usual message. To change the email or add files, use the paperclip."
 }

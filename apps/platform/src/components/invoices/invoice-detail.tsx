@@ -44,7 +44,7 @@ import {
 } from '@/components/approvals/approval-panel'
 import { lockedAction, useFeatureLock } from '@/components/billing/feature-lock'
 import { toastError } from '@/components/billing/upgrade-prompt'
-import { useMarkSent } from '@/components/invoices/invoice-dialogs'
+import { useMarkSent, useQuickSendInvoice } from '@/components/invoices/invoice-dialogs'
 import { HeroFact, HeroLink, RecordHero } from '@/components/invoices/record-hero'
 import { RecordLink, RecordPageButton } from '@/components/record-link'
 import { SendSplitButton } from '@/components/send-split-button'
@@ -467,6 +467,7 @@ function Detail({
   if (!isZero(invoice.amount_paid) || !isZero(invoice.amount_credited)) skip.push('void')
   const actionState = useInvoiceActionState()
   const einvoice = useEinvoiceAction(invoice)
+  const quickSend = useQuickSendInvoice(invoice, () => run('send', invoice))
 
   return (
     <Tabs defaultValue="overview" className="min-h-full gap-0">
@@ -518,9 +519,9 @@ function Detail({
             ) : primary.command === 'send' ? (
               <SendSplitButton
                 label={primary.label}
-                tip={translate('sendTip')}
-                disabled={busy}
-                onSend={() => run('send', invoice)}
+                tip={translate('sendNowTip')}
+                disabled={busy || quickSend.pending}
+                onSend={quickSend.sendNow}
                 onCompose={() => run('send', invoice)}
               />
             ) : (

@@ -166,7 +166,7 @@ export const DetailSendOptional: Story = {
     await expect(sheet.getByText('Next')).toBeVisible()
     await userEvent.hover(sheet.getByRole('button', { name: 'Send' }))
     await expect(await body.findByRole('tooltip')).toHaveTextContent(
-      /Nothing goes out until you confirm/,
+      /Emails it to the client now/,
     )
     await userEvent.click(sheet.getByRole('button', { name: 'Mark as sent' }))
     await waitFor(() => expect(sendBodies).toEqual([{ email: false }]))

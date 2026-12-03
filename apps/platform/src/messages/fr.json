@@ -4825,7 +4825,6 @@
   "customDomainBenefitSetup": "Un seul enregistrement DNS, prêt en quelques minutes",
   "optionalStep": "facultatif",
   "stepNotRecorded": "Ignoré : non enregistré",
-  "sendTip": "Vérifier et envoyer par e-mail au client. Rien ne part avant votre confirmation.",
   "approval": "Approbation",
   "approvals": "Approbations",
   "documentApprovals": "les approbations de documents",
@@ -6995,5 +6994,6 @@
   "attachFromComputer": "Depuis l'ordinateur",
   "attachFromComputerTip": "Enregistré avec les documents du client, puis joint. Vous pouvez aussi déposer des fichiers ici.",
   "attachFromDocuments": "Depuis Documents",
-  "attachmentsTooLargeForEmail": "Ces fichiers totalisent {size} ; un e-mail peut en contenir au plus {max}. Retirez-en quelques-uns, ou téléchargez-les pour les envoyer vous-même."
+  "attachmentsTooLargeForEmail": "Ces fichiers totalisent {size} ; un e-mail peut en contenir au plus {max}. Retirez-en quelques-uns, ou téléchargez-les pour les envoyer vous-même.",
+  "sendNowTip": "L'envoie maintenant par e-mail au client, avec son PDF et le message habituel. Pour modifier l'e-mail ou joindre des fichiers, utilisez le trombone."
 }

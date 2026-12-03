@@ -4825,7 +4825,6 @@
   "customDomainBenefitSetup": "En DNS-post, klar på några minuter",
   "optionalStep": "valfritt steg",
   "stepNotRecorded": "Skippad: inte registrerad",
-  "sendTip": "Granska och e-posta den till kunden. Inget skickas förrän du bekräftar.",
   "approval": "Godkännande",
   "approvals": "Godkännanden",
   "documentApprovals": "dokumentgodkännanden",
@@ -6995,5 +6994,6 @@
   "attachFromComputer": "Från datorn",
   "attachFromComputerTip": "Sparas med kundens dokument och bifogas sedan. Du kan också släppa filer här.",
   "attachFromDocuments": "Från Dokument",
-  "attachmentsTooLargeForEmail": "Filerna är sammanlagt {size}; ett e-postmeddelande kan bära högst {max}. Ta bort några, eller ladda ned dem och skicka dem själv."
+  "attachmentsTooLargeForEmail": "Filerna är sammanlagt {size}; ett e-postmeddelande kan bära högst {max}. Ta bort några, eller ladda ned dem och skicka dem själv.",
+  "sendNowTip": "Skickar det nu med e-post till kunden, med PDF:en och det vanliga meddelandet. Använd gemet för att ändra e-postmeddelandet eller bifoga filer."
 }

@@ -35,6 +35,7 @@ import {
 import { Money } from '@/components/invoices/invoice-bits'
 import { PdfView } from '@/components/invoices/pdf-view'
 import { HeroFact, RecordHero } from '@/components/invoices/record-hero'
+import { useQuickSendQuote } from '@/components/quotes/quote-dialogs'
 import { RecordLink, useOpenHref } from '@/components/record-link'
 import { SendSplitButton } from '@/components/send-split-button'
 import { tabIcons } from '@/components/tab-icons'
@@ -548,6 +549,7 @@ function PrimaryButton({
   busy: boolean
   onRun: (command: QuoteCommand) => void
 }) {
+  const quickSend = useQuickSendQuote(quote, () => onRun('send'))
   if (command === null)
     return quote.invoice ? (
       <Button asChild className="gap-1.5">
@@ -568,8 +570,9 @@ function PrimaryButton({
     return (
       <SendSplitButton
         label={commandLabel(command, quote)}
-        disabled={busy}
-        onSend={() => onRun('send')}
+        tip={translate('sendNowTip')}
+        disabled={busy || quickSend.pending}
+        onSend={quickSend.sendNow}
         onCompose={() => onRun('send')}
       />
     )

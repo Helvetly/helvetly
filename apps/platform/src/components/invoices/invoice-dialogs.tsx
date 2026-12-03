@@ -30,10 +30,11 @@ import {
   type Fix,
 } from '@/components/fix-list'
 import { RecordLink } from '@/components/record-link'
+import { useQuickSend } from '@/components/send-split-button'
 import { ApiError, errorMessage } from '@/lib/api'
 import { emailAttachmentCap, useBilling } from '@/lib/billing'
-import { recipientPeople, useClient } from '@/lib/clients'
-import { useInvoiceEmailDraft } from '@/lib/email-texts'
+import { clientQuery, recipientPeople, useClient } from '@/lib/clients'
+import { invoiceDraftQuery, useInvoiceEmailDraft } from '@/lib/email-texts'
 import { translate } from '@/lib/i18n'
 import {
   documentName,
@@ -500,6 +501,48 @@ export function recipientErrors(to: string, cc: string, bcc = ''): Record<string
   }
   if (emails(to).length === 0) found.to = translate('addAtLeastOneEmailAddress')
   return found
+}
+
+/**
+ * The drawer's Send: emails the invoice at once to the address the dialog would prefill (the draft's, else the
+ * client's billing email, else its email) with the draft's subject and message; else the dialog opens.
+ */
+export function useQuickSendInvoice(invoice: InvoiceListItem, onCompose: () => void) {
+  const queryClient = useQueryClient()
+  const send = useSendInvoice()
+  return useQuickSend({
+    onCompose,
+    refresh: invoiceKeys.detail(invoice.id),
+    prepare: async () => {
+      const [draft, client] = await Promise.all([
+        queryClient.fetchQuery(invoiceDraftQuery(invoice.id)),
+        queryClient.fetchQuery(clientQuery(invoice.client.id)).catch(() => null),
+      ])
+      const to = draft.to.join(', ') || (client?.billing_email ?? client?.email ?? '')
+      if (
+        Object.keys(recipientErrors(to, '')).length ||
+        !draft.subject.trim() ||
+        !draft.message.trim()
+      )
+        return null
+      const input: SendInput = {
+        to: emails(to),
+        subject: draft.subject.trim(),
+        message: draft.message.trim(),
+        ...(draft.amount_due !== undefined ? { expected_amount_due: draft.amount_due } : {}),
+      }
+      return {
+        input,
+        post: async (body: SendInput) => {
+          await send.mutateAsync({ id: invoice.id, input: body })
+          return translate('sentTo', {
+            value1: documentName(invoice),
+            value2: emails(to).join(', '),
+          })
+        },
+      }
+    },
+  })
 }
 
 /** Sends the issued document by email with its PDF attached, or only marks it sent to send it yourself. */

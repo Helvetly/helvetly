@@ -17,14 +17,16 @@ import {
   MarkSentButton,
   recipientErrors,
 } from '@/components/invoices/invoice-dialogs'
+import { useQuickSend } from '@/components/send-split-button'
 import { TextareaBox } from '@/components/textarea-box'
 import { ApiError } from '@/lib/api'
 import { isApprovalRequired, toastApprovalRequired } from '@/lib/approvals'
-import { participantRecipient, recipientPeople, useClient } from '@/lib/clients'
-import { useQuoteEmailDraft } from '@/lib/email-texts'
+import { clientQuery, participantRecipient, recipientPeople, useClient } from '@/lib/clients'
+import { quoteDraftQuery, useQuoteEmailDraft } from '@/lib/email-texts'
 import { translate } from '@/lib/i18n'
 import {
   quoteErrorMessage,
+  quoteKeys,
   quoteName,
   quotesApi,
   useQuoteAction,
@@ -40,6 +42,43 @@ export function failQuote(error: unknown) {
   )
     toast.error(quoteErrorMessage(error))
   else toastError(error)
+}
+
+/**
+ * The drawer's Send: emails the quote at once to the address the dialog would prefill (a company's only participant
+ * when it sends to participants, else the draft's, else the client's email) with the draft's subject and message;
+ * else the dialog opens (also when an approval is needed: the dialog says so).
+ */
+export function useQuickSendQuote(quote: Quote, onCompose: () => void) {
+  const queryClient = useQueryClient()
+  const send = useQuoteAction((input: QuoteSendInput) => quotesApi.send(quote.id, input))
+  return useQuickSend({
+    onCompose,
+    refresh: quoteKeys.detail(quote.id),
+    prepare: async () => {
+      const [draft, client] = await Promise.all([
+        queryClient.fetchQuery(quoteDraftQuery(quote.id)),
+        queryClient.fetchQuery(clientQuery(quote.client.id)).catch(() => null),
+      ])
+      const to =
+        participantRecipient(client) ||
+        draft.to.join(', ') ||
+        (client?.email ?? client?.billing_email ?? '')
+      if (
+        Object.keys(recipientErrors(to, '')).length ||
+        !draft.subject.trim() ||
+        !draft.message.trim()
+      )
+        return null
+      return {
+        input: { to: emails(to), subject: draft.subject.trim(), message: draft.message.trim() },
+        post: async (body: QuoteSendInput) => {
+          const sent = await send.mutateAsync(body)
+          return translate('sentTo', { value1: quoteName(sent), value2: emails(to).join(', ') })
+        },
+      }
+    },
+  })
 }
 
 /** Emails the quote's PDF, or only marks it sent (numbered and filed) to send it yourself. */

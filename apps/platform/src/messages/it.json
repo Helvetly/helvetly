@@ -4825,7 +4825,6 @@
   "customDomainBenefitSetup": "Un solo record DNS, pronto in pochi minuti",
   "optionalStep": "facoltativo",
   "stepNotRecorded": "Saltato: non registrato",
-  "sendTip": "Controlla e invia via e-mail al cliente. Nulla parte prima della tua conferma.",
   "approval": "Approvazione",
   "approvals": "Approvazioni",
   "documentApprovals": "le approvazioni dei documenti",
@@ -6995,5 +6994,6 @@
   "attachFromComputer": "Dal computer",
   "attachFromComputerTip": "Salvato tra i documenti del cliente, poi allegato. Potete anche trascinare qui i file.",
   "attachFromDocuments": "Da Documenti",
-  "attachmentsTooLargeForEmail": "Questi file sommano {size}; un'e-mail può contenerne al massimo {max}. Rimuovetene alcuni, oppure scaricateli e inviateli voi stessi."
+  "attachmentsTooLargeForEmail": "Questi file sommano {size}; un'e-mail può contenerne al massimo {max}. Rimuovetene alcuni, oppure scaricateli e inviateli voi stessi.",
+  "sendNowTip": "Lo invia ora per e-mail al cliente, con il PDF e il messaggio abituale. Per modificare l'e-mail o allegare file, usate la graffetta."
 }

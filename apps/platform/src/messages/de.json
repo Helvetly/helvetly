@@ -4825,7 +4825,6 @@
   "customDomainBenefitSetup": "Ein DNS-Eintrag, in Minuten bereit",
   "optionalStep": "optional",
   "stepNotRecorded": "Übersprungen: nicht erfasst",
-  "sendTip": "Prüfen und per E-Mail an den Kunden senden. Nichts geht raus, bevor Sie bestätigen.",
   "approval": "Freigabe",
   "approvals": "Freigaben",
   "documentApprovals": "Dokumentfreigaben",
@@ -6995,5 +6994,6 @@
   "attachFromComputer": "Vom Computer",
   "attachFromComputerTip": "Wird bei den Dokumenten des Kunden gespeichert und dann angehängt. Sie können Dateien auch hierher ziehen.",
   "attachFromDocuments": "Aus Dokumente",
-  "attachmentsTooLargeForEmail": "Diese Dateien ergeben zusammen {size}; eine E-Mail kann höchstens {max} tragen. Entfernen Sie einige, oder laden Sie sie herunter und senden Sie sie selbst."
+  "attachmentsTooLargeForEmail": "Diese Dateien ergeben zusammen {size}; eine E-Mail kann höchstens {max} tragen. Entfernen Sie einige, oder laden Sie sie herunter und senden Sie sie selbst.",
+  "sendNowTip": "Sendet es jetzt per E-Mail an den Kunden, mit dem PDF und der üblichen Nachricht. Um die E-Mail zu ändern oder Dateien anzuhängen, verwenden Sie die Büroklammer."
 }

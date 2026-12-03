@@ -4825,7 +4825,6 @@
   "customDomainBenefitSetup": "Één DNS-record, binnen enkele minuten klaar",
   "optionalStep": "optioneel",
   "stepNotRecorded": "Overgeslagen: niet geregistreerd",
-  "sendTip": "Controleer het en e-mail het naar de klant. Er gaat niets uit totdat je bevestigt.",
   "approval": "Goedkeuring",
   "approvals": "Goedkeuringen",
   "documentApprovals": "documentgoedkeuringen",
@@ -6995,5 +6994,6 @@
   "attachFromComputer": "Van je computer",
   "attachFromComputerTip": "Opgeslagen bij de documenten van de klant en dan bijgevoegd. Je kunt bestanden ook hierheen slepen.",
   "attachFromDocuments": "Uit Documenten",
-  "attachmentsTooLargeForEmail": "Deze bestanden zijn samen {size}; één e-mail kan hooguit {max} bevatten. Verwijder er een paar, of download ze en verstuur ze zelf."
+  "attachmentsTooLargeForEmail": "Deze bestanden zijn samen {size}; één e-mail kan hooguit {max} bevatten. Verwijder er een paar, of download ze en verstuur ze zelf.",
+  "sendNowTip": "Verzendt het nu per e-mail naar de klant, met de pdf en het gebruikelijke bericht. Gebruik de paperclip om de e-mail te wijzigen of bestanden toe te voegen."
 }

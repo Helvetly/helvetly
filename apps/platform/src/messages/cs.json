@@ -4825,7 +4825,6 @@
   "customDomainBenefitSetup": "Jeden záznam DNS, připraveno za pár minut",
   "optionalStep": "volitelné",
   "stepNotRecorded": "Přeskočeno: nezaznamenáno",
-  "sendTip": "Zkontrolujte a odešlete klientovi e-mailem. Nic se neodešle, dokud to nepotvrdíte.",
   "approval": "Schválení",
   "approvals": "Schválení",
   "documentApprovals": "schválení dokumentů",
@@ -6995,5 +6994,6 @@
   "attachFromComputer": "Z počítače",
   "attachFromComputerTip": "Uloží se k dokumentům klienta a pak se přiloží. Soubory sem můžete také přetáhnout.",
   "attachFromDocuments": "Z Dokumentů",
-  "attachmentsTooLargeForEmail": "Tyto soubory mají dohromady {size}; jeden e-mail unese nejvýše {max}. Některé odeberte, nebo je stáhněte a pošlete sami."
+  "attachmentsTooLargeForEmail": "Tyto soubory mají dohromady {size}; jeden e-mail unese nejvýše {max}. Některé odeberte, nebo je stáhněte a pošlete sami.",
+  "sendNowTip": "Pošle ho nyní e-mailem klientovi, s PDF a obvyklou zprávou. Chcete-li e-mail upravit nebo přiložit soubory, použijte sponku."
 }
