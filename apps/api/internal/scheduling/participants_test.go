@@ -80,9 +80,9 @@ func TestSessionMailGoesToTheParticipant(t *testing.T) {
 		t.Fatalf("to: %v", m.To)
 	}
 	contains(t, "greeting", m.Text, "Lorenzo Percic")
-	contains(t, "ics", string(m.Calendar), "mailto:lorenzo@eurochem.example")
-	if strings.Contains(string(m.Calendar), "office@eurochem.example") {
-		t.Fatalf("the company is no attendee of a participant's session:\n%s", m.Calendar)
+	contains(t, "ics", string(m.Calendar.Bytes()), "mailto:lorenzo@eurochem.example")
+	if strings.Contains(string(m.Calendar.Bytes()), "office@eurochem.example") {
+		t.Fatalf("the company is no attendee of a participant's session:\n%s", m.Calendar.Bytes())
 	}
 	// Without a participant the company gets it, as before.
 	e.create(b, map[string]any{"client_id": client, "title": "Team lesson", "starts_local": "2026-12-02T09:00", "duration_minutes": 60})

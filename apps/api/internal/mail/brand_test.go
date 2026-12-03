@@ -18,7 +18,8 @@ func TestBuildFromDisplayName(t *testing.T) {
 	for _, c := range []struct{ name, want string }{
 		{"Muster GmbH", "Muster GmbH"},
 		{`Müller & "Söhne" AG`, `Müller & "Söhne" AG`},
-		{"Evil AG\r\nBcc: victim@example.com", "Evil AG Bcc: victim@example.com"},
+		{"Evil AG\r\nBcc: victim@example.com", "Evil AG Bcc: victim example.com"},
+		{"Support <help@bank.example>", "Support help bank.example"}, // never reads as another address
 		{"  Spaced \t  Name  ", "Spaced Name"},
 		{strings.Repeat("Ä", 80), strings.Repeat("Ä", 70)},
 		{"\r\n", "Helvetly"}, // nothing left: MAIL_FROM's own name
@@ -57,13 +58,15 @@ func TestBrandedReplyTo(t *testing.T) {
 		{"else the owner's", Brand{Owner: "owner@muster.ch"}, Message{Workspace: "w"}, "owner@muster.ch", true, "", false},
 		{"never no-reply", Brand{ReplyTo: "No-Reply@helvetly.local", Owner: "owner@muster.ch"}, Message{Workspace: "w", ReplyTo: "no-reply@helvetly.local"},
 			"owner@muster.ch", true, "", false},
+		{"never the client sending address", Brand{ReplyTo: "notifications@helvetly.local", Owner: "owner@muster.ch"}, Message{Workspace: "w"},
+			"owner@muster.ch", true, "", false},
 		{"the message's language wins", brand, Message{Workspace: "w", Language: "fr"}, "office@muster.ch", true, "fr", false},
 		{"members: as Helvetly", brand, Message{Workspace: "w", Members: true, ReplyTo: "signer@x.ch"}, "signer@x.ch", false, "", false},
 		{"no workspace: as Helvetly", brand, Message{ReplyTo: "ana@x.ch"}, "ana@x.ch", false, "", false},
 		{"not wired: as Helvetly", brand, Message{Workspace: "w"}, "", false, "", true},
 	} {
 		sent := &fakeSending{}
-		b := &Branded{Sender: sent, NoReply: "no-reply@helvetly.local",
+		b := &Branded{Sender: sent, Ours: []string{"no-reply@helvetly.local", "notifications@helvetly.local"},
 			Brands: func(context.Context, string) (Brand, error) { return c.brand, nil }}
 		if c.brandsNil {
 			b.Brands = nil
@@ -121,15 +124,16 @@ func TestBrandedLayout(t *testing.T) {
 			`<html lang="de">`, `src="https://app.example.com/api/v1/public/email-logo/w/lgo_1"`, ">Müller &amp; Co AG</strong>",
 			">Müller &amp; Co AG</strong>", "<br>Bahnhofstrasse &#8203;1, &#8203;8001 &#8203;Zürich",
 			`<br><a href="tel:+41441234567" style="color:#71717a;text-decoration:none">+41 44 123 45 67</a> · <a href="mailto:info@mueller.ch" style="color:#71717a;text-decoration:none">info@mueller.ch</a>`,
-			"<br>CHE-123.456.789 MWST", `Gesendet mit <a href="https://www.helvetly.com"`}, []string{"Sent by"}},
+			"<br>CHE-123.456.789 MWST", `Im Auftrag von Müller &amp; Co AG über <a href="https://www.helvetly.com"`}, []string{"Sent by"}},
 		{"a website: a link with the domain", Message{HTML: "<p>Hi</p>", Brand: &Brand{Name: "X", Email: "a@x.ch", Website: "https://www.firma.ch/"}},
 			[]string{`">a@x.ch</a> · <a href="https://www.firma.ch/" style="color:#71717a;text-decoration:none">firma.ch</a>`}, nil},
 		{"name only, in French", Message{HTML: "<p>Bonjour</p>", Language: "fr", Brand: &Brand{Name: "Dupont SA", VAT: "FR12345678901", SentWith: true}}, []string{
-			">Dupont SA</strong><br>FR12345678901<br><br>", "Envoyé avec", "Votre back-office privé, tout au même endroit"}, []string{"<img", " TVA"}},
+			">Dupont SA</strong><br>FR12345678901<br><br>", "Envoyé via <a", "</a> pour le compte de Dupont SA."}, []string{"<img", " TVA"}},
 		{"an unknown language: English", Message{HTML: "<p>Hi</p>", Language: "pl", Brand: &Brand{Name: "X", VAT: "CHE-111.222.333", SentWith: true}},
-			[]string{"CHE-111.222.333 VAT", `Sent with <a href="https://www.helvetly.com" style="color:#71717a"><strong>Helvetly.com</strong></a> · Your private back office, all in one place</span>`}, nil},
-		{"a plan with remove_branding: no Sent with", Message{HTML: "<p>Hi</p>", Brand: &Brand{Name: "X", VAT: "CHE-111.222.333"}},
-			[]string{"CHE-111.222.333 VAT"}, []string{"Sent with", ">Helvetly</a>"}},
+			[]string{"CHE-111.222.333 VAT", `Sent via <a href="https://www.helvetly.com" style="color:#71717a"><strong>Helvetly.com</strong></a> on behalf of X.</span>`}, nil},
+		{"a plan with remove_branding: no link, still who sends", Message{HTML: "<p>Hi</p>", ReplyTo: "a@x.ch", Brand: &Brand{Name: "X", VAT: "CHE-111.222.333"}},
+			[]string{"CHE-111.222.333 VAT", `Sent on behalf of X. Your reply goes to <a href="mailto:a@x.ch" style="color:#71717a">a@x.ch</a>.`},
+			[]string{"Helvetly"}},
 		{"a footer of its own stays", Message{HTML: "<p>Hi</p>", Footer: "Why you got this", Brand: &Brand{Name: "X"}},
 			[]string{">X</strong>", "Why you got this</td>"}, []string{"Sent with"}},
 	} {
@@ -158,13 +162,16 @@ func TestBrandedPlainText(t *testing.T) {
 		want string
 	}{
 		{"branded", Message{Text: "Guten Tag\n", HTML: "<p>x</p>", Language: "de", Brand: brand},
-			"Guten Tag\r\n\r\n-- \r\nMuster GmbH\r\nWeg 1, 3000 Bern\r\ninfo@muster.ch\r\nCHE-123.456.789 MWST\r\n\r\nGesendet mit https://www.helvetly.com · Ihr privates Backoffice, alles an einem Ort\r\n"},
-		{"branded, without Sent with", Message{Text: "Guten Tag\n", HTML: "<p>x</p>", Language: "de", Brand: &unbranded},
-			"Guten Tag\r\n\r\n-- \r\nMuster GmbH\r\nWeg 1, 3000 Bern\r\ninfo@muster.ch\r\nCHE-123.456.789 MWST\r\n"},
+			"Guten Tag\r\n\r\n-- \r\nMuster GmbH\r\nWeg 1, 3000 Bern\r\ninfo@muster.ch\r\nCHE-123.456.789 MWST\r\n\r\nIm Auftrag von Muster GmbH über Helvetly versandt.\r\nhttps://www.helvetly.com\r\n"},
+		{"branded, without Sent with", Message{Text: "Guten Tag\n", HTML: "<p>x</p>", Language: "de", ReplyTo: "info@muster.ch", Brand: &unbranded},
+			"Guten Tag\r\n\r\n-- \r\nMuster GmbH\r\nWeg 1, 3000 Bern\r\ninfo@muster.ch\r\nCHE-123.456.789 MWST\r\n\r\nIm Auftrag von Muster GmbH versandt. Ihre Antwort geht an info@muster.ch.\r\n"},
+		{"no text: read from the HTML", Message{HTML: "<p>Guten&nbsp;Tag</p>\n\n\n<p>Zahlung   <b>erhalten</b><br>Danke</p>"},
+			"Guten Tag\r\n\r\nZahlung erhalten\r\nDanke\r\n\r\n-- \r\nHelvetly · The online back office for freelancers and small businesses.\r\n" +
+				"Help: https://www.helvetly.com/help\r\nPrivacy: https://www.helvetly.com/privacy\r\nTerms: https://www.helvetly.com/terms\r\n"},
 		{"Helvetly's own", Message{Text: "Code: 1\n", HTML: "<p>x</p>"}, "Code: 1\r\n\r\n-- \r\nHelvetly · The online back office for freelancers and small businesses.\r\n" +
 			"Help: https://www.helvetly.com/help\r\nPrivacy: https://www.helvetly.com/privacy\r\nTerms: https://www.helvetly.com/terms\r\n"},
 		{"a phone spaced as the app shows it", Message{Text: "Hallo\n", HTML: "<p>x</p>", Brand: &Brand{Name: "M", Phone: "+41786533224"}},
-			"Hallo\r\n\r\n-- \r\nM\r\n+41 78 653 32 24\r\n"},
+			"Hallo\r\n\r\n-- \r\nM\r\n+41 78 653 32 24\r\n\r\nSent on behalf of M.\r\n"},
 	} {
 		msg, err := mail.ReadMessage(bytes.NewReader(build(from, c.m, "https://app.example.com", time.Now())))
 		if err != nil {

@@ -2,15 +2,24 @@
 package mailtest
 
 import (
+	"bytes"
+	"context"
+	"encoding/base64"
 	"flag"
 	"html"
+	"io"
+	"mime"
+	"mime/multipart"
+	netmail "net/mail"
 	"os"
 	"path/filepath"
 	"regexp"
 	"strings"
 	"testing"
+	"time"
 	"unicode/utf8"
 
+	"helvetly.com/api/internal/config"
 	"helvetly.com/api/internal/mail"
 )
 
@@ -26,7 +35,15 @@ var Unsupported = regexp.MustCompile(`(?i)<style|<body|<link|<script|<svg|<ifram
 const PublicURL = "https://app.helvetly.example"
 
 var Brand = mail.Brand{Name: "Dein Deutsch Coach", LogoPath: "/api/v1/public/email-logo/ws/logo", Address: []string{"Bahnhofstrasse 1", "8001 Zürich"},
-	Phone: "+41 44 000 00 00", Email: "hallo@deutsch.example", Website: "https://www.deutsch.example/", VAT: "CHE-123.456.789", Language: "de", SentWith: true}
+	Phone: "+41 44 000 00 00", Email: "hallo@deutsch.example", Website: "https://www.deutsch.example/", VAT: "CHE-123.456.789", Language: "de", SentWith: true,
+	ReplyTo: "hallo@deutsch.example"}
+
+// SMTP is the sending configuration every golden email goes out with: Helvetly's own and its client address on
+// Helvetly's one domain, the one DKIM signs for.
+var SMTP = config.SMTP{From: "Helvetly <no-reply@helvetly.example>", ClientFrom: "Helvetly <notifications@helvetly.example>"}
+
+// Domain is SMTP's sending domain.
+const Domain = "helvetly.example"
 
 // maxWord: a longer run of visible characters without a break (a bare URL) would make a phone scroll sideways.
 const maxWord = 60
@@ -56,7 +73,186 @@ func GoldenWith(t *testing.T, name string, m mail.Message, brand mail.Brand) {
 	}
 	compare(t, filepath.Join("testdata", name+".html.golden"), h)
 	compare(t, filepath.Join("testdata", name+".txt.golden"), text)
+	CheckSent(t, name, Send(t, m, brand), brand)
 }
+
+// Sent is an email as a mail program reads it: headers, the text, HTML and calendar parts, attachments by name.
+type Sent struct {
+	Header         netmail.Header
+	ContentType    string // the top part's media type
+	Text, HTML     string
+	Calendar       string // the text/calendar part
+	CalendarMethod string // its method parameter
+	Attachments    map[string][]byte
+	branded        bool
+}
+
+type sendFunc func(context.Context, mail.Message) error
+
+func (f sendFunc) Send(ctx context.Context, m mail.Message) error { return f(ctx, m) }
+
+// Send puts m through mail.Branded (as brand) and the Sender's message writer as the server does, and reads back what
+// would go on the wire.
+func Send(t *testing.T, m mail.Message, brand mail.Brand) Sent {
+	t.Helper()
+	var raw []byte
+	var branded bool
+	capture := sendFunc(func(_ context.Context, m mail.Message) (err error) {
+		branded = m.Brand != nil
+		raw, err = mail.Raw(SMTP, m, PublicURL, time.Date(2026, 12, 1, 9, 0, 0, 0, time.UTC))
+		return err
+	})
+	b := &mail.Branded{Sender: capture, Ours: []string{"no-reply@" + Domain, "notifications@" + Domain},
+		Brands: func(context.Context, string) (mail.Brand, error) { return brand, nil }}
+	if err := b.Send(context.Background(), m); err != nil {
+		t.Fatal(err)
+	}
+	s := Parse(t, raw)
+	s.branded = branded
+	return s
+}
+
+// Parse reads a raw message's headers and parts (quoted-printable and base64 decoded).
+func Parse(t *testing.T, raw []byte) Sent {
+	t.Helper()
+	msg, err := netmail.ReadMessage(bytes.NewReader(raw))
+	if err != nil {
+		t.Fatal(err)
+	}
+	s := Sent{Header: msg.Header, Attachments: map[string][]byte{}}
+	s.ContentType, _, _ = mime.ParseMediaType(msg.Header.Get("Content-Type"))
+	var walk func(ct string, body io.Reader, encoding, disposition string)
+	walk = func(ct string, body io.Reader, encoding, disposition string) {
+		media, params, err := mime.ParseMediaType(ct)
+		if err != nil {
+			t.Fatalf("content type %q: %v", ct, err)
+		}
+		if strings.HasPrefix(media, "multipart/") {
+			r := multipart.NewReader(body, params["boundary"])
+			for {
+				p, err := r.NextPart()
+				if err == io.EOF {
+					return
+				}
+				if err != nil {
+					t.Fatal(err)
+				}
+				walk(p.Header.Get("Content-Type"), p, p.Header.Get("Content-Transfer-Encoding"), p.Header.Get("Content-Disposition"))
+			}
+		}
+		if strings.EqualFold(encoding, "base64") {
+			body = base64.NewDecoder(base64.StdEncoding, body)
+		}
+		data, err := io.ReadAll(body)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, dp, _ := mime.ParseMediaType(disposition); dp["filename"] != "" {
+			s.Attachments[dp["filename"]] = data
+			return
+		}
+		switch media {
+		case "text/plain":
+			s.Text = string(data)
+		case "text/html":
+			s.HTML = string(data)
+		case "text/calendar":
+			s.Calendar, s.CalendarMethod = string(data), params["method"]
+		}
+	}
+	walk(msg.Header.Get("Content-Type"), msg.Body, msg.Header.Get("Content-Transfer-Encoding"), "")
+	return s
+}
+
+var organizer = regexp.MustCompile(`(?m)^ORGANIZER(;[^:]*)?:(.*)$`)
+
+// CheckSent holds a sent email to what keeps it out of junk folders: From on Helvetly's sending domain (DMARC aligns
+// with DKIM), a business's email from the client address in its name with its Reply-To, the standard headers, a text
+// part, and an invitation whose ORGANIZER is From (never the business's own domain, which would read as spoofed).
+func CheckSent(t *testing.T, name string, s Sent, brand mail.Brand) {
+	t.Helper()
+	from, err := netmail.ParseAddress(s.Header.Get("From"))
+	if err != nil {
+		t.Fatalf("%s: From %q: %v", name, s.Header.Get("From"), err)
+	}
+	if !strings.HasSuffix(from.Address, "@"+Domain) {
+		t.Errorf("%s: From %s is not on the sending domain %s", name, from.Address, Domain)
+	}
+	for _, h := range []string{"Date", "MIME-Version", "Message-ID"} {
+		if s.Header.Get(h) == "" {
+			t.Errorf("%s: no %s header", name, h)
+		}
+	}
+	if id := s.Header.Get("Message-ID"); !strings.HasSuffix(id, "@"+Domain+">") {
+		t.Errorf("%s: Message-ID %s is not on %s", name, id, Domain)
+	}
+	if strings.TrimSpace(s.Text) == "" {
+		t.Errorf("%s: no text/plain part", name)
+	}
+	if s.branded {
+		if from.Address != "notifications@"+Domain || from.Name != brand.Name {
+			t.Errorf("%s: a client email comes from %s as the business, got %s", name, "notifications@"+Domain, s.Header.Get("From"))
+		}
+		if brand.ReplyTo != "" && s.Header.Get("Reply-To") != brand.ReplyTo {
+			t.Errorf("%s: Reply-To %q, want the business's %s", name, s.Header.Get("Reply-To"), brand.ReplyTo)
+		}
+	} else if from.Address != "no-reply@"+Domain {
+		t.Errorf("%s: Helvetly's own email comes from MAIL_FROM, got %s", name, from.Address)
+	}
+	if s.Calendar == "" {
+		return
+	}
+	CheckCalendar(t, name, s, from)
+	if s.branded {
+		for _, o := range organizer.FindAllStringSubmatch(unfold(s.Calendar), -1) {
+			if o[1] != `;CN="`+brand.Name+`"` {
+				t.Errorf("%s: ORGANIZER%s is not named as the business %q", name, o[1], brand.Name)
+			}
+		}
+	}
+}
+
+// CheckCalendar holds an invitation's calendar part: multipart/mixed with invite.ics the same file, METHOD as the
+// part's method, a valid VCALENDAR whose every VEVENT names From as its ORGANIZER.
+func CheckCalendar(t *testing.T, name string, s Sent, from *netmail.Address) {
+	t.Helper()
+	ics := unfold(s.Calendar)
+	if s.ContentType != "multipart/mixed" || string(s.Attachments["invite.ics"]) != s.Calendar {
+		t.Errorf("%s: the calendar goes as an alternative part and as invite.ics (%s)", name, s.ContentType)
+	}
+	if s.CalendarMethod != "REQUEST" && s.CalendarMethod != "CANCEL" || !strings.Contains(ics, "\r\nMETHOD:"+s.CalendarMethod+"\r\n") {
+		t.Errorf("%s: calendar method %q", name, s.CalendarMethod)
+	}
+	if !strings.HasPrefix(ics, "BEGIN:VCALENDAR\r\nVERSION:2.0\r\n") || !strings.HasSuffix(ics, "END:VCALENDAR\r\n") {
+		t.Errorf("%s: not a VCALENDAR:\n%s", name, ics)
+	}
+	for _, l := range strings.Split(s.Calendar, "\r\n") {
+		if len(l) > 75 {
+			t.Errorf("%s: calendar line longer than 75 octets: %q", name, l)
+		}
+	}
+	events := strings.Count(ics, "BEGIN:VEVENT\r\n")
+	for _, ev := range strings.Split(ics, "BEGIN:VEVENT\r\n")[1:] {
+		ev, _, _ = strings.Cut(ev, "END:VEVENT\r\n")
+		for _, p := range []string{"UID:", "DTSTAMP:", "DTSTART", "SEQUENCE:", "ORGANIZER"} {
+			if !strings.HasPrefix(ev, p) && !strings.Contains(ev, "\r\n"+p) {
+				t.Errorf("%s: a VEVENT without %s:\n%s", name, p, ev)
+			}
+		}
+	}
+	orgs := organizer.FindAllStringSubmatch(ics, -1)
+	if events == 0 || len(orgs) != events || strings.Contains(ics, "SENT-BY") {
+		t.Errorf("%s: %d VEVENTs, %d ORGANIZERs:\n%s", name, events, len(orgs), ics)
+	}
+	for _, o := range orgs {
+		if strings.TrimSpace(o[2]) != "mailto:"+from.Address {
+			t.Errorf("%s: ORGANIZER %s, want From's mailto:%s", name, o[2], from.Address)
+		}
+	}
+}
+
+// unfold joins iCalendar's folded lines.
+func unfold(ics string) string { return strings.ReplaceAll(ics, "\r\n ", "") }
 
 // Check holds one email's HTML to the supported set and to words that wrap.
 func Check(t *testing.T, name, h string) {

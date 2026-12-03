@@ -21,7 +21,7 @@ func TestInvoiceEmailGolden(t *testing.T) {
 		Attachments: []mail.Attachment{{Name: "Credit-note-2026-042.pdf"}}}, credit))
 }
 
-// The workspace's own footer follows its details and comes before "Sent with", escaped, in both parts.
+// The workspace's own footer follows its details and comes before the "sent via Helvetly" line, escaped, in both parts.
 func TestInvoiceEmailWithFooterGolden(t *testing.T) {
 	number := "2026-042"
 	inv := store.Invoice{Kind: "invoice", Number: &number, DueDate: "2026-12-24", Currency: "CHF", Language: "de", Total: 48000}
@@ -31,7 +31,7 @@ func TestInvoiceEmailWithFooterGolden(t *testing.T) {
 		Attachments: []mail.Attachment{{Name: "Rechnung-2026-042.pdf"}}}, inv)
 	mailtest.GoldenWith(t, "invoice-footer", m, brand)
 	h, text := mail.Render(m, brand, mailtest.PublicURL)
-	if !strings.Contains(h, "Bürozeiten: Mo–Fr 8–17 Uhr<br>Bank &lt;Muster&gt; &amp; Partner") || strings.Index(h, "Bürozeiten") > strings.Index(h, "Gesendet mit") ||
+	if !strings.Contains(h, "Bürozeiten: Mo–Fr 8–17 Uhr<br>Bank &lt;Muster&gt; &amp; Partner") || strings.Index(h, "Bürozeiten") > strings.Index(h, "Im Auftrag von") ||
 		strings.Index(h, "CHE-123.456.789") > strings.Index(h, "Bürozeiten") {
 		t.Errorf("html footer:\n%s", h)
 	}

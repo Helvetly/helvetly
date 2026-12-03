@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"html"
+	"slices"
 	"strings"
 	"unicode"
 	"unicode/utf8"
@@ -24,18 +25,18 @@ type Brand struct {
 	Language string // the workspace's document language, for a message without its own
 	ReplyTo  string // the workspace's reply address, else the company email; empty when it has neither
 	Owner    string // the owner's email: replies go there when neither the brand nor the sender names an address
-	SentWith bool   // ends with a muted "Sent with Helvetly.com" (Free and Basic; plans with remove_branding have none)
+	SentWith bool   // the "sent via Helvetly" line links Helvetly.com (Free and Basic; not with remove_branding)
 	Footer   string // the workspace's own plain-text lines after its details; empty for none
 }
 
-// Branded sends a workspace's email to its clients as the business: its name in From (the address stays MAIL_FROM's),
+// Branded sends a workspace's email to its clients as the business: its name in From (the address is CLIENT_MAIL_FROM's),
 // Reply-To its own mailbox, its logo and details on the card. Email without a Workspace, or to the workspace's own
 // members (marked Members by its sender), passes through as Helvetly's. The address never decides: a client whose email
 // is also a member's still gets the business's email.
 type Branded struct {
-	Sender  Sending
-	NoReply string // MAIL_FROM's address: never a Reply-To
-	Brands  func(ctx context.Context, workspaceID string) (Brand, error)
+	Sender Sending
+	Ours   []string // the addresses Helvetly sends from: never a Reply-To
+	Brands func(ctx context.Context, workspaceID string) (Brand, error)
 }
 
 func (b *Branded) Send(ctx context.Context, m Message) error {
@@ -57,7 +58,7 @@ func (b *Branded) Send(ctx context.Context, m Message) error {
 // replyTo: the workspace's address, else the one the sender gave (the member who sends), else the owner's.
 func (b *Branded) replyTo(brand Brand, given string) string {
 	for _, a := range []string{brand.ReplyTo, given, brand.Owner} {
-		if a = strings.TrimSpace(a); a != "" && !strings.EqualFold(a, b.NoReply) {
+		if a = strings.TrimSpace(a); a != "" && !slices.ContainsFunc(b.Ours, func(o string) bool { return strings.EqualFold(a, o) }) {
 			return a
 		}
 	}
@@ -65,22 +66,35 @@ func (b *Branded) replyTo(brand Brand, given string) string {
 }
 
 // displayName makes a company name safe as a From display name: no control characters (a CR or LF could start a
-// header), spaces collapsed, at most 70 characters. net/mail quotes or RFC 2047-encodes the rest.
+// header), no "@", "<" or ">" (a name that reads as another address is a spoofing sign to Outlook and Gmail), spaces
+// collapsed, at most 70 characters. net/mail quotes or RFC 2047-encodes the rest.
 func displayName(name string) string {
-	name = strings.Join(strings.FieldsFunc(name, func(r rune) bool { return unicode.IsSpace(r) || unicode.IsControl(r) }), " ")
+	name = strings.Join(strings.FieldsFunc(name, func(r rune) bool {
+		return unicode.IsSpace(r) || unicode.IsControl(r) || r == '@' || r == '<' || r == '>'
+	}), " ")
 	if utf8.RuneCountInString(name) > 70 {
 		name = strings.TrimSpace(string([]rune(name)[:70]))
 	}
 	return name
 }
 
-type footerCopy struct{ sentWith, vat, pitch string }
+// footerCopy says why From is on Helvetly's domain: via who sends for whom (%[1]s the business, %[2]s Helvetly, on
+// Free and Basic), behalf the same without naming Helvetly (remove_branding); reply where an answer goes (the Reply-To).
+type footerCopy struct{ via, behalf, reply, vat string }
 
 var footerWords = map[string]footerCopy{
-	"de": {"Gesendet mit", "MWST", "Ihr privates Backoffice, alles an einem Ort"},
-	"fr": {"Envoyé avec", "TVA", "Votre back-office privé, tout au même endroit"},
-	"it": {"Inviato con", "IVA", "Il suo back office privato, tutto in un unico posto"},
-	"en": {"Sent with", "VAT", "Your private back office, all in one place"},
+	"de": {"Im Auftrag von %[1]s über %[2]s versandt.", "Im Auftrag von %s versandt.", "Ihre Antwort geht an %s.", "MWST"},
+	"fr": {"Envoyé via %[2]s pour le compte de %[1]s.", "Envoyé pour le compte de %s.", "Votre réponse parvient à %s.", "TVA"},
+	"it": {"Inviato tramite %[2]s per conto di %[1]s.", "Inviato per conto di %s.", "La sua risposta arriva a %s.", "IVA"},
+	"en": {"Sent via %[2]s on behalf of %[1]s.", "Sent on behalf of %s.", "Your reply goes to %s.", "VAT"},
+}
+
+// onBehalf is the footer's sentence on who sends, with helvetly (plain or a link) named on Free and Basic.
+func (w footerCopy) onBehalf(b Brand, name, helvetly string) string {
+	if b.SentWith {
+		return fmt.Sprintf(w.via, name, helvetly)
+	}
+	return fmt.Sprintf(w.behalf, name)
 }
 
 func wordsFor(language string) footerCopy {
@@ -143,8 +157,8 @@ func websiteDomain(u string) string {
 	return strings.TrimSuffix(strings.TrimPrefix(u, "www."), "/")
 }
 
-// brandFooter is the business footer under the card, with optional Helvetly attribution.
-func brandFooter(b Brand, language string) string {
+// brandFooter is the business footer under the card, then who sends it on its behalf and where a reply goes.
+func brandFooter(b Brand, language, replyTo string) string {
 	var f strings.Builder
 	for i, l := range b.lines(language, true) {
 		if i == 0 {
@@ -156,25 +170,31 @@ func brandFooter(b Brand, language string) string {
 	if b.Footer != "" {
 		f.WriteString("<br><br>" + strings.ReplaceAll(html.EscapeString(b.Footer), "\n", "<br>"))
 	}
-	if b.SentWith {
-		w := wordsFor(language)
-		f.WriteString(`<br><br><span style="font-size:11px">` + html.EscapeString(w.sentWith) + ` <a href="` +
-			html.EscapeString(SiteURL) + `" style="color:` + muted + `"><strong>Helvetly.com</strong></a> · ` + html.EscapeString(w.pitch) + "</span>")
+	w := wordsFor(language)
+	link := `<a href="` + html.EscapeString(SiteURL) + `" style="color:` + muted + `"><strong>Helvetly.com</strong></a>`
+	f.WriteString(`<br><br><span style="font-size:11px">` + w.onBehalf(b, html.EscapeString(b.Name), link))
+	if replyTo != "" {
+		f.WriteString(" " + fmt.Sprintf(html.EscapeString(w.reply), `<a href="mailto:`+html.EscapeString(replyTo)+`" style="color:`+muted+`">`+html.EscapeString(replyTo)+`</a>`))
 	}
+	f.WriteString("</span>")
 	return f.String()
 }
 
 // brandText is the plain-text part's footer, after the signature delimiter.
-func brandText(b Brand, language string) string {
+func brandText(b Brand, language, replyTo string) string {
 	out := "\n\n-- \n" + strings.Join(b.lines(language, false), "\n") + "\n"
 	if b.Footer != "" {
 		out += "\n" + b.Footer + "\n"
 	}
-	if b.SentWith {
-		w := wordsFor(language)
-		out += "\n" + w.sentWith + " " + SiteURL + " · " + w.pitch + "\n"
+	w := wordsFor(language)
+	out += "\n" + w.onBehalf(b, b.Name, "Helvetly")
+	if replyTo != "" {
+		out += " " + fmt.Sprintf(w.reply, replyTo)
 	}
-	return out
+	if b.SentWith {
+		out += "\n" + SiteURL
+	}
+	return out + "\n"
 }
 
 // Preview is the HTML a workspace's client would get for m, as Branded and Sender build it, without sending.
@@ -193,5 +213,6 @@ func Render(m Message, brand Brand, publicURL string) (htmlPart, textPart string
 	if m.Language == "" {
 		m.Language = brand.Language
 	}
+	m.ReplyTo = (&Branded{}).replyTo(brand, m.ReplyTo)
 	return layout(m, publicURL), plainText(m)
 }
