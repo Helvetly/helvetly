@@ -239,7 +239,10 @@ export const useCalendars = () =>
 export const useFeed = () =>
   useQuery({ queryKey: schedulingKeys.feed, queryFn: schedulingApi.feed })
 
-/** A mutation that puts its answer into one query, or refetches it when the answer is not the whole record. */
+/**
+ * A mutation that puts its answer into one query, or refetches it when the answer is not the whole record. The
+ * refetch is awaited, so a caller's onSuccess (closing a drawer) runs on fresh data: reopening at once showed the old.
+ */
 function useWrite<Input, Output>(
   write: (input: Input) => Promise<Output>,
   key: readonly unknown[],
@@ -250,7 +253,7 @@ function useWrite<Input, Output>(
     mutationFn: write,
     onSuccess: (answer) => {
       if (put) queryClient.setQueryData(key, put(answer))
-      else void queryClient.invalidateQueries({ queryKey: key })
+      else return queryClient.invalidateQueries({ queryKey: key })
     },
   })
 }
