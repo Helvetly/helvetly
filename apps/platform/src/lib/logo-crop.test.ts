@@ -167,15 +167,17 @@ describe('zooming and dragging', () => {
     expect(panCrop(start, 9999, -9999, natural)).toEqual({ ...start, x: 800, y: 0 })
   })
 
-  test('where the frame is wider than the picture, the picture moves only inside it', () => {
+  test('where the frame is wider than the picture, the picture may leave it by up to half its size', () => {
     const square = { width: 500, height: 500 }
     const whole = wholeCrop(square)
-    expect(panCrop(whole, -9999, 0, square).x).toBeCloseTo(500 - whole.width, 6)
-    expect(panCrop(whole, 9999, 0, square).x).toBe(0)
-    // Half zoomed: wider than the picture, lower than it, so it only reaches as far as the picture each way.
+    // Past the frame's right edge by half the picture, or past its left edge by half (its left margin cut off).
+    expect(panCrop(whole, -9999, 0, square).x).toBeCloseTo(500 - whole.width - 250, 6)
+    expect(panCrop(whole, 9999, 0, square).x).toBe(250)
+    expect(panCrop(whole, 100, 0, square).x).toBe(100)
+    // Half zoomed: wider than the picture, lower than it, so vertically it stays on the picture.
     const half = zoomCrop(whole, 2, square)
     expect(panCrop(half, 0, 9999, square).y).toBeCloseTo(500 - half.height, 6)
-    expect(panCrop(half, 9999, 0, square).x).toBe(0)
+    expect(panCrop(half, 9999, 0, square).x).toBe(250)
   })
 })
 

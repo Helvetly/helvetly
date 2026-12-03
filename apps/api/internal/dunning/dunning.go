@@ -100,11 +100,16 @@ type Status struct {
 	Applies bool `json:"applies"` // issued, open, receivable
 	// Enabled: the automatic steps run for this invoice: settings dunning.enabled, or for an invoice paid in
 	// instalments (a schedule or a plan's partial) instalments.reminders_enabled.
-	Enabled       bool     `json:"enabled"`
-	ClientEnabled bool     `json:"client_enabled"` // the client's dunning_enabled
-	Paused        bool     `json:"paused"`
-	Next          *Next    `json:"next"` // null when no step is left or nothing is open
-	Notices       []Notice `json:"notices"`
+	Enabled       bool `json:"enabled"`
+	ClientEnabled bool `json:"client_enabled"` // the client's dunning_enabled
+	Paused        bool `json:"paused"`
+	// InvoiceSent: the client has the invoice (emailed, marked as sent, or issued in another system); no reminder
+	// goes before.
+	InvoiceSent bool  `json:"invoice_sent"`
+	Next        *Next `json:"next"` // null when no step is left or nothing is open
+	// NextAt: when Next may go, null when it may go now: at most one notice a day per invoice and instalment.
+	NextAt  *time.Time `json:"next_at"`
+	Notices []Notice   `json:"notices"`
 }
 
 // target is what one series of notices is about: the whole invoice (seq 0) or instalment seq of its schedule, with
@@ -116,7 +121,11 @@ type target struct {
 	notices []store.DunningNotice // oldest first
 	last    int                   // the last step sent, a reminder from before instalments were dunned counted
 	lastOn  string
+	lastAt  time.Time // when the last notice or earlier reminder went
 }
+
+// minGap: neither "Send now" nor the job sends a series a notice within a day of its last one.
+const minGap = 24 * time.Hour
 
 // state is what one invoice's dunning needs, read in one go.
 type state struct {
@@ -131,7 +140,8 @@ type state struct {
 func (s *Service) load(ctx context.Context, q store.Q, ws store.Workspace, id string) (state, error) {
 	var st state
 	var err error
-	today := ws.Today(s.now())
+	now := s.now()
+	today := ws.Today(now)
 	if st.inv, err = q.Invoice(ctx, ws.ID, id, today, false); err != nil {
 		return st, err
 	}
@@ -143,6 +153,7 @@ func (s *Service) load(ctx context.Context, q store.Q, ws store.Workspace, id st
 		return st, err
 	}
 	st.Applies, st.Paused, st.ClientEnabled, st.Enabled = flags.Applies, flags.Paused, flags.ClientEnabled, st.set.Enabled
+	st.InvoiceSent = st.inv.SentAt != nil || st.inv.IssuedElsewhere()
 	if flags.Instalments {
 		st.Enabled = st.set.Instalments
 	}
@@ -161,6 +172,7 @@ func (s *Service) load(ctx context.Context, q store.Q, ws store.Workspace, id st
 			if n.Seq == t.seq {
 				t.notices = append(t.notices, n)
 				t.last, t.lastOn = n.Level, n.SentOn
+				t.lastAt = later(t.lastAt, n.SentAt)
 			}
 		}
 		t.carry(legacy, steps, ws)
@@ -175,6 +187,11 @@ func (s *Service) load(ctx context.Context, q store.Q, ws store.Workspace, id st
 		if st.Next == nil || on < st.Next.DueOn {
 			_, title := st.set.Words(st.inv.Language, step, steps[step-1].Timing == dunningcalc.BeforeDue)
 			st.Next, st.next = &Next{Seq: t.seq, Level: step, Levels: len(steps), Title: title, DueOn: on}, t
+		}
+	}
+	if st.next != nil {
+		if at := st.next.lastAt.Add(minGap).UTC(); at.After(now) {
+			st.NextAt = &at
 		}
 	}
 	st.Notices = make([]Notice, len(st.notices))
@@ -223,6 +240,7 @@ func (t *target) carry(legacy []store.LegacyReminder, steps []dunningcalc.Step, 
 		if t.seq != 0 && l.Seq != t.seq {
 			continue
 		}
+		t.lastAt = later(t.lastAt, l.SentAt)
 		day := l.Days
 		if l.Kind == "before" {
 			day = -l.Days
@@ -231,6 +249,26 @@ func (t *target) carry(legacy []store.LegacyReminder, steps []dunningcalc.Step, 
 			t.last, t.lastOn = level, ws.Today(l.SentAt)
 		}
 	}
+}
+
+func later(a, b time.Time) time.Time {
+	if b.After(a) {
+		return b
+	}
+	return a
+}
+
+const tooSoonCode = "reminder_too_soon"
+
+// tooSoon refuses a notice within minGap of its series' last one.
+func tooSoon(at time.Time) error {
+	return auth.Error(http.StatusConflict, tooSoonCode, "A reminder for this invoice was sent less than 24 hours ago.",
+		map[string]any{"next_at": at})
+}
+
+func isTooSoon(err error) bool {
+	_, code, _, ok := auth.Describe(err)
+	return ok && code == tooSoonCode
 }
 
 // target: the series of notices with seq; the invoice as a whole when it has no such instalment.
@@ -292,6 +330,8 @@ var errChanged = auth.Error(http.StatusConflict, "invalid_state", "The invoice c
 var errUncertain = auth.Error(http.StatusBadGateway, "delivery_uncertain",
 	"The mail server may have taken the reminder although the connection dropped, so it is not sent again. Check with the client.", nil)
 
+var errNotSent = auth.Error(http.StatusConflict, "invoice_not_sent", "Send the invoice to the client before sending a reminder.", nil)
+
 var errNoMail = auth.Error(http.StatusServiceUnavailable, "mail_unavailable", "Email is not set up on this server.", nil)
 
 // send sends the next notice of invoice id. The notice row (unconfirmed) is committed before the email goes, so a
@@ -327,6 +367,18 @@ func (s *Service) send(ctx context.Context, ws store.Workspace, id string, by *s
 	}
 	if st.Next == nil {
 		return false, auth.Error(http.StatusConflict, "invalid_state", "No reminder is left to send for this invoice.", nil)
+	}
+	if !st.InvoiceSent {
+		if by == nil {
+			return false, nil
+		}
+		return false, errNotSent
+	}
+	if st.NextAt != nil {
+		if by == nil {
+			return false, nil // a later run sends it
+		}
+		return false, tooSoon(*st.NextAt)
 	}
 	email, err := s.db.DunningRecipient(ctx, ws.ID, id)
 	if err != nil {
@@ -392,6 +444,13 @@ func (s *Service) send(ctx context.Context, ws store.Workspace, id string, by *s
 			by == nil && (!current.Enabled || current.Paused || !current.ClientEnabled || ws.Today(now) < current.Next.DueOn) {
 			return errChanged
 		}
+		// Again under the lock, so two clicks at once send one notice.
+		if !current.InvoiceSent {
+			return errChanged
+		}
+		if current.NextAt != nil {
+			return tooSoon(*current.NextAt)
+		}
 		recipient, err := q.DunningRecipient(ctx, ws.ID, id)
 		if err != nil {
 			return err
@@ -403,12 +462,12 @@ func (s *Service) send(ctx context.Context, ws store.Workspace, id string, by *s
 		recorded = won
 		return err
 	})
-	if err == nil && !recorded || errors.Is(err, errChanged) { // nothing went: what is due is computed again next time
+	if err == nil && !recorded || errors.Is(err, errChanged) || isTooSoon(err) { // nothing went: what is due is computed again next time
 		if rerr := s.db.ReleaseAutomation(context.WithoutCancel(ctx), ws.ID, action); rerr != nil {
 			return false, errors.Join(err, rerr)
 		}
 	}
-	if errors.Is(err, errChanged) && by == nil {
+	if (errors.Is(err, errChanged) || isTooSoon(err)) && by == nil {
 		return false, nil // the next run computes it again
 	}
 	if err != nil || !recorded {

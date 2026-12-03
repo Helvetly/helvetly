@@ -38,12 +38,35 @@ func TestAddressLinesKeepShape(t *testing.T) {
 	}
 }
 
-func TestWithHelvetly(t *testing.T) {
+func TestFooterLine(t *testing.T) {
 	l := languages["de"]
-	if got := withHelvetly("Seite 1 von 2", l, true); got != "Seite 1 von 2  ·  Erstellt mit Helvetly" {
-		t.Fatal(got)
+	tests := []struct {
+		name  string
+		sent  bool
+		parts []string
+		want  string
+	}{
+		{"page and Helvetly", true, []string{"Seite 1 von 2"}, "Seite 1 von 2  ·  Erstellt mit Helvetly"},
+		{"page only", false, []string{"Seite 1 von 2"}, "Seite 1 von 2"},
+		{"one page: Helvetly only", true, []string{""}, "Erstellt mit Helvetly"},
+		{"one page: label only", false, []string{"Vertrag 2026/C/001", ""}, "Vertrag 2026/C/001"},
+		{"nothing", false, []string{"", ""}, ""},
 	}
-	if got := withHelvetly("Seite 1 von 2", l, false); got != "Seite 1 von 2" {
-		t.Fatal(got)
+	for _, tt := range tests {
+		if got := footerLine(l, tt.sent, tt.parts...); got != tt.want {
+			t.Errorf("%s: %q, want %q", tt.name, got, tt.want)
+		}
+	}
+}
+
+func TestPageText(t *testing.T) {
+	tests := []struct {
+		page, pages int
+		want        string
+	}{{1, 0, ""}, {1, 1, ""}, {1, 2, "Seite 1 von 2"}, {12, 12, "Seite 12 von 12"}}
+	for _, tt := range tests {
+		if got := PageText(languages["de"].Page, tt.page, tt.pages); got != tt.want {
+			t.Errorf("page %d of %d: %q, want %q", tt.page, tt.pages, got, tt.want)
+		}
 	}
 }

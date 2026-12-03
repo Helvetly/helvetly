@@ -151,6 +151,12 @@ function Actions({
   const automatic = data.enabled && data.client_enabled
   const toggle = data.paused ? 'resume' : 'pause'
   const next = data.next
+  // The server refuses these too; the card says why before anyone tries.
+  const blocked = !data.invoice_sent
+    ? translate('sendInvoiceBeforeReminder')
+    : data.next_at
+      ? translate('nextReminderFrom', { at: sentAt.format(new Date(data.next_at)) })
+      : null
   return (
     <span className="flex items-center gap-1.5">
       <Tooltip>
@@ -176,7 +182,20 @@ function Actions({
               : translate('pauseAutomaticReminders')}
         </TooltipContent>
       </Tooltip>
-      {next && (
+      {next && blocked && (
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <span tabIndex={blocked === null ? undefined : 0}>
+              <Button size="sm" disabled>
+                <Send />
+                {sendLabel(next)}
+              </Button>
+            </span>
+          </TooltipTrigger>
+          <TooltipContent>{blocked}</TooltipContent>
+        </Tooltip>
+      )}
+      {next && !blocked && (
         <Button size="sm" disabled={busy} onClick={() => run('send')}>
           <Send />
           {sendLabel(next)}

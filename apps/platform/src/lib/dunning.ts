@@ -35,6 +35,10 @@ export type Dunning = {
   enabled: boolean
   client_enabled: boolean
   paused: boolean
+  /** The client has the invoice (emailed, marked as sent, or issued elsewhere); no reminder goes before. */
+  invoice_sent: boolean
+  /** When the next step may go (one reminder a day per invoice and instalment); null when it may go now. */
+  next_at: string | null
   /** The most pressing next step; for instalments the earliest due open one's. */
   next: { level: number; levels: number; title: string; due_on: string; seq: number } | null
   notices: DunningNotice[]
@@ -70,6 +74,8 @@ export function useDunningAction(id: string) {
   return useMutation({
     mutationFn: async (action: DunningAction) => (await dunningApi.run(id, action)).data,
     onSuccess: (dunning) => queryClient.setQueryData(dunningKey(id), dunning),
+    // A refusal (sent meanwhile, too soon) means the card is stale: read it again.
+    onError: () => queryClient.invalidateQueries({ queryKey: dunningKey(id) }),
   })
 }
 

@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"maps"
 	"net/http"
 	"net/url"
 	"strings"
@@ -350,4 +351,31 @@ type paymentMethod struct {
 type list[T any] struct {
 	Data    []T  `json:"data"`
 	HasMore bool `json:"has_more"`
+}
+
+// listMaxPages bounds listAll: 100 pages of 100, far beyond any customer's subscriptions, invoices, payments or
+// checkouts, so a list that never ends can't hold a request forever.
+const listMaxPages = 100
+
+// listAll reads every page of a Stripe list (limit 100, starting_after the last item's id); Stripe hands out at
+// most 100 a page, so a single page misses the rest. form is not changed.
+func listAll[T any](ctx context.Context, c *StripeClient, path string, form url.Values, id func(T) string) ([]T, error) {
+	form = maps.Clone(form)
+	if form == nil {
+		form = url.Values{}
+	}
+	form.Set("limit", "100")
+	var out []T
+	for range listMaxPages {
+		var page list[T]
+		if err := c.Call(ctx, http.MethodGet, path, form, "", &page); err != nil {
+			return nil, err
+		}
+		out = append(out, page.Data...)
+		if !page.HasMore || len(page.Data) == 0 {
+			return out, nil
+		}
+		form.Set("starting_after", id(page.Data[len(page.Data)-1]))
+	}
+	return nil, fmt.Errorf("stripe: %s has more than %d pages", path, listMaxPages)
 }

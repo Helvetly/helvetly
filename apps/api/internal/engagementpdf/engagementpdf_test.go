@@ -44,8 +44,8 @@ func TestRenderLanguages(t *testing.T) {
 			t.Errorf("%s: title %q missing", lang, want)
 		}
 	}
-	if !bytes.Contains(render(t, sample("de", 2)), text("Seite 1 von 1")) {
-		t.Error("page footer")
+	if bytes.Contains(render(t, sample("de", 2)), text("Seite 1")) {
+		t.Error("a one-page report prints a page number")
 	}
 	if _, err := Render(sample("xx", 1)); err == nil {
 		t.Fatal("rendered without labels")
