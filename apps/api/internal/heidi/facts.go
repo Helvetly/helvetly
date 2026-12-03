@@ -21,7 +21,7 @@ buffer_after buffer_before buyer by by_category cancel_at_period_end cancelled_o
 catalogue_currency catalogue_price_basis catalogue_unit_price category category_id category_name city client
 client_enabled client_id client_ids client_name client_number_display client_performance
 client_performance_on_invoice client_reminders closed_at closed_by closed_months closing closing_balance code
-collection_rate color completed_at confirmation confirmed conflicts contact contacts content_type contra
+collected_last_year collected_this_year collection_rate color completed_at confirmation confirmed conflicts contact contacts content_type contra
 contract_document contract_reference count countries country counts created_at created_by created_folder
 credit credit_account credit_total credited_invoice currencies currency currency_code current current_period next_period done_on
 current_period_end cutoff_days cutoff_time data date days days_overdue debit debit_account debit_total
@@ -34,13 +34,13 @@ expires_at feature_available features fee file_count filed_kind files_count firs
 folder folder_id footer from full_quantity gtin has_more has_pdf historical_estimate holiday host host_id
 host_ids host_reminders host_user_id hours id inbox included income incomplete index input_tax input_tax_box
 input_vat instalments interest interest_from interest_rate internal_id interval intro invoice invoice_count
-invoice_detail invoice_id invoiced invoiced_quantity invoices is_active is_archived is_company is_complete
+invoice_detail invoice_id invoiced invoiced_previous invoiced_quantity invoices is_active is_archived is_company is_complete
 is_draft is_exception is_overdue is_primary is_you issue_date issue_on issued issued_at item_count items
-journal kind label label_de label_en language language_chosen_in_portal_at last_month late lead_days leitweg_id level levels lines
+journal kind label label_de label_en language language_chosen_in_portal_at last_month last_month_to_date late lead_days leitweg_id level levels lines
 linked_to links location locked_tags max_horizon_days meeting meeting_provider message meta method
 min_notice_minutes minutes missing_fields mode month monthly months movements name natural_ends_on net
 net_rates net_total next next_cursor note notice_minutes notices notifications number occurrence occurrence_id
-offset_days open open_amount open_balances open_count open_instalments opening opening_balance origin
+offset_days oldest_days open open_amount open_balances open_count open_instalments opening opening_balance origin
 original_start outcome outcome_at outcome_by outstanding overage overage_unit_price overdue overdue_count
 overdue_total page page_size paid paid_base_total paid_by_member paid_change paid_count paid_last_month paid_on paid_previous
 paid_seats paid_this_month parent_id party path paused payable_total payment payment_method payment_methods

@@ -378,6 +378,12 @@ const overdueAmount = `CASE WHEN i.status <> 'open' OR i.kind = 'proforma' THEN 
 
 const isOverdue = `((` + overdueAmount + `) > 0)`
 
+// oldestUnpaidDue: an overdue invoice's oldest due date still unpaid ($3 today): its due date, or with
+// instalments the first one past due that payments, which settle the earliest first, do not cover.
+const oldestUnpaidDue = `CASE WHEN i.instalment_interval IS NULL THEN i.due_date ELSE (SELECT min(x.due_date) FROM (
+	SELECT x.due_date, sum(x.amount) OVER (ORDER BY x.due_date, x.seq) AS upto FROM invoice_instalments x WHERE x.invoice_id = i.id) x
+	WHERE x.upto > i.amount_paid AND x.due_date < $3::date) END`
+
 // amountDue: nothing for void or replaced documents and issued credit notes (applied on issue), else what is left
 // after payments and credit notes, ≥ 0. A final invoice's totals are already net of its prepayments.
 const amountDue = `CASE WHEN i.status = 'draft' THEN i.total + i.rounding_amount
@@ -1157,7 +1163,7 @@ type InvoiceSummary struct {
 	OpenBalances  []CurrencyBalance `json:"open_balances,omitempty"`
 	Currency      string            `json:"currency"`
 	Outstanding   Amount            `json:"outstanding"`
-	Overdue       Amount            `json:"overdue"`
+	Overdue       OverdueAmount     `json:"overdue"`
 	PaidThisMonth Amount            `json:"paid_this_month"`
 	PaidLastMonth struct {
 		Amount Money `json:"amount"`
@@ -1168,6 +1174,19 @@ type InvoiceSummary struct {
 	CollectionRate *float64       `json:"collection_rate"`
 	Monthly        []MonthTotals  `json:"monthly"`
 	Period         *PeriodSummary `json:"period,omitempty"`
+	// CollectedThisYear: net cash received this calendar year so far; CollectedLastYear the same, last year up to
+	// the same date. Filled by the summary handler.
+	CollectedThisYear Amount `json:"collected_this_year"`
+	CollectedLastYear struct {
+		Amount Money `json:"amount"`
+	} `json:"collected_last_year"`
+}
+
+// OverdueAmount: what is overdue, and how many days late the oldest unpaid due date is (null when nothing is).
+type OverdueAmount struct {
+	Amount     Money `json:"amount"`
+	Count      int   `json:"count"`
+	OldestDays *int  `json:"oldest_days"`
 }
 
 // PeriodSummary: the figures of a chosen period (civil dates, both ends inclusive) beside the preceding one.
@@ -1179,6 +1198,11 @@ type PeriodSummary struct {
 	PaidPrevious struct {
 		Amount Money `json:"amount"`
 	} `json:"paid_previous"`
+	// Invoiced: issued invoices less credit notes, by issue date; Count counts the invoices.
+	Invoiced         Amount `json:"invoiced"`
+	InvoicedPrevious struct {
+		Amount Money `json:"amount"`
+	} `json:"invoiced_previous"`
 	AvgDaysToPay   *float64 `json:"avg_days_to_pay"`
 	CollectionRate *float64 `json:"collection_rate"`
 }
@@ -1189,25 +1213,50 @@ type PeriodSummary struct {
 func (q Q) InvoicePeriod(ctx context.Context, workspaceID, currency, clientID string, p *PeriodSummary, prevFrom, prevTo string) error {
 	const scope = ` FROM invoices i WHERE i.workspace_id = $1 AND i.currency = $2 AND i.kind IN ` + receivableKinds + `
 		AND i.status <> 'replaced' AND ($3 = '' OR i.client_id = $3)`
-	moved := func(table, col string) string {
-		return ` FROM ` + table + ` t JOIN invoices i ON i.id = t.invoice_id
-		WHERE i.workspace_id = $1 AND i.currency = $2 AND ($3 = '' OR i.client_id = $3) AND i.kind IN ` + receivableKinds + `
-		AND t.` + col + ` BETWEEN $4::date AND $5::date`
-	}
-	cash := `COALESCE((SELECT sum(t.amount)` + moved("invoice_payments", "paid_on") + `), 0)
-		- COALESCE((SELECT sum(t.amount)` + moved("invoice_refunds", "refunded_on") + `), 0)`
-	if err := q.db.QueryRow(ctx, `SELECT `+cash+`,
-		(SELECT count(DISTINCT t.invoice_id)`+moved("invoice_payments", "paid_on")+`),
+	if err := q.db.QueryRow(ctx, `SELECT `+invoiced+`, (SELECT count(*)`+scope+` AND i.status <> 'draft' AND i.issue_date BETWEEN $4::date AND $5::date),
 		(SELECT avg(last_paid - i.issue_date)::float8 FROM (SELECT i.issue_date, (SELECT max(paid_on) FROM invoice_payments
 			WHERE invoice_id = i.id) AS last_paid`+scope+` AND i.status = 'paid') i WHERE last_paid BETWEEN $4::date AND $5::date),
 		(SELECT CASE WHEN sum(`+netInvoiced+`) > 0 THEN LEAST(1, GREATEST(0,
 			sum(LEAST(GREATEST(0, i.amount_paid - i.amount_refunded), `+netInvoiced+`))::float8 / sum(`+netInvoiced+`))) END`+scope+`
 			AND i.status <> 'draft' AND i.issue_date BETWEEN $4::date AND $5::date)`,
-		workspaceID, currency, clientID, p.From, p.To).Scan(&p.Paid.Amount, &p.Paid.Count, &p.AvgDaysToPay, &p.CollectionRate); err != nil {
+		workspaceID, currency, clientID, p.From, p.To).Scan(&p.Invoiced.Amount, &p.Invoiced.Count, &p.AvgDaysToPay, &p.CollectionRate); err != nil {
 		return err
 	}
-	return q.db.QueryRow(ctx, `SELECT `+cash, workspaceID, currency, clientID, prevFrom, prevTo).Scan(&p.PaidPrevious.Amount)
+	if err := q.db.QueryRow(ctx, `SELECT `+invoiced, workspaceID, currency, clientID, prevFrom, prevTo).Scan(&p.InvoicedPrevious.Amount); err != nil {
+		return err
+	}
+	var err error
+	if p.Paid.Amount, p.Paid.Count, err = q.InvoiceCash(ctx, workspaceID, currency, clientID, p.From, p.To); err != nil {
+		return err
+	}
+	p.PaidPrevious.Amount, _, err = q.InvoiceCash(ctx, workspaceID, currency, clientID, prevFrom, prevTo)
+	return err
 }
+
+// InvoiceCash: net cash received on receivable invoices in [from, to] (payments less refunds) and how many
+// invoices had a payment then.
+func (q Q) InvoiceCash(ctx context.Context, workspaceID, currency, clientID, from, to string) (Money, int, error) {
+	moved := func(table, col string) string {
+		return ` FROM ` + table + ` t JOIN invoices i ON i.id = t.invoice_id
+		WHERE i.workspace_id = $1 AND i.currency = $2 AND ($3 = '' OR i.client_id = $3) AND i.kind IN ` + receivableKinds + `
+		AND t.` + col + ` BETWEEN $4::date AND $5::date`
+	}
+	var amount Money
+	var count int
+	err := q.db.QueryRow(ctx, `SELECT COALESCE((SELECT sum(t.amount)`+moved("invoice_payments", "paid_on")+`), 0)
+		- COALESCE((SELECT sum(t.amount)`+moved("invoice_refunds", "refunded_on")+`), 0),
+		(SELECT count(DISTINCT t.invoice_id)`+moved("invoice_payments", "paid_on")+`)`,
+		workspaceID, currency, clientID, from, to).Scan(&amount, &count)
+	return amount, count, err
+}
+
+// invoiced: issued receivable invoices less the credit notes on them, issued in [$4, $5] ($1 workspace, $2
+// currency, $3 client or ”), as the monthly series counts them.
+const invoiced = `COALESCE((SELECT sum(CASE WHEN i.kind = 'credit_note' THEN -1 ELSE 1 END * (i.total + i.rounding_amount)) FROM invoices i
+	WHERE i.workspace_id = $1 AND i.currency = $2 AND ($3 = '' OR i.client_id = $3) AND i.status NOT IN ('draft', 'replaced')
+	AND (i.kind IN ` + receivableKinds + ` OR (i.kind = 'credit_note' AND EXISTS (
+		SELECT 1 FROM invoices original WHERE original.id = i.credited_invoice_id AND original.kind IN ` + receivableKinds + `)))
+	AND i.issue_date BETWEEN $4::date AND $5::date), 0)`
 
 // netInvoiced: what an issued invoice is still worth after its credit notes (payable_total − amount_credited, ≥ 0).
 const netInvoiced = `GREATEST(0, i.total + i.rounding_amount - i.amount_credited)`
@@ -1222,6 +1271,7 @@ func (q Q) InvoiceMetrics(ctx context.Context, workspaceID, currency, today, cli
 		(SELECT count(*)`+scope+` AND i.status = 'open'),
 		(SELECT COALESCE(sum(`+fmt.Sprintf(overdueAmount, 3)+`), 0)`+scope+` AND i.status = 'open'),
 		(SELECT count(*)`+scope+` AND `+fmt.Sprintf(isOverdue, 3)+`),
+		(SELECT $3::date - min(`+oldestUnpaidDue+`)`+scope+` AND `+fmt.Sprintf(isOverdue, 3)+`),
 		(SELECT COALESCE(sum(i.total + i.rounding_amount), 0)`+scope+` AND i.status = 'draft'),
 		(SELECT count(*)`+scope+` AND i.status = 'draft'),
 		(SELECT COALESCE(sum(`+refundDue+`), 0)`+scope+`),
@@ -1232,7 +1282,7 @@ func (q Q) InvoiceMetrics(ctx context.Context, workspaceID, currency, today, cli
 			sum(LEAST(GREATEST(0, i.amount_paid - i.amount_refunded), `+netInvoiced+`))::float8 / sum(`+netInvoiced+`))) END`+scope+`
 			AND i.status <> 'draft' AND i.issue_date > $3::date - interval '12 months')`,
 		workspaceID, currency, today, clientID).Scan(&s.Outstanding.Amount, &s.Outstanding.Count, &s.Overdue.Amount, &s.Overdue.Count,
-		&s.Drafts.Amount, &s.Drafts.Count, &s.RefundDue.Amount, &s.RefundDue.Count, &s.AvgDaysToPay, &s.CollectionRate)
+		&s.Overdue.OldestDays, &s.Drafts.Amount, &s.Drafts.Count, &s.RefundDue.Amount, &s.RefundDue.Count, &s.AvgDaysToPay, &s.CollectionRate)
 	return s, err
 }
 

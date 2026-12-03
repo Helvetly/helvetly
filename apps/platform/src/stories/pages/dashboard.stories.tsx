@@ -458,6 +458,122 @@ export const CustomizeSaved: Story = {
 }
 export const CustomizePhone = phone(Customize)
 
+/** The key figures' cards, each a list of what one row holds, top to bottom. */
+const figureRows = async () => {
+  const figures = await region('Key figures')
+  const tops = new Map<number, number>()
+  for (const link of figures.querySelectorAll(':scope > a')) {
+    const top = Math.round(link.getBoundingClientRect().top)
+    tops.set(top, (tops.get(top) ?? 0) + 1)
+  }
+  return [...tops.entries()].toSorted(([a], [b]) => a - b).map(([, count]) => count)
+}
+/** Rows share the cards evenly, the fuller first: never a card left alone below fuller rows. */
+const expectBalancedFigures = async (count: number) => {
+  await waitFor(async () => {
+    const rows = await figureRows()
+    await expect(rows.reduce((sum, size) => sum + size, 0)).toBe(count)
+    await expect(Math.max(...rows) - Math.min(...rows)).toBeLessThanOrEqual(1)
+    await expect(rows.toSorted((a, b) => b - a)).toEqual(rows)
+  })
+}
+
+/**
+ * Overdue names how late the oldest invoice is. Invoiced and Collected this year are off until turned on under
+ * Customize; then they join the key figures, compare to the same date before, stay after a reload and leave no card
+ * alone in a row. Turned off again, they go.
+ */
+export const KeyFigureExtras: Story = {
+  beforeEach: () => {
+    localStorage.removeItem(LAYOUT_KEY)
+    return () => localStorage.removeItem(LAYOUT_KEY)
+  },
+  play: async (context) => {
+    await shows(/Cash flow/i)?.(context)
+    const figures = within(await region('Key figures'))
+    await expect(await figures.findByRole('link', { name: /^Overdue/ })).toHaveTextContent(
+      '1 invoice · oldest 33 days late',
+    )
+    await expect(await figures.findByRole('link', { name: /^Paid this month/ })).toHaveTextContent(
+      /\+33\s?% ?vs the same date last month/,
+    )
+    await expect(figures.queryByRole('link', { name: /^Invoiced/ })).toBeNull()
+    await expect(figures.queryByRole('link', { name: /^Collected this year/ })).toBeNull()
+    await expectBalancedFigures(5)
+
+    await userEvent.click(body().getByRole('button', { name: 'Customize' }))
+    const panel = within(await body().findByRole('dialog', { name: 'Customize' }))
+    const invoiced = panel.getByRole('checkbox', { name: 'Invoiced' })
+    const collected = panel.getByRole('checkbox', { name: 'Collected this year' })
+    await expect(invoiced).not.toBeChecked()
+    await expect(collected).not.toBeChecked()
+    await userEvent.click(collected)
+    await userEvent.click(invoiced)
+    await expect(panel.getByRole('button', { name: 'Reset layout' })).toBeEnabled()
+    await userEvent.keyboard('{Escape}')
+
+    await expect(
+      await figures.findByRole('link', { name: /^Invoiced this month/ }),
+    ).toHaveTextContent(/\+107\s?% ?vs the same date last month/)
+    await expect(figures.getByRole('link', { name: /^Collected this year/ })).toHaveTextContent(
+      /\+107\s?% ?vs the same date last year/,
+    )
+    await expect(
+      [...(await region('Key figures')).querySelectorAll(':scope > a')].map(
+        (link) => link.querySelector('.truncate')?.textContent,
+      ),
+    ).toEqual([
+      'Outstanding',
+      'Overdue',
+      'Invoiced this month',
+      'Paid this month',
+      'Collected this year',
+      'Collection rate',
+      'Spent this month',
+    ])
+    await expectBalancedFigures(7)
+    await expect(JSON.parse(localStorage.getItem(LAYOUT_KEY) ?? 'null').kpis).toEqual([
+      'invoiced',
+      'collected',
+    ])
+
+    await userEvent.click(body().getByRole('button', { name: 'Customize' }))
+    const again = within(await body().findByRole('dialog', { name: 'Customize' }))
+    await userEvent.click(again.getByRole('checkbox', { name: 'Invoiced' }))
+    await userEvent.keyboard('{Escape}')
+    await waitFor(() => expect(figures.queryByRole('link', { name: /^Invoiced/ })).toBeNull())
+    await expectBalancedFigures(6)
+    body().getByRole('button', { name: 'Customize' }).scrollIntoView({ block: 'center' })
+  },
+}
+export const KeyFigureExtrasPhone = phone(KeyFigureExtras)
+export const KeyFigureExtrasDark = dark(KeyFigureExtras)
+
+/** With both extra figures on, every width shares the seven cards evenly over its rows. */
+const figuresAt = (width: number): Story => ({
+  parameters: {
+    viewport: {
+      options: {
+        [`w${width}`]: { name: `${width}px`, styles: { width: `${width}px`, height: '900px' } },
+      },
+    },
+  },
+  globals: { viewport: { value: `w${width}` } },
+  beforeEach: () => {
+    localStorage.setItem(LAYOUT_KEY, JSON.stringify({ kpis: ['invoiced', 'collected'] }))
+    return () => localStorage.removeItem(LAYOUT_KEY)
+  },
+  play: async (context) => {
+    await shows(/Cash flow/i)?.(context)
+    await within(await region('Key figures')).findByRole('link', { name: /^Collected this year/ })
+    await expectBalancedFigures(7)
+    await expectNoOverflow()
+  },
+})
+export const KeyFiguresTablet = figuresAt(768)
+export const KeyFiguresLaptop = figuresAt(1280)
+export const KeyFiguresFullHd = figuresAt(1920)
+
 /** The cards' boxes by their registry id. */
 const boxes = () =>
   Object.fromEntries(
