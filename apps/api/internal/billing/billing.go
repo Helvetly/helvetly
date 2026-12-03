@@ -923,13 +923,14 @@ func (s *Service) sync(w http.ResponseWriter, r *http.Request, sess store.Sessio
 		return err
 	}
 	if b.CustomerID != "" {
-		var subs list[subscription]
-		form := url.Values{"customer": {b.CustomerID}, "status": {"all"}, "limit": {"10"},
+		// Every subscription the customer ever had: a live one may be older than ten ended ones.
+		form := url.Values{"customer": {b.CustomerID}, "status": {"all"},
 			"expand[]": {"data.discounts.source.coupon", "data.discounts.promotion_code", "data.latest_invoice"}}
-		if err := s.stripe.Call(r.Context(), http.MethodGet, "/v1/subscriptions", form, "", &subs); err != nil {
+		subs, err := listAll(r.Context(), s.stripe, "/v1/subscriptions", form, func(s subscription) string { return s.ID })
+		if err != nil {
 			return err
 		}
-		if sub, ok := current(subs.Data); ok {
+		if sub, ok := current(subs); ok {
 			if err := s.apply(r.Context(), sub, event{}); err != nil {
 				return err
 			}
@@ -1019,11 +1020,12 @@ func (s *Service) EndSubscription(ctx context.Context, workspaceID string) error
 	if err := s.expireOpenCheckouts(ctx, b.CustomerID); err != nil {
 		return err
 	}
-	var subs list[subscription] // Stripe lists the ones not cancelled
-	if err := s.stripe.Call(ctx, http.MethodGet, "/v1/subscriptions", url.Values{"customer": {b.CustomerID}, "limit": {"100"}}, "", &subs); err != nil {
+	// Stripe lists the ones not cancelled.
+	subs, err := listAll(ctx, s.stripe, "/v1/subscriptions", url.Values{"customer": {b.CustomerID}}, func(s subscription) string { return s.ID })
+	if err != nil {
 		return err
 	}
-	for _, sub := range subs.Data {
+	for _, sub := range subs {
 		if sub.Status == "canceled" || sub.Status == "incomplete_expired" {
 			continue
 		}
@@ -1045,10 +1047,9 @@ func (s *Service) EndSubscription(ctx context.Context, workspaceID string) error
 
 // expireOpenCheckouts expires the customer's open plan Checkout sessions (a pack's are left alone).
 func (s *Service) expireOpenCheckouts(ctx context.Context, customerID string) error {
-	var open list[checkoutSession]
-	form := url.Values{"customer": {customerID}, "status": {"open"}, "limit": {"100"}}
-	err := s.stripe.Call(ctx, http.MethodGet, "/v1/checkout/sessions", form, "", &open)
-	for _, cs := range open.Data {
+	open, err := listAll(ctx, s.stripe, "/v1/checkout/sessions", url.Values{"customer": {customerID}, "status": {"open"}},
+		func(cs checkoutSession) string { return cs.ID })
+	for _, cs := range open {
 		if cs.Mode != "subscription" {
 			continue
 		}

@@ -151,20 +151,23 @@ func (s *Service) paymentOf(ctx context.Context, pu pendingUpdate, rawInvoice js
 
 // invoicePaymentIntent is the payment intent of an invoice's default payment, "" if none (or unreadable).
 func (s *Service) invoicePaymentIntent(ctx context.Context, invoiceID string) string {
-	var payments list[struct {
-		IsDefault bool `json:"is_default"`
+	type invoicePaymentRow struct {
+		ID        string `json:"id"`
+		IsDefault bool   `json:"is_default"`
 		Payment   struct {
 			Type          string `json:"type"`
 			PaymentIntent string `json:"payment_intent"`
 		} `json:"payment"`
-	}]
-	form := url.Values{"invoice": {invoiceID}, "limit": {"10"}}
-	if err := s.stripe.Call(ctx, http.MethodGet, "/v1/invoice_payments", form, "", &payments); err != nil {
+	}
+	// Every payment of the invoice: each retry of a failed renewal can add one, so the default may be past the tenth.
+	payments, err := listAll(ctx, s.stripe, "/v1/invoice_payments", url.Values{"invoice": {invoiceID}},
+		func(p invoicePaymentRow) string { return p.ID })
+	if err != nil {
 		s.log.WarnContext(ctx, "reading an invoice's payments failed", "error", err)
 		return ""
 	}
 	id := ""
-	for _, p := range payments.Data {
+	for _, p := range payments {
 		if p.Payment.Type != "payment_intent" || p.Payment.PaymentIntent == "" {
 			continue
 		}

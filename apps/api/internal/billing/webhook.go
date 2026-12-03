@@ -396,13 +396,13 @@ func (s *Service) voidUnpaidInvoices(ctx context.Context, sub subscription) {
 	if b, err := s.db.WorkspaceBilling(ctx, sub.Metadata["workspace_id"]); err != nil || b.SubscriptionID != sub.ID || b.CustomerID != sub.Customer {
 		return
 	}
-	var open list[invoice]
-	form := url.Values{"subscription": {sub.ID}, "status": {"open"}, "limit": {"100"}}
-	if err := s.stripe.Call(ctx, http.MethodGet, "/v1/invoices", form, "", &open); err != nil {
+	open, err := listAll(ctx, s.stripe, "/v1/invoices", url.Values{"subscription": {sub.ID}, "status": {"open"}},
+		func(inv invoice) string { return inv.ID })
+	if err != nil {
 		s.log.WarnContext(ctx, "reading the open invoices of an ended subscription failed", "subscription", sub.ID, "error", err)
 		return
 	}
-	for _, inv := range open.Data {
+	for _, inv := range open {
 		// One paid or voided meanwhile is refused by Stripe: logged, and not listed as open the next time.
 		if err := s.stripe.Call(ctx, http.MethodPost, "/v1/invoices/"+url.PathEscape(inv.ID)+"/void", nil, "", nil); err != nil {
 			s.log.WarnContext(ctx, "voiding an open invoice of an ended subscription failed", "invoice", inv.ID, "error", err)
