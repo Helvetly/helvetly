@@ -1062,5 +1062,8 @@
   "Choose a day of the month (1 to 31), or 0 for its last day.": "Kies een dag van de maand (1 tot 31), of 0 voor de laatste dag.",
   "Choose notice, cutoff, week or month.": "Kies notice, cutoff, week of month.",
   "Enter a time from 00:00 to 24:00.": "Voer een tijd in van 00:00 tot 24:00.",
-  "Choose a cancellation deadline, or null for the workspace's.": "Kies een annuleringstermijn, of null voor die van de werkruimte."
+  "Choose a cancellation deadline, or null for the workspace's.": "Kies een annuleringstermijn, of null voor die van de werkruimte.",
+  "Enter a percentage above 0 and up to 100 with at most two decimals.": "Voer een percentage boven 0 en tot 100 in, met hoogstens twee decimalen.",
+  "Enter an amount above 0 with at most two decimals.": "Voer een bedrag boven 0 in, met hoogstens twee decimalen.",
+  "Send lines, percent or amount, not more than one.": "Stuur regels, een percentage of een bedrag, niet meer dan één daarvan."
 }

@@ -1062,5 +1062,8 @@
   "Choose a day of the month (1 to 31), or 0 for its last day.": "Välj en dag i månaden (1 till 31), eller 0 för dess sista dag.",
   "Choose notice, cutoff, week or month.": "Välj notice, cutoff, week eller month.",
   "Enter a time from 00:00 to 24:00.": "Ange en tid från 00:00 till 24:00.",
-  "Choose a cancellation deadline, or null for the workspace's.": "Välj en avbokningsfrist, eller null för arbetsytans."
+  "Choose a cancellation deadline, or null for the workspace's.": "Välj en avbokningsfrist, eller null för arbetsytans.",
+  "Enter a percentage above 0 and up to 100 with at most two decimals.": "Ange en procentsats över 0 och upp till 100 med högst två decimaler.",
+  "Enter an amount above 0 with at most two decimals.": "Ange ett belopp över 0 med högst två decimaler.",
+  "Send lines, percent or amount, not more than one.": "Skicka rader, en procentsats eller ett belopp, inte mer än ett av dem."
 }

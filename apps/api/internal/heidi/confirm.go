@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"strings"
 	"time"
 
 	"helvetly.com/api/internal/auth"
@@ -106,7 +107,9 @@ func (s *Service) confirm(w http.ResponseWriter, r *http.Request, sess store.Ses
 		defer cancel()
 		raw, opErr := s.execute(r.WithContext(confirmed(ctx)), sess, dispatch.Command)
 		result.Text = "✓ " + dispatch.Label
-		if opErr == nil && raw != nil {
+		if opErr == nil && dispatch.Command.Issue {
+			result.Text = s.issueCredit(r.WithContext(confirmed(ctx)), sess, raw, dispatch.Label)
+		} else if opErr == nil && raw != nil {
 			var changed bool
 			result.Text, changed = bulkReceipt(dispatch.Label, raw)
 			if !changed {
@@ -118,6 +121,9 @@ func (s *Service) confirm(w http.ResponseWriter, r *http.Request, sess store.Ses
 			if status, _, message, ok := auth.Describe(opErr); ok && status < 500 {
 				result.Text = message
 			}
+		}
+		if opErr == nil {
+			result.Text += s.nextStep(r.WithContext(ctx), sess, body.ConversationID, dispatch.Command)
 		}
 		saveCtx, stop := context.WithTimeout(context.WithoutCancel(ctx), 10*time.Second)
 		defer stop()
@@ -158,4 +164,89 @@ func bulkReceipt(label string, raw json.RawMessage) (string, bool) {
 		text += "\n- " + md(v.ID) + ": " + md(v.Reason)
 	}
 	return text, *out.Data.Updated > 0
+}
+
+// issueCredit issues the credit note draft the confirmed step just created. A refused issue (approval, closed period,
+// plan) keeps the draft and says exactly why.
+func (s *Service) issueCredit(r *http.Request, sess store.Session, created json.RawMessage, label string) string {
+	var draft struct{ Data struct{ ID string } }
+	if json.Unmarshal(created, &draft) != nil || draft.Data.ID == "" {
+		return "✓ " + label + ": the credit note draft was created. Issue it on Invoices → Credit notes."
+	}
+	res, err := s.dispatch(r, sess, workspaceCommand{Operation: "issue_invoice", Params: map[string]string{"id": draft.Data.ID}}, 256<<10)
+	if err != nil {
+		reason := "the application could not issue it."
+		if status, _, message, ok := auth.Describe(err); ok && status < 500 {
+			reason = message
+		}
+		return "The credit note draft was created but not issued: " + reason
+	}
+	var issued struct {
+		Data struct {
+			Number       *string
+			Currency     string
+			PayableTotal string `json:"payable_total"`
+		}
+	}
+	text := "✓ " + label
+	if json.Unmarshal(res.body.Bytes(), &issued) == nil && issued.Data.Number != nil {
+		text += ": `" + strings.ReplaceAll(*issued.Data.Number, "`", "") + "`, " + issued.Data.Currency + " " + issued.Data.PayableTotal
+	}
+	return text
+}
+
+// nextSteps offer the logical follow-up of a completed change, in the conversation's language: a question the person
+// answers with a yes (requestedWrites reads it as the offer), never an action taken.
+var nextSteps = map[string]map[string]string{
+	"refund": {"en": "`%s` now has %s to pay back. Once you have sent it, shall I record the refund? Tell me the date and method (bank transfer, cash, card, TWINT).",
+		"de": "Bei `%s` sind jetzt %s zurückzuzahlen. Sobald Sie das Geld überwiesen haben: Soll ich die Rückerstattung erfassen? Nennen Sie mir Datum und Zahlungsart (Überweisung, bar, Karte, TWINT).",
+		"fr": "`%s` présente maintenant %s à rembourser. Une fois l'argent envoyé, dois-je enregistrer le remboursement ? Indiquez-moi la date et le moyen (virement, espèces, carte, TWINT).",
+		"it": "Per `%s` ci sono ora %s da rimborsare. Una volta inviato il denaro, registro il rimborso? Indicami data e metodo (bonifico, contanti, carta, TWINT).",
+		"pl": "Do `%s` jest teraz %s do zwrotu. Gdy wyślesz pieniądze, czy zapisać zwrot? Podaj datę i sposób (przelew, gotówka, karta, TWINT)."},
+	"issue": {"en": "The draft is ready. Shall I issue it now? It then gets its number and PDF.",
+		"de": "Der Entwurf ist bereit. Soll ich ihn jetzt ausstellen? Er erhält dann seine Nummer und sein PDF.",
+		"fr": "Le brouillon est prêt. Dois-je l'émettre maintenant ? Il reçoit alors son numéro et son PDF.",
+		"it": "La bozza è pronta. La emetto ora? Riceverà il suo numero e il PDF.",
+		"pl": "Wersja robocza jest gotowa. Czy wystawić ją teraz? Otrzyma wtedy numer i PDF."},
+	"send": {"en": "Shall I send it to the client by email?",
+		"de": "Soll ich sie dem Kunden per E-Mail senden?",
+		"fr": "Dois-je l'envoyer au client par e-mail ?",
+		"it": "La invio al cliente via e-mail?",
+		"pl": "Czy wysłać ją klientowi e-mailem?"},
+}
+
+func (s *Service) nextStep(r *http.Request, sess store.Session, conversation string, cmd workspaceCommand) string {
+	kind := map[string]string{"create_invoice": "issue", "create_debit_note": "issue", "correct_invoice": "issue", "create_credit_note": "issue", "issue_invoice": "send"}[cmd.Operation]
+	var args []any
+	if cmd.Operation == "create_credit_note" && cmd.Issue {
+		kind = ""
+		raw, err := s.execute(r, sess, workspaceCommand{Operation: "get_invoice", Params: map[string]string{"id": cmd.Params["id"]}})
+		var inv struct {
+			Data struct {
+				Number    *string
+				Currency  string
+				RefundDue string `json:"refund_due"`
+			}
+		}
+		if err == nil && json.Unmarshal(raw, &inv) == nil && inv.Data.Number != nil && inv.Data.RefundDue != "" && strings.Trim(inv.Data.RefundDue, "0.") != "" {
+			kind, args = "refund", []any{*inv.Data.Number, inv.Data.Currency + " " + inv.Data.RefundDue}
+		}
+	}
+	if kind == "" {
+		return ""
+	}
+	lang := "en"
+	if rows, err := s.db.HeidiMessages(r.Context(), sess.Workspace.ID, sess.User.ID, conversation); err == nil {
+		for _, raw := range rows {
+			var m Message
+			if json.Unmarshal(raw, &m) == nil && m.Role == "user" {
+				lang = language(m.Text)
+			}
+		}
+	}
+	text := nextSteps[kind][lang]
+	if text == "" {
+		text = nextSteps[kind]["en"]
+	}
+	return "\n\n" + fmt.Sprintf(text, args...)
 }

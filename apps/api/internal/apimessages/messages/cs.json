@@ -1062,5 +1062,8 @@
   "Choose a day of the month (1 to 31), or 0 for its last day.": "Vyberte den v měsíci (1 až 31), nebo 0 pro jeho poslední den.",
   "Choose notice, cutoff, week or month.": "Vyberte notice, cutoff, week nebo month.",
   "Enter a time from 00:00 to 24:00.": "Zadejte čas od 00:00 do 24:00.",
-  "Choose a cancellation deadline, or null for the workspace's.": "Vyberte lhůtu pro zrušení, nebo null pro lhůtu pracovního prostoru."
+  "Choose a cancellation deadline, or null for the workspace's.": "Vyberte lhůtu pro zrušení, nebo null pro lhůtu pracovního prostoru.",
+  "Enter a percentage above 0 and up to 100 with at most two decimals.": "Zadejte procento vyšší než 0 a nejvýše 100, s nejvýše dvěma desetinnými místy.",
+  "Enter an amount above 0 with at most two decimals.": "Zadejte částku vyšší než 0, s nejvýše dvěma desetinnými místy.",
+  "Send lines, percent or amount, not more than one.": "Pošlete řádky, procento nebo částku, ne více z nich najednou."
 }

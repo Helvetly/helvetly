@@ -573,6 +573,24 @@ are the reference.
   (`confirm_summary.go`) names the record, every value set (old → new) and the effects (email, number, PDF, money
   event, deletion), and an approval must return the card's `digest` (a hash of its id and stored operation and body)
   within 5 minutes, so a changed proposal needs a new confirmation; a chat message ("do it") never approves.
+  Parity rule: every public API operation (`internal/openapi/openapi.json`) is an MCP tool (`internal/mcp`, all of
+  `openapi.Operations`) and a Heidi operation, unless `HeidiExcluded` in `heidi/operations.go` lists it with its reason
+  (file downloads and exports, multipart uploads, raw audit payloads, form previews and type-ahead);
+  `heidi.TestEveryAPIOperationIsAnMCPToolAndHeidis` and `mcp.TestToolsListForScopedToken` fail otherwise, and for a
+  write whose verb or record words (`heidi/intents.go`, UI languages and Polish) are missing. A write is reachable
+  only from the person's words: the operation's verb in the current message and its record there or in Heidi's
+  previous answer ("can you create it?"), or a plain yes to an offered action; then the planner may prepare it even
+  after a read, and a change asked for while the classifier heard advice is still prepared (`requestedWrites`). Heidi
+  never says "I can't" for a listed operation; a role without the permission is told which one is missing, and a
+  refusal from the API (plan, closed period, approval, state) is quoted. A credit note can be for `percent` or
+  `amount` of an invoice (one line per VAT rate, exact total); Heidi's card shows its net, VAT, total and the refund
+  or amount due after it, and with `issue` it is issued in the same confirmed step (a refused issue keeps the draft
+  and says why). Helvetly records refunds; the person sends the money. Heidi is not passive: an ambiguous request gets one or two
+  focused questions with options and a default; a better way is proposed ready to confirm (`betterWays` in
+  `heidi/planner.go`: a credit note for a paid invoice rather than a void, archive rather than delete); a completed
+  change offers its next step (`nextStep` in `heidi/confirm.go`: record the refund, issue the draft, send it). Steps
+  are a numbered list (`numberedSteps` splits a run-on paragraph), screens and buttons bold, identifiers (record
+  numbers, IBANs, references, UIDs, emails) inline code, which the platform renders as a chip that copies on click.
   A question naming a client, person, record number or "latest invoice" is answered from the records, even as
   advice: the planner reads a named client's newest issued invoice in full, instalment schedules carry the exact
   `last_n_totals`, and answers lead with the recommendation and figures, then steps, then an offer of the next action. The platform can also offer the current screen's available controls for the

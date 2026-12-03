@@ -2940,7 +2940,7 @@
         "operationId": "create_credit_note",
         "tags": ["Invoices"],
         "summary": "Create a credit note draft",
-        "description": "Creates a credit note draft against an open or paid invoice, for chosen lines or (without lines) the whole invoice, and answers 201 with the draft. Nothing is booked until you issue it (issue_invoice), which can fail with 409 period_closed or, for a self-billed invoice, 409 self_billing_agreement_missing. 409 invalid_state when the invoice is not open or paid, or its prepayment is deducted; 422 validation_failed when the credit exceeds what is left to credit. Not idempotent: each call makes a new draft. Send {} to credit everything.",
+        "description": "Creates a credit note draft against an open or paid invoice, for chosen lines, a percent or amount of it (exact lines per VAT rate), or (without any of them) the whole invoice, and answers 201 with the draft. Nothing is booked until you issue it (issue_invoice), which can fail with 409 period_closed or, for a self-billed invoice, 409 self_billing_agreement_missing. 409 invalid_state when the invoice is not open or paid, or its prepayment is deducted; 422 validation_failed when the credit exceeds what is left to credit. Not idempotent: each call makes a new draft. Send {} to credit everything.",
         "parameters": [
           {
             "name": "id",
@@ -3611,7 +3611,7 @@
         "operationId": "record_refund",
         "tags": ["Invoices"],
         "summary": "Record a refund",
-        "description": "Records money paid back to the buyer out of the invoice's credit balance (a credit note larger than what was paid makes refund_due > 0). Answers with the updated invoice. 409 invalid_state when nothing is due to be refunded; 422 validation_failed on amount/refunded_on/method; 409 period_closed when the month of the date is closed in the books. Not idempotent: a retry records a second refund (and fails once the due amount is covered). Undo with delete_refund.",
+        "description": "Records money the seller paid back to the buyer out of the invoice's credit balance (a credit note larger than what was paid makes refund_due > 0). Helvetly only records it and sends no money: refunded_on is the day the money was sent, so a refund not sent yet is recorded once it is, or dated today when it goes out today. Answers with the updated invoice. 409 invalid_state when nothing is due to be refunded; 422 validation_failed on amount/refunded_on/method; 409 period_closed when the month of the date is closed in the books. Not idempotent: a retry records a second refund (and fails once the due amount is covered). Undo with delete_refund.",
         "parameters": [
           {
             "name": "id",
@@ -10926,6 +10926,14 @@
             "maxItems": 200,
             "description": "The lines to credit. Leave out to credit the whole invoice. The total may not exceed what is still creditable."
           },
+          "percent": {
+            "type": ["string", "number"],
+            "description": "Credit this share of the invoice's total (above 0, up to 100, two decimals) instead of lines: one line per VAT rate, the invoice's rates kept. Not together with lines or amount."
+          },
+          "amount": {
+            "type": ["string", "number"],
+            "description": "Credit exactly this gross amount (two decimals) instead of lines, split over the invoice's VAT rates in proportion: one line per rate. Not together with lines or percent."
+          },
           "reason": {
             "type": ["string", "null"],
             "maxLength": 1000,
@@ -10933,10 +10941,14 @@
           }
         },
         "required": [],
-        "description": "Send {} to credit the whole invoice.",
+        "description": "Send {} to credit the whole invoice, lines for chosen lines, or percent or amount for part of it (a partial cancellation).",
         "examples": [
           {
             "reason": "Service not delivered"
+          },
+          {
+            "amount": "805.80",
+            "reason": "Half of the order cancelled"
           }
         ]
       },

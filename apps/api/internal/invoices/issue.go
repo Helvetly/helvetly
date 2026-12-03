@@ -2,6 +2,7 @@ package invoices
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -686,6 +687,84 @@ func copyLines(src []store.InvoiceLine) []store.InvoiceLine {
 	return lines
 }
 
+// creditShareInput reads percent or amount, the part of the invoice to credit; 0 when neither is given.
+func creditShareInput(p *parser, lines, percent, amount json.RawMessage, src store.Invoice) invoicecalc.Money {
+	given := 0
+	for _, raw := range []json.RawMessage{lines, percent, amount} {
+		if raw != nil && !isNull(raw) {
+			given++
+		}
+	}
+	if given > 1 {
+		p.fail("percent", "Send lines, percent or amount, not more than one.")
+		return 0
+	}
+	switch {
+	case percent != nil && !isNull(percent):
+		n, ok := p.decimal("percent", percent, parsePercent, "Enter a percentage above 0 and up to 100 with at most two decimals.")
+		if ok && (n <= 0 || invoicecalc.Percent(n) > invoicecalc.Hundred) {
+			p.fail("percent", "Enter a percentage above 0 and up to 100 with at most two decimals.")
+		} else if ok {
+			return invoicecalc.Share(src.Total, invoicecalc.Percent(n))
+		}
+	case amount != nil && !isNull(amount):
+		n, ok := p.decimal("amount", amount, parseMoney, "Enter an amount above 0 with at most two decimals.")
+		if ok && n <= 0 {
+			p.fail("amount", "Enter an amount above 0 with at most two decimals.")
+		} else if ok {
+			return invoicecalc.Money(n)
+		}
+	}
+	return 0
+}
+
+// creditShareLabel names a share line in the invoice's language.
+var creditShareLabel = map[string]string{
+	"de": "Teilgutschrift zu Rechnung %s", "fr": "Avoir partiel sur la facture %s", "it": "Nota di credito parziale per la fattura %s",
+	"en": "Partial credit for invoice %s",
+}
+
+// CreditShare credits amount (gross) of src: one line per VAT rate of the invoice, each the rate's share of the
+// total, priced so that the credit note's total is exactly amount and its VAT follows the invoice's rates.
+func CreditShare(src store.Invoice, amount invoicecalc.Money) []store.InvoiceLine {
+	label := fmt.Sprintf(cmp.Or(creditShareLabel[src.Language], creditShareLabel["en"]), deref(src.Number))
+	groups := src.VATBreakdown
+	if len(groups) == 0 {
+		groups = []invoicecalc.Group{{Category: "O", TaxableAmount: src.Total}}
+	}
+	var lines []store.InvoiceLine
+	left := amount
+	for i, g := range groups {
+		gross := left
+		if i < len(groups)-1 {
+			gross = invoicecalc.Prorate(g.TaxableAmount+g.VATAmount, amount, src.Total)
+		}
+		left -= gross
+		price := gross
+		if src.VATMode == invoicecalc.Exclusive && g.Rate > 0 {
+			// The net whose VAT brings it to gross; rounding may leave no exact one, then the nearest.
+			net := invoicecalc.Money(int64(gross) * int64(invoicecalc.Hundred) / int64(invoicecalc.Hundred+g.Rate))
+			price = net
+			for _, n := range []invoicecalc.Money{net, net + 1, net - 1, net + 2} {
+				if n+invoicecalc.Share(n, g.Rate) == gross {
+					price = n
+					break
+				}
+			}
+		}
+		l := store.InvoiceLine{ID: auth.NewID("lin"), Position: i + 1, Description: label, Quantity: 1000, UnitPrice: price, VATCategory: g.Category, VATRate: g.Rate}
+		if len(groups) > 1 {
+			l.Description += " · " + g.Rate.String() + "%"
+		}
+		// Exempt categories keep the invoice's exemption reason, which issuing requires.
+		if k := slices.IndexFunc(src.Lines, func(s store.InvoiceLine) bool { return s.VATCategory == g.Category && s.VATRate == g.Rate }); k >= 0 {
+			l.VATExemptionCode, l.VATExemptionReason = src.Lines[k].VATExemptionCode, src.Lines[k].VATExemptionReason
+		}
+		lines = append(lines, l)
+	}
+	return lines
+}
+
 // creditDraft: a credit note draft against an issued invoice, for its lines (all when lines is nil). It keeps
 // the invoice's client, currency, VAT mode and document discount; the reason becomes its intro.
 func creditDraft(src store.Invoice, lines []store.InvoiceLine, reason *string, today string) store.Invoice {
@@ -705,8 +784,10 @@ func creditDraft(src store.Invoice, lines []store.InvoiceLine, reason *string, t
 
 func (s *Service) creditNote(w http.ResponseWriter, r *http.Request, sess store.Session) error {
 	var body struct {
-		Lines  json.RawMessage `json:"lines"`
-		Reason json.RawMessage `json:"reason"`
+		Lines   json.RawMessage `json:"lines"`
+		Reason  json.RawMessage `json:"reason"`
+		Percent json.RawMessage `json:"percent"`
+		Amount  json.RawMessage `json:"amount"`
 	}
 	if !s.auth.Decode(w, r, &body) {
 		return nil
@@ -734,7 +815,10 @@ func (s *Service) creditNote(w http.ResponseWriter, r *http.Request, sess store.
 			reason = p.text("reason", body.Reason, 1000, nil)
 		}
 		var lines []store.InvoiceLine
-		if body.Lines != nil {
+		share := creditShareInput(p, body.Lines, body.Percent, body.Amount, src)
+		if share > 0 {
+			lines = CreditShare(src, share)
+		} else if body.Lines != nil {
 			if lines, err = parseLines(p, body.Lines, src.VATMode, set); err != nil {
 				return err
 			}
@@ -749,6 +833,11 @@ func (s *Service) creditNote(w http.ResponseWriter, r *http.Request, sess store.
 			return err
 		}
 		inv := creditDraft(src, lines, reason, s.today(sess.Workspace))
+		if share > 0 {
+			// The share lines are already net of the invoice's discount.
+			inv.DiscountPercent = 0
+			compute(&inv)
+		}
 		if left := src.Payable() - src.AmountCredited; inv.Payable() > left {
 			return validationFailed(map[string]string{"lines": "The credit note exceeds what is left to credit (" + src.Currency + " " +
 				left.String() + ")."})

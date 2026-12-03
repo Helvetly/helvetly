@@ -1062,5 +1062,8 @@
   "Choose a day of the month (1 to 31), or 0 for its last day.": "Choisissez un jour du mois (1 à 31), ou 0 pour son dernier jour.",
   "Choose notice, cutoff, week or month.": "Choisissez notice, cutoff, week ou month.",
   "Enter a time from 00:00 to 24:00.": "Saisissez une heure entre 00:00 et 24:00.",
-  "Choose a cancellation deadline, or null for the workspace's.": "Choisissez un délai d’annulation, ou null pour celui de l’espace de travail."
+  "Choose a cancellation deadline, or null for the workspace's.": "Choisissez un délai d’annulation, ou null pour celui de l’espace de travail.",
+  "Enter a percentage above 0 and up to 100 with at most two decimals.": "Saisissez un pourcentage supérieur à 0 et jusqu'à 100, avec au plus deux décimales.",
+  "Enter an amount above 0 with at most two decimals.": "Saisissez un montant supérieur à 0, avec au plus deux décimales.",
+  "Send lines, percent or amount, not more than one.": "Envoyez des lignes, un pourcentage ou un montant, pas plusieurs à la fois."
 }

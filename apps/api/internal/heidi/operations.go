@@ -27,17 +27,46 @@ import (
 // SetAPI wires the authenticated platform API, including its permission and billing middleware.
 func (s *Service) SetAPI(api http.Handler) { s.api = api }
 
+// HeidiExcluded are the public API operations Heidi does not offer, each with its reason. Every other operation is
+// Heidi's: TestEveryAPIOperationIsAnMCPToolAndHeidis fails for one that is neither, so a new API operation reaches
+// MCP and Heidi unless it is listed here on purpose. MCP offers every operation (internal/mcp).
+var HeidiExcluded = map[string]string{
+	"list_audit_log":            "raw audit payloads; Heidi reads the same log without payloads through list_activity",
+	"list_audit_log_people":     "the audit log's people filter; Heidi reads members through list_workspace_members",
+	"export_audit_log":          "file download (CSV) of raw audit payloads",
+	"export_clients":            "file download (CSV); Heidi reads the records through list_clients and query_records",
+	"export_engagements":        "file download (CSV); Heidi reads the records through list_engagements and query_records",
+	"export_engagement_entries": "file download (CSV); Heidi reads the entries through list_engagement_entries",
+	"export_expenses":           "file download (CSV); Heidi reads the records through list_expenses and query_records",
+	"export_invoices":           "file download (CSV/ZIP); Heidi reads the records through list_invoices and query_records",
+	"export_ledger":             "file download (CSV); Heidi reads the books through list_ledger_journal and get_ledger_balances",
+	"export_products":           "file download (CSV); Heidi reads the catalogue through list_products",
+	"download_client_file":      "binary file download; Heidi reads a stored file's text through get_document_content",
+	"download_document":         "binary file download; Heidi reads a stored file's text through get_document_content",
+	"download_expense_receipt":  "binary file download; Heidi reads a stored file's text through get_document_content",
+	"get_invoice_pdf":           "binary PDF; the invoice's data comes from get_invoice",
+	"get_invoice_einvoice":      "e-invoice XML file; the invoice's data comes from get_invoice",
+	"get_dunning_notice_pdf":    "binary PDF; the dunning state comes from get_invoice_dunning",
+	"get_quote_pdf":             "binary PDF; the quote's data comes from get_quote",
+	"get_quote_revision_pdf":    "binary PDF; revisions come from list_quote_revisions",
+	"get_engagement_report":     "binary PDF report; the period's data comes from list_engagement_periods and list_engagement_entries",
+	"upload_client_files":       "multipart file upload: a chat cannot carry the bytes; attached files are imported through review_attached_import",
+	"upload_document":           "multipart file upload: a chat cannot carry the bytes; attached files are imported through review_attached_import",
+	"upload_expense_receipts":   "multipart file upload: a chat cannot carry the bytes; attached files are imported through review_attached_import",
+	"attach_payment_document":   "multipart file upload of a bank statement: a chat cannot carry the bytes",
+	"attach_refund_document":    "multipart file upload of a refund confirmation: a chat cannot carry the bytes",
+	"preview_invoice":           "a form's dry-run calculator; Heidi's confirmation card shows the amounts of the actual write",
+	"preview_expense":           "a form's dry-run calculator; Heidi's confirmation card shows the amounts of the actual write",
+	"search_products":           "a form's type-ahead matching words as typed; list_products, read whole, answers the same questions",
+}
+
 var workspaceOps = func() map[string]openapi.Operation {
 	ops := map[string]openapi.Operation{}
 	for _, op := range openapi.Operations {
-		// HR, raw audit payloads, binary files and exports never enter chat.
-		if !slices.Contains([]string{"Clients", "Invoices", "Quotes", "Documents", "Engagements", "Expenses", "Products", "Books", "Reports", "Scheduling", "Instalments"}, op.Tag) ||
-			(!op.JSONOnly && op.ID != "get_document_content") || op.Upload || strings.Contains(op.ID, "audit_log") || strings.HasPrefix(op.ID, "preview_") ||
-			// A form's type-ahead matches words as typed; list_products, read whole, answers the same questions.
-			op.ID == "search_products" {
-			continue
+		// HR is never a public API operation, so it never reaches chat either.
+		if _, excluded := HeidiExcluded[op.ID]; !excluded {
+			ops[op.ID] = op
 		}
-		ops[op.ID] = op
 	}
 	// Session-only reads run through their normal platform handlers.
 	for _, read := range []struct {
@@ -153,7 +182,9 @@ type workspaceCommand struct {
 	Operation string            `json:"operation"`
 	Params    map[string]string `json:"params,omitempty"`
 	Body      json.RawMessage   `json:"body,omitempty"`
-	all       bool              // query_records reading every page; never set by a model
+	// Issue: create_credit_note issues the new draft in the same confirmed step (number, PDF, booked).
+	Issue bool `json:"issue,omitempty"`
+	all   bool // query_records reading every page; never set by a model
 }
 
 // body is the JSON body to send. Models fill the field even when there is none: null, "" or {} for an operation
@@ -191,6 +222,9 @@ func (c workspaceCommand) target(op openapi.Operation) (string, error) {
 		} else {
 			query.Set(key, value)
 		}
+	}
+	if c.Issue && op.ID != "create_credit_note" {
+		return "", errors.New("issue applies only to create_credit_note")
 	}
 	for _, p := range op.Params {
 		if p.Required && c.Params[p.Name] == "" {
@@ -312,8 +346,9 @@ func (s *Service) execute(r *http.Request, sess store.Session, c workspaceComman
 		return nil, err
 	}
 	if op.Write {
-		// Only bulk actions can partially succeed with HTTP 200. Keep those item outcomes for the receipt.
-		if op.ID == "bulk_documents" || op.ID == "bulk_expenses" {
+		// Only bulk actions can partially succeed with HTTP 200. Keep those item outcomes for the receipt, and the
+		// new draft a credit note issues next.
+		if op.ID == "bulk_documents" || op.ID == "bulk_expenses" || c.Issue {
 			return result.body.Bytes(), nil
 		}
 		return nil, nil
