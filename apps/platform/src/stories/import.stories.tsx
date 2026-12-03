@@ -846,13 +846,14 @@ export const ReviewIncompleteSchedule: Story = {
     await opened('Import documents')
     await userEvent.click(await body().findByRole('button', { name: 'Continue import' }))
     await userEvent.click(await body().findByRole('button', { name: 'Edit RE-1001' }))
-    const editor = within(await body().findByRole('dialog', { name: 'Edit record' }))
-    await userEvent.click(editor.getByRole('button', { name: 'Clear instalment schedule' }))
+    const editor = await body().findByRole('dialog', { name: 'Edit record' })
+    await userEvent.click(within(editor).getByRole('button', { name: 'Clear instalment schedule' }))
     await expect(scheduleEdits).toHaveLength(0)
-    await userEvent.click(editor.getByRole('button', { name: /^Save$/ }))
+    await userEvent.click(within(editor).getByRole('button', { name: /^Save$/ }))
     await waitFor(() =>
       expect(scheduleEdits).toEqual([{ data: { has_instalment_schedule: false } }]),
     )
+    await waitFor(() => expect(editor).not.toBeInTheDocument())
   },
 }
 

@@ -79,8 +79,9 @@ const pictureBox = () => {
     height: parseFloat(style?.height ?? ''),
   }
 }
+/** The zoom the slider shows: it runs on a log scale, in hundredths. */
 const zoomValue = () =>
-  Number(screen.getByRole('slider', { name: 'Zoom' }).getAttribute('aria-valuenow'))
+  Math.exp(Number(screen.getByRole('slider', { name: 'Zoom' }).getAttribute('aria-valuenow')) / 100)
 
 const open = (file: File, origin?: 'file' | 'vector') => {
   const onSave = vi.fn<(logo: Blob) => void>()
@@ -227,14 +228,15 @@ describe('LogoCropDialog, document logo', () => {
 
     await userEvent.click(screen.getByRole('button', { name: 'Fit the whole picture' }))
     expect(zoomValue()).toBe(1)
-    expect(screen.getByRole('button', { name: 'Zoom out' })).toBeDisabled()
+    // Below the whole picture it still zooms out, leaving transparent room around it.
+    expect(screen.getByRole('button', { name: 'Zoom out' })).toBeEnabled()
     // The whole square at the frame's left, the room on its right transparent.
     expect(pictureBox()).toMatchObject({ left: 0, top: 0, height: 100 })
     expect(pictureBox().width).toBeCloseTo(100 / R, 5)
     expect(screen.getByText('On your invoice: 80 × 16.4 mm')).toBeInTheDocument()
   })
 
-  test('dragging the picture moves it, and the wheel zooms it, never off the picture', async () => {
+  test('dragging the picture moves it past the frame, and the wheel zooms it, never off the picture', async () => {
     open(png(1600, 1000))
     await picture()
     const stage = screen.getByTestId('logo-stage')
@@ -246,11 +248,11 @@ describe('LogoCropDialog, document logo', () => {
     fireEvent.pointerMove(stage, { clientX: 100, clientY: 50, pointerId: 1 })
     fireEvent.pointerUp(stage, { pointerId: 1 })
     expect(pictureBox().top).toBeCloseTo((-(500 - 800 / R - 100) / (1600 / R)) * 100, 3)
-    // Far past the top of the picture: it stops at its top edge.
+    // Far down past the frame: the picture follows until only a tenth of the frame's height still shows it.
     fireEvent.pointerDown(stage, { clientX: 100, clientY: 0, pointerId: 2 })
     fireEvent.pointerMove(stage, { clientX: 100, clientY: 900, pointerId: 2 })
     fireEvent.pointerUp(stage, { pointerId: 2 })
-    expect(pictureBox().top).toBe(0)
+    expect(pictureBox().top).toBeCloseTo(90, 6)
 
     const before = zoomValue()
     fireEvent.wheel(stage, { deltaY: -100, clientX: 160, clientY: 38 })

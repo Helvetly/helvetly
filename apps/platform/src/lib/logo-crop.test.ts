@@ -118,8 +118,7 @@ describe('zooming and dragging', () => {
   // 150 dpi over 16.4 mm needs 96.85 px of the frame's height.
   const floor = (150 * 16.4) / 25.4
 
-  test('the zoom spans the whole picture to the 150 dpi floor, at most 10, at least the filled frame', () => {
-    expect(documentZoomRange(natural).min).toBe(1)
+  test('the zoom spans a fifth of the whole picture to the 150 dpi floor, at most 10, at least the filled frame', () => {
     expect(documentZoomRange(natural).max).toBe(10)
     expect(documentZoomRange({ width: 800, height: 500 }).max).toBeCloseTo(500 / floor, 6)
     // Below the floor even whole: nothing to zoom, and saving refuses it.
@@ -147,8 +146,8 @@ describe('zooming and dragging', () => {
     expect(zoomed.x + zoomed.width / 2).toBeCloseTo(800, 6)
     expect(zoomed.y + zoomed.height / 2).toBeCloseTo(500, 6)
     expect(zoomCrop(start, 99, natural).width).toBeCloseTo((1000 * R) / 10, 6)
-    // Zoomed all the way out the whole picture shows, still around the middle; "Fit the whole picture" puts it left.
-    const out = zoomCrop(start, 0.1, natural)
+    // At zoom 1 the whole picture shows, still around the middle; "Fit the whole picture" puts it left.
+    const out = zoomCrop(start, 1, natural)
     expect(out.width).toBeCloseTo(wholeCrop(natural).width, 6)
     expect(out.x + out.width / 2).toBeCloseTo(800, 6)
   })
@@ -160,24 +159,49 @@ describe('zooming and dragging', () => {
     expect(zoomed.width).toBeCloseTo(600, 6)
   })
 
-  test('dragging never takes the frame off the picture where it is smaller than it', () => {
+  test('the picture moves freely past every edge of the frame, until a tenth still overlaps', () => {
+    // A frame lower than the picture and narrower: it used to be held inside the picture on both axes.
     const start = { x: 400, y: 400, width: 800, height: 164 }
     expect(panCrop(start, 100, -50, natural)).toEqual({ ...start, x: 500, y: 350 })
-    expect(panCrop(start, -9999, 9999, natural)).toEqual({ ...start, x: 0, y: 836 })
-    expect(panCrop(start, 9999, -9999, natural)).toEqual({ ...start, x: 800, y: 0 })
+    // Past the picture's left and top, and its right and bottom: the room there is transparent.
+    expect(panCrop(start, -500, -450, natural)).toEqual({ ...start, x: -100, y: -50 })
+    expect(panCrop(start, 500, 500, natural)).toEqual({ ...start, x: 900, y: 900 })
+    // Never off it: a tenth of the smaller of frame and picture stays over the other.
+    expect(panCrop(start, -9999, 9999, natural)).toEqual({ ...start, x: 80 - 800, y: 1000 - 16.4 })
+    expect(panCrop(start, 9999, -9999, natural)).toEqual({ ...start, x: 1600 - 80, y: 16.4 - 164 })
   })
 
-  test('where the frame is wider than the picture, the picture may leave it by up to half its size', () => {
-    const square = { width: 500, height: 500 }
-    const whole = wholeCrop(square)
-    // Past the frame's right edge by half the picture, or past its left edge by half (its left margin cut off).
-    expect(panCrop(whole, -9999, 0, square).x).toBeCloseTo(500 - whole.width - 250, 6)
-    expect(panCrop(whole, 9999, 0, square).x).toBe(250)
-    expect(panCrop(whole, 100, 0, square).x).toBe(100)
-    // Half zoomed: wider than the picture, lower than it, so vertically it stays on the picture.
-    const half = zoomCrop(whole, 2, square)
-    expect(panCrop(half, 0, 9999, square).y).toBeCloseTo(500 - half.height, 6)
-    expect(panCrop(half, 9999, 0, square).x).toBe(250)
+  test('a picture that touches the frame (fitted whole, or filling it) still moves every way', () => {
+    for (const picture of [{ width: 500, height: 500 }, { width: 2000, height: 410 }, natural]) {
+      for (const crop of [wholeCrop(picture), coverCrop(picture)]) {
+        for (const [dx, dy] of [
+          [-10, 0],
+          [10, 0],
+          [0, -10],
+          [0, 10],
+        ] as const) {
+          const moved = panCrop(crop, dx, dy, picture)
+          expect(moved.x - crop.x).toBeCloseTo(dx, 6)
+          expect(moved.y - crop.y).toBeCloseTo(dy, 6)
+        }
+      }
+    }
+  })
+
+  test('zooming out shrinks the picture below the frame that holds it, down to a fifth, room on every side', () => {
+    const whole = wholeCrop(natural)
+    expect(documentZoomRange(natural).min).toBe(0.2)
+    const out = zoomCrop(whole, 0.5, natural)
+    expect(out.width).toBeCloseTo(whole.width * 2, 6)
+    expect(out.height).toBeCloseTo(natural.height * 2, 6)
+    // Around the middle: the picture sits in the frame with transparent room above, below and to each side.
+    expect(out.x).toBeLessThan(0)
+    expect(out.y).toBeLessThan(0)
+    expect(out.x + out.width).toBeGreaterThan(natural.width)
+    expect(out.y + out.height).toBeGreaterThan(natural.height)
+    expect(zoomCrop(whole, 0.01, natural).width).toBeCloseTo(whole.width * 5, 6)
+    // Zoomed out, the resolution only rises.
+    expect(belowPrintFloor(out)).toBe(false)
   })
 })
 
@@ -238,6 +262,22 @@ describe('renderDocumentLogo', () => {
     })
   })
   afterEach(() => vi.restoreAllMocks())
+
+  test('a frame past the picture on every side draws it inside, the room around left transparent', async () => {
+    // Zoomed out to a half around the middle of a 1600 × 1000 picture: the frame reaches past all four edges.
+    const natural = { width: 1600, height: 1000 }
+    const crop = zoomCrop(wholeCrop(natural), 0.5, natural)
+    await renderDocumentLogo({} as CanvasImageSource, natural, crop)
+    const [[width = 0, height = 0, x = 0, y = 0, w = 0, h = 0]] = draws as [number[]]
+    expect(height).toBe(640)
+    // Smaller than the canvas, and with room on each side of it.
+    expect(x).toBeGreaterThan(0)
+    expect(y).toBeGreaterThan(0)
+    expect(x + w).toBeLessThan(width)
+    expect(y + h).toBeLessThan(height)
+    expect(w / h).toBeCloseTo(1.6, 2)
+    expect(fills).not.toHaveBeenCalled()
+  })
 
   test('draws the whole picture, uniformly, on an unfilled canvas of the nearest shape and encodes PNG', async () => {
     const blob = await renderDocumentLogo(

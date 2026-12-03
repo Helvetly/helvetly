@@ -103,6 +103,8 @@ const DOCUMENT_MIN_HEIGHT = 108
 // The frame's height in picture pixels at which it prints at DOCUMENT_MIN_DPI: zooming in stops there.
 const MIN_PRINT_HEIGHT = (DOCUMENT_MIN_DPI * DOCUMENT_LOGO_BOX_MM.height) / 25.4
 const MAX_ZOOM = 10
+// Zoomed out, the whole picture shrinks to this share of the frame that just holds it, so it can sit anywhere with room.
+const MIN_ZOOM = 0.2
 
 type Size = { width: number; height: number }
 /**
@@ -132,12 +134,13 @@ export const documentZoom = (natural: Size, crop: DocumentCrop) =>
   wholeCrop(natural).width / crop.width
 
 /**
- * The zooms the slider spans: from the whole picture to the 150 dpi floor, at most 10 (just the whole picture when
- * even that is below the floor: it is refused on saving).
+ * The zooms the slider spans: from a fifth of the whole picture (zooming out only adds transparent room, so the
+ * resolution only rises) to the 150 dpi floor, at most 10 (no further than the whole picture when even that is below
+ * the floor: it is refused on saving).
  */
 export function documentZoomRange(natural: Size) {
   const floor = wholeCrop(natural).height / MIN_PRINT_HEIGHT
-  return { min: 1, max: Math.max(1, Math.min(floor, MAX_ZOOM)) }
+  return { min: MIN_ZOOM, max: Math.max(1, Math.min(floor, MAX_ZOOM)) }
 }
 
 /**
@@ -151,15 +154,14 @@ export function startCrop(natural: Size): DocumentCrop {
   return zoom <= max ? cover : zoomCrop(cover, max, natural)
 }
 
-// Where the frame is larger, the picture may leave it by up to half its own size, so a wide picture's wordmark can
-// sit at the frame's edge with the picture's empty margin cut off, while at least half the picture stays in.
-const axis = (at: number, size: number, whole: number) =>
-  whole >= size ? clamp(at, 0, whole - size) : clamp(at, whole - size - whole / 2, whole / 2)
+// The picture moves freely past the frame's edges on every side (the room is transparent), until only a tenth of the
+// smaller of the two still overlaps, so a drag can never lose the picture.
+const axis = (at: number, size: number, whole: number) => {
+  const keep = Math.min(size, whole) / 10
+  return clamp(at, keep - size, whole - keep)
+}
 
-/**
- * The frame kept on the picture, per axis: inside it where the frame is smaller, else over at least half of the
- * picture, so no zoom or drag ever loses the picture.
- */
+/** The frame kept over the picture, per axis: free to reach past its edges, never off it. */
 export function placeCrop(crop: DocumentCrop, natural: Size): DocumentCrop {
   return {
     ...crop,

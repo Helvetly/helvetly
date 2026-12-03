@@ -434,6 +434,90 @@ export const ExactRatio: Story = {
   },
 }
 
+/** Drags the picture by (dx, dy) screen pixels from the frame's middle, as a mouse would. */
+async function drag(body: HTMLElement, dx: number, dy: number) {
+  const stage = await frame(body)
+  const box = frameBox(body)
+  const [x, y] = [box.left + box.width / 2, box.top + box.height / 2]
+  await userEvent.pointer([
+    { keys: '[MouseLeft>]', target: stage, coords: { clientX: x, clientY: y } },
+    { target: stage, coords: { clientX: x + dx / 2, clientY: y + dy / 2 } },
+    { target: stage, coords: { clientX: x + dx, clientY: y + dy } },
+    { keys: '[/MouseLeft]', target: stage, coords: { clientX: x + dx, clientY: y + dy } },
+  ])
+}
+
+/**
+ * A picture of the frame's own shape fills it edge to edge, yet it moves every way by mouse and keys (the room it
+ * leaves is transparent), zooms out below the frame, and saves with transparent margins around it on every side.
+ */
+export const MovesFreelyAtTheEdges: Story = {
+  loaders: [pictureLoader(1500, 307)],
+  render: renderLoaded,
+  play: async ({ canvasElement }) => {
+    const doc = canvasElement.ownerDocument.body
+    const body = within(doc)
+    await frame(doc)
+    const start = pictureBox(doc)
+    await expect(Math.abs(start.width - frameBox(doc).width)).toBeLessThan(2)
+    for (const [dx, dy] of [
+      [40, 0],
+      [-80, 0],
+      [40, 12],
+      [0, -24],
+    ] as const) {
+      const before = pictureBox(doc)
+      // Each drag starts where the last one left the picture.
+      // oxlint-disable-next-line no-await-in-loop
+      await drag(doc, dx, dy)
+      const after = pictureBox(doc)
+      expect(after.left - before.left).toBeCloseTo(dx, 0)
+      expect(after.top - before.top).toBeCloseTo(dy, 0)
+    }
+    // The arrows move it past the frame's edges too.
+    const keys = await frameKeys(doc)
+    keys.focus()
+    const before = pictureBox(doc)
+    await userEvent.keyboard('{ArrowRight}{ArrowDown}')
+    await expect(pictureBox(doc).left).toBeGreaterThan(before.left)
+    await expect(pictureBox(doc).top).toBeGreaterThan(before.top)
+    // Fitted whole, then zoomed out below it: smaller than the frame, room on every side.
+    await userEvent.click(body.getByRole('button', { name: /whole picture/i }))
+    await userEvent.click(body.getByRole('button', { name: 'Zoom out' }))
+    await userEvent.click(body.getByRole('button', { name: 'Zoom out' }))
+    const [placed, box] = [pictureBox(doc), frameBox(doc)]
+    await expect(placed.width).toBeLessThan(box.width * 0.7)
+    await expect(placed.left).toBeGreaterThan(box.left)
+    await expect(placed.top).toBeGreaterThan(box.top)
+    await expect(placed.right).toBeLessThan(box.right)
+    await expect(placed.bottom).toBeLessThan(box.bottom)
+    await expect(body.getByRole('slider', { name: 'Zoom' })).toHaveAttribute(
+      'aria-valuetext',
+      '64%',
+    )
+    saved.mockClear()
+    await userEvent.click(body.getByRole('button', { name: 'Use this logo' }))
+    await waitFor(() => expect(saved).toHaveBeenCalled())
+    const logo = saved.mock.calls[0]?.[0]
+    if (!logo) throw new Error('nothing saved')
+    const bitmap = await createImageBitmap(logo)
+    await expect(bitmap.width / bitmap.height).toBeCloseTo(80 / 16.4, 1)
+    // Transparent at the middle of each edge, the picture's dark bar inside.
+    const [w, h] = [bitmap.width, bitmap.height]
+    const edges = await Promise.all(
+      [
+        [2, h >> 1],
+        [w - 3, h >> 1],
+        [w >> 1, 2],
+        [w >> 1, h - 3],
+      ].map(([x = 0, y = 0]) => pixelAt(logo, x, y)),
+    )
+    await expect(edges.map(([, , , alpha]) => alpha)).toEqual([0, 0, 0, 0])
+    const [, , , bar = 0] = await pixelAt(logo, w >> 1, Math.round(h * (0.18 + 0.64 * 0.67)))
+    await expect(bar).toBe(255)
+  },
+}
+
 /** The smallest allowed picture, on white instead of transparent. */
 export const Tiny: Story = {
   loaders: [pictureLoader(64, 64, false)],

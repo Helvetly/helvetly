@@ -9,6 +9,7 @@ function Slider({
   className,
   'aria-label': label,
   'aria-labelledby': labelledBy,
+  'aria-valuetext': valueText,
   defaultValue,
   value,
   min = 0,
@@ -41,6 +42,7 @@ function Slider({
         data-slot="slider-thumb"
         aria-label={label}
         aria-labelledby={labelledBy}
+        aria-valuetext={valueText}
         className="block size-4 shrink-0 rounded-full border border-primary bg-background transition-[color,box-shadow] outline-none hover:ring-3 hover:ring-ring/30 focus-visible:ring-3 focus-visible:ring-ring/50 disabled:pointer-events-none"
       />
     </SliderPrimitive.Root>
