@@ -231,6 +231,7 @@ Pages: /invoices, /invoices/new
 
 1. To start a partial invoice, prepayment invoice, proforma invoice or self-billed invoice, click the arrow next to **New invoice** on **Invoices** and pick the type.
 2. A credit note, debit note or corrected invoice is always made from an issued invoice. Open that invoice, open the **…** menu and choose **Create credit note**, **Debit note** or **Correct**. Or click the arrow next to **New invoice**, pick **Credit note**, **Debit note** or **Corrected invoice** and choose the issued invoice. A draft opens for you to adjust and issue.
+   For part of an invoice, for example half of an order cancelled, credit only those lines or ask Heidi: "Create a credit note for 50% of 2026/IN/020" credits that share at the invoice's VAT rates, and after you confirm it is issued with its number and PDF.
 3. To turn a proforma into a real invoice, open it and click **Convert to invoice** or **Convert to prepayment**. The proforma itself stays as it is.
 4. To deduct a paid prepayment, create a normal invoice for the same client and pick the prepayment below the document. It is subtracted from the amount due.
 5. Each type has its own tab at the top of **Invoices**: Invoices, Partial invoices, Prepayments, Debit notes, Corrections, Credit notes, Proforma and Self-billed.
@@ -288,6 +289,7 @@ Pages: /invoices
 2. Open the invoice and click **Record refund**.
 3. Enter the **Amount**, the **Refunded on** date and optionally the **Refund method** and a note.
 4. Click **Record refund**.
+   Helvetly records the refund; you send the money yourself from your bank. Record it once it is sent: the date can't be in the future. Heidi can record it too, for example "I paid back CHF 805.80 today for 2026/IN/020".
    Use the **Refund due** filter on **Invoices** to find these invoices.
 
 ## Void an invoice
@@ -954,7 +956,7 @@ Keywords: heidi, assistant, ai, chat, ask, chatbot, openai, consent, allow ai, w
 Pages: /account
 
 1. Press ⌘J (Ctrl+J) or click **Ask Heidi**. Ask in your own language and include the client, record or date range when relevant. For example, “What was our latest issued invoice?” returns the invoice from this workspace.
-2. Heidi looks up permitted records such as clients, invoices, quotes, expenses, documents and sessions. For a change, review the proposed operation and its values before confirming. The same permissions, plan limits and approval rules apply as on the corresponding page. When Heidi offers a button for the current screen, you choose whether to activate it.
+2. Heidi looks up permitted records such as clients, invoices, quotes, expenses, documents and sessions, and does what the API & MCP can do: for example create a credit note (also for a percent or an amount), record a payment or refund, void an invoice, send a reminder, create an expense or book a session. For a change, review the proposed operation, its values and amounts before confirming. If something is not allowed, Heidi says why: your role, the plan, a closed period or a pending approval. The same permissions, plan limits and approval rules apply as on the corresponding page. When Heidi offers a button for the current screen, you choose whether to activate it. For a change, review the proposed operation and its values before confirming. The same permissions, plan limits and approval rules apply as on the corresponding page. When Heidi offers a button for the current screen, you choose whether to activate it.
    Heidi also does what you would otherwise click: ask her to switch the interface language or the theme (light, dark, system), show or hide the sidebar, open a page or a record by its number ("open invoice 2026/IN/020"), a filtered list ("show overdue invoices"), a new record's form ("new expense") or an import ("import clients"). Her answer has a button for it; nothing happens until you click it, and a change to your data still goes through the confirmation card. Passwords, passkeys, two-factor authentication, payment cards and deleting an account or a workspace stay with you: Heidi tells you where to click.
 3. Add up to four PDFs, images, text or CSV files, Word documents (.docx) or Excel workbooks (.xlsx) per message, up to 8 MiB each. Heidi can also read a supported file already in Documents when you ask. To import records from attached files, start your message with "Import". Employee and payroll records are excluded from AI lookups.
 4. Each member approves model use for themselves in the current workspace (**Approve and continue**) before requests go to the AI provider. Without approval, local lookups and the built-in guide remain available. The footer shows the chat token allowance, which is separate from AI import and filing.

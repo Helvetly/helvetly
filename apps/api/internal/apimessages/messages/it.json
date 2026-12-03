@@ -1064,5 +1064,8 @@
   "Choose notice, cutoff, week or month.": "Scegli notice, cutoff, week o month.",
   "Enter a time from 00:00 to 24:00.": "Inserisci un orario tra 00:00 e 24:00.",
   "Choose a cancellation deadline, or null for the workspace's.": "Scegli un termine di disdetta, oppure null per quello dello spazio di lavoro.",
-  "The attachments are larger than one email can carry. Send fewer files, or download them to send yourself.": "Gli allegati sono più grandi di quanto un'e-mail possa contenere. Inviate meno file, oppure scaricateli e inviateli voi stessi."
+  "The attachments are larger than one email can carry. Send fewer files, or download them to send yourself.": "Gli allegati sono più grandi di quanto un'e-mail possa contenere. Inviate meno file, oppure scaricateli e inviateli voi stessi.",
+  "Enter a percentage above 0 and up to 100 with at most two decimals.": "Inserisci una percentuale superiore a 0 e fino a 100, con al massimo due decimali.",
+  "Enter an amount above 0 with at most two decimals.": "Inserisci un importo superiore a 0, con al massimo due decimali.",
+  "Send lines, percent or amount, not more than one.": "Invia righe, una percentuale o un importo, non più di uno."
 }

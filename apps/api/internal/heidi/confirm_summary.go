@@ -13,6 +13,8 @@ import (
 	"slices"
 	"strings"
 
+	"helvetly.com/api/internal/invoicecalc"
+	"helvetly.com/api/internal/invoices"
 	"helvetly.com/api/internal/openapi"
 	"helvetly.com/api/internal/store"
 )
@@ -102,7 +104,64 @@ func (s *Service) describe(r *http.Request, sess store.Session, op openapi.Opera
 		}
 		changes = append(changes, c)
 	}
-	return target, changes, effects(op, body, current, target)
+	if op.ID == "create_credit_note" {
+		changes = append(changes, creditAmounts(current, body)...)
+	}
+	out := effects(op, body, current, target)
+	if cmd.Issue {
+		out = append(out, Effect{Kind: "number"}, Effect{Kind: "pdf"}, Effect{Kind: "financial"})
+	}
+	return target, changes, out
+}
+
+// creditAmounts are what a credit note against the invoice (current) will be: its net, VAT per rate and total, and
+// what the invoice then owes or must pay back, computed as the API computes them.
+func creditAmounts(current, body map[string]any) []Change {
+	raw, _ := json.Marshal(current)
+	var src store.Invoice
+	if current == nil || json.Unmarshal(raw, &src) != nil || src.Currency == "" {
+		return nil
+	}
+	var share invoicecalc.Money
+	if p, ok := invoicecalc.ParsePercent(fmt.Sprint(body["percent"])); ok && body["percent"] != nil {
+		share = invoicecalc.Share(src.Total, p)
+	} else if m, ok := invoicecalc.ParseMoney(fmt.Sprint(body["amount"])); ok && body["amount"] != nil {
+		share = m
+	}
+	var t invoicecalc.Totals
+	switch {
+	case share > 0:
+		var lines []invoicecalc.Line
+		for _, l := range invoices.CreditShare(src, share) {
+			lines = append(lines, invoicecalc.Line{Quantity: l.Quantity, UnitPrice: l.UnitPrice, Category: l.VATCategory, Rate: l.VATRate})
+		}
+		t = invoicecalc.Compute(src.VATMode, src.Currency, lines, 0)
+	case body["lines"] == nil:
+		t = invoicecalc.Totals{NetTotal: src.NetTotal, Breakdown: src.VATBreakdown, VATTotal: src.VATTotal, Total: src.Total, RoundingAmount: src.RoundingAmount}
+	default:
+		return nil // chosen lines: their values are listed above
+	}
+	money := func(m invoicecalc.Money) string { return src.Currency + " " + m.String() }
+	var vat []string
+	for _, g := range t.Breakdown {
+		if g.VATAmount != 0 {
+			vat = append(vat, money(g.VATAmount)+" ("+g.Rate.String()+"%)")
+		}
+	}
+	changes := []Change{
+		{Field: "invoice_total", To: money(src.Payable()) + ", paid " + money(src.AmountPaid) + ", credited before " + money(src.AmountCredited)},
+		{Field: "credit_net", To: money(t.NetTotal)},
+	}
+	if len(vat) > 0 {
+		changes = append(changes, Change{Field: "credit_vat", To: strings.Join(vat, ", ")})
+	}
+	changes = append(changes, Change{Field: "credit_total", To: money(t.Payable())})
+	if owed := src.Payable() - src.AmountCredited - t.Payable() - src.AmountPaid + src.AmountRefunded; owed < 0 {
+		changes = append(changes, Change{Field: "refund_due_after", To: money(-owed)})
+	} else {
+		changes = append(changes, Change{Field: "amount_due_after", To: money(owed)})
+	}
+	return changes
 }
 
 func first(values ...any) string {
@@ -167,7 +226,7 @@ func effects(op openapi.Operation, body, current map[string]any, target string) 
 	if strings.HasPrefix(id, "issue_") || id == "convert_proforma" {
 		out = append(out, Effect{Kind: "number"}, Effect{Kind: "pdf"})
 	}
-	if strings.HasPrefix(id, "issue_") || strings.HasPrefix(id, "void_") || strings.Contains(id, "payment") || strings.Contains(id, "refund") || id == "mark_paid" || id == "book_expense" || id == "close_period" {
+	if strings.HasPrefix(id, "issue_") || strings.HasPrefix(id, "void_") || strings.Contains(id, "payment") || strings.Contains(id, "refund") || id == "mark_invoice_paid" || id == "book_expense" || id == "close_period" {
 		out = append(out, Effect{Kind: "financial"})
 	}
 	if id == "delete_client" {

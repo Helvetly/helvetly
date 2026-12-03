@@ -131,11 +131,12 @@ func TestExcludedRoutesRefuseTokens(t *testing.T) {
 	}
 }
 
-// TestToolsListForScopedToken: tools/list offers exactly the operations a token's scopes cover.
+// TestToolsListForScopedToken: tools/list offers exactly the operations a token's scopes cover; a full token every
+// operation of the API (the MCP half of the parity rule, heidi.TestEveryAPIOperationIsAnMCPToolAndHeidis).
 func TestToolsListForScopedToken(t *testing.T) {
 	e := newEnv(t)
 	ws, _ := e.person("", "owner", nil, "read:clients")
-	for _, scopes := range [][]string{{"read:products"}, {"write:products"}, {"read:invoices", "write:quotes"}, {"read:*"}} {
+	for _, scopes := range [][]string{{"read:products"}, {"write:products"}, {"read:invoices", "write:quotes"}, {"read:*"}, {"read:*", "write:*"}} {
 		_, token := e.person(ws, "admin", nil, scopes...)
 		var want []string
 		for _, op := range openapi.Operations {
@@ -153,6 +154,9 @@ func TestToolsListForScopedToken(t *testing.T) {
 		}
 		slices.Sort(want)
 		slices.Sort(got)
+		if len(scopes) == 2 && scopes[1] == "write:*" && len(want) != len(openapi.Operations) {
+			t.Errorf("a full token's tools %d, operations %d", len(want), len(openapi.Operations))
+		}
 		if len(want) == 0 || !slices.Equal(got, want) {
 			t.Errorf("%v: tools %v, want %v", scopes, got, want)
 		}
