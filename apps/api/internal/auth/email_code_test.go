@@ -278,7 +278,9 @@ func TestAdminAlertOnlyOnFirstSignIn(t *testing.T) {
 	e.svc.db.EnableAdminAlerts()
 	ctx := context.Background()
 
-	user := e.session(e.emailSignIn("new@example.com")).User
+	at := e.clock.now()
+	e.sendCode("new@example.com", 202)
+	user := e.session(e.verifyCode("new@example.com", e.devCode("new@example.com"), map[string]any{"timezone": "Europe/Zurich"}, 201, nil)).User
 	e.clock.add(time.Minute)
 	e.emailSignIn(user.Email)
 
@@ -287,7 +289,7 @@ func TestAdminAlertOnlyOnFirstSignIn(t *testing.T) {
 	if err := e.db.QueryRow(ctx, `SELECT count(*), coalesce(max(message), '') FROM admin_alerts`).Scan(&count, &message); err != nil {
 		t.Fatal(err)
 	}
-	if want := "New sign-up\nUser: " + store.NameAndEmail(user.Name, user.Email); count != 1 || message != want {
+	if want := signupAlert(store.User{Name: user.Name, Email: user.Email}, providerEmail, "Europe/Zurich", at); count != 1 || message != want {
 		t.Fatalf("queued %d alerts, last %q, want one %q", count, message, want)
 	}
 }
