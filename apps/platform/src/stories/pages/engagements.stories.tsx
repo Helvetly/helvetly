@@ -224,11 +224,16 @@ export const NewFormNoDocuments: Story = {
   play: async () => {
     const radios = await within(document.body).findAllByRole('radio')
     const dialog = within(radios[0]!.closest<HTMLElement>('[role=dialog]')!)
-    const picker = dialog.getByRole('button', { name: /^Contract document/ })
-    await waitFor(() => expect(picker).toBeDisabled())
-    await expect(
-      dialog.getByText(/No documents yet\. Upload the signed contract in Documents/),
-    ).toBeVisible()
+    // Found again once the list is in: the empty field is wrapped for its tooltip.
+    const contractPicker = () => dialog.getByRole('button', { name: /^Contract document/ })
+    await waitFor(() => expect(contractPicker()).toBeDisabled())
+    const picker = contractPicker()
+    // The field says it is empty; what to do instead is its tooltip, not text under it.
+    await expect(picker).toHaveTextContent('No documents yet')
+    await userEvent.hover(picker.parentElement!)
+    await expect(await within(document.body).findByRole('tooltip')).toHaveTextContent(
+      'Upload the signed contract in Documents to link it here.',
+    )
   },
 }
 
