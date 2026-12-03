@@ -10,7 +10,7 @@ import { categoryLabel } from '@/lib/expense-categories'
 import { useExpenseSummary } from '@/lib/expenses'
 import { translate } from '@/lib/i18n'
 
-import { DashboardCard, SERIES } from './dashboard-card'
+import { BAR_LIST, BarRow, DashboardCard, SERIES } from './dashboard-card'
 import { share } from './figures'
 
 const SHOWN = 5
@@ -46,29 +46,18 @@ export function SpendingCard({ className }: { className?: string }) {
           {translate('noExpensesThisMonthYet')}
         </p>
       ) : (
-        <ul className="grid gap-3 px-4 pt-2 pb-4">
+        <ul className={BAR_LIST}>
           {rows.map((row, index) => {
             const part = share(row.amount, data.this_month.amount)
-            const name = row.category
-              ? categoryLabel(row.category)
-              : translate('uncategorisedFolder')
             return (
-              <li key={row.category?.id ?? 'none'} className="grid gap-1.5">
-                <span className="flex items-baseline gap-3 text-body-sm">
-                  <span className="truncate">{name}</span>
-                  <span className="text-muted-foreground tabular-nums">{formatPercent(part)}</span>
-                  <Money value={row.amount} currency={data.currency} className="ml-auto" />
-                </span>
-                <span className="block h-1.5 overflow-hidden rounded-full bg-muted">
-                  <span
-                    className="block h-full rounded-full"
-                    style={{
-                      width: `${Math.max(Math.round(part * 100), 2)}%`,
-                      background: SERIES[index % SERIES.length],
-                    }}
-                  />
-                </span>
-              </li>
+              <BarRow
+                key={row.category?.id ?? 'none'}
+                name={row.category ? categoryLabel(row.category) : translate('uncategorisedFolder')}
+                detail={formatPercent(part)}
+                amount={<Money value={row.amount} currency={data.currency} />}
+                width={Math.max(Math.round(part * 100), 2)}
+                color={SERIES[index % SERIES.length]}
+              />
             )
           })}
         </ul>

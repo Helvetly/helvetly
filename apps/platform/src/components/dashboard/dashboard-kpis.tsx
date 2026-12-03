@@ -17,6 +17,7 @@ import {
 import Link from 'next/link'
 import { createContext, use, useMemo, type CSSProperties, type ReactNode } from 'react'
 
+import { HelpTip } from '@/components/settings/help-tip'
 import { useExpenseSummary } from '@/lib/expenses'
 import { translate } from '@/lib/i18n'
 import {
@@ -58,6 +59,7 @@ export function DashboardKpis({
 }) {
   const canReadInvoices = useCan('read:invoices')
   const canReadExpenses = useCan('read:expenses')
+  if (!canReadInvoices && !canReadExpenses) return null
   const ids = [
     ...(canReadInvoices
       ? [
@@ -70,9 +72,20 @@ export function DashboardKpis({
         ]
       : []),
     ...(canReadExpenses ? ['spent'] : []),
-  ].join(' ')
+  ]
+  return (
+    <KpiRow ids={ids}>
+      {canReadInvoices && <InvoiceCards period={period} extras={extras} />}
+      {canReadExpenses && <SpentCard />}
+    </KpiRow>
+  )
+}
+
+/** A row of key figures (`KpiCard`s, by their ids in order), shared out evenly at every width. */
+export function KpiRow({ ids, children }: { ids: readonly string[]; children: ReactNode }) {
+  const key = ids.join(' ')
   const basis = useMemo(() => {
-    const order = ids.split(' ')
+    const order = key.split(' ')
     const sizes = kpiRowSizes(order.length)
     return Object.fromEntries(
       order.map((id, i) => [
@@ -80,14 +93,10 @@ export function DashboardKpis({
         Object.fromEntries((sizes[i] ?? []).map((size, fit) => [`--kpi-s${fit + 1}`, size])),
       ]),
     )
-  }, [ids])
-  if (!canReadInvoices && !canReadExpenses) return null
+  }, [key])
   return (
     <section aria-label={translate('keyFigures')} className="@container/kpis flex flex-wrap gap-4">
-      <Basis value={basis}>
-        {canReadInvoices && <InvoiceCards period={period} extras={extras} />}
-        {canReadExpenses && <SpentCard />}
-      </Basis>
+      <Basis value={basis}>{children}</Basis>
     </section>
   )
 }
@@ -300,47 +309,70 @@ function SpentCard() {
 const KPI_BASIS =
   'flex-[1_1_calc((100%_-_(var(--kpi-size,1)_-_1)_*_1rem)_/_var(--kpi-size,1)_-_0.5px)] [--kpi-size:var(--kpi-s1)] @min-[28.5rem]/kpis:[--kpi-size:var(--kpi-s2)] @min-[43.25rem]/kpis:[--kpi-size:var(--kpi-s3)] @min-[58rem]/kpis:[--kpi-size:var(--kpi-s4)] @min-[72.75rem]/kpis:[--kpi-size:var(--kpi-s5)] @min-[87.5rem]/kpis:[--kpi-size:var(--kpi-s6)] @min-[102.25rem]/kpis:[--kpi-size:var(--kpi-s7)]'
 
-/** One figure on its own card; the whole card opens the list behind it. */
-function KpiCard({
+/**
+ * One figure on its own card; the whole card opens the list behind it. With a `help` (?) or a link in its
+ * `note`, the card's label carries the link and stretches over the card, so the controls inside stay
+ * clickable; without `href` the card opens nothing.
+ */
+export function KpiCard({
   id,
   href,
   icon,
   tone,
   label,
+  help,
   unit,
   value,
   context,
+  note,
   chart,
 }: {
-  /** Its place in DashboardKpis' rows. */
+  /** Its place in its KpiRow. */
   id: string
-  href: string
+  href?: string
   icon: LucideIcon
   tone: Tone
   label: string
+  /** Explains the figure in a (?) tooltip. */
+  help?: string
   /** Shown small and muted before the number, e.g. "CHF". */
   unit?: string
   value: string
   /** One short line under the number: a count, or the change against before. */
   context: ReactNode
+  /** A second line under the context, e.g. a count or a link. */
+  note?: ReactNode
   chart: ReactNode
 }) {
-  return (
-    <Link
-      href={href}
-      style={use(Basis)[id]}
-      className={cn(
-        KPI_BASIS,
-        'group flex min-w-0 flex-col gap-4 rounded-xl border bg-card p-4 transition-colors duration-150 hover:bg-muted/40 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none',
-      )}
-    >
+  const card =
+    'group flex min-w-0 flex-col gap-4 rounded-xl border bg-card p-4 transition-colors duration-150'
+  const whole = !help && !note && href
+  const labelText = <span className="truncate text-body-sm text-muted-foreground">{label}</span>
+  const content = (
+    <>
       <span className="flex items-center gap-2.5">
         <ToneTile icon={icon} tone={tone} />
-        <span className="truncate text-body-sm text-muted-foreground">{label}</span>
-        <ArrowUpRight
-          aria-hidden
-          className="ml-auto size-4 shrink-0 stroke-[1.5] text-muted-foreground opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100"
-        />
+        {whole || !href ? (
+          labelText
+        ) : (
+          <Link
+            href={href}
+            className="min-w-0 truncate text-body-sm text-muted-foreground outline-none after:absolute after:inset-0 after:rounded-xl"
+          >
+            {label}
+          </Link>
+        )}
+        {help && (
+          <span className="relative z-10 flex">
+            <HelpTip label={translate('aboutDynamic', { title: label })}>{help}</HelpTip>
+          </span>
+        )}
+        {href && (
+          <ArrowUpRight
+            aria-hidden
+            className="ml-auto size-4 shrink-0 stroke-[1.5] text-muted-foreground opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100 group-has-[a:focus-visible]:opacity-100"
+          />
+        )}
       </span>
       {/* A long amount in a narrow card keeps every digit: the chart moves under it instead. The note
           has no width of its own (contain-inline-size), so only the amount can move the chart. */}
@@ -357,15 +389,56 @@ function KpiCard({
           <span className="truncate text-body-sm text-muted-foreground contain-inline-size">
             {context}
           </span>
+          {note && (
+            <span className="relative z-10 truncate text-body-sm text-muted-foreground contain-inline-size">
+              {note}
+            </span>
+          )}
         </span>
         <span className={cn('ml-auto h-9 w-16 shrink-0', TONES[tone].chart)}>{chart}</span>
       </span>
-    </Link>
+    </>
+  )
+  if (whole) {
+    return (
+      <Link
+        href={href}
+        style={use(Basis)[id]}
+        className={cn(
+          KPI_BASIS,
+          card,
+          'hover:bg-muted/40 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none',
+        )}
+      >
+        {content}
+      </Link>
+    )
+  }
+  return (
+    <div
+      style={use(Basis)[id]}
+      className={cn(
+        KPI_BASIS,
+        card,
+        'relative',
+        href && 'hover:bg-muted/40 has-[a:focus-visible]:ring-2 has-[a:focus-visible]:ring-ring',
+      )}
+    >
+      {content}
+    </div>
   )
 }
 
 /** "↗ +12 % vs the same date last month": arrow and signed change green when good, red when not; the rest muted. */
-function Change({ value, good, children }: { value: number; good: boolean; children: string }) {
+export function Change({
+  value,
+  good,
+  children,
+}: {
+  value: number
+  good: boolean
+  children: string
+}) {
   const Arrow = value >= 0 ? ArrowUpRight : ArrowDownRight
   return (
     <span className="inline-flex items-center gap-1">

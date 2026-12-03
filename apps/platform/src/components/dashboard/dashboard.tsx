@@ -1,15 +1,7 @@
 'use client'
 import { Button } from '@helvetly/ui/components/button'
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuLabel,
-  DropdownMenuRadioGroup,
-  DropdownMenuRadioItem,
-  DropdownMenuTrigger,
-} from '@helvetly/ui/components/dropdown-menu'
 import { Loader } from '@helvetly/ui/components/loader'
-import { ArrowRight, CalendarDays, ChartColumn, ChevronDown, LayoutGrid } from 'lucide-react'
+import { ArrowRight, ChartColumn, LayoutGrid } from 'lucide-react'
 import Link from 'next/link'
 import { useState } from 'react'
 
@@ -37,6 +29,7 @@ import {
   type DashboardLayout,
 } from './dashboard-layout'
 import { firstName, greetingKey } from './figures'
+import { PeriodMenu } from './period-menu'
 import { WorkspaceAuditButton } from './workspace-audit'
 
 const GREETINGS = {
@@ -203,7 +196,7 @@ function useRememberedPeriod() {
   return [period, choose] as const
 }
 
-/** The period of the key figures: one button naming the period and its dates, a menu to change it. */
+/** The period of the key figures, with its dates as the workspace resolves them. */
 function PeriodFilter({
   value,
   onChange,
@@ -213,39 +206,14 @@ function PeriodFilter({
 }) {
   // The same query the key figures run; the range is the workspace's, resolved by the API.
   const resolved = useInvoiceSummary(undefined, value).data?.period
-  const range = resolved?.name === value ? formatRange(resolved.from, resolved.to) : null
-  const label = SUMMARY_PERIODS.find((period) => period.value === value)?.label
   return (
-    <DropdownMenu>
-      <DropdownMenuTrigger asChild>
-        <Button variant="outline" className="min-w-0 font-normal">
-          <CalendarDays className="stroke-[1.5] text-muted-foreground" />
-          <span className="sr-only">{translate('period2')}</span>
-          <span className="truncate">{label}</span>
-          {range && (
-            <span className="truncate text-muted-foreground @max-[40rem]:hidden">{range}</span>
-          )}
-          <ChevronDown className="text-muted-foreground" />
-        </Button>
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="min-w-52">
-        <DropdownMenuLabel className="text-xs font-normal text-muted-foreground">
-          {translate('keyFiguresFor')}
-        </DropdownMenuLabel>
-        <DropdownMenuRadioGroup
-          value={value}
-          onValueChange={(next) => {
-            const period = SUMMARY_PERIODS.find((entry) => entry.value === next)
-            if (period) onChange(period.value)
-          }}
-        >
-          {SUMMARY_PERIODS.map((period) => (
-            <DropdownMenuRadioItem key={period.value} value={period.value}>
-              {period.label}
-            </DropdownMenuRadioItem>
-          ))}
-        </DropdownMenuRadioGroup>
-      </DropdownMenuContent>
-    </DropdownMenu>
+    <PeriodMenu
+      name={translate('period2')}
+      heading={translate('keyFiguresFor')}
+      value={value}
+      options={SUMMARY_PERIODS}
+      dates={resolved?.name === value ? formatRange(resolved.from, resolved.to) : null}
+      onChange={onChange}
+    />
   )
 }
