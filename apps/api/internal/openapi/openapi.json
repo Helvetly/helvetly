@@ -11257,6 +11257,19 @@
             },
             "required": ["amount"]
           },
+          "invoiced": {
+            "$ref": "#/components/schemas/InvoiceSummaryAmount",
+            "description": "Issued invoices less the credit notes on them, by issue date; count is the invoices."
+          },
+          "invoiced_previous": {
+            "type": "object",
+            "properties": {
+              "amount": {
+                "$ref": "#/components/schemas/Money"
+              }
+            },
+            "required": ["amount"]
+          },
           "avg_days_to_pay": {
             "type": ["number", "null"]
           },
@@ -11270,10 +11283,12 @@
           "to",
           "paid",
           "paid_previous",
+          "invoiced",
+          "invoiced_previous",
           "avg_days_to_pay",
           "collection_rate"
         ],
-        "description": "The chosen period beside the preceding one of the same length."
+        "description": "The chosen period beside the one it is compared with: a period still running (this month, quarter or year, the last 12 months) with the preceding one up to the same date, last month with the whole month before."
       },
       "InvoicePreviewInput": {
         "type": "object",
@@ -11541,8 +11556,31 @@
             "$ref": "#/components/schemas/InvoiceSummaryAmount"
           },
           "overdue": {
-            "$ref": "#/components/schemas/InvoiceSummaryAmount",
+            "type": "object",
+            "properties": {
+              "amount": { "$ref": "#/components/schemas/Money" },
+              "count": { "type": "integer" },
+              "oldest_days": {
+                "type": ["integer", "null"],
+                "description": "Days since the oldest unpaid due date (an instalment's for a scheduled invoice), in the workspace's time zone; null when nothing is overdue."
+              }
+            },
+            "required": ["amount", "count", "oldest_days"],
             "description": "The unpaid balance past its due date. For a scheduled invoice, only past-due instalments contribute to the amount."
+          },
+          "collected_this_year": {
+            "$ref": "#/components/schemas/InvoiceSummaryAmount",
+            "description": "Payments less refunds received this calendar year so far; count is the invoices paid."
+          },
+          "collected_last_year": {
+            "type": "object",
+            "properties": {
+              "amount": {
+                "$ref": "#/components/schemas/Money"
+              }
+            },
+            "required": ["amount"],
+            "description": "The same, last year up to the same date."
           },
           "paid_this_month": {
             "$ref": "#/components/schemas/InvoiceSummaryAmount"
@@ -11584,6 +11622,8 @@
           "overdue",
           "paid_this_month",
           "paid_last_month",
+          "collected_this_year",
+          "collected_last_year",
           "drafts",
           "refund_due",
           "avg_days_to_pay",
@@ -13665,6 +13705,10 @@
           },
           "last_month": {
             "$ref": "#/components/schemas/ExpenseAmountCount"
+          },
+          "last_month_to_date": {
+            "$ref": "#/components/schemas/ExpenseAmountCount",
+            "description": "Last month up to today's date (held to its last day), to compare this month so far with."
           },
           "unpaid": {
             "$ref": "#/components/schemas/ExpenseAmountCount"

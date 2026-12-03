@@ -24,7 +24,7 @@ import {
 import { EngagementsCard } from '@/components/engagements/engagements-card'
 import { TodayCard } from '@/components/scheduling/today-card'
 import { translate } from '@/lib/i18n'
-import type { Need } from '@/lib/permissions'
+import { useCan, type Need } from '@/lib/permissions'
 
 import { ActiveClientsCard } from './active-clients-card'
 import { NeedsAttention } from './attention-card'
@@ -35,9 +35,11 @@ import {
   packDashboardRows,
   passesMiddle,
   CARD_WIDTHS,
+  OPTIONAL_KPIS,
   dropBeside,
   type CardWidth,
   type DashboardLayout,
+  type OptionalKpi,
 } from './dashboard-layout'
 import { SpendingCard } from './spending-card'
 
@@ -87,6 +89,10 @@ const WIDTH_NAMES = {
   8: 'dashboardWidthTwoThirds',
   12: 'dashboardWidthFull',
 } as const
+const KPI_NAMES: Record<OptionalKpi, () => string> = {
+  invoiced: () => translate('invoicedFigure'),
+  collected: () => translate('collectedThisYear'),
+}
 const widthOf = (card: DashboardCardEntry, widths: DashboardLayout['widths']) =>
   widths[card.id] ?? card.width
 /** The widths chosen, without those back at their card's default, so an unchanged layout reads as the default. */
@@ -514,7 +520,10 @@ export function DashboardCustomize({
 }) {
   const id = useId()
   const [announcement, setAnnouncement] = useState('')
+  // The optional key figures are invoice figures.
+  const canReadInvoices = useCan('read:invoices')
   const changed =
+    layout.kpis.length > 0 ||
     layout.hidden.length !== DEFAULT_HIDDEN.length ||
     layout.hidden.some((card) => !DEFAULT_HIDDEN.includes(card)) ||
     layout.order.some((card, i) => card !== DEFAULT_CARD_ORDER[i]) ||
@@ -545,6 +554,49 @@ export function DashboardCustomize({
         <TooltipContent>{translate('dashboardCustomizeTip')}</TooltipContent>
       </Tooltip>
       <PopoverContent align="end" aria-label={translate('customize')} className="w-80 gap-2 p-2">
+        {canReadInvoices && (
+          <>
+            <div className="grid gap-0.5 px-2 pt-1">
+              <p className="text-body-sm font-medium">{translate('keyFigures')}</p>
+              <p className="text-xs text-muted-foreground">
+                {translate('dashboardOptionalFigures')}
+              </p>
+            </div>
+            <ul className="grid border-b pb-2">
+              {OPTIONAL_KPIS.map((kpi) => {
+                const checkboxId = `${id}-kpi-${kpi}`
+                const shown = layout.kpis.includes(kpi)
+                return (
+                  <li
+                    key={kpi}
+                    className="flex min-h-9 items-center gap-2.5 rounded-lg px-2 transition-colors hover:bg-muted/60"
+                  >
+                    <Checkbox
+                      id={checkboxId}
+                      checked={shown}
+                      onCheckedChange={(checked) =>
+                        onChange({
+                          ...layout,
+                          kpis:
+                            checked === true
+                              ? OPTIONAL_KPIS.filter((on) => on === kpi || layout.kpis.includes(on))
+                              : layout.kpis.filter((on) => on !== kpi),
+                        })
+                      }
+                    />
+                    <label
+                      htmlFor={checkboxId}
+                      className="min-w-0 flex-1 cursor-pointer truncate py-1.5 text-body-sm data-[shown=false]:text-muted-foreground"
+                      data-shown={shown}
+                    >
+                      {KPI_NAMES[kpi]()}
+                    </label>
+                  </li>
+                )
+              })}
+            </ul>
+          </>
+        )}
         <div className="grid gap-0.5 px-2 pt-1">
           <p className="text-body-sm font-medium">{translate('dashboardCards')}</p>
           <p className="text-xs text-muted-foreground">{translate('dashboardReorderCards')}</p>

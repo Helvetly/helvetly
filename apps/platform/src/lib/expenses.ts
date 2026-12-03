@@ -181,6 +181,8 @@ export type Summary = {
   currency: string
   this_month: AmountCount
   last_month: AmountCount
+  /** Last month up to today's date, to compare this month so far with. */
+  last_month_to_date: AmountCount
   unpaid: AmountCount
   overdue: AmountCount
   to_reimburse: AmountCount

@@ -11,7 +11,7 @@ Wechsel von einem anderen System? Lassen Sie AI Ihre alten Dateien lesen und in 
 
 Der KI-Import benötigt **Pro** oder **Business** und funktioniert innerhalb der KI-Tokens des Plans.
 
-1. Öffnen Sie **Kunden**, **Produkte und Dienstleistungen**, **Aufträge** oder **Rechnungen** und wählen Sie **Importieren** im **…**-Menü der Seite. Verwenden Sie für Ausgaben stattdessen **Belege hochladen**.
+1. Öffnen Sie **Kunden**, **Produkte & Leistungen**, **Aufträge** oder **Rechnungen** und wählen Sie **Importieren** im **…**-Menü der Seite. Verwenden Sie für Ausgaben stattdessen **Belege hochladen**.
 2. Fügen Sie Tabellenkalkulationen, PDFs, Fotos oder Word-Dateien ein und klicken Sie dann auf **Read files**.
 3. Überprüfen Sie die gefundenen Datensätze. Bearbeiten Sie eine Zeile, deaktivieren Sie alle unerwünschten Elemente und lösen Sie etwaige Konflikte.
 4. Klicken Sie auf **Importieren**, um die ausgewählten Datensätze zu erstellen, und dann auf **Fertig**.

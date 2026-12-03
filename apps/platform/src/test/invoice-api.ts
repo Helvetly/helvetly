@@ -248,9 +248,11 @@ export const listItem = (invoice: Invoice): InvoiceListItem => ({
 export const sampleSummary: Summary = {
   currency: 'CHF',
   outstanding: { amount: '8000.00', count: 2 },
-  overdue: { amount: '3000.00', count: 1 },
+  overdue: { amount: '3000.00', count: 1, oldest_days: 33 },
   paid_this_month: { amount: '1200.00', count: 1 },
   paid_last_month: { amount: '900.00' },
+  collected_this_year: { amount: '24800.00', count: 14 },
+  collected_last_year: { amount: '12000.00' },
   drafts: { amount: '500.00', count: 1 },
   refund_due: { amount: '0.00', count: 0 },
   avg_days_to_pay: 18,

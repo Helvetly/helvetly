@@ -731,13 +731,15 @@ type MonthAmount struct {
 }
 
 type ExpenseSummary struct {
-	Currency    string      `json:"currency"`
-	ThisMonth   AmountCount `json:"this_month"`
-	LastMonth   AmountCount `json:"last_month"`
-	Unpaid      AmountCount `json:"unpaid"`
-	Overdue     AmountCount `json:"overdue"`
-	ToReimburse AmountCount `json:"to_reimburse"`
-	InputVAT    struct {
+	Currency  string      `json:"currency"`
+	ThisMonth AmountCount `json:"this_month"`
+	LastMonth AmountCount `json:"last_month"`
+	// LastMonthToDate: last month up to today's date (held to its last day), to compare this month so far with.
+	LastMonthToDate AmountCount `json:"last_month_to_date"`
+	Unpaid          AmountCount `json:"unpaid"`
+	Overdue         AmountCount `json:"overdue"`
+	ToReimburse     AmountCount `json:"to_reimburse"`
+	InputVAT        struct {
 		Period string            `json:"period"`
 		Amount invoicecalc.Money `json:"amount"`
 	} `json:"input_vat"`
@@ -763,6 +765,8 @@ func (q Q) ExpenseSummary(ctx context.Context, workspaceID, currency, today stri
 		count(*) FILTER (WHERE date_trunc('month', e.document_date) = date_trunc('month', $3::date)),
 		COALESCE(sum(e.base_total) FILTER (WHERE date_trunc('month', e.document_date) = date_trunc('month', $3::date - interval '1 month')), 0),
 		count(*) FILTER (WHERE date_trunc('month', e.document_date) = date_trunc('month', $3::date - interval '1 month')),
+		COALESCE(sum(e.base_total) FILTER (WHERE e.document_date BETWEEN date_trunc('month', $3::date - interval '1 month') AND $3::date - interval '1 month'), 0),
+		count(*) FILTER (WHERE e.document_date BETWEEN date_trunc('month', $3::date - interval '1 month') AND $3::date - interval '1 month'),
 		COALESCE(sum(e.base_total) FILTER (WHERE e.payment_status = 'unpaid'), 0), count(*) FILTER (WHERE e.payment_status = 'unpaid'),
 		COALESCE(sum(e.base_total) FILTER (WHERE e.payment_status = 'unpaid' AND e.due_date < $3::date), 0),
 		count(*) FILTER (WHERE e.payment_status = 'unpaid' AND e.due_date < $3::date),
@@ -773,7 +777,8 @@ func (q Q) ExpenseSummary(ctx context.Context, workspaceID, currency, today stri
 		to_char($3::date, 'YYYY-"Q"Q'),
 		count(*) FILTER (WHERE `+incompleteSQL+`)
 		FROM expenses e WHERE `+live, workspaceID, currency, today).Scan(
-		&s.ThisMonth.Amount, &s.ThisMonth.Count, &s.LastMonth.Amount, &s.LastMonth.Count, &s.Unpaid.Amount, &s.Unpaid.Count,
+		&s.ThisMonth.Amount, &s.ThisMonth.Count, &s.LastMonth.Amount, &s.LastMonth.Count,
+		&s.LastMonthToDate.Amount, &s.LastMonthToDate.Count, &s.Unpaid.Amount, &s.Unpaid.Count,
 		&s.Overdue.Amount, &s.Overdue.Count, &s.ToReimburse.Amount, &s.ToReimburse.Count, &s.InputVAT.Amount, &s.InputVAT.Period,
 		&s.Incomplete.Count)
 	if err != nil {

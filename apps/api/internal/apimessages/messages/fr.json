@@ -1069,5 +1069,6 @@
   "Send lines, percent or amount, not more than one.": "Envoyez des lignes, un pourcentage ou un montant, pas plusieurs à la fois.",
   "The attachments are larger than one email can carry. Send fewer files, or download them to send yourself.": "Les pièces jointes sont plus volumineuses qu'un e-mail ne peut en contenir. Envoyez moins de fichiers, ou téléchargez-les pour les envoyer vous-même.",
   "None of the selected records changed.": "Aucun des éléments sélectionnés n’a été modifié.",
-  "The credit note draft was created but not issued. Issue it on the invoice.": "Le brouillon d’avoir a été créé mais pas émis. Émettez-le depuis la facture."
+  "The credit note draft was created but not issued. Issue it on the invoice.": "Le brouillon d’avoir a été créé mais pas émis. Émettez-le depuis la facture.",
+  "year must be a year from 2000 to 2100.": "year doit être une année de 2000 à 2100."
 }
