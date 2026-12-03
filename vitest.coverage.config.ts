@@ -62,6 +62,11 @@ export default defineConfig({
         test: { name: 'ui-unit' },
       },
       {
+        extends: './packages/vitest-config/src/index.ts',
+        root: fileURLToPath(new URL('packages/vitest-config', import.meta.url)),
+        test: { name: 'vitest-config-unit' },
+      },
+      {
         extends: './apps/web/vitest.config.ts',
         root: fileURLToPath(new URL('apps/web', import.meta.url)),
         test: { name: 'web-unit' },

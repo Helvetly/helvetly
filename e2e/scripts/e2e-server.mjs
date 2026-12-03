@@ -16,9 +16,10 @@ const binary = join(tmpdir(), `helvetly-e2e-${process.pid}`)
 // The disposable services of compose.e2e.yml, never the development database or bucket.
 const database = new URL('postgres://helvetly:helvetly@localhost:5434/helvetly?sslmode=disable')
 database.searchParams.set('search_path', schema)
-const apiPort = '3338'
-const port = '8008'
-const portalPort = '8009'
+const offset = Number(process.env.HELVETLY_E2E_PORT_OFFSET ?? 0) // as in playwright.config.ts
+const apiPort = String(3338 + offset)
+const port = String(8008 + offset)
+const portalPort = String(8009 + offset)
 const env = {
   ...process.env,
   DATABASE_URL: database.toString(),

@@ -4,6 +4,8 @@ import { fontClassName } from '@helvetly/ui/lib/fonts'
 import { cn } from '@helvetly/ui/lib/utils'
 import { expectQuietConsole, guardConsole } from '@helvetly/vitest-config/console-guard'
 import { expectTypedFormButtons } from '@helvetly/vitest-config/form-buttons'
+import { settle } from '@helvetly/vitest-config/settle'
+import { resetStoryClock } from '@helvetly/vitest-config/story-clock'
 import { expectAllHandled, mswLoader } from '@helvetly/vitest-config/storybook-msw'
 import type { Preview } from '@storybook/nextjs-vite'
 import { MutationCache, QueryCache, QueryClient, QueryClientProvider } from '@tanstack/react-query'
@@ -26,11 +28,16 @@ configure({ asyncUtilTimeout: 5000 })
 // Only the test run fails a story on console output; the built Storybook (and its screenshots) shows the story.
 if (import.meta.env.MODE === 'test') guardConsole()
 
-// In the test run enter animations end at once: a play asserting a dialog or sheet that was still fading in read
-// opacity 0 under CI load. Exit animations, delays and loops keep their timing; Storybook itself keeps all motion.
+// In the test run enter and exit animations and transitions end at once: a play asserting a dialog that was still
+// fading in read opacity 0 under CI load; a menu still fading out kept the page aria-hidden; the accessibility check
+// measured a button still fading back from disabled. Delays (a "Saved" note that fades after a while) and looping
+// animations (spinners) keep their timing; Storybook itself keeps all motion.
 if (import.meta.env.MODE === 'test') {
   const style = document.createElement('style')
-  style.textContent = `[class*='animate-in'] { animation-duration: 0s !important; }`
+  style.textContent = `
+    [class*='animate-in'], [class*='animate-out']:not([class*='delay-']) { animation-duration: 0s !important; }
+    *, *::before, *::after { transition-duration: 0s !important; }
+  `
   document.head.append(style)
 }
 
@@ -45,24 +52,6 @@ const queryCache = () =>
 
 // The story's query client, so afterEach can wait for what the play left in flight.
 let storyClient: QueryClient | null = null
-
-/** Resolves once nothing is saving or loading, or after `cap` ms: a story may hold a request open on purpose. */
-const idle = (client: QueryClient | null, cap: number) =>
-  new Promise<void>((resolve) => {
-    // Visual tests freeze Date, so measure the cap with the monotonic clock.
-    const end = performance.now() + cap
-    const check = () => {
-      if (
-        !client ||
-        (client.isMutating() === 0 && client.isFetching() === 0) ||
-        performance.now() >= end
-      )
-        resolve()
-      else setTimeout(check, 20)
-    }
-    check()
-  })
-const frame = () => new Promise((resolve) => requestAnimationFrame(resolve))
 
 function StoryProviders({
   children,
@@ -134,6 +123,8 @@ const preview: Preview = {
       },
     })
     undefinedQueries = []
+    // Each story starts at the same instant (story-clock.ts).
+    resetStoryClock()
     window.history.replaceState(null, '', startUrl)
     // sonner replays every toast still open when a Toaster mounts: the last story's toast would show in this one.
     toast.dismiss()
@@ -147,21 +138,9 @@ const preview: Preview = {
   },
   // Every story, after its play: no visible control's focus ring is cut off by an ancestor's overflow.
   afterEach: async () => {
-    // This runs before the accessibility check. A play may end while a save it started is still pending: the buttons
-    // it disabled are enabled only when it settles, and fade back in (Button's transition), so the check would measure
-    // a half-transparent button. Wait for the requests, React's render of their result and the transitions it starts.
-    await idle(storyClient, 3000)
-    await frame()
-    await frame()
-    // Measure the settled layout: a drawer still sliding in or a list still growing is not a cut-off.
-    const finite = document
-      .getAnimations()
-      .filter((animation) => animation.effect?.getComputedTiming().endTime !== Infinity)
-    // Capped: an animation that never plays (paused, off-screen) must not hang the story.
-    await Promise.race([
-      Promise.allSettled(finite.map((animation) => animation.finished)),
-      new Promise((resolve) => setTimeout(resolve, 1000)),
-    ])
+    // This runs before the accessibility check, and measures the settled layout: a drawer still sliding in or a
+    // list still growing is not a cut-off.
+    await settle(storyClient)
     const clipped = clippedRings(document)
     if (clipped.length > 0) throw new Error(`Focus ring cut off:\n${clipped.join('\n')}`)
     expectTypedFormButtons()

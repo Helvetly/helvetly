@@ -199,13 +199,34 @@ export async function join(
     send_email: false,
   })
   const context = await browser.newContext({ baseURL })
+  await context.addInitScript(instantMotion)
   const api = await signIn(context.request, email)
   await expect(await api.write('/account', { name }, 'PATCH')).toBeOK()
   const session = object(await (await context.request.get('/api/v1/session')).json())
   return { api, context, page: await context.newPage(), id: text(object(session.user).id), name }
 }
 
+/**
+ * Animations that enter or leave and transitions end at once, as in the Storybook test run: a click on the next picker
+ * while the last one was still closing (Radix hands focus back after its exit animation) closed the new one, and an
+ * element still sliding in was "not stable" for Playwright. Delays and endless animations (spinners) keep their timing.
+ */
+function instantMotion() {
+  const style = document.createElement('style')
+  style.textContent = `
+    [class*='animate-in'], [class*='animate-out']:not([class*='delay-']) { animation-duration: 0s !important; }
+    *, *::before, *::after { transition-duration: 0s !important; }
+  `
+  const add = () => document.head.append(style)
+  if (document.head) add()
+  else document.addEventListener('DOMContentLoaded', add, { once: true })
+}
+
 export const test = base.extend<{ api: FinancialAPI; email: string; runtimeErrors: void }>({
+  context: async ({ context }, use) => {
+    await context.addInitScript(instantMotion)
+    await use(context)
+  },
   runtimeErrors: [
     async ({ page }, use, testInfo) => {
       const errors: string[] = []
@@ -263,7 +284,11 @@ export async function openPage(page: Page, path: string, heading: string) {
   await expect(page.locator('main'), heading).toBeVisible()
 }
 
-export const portalURL = 'http://localhost:8009' // e2e/scripts/e2e-server.mjs
+// HELVETLY_E2E_PORT_OFFSET moves every port (e2e/scripts/e2e-server.mjs), so two checkouts can run E2E side by side.
+const portOffset = Number(process.env.HELVETLY_E2E_PORT_OFFSET ?? 0)
+export const platformURL = `http://localhost:${8008 + portOffset}`
+export const portalURL = `http://localhost:${8009 + portOffset}`
+export const apiURL = `http://127.0.0.1:${3338 + portOffset}`
 
 /** The workspace's portal path, "/w/<slug>/", as its settings show it: clients sign in only there. */
 export async function portalPath(request: APIRequestContext) {

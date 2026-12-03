@@ -1,8 +1,10 @@
 import { expect, test } from '@playwright/test'
 
+import { platformURL, portalURL } from './fixtures'
+
 for (const [app, origin] of [
-  ['platform', 'http://localhost:8008'],
-  ['portal', 'http://localhost:8009'],
+  ['platform', platformURL],
+  ['portal', portalURL],
 ]) {
   test(`${app}: language links save the preference without prefixing routes`, async ({ page }) => {
     await page.goto(`${origin}/login?lang=en&source=language-test#form`)

@@ -655,6 +655,8 @@ export const DragToReorder: Story = {
   play: async (context) => {
     await shows(/Cash flow/i)?.(context)
     await cardNamed('Spending by category')
+    // Every card has drawn: the drop's "position 4 of 5" counts the cards on screen when it lands.
+    await waitFor(() => expect(order()).toHaveLength(5))
     await expect(order().slice(0, 4)).toEqual([
       'Cash flow',
       'Needs attention',

@@ -5,7 +5,7 @@ import { join } from 'node:path'
 
 import { expect, test } from '@playwright/test'
 
-import { signIn } from './fixtures'
+import { platformURL, portalURL, signIn } from './fixtures'
 
 // The portal's shared address signs nobody in: its page points to the suppliers' own links.
 const languages = [
@@ -54,9 +54,9 @@ const languages = [
 ]
 
 for (const app of [
-  { origin: 'http://localhost:8008', title: 'Welcome to Helvetly', area: 'platform' },
+  { origin: platformURL, title: 'Welcome to Helvetly', area: 'platform' },
   {
-    origin: 'http://localhost:8009',
+    origin: portalURL,
     title: "Sign in through your supplier's portal link",
     area: 'portal',
   },

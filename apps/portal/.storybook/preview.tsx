@@ -5,10 +5,12 @@ import { fontClassName } from '@helvetly/ui/lib/fonts'
 import { cn } from '@helvetly/ui/lib/utils'
 import { expectQuietConsole, guardConsole } from '@helvetly/vitest-config/console-guard'
 import { expectTypedFormButtons } from '@helvetly/vitest-config/form-buttons'
+import { settle } from '@helvetly/vitest-config/settle'
+import { resetStoryClock } from '@helvetly/vitest-config/story-clock'
 import { expectAllHandled, mswLoader } from '@helvetly/vitest-config/storybook-msw'
 import type { Preview } from '@storybook/nextjs-vite'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { useState, type ReactNode } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { toast } from 'sonner'
 import { configure } from 'storybook/test'
 
@@ -20,13 +22,21 @@ configure({ asyncUtilTimeout: 5000 })
 // Only the test run fails a story on console output; the built Storybook (and its screenshots) shows the story.
 if (import.meta.env.MODE === 'test') guardConsole()
 
-// In the test run enter animations end at once: a play asserting a dialog or sheet that was still fading in read
-// opacity 0 under CI load. Exit animations, delays and loops keep their timing; Storybook itself keeps all motion.
+// In the test run enter and exit animations and transitions end at once: a play asserting a dialog that was still
+// fading in read opacity 0 under CI load; a menu still fading out kept the page aria-hidden; the accessibility check
+// measured a button still fading back from disabled. Delays (a "Saved" note that fades after a while) and looping
+// animations (spinners) keep their timing; Storybook itself keeps all motion.
 if (import.meta.env.MODE === 'test') {
   const style = document.createElement('style')
-  style.textContent = `[class*='animate-in'] { animation-duration: 0s !important; }`
+  style.textContent = `
+    [class*='animate-in'], [class*='animate-out']:not([class*='delay-']) { animation-duration: 0s !important; }
+    *, *::before, *::after { transition-duration: 0s !important; }
+  `
   document.head.append(style)
 }
+
+// The story's query client, so afterEach can wait for what the play left in flight.
+let storyClient: QueryClient | null = null
 
 function StoryProviders({
   children,
@@ -46,6 +56,12 @@ function StoryProviders({
         },
       }),
   )
+  useEffect(() => {
+    storyClient = client
+    return () => {
+      if (storyClient === client) storyClient = null
+    }
+  }, [client])
   const Surface = ownMain ? 'div' : 'main'
   return (
     <QueryClientProvider client={client}>
@@ -65,6 +81,8 @@ const startUrl = window.location.href
 
 const preview: Preview = {
   beforeEach: (context) => {
+    // Each story starts at the same instant (story-clock.ts).
+    resetStoryClock()
     window.history.replaceState(null, '', startUrl)
     // sonner replays every toast still open when a Toaster mounts: the last story's toast would show in this one.
     toast.dismiss()
@@ -87,7 +105,9 @@ const preview: Preview = {
       </StoryProviders>
     ),
   ],
-  afterEach: () => {
+  afterEach: async () => {
+    // Before the accessibility check (settle.ts).
+    await settle(storyClient)
     expectTypedFormButtons()
     expectAllHandled()
     expectQuietConsole()

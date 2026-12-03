@@ -9,7 +9,9 @@
     "./types": "./src/types.d.ts",
     "./storybook-msw": "./src/storybook-msw.ts",
     "./console-guard": "./src/console-guard.ts",
-    "./form-buttons": "./src/form-buttons.ts"
+    "./form-buttons": "./src/form-buttons.ts",
+    "./settle": "./src/settle.ts",
+    "./story-clock": "./src/story-clock.ts"
   },
   "dependencies": {
     "@testing-library/jest-dom": "^8.0.0",
