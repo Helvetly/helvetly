@@ -151,12 +151,14 @@ export function startCrop(natural: Size): DocumentCrop {
   return zoom <= max ? cover : zoomCrop(cover, max, natural)
 }
 
+// Where the frame is larger, the picture may leave it by up to half its own size, so a wide picture's wordmark can
+// sit at the frame's edge with the picture's empty margin cut off, while at least half the picture stays in.
 const axis = (at: number, size: number, whole: number) =>
-  clamp(at, Math.min(0, whole - size), Math.max(0, whole - size))
+  whole >= size ? clamp(at, 0, whole - size) : clamp(at, whole - size - whole / 2, whole / 2)
 
 /**
- * The frame kept on the picture, per axis: inside it where the frame is smaller, else the picture inside the frame,
- * so no zoom or drag ever shows more empty room than fitting the whole picture does.
+ * The frame kept on the picture, per axis: inside it where the frame is smaller, else over at least half of the
+ * picture, so no zoom or drag ever loses the picture.
  */
 export function placeCrop(crop: DocumentCrop, natural: Size): DocumentCrop {
   return {

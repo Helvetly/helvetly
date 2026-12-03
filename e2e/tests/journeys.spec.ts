@@ -69,7 +69,9 @@ test('email sign-in validates input, rejects a wrong code, accepts once and logs
   expect(missingConsent.status()).toBe(422)
   expect(object(object(await missingConsent.json()).error).code).toBe('onboarding_terms_required')
   await page.getByRole('checkbox', { name: /I accept the Terms of Service/ }).check()
-  await expect(page.getByRole('heading', { name: 'You’re all set, Journey Owner' })).toBeVisible()
+  // Ticking the terms only ticks the box: the step stays as it is and the button comes on.
+  await expect(page.getByRole('heading', { name: 'One last step' })).toBeVisible()
+  await expect(dashboard).toBeEnabled()
   await dashboard.click()
   await expect(page).toHaveURL(/\/clients/)
   const saved = object(await (await page.request.get('/api/v1/session')).json())

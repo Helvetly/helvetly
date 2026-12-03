@@ -47,8 +47,14 @@ export function ContractDocumentField({
   // A linked document outside the lists (older, or moved to the Trash) still shows by name, and stays linked.
   const linked = useDoc(value && !listed && recent.isSuccess ? value : null)
 
+  const pending = recent.isPending || (Boolean(clientId) && ofClient.isPending)
+  const empty =
+    recent.isSuccess &&
+    (!clientId || ofClient.isSuccess) &&
+    !value &&
+    clientDocs.length + otherDocs.length === 0
   const options: Option[] = [
-    { value: '', label: translate('contractDocumentNone') },
+    { value: '', label: translate(empty ? 'contractDocumentEmpty' : 'contractDocumentNone') },
     ...(value && !listed
       ? [{ value, label: linked.data?.name ?? translate('contractDocumentLinked') }]
       : []),
@@ -57,41 +63,50 @@ export function ContractDocumentField({
       option(d, clientDocs.length ? translate('contractDocumentOther') : translate('documents')),
     ),
   ]
-  const pending = recent.isPending || (Boolean(clientId) && ofClient.isPending)
-  const empty = recent.isSuccess && (!clientId || ofClient.isSuccess) && options.length === 1
 
-  return (
-    <div className="grid min-w-0 gap-1.5">
-      <Combobox
-        id={id}
-        value={value}
-        options={options}
-        onChange={onChange}
-        placeholder={pending ? translate('loading') : translate('contractDocumentNone')}
-        invalid={invalid}
-        disabled={empty}
-        searchable
-        contentClassName="w-[min(26rem,calc(100vw-2rem))]"
-        renderValue={(picked) =>
-          picked.value ? (
-            // A long file name ends in an ellipsis inside the field; the whole name shows on hover.
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <span className="flex min-w-0 items-center gap-1.5">
-                  <FileIcon name={picked.label} className="size-3.5 shrink-0" />
-                  <span className="truncate">{picked.label}</span>
-                </span>
-              </TooltipTrigger>
-              <TooltipContent>{picked.label}</TooltipContent>
-            </Tooltip>
-          ) : (
-            picked.label
-          )
-        }
-      />
-      {empty && (
-        <p className="text-xs text-muted-foreground">{translate('contractDocumentNoneYet')}</p>
+  const field = (
+    <Combobox
+      id={id}
+      value={value}
+      options={options}
+      onChange={onChange}
+      placeholder={translate(
+        pending ? 'loading' : empty ? 'contractDocumentEmpty' : 'contractDocumentNone',
       )}
-    </div>
+      invalid={invalid}
+      disabled={empty}
+      searchable
+      contentClassName="w-[min(26rem,calc(100vw-2rem))]"
+      renderValue={(picked) =>
+        picked.value ? (
+          // A long file name ends in an ellipsis inside the field; the whole name shows on hover.
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <span className="flex min-w-0 items-center gap-1.5">
+                <FileIcon name={picked.label} className="size-3.5 shrink-0" />
+                <span className="truncate">{picked.label}</span>
+              </span>
+            </TooltipTrigger>
+            <TooltipContent>{picked.label}</TooltipContent>
+          </Tooltip>
+        ) : (
+          picked.label
+        )
+      }
+    />
+  )
+  // Nothing to pick: the field is off, and what to do instead shows on hover (and to screen readers), not as text under it.
+  if (!empty) return field
+  return (
+    <Tooltip>
+      <TooltipTrigger asChild>
+        {/* A span keeps the tooltip working while the field is disabled. */}
+        <span className="block min-w-0">
+          {field}
+          <span className="sr-only">{translate('contractDocumentNoneYet')}</span>
+        </span>
+      </TooltipTrigger>
+      <TooltipContent>{translate('contractDocumentNoneYet')}</TooltipContent>
+    </Tooltip>
   )
 }

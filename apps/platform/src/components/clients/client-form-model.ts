@@ -165,7 +165,6 @@ export function defaultLanguage(): FormValues['language'] {
   return LANGUAGE_OPTIONS.find(({ code }) => code === browser)?.code ?? 'en'
 }
 export const DEFAULT_CURRENCY = 'CHF'
-export const DEFAULT_TERMS = '30'
 
 export const emptyValues = (): FormValues => ({
   is_company: true,
@@ -189,7 +188,8 @@ export const emptyValues = (): FormValues => ({
   region: '',
   language: defaultLanguage(),
   currency: DEFAULT_CURRENCY,
-  payment_terms_days: DEFAULT_TERMS,
+  // Blank follows the workspace's default payment terms (Settings → Invoices), also when that changes later.
+  payment_terms_days: '',
   tags: [],
   internal_id: '',
   note: '',
@@ -224,7 +224,7 @@ export function valuesFromClient(client: Client): FormValues {
     region: client.region ?? '',
     language: client.language ?? defaultLanguage(),
     currency: client.currency ?? DEFAULT_CURRENCY,
-    payment_terms_days: String(client.payment_terms_days ?? DEFAULT_TERMS),
+    payment_terms_days: client.payment_terms_days === null ? '' : String(client.payment_terms_days),
     tags: client.tags,
     internal_id: client.internal_id ?? '',
     note: client.note ?? '',

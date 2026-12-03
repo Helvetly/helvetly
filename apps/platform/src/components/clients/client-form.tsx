@@ -132,14 +132,18 @@ export function ClientForm({
   const [filled, setFilled] = useState<{ before: Partial<FormValues>; replaced: string[] } | null>(
     null,
   )
+  // A client without its own terms shows, and keeps following, the workspace's default.
+  const invoiceSettings = useInvoiceSettings().data
+  const defaultTerms = String(invoiceSettings?.default_terms_days ?? 30)
+  const terms = values.payment_terms_days || defaultTerms
   const [customTerms, setCustomTerms] = useState(
-    () => !TERM_PRESETS.includes(initial.payment_terms_days),
+    () => initial.payment_terms_days !== '' && !TERM_PRESETS.includes(initial.payment_terms_days),
   )
   const form = useRef<HTMLFormElement>(null)
   const submitting = useRef(false)
   const save = useSaveClient()
   // A US business's US clients give their EIN as the tax number.
-  const ein = useInvoiceSettings().data?.seller?.country === 'US' && values.country === 'US'
+  const ein = invoiceSettings?.seller?.country === 'US' && values.country === 'US'
   const dirty = JSON.stringify(values) !== JSON.stringify(initial)
   const missing = missingAddress(values)
   const hint = draftHint(missing)
@@ -652,7 +656,7 @@ export function ClientForm({
             <div className="flex min-h-9 flex-wrap items-center gap-2">
               <Segmented
                 label={translate('paymentTerms')}
-                value={customTerms ? 'custom' : values.payment_terms_days}
+                value={customTerms || !TERM_PRESETS.includes(terms) ? 'custom' : terms}
                 options={[
                   ...TERM_PRESETS.map((days) => ({
                     value: days,
@@ -662,15 +666,16 @@ export function ClientForm({
                 ]}
                 onChange={(choice) => {
                   setCustomTerms(choice === 'custom')
-                  if (choice !== 'custom') set('payment_terms_days', choice)
+                  if (choice !== 'custom')
+                    set('payment_terms_days', choice === defaultTerms ? '' : choice)
                 }}
               />
-              {customTerms && (
+              {(customTerms || !TERM_PRESETS.includes(terms)) && (
                 <span className="flex items-center gap-2 text-body-sm text-muted-foreground">
                   <input
                     {...describe('payment_terms_days')}
                     inputMode="numeric"
-                    value={values.payment_terms_days}
+                    value={customTerms ? values.payment_terms_days : terms}
                     onChange={(event) =>
                       set('payment_terms_days', event.target.value.replace(/\D/g, '').slice(0, 3))
                     }
