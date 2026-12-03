@@ -13,6 +13,8 @@ const base: Dunning = {
   enabled: true,
   client_enabled: true,
   paused: false,
+  invoice_sent: true,
+  next_at: null,
   next: { seq: 0, level: 2, levels: 3, title: '2. Mahnung', due_on: '2026-12-29' },
   notices: [],
 }

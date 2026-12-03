@@ -664,6 +664,8 @@ export const scheduledDunning: Dunning = {
   enabled: true,
   client_enabled: true,
   paused: false,
+  invoice_sent: true,
+  next_at: null,
   next: { seq: 3, level: 1, levels: 2, title: 'Zahlungserinnerung', due_on: '2027-01-27' },
   notices: [instalmentNotice(1, '2026-11-26'), instalmentNotice(2, '2026-11-28')],
 }

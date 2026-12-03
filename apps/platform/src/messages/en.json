@@ -2928,6 +2928,8 @@
   "noAutomaticRemindersToPause": "No automatic reminders go out for this invoice, so there is nothing to pause. You can still send one by hand.",
   "pauseAutomaticReminders": "Stop the automatic reminders for this invoice until you resume.",
   "resumeAutomaticReminders": "Send the automatic reminders for this invoice again.",
+  "sendInvoiceBeforeReminder": "Send the invoice to the client first. A reminder can only follow an invoice they have.",
+  "nextReminderFrom": "At most one reminder a day: the next one can be sent from {at}.",
   "sendReport": "Send report…",
   "sendServiceReport": "Send service report",
   "sendThemThisLinkYourselfItWorksFor7": "Send them this link yourself. It works for 7 days, only for someone signed in with that address.",

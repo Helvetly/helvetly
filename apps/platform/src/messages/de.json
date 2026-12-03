@@ -2928,6 +2928,8 @@
   "noAutomaticRemindersToPause": "Für diese Rechnung gehen keine automatischen Erinnerungen hinaus, es gibt also nichts zu pausieren. Von Hand senden können Sie trotzdem.",
   "pauseAutomaticReminders": "Die automatischen Erinnerungen für diese Rechnung anhalten, bis Sie fortsetzen.",
   "resumeAutomaticReminders": "Die automatischen Erinnerungen für diese Rechnung wieder senden.",
+  "sendInvoiceBeforeReminder": "Senden Sie zuerst die Rechnung an den Kunden. Eine Erinnerung kann nur auf eine Rechnung folgen, die er erhalten hat.",
+  "nextReminderFrom": "Höchstens eine Erinnerung pro Tag: Die nächste kann ab {at} gesendet werden.",
   "sendReport": "Bericht senden…",
   "sendServiceReport": "Servicebericht senden",
   "sendThemThisLinkYourselfItWorksFor7": "Senden Sie ihnen diesen Link selbst. Es funktioniert 7 Tage lang nur für jemanden, der sich mit dieser Adresse angemeldet hat.",

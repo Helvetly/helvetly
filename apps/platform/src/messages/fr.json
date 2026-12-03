@@ -2928,6 +2928,8 @@
   "noAutomaticRemindersToPause": "Aucun rappel automatique ne part pour cette facture, il n’y a donc rien à mettre en pause. Vous pouvez toujours en envoyer un à la main.",
   "pauseAutomaticReminders": "Arrêter les rappels automatiques de cette facture jusqu’à la reprise.",
   "resumeAutomaticReminders": "Envoyer à nouveau les rappels automatiques de cette facture.",
+  "sendInvoiceBeforeReminder": "Envoyez d’abord la facture au client. Un rappel ne peut suivre qu’une facture qu’il a reçue.",
+  "nextReminderFrom": "Un rappel par jour au plus : le prochain peut être envoyé à partir du {at}.",
   "sendReport": "Envoyer le rapport…",
   "sendServiceReport": "Envoyer un rapport de service",
   "sendThemThisLinkYourselfItWorksFor7": "Envoyez-leur vous-même ce lien. Cela fonctionne pendant 7 jours, uniquement pour une personne connectée avec cette adresse.",

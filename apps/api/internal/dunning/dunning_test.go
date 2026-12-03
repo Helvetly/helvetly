@@ -195,6 +195,7 @@ func (e *env) invoice(b *browser, fields map[string]any) string {
 	e.do(b, "POST", "/api/v1/invoices", map[string]any{"client_id": clientID, "lines": []any{
 		map[string]any{"description": "Beratung", "quantity": "1", "unit": "hour", "unit_price": "1000.00"}}}, http.StatusCreated, &out)
 	e.do(b, "POST", "/api/v1/invoices/"+out.Data.ID+"/issue", nil, http.StatusOK, nil)
+	e.do(b, "POST", "/api/v1/invoices/"+out.Data.ID+"/send", map[string]any{"email": false}, http.StatusOK, nil) // the client has it
 	return out.Data.ID
 }
 
@@ -491,6 +492,7 @@ func TestManualSendAndLetter(t *testing.T) {
 		if len(out.Data.Notices) != level || out.Data.Notices[level-1].SentBy == nil || *out.Data.Notices[level-1].SentBy != "Anna" {
 			t.Fatalf("level %d: %+v", level, out.Data)
 		}
+		at = at.Add(24 * time.Hour) // at most one a day
 	}
 	e.fails(b, "POST", "/api/v1/invoices/"+id+"/dunning/send", http.StatusConflict, "invalid_state")
 	resp, raw := e.send(b, "GET", "/api/v1/invoices/"+id+"/dunning/2/pdf", nil)
@@ -503,6 +505,91 @@ func TestManualSendAndLetter(t *testing.T) {
 	other := e.ready(nil)
 	e.fails(other, "GET", "/api/v1/invoices/"+id+"/dunning", http.StatusNotFound, "not_found")
 	e.fails(other, "POST", "/api/v1/invoices/"+id+"/dunning/pause", http.StatusNotFound, "not_found")
+}
+
+// TestOneReminderADay: "Send now" within 24 hours of the last notice is refused with when it may go, also for clicks
+// at once, and the job waits for the same gap after a notice sent by hand.
+func TestOneReminderADay(t *testing.T) {
+	e := newEnv(t)
+	b := e.ready(map[string]any{"steps": []any{step("after_due", 10, "0.00"), step("after_previous", 1, "20.00"),
+		step("after_previous", 1, "30.00")}})
+	id := e.invoice(b, nil)
+	at := time.Now().AddDate(0, 0, 50) // every step overdue
+	e.svc.now = func() time.Time { return at }
+	e.mail.delay = 200 * time.Millisecond
+	var wg sync.WaitGroup
+	codes := make([]int, 3)
+	for i := range codes {
+		wg.Go(func() {
+			resp, _ := e.send(b, "POST", "/api/v1/invoices/"+id+"/dunning/send", nil)
+			codes[i] = resp.StatusCode
+		})
+	}
+	wg.Wait()
+	if got := e.mail.subjects(); len(got) != 1 {
+		t.Fatalf("three clicks at once sent %v (%v)", got, codes)
+	}
+	sent := e.status(b, id).Notices[0].SentAt
+
+	cases := []struct {
+		name  string
+		after time.Duration
+		want  int
+	}{
+		{"an hour later", time.Hour, 1},
+		{"just under a day", 24*time.Hour - time.Minute, 1},
+		{"a day later", 24*time.Hour + time.Minute, 2},
+	}
+	for _, tc := range cases {
+		at = sent.Add(tc.after)
+		if err := e.svc.Tick(context.Background()); err != nil {
+			t.Fatal(err)
+		}
+		if got := len(e.mail.subjects()); got != tc.want {
+			t.Fatalf("%s: the job sent %d, want %d", tc.name, got, tc.want)
+		}
+	}
+
+	at = at.Add(time.Hour)
+	st := e.status(b, id)
+	if st.NextAt == nil || !st.NextAt.Equal(st.Notices[1].SentAt.Add(24*time.Hour)) {
+		t.Fatalf("next_at %v, notices %+v", st.NextAt, st.Notices)
+	}
+	var out struct {
+		Error struct {
+			Code    string
+			Details struct {
+				NextAt time.Time `json:"next_at"`
+			}
+		}
+	}
+	e.do(b, "POST", "/api/v1/invoices/"+id+"/dunning/send", nil, http.StatusConflict, &out)
+	if out.Error.Code != "reminder_too_soon" || !out.Error.Details.NextAt.Equal(*st.NextAt) {
+		t.Fatalf("send now: %+v", out)
+	}
+	at = st.NextAt.Add(time.Second)
+	if st := e.status(b, id); st.NextAt != nil {
+		t.Fatalf("still held back: %v", st.NextAt)
+	}
+	e.do(b, "POST", "/api/v1/invoices/"+id+"/dunning/send", nil, http.StatusOK, nil)
+}
+
+// TestNoReminderBeforeTheInvoiceIsSent: neither "Send now" nor the job reminds of an invoice the client never got.
+func TestNoReminderBeforeTheInvoiceIsSent(t *testing.T) {
+	e := newEnv(t)
+	b := e.ready(nil)
+	id := e.invoice(b, nil)
+	e.do(b, "POST", "/api/v1/invoices/"+id+"/send", map[string]any{"email": false, "sent": false}, http.StatusOK, nil)
+	if st := e.status(b, id); st.InvoiceSent {
+		t.Fatalf("unmarked invoice counts as sent: %+v", st)
+	}
+	e.tickAt(30)
+	if got := e.mail.subjects(); len(got) != 0 {
+		t.Fatalf("the job reminded of an unsent invoice: %v", got)
+	}
+	e.fails(b, "POST", "/api/v1/invoices/"+id+"/dunning/send", http.StatusConflict, "invoice_not_sent")
+	e.do(b, "POST", "/api/v1/invoices/"+id+"/send", map[string]any{"email": false}, http.StatusOK, nil)
+	e.do(b, "POST", "/api/v1/invoices/"+id+"/dunning/send", nil, http.StatusOK, nil)
 }
 
 func TestSettingsValidation(t *testing.T) {

@@ -2928,6 +2928,8 @@
   "noAutomaticRemindersToPause": "Voor deze factuur worden geen automatische herinneringen verstuurd, dus er is niets om te pauzeren. Je kunt er nog steeds handmatig één versturen.",
   "pauseAutomaticReminders": "De automatische herinneringen voor deze factuur stoppen totdat je ze hervat.",
   "resumeAutomaticReminders": "De automatische herinneringen voor deze factuur opnieuw versturen.",
+  "sendInvoiceBeforeReminder": "Stuur eerst de factuur naar de klant. Een herinnering kan alleen volgen op een factuur die de klant heeft ontvangen.",
+  "nextReminderFrom": "Hoogstens één herinnering per dag: de volgende kan worden verstuurd vanaf {at}.",
   "sendReport": "Rapport verzenden…",
   "sendServiceReport": "Servicerapport verzenden",
   "sendThemThisLinkYourselfItWorksFor7": "Stuur ze deze link zelf. Hij werkt 7 dagen lang, alleen voor iemand die met dat adres is ingelogd.",

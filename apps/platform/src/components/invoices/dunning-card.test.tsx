@@ -72,6 +72,8 @@ test('without automatic reminders Pause is off and says why, sending by hand sti
           enabled: false,
           client_enabled: true,
           paused: false,
+          invoice_sent: true,
+          next_at: null,
           next: {
             seq: 0,
             level: 1,
@@ -147,6 +149,8 @@ test('with nothing due and nothing sent the card still says so', async () => {
           enabled: true,
           client_enabled: true,
           paused: false,
+          invoice_sent: true,
+          next_at: null,
           next: null,
           notices: [],
         },
