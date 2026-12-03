@@ -188,7 +188,7 @@ func run() error {
 	mail.SiteURL = cfg.WebURL
 	if cfg.MailConfigured() {
 		sender := mail.NewSender(cfg.SMTP, cfg.PublicURL)
-		branded = &mail.Branded{Sender: sender, NoReply: sender.FromAddress()}
+		branded = &mail.Branded{Sender: sender, Ours: sender.Addresses()}
 		businessMail = &mail.Metered{Sender: branded}
 		// A portal sign-in code goes out as the business (Uncounted); every other code passes through as Helvetly's.
 		authSvc.SetMailer(businessMail)

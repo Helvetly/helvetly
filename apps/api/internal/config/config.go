@@ -207,7 +207,10 @@ type SMTP struct {
 	Username string
 	Password string
 	TLS      string // starttls, tls or none
-	From     string
+	From     string // MAIL_FROM: Helvetly's own email (sign-in codes, invitations, notifications)
+	// ClientFrom (CLIENT_MAIL_FROM) is the address a business's email to its clients is sent from, its display name
+	// replaced by the business's; default notifications@ on MAIL_FROM's domain, so DKIM and DMARC align the same.
+	ClientFrom string
 }
 
 // EmailSignIn: sign-in codes can reach people (by mail, or by the dev-code endpoint).
@@ -251,11 +254,12 @@ func Load() (Config, error) {
 		GoogleClientID:     env("GOOGLE_CLIENT_ID", ""),
 		GoogleClientSecret: env("GOOGLE_CLIENT_SECRET", ""),
 		SMTP: SMTP{
-			Host:     env("SMTP_HOST", ""),
-			Username: env("SMTP_USERNAME", ""),
-			Password: env("SMTP_PASSWORD", ""),
-			TLS:      env("SMTP_TLS", "none"),
-			From:     env("MAIL_FROM", "Helvetly <no-reply@helvetly.local>"),
+			Host:       env("SMTP_HOST", ""),
+			Username:   env("SMTP_USERNAME", ""),
+			Password:   env("SMTP_PASSWORD", ""),
+			TLS:        env("SMTP_TLS", "none"),
+			From:       env("MAIL_FROM", "Helvetly <no-reply@helvetly.local>"),
+			ClientFrom: env("CLIENT_MAIL_FROM", ""),
 		},
 		S3: S3{
 			Endpoint:       env("S3_ENDPOINT", "http://localhost:9300"),
@@ -436,8 +440,15 @@ func Load() (Config, error) {
 		fail("SMTP_TLS must be starttls, tls or none, got %q", c.SMTP.TLS)
 	}
 	if c.SMTP.From != "" {
-		if _, err := mail.ParseAddress(c.SMTP.From); err != nil {
+		if from, err := mail.ParseAddress(c.SMTP.From); err != nil {
 			fail("MAIL_FROM must be an address such as \"Helvetly <no-reply@helvetly.com>\", got %q", c.SMTP.From)
+		} else if _, domain, _ := strings.Cut(from.Address, "@"); c.SMTP.ClientFrom == "" {
+			c.SMTP.ClientFrom = "Helvetly <notifications@" + domain + ">"
+		}
+	}
+	if c.SMTP.ClientFrom != "" {
+		if _, err := mail.ParseAddress(c.SMTP.ClientFrom); err != nil {
+			fail("CLIENT_MAIL_FROM must be an address such as \"Helvetly <notifications@helvetly.com>\", got %q", c.SMTP.ClientFrom)
 		}
 	}
 

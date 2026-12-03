@@ -46,7 +46,8 @@ type Event struct {
 	Description  string
 	Location     string
 	URL          string
-	Organizer    *Person
+	Organizer    *Person // written with its email only
+	Contact      string  // CONTACT: who to reach about the event, as text
 	Attendees    []Person
 	Status       string // CONFIRMED, TENTATIVE or CANCELLED; empty = CANCELLED under METHOD:CANCEL, else CONFIRMED
 }
@@ -121,7 +122,10 @@ func (c Calendar) writeEvent(w *writer, e Event) {
 	if e.URL != "" {
 		w.line("URL:" + oneLine(e.URL))
 	}
-	if o := e.Organizer; o != nil {
+	if e.Contact != "" {
+		w.line("CONTACT:" + text(e.Contact))
+	}
+	if o := e.Organizer; o != nil && o.Email != "" {
 		w.line("ORGANIZER" + cn(o.Name) + ":mailto:" + oneLine(o.Email))
 	}
 	for _, a := range e.Attendees {

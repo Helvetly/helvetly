@@ -296,14 +296,16 @@ func (e *Emails) calendar(ctx context.Context, m mailCtx, kind string, occs []st
 // ownWay: the occurrence differs from its slot in the rule (changed on its own, or moved).
 func ownWay(o store.SchedOccurrence) bool { return o.IsException || !o.StartsAt.Equal(o.OriginalStart) }
 
-// dress puts the organizer (the reply address) and the recipients on every VEVENT.
+// dress names the business as organizer (mail sends it as From's address, never the business's own: a foreign
+// ORGANIZER reads as a spoofed invitation), its reply address as the contact, and the recipients on every VEVENT.
 func (e *Emails) dress(cal *ical.Calendar, m mailCtx) *ical.Calendar {
-	org := &ical.Person{Name: m.brand.Name, Email: cmp.Or(m.brand.ReplyTo, m.hostMail, m.brand.Owner)}
-	if org.Email == "" {
-		org = nil
+	contact := m.brand.Name
+	if a := cmp.Or(m.brand.ReplyTo, m.hostMail, m.brand.Owner); a != "" {
+		contact = strings.TrimPrefix(contact+", "+a, ", ")
 	}
 	for i := range cal.Events {
-		cal.Events[i].Organizer = org
+		cal.Events[i].Organizer = &ical.Person{Name: m.brand.Name}
+		cal.Events[i].Contact = contact
 		for _, a := range m.to {
 			cal.Events[i].Attendees = append(cal.Events[i].Attendees, ical.Person{Email: a})
 		}
@@ -437,11 +439,7 @@ func (e *Emails) send(ctx context.Context, m mailCtx, subject string, l letter, 
 	if !m.members {
 		msg.ReplyTo = m.hostMail
 	}
-	if cal != nil {
-		ics := cal.Bytes()
-		msg.Calendar, msg.CalendarMethod = ics, string(cal.Method)
-		msg.Attachments = []mail.Attachment{{Name: "invite.ics", ContentType: "application/ics", Data: ics}}
-	}
+	msg.Calendar = cal // mail adds the text/calendar part and invite.ics, with From as the ORGANIZER
 	return e.mail.Send(ctx, msg)
 }
 

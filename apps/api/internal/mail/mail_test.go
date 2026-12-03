@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/base64"
 	"fmt"
+	"helvetly.com/api/internal/ical"
 	"io"
 	"mime"
 	"mime/multipart"
@@ -112,10 +113,16 @@ func TestBuildAttachment(t *testing.T) {
 
 func TestBuildCalendar(t *testing.T) {
 	from := &mail.Address{Name: "Helvetly", Address: "no-reply@helvetly.local"}
-	ics := "BEGIN:VCALENDAR\r\nMETHOD:REQUEST\r\nEND:VCALENDAR\r\n"
-	raw := build(from, Message{To: []string{"a@example.com"}, Subject: "Invitation", Text: "Hi", HTML: "<p>Hi</p>",
-		Calendar: []byte(ics), CalendarMethod: "REQUEST",
-		Attachments: []Attachment{{Name: "invite.ics", ContentType: "application/ics", Data: []byte(ics)}}}, "https://app.example.com", time.Now())
+	from.Name = "Muster AG" // as build names a branded email's sender
+	cal := &ical.Calendar{Method: ical.Request, Stamp: time.Now(), Events: []ical.Event{{UID: "1@x", Summary: "Coaching",
+		Organizer: &ical.Person{Name: "Muster AG", Email: "office@muster.example"}}}} // the business's own address is replaced
+	raw := build(from, Message{To: []string{"a@example.com"}, Subject: "Invitation", Text: "Hi", HTML: "<p>Hi</p>", Calendar: cal},
+		"https://app.example.com", time.Now())
+	ics := string(organize(*cal, from))
+	if !strings.Contains(ics, `ORGANIZER;CN="Muster AG":mailto:no-reply@helvetly.local`) || strings.Contains(ics, "office@muster.example") ||
+		cal.Events[0].Organizer.Email != "office@muster.example" {
+		t.Fatalf("the ORGANIZER is From, the caller's calendar untouched:\n%s", ics)
+	}
 	msg, err := mail.ReadMessage(bytes.NewReader(raw))
 	if err != nil {
 		t.Fatal(err)

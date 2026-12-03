@@ -2,6 +2,7 @@ package mail
 
 import (
 	"html"
+	"regexp"
 	"strings"
 )
 
@@ -55,7 +56,7 @@ func layout(m Message, publicURL string) string {
 	lk, footer, header := helvetlyLook, helvetlyFooter(m.Footer, m.NotificationSettings, memberLanguage(m)), helvetlyHeader(publicURL)
 	switch {
 	case m.Brand != nil && m.Footer == "":
-		lk, footer, header = businessLook, brandFooter(*m.Brand, m.Language), brandHeader(*m.Brand, publicURL)
+		lk, footer, header = businessLook, brandFooter(*m.Brand, m.Language, m.ReplyTo), brandHeader(*m.Brand, publicURL)
 	case m.Brand != nil:
 		lk, footer, header = businessLook, m.Footer, brandHeader(*m.Brand, publicURL)
 	}
@@ -201,6 +202,9 @@ func brandHeader(b Brand, publicURL string) string {
 
 // plainText is the text part: the message, then the business footer for a branded email, Helvetly's for its own.
 func plainText(m Message) string {
+	if strings.TrimSpace(m.Text) == "" { // every email has a text part: a bare HTML one reads as bulk mail
+		m.Text = textOf(m.HTML)
+	}
 	if m.Advisory != "" {
 		m.Text = strings.TrimRight(m.Text, "\n") + "\n\n" + m.Advisory
 	}
@@ -208,9 +212,25 @@ func plainText(m Message) string {
 	case m.Text == "" || (m.Brand != nil && m.Footer != ""):
 		return m.Text
 	case m.Brand != nil:
-		return strings.TrimRight(m.Text, "\n") + brandText(*m.Brand, m.Language)
+		return strings.TrimRight(m.Text, "\n") + brandText(*m.Brand, m.Language, m.ReplyTo)
 	case strings.Contains(m.Text, "\n--"): // the message closes with its own signature block (a notification's settings)
 		return strings.TrimRight(m.Text, "\n") + "\n\n" + helvetlyText(memberLanguage(m))
 	}
 	return strings.TrimRight(m.Text, "\n") + "\n\n-- \n" + helvetlyText(memberLanguage(m))
+}
+
+var (
+	htmlBreak = regexp.MustCompile(`(?i)<br\s*/?>|</(p|div|h[1-6]|li|tr|table)>`)
+	htmlTag   = regexp.MustCompile(`<[^>]*>`)
+	blankRuns = regexp.MustCompile(`\n{3,}`)
+)
+
+// textOf is an HTML fragment as plain text: breaks at blocks, tags dropped, entities read, blank runs closed up.
+func textOf(h string) string {
+	t := html.UnescapeString(htmlTag.ReplaceAllString(htmlBreak.ReplaceAllString(h, "\n"), ""))
+	lines := strings.Split(t, "\n")
+	for i, l := range lines {
+		lines[i] = strings.Join(strings.Fields(l), " ")
+	}
+	return strings.TrimSpace(blankRuns.ReplaceAllString(strings.Join(lines, "\n"), "\n\n"))
 }

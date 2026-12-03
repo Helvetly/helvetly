@@ -4,6 +4,7 @@ package mail
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"crypto/rand"
 	"crypto/tls"
@@ -22,6 +23,7 @@ import (
 	"time"
 
 	"helvetly.com/api/internal/config"
+	"helvetly.com/api/internal/ical"
 )
 
 // Tone styles the label above the message title.
@@ -57,11 +59,10 @@ type Message struct {
 	// Members: a workspace's email to its own members (notifications, a signer's answer): sent as Helvetly, unbranded.
 	Members bool
 	Brand   *Brand // set by Branded: the business a client email comes from
-	// Calendar is an iCalendar invitation (RFC 6047): a text/calendar part with CalendarMethod (REQUEST, CANCEL) next
-	// to the text and HTML, so mail clients offer to add, update or remove the event. Attach the .ics as well for the
-	// clients that only read attachments.
-	Calendar       []byte
-	CalendarMethod string
+	// Calendar is an iCalendar invitation (RFC 6047): a text/calendar part with its Method (REQUEST, CANCEL) next to
+	// the text and HTML, so mail clients offer to add, update or remove the event, and invite.ics for the clients that
+	// only read attachments. Its ORGANIZER is the From address (organize), named as the events name it.
+	Calendar *ical.Calendar
 }
 
 type Attachment struct {
@@ -78,12 +79,42 @@ func NewSender(cfg config.SMTP, publicURL string) *Sender {
 	return &Sender{cfg: cfg, publicURL: publicURL}
 }
 
-// FromAddress is MAIL_FROM's address ("" when it does not parse: Send then refuses).
-func (s *Sender) FromAddress() string {
-	if a, err := mail.ParseAddress(s.cfg.From); err == nil {
-		return a.Address
+// Addresses are the addresses Helvetly sends from (MAIL_FROM's and CLIENT_MAIL_FROM's): never a Reply-To.
+func (s *Sender) Addresses() []string {
+	var out []string
+	for _, v := range []string{s.cfg.From, s.cfg.ClientFrom} {
+		if a, err := mail.ParseAddress(v); err == nil {
+			out = append(out, a.Address)
+		}
 	}
-	return ""
+	return out
+}
+
+// from is the one place that decides the sending address: a business's email to its clients (Brand set) comes from
+// CLIENT_MAIL_FROM (build names it after the business), everything else from MAIL_FROM. Both are on Helvetly's own
+// domain, which SPF and DKIM vouch for, so DMARC passes; a business's address only ever goes in Reply-To.
+func (s *Sender) from(m Message) (*mail.Address, error) {
+	if m.Brand != nil && s.cfg.ClientFrom != "" {
+		a, err := mail.ParseAddress(s.cfg.ClientFrom)
+		if err != nil {
+			return nil, fmt.Errorf("CLIENT_MAIL_FROM: %w", err)
+		}
+		return a, nil
+	}
+	a, err := mail.ParseAddress(s.cfg.From)
+	if err != nil {
+		return nil, fmt.Errorf("MAIL_FROM: %w", err)
+	}
+	return a, nil
+}
+
+// Raw is m as Send writes it for cfg: every header and part, for the tests that read it as a mail client would.
+func Raw(cfg config.SMTP, m Message, publicURL string, now time.Time) ([]byte, error) {
+	from, err := (&Sender{cfg: cfg}).from(m)
+	if err != nil {
+		return nil, err
+	}
+	return build(from, m, publicURL, now), nil
 }
 
 // ErrUncertain: the server may have accepted the message although Send failed (the connection dropped after the
@@ -92,9 +123,9 @@ var ErrUncertain = errors.New("delivery outcome unknown")
 
 func (s *Sender) Send(ctx context.Context, m Message) error {
 	c := s.cfg
-	from, err := mail.ParseAddress(c.From)
+	from, err := s.from(m)
 	if err != nil {
-		return fmt.Errorf("MAIL_FROM: %w", err)
+		return err
 	}
 	raw := build(from, m, s.publicURL, time.Now())
 
@@ -205,6 +236,11 @@ func build(from *mail.Address, m Message, publicURL string, now time.Time) []byt
 		hdr("List-Unsubscribe-Post", "List-Unsubscribe=One-Click")
 	}
 	hdr("MIME-Version", "1.0")
+	var ics []byte
+	if m.Calendar != nil {
+		ics = organize(*m.Calendar, &sender)
+		m.Attachments = append(slices.Clip(m.Attachments), Attachment{Name: "invite.ics", ContentType: "application/ics", Data: ics})
+	}
 	mixed := "helvetly-mixed-" + rand.Text()
 	if len(m.Attachments) > 0 {
 		hdr("Content-Type", `multipart/mixed; boundary="`+mixed+`"`)
@@ -214,9 +250,9 @@ func build(from *mail.Address, m Message, publicURL string, now time.Time) []byt
 	}
 	b.WriteString("\r\n")
 	parts := []struct{ ct, body string }{{"text/plain", plainText(m)}, {"text/html", layout(m, publicURL)}}
-	if len(m.Calendar) > 0 {
+	if ics != nil {
 		// the .ics has CRLF line ends already; the part after the HTML is the one clients prefer
-		parts = append(parts, struct{ ct, body string }{"text/calendar; method=" + headerSafe(m.CalendarMethod), string(m.Calendar)})
+		parts = append(parts, struct{ ct, body string }{"text/calendar; method=" + headerSafe(string(m.Calendar.Method)), string(ics)})
 	}
 	for _, part := range parts {
 		fmt.Fprintf(&b, "--%s\r\nContent-Type: %s; charset=utf-8\r\nContent-Transfer-Encoding: quoted-printable\r\n\r\n", boundary, part.ct)
@@ -233,7 +269,7 @@ func build(from *mail.Address, m Message, publicURL string, now time.Time) []byt
 		// a quoted-string parameter: a quote or backslash from a typed title must not end it
 		name := strings.NewReplacer(`\`, `\\`, `"`, `\"`).Replace(mime.QEncoding.Encode("utf-8", headerSafe(a.Name)))
 		fmt.Fprintf(&b, "\r\n--%s\r\nContent-Type: %s; name=\"%s\"\r\nContent-Disposition: attachment; filename=\"%s\"\r\n"+
-			"Content-Transfer-Encoding: base64\r\n\r\n", mixed, a.ContentType, name, name)
+			"Content-Transfer-Encoding: base64\r\n\r\n", mixed, cmp.Or(a.ContentType, "application/octet-stream"), name, name)
 		enc := base64.StdEncoding.EncodeToString(a.Data)
 		for len(enc) > 76 {
 			b.WriteString(enc[:76] + "\r\n")
@@ -243,4 +279,19 @@ func build(from *mail.Address, m Message, publicURL string, now time.Time) []byt
 	}
 	fmt.Fprintf(&b, "--%s--\r\n", mixed)
 	return b.Bytes()
+}
+
+// organize makes the sender every event's ORGANIZER: the From address, which SPF, DKIM and DMARC vouch for (an
+// organizer on another domain, such as the business's own, makes Outlook file the invitation as a spoofed one), named
+// as the event names its organizer (the business), else as From.
+func organize(cal ical.Calendar, from *mail.Address) []byte {
+	cal.Events = slices.Clone(cal.Events)
+	for i, e := range cal.Events {
+		name := from.Name
+		if e.Organizer != nil {
+			name = cmp.Or(displayName(e.Organizer.Name), name)
+		}
+		cal.Events[i].Organizer = &ical.Person{Name: name, Email: from.Address}
+	}
+	return cal.Bytes()
 }

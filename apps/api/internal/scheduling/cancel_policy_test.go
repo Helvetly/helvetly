@@ -134,7 +134,7 @@ func memberCancelEmail(t *testing.T, notify bool) {
 		}
 		return
 	}
-	if len(sent) != 2 || sent[0].CalendarMethod != "CANCEL" || sent[1].CalendarMethod != "REQUEST" {
+	if len(sent) != 2 || sent[0].Calendar.Method != "CANCEL" || sent[1].Calendar.Method != "REQUEST" {
 		t.Fatalf("want the cancellation, then the invitation: %+v", sent)
 	}
 	contains(t, "text", sent[0].Text, "In its place, a session is added at the end of the series.", "Added at the end: Fri, 11 Dec 2026")

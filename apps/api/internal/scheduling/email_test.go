@@ -10,16 +10,24 @@ import (
 	"time"
 
 	"helvetly.com/api/internal/mail"
+	"helvetly.com/api/internal/mail/mailtest"
 	"helvetly.com/api/internal/store"
 )
 
-// outbox records the emails instead of sending them.
+// outbox records the emails instead of sending them, each first checked as it would go out (mailtest.CheckSent).
 type outbox struct {
+	t    *testing.T
 	mu   sync.Mutex
 	sent []mail.Message
 }
 
+// musterAG is the business withEmails sends as.
+var musterAG = mail.Brand{Name: "Muster AG", Language: "de", ReplyTo: "office@muster.example"}
+
 func (o *outbox) Send(_ context.Context, m mail.Message) error {
+	if o.t != nil {
+		mailtest.CheckSent(o.t, m.Subject, mailtest.Send(o.t, m, musterAG), musterAG)
+	}
 	o.mu.Lock()
 	defer o.mu.Unlock()
 	o.sent = append(o.sent, m)
@@ -43,9 +51,9 @@ func (p portalAt) CanonicalURL(context.Context, store.Workspace) (string, error)
 
 // withEmails turns the service's emails on, as the business "Muster AG" writing German documents.
 func (e *env) withEmails() (*outbox, *Emails) {
-	box := &outbox{}
+	box := &outbox{t: e.t}
 	em := NewEmails(e.svc, box, portalAt("https://portal.example.com/w/muster"), func(context.Context, string) (mail.Brand, error) {
-		return mail.Brand{Name: "Muster AG", Language: "de", ReplyTo: "office@muster.example"}, nil
+		return musterAG, nil
 	})
 	e.svc.SetNotifier(em)
 	return box, em
@@ -101,13 +109,17 @@ func TestInvitationInTheClientsLanguageAndZone(t *testing.T) {
 		contains(t, c.lang+" html", m.HTML, ">"+c.lead+"</p>", "https://portal.example.com/w/muster/sessions",
 			`href="https://maps.google.com/?q=Bahnhofstrasse+1%2C+Z%C3%BCrich"`)
 		occ := out.Data.Occurrences[0]
-		if m.CalendarMethod != "REQUEST" || len(m.Attachments) != 1 || m.Attachments[0].Name != "invite.ics" ||
-			string(m.Attachments[0].Data) != string(m.Calendar) {
-			t.Fatalf("calendar part and invite.ics: %+v", m.Attachments)
+		sent := mailtest.Send(t, m, musterAG)
+		if m.Calendar.Method != "REQUEST" || string(sent.Attachments["invite.ics"]) != sent.Calendar {
+			t.Fatalf("calendar part and invite.ics: %+v", sent.Attachments)
 		}
-		contains(t, "ics", string(m.Calendar), "METHOD:REQUEST", "UID:"+occ.ID+"@app.example.com", "SEQUENCE:0",
-			"DTSTART:20261201T080000Z", `ORGANIZER;CN="Muster AG":mailto:office@muster.example`, "ATTENDEE", "mailto:anna@mueller.example",
-			"LOCATION:Bahnhofstrasse 1\\, Zürich")
+		// the ORGANIZER is From's address on Helvetly's domain, never the business's own (Outlook reads that as spoofed)
+		contains(t, "ics", sent.Calendar, "METHOD:REQUEST", "UID:"+occ.ID+"@app.example.com", "SEQUENCE:0",
+			"DTSTART:20261201T080000Z", `ORGANIZER;CN="Muster AG":mailto:notifications@helvetly.example`, "CONTACT:Muster AG\\, office@muster.example",
+			"ATTENDEE", "mailto:anna@mueller.example", "LOCATION:Bahnhofstrasse 1\\, Zürich")
+		if strings.Contains(sent.Calendar, "mailto:office@muster.example") || sent.Header.Get("Reply-To") != "office@muster.example" {
+			t.Fatalf("the business's address is the Reply-To and the contact, never a mailto: in the calendar:\n%s", sent.Calendar)
+		}
 	}
 	// The client's own zone first, the business's added.
 	london := e.clientIn(b, "tom@example.com", "en")
@@ -148,7 +160,7 @@ func TestCancellationReasonEmail(t *testing.T) {
 			e.do(b, "POST", path, map[string]any{"reason": strings.Repeat("é", 501)}, http.StatusUnprocessableEntity, nil)
 			e.do(b, "POST", path, map[string]any{"reason": " <script> &\r\nNext, please; "}, http.StatusOK, nil)
 			m := one(t, box)
-			if m.Language != c.lang || strings.Contains(m.HTML, "<script>") || m.CalendarMethod != "CANCEL" || len(m.Attachments) != 1 {
+			if m.Language != c.lang || strings.Contains(m.HTML, "<script>") || m.Calendar == nil || m.Calendar.Method != "CANCEL" {
 				t.Fatalf("unexpected cancellation email: %+v", m)
 			}
 			contains(t, "HTML", m.HTML, ">"+c.label+"</span>", "&lt;script&gt; &amp;<br>Next, please;")
@@ -156,7 +168,7 @@ func TestCancellationReasonEmail(t *testing.T) {
 			if strings.Index(m.Text, c.label+":") > strings.Index(m.Text, wordsOf(c.lang).session+":") {
 				t.Fatalf("reason should precede the session details: %s", m.Text)
 			}
-			ics := strings.ReplaceAll(string(m.Attachments[0].Data), "\r\n ", "")
+			ics := strings.ReplaceAll(string(m.Calendar.Bytes()), "\r\n ", "")
 			contains(t, "ICS", ics, `DESCRIPTION:`+c.label+`: <script> &\nNext\, please\;\n\nBring contract`)
 			if strings.Contains(m.HTML+m.Text+ics, "Private host note") {
 				t.Fatal("private host note leaked into cancellation email")
@@ -182,7 +194,7 @@ func TestSeriesEmails(t *testing.T) {
 	inv := one(t, box)
 	ev := out.Data.Event.ID
 	// One email for the whole series: its master with the holiday as EXDATE and the COUNT as the last session's UNTIL.
-	ics := string(inv.Calendar)
+	ics := string(inv.Calendar.Bytes())
 	contains(t, "series invitation", ics, "UID:"+ev+"@app.example.com", "DTSTART;TZID=Europe/Zurich:20261201T090000",
 		"RRULE:FREQ=WEEKLY;BYDAY=TU;UNTIL=20261229T", "EXDATE;TZID=Europe/Zurich:20261208T090000", "BEGIN:VTIMEZONE")
 	if strings.Contains(ics, "COUNT=") || strings.Contains(ics, "RECURRENCE-ID") {
@@ -195,31 +207,31 @@ func TestSeriesEmails(t *testing.T) {
 	e.do(b, "PATCH", "/api/v1/scheduling/occurrences/"+occs[1].ID, map[string]any{"scope": "this", "starts_local": "2026-12-15T11:00"},
 		http.StatusOK, nil)
 	up := one(t, box)
-	if up.Subject != "Updated: Training" || up.CalendarMethod != "REQUEST" {
+	if up.Subject != "Updated: Training" || up.Calendar.Method != "REQUEST" {
 		t.Fatalf("update %+v", up)
 	}
-	contains(t, "this", string(up.Calendar), "UID:"+ev+"@app.example.com", "RECURRENCE-ID;TZID=Europe/Zurich:20261215T090000",
+	contains(t, "this", string(up.Calendar.Bytes()), "UID:"+ev+"@app.example.com", "RECURRENCE-ID;TZID=Europe/Zurich:20261215T090000",
 		"DTSTART;TZID=Europe/Zurich:20261215T110000", "SEQUENCE:1")
-	if strings.Contains(string(up.Calendar), "RRULE") {
-		t.Fatalf("a change to one session is sent as that VEVENT only: %s", up.Calendar)
+	if strings.Contains(string(up.Calendar.Bytes()), "RRULE") {
+		t.Fatalf("a change to one session is sent as that VEVENT only: %s", up.Calendar.Bytes())
 	}
 
 	// Cancelling one session cancels that instance; cancelling the rest cancels the series' UID.
 	e.do(b, "POST", "/api/v1/scheduling/occurrences/"+occs[0].ID+"/cancel", map[string]any{"scope": "this", "reason": " \n "}, http.StatusOK, nil)
 	cancel := one(t, box)
-	if cancel.CalendarMethod != "CANCEL" || cancel.Subject != "Cancelled: Training" {
+	if cancel.Calendar.Method != "CANCEL" || cancel.Subject != "Cancelled: Training" {
 		t.Fatalf("cancel %+v", cancel)
 	}
-	contains(t, "cancel one", string(cancel.Calendar), "METHOD:CANCEL", "RECURRENCE-ID;TZID=Europe/Zurich:20261201T090000", "STATUS:CANCELLED")
-	if strings.Contains(cancel.HTML+cancel.Text, "Reason") || strings.Contains(string(cancel.Calendar), "DESCRIPTION:") {
+	contains(t, "cancel one", string(cancel.Calendar.Bytes()), "METHOD:CANCEL", "RECURRENCE-ID;TZID=Europe/Zurich:20261201T090000", "STATUS:CANCELLED")
+	if strings.Contains(cancel.HTML+cancel.Text, "Reason") || strings.Contains(string(cancel.Calendar.Bytes()), "DESCRIPTION:") {
 		t.Fatal("blank cancellation reason should be omitted")
 	}
 	e.do(b, "POST", "/api/v1/scheduling/occurrences/"+occs[1].ID+"/cancel", map[string]any{"scope": "following", "reason": "Host unavailable"}, http.StatusOK, nil)
 	all := one(t, box)
-	contains(t, "cancel all", string(all.Calendar), "METHOD:CANCEL", "UID:"+ev+"@app.example.com", "RRULE:", "DESCRIPTION:Reason: Host unavailable")
+	contains(t, "cancel all", string(all.Calendar.Bytes()), "METHOD:CANCEL", "UID:"+ev+"@app.example.com", "RRULE:", "DESCRIPTION:Reason: Host unavailable")
 	contains(t, "cancel all text", all.Text, "Reason: Host unavailable")
-	if strings.Contains(string(all.Calendar), "RECURRENCE-ID") {
-		t.Fatalf("the whole series is cancelled by its UID: %s", all.Calendar)
+	if strings.Contains(string(all.Calendar.Bytes()), "RECURRENCE-ID") {
+		t.Fatalf("the whole series is cancelled by its UID: %s", all.Calendar.Bytes())
 	}
 }
 
@@ -239,8 +251,8 @@ func TestFollowingSplitEmailsBothSeries(t *testing.T) {
 	if len(got) != 2 {
 		t.Fatalf("emails %d, want the old series ended and the new one", len(got))
 	}
-	contains(t, "old series", string(got[0].Calendar), "UID:"+old+"@app.example.com", "UNTIL=20261214", "SEQUENCE:1")
-	contains(t, "new series", string(got[1].Calendar), "UID:"+patched.Data.EventID+"@app.example.com",
+	contains(t, "old series", string(got[0].Calendar.Bytes()), "UID:"+old+"@app.example.com", "UNTIL=20261214", "SEQUENCE:1")
+	contains(t, "new series", string(got[1].Calendar.Bytes()), "UID:"+patched.Data.EventID+"@app.example.com",
 		"DTSTART;TZID=Europe/Zurich:20261215T140000", "RRULE:FREQ=WEEKLY")
 	if patched.Data.EventID == old {
 		t.Fatal("the split made no new event")
@@ -289,7 +301,7 @@ func TestRequestEmailsAndHostNotifications(t *testing.T) {
 	if _, err := e.svc.Answer(ctx, ws, c, resched.ID, "accept"); err != nil {
 		t.Fatal(err)
 	}
-	if up := one(t, box); up.CalendarMethod != "REQUEST" || !strings.Contains(string(up.Calendar), "SEQUENCE:1") {
+	if up := one(t, box); up.Calendar.Method != "REQUEST" || !strings.Contains(string(up.Calendar.Bytes()), "SEQUENCE:1") {
 		t.Fatalf("accepted proposal: update %+v", up)
 	}
 	if n := e.notes(b, "scheduling.proposal_answered"); len(n) != 1 || !strings.Contains(string(n[0].Data), `"answer": "accepted"`) {
@@ -303,7 +315,7 @@ func TestRequestEmailsAndHostNotifications(t *testing.T) {
 	if _, cancelled, err := e.svc.RequestCancel(ctx, ws, c, later.Data.Occurrences[0].ID, "", &note); err != nil || !cancelled {
 		t.Fatalf("on time %v %v", cancelled, err)
 	}
-	if m := one(t, box); m.CalendarMethod != "CANCEL" || strings.Contains(m.HTML+m.Text+string(m.Calendar), note) {
+	if m := one(t, box); m.Calendar.Method != "CANCEL" || strings.Contains(m.HTML+m.Text+string(m.Calendar.Bytes()), note) {
 		t.Fatalf("cancellation %+v", m)
 	}
 	if n := e.notes(b, "scheduling.cancelled_by_client"); len(n) != 1 {
