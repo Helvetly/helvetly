@@ -9,7 +9,7 @@ updated: 2026-11-11
 
 Speichern Sie einmal, was Sie verkaufen, und fügen Sie es dann mit einem Klick zu einer beliebigen Rechnung hinzu.
 
-1. Gehen Sie zu **Produkte und Dienstleistungen** und klicken Sie auf **Neuer Artikel**.
+1. Gehen Sie zu **Produkte & Leistungen** und klicken Sie auf **Neuer Artikel**.
 2. Wählen Sie **Elementtyp**: **Dienst** oder **Produkt**.
 3. Geben Sie **Name** und optional **Beschreibung** ein, das unter dem Namen auf Rechnungszeilen gedruckt wird.
 4. Geben Sie unter **Preis** den **Stückpreis** ein und wählen Sie **Netto** oder **Brutto**. Anschliessend legen Sie die Währung, die Mehrwertsteuerkategorie und den Mehrwertsteuersatz fest.
