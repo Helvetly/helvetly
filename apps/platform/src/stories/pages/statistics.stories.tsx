@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/nextjs-vite'
 import { http, HttpResponse } from 'msw'
-import { expect, userEvent, within } from 'storybook/test'
+import { expect, userEvent, waitFor, within } from 'storybook/test'
 
 import { StatisticsPage } from '@/components/statistics/statistics-page'
 import type { Statistics, VATPeriod } from '@/lib/statistics'
@@ -273,10 +273,13 @@ export const Full: Story = {
       (await section('Unpaid invoices by age')).getByText('61–90 days late'),
     ).toBeVisible()
     // What the amounts are and leave out: in the heading's (?).
-    await userEvent.hover(body().getByRole('button', { name: `About Your year ${year} so far` }))
+    const about = body().getByRole('button', { name: `About Your year ${year} so far` })
+    await userEvent.hover(about)
     await expect(
       (await body().findAllByText(/Not included: 2 documents in EUR/)).length,
     ).toBeGreaterThan(0)
+    await userEvent.unhover(about)
+    await waitFor(() => expect(body().queryByRole('tooltip')).toBeNull())
     await fitsSideways()
   },
 }
