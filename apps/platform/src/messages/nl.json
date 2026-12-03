@@ -7098,5 +7098,6 @@
   "attachFromComputerTip": "Opgeslagen bij de documenten van de klant en dan bijgevoegd. Je kunt bestanden ook hierheen slepen.",
   "attachFromDocuments": "Uit Documenten",
   "attachmentsTooLargeForEmail": "Deze bestanden zijn samen {size}; één e-mail kan hooguit {max} bevatten. Verwijder er een paar, of download ze en verstuur ze zelf.",
-  "sendNowTip": "Verzendt het nu per e-mail naar de klant, met de pdf en het gebruikelijke bericht. Gebruik de paperclip om de e-mail te wijzigen of bestanden toe te voegen."
+  "sendNowTip": "Verzendt het nu per e-mail naar de klant, met de pdf en het gebruikelijke bericht. Gebruik de paperclip om de e-mail te wijzigen of bestanden toe te voegen.",
+  "aiApprovalAccept": "Ik heb gelezen wat Helvetly naar de AI-aanbieder stuurt en ga akkoord met het gebruik van de AI-functies in deze werkruimte."
 }

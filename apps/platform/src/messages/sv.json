@@ -7098,5 +7098,6 @@
   "attachFromComputerTip": "Sparas med kundens dokument och bifogas sedan. Du kan också släppa filer här.",
   "attachFromDocuments": "Från Dokument",
   "attachmentsTooLargeForEmail": "Filerna är sammanlagt {size}; ett e-postmeddelande kan bära högst {max}. Ta bort några, eller ladda ned dem och skicka dem själv.",
-  "sendNowTip": "Skickar det nu med e-post till kunden, med PDF:en och det vanliga meddelandet. Använd gemet för att ändra e-postmeddelandet eller bifoga filer."
+  "sendNowTip": "Skickar det nu med e-post till kunden, med PDF:en och det vanliga meddelandet. Använd gemet för att ändra e-postmeddelandet eller bifoga filer.",
+  "aiApprovalAccept": "Jag har läst vad Helvetly skickar till AI-leverantören och godkänner att AI-funktionerna används i den här arbetsytan."
 }

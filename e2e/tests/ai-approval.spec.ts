@@ -99,11 +99,14 @@ test('a tab still showing an earlier notice is refused, shown the current one an
     (response) =>
       response.url().endsWith('/api/v1/heidi/consent') && response.request().method() === 'PUT',
   )
+  await ask.getByRole('checkbox', { name: /I have read what Helvetly sends/ }).check()
   await ask.getByRole('button', { name: 'Approve and continue' }).click()
   expect((await refused).status()).toBe(409)
   await expect(ask.getByRole('status')).toContainText('This notice has changed since it was shown')
   await expect(ask.getByText(text(current.lead))).toBeVisible()
   expect(await consentOf(api)).toMatchObject({ granted: false }) // never approved on the person's behalf
+
+  await ask.getByRole('checkbox', { name: /I have read what Helvetly sends/ }).check()
 
   await ask.getByRole('button', { name: 'Approve and continue' }).click()
   await expect(
@@ -138,6 +141,7 @@ test('after a withdrawal the next AI use asks again, with the current notice, be
   const ask = page.getByRole('dialog', { name: text(current.title) })
   await expect(ask.getByText(text(current.lead))).toBeVisible()
   expect(uploads).toEqual([])
+  await ask.getByRole('checkbox', { name: /I have read what Helvetly sends/ }).check()
   await ask.getByRole('button', { name: 'Approve and continue' }).click()
   await expect(
     drawer.getByRole('table', { name: 'Records found' }).getByText(name, { exact: true }),
