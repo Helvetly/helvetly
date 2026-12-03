@@ -183,6 +183,7 @@ var unguarded = []string{"/api/v1/auth/", "/api/v1/session", "/api/v1/account/",
 var scopedInHandler = []string{
 	"GET /api/v1/reports/key-figures",
 	"GET /api/v1/reports/active-clients",
+	"GET /api/v1/reports/statistics",
 	"GET /api/v1/heidi/suggestions",
 	"GET /api/v1/heidi/usage",
 	"GET /api/v1/heidi/memory", // a member's personal settings and currently permitted topics

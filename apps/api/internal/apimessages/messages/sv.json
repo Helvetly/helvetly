@@ -1041,6 +1041,7 @@
   "Withholding tax (Quellensteuer) is recorded for work in Switzerland only.": "Källskatt (Quellensteuer) registreras bara för arbete i Schweiz.",
   "Write a new text from the context (and the current text, if any).": "Skriv ny text utifrån sammanhanget och eventuell befintlig text.",
   "XRechnung needs the seller's phone and email recorded when the invoice was issued. Current settings cannot replace missing historical contact details.": "XRechnung kräver säljarens telefonnummer och e-postadress från det att fakturan utfärdades. Dagens inställningar kan inte ersätta kontaktuppgifter som saknas från utfärdandet.",
+  "year must be a year from 2000 to 2100.": "year måste vara ett år från 2000 till 2100.",
   "You are not allowed to do that.": "Du har inte behörighet att göra det.",
   "You can only approve AI use for yourself, in the workspace you are signed in to.": "Du kan bara godkänna AI-användning för dig själv i arbetsytan där du är inloggad.",
   "You can send five reports per hour. Try again later.": "Du kan skicka fem rapporter per timme. Försök igen senare.",

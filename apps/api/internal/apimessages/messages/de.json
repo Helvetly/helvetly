@@ -1041,6 +1041,7 @@
   "Withholding tax (Quellensteuer) is recorded for work in Switzerland only.": "Quellensteuer wird nur für Arbeit in der Schweiz erfasst.",
   "Write a new text from the context (and the current text, if any).": "Schreiben Sie einen neuen Text anhand des Kontexts und des aktuellen Texts, falls vorhanden.",
   "XRechnung needs the seller's phone and email recorded when the invoice was issued. Current settings cannot replace missing historical contact details.": "Eine XRechnung braucht die bei der Rechnungsausstellung hinterlegte Telefonnummer und E-Mail-Adresse des Verkäufers. Aktuelle Einstellungen können fehlende frühere Kontaktdaten nicht ersetzen.",
+  "year must be a year from 2000 to 2100.": "year muss ein Jahr von 2000 bis 2100 sein.",
   "You are not allowed to do that.": "Sie haben keine Berechtigung für diese Aktion.",
   "You can only approve AI use for yourself, in the workspace you are signed in to.": "Sie können der KI-Nutzung nur für sich selbst und in dem Arbeitsbereich zustimmen, in dem Sie angemeldet sind.",
   "You can send five reports per hour. Try again later.": "Sie können fünf Meldungen pro Stunde senden. Versuchen Sie es später nochmals.",

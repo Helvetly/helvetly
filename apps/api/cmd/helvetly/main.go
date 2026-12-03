@@ -59,6 +59,7 @@ import (
 	"helvetly.com/api/internal/salestax/stripetax"
 	"helvetly.com/api/internal/server"
 	"helvetly.com/api/internal/signatures"
+	"helvetly.com/api/internal/statistics"
 	"helvetly.com/api/internal/storage"
 	"helvetly.com/api/internal/store"
 	"helvetly.com/api/internal/templates"
@@ -314,6 +315,7 @@ func run() error {
 	}
 	workspacesSvc.SetNamer(nameModel)
 	dashboardSvc := dashboard.New(db, authSvc)
+	statisticsSvc := statistics.New(db, authSvc, vatReturnSvc)
 	exportSvc := dataexport.New(db, authSvc, files, slog.Default())
 	exportSvc.SetHR(employeesSvc)
 	exportSvc.SetSnapshots(billingSvc.ReserveSnapshot)    // the owner's whole export: its own small allowance
@@ -422,6 +424,7 @@ func run() error {
 		workspacesSvc.Register(mux)
 		customDomainsSvc.Register(mux)
 		dashboardSvc.Register(mux)
+		statisticsSvc.Register(mux)
 		workspaceaudit.New(db, authSvc, files, importModel, aimodel.Budget{DB: db, Pool: aimodel.PoolAutomation, Allowance: billingSvc.AIAutomationTokens, CostAllowance: billingSvc.AIAutomationCost, Now: time.Now}).Register(mux)
 		heidiSvc.Register(mux)
 		aiWriteSvc.Register(mux)
