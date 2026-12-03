@@ -4,6 +4,8 @@ import { delay, http, HttpResponse } from 'msw'
 import { setupServer } from 'msw/node'
 import type { ReactNode } from 'react'
 
+import { heidiApi } from '@/lib/heidi'
+
 import { affectedQueries, RESUME_MS, useHeidiChat } from './use-heidi'
 
 const transcript = [
@@ -280,4 +282,73 @@ test('a successful approved change refreshes the open workspace view', async () 
   await waitFor(() => expect(result.current.heidi.confirmation?.id).toBe('cnf_add'))
   await act(() => result.current.heidi.decide(true))
   await waitFor(() => expect(result.current.view).toEqual(['Ana', 'Mika']))
+})
+
+test('files always go with the message, whatever it says: the model decides on an import', async () => {
+  const chat = vi.spyOn(heidiApi, 'chat').mockResolvedValue(
+    new HttpResponse('data: {"type":"done","usage":{"tokens":0}}\n\n', {
+      headers: { 'Content-Type': 'text/event-stream' },
+    }),
+  )
+  const { result } = renderHook(() => useHeidiChat('invoices', 'user:workspace'), { wrapper })
+  const pdf = new File(['x'], 'invoices.pdf', { type: 'application/pdf' })
+  await act(() => result.current.send('Import these', [pdf]))
+  await waitFor(() => expect(result.current.busy).toBe(false))
+  const form = chat.mock.calls[0]?.[0]
+  expect(form?.getAll('files[]')).toEqual([pdf])
+  expect(form?.has('import_id')).toBe(false)
+  // Nothing came back: the app's own notice, not words put in Heidi's mouth.
+  expect(result.current.messages[1]).toMatchObject({ text: '', notice: 'empty' })
+  chat.mockRestore()
+})
+
+const frames = (...events: object[]) =>
+  new HttpResponse(
+    [...events, { type: 'done', usage: { tokens: 0 } }]
+      .map((event) => `data: ${JSON.stringify(event)}\n\n`)
+      .join(''),
+    { headers: { 'Content-Type': 'text/event-stream' } },
+  )
+
+test('keeps notices from the stream, a refusal reason apart from the answer, and ignores unknown codes', async () => {
+  const replies = [
+    frames({ type: 'text', value: 'Partial answer', notice: 'truncated', generated_by: 'model' }),
+    frames({ type: 'text', value: 'Invoice is locked.', notice: 'failed' }),
+    frames({ type: 'text', value: 'Hi', notice: 'shout' }),
+  ]
+  server.use(http.post('/api/v1/heidi/chat', () => replies.shift()))
+  const { result } = renderHook(() => useHeidiChat('invoices', 'user:workspace'), { wrapper })
+  for (const question of ['One', 'Two', 'Three']) {
+    await act(() => result.current.send(question))
+    await waitFor(() => expect(result.current.busy).toBe(false))
+  }
+  const answers = result.current.messages.filter((message) => message.role === 'assistant')
+  expect(answers[0]).toMatchObject({ text: 'Partial answer', notice: 'truncated' })
+  expect(answers[1]).toMatchObject({ text: '', notice: 'failed', noticeText: 'Invoice is locked.' })
+  expect(answers[2]?.text).toBe('Hi')
+  expect(answers[2]?.notice).toBeUndefined()
+})
+
+test('a stored conversation keeps its notices', async () => {
+  store(1)
+  server.use(
+    http.get('/api/v1/heidi/conversations/:id', () =>
+      HttpResponse.json({
+        data: [
+          { id: 'm1', role: 'assistant', text: '', notice: 'withheld', generated_by: 'helvetly' },
+          { id: 'm2', role: 'assistant', text: 'Already sent.', notice: 'failed' },
+          { id: 'm3', role: 'assistant', text: 'Hello', notice: 'bogus' },
+        ],
+      }),
+    ),
+  )
+  const { result } = renderHook(() => useHeidiChat('invoices', 'user:workspace'), { wrapper })
+  await waitFor(() => expect(result.current.messages).toHaveLength(3))
+  expect(result.current.messages[0]).toMatchObject({ text: '', notice: 'withheld' })
+  expect(result.current.messages[1]).toMatchObject({
+    text: '',
+    notice: 'failed',
+    noticeText: 'Already sent.',
+  })
+  expect(result.current.messages[2]?.notice).toBeUndefined()
 })

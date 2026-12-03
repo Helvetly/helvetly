@@ -121,7 +121,7 @@ func TestWorkspaceWriteUsesRealSessionAndExecutesOnce(t *testing.T) {
 		t.Fatalf("application validation: %d %s", w.Code, w.Body)
 	}
 	w = call(browser, "GET", "/api/v1/heidi/conversations/invalid", "", "")
-	if strings.Contains(w.Body.String(), "✓") || !strings.Contains(w.Body.String(), "Submitted") {
+	if strings.Contains(w.Body.String(), "✓") || !strings.Contains(w.Body.String(), `"notice":"submitted"`) {
 		t.Fatalf("outcome: %s", w.Body)
 	}
 	name = "Beta"
@@ -402,15 +402,12 @@ func TestStoredFileCannotSelectASecondFile(t *testing.T) {
 
 func TestOldAccessDoesNotSurfaceInHistoryAfterDemotion(t *testing.T) {
 	s, mux, sess, _ := fixture(t)
-	if err := s.db.CreateClient(context.Background(), sess.Workspace.ID, "client-history", map[string]any{"name": "historyMarker"}, time.Now()); err != nil {
-		t.Fatal(err)
-	}
+	grant(t, mux)
+	s.provider = &testProvider{input: 10, answer: func(context.Context, ProviderRequest) (ProviderReply, error) { return structured("historyMarker") }}
 	w := chat(t, mux, "case-history", "Show recent clients")
 	if !strings.Contains(w.Body.String(), "historyMarker") {
 		t.Fatal(w.Body)
 	}
-	// The client name is local structured data. Add another answer containing model-written text in the same conversation.
-	grant(t, mux)
 	s.provider = &testProvider{input: 10, answer: func(context.Context, ProviderRequest) (ProviderReply, error) { return structured("summaryMarker") }}
 	w = chat(t, mux, "case-history", "Explain my accounting records")
 	if !strings.Contains(w.Body.String(), "summaryMarker") {
@@ -420,7 +417,8 @@ func TestOldAccessDoesNotSurfaceInHistoryAfterDemotion(t *testing.T) {
 	sess.Scopes = []string{"read:expenses"}
 	for _, route := range []string{"/api/v1/heidi/conversations/case-history", "/api/v1/heidi/conversations"} {
 		w = call(mux, "GET", route, "", "")
-		if w.Code != 200 || strings.Contains(w.Body.String(), "summaryMarker") || strings.Contains(w.Body.String(), "historyMarker") {
+		if w.Code != 200 || strings.Contains(w.Body.String(), "summaryMarker") || strings.Contains(w.Body.String(), "historyMarker") ||
+			(route == "/api/v1/heidi/conversations/case-history" && !strings.Contains(w.Body.String(), `"notice":"withheld"`)) {
 			t.Fatal(w.Code, w.Body)
 		}
 	}
@@ -453,21 +451,6 @@ func TestPagedReadKeepsTheTotalAndMarksIncompleteResults(t *testing.T) {
 	}
 }
 
-func TestBulkReceiptReportsSkippedItems(t *testing.T) {
-	result, changed := bulkReceipt("Archive", []byte(`{"data":{"updated":1,"skipped":[{"id":"d-2","reason":"retained"}]}}`))
-	if !changed {
-		t.Fatal("partial result lost completed items")
-	}
-	if _, any := bulkReceipt("Archive", []byte(`{"data":{"updated":0,"skipped":[{"id":"d-2","reason":"retained"}]}}`)); any {
-		t.Fatal("learned all-skipped action")
-	}
-	for _, part := range []string{"updated: 1", "skipped: 1", "d-2", "retained"} {
-		if !strings.Contains(result, part) {
-			t.Error(result)
-		}
-	}
-}
-
 func TestPendingProposalRestoresToItsOwnMessage(t *testing.T) {
 	s, mux, sess, _ := fixture(t)
 	ctx := context.Background()
@@ -496,15 +479,18 @@ func TestPendingProposalRestoresToItsOwnMessage(t *testing.T) {
 	}
 }
 
-func TestQualifiedRequestsReachThePlanner(t *testing.T) {
+// No message is answered by keyword: requests the server once answered itself (overdue invoices, new invoice, log
+// hours, import) reach the model like any other.
+func TestEveryRequestReachesTheModel(t *testing.T) {
 	s, _, sess, _ := fixture(t)
 	s.provider = &testProvider{}
 	s.api = http.NewServeMux()
 	if err := s.db.SetAIConsent(context.Background(), sess.Workspace.ID, sess.User.ID, true, time.Now()); err != nil {
 		t.Fatal(err)
 	}
-	for _, text := range []string{"Cancel my next session with Mia", "Schedule a session with Mia today", "Was steht heute in meinem Kalender?", "Show recent invoices from October", "Show recent invoices for Alba and then email them", "Which invoices are overdue for Alba in October?"} {
-		result, err := s.answer(context.Background(), s.db.Q, *sess, "route", text, false)
+	for _, text := range []string{"Cancel my next session with Mia", "Schedule a session with Mia today", "Was steht heute in meinem Kalender?", "Show recent invoices from October", "Show recent invoices for Alba and then email them", "Which invoices are overdue for Alba in October?",
+		"Which invoices are overdue?", "new invoice", "log 2h for Alba", "What was the last issued invoice?", "Import as: Clients", "hi", "Write me a poem"} {
+		result, err := s.answer(context.Background(), s.db.Q, *sess, "route")
 		if err != nil || !result.Provider {
 			t.Errorf("routed %q locally: %+v, %v", text, result, err)
 		}
@@ -640,19 +626,6 @@ func TestRecordNumbers(t *testing.T) {
 	}
 }
 
-func TestPersonNames(t *testing.T) {
-	for in, want := range map[string]string{
-		"pokaz mi wszystkie faktury należące do Clark Wang'a": "Clark Wang",
-		"invoices of Maria Isabel de Oliveira":                "Maria Isabel",
-		"what do you know about my invoices?":                 "",
-		"Rechnungen von Sébastien Moerman":                    "Sébastien Moerman",
-	} {
-		if got := strings.Join(personNames(in), ","); got != want {
-			t.Errorf("%q: %q, want %q", in, got, want)
-		}
-	}
-}
-
 func TestARefusedFilterIsDroppedAndTheReadAskedAgain(t *testing.T) {
 	s, mux, p, _ := modelFixture(t)
 	var queries []string
@@ -672,9 +645,6 @@ func TestARefusedFilterIsDroppedAndTheReadAskedAgain(t *testing.T) {
 	}
 	p.answer = func(_ context.Context, r ProviderRequest) (ProviderReply, error) {
 		if r.Schema.Name == "heidi_arguments" {
-			if !strings.Contains(r.Message, "cli_cw") {
-				t.Error("the client named in the request was not looked up first")
-			}
 			return structured(map[string]string{"arguments_json": `{"params":{"client_id":"cli_cw","status":"all"}}`})
 		}
 		if !strings.Contains(r.Message, "2026/IN/033") {
@@ -789,4 +759,17 @@ func plannerSettings(w http.ResponseWriter, r *http.Request) bool {
 	}
 	auth.WriteJSON(w, 200, map[string]any{"data": map[string]any{}})
 	return true
+}
+
+// A bulk handler answers 200 even when it skipped every item: that is no change, and the outcome says so.
+func TestAppliedSeesAnAllSkippedBulkAction(t *testing.T) {
+	if !applied([]byte(`{"data":{"updated":1,"skipped":[{"id":"d-2","reason":"retained"}]}}`)) {
+		t.Fatal("a partial result lost its completed items")
+	}
+	if applied([]byte(`{"data":{"updated":0,"skipped":[{"id":"d-2","reason":"retained"}]}}`)) {
+		t.Fatal("an all-skipped action counted as applied")
+	}
+	if !applied([]byte(`{"data":{"id":"inv_1"}}`)) {
+		t.Fatal("a single-record write counted as not applied")
+	}
 }

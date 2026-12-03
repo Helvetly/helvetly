@@ -418,8 +418,8 @@
   "Heidi changes data only after you confirm.": "Heidi změní údaje až po vašem potvrzení.",
   "Heidi couldn't answer right now. Nothing was changed. Try again in a moment.": "Heidi teď nedokázala odpovědět. Žádné změny se neprovedly. Zkuste to za chvíli znovu.",
   "Heidi is busy right now. Try again in a minute.": "Heidi právě pracuje na jiném požadavku. Zkuste to za minutu znovu.",
-  "Heidi is still finishing an earlier request. Nothing was changed. Try again in a moment; local commands still work.": "Heidi ještě dokončuje předchozí požadavek. Žádné změny se neprovedly. Zkuste to za chvíli znovu. Místní příkazy jsou stále dostupné.",
-  "Heidi's model answers are paused while the service's AI budget is being updated. Local commands remain available.": "Odpovědi modelu Heidi jsou pozastavené, dokud se neaktualizuje rozpočet služby na AI. Místní příkazy jsou stále dostupné.",
+  "Heidi is still finishing an earlier request. Nothing was changed. Try again in a moment.": "Heidi ještě dokončuje předchozí požadavek. Žádné změny se neprovedly. Zkuste to za chvíli znovu.",
+  "Heidi's model answers are paused while the service's AI budget is being updated.": "Odpovědi modelu Heidi jsou pozastavené, dokud se neaktualizuje rozpočet služby na AI.",
   "Helvetly keeps this folder for your records, so it can't be renamed, moved or deleted.": "Helvetly v této složce uchovává záznamy, proto ji nelze přejmenovat, přesunout ani smazat.",
   "Idempotency-Key may be at most 128 bytes.": "Idempotency-Key může mít nejvýše 128 bajtů.",
   "Improve the current text: clearer, correct grammar and spelling, same meaning and facts.": "Upravte aktuální text, aby byl jasnější a gramaticky i pravopisně správný. Zachovejte význam a fakta.",
@@ -1042,7 +1042,6 @@
   "Withholding tax (Quellensteuer) is recorded for work in Switzerland only.": "Srážková daň (Quellensteuer) se eviduje pouze u práce ve Švýcarsku.",
   "Write a new text from the context (and the current text, if any).": "Napište nový text na základě kontextu a případného stávajícího textu.",
   "XRechnung needs the seller's phone and email recorded when the invoice was issued. Current settings cannot replace missing historical contact details.": "XRechnung vyžaduje telefon a e-mail dodavatele zaznamenané při vystavení faktury. Aktuální nastavení nemůže nahradit chybějící původní kontaktní údaje.",
-  "year must be a year from 2000 to 2100.": "year musí být rok od 2000 do 2100.",
   "You are not allowed to do that.": "K této akci nemáte oprávnění.",
   "You can only approve AI use for yourself, in the workspace you are signed in to.": "Použití AI můžete schválit pouze za sebe v pracovním prostoru, do kterého jste přihlášeni.",
   "You can send five reports per hour. Try again later.": "Za hodinu můžete odeslat pět hlášení. Zkuste to později.",
@@ -1065,8 +1064,11 @@
   "Choose notice, cutoff, week or month.": "Vyberte notice, cutoff, week nebo month.",
   "Enter a time from 00:00 to 24:00.": "Zadejte čas od 00:00 do 24:00.",
   "Choose a cancellation deadline, or null for the workspace's.": "Vyberte lhůtu pro zrušení, nebo null pro lhůtu pracovního prostoru.",
-  "The attachments are larger than one email can carry. Send fewer files, or download them to send yourself.": "Přílohy jsou větší, než jeden e-mail unese. Pošlete méně souborů, nebo je stáhněte a pošlete sami.",
   "Enter a percentage above 0 and up to 100 with at most two decimals.": "Zadejte procento vyšší než 0 a nejvýše 100, s nejvýše dvěma desetinnými místy.",
   "Enter an amount above 0 with at most two decimals.": "Zadejte částku vyšší než 0, s nejvýše dvěma desetinnými místy.",
-  "Send lines, percent or amount, not more than one.": "Pošlete řádky, procento nebo částku, ne více z nich najednou."
+  "Send lines, percent or amount, not more than one.": "Pošlete řádky, procento nebo částku, ne více z nich najednou.",
+  "The attachments are larger than one email can carry. Send fewer files, or download them to send yourself.": "Přílohy jsou větší, než jeden e-mail unese. Pošlete méně souborů, nebo je stáhněte a pošlete sami.",
+  "None of the selected records changed.": "Žádný z vybraných záznamů se nezměnil.",
+  "The credit note draft was created but not issued. Issue it on the invoice.": "Koncept dobropisu byl vytvořen, ale nebyl vystaven. Vystavte ho u faktury.",
+  "year must be a year from 2000 to 2100.": "year musí být rok od 2000 do 2100."
 }

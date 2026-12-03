@@ -36,10 +36,10 @@ type upload struct {
 
 // input is one chat message: its text, the conversation, and either attachments or the import its files went to.
 type input struct {
-	conversation, message, importID string
-	path                            string // the app screen it was sent from; context only, never for access
-	lang                            string // the interface's language, Heidi's last fallback for the reply's
-	files                           []upload
+	conversation, message string
+	path                  string // the app screen it was sent from; context only, never for access
+	lang                  string // the interface's language, Heidi's last fallback for the reply's
+	files                 []upload
 }
 
 func readInput(w http.ResponseWriter, r *http.Request) (input, error) {
@@ -56,7 +56,7 @@ func readInput(w http.ResponseWriter, r *http.Request) (input, error) {
 	f := r.MultipartForm
 	bad := func(message string) (input, error) { return input{}, invalid(message) }
 	for k, v := range f.Value {
-		if !slices.Contains([]string{"message", "conversation_id", "page", "path", "import_id", "lang", "controls", "search"}, k) || len(v) != 1 {
+		if !slices.Contains([]string{"message", "conversation_id", "page", "path", "lang", "controls", "search"}, k) || len(v) != 1 {
 			return bad("The message contains repeated or unknown fields.")
 		}
 	}
@@ -93,10 +93,6 @@ func readInput(w http.ResponseWriter, r *http.Request) (input, error) {
 	}
 	if len(f.File["files[]"]) > 4 {
 		return bad("Send up to four attachments.")
-	}
-	importID := value("import_id")
-	if importID != "" && (!importIDPattern.MatchString(importID) || len(f.File["files[]"]) > 0) {
-		return bad("Send either attachments or the import their files went to.")
 	}
 	files := []upload{}
 	sums := map[string]string{}
@@ -140,11 +136,10 @@ func readInput(w http.ResponseWriter, r *http.Request) (input, error) {
 		}
 		files = append(files, upload{Header: h, Name: name, Type: ct, Hash: sum, ModelFile: modelFile})
 	}
-	return input{conversation: id, message: message, importID: importID, path: screenPath, lang: value("lang"), files: files}, nil
+	return input{conversation: id, message: message, path: screenPath, lang: value("lang"), files: files}, nil
 }
 
 var (
-	importIDPattern = regexp.MustCompile(`^imp_[A-Za-z0-9_-]{1,64}$`)
 	// pagePath is a relative app path: it reaches the model's instructions, so nothing but lowercase path segments.
 	pagePath = regexp.MustCompile(`^/[a-z0-9/-]{0,100}$`)
 )
@@ -254,8 +249,6 @@ func (s *Service) storeUploads(ctx context.Context, q store.Q, sess store.Sessio
 	return nil
 }
 
-const localHelp = "I can still show overdue or recent invoices, expenses, clients, documents and engagement balances, and log work after your confirmation. Attachments are saved in Documents; they have not been analyzed."
-
 func (s *Service) chat(w http.ResponseWriter, r *http.Request, sess store.Session) error {
 	st := &stream{w: w}
 	defer st.keepAlive(s.keepAlive)()
@@ -288,11 +281,7 @@ func (s *Service) turn(w http.ResponseWriter, r *http.Request, sess store.Sessio
 	var result turn
 	err = s.db.Tx(r.Context(), func(q store.Q) error {
 		var e error
-		if in.importID != "" {
-			result, e = importTurn(r.Context(), q, sess, in.importID)
-			return e
-		}
-		result, e = s.answer(r.Context(), q, sess, id, message, len(files) > 0)
+		result, e = s.answer(r.Context(), q, sess, id)
 		return e
 	})
 	if err != nil {
@@ -305,24 +294,19 @@ func (s *Service) turn(w http.ResponseWriter, r *http.Request, sess store.Sessio
 				return err
 			}
 		}
-		section, howTo := guideAnswer(message)
 		switch {
-		case (s.provider == nil || !consent.Granted) && howTo && len(files) == 0:
-			result.Text = section + "\n\n_From the Helvetly guide. If this does not answer it, tell us in Help & feedback._"
-			result.Provider = false
 		case s.provider == nil:
-			result.Text = "This message needs an AI model. OpenAI is not configured for this server. " + localHelp
+			result.Notice = noticeNoModel
 			result.Provider = false
 		case !consent.Granted:
-			result.Text = "This message needs an AI model, and you have not approved AI use in this workspace yet. Nothing was sent to OpenAI. " + localHelp
+			result.Notice = noticeNoApproval
 			result.Provider = false
 		default:
 			progress := func(label string) { _ = st.status(label) }
-			result, err = s.modelAnswer(r, sess, id, message, in.path, uiLanguage(r, in.lang), files, localVerdict(message) == inScope, progress)
+			result, err = s.modelAnswer(r, sess, id, message, in.path, uiLanguage(r, in.lang), files, progress)
 			if err != nil {
 				return err
 			}
-			result.Text = numberedSteps(result.Text)
 		}
 	}
 	written := []string{}
@@ -368,8 +352,7 @@ func (s *Service) turn(w http.ResponseWriter, r *http.Request, sess store.Sessio
 			for _, f := range files {
 				user.Attachments = append(user.Attachments, f.Name)
 			}
-			user.Attachments = append(user.Attachments, result.importFiles...)
-			assistant := Message{Access: accessKey(sess), ID: auth.NewID("msg"), Role: "assistant", Text: result.Text, Actions: result.Actions, Records: result.Records, Form: result.Form, ImportID: result.ImportID, GeneratedBy: result.generatedBy()}
+			assistant := Message{Access: accessKey(sess), ID: auth.NewID("msg"), Role: "assistant", Text: result.Text, Notice: result.Notice, Actions: result.Actions, Records: result.Records, Form: result.Form, GeneratedBy: result.generatedBy()}
 			if result.Confirmation != nil {
 				assistant.ProposalID = result.Confirmation.ID
 			}

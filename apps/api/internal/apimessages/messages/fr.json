@@ -418,8 +418,8 @@
   "Heidi changes data only after you confirm.": "Heidi ne modifie les données qu’après votre confirmation.",
   "Heidi couldn't answer right now. Nothing was changed. Try again in a moment.": "Heidi n’a pas pu répondre. Aucune modification n’a été effectuée. Réessayez dans un instant.",
   "Heidi is busy right now. Try again in a minute.": "Heidi est occupée. Réessayez dans une minute.",
-  "Heidi is still finishing an earlier request. Nothing was changed. Try again in a moment; local commands still work.": "Heidi traite encore une demande précédente. Aucune modification n’a été effectuée. Réessayez dans un instant. Les commandes locales restent disponibles.",
-  "Heidi's model answers are paused while the service's AI budget is being updated. Local commands remain available.": "Les réponses du modèle de Heidi sont en pause pendant la mise à jour du budget IA du service. Les commandes locales restent disponibles.",
+  "Heidi is still finishing an earlier request. Nothing was changed. Try again in a moment.": "Heidi traite encore une demande précédente. Aucune modification n’a été effectuée. Réessayez dans un instant.",
+  "Heidi's model answers are paused while the service's AI budget is being updated.": "Les réponses du modèle de Heidi sont en pause pendant la mise à jour du budget IA du service.",
   "Helvetly keeps this folder for your records, so it can't be renamed, moved or deleted.": "Helvetly conserve les documents dans ce dossier. Il ne peut donc pas être renommé, déplacé ou supprimé.",
   "Idempotency-Key may be at most 128 bytes.": "Idempotency-Key ne doit pas dépasser 128 octets.",
   "Improve the current text: clearer, correct grammar and spelling, same meaning and facts.": "Améliorez le texte actuel : rendez-le plus clair et corrigez la grammaire et l’orthographe en conservant le sens et les faits.",
@@ -1042,7 +1042,6 @@
   "Withholding tax (Quellensteuer) is recorded for work in Switzerland only.": "L’impôt à la source (Quellensteuer) n’est enregistré que pour le travail effectué en Suisse.",
   "Write a new text from the context (and the current text, if any).": "Rédigez un nouveau texte à partir du contexte et, le cas échéant, du texte actuel.",
   "XRechnung needs the seller's phone and email recorded when the invoice was issued. Current settings cannot replace missing historical contact details.": "XRechnung exige le numéro de téléphone et l’adresse e-mail du vendeur enregistrés à l’émission de la facture. Les paramètres actuels ne peuvent pas remplacer les coordonnées manquantes de l’époque.",
-  "year must be a year from 2000 to 2100.": "year doit être une année de 2000 à 2100.",
   "You are not allowed to do that.": "Vous n’avez pas l’autorisation d’effectuer cette action.",
   "You can only approve AI use for yourself, in the workspace you are signed in to.": "Vous ne pouvez approuver l’utilisation de l’IA que pour vous-même, dans l’espace de travail où vous êtes connecté.",
   "You can send five reports per hour. Try again later.": "Vous pouvez envoyer cinq signalements par heure. Réessayez plus tard.",
@@ -1065,8 +1064,11 @@
   "Choose notice, cutoff, week or month.": "Choisissez notice, cutoff, week ou month.",
   "Enter a time from 00:00 to 24:00.": "Saisissez une heure entre 00:00 et 24:00.",
   "Choose a cancellation deadline, or null for the workspace's.": "Choisissez un délai d’annulation, ou null pour celui de l’espace de travail.",
-  "The attachments are larger than one email can carry. Send fewer files, or download them to send yourself.": "Les pièces jointes sont plus volumineuses qu'un e-mail ne peut en contenir. Envoyez moins de fichiers, ou téléchargez-les pour les envoyer vous-même.",
   "Enter a percentage above 0 and up to 100 with at most two decimals.": "Saisissez un pourcentage supérieur à 0 et jusqu'à 100, avec au plus deux décimales.",
   "Enter an amount above 0 with at most two decimals.": "Saisissez un montant supérieur à 0, avec au plus deux décimales.",
-  "Send lines, percent or amount, not more than one.": "Envoyez des lignes, un pourcentage ou un montant, pas plusieurs à la fois."
+  "Send lines, percent or amount, not more than one.": "Envoyez des lignes, un pourcentage ou un montant, pas plusieurs à la fois.",
+  "The attachments are larger than one email can carry. Send fewer files, or download them to send yourself.": "Les pièces jointes sont plus volumineuses qu'un e-mail ne peut en contenir. Envoyez moins de fichiers, ou téléchargez-les pour les envoyer vous-même.",
+  "None of the selected records changed.": "Aucun des éléments sélectionnés n’a été modifié.",
+  "The credit note draft was created but not issued. Issue it on the invoice.": "Le brouillon d’avoir a été créé mais pas émis. Émettez-le depuis la facture.",
+  "year must be a year from 2000 to 2100.": "year doit être une année de 2000 à 2100."
 }

@@ -3,7 +3,6 @@ package heidi
 import (
 	"context"
 	"encoding/json"
-	"fmt"
 	"strings"
 	"testing"
 	"time"
@@ -19,33 +18,6 @@ func (noEngagements) AssistantList(context.Context, store.Q, store.Session, stri
 }
 func (noEngagements) AssistantLog(context.Context, store.Q, store.Session, string, string, string, string, *string) (store.EngagementEntry, error) {
 	return store.EngagementEntry{}, nil
-}
-
-// Every suggestion is answered without a model: by a local command or by a guide section.
-func TestSuggestionsAreAnswerable(t *testing.T) {
-	s, _, sess, _ := fixture(t)
-	s.engagements = noEngagements{}
-	prompts := []string{}
-	for _, topic := range topics {
-		prompts = append(prompts, topic.Prompt)
-	}
-	for _, topic := range clientTopics {
-		prompts = append(prompts, fmt.Sprintf(topic.Prompt, "Müller AG"))
-	}
-	for _, prompt := range prompts {
-		var result turn
-		err := s.db.Tx(context.Background(), func(q store.Q) error {
-			var e error
-			result, e = s.answer(context.Background(), q, *sess, "thread", prompt, false)
-			return e
-		})
-		if err != nil {
-			t.Fatalf("%q: %v", prompt, err)
-		}
-		if _, howTo := guideAnswer(prompt); result.Provider && !howTo {
-			t.Errorf("%q needs a model", prompt)
-		}
-	}
 }
 
 func TestSuggestionsFollowThePage(t *testing.T) {

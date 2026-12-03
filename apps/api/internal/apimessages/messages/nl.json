@@ -418,8 +418,8 @@
   "Heidi changes data only after you confirm.": "Heidi wijzigt pas gegevens nadat je bevestigt.",
   "Heidi couldn't answer right now. Nothing was changed. Try again in a moment.": "Heidi kon nu geen antwoord geven. Er is niets gewijzigd. Probeer het zo nog eens.",
   "Heidi is busy right now. Try again in a minute.": "Heidi is op dit moment bezig. Probeer het over een minuut opnieuw.",
-  "Heidi is still finishing an earlier request. Nothing was changed. Try again in a moment; local commands still work.": "Heidi rondt nog een eerder verzoek af. Er is niets gewijzigd. Probeer het zo nog eens. Lokale opdrachten werken nog.",
-  "Heidi's model answers are paused while the service's AI budget is being updated. Local commands remain available.": "Antwoorden van Heidi zijn tijdelijk gepauzeerd terwijl het AI-budget van de dienst wordt bijgewerkt. Lokale opdrachten blijven beschikbaar.",
+  "Heidi is still finishing an earlier request. Nothing was changed. Try again in a moment.": "Heidi rondt nog een eerder verzoek af. Er is niets gewijzigd. Probeer het zo nog eens.",
+  "Heidi's model answers are paused while the service's AI budget is being updated.": "Antwoorden van Heidi zijn tijdelijk gepauzeerd terwijl het AI-budget van de dienst wordt bijgewerkt.",
   "Helvetly keeps this folder for your records, so it can't be renamed, moved or deleted.": "Helvetly bewaart deze map voor zakelijke documenten. Je kunt de map daarom niet hernoemen, verplaatsen of verwijderen.",
   "Idempotency-Key may be at most 128 bytes.": "Idempotency-Key mag maximaal 128 bytes zijn.",
   "Improve the current text: clearer, correct grammar and spelling, same meaning and facts.": "Verbeter de huidige tekst: maak die duidelijker en corrigeer grammatica en spelling. Behoud de betekenis en de feiten.",
@@ -1042,7 +1042,6 @@
   "Withholding tax (Quellensteuer) is recorded for work in Switzerland only.": "Bronbelasting (Quellensteuer) wordt alleen vastgelegd voor werk in Zwitserland.",
   "Write a new text from the context (and the current text, if any).": "Schrijf een nieuwe tekst op basis van de context en de eventuele huidige tekst.",
   "XRechnung needs the seller's phone and email recorded when the invoice was issued. Current settings cannot replace missing historical contact details.": "Voor XRechnung moeten het telefoonnummer en e-mailadres van de verkoper zijn vastgelegd toen de factuur werd uitgegeven. De huidige instellingen kunnen ontbrekende historische contactgegevens niet vervangen.",
-  "year must be a year from 2000 to 2100.": "year moet een jaar van 2000 tot en met 2100 zijn.",
   "You are not allowed to do that.": "Je mag dat niet doen.",
   "You can only approve AI use for yourself, in the workspace you are signed in to.": "Je kunt alleen voor jezelf toestemming geven voor het gebruik van AI in de werkruimte waarin je bent ingelogd.",
   "You can send five reports per hour. Try again later.": "Je kunt vijf meldingen per uur sturen. Probeer het later opnieuw.",
@@ -1065,8 +1064,11 @@
   "Choose notice, cutoff, week or month.": "Kies notice, cutoff, week of month.",
   "Enter a time from 00:00 to 24:00.": "Voer een tijd in van 00:00 tot 24:00.",
   "Choose a cancellation deadline, or null for the workspace's.": "Kies een annuleringstermijn, of null voor die van de werkruimte.",
-  "The attachments are larger than one email can carry. Send fewer files, or download them to send yourself.": "De bijlagen zijn groter dan één e-mail kan bevatten. Verstuur minder bestanden, of download ze en verstuur ze zelf.",
   "Enter a percentage above 0 and up to 100 with at most two decimals.": "Voer een percentage boven 0 en tot 100 in, met hoogstens twee decimalen.",
   "Enter an amount above 0 with at most two decimals.": "Voer een bedrag boven 0 in, met hoogstens twee decimalen.",
-  "Send lines, percent or amount, not more than one.": "Stuur regels, een percentage of een bedrag, niet meer dan één daarvan."
+  "Send lines, percent or amount, not more than one.": "Stuur regels, een percentage of een bedrag, niet meer dan één daarvan.",
+  "The attachments are larger than one email can carry. Send fewer files, or download them to send yourself.": "De bijlagen zijn groter dan één e-mail kan bevatten. Verstuur minder bestanden, of download ze en verstuur ze zelf.",
+  "None of the selected records changed.": "Geen van de geselecteerde records is gewijzigd.",
+  "The credit note draft was created but not issued. Issue it on the invoice.": "Het concept van de creditnota is aangemaakt maar niet uitgegeven. Geef het uit bij de factuur.",
+  "year must be a year from 2000 to 2100.": "year moet een jaar van 2000 tot en met 2100 zijn."
 }

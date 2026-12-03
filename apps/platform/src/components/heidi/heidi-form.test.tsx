@@ -92,3 +92,21 @@ test('a form without the import intent never navigates', async () => {
   await userEvent.click(screen.getByRole('button', { name: 'Continue' }))
   expect(push).not.toHaveBeenCalled()
 })
+
+test('an import form is worded by the app and still answers with the server label', async () => {
+  const onSubmit = vi.fn<(text: string, files: File[]) => void>()
+  const importForm: HeidiForm = {
+    id: 'frm_1',
+    question: 'Server question',
+    intent: 'import',
+    fields: [{ kind: 'choice', name: 'kind', label: 'Server label', options: ['Clients'] }],
+  }
+  render(<HeidiFormView form={importForm} disabled={false} onSubmit={onSubmit} />)
+
+  expect(screen.getByRole('form', { name: 'What do the files contain?' })).toBeVisible()
+  expect(screen.queryByText('Server question')).not.toBeInTheDocument()
+  await userEvent.click(screen.getByRole('radio', { name: 'Clients' }))
+  expect(screen.getByRole('radiogroup', { name: 'Import as' })).toBeVisible()
+  await userEvent.click(screen.getByRole('button', { name: 'Continue' }))
+  expect(onSubmit).toHaveBeenCalledExactlyOnceWith('Server label: Clients', [])
+})

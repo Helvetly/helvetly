@@ -55,7 +55,7 @@ func TestAnAnswerCutShortByItsOutputBudgetIsShownWithANote(t *testing.T) {
 	s.provider = p
 	grant(t, mux)
 	w := chat(t, mux, "cut", "How do I refund 16 of 24 prepaid lessons on an invoice with 6 instalments?")
-	if w.Code != 200 || !strings.Contains(w.Body.String(), "Refund 16 of 24 lessons:") || !strings.Contains(w.Body.String(), "This answer was cut short") ||
+	if w.Code != 200 || !strings.Contains(w.Body.String(), "Refund 16 of 24 lessons:") || !strings.Contains(w.Body.String(), `"notice":"truncated"`) ||
 		!strings.Contains(w.Body.String(), `"type":"done"`) {
 		t.Fatalf("%d %s", w.Code, w.Body)
 	}

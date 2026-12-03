@@ -335,11 +335,7 @@ func (s *Service) execute(r *http.Request, sess store.Session, c workspaceComman
 		if err := s.requireCurrentAccess(r.Context(), s.db.Q, r, sess); err != nil {
 			return nil, err
 		}
-		t, err := s.latestInvoice(r.Context(), s.db.Q, sess, "en")
-		if err != nil {
-			return nil, err
-		}
-		return json.Marshal(map[string]any{"summary": t.Text, "records": t.Records})
+		return s.latestInvoice(r.Context(), s.db.Q, sess)
 	}
 	result, err := s.dispatch(r, sess, c, 256<<10)
 	if err != nil {

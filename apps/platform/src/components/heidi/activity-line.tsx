@@ -3,6 +3,7 @@ import { cn } from '@helvetly/ui/lib/utils'
 import { Check, ChevronRight, LoaderCircle } from 'lucide-react'
 import { useEffect, useId, useState } from 'react'
 
+import { heidiStepLabel } from '@/lib/heidi'
 import { translate } from '@/lib/i18n'
 
 import type { ChatMessage } from './use-heidi'
@@ -89,7 +90,7 @@ function Worked({ ms, steps }: { ms: number; steps: string[] }) {
               className="flex items-center gap-1.5 text-caption text-muted-foreground"
             >
               <Check aria-hidden className="size-3 shrink-0 text-heidi/70" />
-              {step}
+              {heidiStepLabel(step)}
             </li>
           ))}
         </ol>
@@ -108,7 +109,11 @@ export function ActivityLine({ message }: { message: ChatMessage }) {
   if (streaming) {
     const elapsed = (message.workedMs ?? 0) + (message.startedAt ? now - message.startedAt : 0)
     const label =
-      message.status ?? (message.text ? translate('writingTheAnswer') : translate('thinking'))
+      message.status !== undefined
+        ? heidiStepLabel(message.status)
+        : message.text
+          ? translate('writingTheAnswer')
+          : translate('thinking')
     return (
       // A muted line above the answer's text: the answer has no bubble to divide.
       <div className={cn(message.text && 'mb-1.5')}>

@@ -28,13 +28,9 @@ func chatOn(t *testing.T, mux http.Handler, conversation, message, path string) 
 	return call(mux, "POST", "/api/v1/heidi/chat", b.String(), form.FormDataContentType())
 }
 
-// A deictic question ("explain what this is about here") is not decided by the first pass; the classifier and the
-// answer both learn the screen it was asked from, with the guide section about it.
+// A deictic question ("explain what this is about here"): the classifier and the answer both learn the screen it was asked from, with the guide section about it.
 func TestTheScreenReachesClassifierAndAnswer(t *testing.T) {
 	const message = "wytłumacz mi o co tu chodzi"
-	if v := localVerdict(message); v != unsure {
-		t.Fatalf("first pass verdict %d, want unsure", v)
-	}
 	tests := []struct{ path, want string }{
 		{"/books/", `screen /books, described in the guide sections "Close a month (month-end close, periods)"`},
 		{"/", `screen /, described in the guide sections "Get around Helvetly (sidebar, Quick Actions, + button, Heidi)", "Keyboard shortcuts", "Get help or send feedback", "Read the dashboard"`},

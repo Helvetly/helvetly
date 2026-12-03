@@ -2,6 +2,7 @@ package heidi
 
 import (
 	"context"
+
 	"helvetly.com/api/internal/aimodel"
 
 	"net/http"

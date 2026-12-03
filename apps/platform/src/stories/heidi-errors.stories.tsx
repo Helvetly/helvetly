@@ -111,10 +111,10 @@ export const Misconfigured = failsWith(
   /AI is not configured correctly\. Check the model settings\./,
 )
 
-/** Another Heidi call is still in flight: no jargon, local commands still work. */
+/** Another Heidi call is still in flight: no jargon, nothing changed. */
 export const UsageBeingChecked = failsWith(
   'heidi_usage_uncertain',
-  /Heidi is still finishing an earlier request.*local commands still work\./,
+  /Heidi is still finishing an earlier request\. Nothing was changed\. Try again in a moment\./,
 )
 
 export const RateLimitedDark: Story = {

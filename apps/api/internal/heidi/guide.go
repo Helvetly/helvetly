@@ -68,27 +68,6 @@ func words(text string) map[string]bool {
 	return out
 }
 
-// guideAnswer is the guide section that best matches the question: a word in its title or keywords counts two, one
-// in its steps one. Below three points nothing matches well enough to answer.
-func guideAnswer(question string) (string, bool) {
-	best, top := "", 0
-	for _, s := range guide {
-		score := 0
-		for w := range words(question) {
-			switch {
-			case s.heading[w]:
-				score += 2
-			case s.contents[w]:
-				score++
-			}
-		}
-		if score > top {
-			best, top = s.text, score
-		}
-	}
-	return best, top >= 3
-}
-
 // screen names the Helvetly screen the user asks from and the guide sections about it, so "what is this?" has a
 // referent for the scope check and the answer. path is already validated (pagePath); empty = unknown.
 func screen(path string) string {

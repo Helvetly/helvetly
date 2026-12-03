@@ -13,7 +13,7 @@ import (
 )
 
 // Only business fields that Heidi understands leave the workspace. Unknown and newly added API fields stay local.
-var factFields = strings.Fields(`invoice_sent attachments next_at cancel_deadline rule weekday day notice_unit time weekend skip_holidays via make_up sales_tax chart group jurisdictions taxable reverses gross record full documents_to participant participant_contact_id roles 12m 30d 90d accepted_at accepted_by account account_code accounts active address advance_invoice amount ok broken_at
+var factFields = strings.Fields(`ok broken_at invoice_sent attachments next_at cancel_deadline rule weekday day notice_unit time weekend skip_holidays via make_up sales_tax chart group jurisdictions taxable reverses gross record full documents_to participant participant_contact_id roles 12m 30d 90d accepted_at accepted_by account account_code accounts active address advance_invoice amount
 amount_credited amount_due amount_mode amount_paid amount_refunded applies approval_state approvals apt
 archived_at at attention auto_invoice auto_send auto_tags available avg_days_to_pay balance balance_due
 balances base basis billing billing_email bookable booked booked_at booked_by booking_date booking_mode

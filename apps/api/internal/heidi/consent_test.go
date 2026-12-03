@@ -62,7 +62,7 @@ func TestNothingReachesOpenAIWithoutTheSendersOwnApproval(t *testing.T) {
 		t.Fatalf("another member's approval counted: %+v", u)
 	}
 	w := chat(t, mux, "c1", "Explain this accounting term", "%PDF-1.7\nprivate")
-	if w.Code != 200 || !strings.Contains(w.Body.String(), "you have not approved AI use") {
+	if w.Code != 200 || !strings.Contains(w.Body.String(), `"notice":"no_approval"`) {
 		t.Fatalf("without approval: %d %s", w.Code, w.Body)
 	}
 	noProvider(t, p, "without own approval")
@@ -119,7 +119,7 @@ func TestConsentWithdrawnDuringATurnStopsTheMainCall(t *testing.T) {
 	grant(t, mux)
 	w := chat(t, mux, "withdrawn", "Explain what this receipt says", "%PDF-1.7 private receipt")
 	// The classifier's own count and answer ran before the withdrawal; the main call is neither counted nor sent.
-	if p.counted.Load() != 1 || p.classified.Load() != 1 || p.calls.Load() != 0 || !strings.Contains(w.Body.String(), "approved AI use") {
+	if p.counted.Load() != 1 || p.classified.Load() != 1 || p.calls.Load() != 0 || !strings.Contains(w.Body.String(), `"code":"ai_consent_required"`) {
 		t.Fatalf("classified=%d calls=%d: %d %s", p.classified.Load(), p.calls.Load(), w.Code, w.Body)
 	}
 }
@@ -148,7 +148,7 @@ func TestApprovalDoesNotCarryToAnotherWorkspace(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if w := chat(t, mux, "x1", "Explain this accounting term"); w.Code != 200 || !strings.Contains(w.Body.String(), "approved AI use") {
+	if w := chat(t, mux, "x1", "Explain this accounting term"); w.Code != 200 || !strings.Contains(w.Body.String(), `"notice":"no_approval"`) {
 		t.Fatalf("approval from another workspace counted: %d %s", w.Code, w.Body)
 	}
 	noProvider(t, p, "approved only in another workspace")
@@ -276,7 +276,7 @@ func TestHeidiNeedsTheOwnApprovalOfTheNoticeInForce(t *testing.T) {
 				}
 				return
 			}
-			if w.Code != 200 || !strings.Contains(w.Body.String(), "you have not approved AI use") {
+			if w.Code != 200 || !strings.Contains(w.Body.String(), `"notice":"no_approval"`) {
 				t.Fatalf("refused: %d %s", w.Code, w.Body)
 			}
 			noProvider(t, p, c.name)
@@ -299,7 +299,7 @@ func TestNoticeChangedDuringATurnStopsTheMainCall(t *testing.T) {
 	s.provider = p
 	grant(t, mux)
 	w := chat(t, mux, "changed", "Explain what this receipt says", "%PDF-1.7 private receipt")
-	if p.counted.Load() != 1 || p.classified.Load() != 1 || p.calls.Load() != 0 || !strings.Contains(w.Body.String(), "approved AI use") {
+	if p.counted.Load() != 1 || p.classified.Load() != 1 || p.calls.Load() != 0 || !strings.Contains(w.Body.String(), `"code":"ai_consent_required"`) {
 		t.Fatalf("counted=%d classified=%d calls=%d: %d %s", p.counted.Load(), p.classified.Load(), p.calls.Load(), w.Code, w.Body)
 	}
 }

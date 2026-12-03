@@ -2,30 +2,15 @@ package heidi
 
 import (
 	"context"
-	"helvetly.com/api/internal/store"
 	"strings"
 	"testing"
 	"time"
+
+	"helvetly.com/api/internal/store"
 )
 
-func TestLatestIssuedInvoiceInChat(t *testing.T) {
-	_, mux, sess, _ := fixture(t)
-	for i, msg := range []string{"jaka ostatnio byla wystawiona faktura", "Quelle est la dernière facture émise ?", "What was the last issued invoice?", "Welche Rechnung wurde zuletzt ausgestellt?", "Qual è l’ultima fattura emessa?"} {
-		r := chat(t, mux, "latest"+string(rune('a'+i)), msg)
-		if r.Code != 200 || strings.Contains(r.Body.String(), "model") || !strings.Contains(r.Body.String(), `"tokens":0`) {
-			t.Fatalf("%q: %d %s", msg, r.Code, r.Body.String())
-		}
-	}
-	sess.Role = "member"
-	sess.Scopes = []string{"read:clients"}
-	r := chat(t, mux, "denied", "jaka ostatnio byla wystawiona faktura")
-	if r.Code != 403 {
-		t.Fatalf("restricted: %d %s", r.Code, r.Body.String())
-	}
-}
-
 func TestLatestIssuedInvoiceUsesTheBusinessDateAndWorkspace(t *testing.T) {
-	s, mux, sess, _, raw := fixtureRaw(t)
+	s, _, sess, _, raw := fixtureRaw(t)
 	ctx := context.Background()
 	foreign := store.Workspace{ID: "ws_other", Name: "Other"}
 	if err := s.db.CreateWorkspace(ctx, foreign, "UTC", time.Now()); err != nil {
@@ -50,9 +35,13 @@ VALUES ($1,$2,$3,$4,CASE WHEN $4='draft' THEN NULL ELSE $1 END,$2||'-buyer',$5,$
 			t.Fatal(err)
 		}
 	}
-	w := chat(t, mux, "latest-real", "jaka ostatnio byla wystawiona faktura")
-	body := w.Body.String()
-	for _, want := range []string{"last-issued", "2026-10-12", "Buyer ws_heidi", "123.45", `"kind":"invoice"`} {
+	// latest_issued_invoice, the read the model chooses for "my latest invoice", in any language.
+	raw2, err := s.latestInvoice(ctx, s.db.Q, *sess)
+	if err != nil {
+		t.Fatal(err)
+	}
+	body := string(raw2)
+	for _, want := range []string{"last-issued", "2026-10-12", "Buyer ws_heidi", "123.45", `"number":"last-issued"`} {
 		if !strings.Contains(body, want) {
 			t.Fatalf("missing %q in %s", want, body)
 		}
@@ -61,5 +50,13 @@ VALUES ($1,$2,$3,$4,CASE WHEN $4='draft' THEN NULL ELSE $1 END,$2||'-buyer',$5,$
 		if strings.Contains(body, unwanted) {
 			t.Fatalf("returned %s", unwanted)
 		}
+	}
+}
+
+func TestLatestIssuedInvoiceNeedsInvoiceAccess(t *testing.T) {
+	s, _, sess, _ := fixture(t)
+	sess.Role, sess.Scopes = "member", []string{"read:clients"}
+	if _, err := s.latestInvoice(context.Background(), s.db.Q, *sess); err == nil {
+		t.Fatal("read without read:invoices")
 	}
 }

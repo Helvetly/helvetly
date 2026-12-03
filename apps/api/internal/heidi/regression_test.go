@@ -14,7 +14,6 @@ import (
 	"sync"
 	"sync/atomic"
 	"testing"
-	"time"
 
 	"helvetly.com/api/internal/aimodel"
 	"helvetly.com/api/internal/auth"
@@ -164,65 +163,6 @@ func findConfirmation(t *testing.T, w *httptest.ResponseRecorder) Confirmation {
 	return Confirmation{}
 }
 
-func TestEngagementConfirmationSurvivesReloadAndExecutesOnce(t *testing.T) {
-	s, mux, sess, _ := fixture(t)
-	seedEngagement(t, s, sess, "eng_heidi", "Lessons")
-	w := chat(t, mux, "work", "Trag 1,5 Stunden für Müller AG ein: Konjunktiv II")
-	c := findConfirmation(t, w)
-	if strings.Contains(w.Body.String(), `"type":"done"`) {
-		t.Fatal("paused turn must not finish")
-	}
-	entries, err := s.db.Entries(context.Background(), "eng_heidi", "")
-	if err != nil || len(entries) != 0 {
-		t.Fatalf("wrote before confirmation: %+v %v", entries, err)
-	}
-	w = call(mux, "GET", "/api/v1/heidi/conversations/work", "", "")
-	if w.Code != 200 || !strings.Contains(w.Body.String(), `"confirmation"`) {
-		t.Fatalf("reload: %d %s", w.Code, w.Body)
-	}
-	payload := `{"conversation_id":"work","confirmation_id":"` + c.ID + `","approved":true,"digest":"` + c.Digest + `"}`
-	statuses := make(chan int, 2)
-	var wg sync.WaitGroup
-	for range 2 {
-		wg.Go(func() { statuses <- call(mux, "POST", "/api/v1/heidi/chat/confirm", payload, "application/json").Code })
-	}
-	wg.Wait()
-	close(statuses)
-	got := map[int]int{}
-	for code := range statuses {
-		got[code]++
-	}
-	entries, err = s.db.Entries(context.Background(), "eng_heidi", "")
-	if got[200] != 1 || got[409] != 1 || err != nil || len(entries) != 1 || entries[0].Quantity != 1500 || textValue(entries[0].Note) != "Konjunktiv II" {
-		t.Fatalf("statuses=%v entries=%+v err=%v", got, entries, err)
-	}
-	w = call(mux, "GET", "/api/v1/heidi/conversations/work", "", "")
-	if strings.Contains(w.Body.String(), `"confirmation"`) {
-		t.Fatal("consumed confirmation restored")
-	}
-}
-
-func TestEngagementChoiceAndExpiredConfirmation(t *testing.T) {
-	s, mux, sess, _ := fixture(t)
-	seedEngagement(t, s, sess, "eng_one", "Lesson one")
-	seedEngagement(t, s, sess, "eng_two", "Lesson two")
-	w := chat(t, mux, "choice", "Log 2h for Müller")
-	if w.Code != 200 || !strings.Contains(w.Body.String(), `"type":"form"`) {
-		t.Fatalf("choice: %d %s", w.Code, w.Body)
-	}
-	w = chat(t, mux, "choice", "Engagement: Lesson two (#2)")
-	c := findConfirmation(t, w)
-	s.now = func() time.Time { return time.Now().Add(6 * time.Minute) }
-	w = call(mux, "POST", "/api/v1/heidi/chat/confirm", `{"conversation_id":"choice","confirmation_id":"`+c.ID+`","approved":true,"digest":"`+c.Digest+`"}`, "application/json")
-	if w.Code != 409 {
-		t.Fatalf("expired: %d %s", w.Code, w.Body)
-	}
-	entries, err := s.db.Entries(context.Background(), "eng_two", "")
-	if err != nil || len(entries) != 0 {
-		t.Fatalf("expired wrote entries: %+v %v", entries, err)
-	}
-}
-
 type testProvider struct {
 	input    int64
 	countErr error
@@ -312,23 +252,5 @@ func TestUnknownProviderUsageIsChargedAndTheNextQuestionAnswered(t *testing.T) {
 	w = chat(t, mux, "local", "Which invoices are overdue?")
 	if w.Code != 200 {
 		t.Fatalf("local command blocked: %d %s", w.Code, w.Body)
-	}
-}
-
-func TestImportRequestWithFilesOffersTheImportFormWithoutTheModel(t *testing.T) {
-	s, mux, _, _ := fixture(t)
-	p := &testProvider{input: 10, answer: func(context.Context, ProviderRequest) (ProviderReply, error) {
-		t.Error("the model was asked")
-		return ProviderReply{}, nil
-	}}
-	s.provider = p
-	grant(t, mux)
-	w := chat(t, mux, "import", "Please import these clients", "%PDF-1.7 list")
-	body := w.Body.String()
-	if w.Code != 200 || !strings.Contains(body, `"intent":"import"`) || !strings.Contains(body, `"options":["Clients","Engagements","Expenses","Invoices","Products \u0026 services","Quotes"]`) || p.calls.Load() != 0 {
-		t.Fatalf("import form: %d %s", w.Code, body)
-	}
-	if w := chat(t, mux, "import", "Import as: Clients"); w.Code != 200 || p.calls.Load() != 0 {
-		t.Fatalf("form answer: %d %s", w.Code, w.Body)
 	}
 }
