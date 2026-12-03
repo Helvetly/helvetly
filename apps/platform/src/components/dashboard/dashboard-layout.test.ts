@@ -4,6 +4,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
   dashboardLayoutKey,
   dropBeside,
+  kpiRowSizes,
+  kpiRows,
   loadDashboardLayout,
   mergeDashboardLayout,
   moveDashboardCard,
@@ -43,6 +45,7 @@ describe('dashboard layout', () => {
       order: ['attention', 'year-over-year', 'cash-flow', 'spending'],
       hidden: ['spending'],
       widths: {},
+      kpis: [],
     })
   })
 
@@ -65,6 +68,7 @@ describe('dashboard layout', () => {
       order: ['attention', 'year-over-year', 'cash-flow', 'spending'],
       hidden: ['spending'],
       widths: { 'cash-flow': 4 },
+      kpis: [],
     })
     // A width chosen since wins over the old flag.
     expect(
@@ -82,6 +86,7 @@ describe('dashboard layout', () => {
       order: all,
       hidden: ['spending', 'active-clients'],
       widths: {},
+      kpis: [],
     })
     // Shown under Customize: saved in the order and not hidden, so it stays.
     expect(
@@ -96,10 +101,20 @@ describe('dashboard layout', () => {
 
   it('uses defaults for missing or malformed data', () => {
     for (const stored of [null, 2, { order: 'attention', hidden: 'spending' }]) {
-      expect(mergeDashboardLayout(cards, stored)).toEqual({ order: cards, hidden: [], widths: {} })
+      expect(mergeDashboardLayout(cards, stored)).toEqual({
+        order: cards,
+        hidden: [],
+        widths: {},
+        kpis: [],
+      })
     }
     localStorage.setItem(key, '{')
-    expect(loadDashboardLayout(key, cards)).toEqual({ order: cards, hidden: [], widths: {} })
+    expect(loadDashboardLayout(key, cards)).toEqual({
+      order: cards,
+      hidden: [],
+      widths: {},
+      kpis: [],
+    })
   })
 
   it('persists and resets one workspace and user independently', () => {
@@ -107,21 +122,34 @@ describe('dashboard layout', () => {
       order: cards.toReversed(),
       hidden: ['attention'],
       widths: { 'cash-flow': 4 as const },
+      kpis: ['collected' as const],
     }
     saveDashboardLayout(key, saved)
     expect(loadDashboardLayout(key, cards)).toEqual(saved)
     expect(loadDashboardLayout(dashboardLayoutKey('other', 'user'), cards).hidden).toEqual([])
     expect(loadDashboardLayout(dashboardLayoutKey('workspace', 'other'), cards).hidden).toEqual([])
     saveDashboardLayout(key, null)
-    expect(loadDashboardLayout(key, cards)).toEqual({ order: cards, hidden: [], widths: {} })
+    expect(loadDashboardLayout(key, cards)).toEqual({
+      order: cards,
+      hidden: [],
+      widths: {},
+      kpis: [],
+    })
   })
 
   it('handles unavailable local storage', () => {
     vi.spyOn(window, 'localStorage', 'get').mockImplementation(() => {
       throw new Error('Storage blocked')
     })
-    expect(loadDashboardLayout(key, cards)).toEqual({ order: cards, hidden: [], widths: {} })
-    expect(() => saveDashboardLayout(key, { order: cards, hidden: [], widths: {} })).not.toThrow()
+    expect(loadDashboardLayout(key, cards)).toEqual({
+      order: cards,
+      hidden: [],
+      widths: {},
+      kpis: [],
+    })
+    expect(() =>
+      saveDashboardLayout(key, { order: cards, hidden: [], widths: {}, kpis: [] }),
+    ).not.toThrow()
     expect(() => saveDashboardLayout(key, null)).not.toThrow()
   })
 
@@ -153,6 +181,60 @@ describe('dashboard layout', () => {
     expect(passesMiddle(target, { x: 110, y: 20 }, false, false)).toBe(true)
     expect(passesMiddle(target, { x: 110, y: 80 }, false, false)).toBe(false)
   })
+  describe('optional key figures', () => {
+    it('are off by default and keep only known ones once turned on', () => {
+      expect(mergeDashboardLayout(cards, null).kpis).toEqual([])
+      expect(
+        mergeDashboardLayout(cards, { kpis: ['collected', 'removed', 'collected', 3, 'invoiced'] })
+          .kpis,
+      ).toEqual(['collected', 'invoiced'])
+      expect(mergeDashboardLayout(cards, { kpis: 'invoiced' }).kpis).toEqual([])
+    })
+
+    it('share rows evenly, the fuller rows first, however many fit', () => {
+      for (const [fit, count, rows] of [
+        [1, 5, [1, 1, 1, 1, 1]],
+        [2, 4, [2, 2]],
+        [2, 5, [2, 2, 1]],
+        [3, 4, [2, 2]],
+        [3, 5, [3, 2]],
+        [3, 7, [3, 2, 2]],
+        [4, 5, [3, 2]],
+        [4, 6, [3, 3]],
+        [4, 7, [4, 3]],
+        [5, 5, [5]],
+        [5, 6, [3, 3]],
+        [6, 7, [4, 3]],
+        [7, 7, [7]],
+        [0, 4, [1, 1, 1, 1]],
+      ] as const) {
+        expect(kpiRows(fit, count), `${count} where ${fit} fit`).toEqual(rows)
+      }
+      expect(kpiRows(3, 0)).toEqual([])
+    })
+
+    it('give each figure its row size at every fit, for the CSS breakpoints', () => {
+      const sizes = kpiRowSizes(7)
+      expect(sizes).toHaveLength(7)
+      // One a row, then 2+2+2+1, 3+2+2, 4+3 (where 4, 5 or 6 fit), all seven.
+      expect(sizes.map((row) => row.join(''))).toEqual([
+        '1234447',
+        '1234447',
+        '1234447',
+        '1224447',
+        '1223337',
+        '1223337',
+        '1123337',
+      ])
+      // Every fit sums to the count, so each row's shares fill it.
+      for (let fit = 0; fit < 7; fit++)
+        expect(sizes.reduce((sum, row) => sum + 1 / (row[fit] ?? 1), 0)).toBeCloseTo(
+          kpiRows(fit + 1, 7).length,
+        )
+      expect(kpiRowSizes(0)).toEqual([])
+    })
+  })
+
   describe('row packing', () => {
     it('fills rows in order at the chosen widths', () => {
       expect(spans('a:8', 'b:4', 'c:8', 'd:4')).toEqual([

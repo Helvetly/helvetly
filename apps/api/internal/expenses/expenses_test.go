@@ -983,3 +983,26 @@ func TestReceiptCompleteness(t *testing.T) {
 	e.upload(owner, x.ID, "a.pdf", pdf)
 	e.do(owner, "POST", "/api/v1/expenses/"+x.ID+"/book", nil, 200, nil)
 }
+
+// Spending this month so far (5 November) is compared with October up to the 5th, the day itself included.
+func TestSummaryLastMonthToDate(t *testing.T) {
+	e := newEnv(t)
+	b := e.workspace()
+	for _, date := range []string{"2026-10-01", "2026-10-05", "2026-10-06", "2026-11-02"} {
+		e.create(b, map[string]any{"supplier_name": "SBB", "document_date": date,
+			"lines": []map[string]any{{"amount": "10.00", "vat_rate": "0"}}, "receipt_missing_reason": "Lost on the train"})
+	}
+	var sum struct {
+		Data struct {
+			LastMonth       struct{ Amount string } `json:"last_month"`
+			LastMonthToDate struct {
+				Amount string
+				Count  int
+			} `json:"last_month_to_date"`
+		}
+	}
+	e.do(b, "GET", "/api/v1/expenses/summary", nil, 200, &sum)
+	if s := sum.Data; s.LastMonth.Amount != "30.00" || s.LastMonthToDate.Amount != "20.00" || s.LastMonthToDate.Count != 2 {
+		t.Fatalf("last month %s, to date %+v; want 30.00 and 20.00 (2)", s.LastMonth.Amount, s.LastMonthToDate)
+	}
+}

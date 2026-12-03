@@ -513,9 +513,13 @@ export type Summary = {
   open_balances?: CurrencyBalance[]
   currency: string
   outstanding: { amount: Decimal; count: number }
-  overdue: { amount: Decimal; count: number }
+  /** `oldest_days`: how late the oldest unpaid due date is, in the workspace's zone; null when nothing is overdue. */
+  overdue: { amount: Decimal; count: number; oldest_days: number | null }
   paid_this_month: { amount: Decimal; count: number }
   paid_last_month: { amount: Decimal }
+  /** Net cash received this year so far, and last year up to the same date. */
+  collected_this_year: { amount: Decimal; count: number }
+  collected_last_year: { amount: Decimal }
   drafts: { amount: Decimal; count: number }
   refund_due: { amount: Decimal; count: number }
   avg_days_to_pay: number | null
@@ -527,7 +531,11 @@ export type Summary = {
     from: string
     to: string
     paid: { amount: Decimal; count: number }
+    /** The period it is compared with: one still running up to the same date, last month with the month before. */
     paid_previous: { amount: Decimal }
+    /** Issued invoices less their credit notes; `count` counts the invoices. */
+    invoiced: { amount: Decimal; count: number }
+    invoiced_previous: { amount: Decimal }
     avg_days_to_pay: number | null
     collection_rate: number | null
   }

@@ -546,8 +546,17 @@ func (s *Service) summary(w http.ResponseWriter, r *http.Request, sess store.Ses
 	if err != nil {
 		return err
 	}
+	date, _ := time.Parse(time.DateOnly, today)
+	yearFrom, yearTo, lastFrom, lastTo, _ := period("this_year", date)
+	if sum.CollectedThisYear.Amount, sum.CollectedThisYear.Count, err = s.db.InvoiceCash(r.Context(), sess.Workspace.ID, currency, clientID,
+		yearFrom.Format(time.DateOnly), yearTo.Format(time.DateOnly)); err != nil {
+		return err
+	}
+	if sum.CollectedLastYear.Amount, _, err = s.db.InvoiceCash(r.Context(), sess.Workspace.ID, currency, clientID,
+		lastFrom.Format(time.DateOnly), lastTo.Format(time.DateOnly)); err != nil {
+		return err
+	}
 	if name := r.URL.Query().Get("period"); name != "" {
-		date, _ := time.Parse(time.DateOnly, today)
 		from, to, prevFrom, prevTo, ok := period(name, date)
 		if !ok {
 			return badRequest("period must be this_month, last_month, this_quarter, this_year or last_12_months.")
