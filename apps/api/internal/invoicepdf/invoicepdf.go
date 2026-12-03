@@ -10,6 +10,7 @@ import (
 	_ "image/jpeg" // logo sizes
 	_ "image/png"
 	"net/http"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -138,6 +139,7 @@ type renderer struct {
 	f       Format   // the seller's dates and amounts
 	pageW   float64  // 210 on A4, 215.9 on US Letter
 	offset  float64  // how much shorter than A4 the page is: the footer keeps its distance from the bottom edge
+	pages   int      // the numbered pages, known from a first rendering; under 2 prints no page number
 }
 
 // paper: a seller's page, A4, or US Letter for a seller in the US.
@@ -150,13 +152,19 @@ func paper(sellerCountry string) (size string, w, offset float64) {
 
 // Render returns the PDF; an error means the document could not be produced and must not be shipped.
 func Render(d Document) ([]byte, error) {
+	return Numbered(func(pages int) ([]byte, int, error) { return render(d, pages) })
+}
+
+// render returns the PDF and its invoice pages (the QR bill pages are not numbered), numbered as of pages.
+func render(d Document, pages int) ([]byte, int, error) {
 	r, onQRPage, err := newRenderer(d, TitleFor(d.Invoice)+" "+number(d.Invoice))
 	if err != nil {
-		return nil, err
+		return nil, 0, err
 	}
 	pdf, l := r.pdf, r.l
+	r.pages = pages
 	r.invoicePages()
-	pdf.RegisterAlias("{nb}", strconv.Itoa(pdf.PageNo())) // known only now; the footers wrote {nb}
+	numbered := pdf.PageNo()
 	if bills := instalmentBills(d); bills != nil {
 		for i, b := range bills {
 			pdf.AddPage() // closes the previous page, running its footer first
@@ -164,17 +172,18 @@ func Render(d Document) ([]byte, error) {
 			r.set("B", 12)
 			r.cell(left, 20, contentW, 6, instalmentOf(l, d.Invoice.Instalments.Items[i], len(bills)), "L")
 			if err := r.qrBill(b); err != nil {
-				return nil, err
+				return nil, 0, err
 			}
 		}
 	} else if d.Bill != nil {
 		pdf.AddPage() // closes the last invoice page, running its footer first
 		*onQRPage = true
 		if err := r.qrBill(*d.Bill); err != nil {
-			return nil, err
+			return nil, 0, err
 		}
 	}
-	return r.output()
+	out, err := r.output()
+	return out, numbered, err
 }
 
 // newRenderer starts the PDF of d: fonts, metadata and the footer (draft mark, page numbers). The footer reads
@@ -207,11 +216,12 @@ func newRenderer(d Document, title string) (*renderer, *bool, error) {
 		if !*onQRPage { // the QR bill page has no page number
 			r.set("", 8)
 			pdf.SetTextColor(110, 110, 110)
+			// centred on the page, not the content column: on US Letter that is 3 mm left of the middle
 			if r.contact != "" {
-				r.cell(left, contactY-offset, contentW, 4, r.contact, "C")
+				r.cell(0, contactY-offset, pageW, 4, r.contact, "C")
 			}
-			r.lines(left, r.footerTop(), contentW, footerH, r.footer, "C")
-			r.cell(left, pageNoY-offset, contentW, 4, withHelvetly(fmt.Sprintf(l.Page, pdf.PageNo()), l, r.d.SentWith), "C")
+			r.lines(0, r.footerTop(), pageW, footerH, r.footer, "C")
+			r.cell(0, pageNoY-offset, pageW, 4, footerLine(l, r.d.SentWith, PageText(l.Page, pdf.PageNo(), r.pages)), "C")
 			pdf.SetTextColor(0, 0, 0)
 		}
 	})
@@ -915,12 +925,31 @@ func senderLine(parts ...string) string {
 	return strings.Join(kept, ", ")
 }
 
-// withHelvetly is a page's footer text, followed by "Created with Helvetly" when sent says so.
-func withHelvetly(page string, l labels, sent bool) string {
-	if !sent {
-		return page
+// footerLine joins a page's footer texts that are not empty, followed by "Created with Helvetly" when sent says so.
+func footerLine(l labels, sent bool, parts ...string) string {
+	if sent {
+		parts = append(parts, l.MadeWith+" Helvetly")
 	}
-	return page + "  ·  " + l.MadeWith + " Helvetly"
+	return strings.Join(slices.DeleteFunc(parts, func(s string) bool { return s == "" }), "  ·  ")
+}
+
+// PageText is a page's number in format ("Page %d of {nb}") once there are pages pages; "" for a single page.
+func PageText(format string, page, pages int) string {
+	if pages < 2 {
+		return ""
+	}
+	return strings.Replace(fmt.Sprintf(format, page), "{nb}", strconv.Itoa(pages), 1)
+}
+
+// Numbered renders a document whose page count its footers print, known only once it is rendered: first as one
+// page (no page number), then, when it took more, again with the count. render returns the document and its pages.
+func Numbered[T any](render func(pages int) (T, int, error)) (T, error) {
+	out, pages, err := render(1)
+	if err != nil || pages < 2 {
+		return out, err
+	}
+	out, _, err = render(pages)
+	return out, err
 }
 
 // SalesTaxLabel names a jurisdiction's row: "California State 6.00%", "Los Angeles County 0.25%".

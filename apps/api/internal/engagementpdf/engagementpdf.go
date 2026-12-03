@@ -54,9 +54,14 @@ type renderer struct {
 
 // Render returns the PDF; an error means it must not be shipped.
 func Render(d Document) ([]byte, error) {
+	return invoicepdf.Numbered(func(pages int) ([]byte, int, error) { return renderPages(d, pages) })
+}
+
+// renderPages returns the report and its pages, numbered as of pages.
+func renderPages(d Document, pages int) ([]byte, int, error) {
 	l, ok := languages[d.Language]
 	if !ok {
-		return nil, fmt.Errorf("engagement pdf: no labels for language %q", d.Language)
+		return nil, 0, fmt.Errorf("engagement pdf: no labels for language %q", d.Language)
 	}
 	pdf := fpdf.New("P", "mm", "A4", "")
 	pdf.SetCompression(false) // small documents; keeps the text greppable in tests
@@ -72,18 +77,17 @@ func Render(d Document) ([]byte, error) {
 		r.set("", 8)
 		pdf.SetTextColor(110, 110, 110)
 		r.cell(left, 284, contentW/2, 4, fmt.Sprintf(l.Created, swissDate(d.Created)), "L")
-		r.cell(left+contentW/2, 284, contentW/2, 4, fmt.Sprintf(l.Page, pdf.PageNo()), "R")
+		r.cell(left+contentW/2, 284, contentW/2, 4, invoicepdf.PageText(l.Page, pdf.PageNo(), pages), "R")
 		pdf.SetTextColor(0, 0, 0)
 	})
 	pdf.AddPage()
 	y := r.header()
 	r.table(y)
-	pdf.RegisterAlias("{nb}", strconv.Itoa(pdf.PageNo()))
 	var out bytes.Buffer
 	if err := pdf.Output(&out); err != nil {
-		return nil, fmt.Errorf("engagement pdf: %w", err)
+		return nil, 0, fmt.Errorf("engagement pdf: %w", err)
 	}
-	return out.Bytes(), nil
+	return out.Bytes(), pdf.PageNo(), nil
 }
 
 func (r *renderer) set(style string, size float64) { r.txt.Font(style, size) }

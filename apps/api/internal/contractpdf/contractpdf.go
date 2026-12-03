@@ -124,6 +124,14 @@ type renderer struct {
 
 // Render returns the PDF and where the parties sign; an error means it must not be shipped.
 func Render(d Document) (Result, error) {
+	return invoicepdf.Numbered(func(pages int) (Result, int, error) {
+		res, err := renderPages(d, pages)
+		return res, res.Pages, err
+	})
+}
+
+// renderPages returns the contract with its page numbers as of pages.
+func renderPages(d Document, pages int) (Result, error) {
 	l, ok := languages[d.Language]
 	if !ok {
 		return Result{}, fmt.Errorf("contract pdf: no labels for language %q", d.Language)
@@ -159,7 +167,7 @@ func Render(d Document) (Result, error) {
 		label, r.l.Seller, r.l.Client = "", l.From, l.To
 	}
 	pdf.SetFooterFunc(func() {
-		r.frame.Footer(contact, strings.TrimPrefix(label+"  ·  ", "  ·  ")+fmt.Sprintf(l.Page, pdf.PageNo()))
+		r.frame.Footer(contact, label, invoicepdf.PageText(l.Page, pdf.PageNo(), pages))
 	})
 	pdf.AddPage()
 	meta := [][2]string{{l.Date, r.civil(d.Date)}}
@@ -183,7 +191,6 @@ func Render(d Document) (Result, error) {
 	if !d.NoSignatures {
 		res = r.signatures(y + gap*3)
 	}
-	pdf.RegisterAlias("{nb}", strconv.Itoa(pdf.PageNo()))
 	res.Pages = pdf.PageNo()
 	var out bytes.Buffer
 	if err := pdf.Output(&out); err != nil {
