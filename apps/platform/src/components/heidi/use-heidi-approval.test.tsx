@@ -73,23 +73,19 @@ test('approval sends the message once', async () => {
   expect(ensure).toHaveBeenCalledTimes(1)
 })
 
-test('a request to read an archive or five attachments keeps the draft and starts no import', async () => {
+test('an archive, five attachments or a large file keep the draft and send nothing, even asked to import', async () => {
   ensure.mockResolvedValue(true)
   const { result } = renderHook(() => useHeidiChat('documents', 'user:workspace'), { wrapper })
   const archive = new File(['zip'], 'records.zip')
   const files = Array.from({ length: 5 }, (_, index) => new File(['pdf'], index + '.pdf'))
   const large = new File(['pdf'], 'large.pdf')
   Object.defineProperty(large, 'size', { value: 8 * 1024 * 1024 + 1 })
-  for (const group of [[archive], files, [large]]) {
-    await act(async () =>
-      expect(await result.current.send('Compare the totals', group)).toBe(false),
-    )
+  for (const text of ['Compare the totals', 'Import']) {
+    for (const group of [[archive], files, [large]]) {
+      await act(async () => expect(await result.current.send(text, group)).toBe(false))
+    }
   }
   expect(chats + uploads).toBe(0)
   expect(ensure).not.toHaveBeenCalled()
   expect(result.current.messages).toEqual([])
-  await act(async () => expect(await result.current.send('Import', [archive])).toBe(true))
-  await vi.waitFor(() => expect(chats).toBe(1))
-  expect(uploads).toBe(1)
-  expect(ensure).toHaveBeenCalledOnce()
 })

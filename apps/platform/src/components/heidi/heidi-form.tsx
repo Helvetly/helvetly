@@ -65,11 +65,7 @@ function Choice({
 }) {
   const many = field.kind === 'multichoice'
   return (
-    <div
-      role={many ? 'group' : 'radiogroup'}
-      aria-label={label}
-      className="flex flex-wrap gap-1.5"
-    >
+    <div role={many ? 'group' : 'radiogroup'} aria-label={label} className="flex flex-wrap gap-1.5">
       {field.options.map((option) => {
         const checked = value.includes(option)
         const kind = field.name === 'kind' ? importKindByLabel(option) : null

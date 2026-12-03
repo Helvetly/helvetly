@@ -1,4 +1,10 @@
-import { createEventParser, heidiErrorText, toHeidiEvent, type HeidiEvent } from './heidi'
+import {
+  createEventParser,
+  heidiErrorText,
+  heidiStepLabel,
+  toHeidiEvent,
+  type HeidiEvent,
+} from './heidi'
 
 const parseAll = (chunks: string[]) => {
   const events: HeidiEvent[] = []
@@ -144,7 +150,7 @@ describe('heidi errors', () => {
     ],
     ['heidi_busy', 'Heidi is busy right now. Try again in a minute.'],
     ['heidi_ai_misconfigured', 'AI is not configured correctly. Check the model settings.'],
-    ['heidi_paused', "Heidi's AI answers are paused for now. Local commands still work."],
+    ['heidi_paused', "Heidi's AI answers are paused for now. Try again later."],
   ])("words %s in the reader's language", (code, text) =>
     expect(heidiErrorText(code, 'Server words.')).toBe(text),
   )
@@ -237,4 +243,26 @@ test('keeps only client actions the platform can run safely', () => {
       { id: 'toggle_sidebar', label: 'Sidebar' },
     ]),
   ).toEqual(['set_theme', 'toggle_sidebar'])
+})
+
+test('a text frame keeps a known notice and drops an unknown one', () => {
+  expect(
+    parseAll([
+      'data: {"type":"text","value":"","notice":"no_model","generated_by":"helvetly"}\n\n',
+      'data: {"type":"text","value":"Hi","notice":"<script>"}\n\n',
+      'data: {"type":"text","value":"Hi","notice":7}\n\n',
+    ]),
+  ).toEqual([
+    { type: 'text', value: '', notice: 'no_model', generated_by: 'helvetly' },
+    { type: 'text', value: 'Hi' },
+    { type: 'text', value: 'Hi' },
+  ])
+})
+
+test('shows known step labels in the reader language and others as sent', () => {
+  expect(heidiStepLabel('Checking the question')).toBe('Checking the question')
+  expect(heidiStepLabel('Reading invoice.pdf')).toBe('Reading invoice.pdf')
+  expect(heidiStepLabel('Reading 3 attachments')).toBe('Reading 3 attachments')
+  expect(heidiStepLabel('Looking up clients')).toBe('Looking up clients')
+  expect(heidiStepLabel('constructor')).toBe('constructor')
 })
