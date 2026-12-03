@@ -60,7 +60,7 @@ func (e *env) filer(allowance aimodel.Allowance) *recordingModel {
 
 func (e *env) approveAI(b *browser) {
 	e.t.Helper()
-	if err := e.st.SetAIConsent(context.Background(), b.workspace, b.user, true, time.Now()); err != nil {
+	if err := e.st.SetAIConsent(context.Background(), b.workspace, b.user, true, "", "", time.Now()); err != nil {
 		e.t.Fatal(err)
 	}
 }
@@ -255,7 +255,7 @@ func TestAIFilingNeedsAnApprovalOfTheNoticeInForce(t *testing.T) {
 		beforeUpload  bool
 	}{
 		{"withdrawn after the upload", func(e *env, b *browser) {
-			if err := e.st.SetAIConsent(context.Background(), b.workspace, b.user, false, time.Now()); err != nil {
+			if err := e.st.SetAIConsent(context.Background(), b.workspace, b.user, false, "", "", time.Now()); err != nil {
 				e.t.Fatal(err)
 			}
 		}, false},

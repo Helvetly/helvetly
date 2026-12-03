@@ -33,6 +33,8 @@ type Text struct {
 // Notice is the notice in one language, with the version an approval of it records.
 type Notice struct {
 	Version string `json:"version"`
+	// Language is the one the texts are in: an approval records it.
+	Language string `json:"language"`
 	Text
 }
 
@@ -56,9 +58,9 @@ func init() {
 func For(lang string) Notice {
 	t, ok := file.Texts[lang]
 	if !ok {
-		t = file.Texts["en"]
+		lang, t = "en", file.Texts["en"]
 	}
-	return Notice{Version: Version, Text: t}
+	return Notice{Version: Version, Language: lang, Text: t}
 }
 
 // textsHash is the SHA-256 of the texts as re-encoded, so formatting the file does not change it.

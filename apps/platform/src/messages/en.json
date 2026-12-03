@@ -255,6 +255,7 @@
   "aiApprovalGranted": "Approved",
   "aiApprovalNotGranted": "Not approved",
   "aiApprovalGrantedOn": "You approved AI use on {date}. Heidi, AI import, reading receipts and automatic filing of your uploads use it.",
+  "aiApprovalRecordCheckbox": "Approved by ticking the checkbox in the AI approval dialog. The notice was shown in {language}.",
   "aiApprovalAskedOnUse": "You are asked before you next use an AI feature.",
   "aiApprovalWithdraw": "Withdraw approval",
   "aiApprovalWithdrawTitle": "Withdraw AI approval?",

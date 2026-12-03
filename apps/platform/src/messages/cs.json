@@ -255,6 +255,7 @@
   "aiApprovalGranted": "Souhlas udělen",
   "aiApprovalNotGranted": "Souhlas neudělen",
   "aiApprovalGrantedOn": "Používání AI jste schválili {date}. Používá ho Heidi, import pomocí AI, čtení účtenek a automatické zakládání vašich nahraných souborů.",
+  "aiApprovalRecordCheckbox": "Schváleno zaškrtnutím políčka v dialogu schválení AI. Upozornění bylo zobrazeno v jazyce: {language}.",
   "aiApprovalAskedOnUse": "Před dalším použitím funkce AI budete dotázáni.",
   "aiApprovalWithdraw": "Odvolat souhlas",
   "aiApprovalWithdrawTitle": "Odvolat souhlas s AI?",

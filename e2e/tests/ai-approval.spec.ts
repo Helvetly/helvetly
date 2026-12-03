@@ -38,7 +38,7 @@ test('an approval names the notice in force; a platform without versions is refu
   const notice = object((await api.consent()).notice)
   const refusals = await Promise.all(
     [{ granted: true }, { granted: true, version: '2000-01-01' }].map((body) =>
-      api.write('/heidi/consent', body, 'PUT'),
+      api.write('/heidi/consent', { ...body, method: 'checkbox', language: 'en' }, 'PUT'),
     ),
   )
   for (const refused of refusals) expect(refused.status()).toBe(409)
@@ -51,9 +51,24 @@ test('an approval names the notice in force; a platform without versions is refu
     changed_at: null,
     current_version: notice.version,
   })
+  // an approval says how it was given and in which language the notice was shown
+  const unrecorded = await api.write(
+    '/heidi/consent',
+    { granted: true, version: notice.version },
+    'PUT',
+  )
+  expect(unrecorded.status()).toBe(422)
+  expect(object(object(object(await unrecorded.json()).error).details).fields).toEqual({
+    method: 'Say how the choice was made.',
+    language: 'Name the language the notice was shown in.',
+  })
   // a withdrawal is taken whatever the card showed
   await expect(
-    await api.write('/heidi/consent', { granted: false, version: '2000-01-01' }, 'PUT'),
+    await api.write(
+      '/heidi/consent',
+      { granted: false, version: '2000-01-01', method: 'settings' },
+      'PUT',
+    ),
   ).toBeOK()
 })
 
@@ -96,7 +111,12 @@ test('a tab still showing an earlier notice is refused, shown the current one an
   ).toBeVisible({
     timeout: 30_000,
   })
-  expect(await consentOf(api)).toMatchObject({ granted: true, version: current.version })
+  expect(await consentOf(api)).toMatchObject({
+    granted: true,
+    version: current.version,
+    method: 'checkbox',
+    language: 'en',
+  })
 })
 
 test('after a withdrawal the next AI use asks again, with the current notice, before anything is read', async ({
@@ -104,7 +124,9 @@ test('after a withdrawal the next AI use asks again, with the current notice, be
   api,
 }) => {
   await api.approveAI()
-  await expect(await api.write('/heidi/consent', { granted: false }, 'PUT')).toBeOK()
+  await expect(
+    await api.write('/heidi/consent', { granted: false, method: 'settings' }, 'PUT'),
+  ).toBeOK()
   const current = object((await api.consent()).notice)
   const uploads: string[] = []
   page.on('request', (request) => {
@@ -123,5 +145,10 @@ test('after a withdrawal the next AI use asks again, with the current notice, be
     timeout: 30_000,
   })
   expect(uploads).toHaveLength(1)
-  expect(await consentOf(api)).toMatchObject({ granted: true, version: current.version })
+  expect(await consentOf(api)).toMatchObject({
+    granted: true,
+    version: current.version,
+    method: 'checkbox',
+    language: 'en',
+  })
 })

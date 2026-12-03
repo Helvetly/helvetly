@@ -170,7 +170,7 @@ func (e *env) person(ws, user, role string, scopes []string) *store.Session {
 
 func (e *env) consent(ws, user string) {
 	e.t.Helper()
-	if err := e.db.SetAIConsent(context.Background(), ws, user, true, time.Now()); err != nil {
+	if err := e.db.SetAIConsent(context.Background(), ws, user, true, "", "", time.Now()); err != nil {
 		e.t.Fatal(err)
 	}
 }
@@ -530,7 +530,7 @@ func TestConsentWithdrawnStopsExtraction(t *testing.T) {
 	e := newEnv(t)
 	e.consent("ws_a", "usr_a")
 	b := decode[store.ImportBatch](t, e.upload("clients", map[string][]byte{"c.csv": []byte(clientsCSV)}))
-	if err := e.db.SetAIConsent(context.Background(), "ws_a", "usr_a", false, time.Now().Add(time.Second)); err != nil {
+	if err := e.db.SetAIConsent(context.Background(), "ws_a", "usr_a", false, "", "", time.Now().Add(time.Second)); err != nil {
 		t.Fatal(err)
 	}
 	got := e.extracted(b.ID)

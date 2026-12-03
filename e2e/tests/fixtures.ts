@@ -53,7 +53,11 @@ export class FinancialAPI {
   async approveAI() {
     const notice = object((await this.consent()).notice)
     await expect(
-      await this.write('/heidi/consent', { granted: true, version: notice.version }, 'PUT'),
+      await this.write(
+        '/heidi/consent',
+        { granted: true, version: notice.version, language: notice.language, method: 'checkbox' },
+        'PUT',
+      ),
     ).toBeOK()
   }
 

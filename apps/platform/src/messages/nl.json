@@ -255,6 +255,7 @@
   "aiApprovalGranted": "Toegestaan",
   "aiApprovalNotGranted": "Niet toegestaan",
   "aiApprovalGrantedOn": "U hebt op {date} toestemming gegeven voor AI. Heidi, AI-import, het lezen van bonnen en het automatisch archiveren van uw uploads gebruiken die.",
+  "aiApprovalRecordCheckbox": "Goedgekeurd met het selectievakje in het venster voor AI-toestemming. De melding werd getoond in het {language}.",
   "aiApprovalAskedOnUse": "U wordt gevraagd voordat u weer een AI-functie gebruikt.",
   "aiApprovalWithdraw": "Toestemming intrekken",
   "aiApprovalWithdrawTitle": "Toestemming voor AI intrekken?",

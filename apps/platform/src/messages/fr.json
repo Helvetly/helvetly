@@ -255,6 +255,7 @@
   "aiApprovalGranted": "Accordé",
   "aiApprovalNotGranted": "Non accordé",
   "aiApprovalGrantedOn": "Vous avez autorisé l'IA le {date}. Heidi, l'import par IA, la lecture des justificatifs et le classement automatique de vos fichiers l'utilisent.",
+  "aiApprovalRecordCheckbox": "Autorisé en cochant la case dans la fenêtre d'autorisation de l'IA. L'avis était affiché en {language}.",
   "aiApprovalAskedOnUse": "La question vous sera posée avant votre prochaine utilisation d'une fonction d'IA.",
   "aiApprovalWithdraw": "Retirer l'accord",
   "aiApprovalWithdrawTitle": "Retirer l'accord pour l'IA ?",

@@ -255,6 +255,7 @@
   "aiApprovalGranted": "Consentito",
   "aiApprovalNotGranted": "Non consentito",
   "aiApprovalGrantedOn": "Hai consentito l'uso dell'IA il {date}. Heidi, l'importazione con IA, la lettura delle ricevute e l'archiviazione automatica dei tuoi caricamenti lo usano.",
+  "aiApprovalRecordCheckbox": "Consenso dato spuntando la casella nella finestra di approvazione dell'IA. L'avviso era mostrato in {language}.",
   "aiApprovalAskedOnUse": "Ti verrà chiesto prima del prossimo uso di una funzione di IA.",
   "aiApprovalWithdraw": "Revoca il consenso",
   "aiApprovalWithdrawTitle": "Revocare il consenso all'IA?",

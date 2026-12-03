@@ -94,7 +94,7 @@ func (e *env) member(approved bool) (*browser, string) {
 		e.st.CreateUser(ctx, u, now),
 		e.st.AddMember(ctx, ws, u.ID, "member", now),
 		e.st.CreateSession(ctx, auth.NewID("ses"), hex.EncodeToString(sum[:]), csrf, u.ID, ws, now, now.Add(time.Hour)),
-		e.st.SetAIConsent(ctx, ws, u.ID, approved, now),
+		e.st.SetAIConsent(ctx, ws, u.ID, approved, "", "", now),
 	} {
 		if err != nil {
 			e.t.Fatal(err)

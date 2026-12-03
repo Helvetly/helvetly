@@ -255,6 +255,7 @@
   "aiApprovalGranted": "Zugestimmt",
   "aiApprovalNotGranted": "Nicht zugestimmt",
   "aiApprovalGrantedOn": "Sie haben der KI-Nutzung am {date} zugestimmt. Heidi, KI-Import, das Lesen von Belegen und das automatische Ablegen Ihrer Uploads nutzen sie.",
+  "aiApprovalRecordCheckbox": "Zugestimmt mit dem Kontrollkästchen im Dialog zur KI-Freigabe. Der Hinweis wurde auf {language} angezeigt.",
   "aiApprovalAskedOnUse": "Sie werden gefragt, bevor Sie das nächste Mal eine KI-Funktion nutzen.",
   "aiApprovalWithdraw": "Zustimmung widerrufen",
   "aiApprovalWithdrawTitle": "KI-Zustimmung widerrufen?",

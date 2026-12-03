@@ -184,13 +184,17 @@ type AIConsent struct {
 	CurrentVersion string     `json:"current_version"`
 	ChangedAt      *time.Time `json:"changed_at"`
 	ChangedBy      string     `json:"changed_by"` // the person's name, or email when the name is empty
+	// Method is how the latest choice was made (checkbox, settings); Language the notice's language for an approval.
+	// Both are nil for choices recorded before they were.
+	Method   *string `json:"method"`
+	Language *string `json:"language"`
 }
 
 func (q Q) AIConsent(ctx context.Context, workspaceID, userID string) (AIConsent, error) {
 	c := AIConsent{CurrentVersion: ainotice.Version}
-	err := q.db.QueryRow(ctx, `SELECT c.granted, coalesce(c.version, ''), c.at, coalesce(nullif(u.name, ''), u.email)
+	err := q.db.QueryRow(ctx, `SELECT c.granted, coalesce(c.version, ''), c.at, coalesce(nullif(u.name, ''), u.email), c.method, c.language
 		FROM workspace_ai_consents c JOIN users u ON u.id = c.user_id
-		WHERE c.workspace_id = $1 AND c.user_id = $2 ORDER BY c.id DESC LIMIT 1`, workspaceID, userID).Scan(&c.Granted, &c.Version, &c.ChangedAt, &c.ChangedBy)
+		WHERE c.workspace_id = $1 AND c.user_id = $2 ORDER BY c.id DESC LIMIT 1`, workspaceID, userID).Scan(&c.Granted, &c.Version, &c.ChangedAt, &c.ChangedBy, &c.Method, &c.Language)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return AIConsent{CurrentVersion: ainotice.Version}, nil
 	}
@@ -198,10 +202,12 @@ func (q Q) AIConsent(ctx context.Context, workspaceID, userID string) (AIConsent
 	return c, err
 }
 
-// SetAIConsent records a choice about the notice in force.
-func (q Q) SetAIConsent(ctx context.Context, workspaceID, userID string, granted bool, now time.Time) error {
-	_, err := q.db.Exec(ctx, `INSERT INTO workspace_ai_consents (workspace_id, granted, user_id, at, version) VALUES ($1, $2, $3, $4, $5)`,
-		workspaceID, granted, userID, now, ainotice.Version)
+// SetAIConsent records a choice about the notice in force, how it was made and the notice's language ("" stores
+// NULL: unknown).
+func (q Q) SetAIConsent(ctx context.Context, workspaceID, userID string, granted bool, method, language string, now time.Time) error {
+	_, err := q.db.Exec(ctx, `INSERT INTO workspace_ai_consents (workspace_id, granted, user_id, at, version, method, language)
+		VALUES ($1, $2, $3, $4, $5, nullif($6, ''), nullif($7, ''))`,
+		workspaceID, granted, userID, now, ainotice.Version, method, language)
 	return err
 }
 
