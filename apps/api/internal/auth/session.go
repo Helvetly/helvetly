@@ -203,7 +203,19 @@ func (s *Service) finishOnboarding(w http.ResponseWriter, r *http.Request, sess 
 		return
 	}
 	err := s.CompleteOnboarding(r.Context(), sess.Workspace.ID, func(q store.Q) error {
-		return q.SetWorkspaceOnboarded(r.Context(), sess.Workspace.ID, sess.User.ID, onboardingTermsVersion, s.now())
+		ctx, ws, now := r.Context(), sess.Workspace, s.now()
+		if err := q.SetWorkspaceOnboarded(ctx, ws.ID, sess.User.ID, onboardingTermsVersion, now); err != nil {
+			return err
+		}
+		who, err := q.AlertWorkspace(ctx, ws.ID)
+		if err != nil {
+			return err
+		}
+		country, signedUp, err := q.AlertSetup(ctx, ws.ID)
+		if err != nil {
+			return err
+		}
+		return q.QueueAdminAlert(ctx, setupAlert(who, country, ws.Timezone, sess.User.Language, signedUp, now))
 	})
 	if err != nil {
 		s.WriteError(w, r, err)

@@ -829,6 +829,8 @@ artifact. A step added to `check` goes into a CI job too. Rules:
   read-only aggregates from `store/queries_operator.go` (no secrets, sealed or HR data, document contents); MRR and ARR
   use billing's prices. With a model, free text is routed to one command by a strict schema and counted per UTC day in
   `operator_ai_usage` (100 000 tokens), never a workspace's pools. The version comes from `-X main.version`.
+  Alerts are plain text: "New sign-up" (person, method, time, browser zone) when an account is created and
+  "Workspace set up" (real name, country, zone, language, sign-up and set-up times) when its welcome is finished.
 
 ## 10. Git
 

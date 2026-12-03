@@ -77,3 +77,13 @@ func (q Q) CompleteAdminAlert(ctx context.Context, id int64) error {
 	_, err := q.db.Exec(ctx, `DELETE FROM admin_alerts WHERE id = $1`, id)
 	return err
 }
+
+// AlertSetup is the seller country on the workspace's invoices ("" when unset) and when its first owner signed up
+// (nil without one), for the operator's "workspace set up" alert.
+func (q Q) AlertSetup(ctx context.Context, workspaceID string) (country string, signedUp *time.Time, err error) {
+	err = q.db.QueryRow(ctx, `SELECT
+		COALESCE((SELECT settings->'seller'->>'country' FROM invoice_settings WHERE workspace_id = $1), ''),
+		(SELECT u.created_at FROM workspace_members m JOIN users u ON u.id = m.user_id
+			WHERE m.workspace_id = $1 AND m.role = 'owner' ORDER BY m.created_at LIMIT 1)`, workspaceID).Scan(&country, &signedUp)
+	return country, signedUp, err
+}
