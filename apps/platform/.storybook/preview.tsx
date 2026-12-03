@@ -49,9 +49,14 @@ let storyClient: QueryClient | null = null
 /** Resolves once nothing is saving or loading, or after `cap` ms: a story may hold a request open on purpose. */
 const idle = (client: QueryClient | null, cap: number) =>
   new Promise<void>((resolve) => {
-    const end = Date.now() + cap
+    // Visual tests freeze Date, so measure the cap with the monotonic clock.
+    const end = performance.now() + cap
     const check = () => {
-      if (!client || (client.isMutating() === 0 && client.isFetching() === 0) || Date.now() > end)
+      if (
+        !client ||
+        (client.isMutating() === 0 && client.isFetching() === 0) ||
+        performance.now() >= end
+      )
         resolve()
       else setTimeout(check, 20)
     }
