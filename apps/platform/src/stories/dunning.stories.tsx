@@ -1,4 +1,5 @@
 import { SidebarProvider } from '@helvetly/ui/components/sidebar'
+import { Toaster } from '@helvetly/ui/components/sonner'
 import { TooltipProvider } from '@helvetly/ui/components/tooltip'
 import type { Meta, StoryObj } from '@storybook/nextjs-vite'
 import { http, HttpResponse } from 'msw'
@@ -290,6 +291,8 @@ const fresh = (): Dunning => ({
   enabled: true,
   client_enabled: true,
   paused: false,
+  invoice_sent: true,
+  next_at: null,
   next: { seq: 0, level: 1, levels: 2, title: 'Zahlungserinnerung', due_on: '2026-12-15' },
   notices: [],
 })
@@ -539,5 +542,121 @@ export const InvoiceCardNothingDue: Story = {
     await expect(page.getByRole('heading', { name: 'Reminders' })).toBeVisible()
     await expect(page.queryByRole('button')).toBeNull()
     await expect(page.queryByRole('list', { name: 'Reminders sent' })).toBeNull()
+  },
+}
+
+const lastSent = {
+  seq: 0,
+  level: 1,
+  levels: 2,
+  title: 'Zahlungserinnerung',
+  sent_at: '2099-01-01T08:32:00Z',
+  sent_on: '2099-01-01',
+  confirmed: true,
+  open_amount: '1081.00',
+  fee: '0.00',
+  interest: '0.00',
+  total: '1081.00',
+  interest_rate: '0',
+  interest_from: null,
+  email: 'ap@kunde.ch',
+  sent_by: 'Pete',
+} satisfies Dunning['notices'][number]
+const heldBack = (): Dunning => ({
+  ...fresh(),
+  next_at: '2099-01-02T08:32:00Z',
+  next: { seq: 0, level: 2, levels: 2, title: 'Letzte Mahnung', due_on: '2026-12-29' },
+  notices: [lastSent],
+})
+
+/** A reminder went less than a day ago: Send is disabled and its tooltip says when the next one can go. */
+export const InvoiceCardTooSoon: Story = {
+  parameters: {
+    msw: {
+      handlers: [
+        http.get('/api/v1/invoices/:id/dunning', () => HttpResponse.json({ data: heldBack() })),
+      ],
+    },
+  },
+  render: InvoiceCard.render,
+  play: async ({ canvasElement }) => {
+    const page = within(canvasElement)
+    const send = await page.findByRole('button', { name: 'Send final reminder' })
+    await expect(send).toBeDisabled()
+    await userEvent.hover(send.parentElement ?? send)
+    const tip = await within(canvasElement.ownerDocument.body).findByRole('tooltip')
+    await expect(tip).toHaveTextContent('At most one reminder a day: the next one can be sent from')
+    await expect(tip).toHaveTextContent('2099')
+  },
+}
+
+/** The invoice was never sent or marked as sent: no reminder can go, and the tooltip says to send the invoice first. */
+export const InvoiceCardInvoiceNotSent: Story = {
+  parameters: {
+    msw: {
+      handlers: [
+        http.get('/api/v1/invoices/:id/dunning', () =>
+          HttpResponse.json({ data: { ...fresh(), invoice_sent: false } satisfies Dunning }),
+        ),
+      ],
+    },
+  },
+  render: InvoiceCard.render,
+  play: async ({ canvasElement }) => {
+    const page = within(canvasElement)
+    const send = await page.findByRole('button', { name: 'Send reminder' })
+    await expect(send).toBeDisabled()
+    await userEvent.hover(send.parentElement ?? send)
+    await expect(
+      await within(canvasElement.ownerDocument.body).findByRole('tooltip'),
+    ).toHaveTextContent('Send the invoice to the client first.')
+  },
+}
+
+let refused = false
+/** Someone sent one meanwhile: the server's 409 shows as a toast and the card, read again, holds Send back. */
+export const InvoiceCardSendRefused: Story = {
+  parameters: {
+    msw: {
+      handlers: [
+        http.get('/api/v1/invoices/:id/dunning', () =>
+          HttpResponse.json({ data: refused ? heldBack() : fresh() }),
+        ),
+        http.post('/api/v1/invoices/:id/dunning/send', () => {
+          refused = true
+          return HttpResponse.json(
+            {
+              error: {
+                code: 'reminder_too_soon',
+                message: 'A reminder for this invoice was sent less than 24 hours ago.',
+                details: { next_at: '2099-01-02T08:32:00Z' },
+              },
+            },
+            { status: 409 },
+          )
+        }),
+      ],
+    },
+  },
+  render: () => (
+    <TooltipProvider>
+      <Toaster />
+      <div className="max-w-md">
+        <DunningCard invoice={invoice} canManage />
+      </div>
+    </TooltipProvider>
+  ),
+  play: async ({ canvasElement }) => {
+    refused = false
+    const page = within(canvasElement)
+    const body = within(canvasElement.ownerDocument.body)
+    await userEvent.click(await page.findByRole('button', { name: 'Send reminder' }))
+    // The toast fades in: present is enough.
+    await expect(
+      await body.findByText('A reminder for this invoice was sent less than 24 hours ago.'),
+    ).toBeInTheDocument()
+    await waitFor(() =>
+      expect(page.getByRole('button', { name: 'Send final reminder' })).toBeDisabled(),
+    )
   },
 }

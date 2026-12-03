@@ -3192,7 +3192,7 @@
         "operationId": "send_invoice_dunning",
         "tags": ["Invoices"],
         "summary": "Send the next reminder now",
-        "description": "Emails the next reminder (with its letter and the invoice PDF; for an invoice paid in instalments, of its most pressing open instalment) to the client right away, whether or not it is due, paused or the client opted out; it counts as a sent step. 409 invalid_state when no step is left, the client has no email, or the step was just sent; 503 mail_unavailable. Sends a real email: a retry sends the following step.",
+        "description": "Emails the next reminder (with its letter and the invoice PDF; for an invoice paid in instalments, of its most pressing open instalment) to the client right away, whether or not it is due, paused or the client opted out; it counts as a sent step. 409 invalid_state when no step is left, the client has no email, or the step was just sent; 409 invoice_not_sent before the invoice was sent or marked as sent; 409 reminder_too_soon (details.next_at) within 24 hours of the last reminder for the invoice or instalment; 503 mail_unavailable. Sends a real email.",
         "parameters": [
           {
             "name": "id",
@@ -11175,6 +11175,15 @@
           "paused": {
             "type": "boolean"
           },
+          "invoice_sent": {
+            "type": "boolean",
+            "description": "Whether the client has the invoice: emailed, marked as sent, or issued in another system. No reminder goes before."
+          },
+          "next_at": {
+            "type": ["string", "null"],
+            "format": "date-time",
+            "description": "When the next step may go: at most one reminder a day per invoice (and instalment). Null when it may go now."
+          },
           "next": {
             "anyOf": [
               {
@@ -11193,7 +11202,16 @@
             }
           }
         },
-        "required": ["applies", "enabled", "client_enabled", "paused", "next", "notices"]
+        "required": [
+          "applies",
+          "enabled",
+          "client_enabled",
+          "paused",
+          "invoice_sent",
+          "next_at",
+          "next",
+          "notices"
+        ]
       },
       "InvoiceSummaryPeriod": {
         "type": "object",

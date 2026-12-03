@@ -196,6 +196,8 @@ export const storyDefaults = [
       enabled: false,
       client_enabled: false,
       paused: false,
+      invoice_sent: true,
+      next_at: null,
       next: null,
       notices: [],
     }),

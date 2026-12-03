@@ -2928,6 +2928,8 @@
   "noAutomaticRemindersToPause": "Inga automatiska påminnelser skickas för den här fakturan, så det finns inget att pausa. Du kan fortfarande skicka en manuellt.",
   "pauseAutomaticReminders": "Stoppa de automatiska påminnelserna för den här fakturan tills du återupptar dem.",
   "resumeAutomaticReminders": "Skicka de automatiska påminnelserna för den här fakturan igen.",
+  "sendInvoiceBeforeReminder": "Skicka först fakturan till kunden. En påminnelse kan bara följa en faktura som kunden har fått.",
+  "nextReminderFrom": "Högst en påminnelse per dag: nästa kan skickas från {at}.",
   "sendReport": "Skicka rapport…",
   "sendServiceReport": "Skicka servicerapport",
   "sendThemThisLinkYourselfItWorksFor7": "Skicka den här länken till dem själv. Den fungerar i 7 dagar, bara för någon som är inloggad med den adressen.",

@@ -2928,6 +2928,8 @@
   "noAutomaticRemindersToPause": "Pro tuto fakturu se neposílají žádné automatické upomínky, takže není co pozastavit. Stále můžete poslat jednu ručně.",
   "pauseAutomaticReminders": "Zastavit automatické upomínky pro tuto fakturu, dokud je znovu nespustíte.",
   "resumeAutomaticReminders": "Znovu posílat automatické upomínky pro tuto fakturu.",
+  "sendInvoiceBeforeReminder": "Nejprve odešlete fakturu klientovi. Upomínka může následovat jen po faktuře, kterou obdržel.",
+  "nextReminderFrom": "Nejvýše jedna upomínka denně: další lze odeslat od {at}.",
   "sendReport": "Odeslat report…",
   "sendServiceReport": "Odeslat servisní report",
   "sendThemThisLinkYourselfItWorksFor7": "Pošlete jim tento odkaz sami. Funguje 7 dní, pouze pro někoho, kdo je s touto adresou přihlášen.",

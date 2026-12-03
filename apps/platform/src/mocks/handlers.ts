@@ -56,6 +56,8 @@ const dunningOf = (id: string): Dunning => {
     enabled: true,
     client_enabled: true,
     paused: false,
+    invoice_sent: true,
+    next_at: null,
     next: { seq: 0, level: 1, levels: 3, title: 'Zahlungserinnerung', due_on: '2026-12-15' },
     notices: [],
   }
