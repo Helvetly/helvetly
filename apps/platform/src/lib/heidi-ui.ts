@@ -54,6 +54,7 @@ export const HEIDI_PAGES: Readonly<Record<string, readonly string[]>> = {
   '/books': [],
   '/books/vat-return': [],
   '/books/ledger': [],
+  '/statistics': [],
   '/members': ['q', 'role', 'view'],
   '/employees': ['q', 'status', 'department', 'id', 'new'],
   '/employees/payroll': ['month'],
