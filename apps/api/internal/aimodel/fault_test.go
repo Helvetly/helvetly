@@ -193,7 +193,9 @@ func faultDB(t *testing.T, start time.Time) (*store.Store, *pgxpool.Pool, store.
 	return db, raw, ws, c, Budget{DB: db, Pool: PoolAutomation, Now: c.Now, Allowance: fixed(1_000_000), CostAllowance: fixed(1_000_000)}
 }
 
-var faultCall = Call{Kind: "import", Operation: "file", Step: "0", MaxOutput: 100, Caps: ImportCaps, Timeout: 2 * time.Second}
+// faultCall has a person's answer time: retries and the fallback are asked only while half of it is left, and a short
+// timeout let a slow runner (-race, every package on one Postgres) spend that half on the refused calls' bookkeeping.
+var faultCall = Call{Kind: "import", Operation: "file", Step: "0", MaxOutput: 100, Caps: ImportCaps}
 
 // assertInvariants checks what must hold after any scenario.
 func assertInvariants(t *testing.T, raw *pgxpool.Pool, ws store.Workspace, f *fakeOpenAI) {

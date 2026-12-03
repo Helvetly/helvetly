@@ -1,8 +1,12 @@
+import { fileURLToPath } from 'node:url'
+
 import { defineConfig, devices } from '@playwright/test'
 
 const port = '8008' // e2e/scripts/e2e-server.mjs
 const portalPort = '8009'
 const gracefulShutdown = { signal: 'SIGTERM', timeout: 15_000 } as const
+// Like the platform's (scripts/e2e-server.mjs), the portal's dev server keeps idle connections open past every test.
+const keepAlive = `--require=${fileURLToPath(new URL('scripts/keep-alive.cjs', import.meta.url))}`
 
 export default defineConfig({
   testDir: './tests',
@@ -37,6 +41,7 @@ export default defineConfig({
         API_URL: 'http://127.0.0.1:3338',
         HELVETLY_E2E_NEXT_DIST: 'true',
         NEXT_TELEMETRY_DISABLED: '1',
+        NODE_OPTIONS: keepAlive,
       },
       url: `http://localhost:${portalPort}/robots.txt`,
       reuseExistingServer: false,
