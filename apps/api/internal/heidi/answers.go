@@ -30,7 +30,8 @@ func importForm(sess store.Session) *Form {
 	return &Form{ID: auth.NewID("frm"), Question: "What do the files contain?", Intent: "import", Fields: []Field{{Kind: "choice", Name: "kind", Label: "Import as", Options: kinds}}}
 }
 
-func (s *Service) answer(ctx context.Context, q store.Q, sess store.Session, conversation, message string, hasFiles bool) (turn, error) {
+// answer settles a pending confirmation; every message then goes to the model.
+func (s *Service) answer(ctx context.Context, q store.Q, sess store.Session, conversation string) (turn, error) {
 	if pending, err := q.HeidiConfirmation(ctx, sess.Workspace.ID, sess.User.ID, conversation); err == nil && pending.ExpiresAt.After(s.now()) {
 		// Only a workspace operation is proposed; anything else stored by an older version is stale.
 		current := false
@@ -51,10 +52,6 @@ func (s *Service) answer(ctx context.Context, q store.Q, sess store.Session, con
 	} else if err != nil && !errors.Is(err, store.ErrNotFound) {
 		return turn{}, err
 	}
-	// Every message goes to the model, which decides what the person wants; "Import as: …" is the import form's own
-	// answer (heidi-form), never typed by the person.
-	if !hasFiles && strings.HasPrefix(strings.ToLower(message), "import as:") {
-		return turn{Text: "Review the records in the import on that page. Nothing is created until you choose Import."}, nil
-	}
+	// Every message goes to the model, which decides what the person wants.
 	return turn{Provider: true}, nil
 }

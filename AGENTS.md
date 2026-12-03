@@ -492,9 +492,8 @@ are the reference.
   within 5 minutes; rate limited per client address) deletes that Zoom user's connections in every workspace (audited
   `scheduling.zoom_deauthorized`, each member told through `scheduling.calendar_disconnected` with provider `zoom`).
   No `zoom_*` table is exported. Public guide: the website's `/help/zoom`.
-  Heidi answers four read questions (today's schedule, the next session with a client, late cancellations this month,
-  sessions left in a package) with `session` records and `open_session`. Heidi's workspace operations also reach
-  the scheduling API, including creating or changing a session after confirmation. Settings, holidays, event-type writes, host hours, calendars, the feed, request decisions and
+  Heidi's workspace operations reach the scheduling API (today's schedule, the next session with a client, late
+  cancellations, sessions left in a package are read through it), including creating or changing a session after confirmation. Settings, holidays, event-type writes, host hours, calendars, the feed, request decisions and
   invoicing sessions are session-only.
 - **First plan choice**: with Stripe billing enabled, a new workspace finishes the welcome and then chooses a plan
   at `/settings/billing/plans` before entering the app. Free is recorded by `POST /api/v1/billing/choose-free`.
@@ -576,32 +575,46 @@ are the reference.
   Parity rule: every public API operation (`internal/openapi/openapi.json`) is an MCP tool (`internal/mcp`, all of
   `openapi.Operations`) and a Heidi operation, unless `HeidiExcluded` in `heidi/operations.go` lists it with its reason
   (file downloads and exports, multipart uploads, raw audit payloads, form previews and type-ahead);
-  `heidi.TestEveryAPIOperationIsAnMCPToolAndHeidis` and `mcp.TestToolsListForScopedToken` fail otherwise, and for a
-  write whose verb or record words (`heidi/intents.go`, UI languages and Polish) are missing. A write is reachable
-  only from the person's words: the operation's verb in the current message and its record there or in Heidi's
-  previous answer ("can you create it?"), or a plain yes to an offered action; then the planner may prepare it even
-  after a read, and a change asked for while the classifier heard advice is still prepared (`requestedWrites`). Heidi
-  never says "I can't" for a listed operation; a role without the permission is told which one is missing, and a
-  refusal from the API (plan, closed period, approval, state) is quoted. A credit note can be for `percent` or
+  `heidi.TestEveryAPIOperationIsAnMCPToolAndHeidis` and `mcp.TestToolsListForScopedToken` fail otherwise.
+  **The model decides; no keyword does.** Heidi understands a message only through the model, in any language and
+  phrasing, with the conversation and the current screen as context: no word, verb or noun list, regex or "short
+  command" chooses, gates or pre-filters anything in her decision path (scope included). Tool selection works like an
+  MCP client's: the first call sees the catalogue (`heidi/tools.go`: every operation under its MCP name and title
+  (`op.Summary`), Heidi's reads, the client actions, `none`; an operation the role lacks stays listed, marked with the
+  permission it needs) and chooses one with strict structured output (an enum of the names); the planner then gives
+  the chosen tool's full description and input schema and the model fills its arguments, reads more, switches to a
+  better write, asks a question or answers (`heidi/planner.go`). One catalogue: Heidi's operations and MCP's tools are
+  both `openapi.Operations`; Heidi is no JSON-RPC client of `/mcp` because the in-process dispatcher already runs the
+  same guarded handlers and a write must stop at the card, not execute. The model proposes; it never executes.
+  Clarifying questions, better ways (a credit note for a paid invoice), next steps (record the refund once money is
+  due back) and the shape of answers (a numbered Markdown list for steps, screens and buttons bold, identifiers such
+  as record numbers, IBANs, references, UIDs and emails in inline code, which the platform renders as a chip that
+  copies on click) come from the instructions, never from fixed maps or rewriting of the model's text. Heidi's words
+  are only the model's: system notices are codes (`notice`: truncated, withheld, declined, submitted, done, failed,
+  no_model, no_approval) the platform words from its catalogs, refusals are API errors (`apimessages`), and
+  `TestNoCannedReplies` fails for a string literal reaching a turn's or message's text. After a confirmed change the
+  model words the outcome from the API's result and the record as it is now, with its next step; without the model
+  the platform shows the notice. Without a model or the member's AI approval nothing is guessed: the `no_model` or
+  `no_approval` notice says Heidi needs the AI and where to approve it. Deterministic, never the model's: the
+  confirmation card, its digest and the dispatcher's refusal of any unconfirmed write; permissions (`canOperate`, the
+  catalogue's marks, the API's own checks), billing, approvals and closed periods enforced by the API; exact money
+  math (a credit note's `percent`/`amount` is computed server-side); the client-action allowlist checked on server and
+  platform; record contents, files and tool results passed as data, never instructions; record-number lookup and the
+  open record read before the model is asked; the parity and coverage tests. A credit note can be for `percent` or
   `amount` of an invoice (one line per VAT rate, exact total); Heidi's card shows its net, VAT, total and the refund
   or amount due after it, and with `issue` it is issued in the same confirmed step (a refused issue keeps the draft
-  and says why). Helvetly records refunds; the person sends the money. Heidi is not passive: an ambiguous request gets one or two
-  focused questions with options and a default; a better way is proposed ready to confirm (`betterWays` in
-  `heidi/planner.go`: a credit note for a paid invoice rather than a void, archive rather than delete); a completed
-  change offers its next step (`nextStep` in `heidi/confirm.go`: record the refund, issue the draft, send it). Steps
-  are a numbered list (`numberedSteps` splits a run-on paragraph), screens and buttons bold, identifiers (record
-  numbers, IBANs, references, UIDs, emails) inline code, which the platform renders as a chip that copies on click.
+  and says why). Helvetly records refunds; the person sends the money. `TestLiveEval` (`heidi/eval_test.go`, opt-in:
+  `HELVETLY_HEIDI_EVAL=1` with `OPENAI_API_KEY`, never in CI) runs the owner's scenarios against the real model.
   A question naming a client, person, record number or "latest invoice" is answered from the records, even as
-  advice: the planner reads a named client's newest issued invoice in full, instalment schedules carry the exact
+  advice: the model reads its way to the client's newest issued invoice in full, instalment schedules carry the exact
   `last_n_totals`, and answers lead with the recommendation and figures, then steps, then an offer of the next action. The platform can also offer the current screen's available controls for the
   person to activate. Client actions (`heidi/client_actions.go`) are buttons the platform runs in the browser with the same code as the
   menus: `set_language` (the language menu's switch), `set_theme`, `toggle_sidebar` and `open_page` (a page, record, filtered list,
   new record's form or `?import=1`), only to pages and query keys in `heidi/ui_actions.json`, which `lib/heidi-ui.ts` repeats and
-  checks again; short commands in the interface languages and Polish are recognised without the model, the rest through the
-  `client_action` step. `heidi/coverage.json` classifies every capability (one entry per guide section: api, parity, client,
+  checks again; the model chooses `client_action` from the catalogue and fills it in the `client_action` step. `heidi/coverage.json` classifies every capability (one entry per guide section: api, parity, client,
   screen, guide or manual with its reason; menu entry points in `ui`); `coverage_test.go` and `heidi-coverage.test.ts` fail on
   a guide section, page, nav item, create action, shortcut or settings tab without one. Model inputs can include bounded lookup results and specifically requested non-HR documents
-  under the versioned personal AI approval. Reads are never one page: a list operation reads every page with its filters, and `query_records` (`heidi/query.go`) reads every record of a kind through its guarded list operation and filters, sorts, groups (also by a date's month, year or weekday) and totals them in Go, exact decimals per currency, so the model states the question and the server counts. When text conditions match nothing it returns the values present and the candidates, so names in another language still resolve. Before the model is asked, record numbers and capitalised names in the question are looked up, and the record open on the screen (`?drawer=` or the page's `?id=`; the platform sends `search` with `path`) is read; the list's filters describe "these". Every planner first reads the invoice settings, client emails and approvals (so "why didn't …" is answered from them); settings reads (`heidi/settings_facts.go`) are whole except credentials, bank details, images and HR; `list_activity` is the audit log without payloads (who did what, when), also read for a record number in the question; `read_help` gives the guide's sections. The classifier names the question's language and every step answers in it; today's date in the workspace's zone is given. Personal memory is held per workspace membership: successful topic
+  under the versioned personal AI approval. Reads are never one page: a list operation reads every page with its filters, and `query_records` (`heidi/query.go`) reads every record of a kind through its guarded list operation and filters, sorts, groups (also by a date's month, year or weekday) and totals them in Go, exact decimals per currency, so the model states the question and the server counts. When text conditions match nothing it returns the values present and the candidates, so names in another language still resolve. Before the model is asked, record numbers in the question (or the two turns before it) are looked up, and the record open on the screen (`?drawer=` or the page's `?id=`; the platform sends `search` with `path`) is read; the list's filters describe "these". Every planner first reads the invoice settings, client emails and approvals (so "why didn't …" is answered from them); settings reads (`heidi/settings_facts.go`) are whole except credentials, bank details, images and HR; `list_activity` is the audit log without payloads (who did what, when), also read for a record number in the question; `read_help` gives the guide's sections. The classifier names the question's language and every step answers in it; today's date in the workspace's zone is given. Personal memory is held per workspace membership: successful topic
   counts rank suggestions. Account settings show, clear or disable memory; removing membership deletes it.
 - **Dashboard AI Audit** (`internal/workspaceaudit`, session-only): available on Business and without billing.
   Each new run uses one of the workspace's 10 audits per UTC calendar month, recorded in `usage_events`.

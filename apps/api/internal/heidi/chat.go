@@ -281,7 +281,7 @@ func (s *Service) turn(w http.ResponseWriter, r *http.Request, sess store.Sessio
 	var result turn
 	err = s.db.Tx(r.Context(), func(q store.Q) error {
 		var e error
-		result, e = s.answer(r.Context(), q, sess, id, message, len(files) > 0)
+		result, e = s.answer(r.Context(), q, sess, id)
 		return e
 	})
 	if err != nil {

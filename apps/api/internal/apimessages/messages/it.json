@@ -418,8 +418,8 @@
   "Heidi changes data only after you confirm.": "Heidi modifica i dati solo dopo la tua conferma.",
   "Heidi couldn't answer right now. Nothing was changed. Try again in a moment.": "Heidi non ha potuto rispondere. Nessun dato è stato modificato. Riprova tra poco.",
   "Heidi is busy right now. Try again in a minute.": "Heidi è occupata. Riprova tra un minuto.",
-  "Heidi is still finishing an earlier request. Nothing was changed. Try again in a moment; local commands still work.": "Heidi sta ancora completando una richiesta precedente. Nessun dato è stato modificato. Riprova tra poco. I comandi locali continuano a funzionare.",
-  "Heidi's model answers are paused while the service's AI budget is being updated. Local commands remain available.": "Le risposte del modello di Heidi sono in pausa mentre viene aggiornato il budget del servizio per l’IA. I comandi locali restano disponibili.",
+  "Heidi is still finishing an earlier request. Nothing was changed. Try again in a moment.": "Heidi sta ancora completando una richiesta precedente. Nessun dato è stato modificato. Riprova tra poco.",
+  "Heidi's model answers are paused while the service's AI budget is being updated.": "Le risposte del modello di Heidi sono in pausa mentre viene aggiornato il budget del servizio per l’IA.",
   "Helvetly keeps this folder for your records, so it can't be renamed, moved or deleted.": "Helvetly conserva i documenti in questa cartella, quindi non puoi rinominarla, spostarla o eliminarla.",
   "Idempotency-Key may be at most 128 bytes.": "Idempotency-Key può contenere al massimo 128 byte.",
   "Improve the current text: clearer, correct grammar and spelling, same meaning and facts.": "Migliora il testo attuale: rendilo più chiaro e correggi la grammatica e l’ortografia. Conserva il significato e i fatti.",
@@ -1067,5 +1067,7 @@
   "Enter a percentage above 0 and up to 100 with at most two decimals.": "Inserisci una percentuale superiore a 0 e fino a 100, con al massimo due decimali.",
   "Enter an amount above 0 with at most two decimals.": "Inserisci un importo superiore a 0, con al massimo due decimali.",
   "Send lines, percent or amount, not more than one.": "Invia righe, una percentuale o un importo, non più di uno.",
-  "The attachments are larger than one email can carry. Send fewer files, or download them to send yourself.": "Gli allegati sono più grandi di quanto un'e-mail possa contenere. Inviate meno file, oppure scaricateli e inviateli voi stessi."
+  "The attachments are larger than one email can carry. Send fewer files, or download them to send yourself.": "Gli allegati sono più grandi di quanto un'e-mail possa contenere. Inviate meno file, oppure scaricateli e inviateli voi stessi.",
+  "None of the selected records changed.": "Nessuno dei record selezionati è stato modificato.",
+  "The credit note draft was created but not issued. Issue it on the invoice.": "La bozza della nota di credito è stata creata ma non emessa. Emettila dalla fattura."
 }

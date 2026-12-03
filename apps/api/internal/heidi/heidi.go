@@ -185,8 +185,8 @@ type suggestion struct {
 	Page, Scope string `json:"-"`
 }
 
-// topics: what to ask, per page. Each prompt is answered by a local command (answers.go) or a guide section
-// (guide.md), so it works without a model; TestSuggestionsAreAnswerable keeps it that way.
+// topics: what to ask, per page. Each prompt is a question for the model, as if the person had typed it; the chip
+// is the person's words, never Heidi's.
 var topics = []suggestion{
 	{"Overdue invoices", "Which invoices are overdue?", "dashboard", "read:invoices"},
 	{"This month’s expenses", "Summarize this month’s expenses", "dashboard", "read:expenses"},

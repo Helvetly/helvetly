@@ -117,7 +117,7 @@ func (s *Service) modelAnswer(r *http.Request, sess store.Session, id, message, 
 	if cut, ok := errors.AsType[*aimodel.ProviderError](err); ok && cut.Kind == aimodel.FailIncomplete &&
 		cut.Reason == "max_output_tokens" && strings.TrimSpace(reply.Text) != "" && reply.Tokens != nil {
 		// Its usage is settled; a long answer cut short is still worth reading, marked as such (the platform words it).
-		return turn{Text: strings.TrimRight(reply.Text, " \n"), Notice: noticeTruncated, Tokens: spent + *reply.Tokens, Model: true}, nil
+		return turn{Text: strings.TrimSpace(reply.Text), Notice: noticeTruncated, Tokens: spent + *reply.Tokens, Model: true}, nil
 	}
 	return answerOf(sess, reply, spent, err)
 }
@@ -149,9 +149,9 @@ func answerOf(sess store.Session, reply ProviderReply, spent int64, err error) (
 	case errors.Is(err, aimodel.ErrCap):
 		return turn{}, auth.Error(413, "heidi_input_too_large", "This conversation and its attachments are larger than one Heidi answer may read, whatever is left of the monthly allowance. Start a new conversation or attach fewer or smaller files.", nil)
 	case errors.Is(err, aimodel.ErrUnfunded):
-		return turn{}, auth.Error(503, "heidi_paused", "Heidi's model answers are paused while the service's AI budget is being updated. Local commands remain available.", nil)
+		return turn{}, auth.Error(503, "heidi_paused", "Heidi's model answers are paused while the service's AI budget is being updated.", nil)
 	case errors.Is(err, aimodel.ErrUncertain):
-		return turn{}, auth.Error(503, "heidi_usage_uncertain", "Heidi is still finishing an earlier request. Nothing was changed. Try again in a moment; local commands still work.", nil)
+		return turn{}, auth.Error(503, "heidi_usage_uncertain", "Heidi is still finishing an earlier request. Nothing was changed. Try again in a moment.", nil)
 	case aimodel.Busy(err):
 		return turn{}, auth.Error(503, "heidi_busy", "Heidi is busy right now. Try again in a minute.", nil)
 	case aimodel.FailureKind(err) == aimodel.FailConfig && (sess.Role == "owner" || sess.Role == "admin"):

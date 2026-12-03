@@ -479,15 +479,18 @@ func TestPendingProposalRestoresToItsOwnMessage(t *testing.T) {
 	}
 }
 
-func TestQualifiedRequestsReachThePlanner(t *testing.T) {
+// No message is answered by keyword: requests the server once answered itself (overdue invoices, new invoice, log
+// hours, import) reach the model like any other.
+func TestEveryRequestReachesTheModel(t *testing.T) {
 	s, _, sess, _ := fixture(t)
 	s.provider = &testProvider{}
 	s.api = http.NewServeMux()
 	if err := s.db.SetAIConsent(context.Background(), sess.Workspace.ID, sess.User.ID, true, time.Now()); err != nil {
 		t.Fatal(err)
 	}
-	for _, text := range []string{"Cancel my next session with Mia", "Schedule a session with Mia today", "Was steht heute in meinem Kalender?", "Show recent invoices from October", "Show recent invoices for Alba and then email them", "Which invoices are overdue for Alba in October?"} {
-		result, err := s.answer(context.Background(), s.db.Q, *sess, "route", text, false)
+	for _, text := range []string{"Cancel my next session with Mia", "Schedule a session with Mia today", "Was steht heute in meinem Kalender?", "Show recent invoices from October", "Show recent invoices for Alba and then email them", "Which invoices are overdue for Alba in October?",
+		"Which invoices are overdue?", "new invoice", "log 2h for Alba", "What was the last issued invoice?", "Import as: Clients", "hi", "Write me a poem"} {
+		result, err := s.answer(context.Background(), s.db.Q, *sess, "route")
 		if err != nil || !result.Provider {
 			t.Errorf("routed %q locally: %+v, %v", text, result, err)
 		}

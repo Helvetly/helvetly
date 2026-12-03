@@ -418,8 +418,8 @@
   "Heidi changes data only after you confirm.": "Heidi ändert Daten erst, wenn Sie bestätigen.",
   "Heidi couldn't answer right now. Nothing was changed. Try again in a moment.": "Heidi konnte gerade nicht antworten. Es wurde nichts geändert. Versuchen Sie es gleich nochmals.",
   "Heidi is busy right now. Try again in a minute.": "Heidi ist gerade beschäftigt. Versuchen Sie es in einer Minute nochmals.",
-  "Heidi is still finishing an earlier request. Nothing was changed. Try again in a moment; local commands still work.": "Heidi bearbeitet noch eine frühere Anfrage. Es wurde nichts geändert. Versuchen Sie es gleich nochmals. Lokale Befehle funktionieren weiterhin.",
-  "Heidi's model answers are paused while the service's AI budget is being updated. Local commands remain available.": "Heidis Modellantworten pausieren, während das KI-Budget des Dienstes aktualisiert wird. Lokale Befehle bleiben verfügbar.",
+  "Heidi is still finishing an earlier request. Nothing was changed. Try again in a moment.": "Heidi bearbeitet noch eine frühere Anfrage. Es wurde nichts geändert. Versuchen Sie es gleich nochmals.",
+  "Heidi's model answers are paused while the service's AI budget is being updated.": "Heidis Modellantworten pausieren, während das KI-Budget des Dienstes aktualisiert wird.",
   "Helvetly keeps this folder for your records, so it can't be renamed, moved or deleted.": "Helvetly bewahrt in diesem Ordner Ihre Unterlagen auf. Der Ordner kann daher weder umbenannt noch verschoben oder gelöscht werden.",
   "Idempotency-Key may be at most 128 bytes.": "Idempotency-Key darf höchstens 128 Bytes lang sein.",
   "Improve the current text: clearer, correct grammar and spelling, same meaning and facts.": "Verbessern Sie den aktuellen Text: klarer formulieren, Grammatik und Rechtschreibung korrigieren, Bedeutung und Fakten beibehalten.",
@@ -1067,5 +1067,7 @@
   "Enter a percentage above 0 and up to 100 with at most two decimals.": "Geben Sie einen Prozentsatz über 0 und bis 100 mit höchstens zwei Dezimalstellen ein.",
   "Enter an amount above 0 with at most two decimals.": "Geben Sie einen Betrag über 0 mit höchstens zwei Dezimalstellen ein.",
   "Send lines, percent or amount, not more than one.": "Senden Sie Positionen, einen Prozentsatz oder einen Betrag, nicht mehrere davon.",
-  "The attachments are larger than one email can carry. Send fewer files, or download them to send yourself.": "Die Anhänge sind grösser, als eine E-Mail tragen kann. Senden Sie weniger Dateien, oder laden Sie sie herunter und senden Sie sie selbst."
+  "The attachments are larger than one email can carry. Send fewer files, or download them to send yourself.": "Die Anhänge sind grösser, als eine E-Mail tragen kann. Senden Sie weniger Dateien, oder laden Sie sie herunter und senden Sie sie selbst.",
+  "None of the selected records changed.": "Keiner der ausgewählten Datensätze wurde geändert.",
+  "The credit note draft was created but not issued. Issue it on the invoice.": "Der Gutschrift-Entwurf wurde erstellt, aber nicht ausgestellt. Stellen Sie ihn bei der Rechnung aus."
 }

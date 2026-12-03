@@ -418,8 +418,8 @@
   "Heidi changes data only after you confirm.": "Heidi ändrar uppgifter först när du bekräftar.",
   "Heidi couldn't answer right now. Nothing was changed. Try again in a moment.": "Heidi kunde inte svara just nu. Inget ändrades. Försök igen om en stund.",
   "Heidi is busy right now. Try again in a minute.": "Heidi är upptagen just nu. Försök igen om en minut.",
-  "Heidi is still finishing an earlier request. Nothing was changed. Try again in a moment; local commands still work.": "Heidi håller fortfarande på med en tidigare begäran. Inget ändrades. Försök igen om en stund. Lokala kommandon fungerar fortfarande.",
-  "Heidi's model answers are paused while the service's AI budget is being updated. Local commands remain available.": "Modellsvar från Heidi är pausade medan tjänstens AI-budget uppdateras. Lokala kommandon är fortfarande tillgängliga.",
+  "Heidi is still finishing an earlier request. Nothing was changed. Try again in a moment.": "Heidi håller fortfarande på med en tidigare begäran. Inget ändrades. Försök igen om en stund.",
+  "Heidi's model answers are paused while the service's AI budget is being updated.": "Modellsvar från Heidi är pausade medan tjänstens AI-budget uppdateras.",
   "Helvetly keeps this folder for your records, so it can't be renamed, moved or deleted.": "Helvetly sparar poster i mappen, så den kan inte byta namn, flyttas eller tas bort.",
   "Idempotency-Key may be at most 128 bytes.": "Idempotency-Key får vara högst 128 byte.",
   "Improve the current text: clearer, correct grammar and spelling, same meaning and facts.": "Gör texten tydligare och rätta grammatik och stavning. Behåll innebörden och sakuppgifterna.",
@@ -1067,5 +1067,7 @@
   "Enter a percentage above 0 and up to 100 with at most two decimals.": "Ange en procentsats över 0 och upp till 100 med högst två decimaler.",
   "Enter an amount above 0 with at most two decimals.": "Ange ett belopp över 0 med högst två decimaler.",
   "Send lines, percent or amount, not more than one.": "Skicka rader, en procentsats eller ett belopp, inte mer än ett av dem.",
-  "The attachments are larger than one email can carry. Send fewer files, or download them to send yourself.": "Bilagorna är större än ett e-postmeddelande kan bära. Skicka färre filer, eller ladda ned dem och skicka dem själv."
+  "The attachments are larger than one email can carry. Send fewer files, or download them to send yourself.": "Bilagorna är större än ett e-postmeddelande kan bära. Skicka färre filer, eller ladda ned dem och skicka dem själv.",
+  "None of the selected records changed.": "Ingen av de valda posterna ändrades.",
+  "The credit note draft was created but not issued. Issue it on the invoice.": "Utkastet till kreditnotan skapades men utfärdades inte. Utfärda det på fakturan."
 }
