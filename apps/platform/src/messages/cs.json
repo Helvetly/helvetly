@@ -7010,7 +7010,6 @@
   "alsoForInstalments": "I pro splátky",
   "alsoForInstalmentsDescription": "Každá splátka projde těmito kroky, počítanými od jejího vlastního data splatnosti. Vypnuto: splátky nedostávají automatické upomínky; ručně ji můžete poslat i nadále.",
   "statistics": "Statistiky",
-  "statsSeeAll": "Všechny statistiky",
   "statsYear": "Rok",
   "statsHeading": "Váš rok {year}",
   "statsHeadingSoFar": "Váš rok {year} zatím",

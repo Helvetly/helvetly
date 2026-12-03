@@ -33,11 +33,12 @@ import { Bar, CartesianGrid, ComposedChart, XAxis, YAxis } from 'recharts'
 import { LegendChip } from '@/components/dashboard/cash-flow-card'
 import { BAR_LIST, BarRow, DashboardCard, SERIES } from '@/components/dashboard/dashboard-card'
 import { Change, KpiCard, KpiRow, MiniBars } from '@/components/dashboard/dashboard-kpis'
+import { DASHBOARD_PAGES } from '@/components/dashboard/dashboard-tabs'
 import { PeriodMenu } from '@/components/dashboard/period-menu'
 import { Money } from '@/components/invoices/invoice-bits'
 import { RecordLink } from '@/components/record-link'
 import { HelpTip } from '@/components/settings/help-tip'
-import { PageHeader } from '@/components/shell/page-header'
+import { TabsHeader } from '@/components/settings/settings-tabs'
 import { errorMessage } from '@/lib/api'
 import { translate } from '@/lib/i18n'
 import { useCan } from '@/lib/permissions'
@@ -123,10 +124,8 @@ export function StatisticsPage() {
 
   return (
     <>
-      <PageHeader
-        tabs={[translate('statistics')]}
-        tabIcons={[ChartColumn]}
-        savedViews={false}
+      <TabsHeader
+        pages={DASHBOARD_PAGES}
         actions={
           <PeriodMenu
             name={translate('statsYear')}
@@ -137,8 +136,8 @@ export function StatisticsPage() {
           />
         }
       />
-      {/* The dashboard's page: on an ultrawide screen the content stops at 120rem, centred. */}
-      <div className="grid flex-1 grid-cols-[minmax(0,120rem)] content-start justify-center gap-4 p-4 md:p-6">
+      {/* The dashboard's page: the content fills the page at every width. */}
+      <div className="grid flex-1 grid-cols-[minmax(0,1fr)] content-start gap-4 p-4 md:p-6">
         {statistics.error ? (
           <div className="grid justify-items-start gap-3">
             <p role="alert" className="text-sm text-muted-foreground">

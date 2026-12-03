@@ -5,7 +5,7 @@
 Keywords: navigate, menu, sidebar, search, shortcut, command palette, cmd k, quick actions, plus, create, theme, dark mode, mobile
 Pages: /
 
-1. The left sidebar starts with **Dashboard**, **Scheduling** and **Documents**. **Sales** holds Clients, Quotes, Engagements, Invoices, Products & services, Expenses, Books and Statistics. **Team** holds Members and Employees. **Ask Heidi**, **API & MCP** and **Notifications** sit at the bottom.
+1. The left sidebar starts with **Dashboard**, **Scheduling** and **Documents**. **Sales** holds Clients, Quotes, Engagements, Invoices, Products & services, Expenses and Books. **Dashboard** has two tabs at the top: **Dashboard** and **Statistics**. **Team** holds Members and Employees. **Ask Heidi**, **API & MCP** and **Notifications** sit at the bottom.
 2. To open **Quick Actions**, click the button at the top of the sidebar, or press ⌘K (Ctrl+K on Windows) or `/`. Type to find a page, a client (by name or number) or an action.
 3. Quick Actions has three groups. **Go to** lists the pages, plus Account settings and Notification preferences. **Create** has New invoice, New expense, New client, New engagement and New product, plus Ask Heidi, Help & feedback and Keyboard shortcuts. **Theme** switches between Light, Dark and System.
 4. To ask the assistant, press ⌘J (Ctrl+J) or click **Ask Heidi** in the sidebar. Press it again to close the panel.
@@ -1023,7 +1023,7 @@ Pages: /
 Keywords: statistics, stats, yearly, annual, year, revenue, turnover, profit, result, top clients, suppliers, ageing
 Pages: /statistics
 
-1. Click **Statistics** in the sidebar under **Sales**, or **See all statistics** at the top right of the **Dashboard**.
+1. Click **Dashboard** in the sidebar, then the **Statistics** tab at the top.
 2. Pick the year with the **Year** button. The top shows **Revenue**, **Expenses** and the **Estimated result**, each compared with the year before.
 3. Below come **VAT to pay**, **Month by month**, **Where money comes from**, **Main clients**, **Where money goes**, **Main suppliers** and **Unpaid invoices by age**.
 4. In **Month by month**, click **Show the figures** for a table of every month; **Hide figures** returns to the chart.

@@ -9,7 +9,7 @@ import { setupServer } from 'msw/node'
 import { billingFixture } from '@/components/billing/billing-fixture'
 import type { Session } from '@/lib/api'
 
-import { AppSidebar, onPage } from './app-sidebar'
+import { AppSidebar, isCurrent, onPage } from './app-sidebar'
 
 const replace = vi.fn<(href: string) => void>()
 const push = vi.fn<(href: string) => void>()
@@ -250,4 +250,21 @@ test.each([
   ['/clients', '/', false],
 ])('onPage(%s, %s) is %s', (pathname, href, expected) => {
   expect(onPage(pathname, href)).toBe(expected)
+})
+
+test.each([
+  ['/', '/', undefined, true],
+  ['/clients', '/', undefined, false],
+  ['/books/ledger', '/books', undefined, true],
+  // The dashboard's Statistics tab keeps Dashboard current.
+  ['/statistics', '/', ['/', '/statistics'], true],
+  ['/statistics/', '/', ['/', '/statistics'], true],
+  ['/clients', '/', ['/', '/statistics'], false],
+])('isCurrent(%s, %s, %j) is %s', (pathname, href, pages, expected) => {
+  expect(isCurrent(pathname, href, pages)).toBe(expected)
+})
+
+test('Statistics is not a sidebar item of its own: it is the Dashboard’s tab', () => {
+  renderSidebar()
+  expect(screen.queryByText('Statistics')).not.toBeInTheDocument()
 })

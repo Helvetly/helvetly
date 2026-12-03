@@ -44,14 +44,14 @@ export function MobileTabBar() {
         {first && (
           <Tab
             {...first}
-            current={isCurrent(current, first.href ?? '/')}
+            current={isCurrent(current, first.href ?? '/', first.pages)}
             link={linkProps(first.href ?? '/')}
           />
         )}
         {rest[0] && (
           <Tab
             {...rest[0]}
-            current={isCurrent(current, rest[0].href ?? '/')}
+            current={isCurrent(current, rest[0].href ?? '/', rest[0].pages)}
             link={linkProps(rest[0].href ?? '/')}
           />
         )}
@@ -68,7 +68,7 @@ export function MobileTabBar() {
         {rest[1] && (
           <Tab
             {...rest[1]}
-            current={isCurrent(current, rest[1].href ?? '/')}
+            current={isCurrent(current, rest[1].href ?? '/', rest[1].pages)}
             link={linkProps(rest[1].href ?? '/')}
           />
         )}

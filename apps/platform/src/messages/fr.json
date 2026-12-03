@@ -7010,7 +7010,6 @@
   "alsoForInstalments": "Aussi pour les échéances",
   "alsoForInstalmentsDescription": "Chaque échéance suit ces étapes, comptées depuis sa propre date d’échéance. Désactivé : les échéances ne reçoivent aucun rappel automatique ; vous pouvez toujours en envoyer un à la main.",
   "statistics": "Statistiques",
-  "statsSeeAll": "Toutes les statistiques",
   "statsYear": "Année",
   "statsHeading": "Votre année {year}",
   "statsHeadingSoFar": "Votre année {year} à ce jour",

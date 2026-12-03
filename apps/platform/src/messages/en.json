@@ -7010,7 +7010,6 @@
   "alsoForInstalments": "Also for instalments",
   "alsoForInstalmentsDescription": "Each instalment gets these steps, counted from its own due date. Off: instalments get no automatic reminders; you can still send one by hand.",
   "statistics": "Statistics",
-  "statsSeeAll": "See all statistics",
   "statsYear": "Year",
   "statsHeading": "Your year {year}",
   "statsHeadingSoFar": "Your year {year} so far",

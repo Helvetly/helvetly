@@ -7010,7 +7010,6 @@
   "alsoForInstalments": "Anche per le rate",
   "alsoForInstalmentsDescription": "Ogni rata segue questi passi, contati dalla propria scadenza. Disattivato: le rate non ricevono solleciti automatici; puoi comunque inviarne uno a mano.",
   "statistics": "Statistiche",
-  "statsSeeAll": "Tutte le statistiche",
   "statsYear": "Anno",
   "statsHeading": "Il tuo {year}",
   "statsHeadingSoFar": "Il tuo {year} finora",

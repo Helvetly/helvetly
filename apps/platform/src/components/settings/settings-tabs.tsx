@@ -74,8 +74,18 @@ export function SettingsHeader({ actions }: { actions?: ReactNode }) {
   return <TabsHeader pages={pages} actions={actions} />
 }
 
-/** Pages shown as tabs of one area (settings, books); a page of an area the person cannot read is left out, as in the sidebar. */
-export function TabsHeader({ pages, actions }: { pages: Page[]; actions?: ReactNode }) {
+/** Pages shown as tabs of one area (settings, books, dashboard); a page of an area the person cannot read is left out, as in the sidebar. */
+export function TabsHeader({
+  pages,
+  actions,
+  primary,
+  onPrimary,
+}: {
+  pages: Page[]
+  actions?: ReactNode
+  primary?: string
+  onPrimary?: () => void
+}) {
   const router = useRouter()
   const guard = useLeaveGuard()
   const scopes = useScopes()
@@ -98,6 +108,8 @@ export function TabsHeader({ pages, actions }: { pages: Page[]; actions?: ReactN
         }}
         savedViews={false}
         actions={actions ?? <span />}
+        primary={primary}
+        onPrimary={onPrimary}
       />
     </>
   )

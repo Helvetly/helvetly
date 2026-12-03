@@ -139,7 +139,12 @@ test('the dashboard names itself and its period filter drives the key figures', 
   await api.save(`/invoices/${text(draft.id)}/issue`)
   await api.save(`/invoices/${text(draft.id)}/mark-paid`)
   await openPage(page, '/', 'Dashboard')
-  await expect(page.getByRole('navigation', { name: 'Views' })).toHaveCount(0)
+  // Dashboard and Statistics are one header's tabs (pages, not saved views).
+  const tabs = page.getByRole('navigation', { name: 'Views' })
+  await expect(tabs.getByRole('button', { name: 'Dashboard' })).toHaveAttribute(
+    'aria-current',
+    'page',
+  )
   await expect(page.getByRole('button', { name: 'Save a view' })).toHaveCount(0)
   const figures = page.getByRole('region', { name: 'Key figures' })
   await expect(figures).toContainText('Paid this month')
@@ -150,4 +155,10 @@ test('the dashboard names itself and its period filter drives the key figures', 
   await expect(figures).not.toContainText(/1.081/)
   await page.reload()
   await expect(page.getByRole('button', { name: /^Period: Last month/ })).toBeVisible()
+  await tabs.getByRole('button', { name: 'Statistics' }).click()
+  await expect(page).toHaveURL(/\/statistics\/?$/)
+  await expect(tabs.getByRole('button', { name: 'Statistics' })).toHaveAttribute(
+    'aria-current',
+    'page',
+  )
 })

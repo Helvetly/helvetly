@@ -17,7 +17,6 @@
         "nav:/products",
         "nav:/expenses",
         "nav:/books",
-        "nav:/statistics",
         "nav:/members",
         "nav:/employees",
         "nav:heidi",
@@ -579,7 +578,7 @@
     {
       "guide": "See your year in statistics",
       "status": "screen",
-      "how": "The yearly statistics are a screen of their own: Heidi opens Statistics (open_page) and get_key_figures answers revenue and spending.",
+      "how": "The yearly statistics are the Dashboard's Statistics tab: Heidi opens it (open_page /statistics) and get_key_figures answers revenue and spending.",
       "actions": ["open_page"]
     },
     {
