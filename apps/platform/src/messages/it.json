@@ -7097,5 +7097,6 @@
   "attachFromComputerTip": "Salvato tra i documenti del cliente, poi allegato. Potete anche trascinare qui i file.",
   "attachFromDocuments": "Da Documenti",
   "attachmentsTooLargeForEmail": "Questi file sommano {size}; un'e-mail può contenerne al massimo {max}. Rimuovetene alcuni, oppure scaricateli e inviateli voi stessi.",
-  "sendNowTip": "Lo invia ora per e-mail al cliente, con il PDF e il messaggio abituale. Per modificare l'e-mail o allegare file, usate la graffetta."
+  "sendNowTip": "Lo invia ora per e-mail al cliente, con il PDF e il messaggio abituale. Per modificare l'e-mail o allegare file, usate la graffetta.",
+  "aiApprovalAccept": "Ho letto cosa Helvetly invia al fornitore di IA e accetto di usare le funzioni di IA in questo spazio di lavoro."
 }
