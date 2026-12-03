@@ -58,16 +58,29 @@ export function mergeDashboardLayout(
 }
 
 /**
- * How many key figures go in each row of a row `width` px wide, each at least `min` px: as few rows as fit them,
- * shared as evenly as can be and the fuller rows first, so 7 figures where 3 fit show as 3, 2 and 2, never 3, 3, 1.
+ * How many key figures go in each row when `fit` fit side by side: as few rows as hold them, shared as evenly as can
+ * be and the fuller rows first, so 7 figures where 3 fit show as 3, 2 and 2, never 3, 3, 1.
  */
-export function kpiRows(width: number, count: number, min = 220, gap = 16) {
-  const fit = Math.max(1, Math.floor((width + gap) / (min + gap)))
-  const rows = Math.ceil(count / fit)
+export function kpiRows(fit: number, count: number) {
+  const rows = Math.ceil(count / Math.max(1, fit))
   return Array.from(
     { length: rows },
     (_, i) => Math.floor(count / rows) + (i < count % rows ? 1 : 0),
   )
+}
+
+/** The most key figures a row may hold; the row's container queries go up to it. */
+export const KPI_MAX_FIT = 7
+
+/** For each figure, the size of its row when 1, 2, … KPI_MAX_FIT fit side by side. */
+export function kpiRowSizes(count: number) {
+  const sizes = Array.from({ length: count }, () => [] as number[])
+  for (let fit = 1; fit <= KPI_MAX_FIT; fit++) {
+    let index = 0
+    for (const size of kpiRows(fit, count))
+      for (let i = 0; i < size; i++) sizes[index++]?.push(size)
+  }
+  return sizes
 }
 
 export function loadDashboardLayout(

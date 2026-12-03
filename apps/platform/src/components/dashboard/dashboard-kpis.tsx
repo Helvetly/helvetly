@@ -15,7 +15,7 @@ import {
   type LucideIcon,
 } from 'lucide-react'
 import Link from 'next/link'
-import { createContext, use, useCallback, useMemo, useState, type ReactNode } from 'react'
+import { createContext, use, useMemo, type CSSProperties, type ReactNode } from 'react'
 
 import { useExpenseSummary } from '@/lib/expenses'
 import { translate } from '@/lib/i18n'
@@ -29,11 +29,11 @@ import {
 import { useCan } from '@/lib/permissions'
 
 import { TONES, ToneTile, type Tone } from './dashboard-card'
-import { kpiRows, type OptionalKpi } from './dashboard-layout'
+import { kpiRowSizes, type OptionalKpi } from './dashboard-layout'
 import { barHeights, change, share } from './figures'
 
-/** Each card's flex basis by its id, so the row's cards share it evenly (kpiRows); empty until measured. */
-const Basis = createContext<Record<string, string>>({})
+/** Each card's row size at every width (`--kpi-s1` … `--kpi-s7`), by its id; the row's container queries pick one. */
+const Basis = createContext<Record<string, CSSProperties>>({})
 
 /** What a running period's change is measured against: the same span of the one before, to the same date. */
 const COMPARED: Record<SummaryPeriod, () => string> = {
@@ -58,21 +58,6 @@ export function DashboardKpis({
 }) {
   const canReadInvoices = useCan('read:invoices')
   const canReadExpenses = useCan('read:expenses')
-  const [width, setWidth] = useState<number | null>(null)
-  const measure = useCallback((element: HTMLElement | null) => {
-    if (!element) return
-    // Next frame: the new widths change the row's height, which would notify this observer again in the same one.
-    let frame = 0
-    const observer = new ResizeObserver(([entry]) => {
-      cancelAnimationFrame(frame)
-      frame = requestAnimationFrame(() => setWidth(entry?.contentRect.width ?? null))
-    })
-    observer.observe(element)
-    return () => {
-      cancelAnimationFrame(frame)
-      observer.disconnect()
-    }
-  }, [])
   const ids = [
     ...(canReadInvoices
       ? [
@@ -87,18 +72,18 @@ export function DashboardKpis({
     ...(canReadExpenses ? ['spent'] : []),
   ].join(' ')
   const basis = useMemo(() => {
-    const byId: Record<string, string> = {}
-    if (width === null) return byId
     const order = ids.split(' ')
-    let next = 0
-    for (const size of kpiRows(width, order.length))
-      for (const id of order.slice(next, (next += size)))
-        byId[id] = `calc((100% - ${size - 1}rem) / ${size} - 0.5px)`
-    return byId
-  }, [width, ids])
+    const sizes = kpiRowSizes(order.length)
+    return Object.fromEntries(
+      order.map((id, i) => [
+        id,
+        Object.fromEntries((sizes[i] ?? []).map((size, fit) => [`--kpi-s${fit + 1}`, size])),
+      ]),
+    )
+  }, [ids])
   if (!canReadInvoices && !canReadExpenses) return null
   return (
-    <section ref={measure} aria-label={translate('keyFigures')} className="flex flex-wrap gap-4">
+    <section aria-label={translate('keyFigures')} className="@container/kpis flex flex-wrap gap-4">
       <Basis value={basis}>
         {canReadInvoices && <InvoiceCards period={period} extras={extras} />}
         {canReadExpenses && <SpentCard />}
@@ -308,6 +293,13 @@ function SpentCard() {
   )
 }
 
+/**
+ * Where 2, 3, … 7 cards of 220px with 1rem between fit in the row (236 × n − 16 px), the card takes its row size
+ * at that fit as its share of the row: rows split evenly at every width from the first paint, nothing measured.
+ */
+const KPI_BASIS =
+  'flex-[1_1_calc((100%_-_(var(--kpi-size,1)_-_1)_*_1rem)_/_var(--kpi-size,1)_-_0.5px)] [--kpi-size:var(--kpi-s1)] @min-[28.5rem]/kpis:[--kpi-size:var(--kpi-s2)] @min-[43.25rem]/kpis:[--kpi-size:var(--kpi-s3)] @min-[58rem]/kpis:[--kpi-size:var(--kpi-s4)] @min-[72.75rem]/kpis:[--kpi-size:var(--kpi-s5)] @min-[87.5rem]/kpis:[--kpi-size:var(--kpi-s6)] @min-[102.25rem]/kpis:[--kpi-size:var(--kpi-s7)]'
+
 /** One figure on its own card; the whole card opens the list behind it. */
 function KpiCard({
   id,
@@ -333,12 +325,14 @@ function KpiCard({
   context: ReactNode
   chart: ReactNode
 }) {
-  const basis = use(Basis)[id]
   return (
     <Link
       href={href}
-      style={basis ? { flexBasis: basis } : undefined}
-      className="group flex min-w-0 flex-[1_1_220px] flex-col gap-4 rounded-xl border bg-card p-4 transition-colors duration-150 hover:bg-muted/40 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+      style={use(Basis)[id]}
+      className={cn(
+        KPI_BASIS,
+        'group flex min-w-0 flex-col gap-4 rounded-xl border bg-card p-4 transition-colors duration-150 hover:bg-muted/40 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none',
+      )}
     >
       <span className="flex items-center gap-2.5">
         <ToneTile icon={icon} tone={tone} />

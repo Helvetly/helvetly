@@ -4,6 +4,7 @@ import { expect, userEvent, waitFor, within } from 'storybook/test'
 
 import { billingFixture, entitlementsFixture } from '@/components/billing/billing-fixture'
 import { Dashboard } from '@/components/dashboard/dashboard'
+import { KPI_MAX_FIT, kpiRows } from '@/components/dashboard/dashboard-layout'
 import { dashboard } from '@/mocks/data'
 
 import { emptyExpenseSummary, storySession, unavailable } from '../screen-fixtures'
@@ -565,13 +566,21 @@ const figuresAt = (width: number): Story => ({
   },
   play: async (context) => {
     await shows(/Cash flow/i)?.(context)
-    await within(await region('Key figures')).findByRole('link', { name: /^Collected this year/ })
+    const figures = await region('Key figures')
+    await within(figures).findByRole('link', { name: /^Collected this year/ })
     await expectBalancedFigures(7)
+    // Exactly the rows of the breakpoints, 220px cards with 1rem between, from the first paint.
+    const fit = Math.min(
+      Math.floor((figures.getBoundingClientRect().width + 16) / 236),
+      KPI_MAX_FIT,
+    )
+    await expect(await figureRows()).toEqual(kpiRows(fit, 7))
     await expectNoOverflow()
   },
 })
 export const KeyFiguresTablet = figuresAt(768)
 export const KeyFiguresLaptop = figuresAt(1280)
+export const KeyFiguresPhone = figuresAt(390)
 export const KeyFiguresFullHd = figuresAt(1920)
 
 /** The cards' boxes by their registry id. */

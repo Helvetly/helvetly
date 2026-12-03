@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
   dashboardLayoutKey,
   dropBeside,
+  kpiRowSizes,
   kpiRows,
   loadDashboardLayout,
   mergeDashboardLayout,
@@ -190,29 +191,47 @@ describe('dashboard layout', () => {
       expect(mergeDashboardLayout(cards, { kpis: 'invoiced' }).kpis).toEqual([])
     })
 
-    it('share rows evenly, the fuller rows first, at every width', () => {
-      // 220 px each with 16 px between: 456 px fit two, 692 three, 928 four, 1164 five, 1400 six.
-      for (const [width, count, rows] of [
-        [343, 5, [1, 1, 1, 1, 1]],
-        [460, 4, [2, 2]],
-        [460, 5, [2, 2, 1]],
-        [700, 4, [2, 2]],
-        [700, 5, [3, 2]],
-        [700, 7, [3, 2, 2]],
-        [930, 5, [3, 2]],
-        [930, 6, [3, 3]],
-        [930, 7, [4, 3]],
-        [1170, 5, [5]],
-        [1170, 6, [3, 3]],
-        [1170, 7, [4, 3]],
-        [1400, 6, [6]],
-        [1400, 7, [4, 3]],
-        [1700, 7, [7]],
+    it('share rows evenly, the fuller rows first, however many fit', () => {
+      for (const [fit, count, rows] of [
+        [1, 5, [1, 1, 1, 1, 1]],
+        [2, 4, [2, 2]],
+        [2, 5, [2, 2, 1]],
+        [3, 4, [2, 2]],
+        [3, 5, [3, 2]],
+        [3, 7, [3, 2, 2]],
+        [4, 5, [3, 2]],
+        [4, 6, [3, 3]],
+        [4, 7, [4, 3]],
+        [5, 5, [5]],
+        [5, 6, [3, 3]],
+        [6, 7, [4, 3]],
+        [7, 7, [7]],
         [0, 4, [1, 1, 1, 1]],
       ] as const) {
-        expect(kpiRows(width, count), `${count} in ${width} px`).toEqual(rows)
+        expect(kpiRows(fit, count), `${count} where ${fit} fit`).toEqual(rows)
       }
-      expect(kpiRows(900, 0)).toEqual([])
+      expect(kpiRows(3, 0)).toEqual([])
+    })
+
+    it('give each figure its row size at every fit, for the CSS breakpoints', () => {
+      const sizes = kpiRowSizes(7)
+      expect(sizes).toHaveLength(7)
+      // One a row, then 2+2+2+1, 3+2+2, 4+3 (where 4, 5 or 6 fit), all seven.
+      expect(sizes.map((row) => row.join(''))).toEqual([
+        '1234447',
+        '1234447',
+        '1234447',
+        '1224447',
+        '1223337',
+        '1223337',
+        '1123337',
+      ])
+      // Every fit sums to the count, so each row's shares fill it.
+      for (let fit = 0; fit < 7; fit++)
+        expect(sizes.reduce((sum, row) => sum + 1 / (row[fit] ?? 1), 0)).toBeCloseTo(
+          kpiRows(fit + 1, 7).length,
+        )
+      expect(kpiRowSizes(0)).toEqual([])
     })
   })
 
