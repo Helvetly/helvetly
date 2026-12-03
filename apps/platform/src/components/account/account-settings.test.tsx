@@ -287,6 +287,10 @@ test('withdraws AI approval for this workspace only after confirming what stops'
   const approval = await screen.findByRole('region', { name: 'AI approval' })
   const controls = within(approval)
   expect(await controls.findByText('Approved')).toBeVisible()
+  // How and in which language it was approved, as recorded.
+  expect(approval).toHaveTextContent(
+    'Approved by ticking the checkbox in the AI approval dialog. The notice was shown in English.',
+  )
 
   // Keeping it sends nothing.
   await userEvent.click(controls.getByRole('button', { name: 'Withdraw approval' }))
@@ -302,7 +306,7 @@ test('withdraws AI approval for this workspace only after confirming what stops'
   expect(await controls.findByText('Not approved')).toBeVisible()
   expect(controls.getByText('You are asked before you next use an AI feature.')).toBeVisible()
   expect(controls.queryByRole('button', { name: 'Withdraw approval' })).toBeNull()
-  expect(puts).toEqual([{ granted: false, version: '' }])
+  expect(puts).toEqual([{ granted: false, method: 'settings' }])
 })
 
 test('no AI approval section without an AI model', async () => {

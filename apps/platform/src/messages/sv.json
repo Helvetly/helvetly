@@ -255,6 +255,7 @@
   "aiApprovalGranted": "Godkänt",
   "aiApprovalNotGranted": "Inte godkänt",
   "aiApprovalGrantedOn": "Du godkände AI-användning {date}. Heidi, AI-import, läsning av kvitton och automatisk arkivering av dina uppladdningar använder det.",
+  "aiApprovalRecordCheckbox": "Godkänt genom att kryssa i rutan i dialogen för AI-godkännande. Meddelandet visades på {language}.",
   "aiApprovalAskedOnUse": "Du tillfrågas innan du nästa gång använder en AI-funktion.",
   "aiApprovalWithdraw": "Dra tillbaka godkännandet",
   "aiApprovalWithdrawTitle": "Dra tillbaka godkännandet av AI?",

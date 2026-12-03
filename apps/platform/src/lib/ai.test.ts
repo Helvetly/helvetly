@@ -32,6 +32,8 @@ describe('aiState', () => {
       current_version: '1',
       changed_at: null,
       changed_by: '',
+      method: null,
+      language: null,
     }
     const usage = {
       period: '2026-11',

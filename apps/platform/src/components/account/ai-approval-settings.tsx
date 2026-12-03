@@ -1,5 +1,6 @@
 'use client'
 
+import { languageTag } from '@helvetly/i18n'
 import { Button } from '@helvetly/ui/components/button'
 import { ConfirmDialog } from '@helvetly/ui/components/confirm-dialog'
 import { formatDate } from '@helvetly/ui/lib/format'
@@ -14,6 +15,9 @@ import { useAI } from '@/lib/ai'
 import { heidiApi, usageKey, type HeidiUsage } from '@/lib/heidi'
 import { translate } from '@/lib/i18n'
 
+const languageName = (code: string) =>
+  new Intl.DisplayNames([languageTag], { type: 'language' }).of(code) ?? code
+
 /**
  * The person's own approval, in this workspace, to send content to the AI model, and the way to withdraw it. Approving
  * stays where AI is first used (the AI approval dialog); after a withdrawal every AI entry point asks again.
@@ -25,7 +29,7 @@ export function AIApprovalSettings() {
   const [confirming, setConfirming] = useState(false)
   const withdraw = useMutation({
     // A withdrawal names no notice version; only an approval does.
-    mutationFn: () => heidiApi.setConsent(false, ''),
+    mutationFn: () => heidiApi.setConsent({ granted: false, method: 'settings' }),
     onSuccess: ({ data }) => {
       client.setQueryData<HeidiUsage>(
         usageKey,
@@ -50,7 +54,17 @@ export function AIApprovalSettings() {
         title={translate(granted ? 'aiApprovalGranted' : 'aiApprovalNotGranted')}
         description={
           granted && consent.changed_at
-            ? translate('aiApprovalGrantedOn', { date: formatDate(consent.changed_at) })
+            ? [
+                translate('aiApprovalGrantedOn', { date: formatDate(consent.changed_at) }),
+                // Approvals from before the method and language were recorded say nothing about them.
+                consent.method === 'checkbox' &&
+                  consent.language &&
+                  translate('aiApprovalRecordCheckbox', {
+                    language: languageName(consent.language),
+                  }),
+              ]
+                .filter(Boolean)
+                .join(' ')
             : translate('aiApprovalAskedOnUse')
         }
       >

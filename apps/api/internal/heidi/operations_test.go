@@ -59,7 +59,7 @@ func TestWorkspaceWriteUsesRealSessionAndExecutesOnce(t *testing.T) {
 	if err := s.db.CreateSession(ctx, sess.ID, hash, sess.CSRFToken, sess.User.ID, sess.Workspace.ID, time.Now(), time.Now().Add(time.Hour)); err != nil {
 		t.Fatal(err)
 	}
-	if err := s.db.SetAIConsent(ctx, sess.Workspace.ID, sess.User.ID, true, time.Now()); err != nil {
+	if err := s.db.SetAIConsent(ctx, sess.Workspace.ID, sess.User.ID, true, "", "", time.Now()); err != nil {
 		t.Fatal(err)
 	}
 	// Only the outer request gets a cookie from this client.
@@ -485,7 +485,7 @@ func TestEveryRequestReachesTheModel(t *testing.T) {
 	s, _, sess, _ := fixture(t)
 	s.provider = &testProvider{}
 	s.api = http.NewServeMux()
-	if err := s.db.SetAIConsent(context.Background(), sess.Workspace.ID, sess.User.ID, true, time.Now()); err != nil {
+	if err := s.db.SetAIConsent(context.Background(), sess.Workspace.ID, sess.User.ID, true, "", "", time.Now()); err != nil {
 		t.Fatal(err)
 	}
 	for _, text := range []string{"Cancel my next session with Mia", "Schedule a session with Mia today", "Was steht heute in meinem Kalender?", "Show recent invoices from October", "Show recent invoices for Alba and then email them", "Which invoices are overdue for Alba in October?",
