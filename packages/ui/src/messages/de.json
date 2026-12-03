@@ -155,7 +155,7 @@
   "planHintExpenses": "Ausgaben mit Belegen, Kategorien und Verbuchung. Gezählt werden erfasste Ausgaben pro Monat.",
   "planRowDocuments": "Dokumente und Speicher",
   "planHintDocuments": "Ordner, die sich selbst nach Kunde und Jahr ordnen, Tags, gruppierte Ansichten und ZIP-Downloads.",
-  "planRowProducts": "Produkte und Dienstleistungen",
+  "planRowProducts": "Produkte & Leistungen",
   "planRowDashboard": "Dashboard und Berichte",
   "planHintDashboard": "Umsatz, offene Rechnungen und Fälliges auf einen Blick.",
   "planRowClients": "Kunden",
