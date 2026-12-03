@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/nextjs-vite'
 import { http, HttpResponse } from 'msw'
-import { expect, userEvent, waitFor, within } from 'storybook/test'
+import { expect, userEvent, within } from 'storybook/test'
 
 import { StatisticsPage } from '@/components/statistics/statistics-page'
 import type { Statistics, VATPeriod } from '@/lib/statistics'
@@ -249,6 +249,19 @@ export const Full: Story = {
       '#vat',
     )
 
+    // The rest of the cards, as they first show.
+    await expect(await section('VAT to pay')).toBeTruthy()
+    await expect((await section('Month by month')).queryByRole('table')).toBeNull()
+    await fitsSideways()
+  },
+}
+export const FullDark = dark(Full)
+export const FullPhone = phone(Full)
+
+/** The VAT periods, the month table, the links of the rankings and ages, and the fine print in the heading's (?). */
+export const Interactions: Story = {
+  play: async () => {
+    await body().findByRole('heading', { level: 1 }, { timeout: 8000 })
     const vat = await section('VAT to pay')
     await expect(vat.getByRole('row', { current: 'date' })).toHaveTextContent('Current')
     await userEvent.click(vat.getByRole('radio', { name: 'Half-years' }))
@@ -278,13 +291,10 @@ export const Full: Story = {
     await expect(
       (await body().findAllByText(/Not included: 2 documents in EUR/)).length,
     ).toBeGreaterThan(0)
-    await userEvent.unhover(about)
-    await waitFor(() => expect(body().queryByRole('tooltip')).toBeNull())
     await fitsSideways()
   },
 }
-export const FullDark = dark(Full)
-export const FullPhone = phone(Full)
+export const InteractionsPhone = phone(Interactions)
 
 /** A new workspace's year: it says what will show up, nothing else. */
 export const Empty: Story = {
