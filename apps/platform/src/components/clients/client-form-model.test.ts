@@ -113,13 +113,13 @@ test('tags are trimmed, unique ignoring case, at most 30 characters and 10 per c
   expect(addTag(ten, 'more')).toEqual({ tags: ten, error: 'A client has at most 10 tags.' })
 })
 
-test('billing defaults: a new client starts with a real language, CHF and 30 days', () => {
+test('billing defaults: a new client starts with a real language, CHF and the workspace’s payment terms', () => {
   // jsdom's browser language is en-US.
-  expect(emptyValues()).toMatchObject({ language: 'en', currency: 'CHF', payment_terms_days: '30' })
+  expect(emptyValues()).toMatchObject({ language: 'en', currency: 'CHF', payment_terms_days: '' })
   expect(toInput({ ...emptyValues(), name: 'A' }, false)).toMatchObject({
     language: 'en',
     currency: 'CHF',
-    payment_terms_days: 30,
+    payment_terms_days: null,
     tags: [],
   })
   expect(
