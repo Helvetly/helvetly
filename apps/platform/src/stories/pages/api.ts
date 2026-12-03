@@ -293,6 +293,7 @@ const expenseSummary: ExpenseSummary = {
   currency: 'CHF',
   this_month: { amount: '762.60', count: 3 },
   last_month: { amount: '1210.40', count: 7 },
+  last_month_to_date: { amount: '640.00', count: 4 },
   unpaid: { amount: '129.00', count: 1 },
   overdue: { amount: '0.00', count: 0 },
   to_reimburse: { amount: '0.00', count: 0 },
@@ -727,10 +728,24 @@ export const shellHandlers = [
   nextNumberHandler,
   http.get('/api/v1/invoices/summary', ({ request }) => {
     const { currency, outstanding, overdue } = sampleSummary
-    const open_balances = new URL(request.url).searchParams.has('client_id')
-      ? [{ currency, outstanding, overdue }]
+    const params = new URL(request.url).searchParams
+    const open_balances = params.has('client_id') ? [{ currency, outstanding, overdue }] : undefined
+    const name = params.get('period')
+    // The figures of any chosen period: 9'000 invoiced against 4'350 to the same date before.
+    const chosen = name
+      ? {
+          name,
+          from: '2026-11-01',
+          to: '2026-11-08',
+          paid: sampleSummary.paid_this_month,
+          paid_previous: sampleSummary.paid_last_month,
+          invoiced: { amount: '9000.00', count: 4 },
+          invoiced_previous: { amount: '4350.00' },
+          avg_days_to_pay: sampleSummary.avg_days_to_pay,
+          collection_rate: sampleSummary.collection_rate,
+        }
       : undefined
-    return HttpResponse.json({ data: { ...sampleSummary, open_balances } })
+    return HttpResponse.json({ data: { ...sampleSummary, open_balances, period: chosen } })
   }),
   // The draft's lines add up to the canned 2'900.00 net, so the server's totals match them.
   http.post('/api/v1/invoices/preview', () => HttpResponse.json({ data: draftInvoice })),

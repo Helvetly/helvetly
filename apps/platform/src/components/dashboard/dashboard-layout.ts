@@ -2,11 +2,18 @@
 export type CardWidth = 4 | 6 | 8 | 12
 export const CARD_WIDTHS: readonly CardWidth[] = [4, 6, 8, 12]
 const isWidth = (value: unknown): value is CardWidth => CARD_WIDTHS.some((width) => width === value)
-/** `widths`: the widths the person chose, by card; a card not listed keeps its default. */
+/** Key figures off until the person turns them on under Customize. */
+export const OPTIONAL_KPIS = ['invoiced', 'collected'] as const
+export type OptionalKpi = (typeof OPTIONAL_KPIS)[number]
+const isOptionalKpi = (value: unknown): value is OptionalKpi =>
+  OPTIONAL_KPIS.some((kpi) => kpi === value)
+/** `widths`: the widths the person chose, by card; a card not listed keeps its default. `kpis`: the optional key
+ * figures turned on. */
 export type DashboardLayout = {
   order: string[]
   hidden: string[]
   widths: Record<string, CardWidth>
+  kpis: OptionalKpi[]
 }
 
 export function dashboardLayoutKey(workspaceId: string, userId: string) {
@@ -45,7 +52,35 @@ export function mergeDashboardLayout(
   for (const [index, id] of defaultOrder.entries()) {
     if (!order.includes(id)) order.splice(index, 0, id)
   }
-  return { order, hidden, widths }
+  const savedKpis: unknown = 'kpis' in saved ? saved.kpis : undefined
+  const kpis = Array.isArray(savedKpis) ? [...new Set(savedKpis.filter(isOptionalKpi))] : []
+  return { order, hidden, widths, kpis }
+}
+
+/**
+ * How many key figures go in each row when `fit` fit side by side: as few rows as hold them, shared as evenly as can
+ * be and the fuller rows first, so 7 figures where 3 fit show as 3, 2 and 2, never 3, 3, 1.
+ */
+export function kpiRows(fit: number, count: number) {
+  const rows = Math.ceil(count / Math.max(1, fit))
+  return Array.from(
+    { length: rows },
+    (_, i) => Math.floor(count / rows) + (i < count % rows ? 1 : 0),
+  )
+}
+
+/** The most key figures a row may hold; the row's container queries go up to it. */
+export const KPI_MAX_FIT = 7
+
+/** For each figure, the size of its row when 1, 2, … KPI_MAX_FIT fit side by side. */
+export function kpiRowSizes(count: number) {
+  const sizes = Array.from({ length: count }, () => [] as number[])
+  for (let fit = 1; fit <= KPI_MAX_FIT; fit++) {
+    let index = 0
+    for (const size of kpiRows(fit, count))
+      for (let i = 0; i < size; i++) sizes[index++]?.push(size)
+  }
+  return sizes
 }
 
 export function loadDashboardLayout(

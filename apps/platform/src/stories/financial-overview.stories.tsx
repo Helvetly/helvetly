@@ -216,6 +216,8 @@ export const KeyFiguresPeriod: Story = {
                 to: '2026-11-08',
                 paid: { amount: figures.paid, count: 2 },
                 paid_previous: { amount: '0.00' },
+                invoiced: { amount: '0.00', count: 0 },
+                invoiced_previous: { amount: '0.00' },
                 avg_days_to_pay: figures.days,
                 collection_rate: figures.rate,
               },

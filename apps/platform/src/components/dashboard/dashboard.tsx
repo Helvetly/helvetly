@@ -162,7 +162,7 @@ function DashboardPage({ session, layoutKey }: { session: Session; layoutKey: st
             </Button>
           )}
         </div>
-        <DashboardKpis period={period} />
+        <DashboardKpis period={period} extras={layout.kpis} />
         {visible.length > 0 && (
           <DashboardGrid cards={visible} layout={layout} onChange={changeLayout} />
         )}
