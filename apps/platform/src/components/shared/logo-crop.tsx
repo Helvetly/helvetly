@@ -1,4 +1,5 @@
 'use client'
+import { numberLocale } from '@helvetly/i18n'
 import { Button } from '@helvetly/ui/components/button'
 import {
   Dialog,
@@ -50,6 +51,13 @@ const MAX_ZOOM = 4
 const ZOOM_STEP = 0.1
 // The − and + buttons zoom the document logo by this factor.
 const DOCUMENT_ZOOM_FACTOR = 1.25
+// The document zoom read out, 100 % being the whole picture fitted.
+const zoomPercent = new Intl.NumberFormat(numberLocale, {
+  style: 'percent',
+  maximumFractionDigits: 0,
+})
+/** A zoom's place on the slider's log scale, in whole steps (aria-valuenow takes no exponent notation). */
+const track = (zoom: number) => Math.round(Math.log(zoom) * 100)
 
 /** Whether the bytes, not the claimed type, are a PNG: the server and the PDF library go by bytes too. */
 async function isPngBytes(file: Blob) {
@@ -481,13 +489,14 @@ function DocumentZoom({
           zoom / DOCUMENT_ZOOM_FACTOR,
           zoom <= range.min + 1e-6,
         )}
+        {/* On a log scale, so zooming out (0.2) gets as much of the track as zooming in (up to 10). */}
         <Slider
           aria-label={translate('zoom')}
-          min={range.min}
-          max={range.max}
-          step={(range.max - range.min) / 100 || 1}
-          value={[zoom]}
-          onValueChange={([next]) => next !== undefined && to(next)}
+          aria-valuetext={zoomPercent.format(zoom)}
+          min={track(range.min)}
+          max={track(range.max)}
+          value={[track(zoom)]}
+          onValueChange={([next]) => next !== undefined && to(Math.exp(next / 100))}
           disabled={fixed}
           className="mx-1"
         />
