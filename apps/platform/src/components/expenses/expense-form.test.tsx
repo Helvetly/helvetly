@@ -460,6 +460,10 @@ test('without approval the receipt is not sent until the person approves, once',
   await renderForm([photo()], session('ws_a'), true)
   await userEvent.click(recognizeButton())
 
+  await userEvent.click(
+    await screen.findByRole('checkbox', { name: /I have read what Helvetly sends/ }),
+  )
+
   await userEvent.click(await screen.findByRole('button', { name: 'Approve and continue' }))
 
   await waitFor(() => expect(supplier()).toHaveValue('Migros'))
