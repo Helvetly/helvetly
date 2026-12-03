@@ -136,6 +136,24 @@ type Story = StoryObj<typeof meta>
 const body = (canvasElement: HTMLElement) => within(canvasElement.ownerDocument.body)
 
 /**
+ * Waits until a close or reopen has settled: the buttons it disabled are enabled again and have faded back in. The
+ * months show before the mutation settles, and the accessibility check after the play would measure a half-faded button.
+ */
+const settled = async (canvasElement: HTMLElement) => {
+  await waitFor(() =>
+    expect(
+      within(canvasElement).getAllByRole('button', { name: /^Actions for / })[0],
+    ).toBeEnabled(),
+  )
+  await Promise.all(
+    canvasElement
+      .getAnimations({ subtree: true })
+      .filter((animation) => animation instanceof CSSTransition)
+      .map((animation) => animation.finished),
+  )
+}
+
+/**
  * Where the books stand and the one primary action on top; each year as a strip of its months and a
  * row per month with what was issued and booked in it, and a warning when drafts are dated in it.
  */
@@ -168,6 +186,7 @@ export const Periods: Story = {
     await expect(
       await within(await canvas.findByRole('listitem', { name: open })).findByText('Closed'),
     ).toBeVisible()
+    await settled(canvasElement)
   },
 }
 
@@ -239,6 +258,7 @@ export const PeriodsReopen: Story = {
     await expect(
       await within(await canvas.findByRole('listitem', { name: last })).findByText('Open'),
     ).toBeVisible()
+    await settled(canvasElement)
   },
 }
 
@@ -257,6 +277,7 @@ export const PeriodsCloseUpTo: Story = {
     await waitFor(() => expect(body(canvasElement).queryByRole('dialog')).toBeNull())
     await expect(await canvas.findByText('Every month that has ended is closed.')).toBeVisible()
     await expect(canvas.queryByRole('button', { name: /^Close through/ })).toBeNull()
+    await settled(canvasElement)
   },
 }
 
@@ -337,6 +358,7 @@ export const PeriodsPickerSearch: Story = {
     await expect(
       await within(canvasElement).findByText(`11 months to close in ${lastYear}`),
     ).toBeVisible()
+    await settled(canvasElement)
   },
 }
 

@@ -8,6 +8,8 @@ import { fileURLToPath } from 'node:url'
 import { cloudflareZone, startCloudflareFake } from './cloudflare-fake.mjs'
 
 const root = fileURLToPath(new URL('../../', import.meta.url))
+// The platform's dev server keeps idle connections open past every test (scripts/keep-alive.cjs).
+const keepAlive = `--require=${fileURLToPath(new URL('keep-alive.cjs', import.meta.url))}`
 const schema = `helvetly_e2e_${process.pid}_${randomUUID().replaceAll('-', '')}`
 const bucket = schema.replaceAll('_', '-')
 const binary = join(tmpdir(), `helvetly-e2e-${process.pid}`)
@@ -56,6 +58,7 @@ const env = {
   HELVETLY_E2E_FAKE_CALENDARS: 'true',
   NEXT_TELEMETRY_DISABLED: '1',
   HELVETLY_E2E_NEXT_DIST: 'true',
+  NODE_OPTIONS: keepAlive,
 }
 const processes = []
 let stopping = false
