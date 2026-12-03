@@ -2,12 +2,12 @@ import { randomUUID } from 'node:crypto'
 
 import type { APIRequestContext, Page } from '@playwright/test'
 
-import { expect, object, portalURL, test, text, uniqueName } from './fixtures'
+import { apiURL, expect, object, portalURL, test, text, uniqueName } from './fixtures'
 
 // The Go API itself (e2e/scripts/e2e-server.mjs), against a fake Cloudflare: requests carry a customer's Host as
 // Cloudflare and Caddy pass it, which the next dev servers in front of it would not.
-const apiOrigin = 'http://127.0.0.1:3338'
-const portalHost = 'localhost:8009'
+const apiOrigin = apiURL
+const portalHost = new URL(portalURL).host
 
 async function checkLoginBrand(page: Page, email: string, name: string, logo: string) {
   const mark = page.locator(`img[src="${logo}"]`)

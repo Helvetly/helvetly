@@ -27,7 +27,8 @@ export default defineConfig({
       provider: playwright({
         launchOptions: { channel: 'chromium' },
         // A language without a region: numbers and dates keep the app's default format, not the browser's region.
-        contextOptions: { locale: 'en' },
+        // Zurich's time zone, as in the visual suite, whatever the machine's (UTC on CI): see story-clock.ts.
+        contextOptions: { locale: 'en', timezoneId: 'Europe/Zurich' },
       }),
       instances: [{ browser: 'chromium' }],
     },

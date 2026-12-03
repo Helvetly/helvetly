@@ -6,6 +6,12 @@
 set -euo pipefail
 root="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../.." && pwd)"
 image="mcr.microsoft.com/playwright:v$(node -p "require('$root/e2e/node_modules/@playwright/test/package.json').version")-noble"
+# The pull on its own, tried three times: a registry connection reset mid-pull made `docker run` exit 125 in CI.
+for try in 1 2 3; do
+  docker image inspect "$image" >/dev/null 2>&1 || docker pull --platform linux/amd64 "$image" && break
+  [[ $try == 3 ]] && exit 1
+  sleep $((try * 15))
+done
 tty=-i
 [[ -t 1 ]] && tty=-it
 exec docker run --rm "$tty" --platform linux/amd64 --ipc=host \
