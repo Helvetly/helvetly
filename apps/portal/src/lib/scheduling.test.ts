@@ -261,6 +261,9 @@ describe('series', () => {
     expect(cancelRuleText({ ...tuesday, deadline: threeDays, notice_unit: 'days' })).toBe(
       'Free cancellation up to 3 days before each session',
     )
+    // A deadline that is more than a notice comes worded by the server.
+    const week = 'Free cancellation until Friday 18:00 of the week before.'
+    expect(cancelRuleText({ ...tuesday, policy_text: week })).toBe(week)
     const now = new Date('2026-11-23T10:00:00Z')
     expect(relativeDay('2026-11-23T20:00:00Z', 'Europe/Zurich', now)).toBe('Today')
     expect(relativeDay('2026-11-24T19:30:00Z', 'Europe/Zurich', now)).toBe('Tomorrow')

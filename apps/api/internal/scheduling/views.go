@@ -57,14 +57,16 @@ type Event struct {
 	Recurrence      *RecurrenceJSON `json:"recurrence"`
 	SkipHolidays    bool            `json:"skip_holidays"`
 	// MakeUp: "on" or "off" for this series, null to follow the workspace's cancel_policy.
-	MakeUp          *string         `json:"make_up"`
-	Attendees       []string        `json:"attendees"`
-	UnitsPerSession *store.Quantity `json:"units_per_session"`
-	UnitPrice       *store.Money    `json:"unit_price"`
-	Currency        *string         `json:"currency"`
-	Sequence        int             `json:"sequence"`
-	CreatedAt       time.Time       `json:"created_at"`
-	UpdatedAt       time.Time       `json:"updated_at"`
+	MakeUp *string `json:"make_up"`
+	// CancelDeadline is the series' own free-cancellation policy, null to follow its event type's, else the workspace's.
+	CancelDeadline  *schedpolicy.Policy `json:"cancel_deadline"`
+	Attendees       []string            `json:"attendees"`
+	UnitsPerSession *store.Quantity     `json:"units_per_session"`
+	UnitPrice       *store.Money        `json:"unit_price"`
+	Currency        *string             `json:"currency"`
+	Sequence        int                 `json:"sequence"`
+	CreatedAt       time.Time           `json:"created_at"`
+	UpdatedAt       time.Time           `json:"updated_at"`
 }
 
 type Waived struct {
@@ -405,7 +407,7 @@ func (r *resolver) event(e store.SchedEvent) Event {
 		Host: r.host(e.HostUserID), Title: e.Title, Description: e.Description, ClientNote: e.ClientNote, Mode: e.Mode,
 		Meeting: meeting(e.MeetingProvider, e.MeetingURL), Location: e.Location, TimeZone: e.TimeZone,
 		StartsLocal: e.StartsLocal.Format("2006-01-02T15:04"), DurationMinutes: e.DurationMinutes, Recurrence: recurrenceOut(e),
-		SkipHolidays: e.SkipHolidays, MakeUp: e.MakeUp, Attendees: attendees, UnitsPerSession: e.UnitsPerSession, UnitPrice: e.UnitPrice,
+		SkipHolidays: e.SkipHolidays, MakeUp: e.MakeUp, CancelDeadline: e.CancelDeadline, Attendees: attendees, UnitsPerSession: e.UnitsPerSession, UnitPrice: e.UnitPrice,
 		Currency: e.Currency, Sequence: e.Sequence, CreatedAt: e.CreatedAt, UpdatedAt: e.UpdatedAt}
 }
 

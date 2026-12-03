@@ -41,6 +41,9 @@ type ClientSession struct {
 	LateRescheduleCounts bool `json:"late_reschedule_counts"`
 	// NoticeUnit is the unit the business gave its window in ("hours" | "days"): the cancellation rule says it alike.
 	NoticeUnit string `json:"notice_unit"`
+	// PolicyText words the session's policy when it is more than a notice (a cut-off, a week or month deadline, a
+	// rule of its own for weekend sessions); nil for a plain notice, which the portal words from the deadline.
+	PolicyText *string `json:"policy_text"`
 	// Series is the series the session belongs to (nil for a one-off): the portal shows a series as one card.
 	Series *ClientSeries `json:"series"`
 	// OriginalStartsAt is the session's slot in its series when it was moved off it; nil otherwise.
@@ -62,7 +65,7 @@ type ClientSeries struct {
 // sessions still to come, so its card shows them among its dates) or "past" (ended or closed, the last 12 months,
 // newest first). Without the plan's Scheduling the client still reads them but asks nothing. With participantID, only
 // the sessions that name that participant.
-func (s *Service) ClientSessions(ctx context.Context, ws store.Workspace, clientID, participantID, zone, when string) ([]ClientSession, error) {
+func (s *Service) ClientSessions(ctx context.Context, ws store.Workspace, clientID, participantID, zone, when, lang string) ([]ClientSession, error) {
 	now := s.now()
 	from, to := now.Add(-24*time.Hour), now.AddDate(0, 0, horizonDays+1)
 	if when == "past" {
@@ -100,14 +103,25 @@ func (s *Service) ClientSessions(ctx context.Context, ws store.Workspace, client
 		if err != nil {
 			return err
 		}
-		policy := policyOf(r.settings)
+		policies := map[string]schedpolicy.Policy{}
 		for _, o := range occs {
 			v := r.occurrence(o)
 			e := r.events[o.EventID]
+			policy, ok := policies[e.ID]
+			if !ok {
+				if policy, err = policyFor(ctx, q, r.settings, e); err != nil {
+					return err
+				}
+				policies[e.ID] = policy
+			}
 			c := ClientSession{ID: o.ID, Title: v.Title, StartsAt: o.StartsAt, EndsAt: o.EndsAt, TimeZone: cmp.Or(zone, ws.Zone()),
 				Status: o.Status, Late: o.Late, Mode: e.Mode, Location: v.Location, ClientNote: e.ClientNote, Request: v.Request,
 				LateCancelCounts: r.settings.LateCancelCounts, LateRescheduleCounts: r.settings.LateRescheduleCounts, Series: series[o.EventID],
-				NoticeUnit: noticeUnit(r.settings)}
+				NoticeUnit: noticeUnit(policy.Rule)}
+			if policy.Rule.Kind != schedpolicy.KindNotice || policy.Weekend != nil {
+				text := schedpolicy.PolicyText(policy, lang)
+				c.PolicyText = &text
+			}
 			if c.Series != nil && !o.StartsAt.Equal(o.OriginalStart) {
 				c.OriginalStartsAt = &o.OriginalStart
 			}
@@ -135,11 +149,11 @@ func (s *Service) ClientSessions(ctx context.Context, ws store.Workspace, client
 }
 
 // noticeUnit is the unit the window is worded in: the business's choice, else days once it is several whole days.
-func noticeUnit(set store.SchedSettings) string {
-	if set.NoticeUnit != nil {
-		return *set.NoticeUnit
+func noticeUnit(r schedpolicy.Rule) string {
+	if r.NoticeUnit != "" {
+		return r.NoticeUnit
 	}
-	if set.NoticeMinutes > 24*60 && set.NoticeMinutes%(24*60) == 0 {
+	if r.NoticeMinutes > 24*60 && r.NoticeMinutes%(24*60) == 0 {
 		return "days"
 	}
 	return "hours"
@@ -269,6 +283,8 @@ type BookableType struct {
 	Currency        *string      `json:"currency"`
 	Hosts           []Ref        `json:"hosts"`
 	Engagements     []Ref        `json:"engagements"`
+	// PolicyText words the type's own free-cancellation policy; nil: the workspace's (BookingInfo's).
+	PolicyText *string `json:"policy_text"`
 }
 
 // BookingInfo is what the portal's Book page shows: whether clients may book, the policy in words and the types.
@@ -291,12 +307,12 @@ func (s *Service) Booking(ctx context.Context, ws store.Workspace, clientID, lan
 		if err != nil {
 			return err
 		}
-		out = BookingInfo{Mode: set.BookingMode, Confirmation: set.Confirmation, PolicyText: schedpolicy.PolicyText(policyOf(set), lang),
+		out = BookingInfo{Mode: set.BookingMode, Confirmation: set.Confirmation, PolicyText: schedpolicy.PolicyText(workspacePolicy(set), lang),
 			EventTypes: []BookableType{}}
 		if set.BookingMode != "clients" {
 			return nil
 		}
-		out.EventTypes, err = s.bookableTypes(ctx, q, ws, clientID, "", "")
+		out.EventTypes, err = s.bookableTypes(ctx, q, ws, clientID, "", "", lang)
 		return err
 	})
 	return out, err
@@ -304,7 +320,7 @@ func (s *Service) Booking(ctx context.Context, ws store.Workspace, clientID, lan
 
 // bookableTypes lists the live, bookable event types that have a host to book (narrowed to one type or one host
 // when given); with clientID, the client's packages to choose from when several fit.
-func (s *Service) bookableTypes(ctx context.Context, q store.Q, ws store.Workspace, clientID, onlyType, onlyHost string) ([]BookableType, error) {
+func (s *Service) bookableTypes(ctx context.Context, q store.Q, ws store.Workspace, clientID, onlyType, onlyHost, lang string) ([]BookableType, error) {
 	types, err := q.SchedEventTypes(ctx, ws.ID, false)
 	if err != nil {
 		return nil, err
@@ -327,6 +343,10 @@ func (s *Service) bookableTypes(ctx context.Context, q store.Q, ws store.Workspa
 		}
 		b := BookableType{ID: t.ID, Name: t.Name, Description: t.Description, DurationMinutes: t.DurationMinutes, Mode: t.Mode,
 			Price: t.UnitPrice, Currency: t.Currency, Engagements: []Ref{}}
+		if t.CancelDeadline != nil {
+			text := schedpolicy.PolicyText(*t.CancelDeadline, lang)
+			b.PolicyText = &text
+		}
 		for _, h := range hosts {
 			b.Hosts = append(b.Hosts, Ref{ID: h, Name: members[h].Name})
 		}
@@ -392,9 +412,9 @@ func (s *Service) Link(ctx context.Context, token, lang string) (LinkInfo, error
 		if err != nil {
 			return err
 		}
-		types, err := s.bookableTypes(ctx, q, target.Workspace, "", deref(target.EventTypeID), deref(target.HostID))
+		types, err := s.bookableTypes(ctx, q, target.Workspace, "", deref(target.EventTypeID), deref(target.HostID), lang)
 		out = LinkInfo{Workspace: target.Workspace.Name, Confirmation: set.Confirmation,
-			PolicyText: schedpolicy.PolicyText(policyOf(set), lang), EventTypes: types}
+			PolicyText: schedpolicy.PolicyText(workspacePolicy(set), lang), EventTypes: types}
 		return err
 	})
 	return out, err

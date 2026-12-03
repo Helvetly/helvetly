@@ -1055,5 +1055,10 @@
   "Your verified email address remains a sign-in method.": "Din verifierade e-postadress finns kvar som inloggningsmetod.",
   "Your workspace permissions have changed. Ask again.": "Dina behörigheter i arbetsytan har ändrats. Fråga igen.",
   "Your workspace permissions have changed. Cancel and ask again.": "Dina behörigheter i arbetsytan har ändrats. Avbryt och fråga igen.",
-  "Choose one of the languages Helvetly is available in.": "Välj ett av språken som Helvetly finns på."
+  "Choose one of the languages Helvetly is available in.": "Välj ett av språken som Helvetly finns på.",
+  "Choose a weekday (1 = Monday … 7 = Sunday).": "Välj en veckodag (1 = måndag … 7 = söndag).",
+  "Choose a day of the month (1 to 31), or 0 for its last day.": "Välj en dag i månaden (1 till 31), eller 0 för dess sista dag.",
+  "Choose notice, cutoff, week or month.": "Välj notice, cutoff, week eller month.",
+  "Enter a time from 00:00 to 24:00.": "Ange en tid från 00:00 till 24:00.",
+  "Choose a cancellation deadline, or null for the workspace's.": "Välj en avbokningsfrist, eller null för arbetsytans."
 }

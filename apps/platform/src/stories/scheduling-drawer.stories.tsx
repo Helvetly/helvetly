@@ -927,6 +927,34 @@ export const CancelMovesToEnd: Story = {
   },
 }
 
+/**
+ * A series follows its event type's or the workspace's cancellation deadline until it gets its own; Save appears
+ * once it changes, and the series keeps the policy.
+ */
+export const SeriesCancelDeadline: Story = {
+  render: () => <Drawer start={{ kind: 'view', id: 'soc_series_2' }} />,
+  play: async () => {
+    const sheet = await drawer()
+    const fallback = await sheet.findByRole('radio', { name: 'Workspace default' })
+    await expect(fallback).toBeChecked()
+    await expect(sheet.queryByRole('button', { name: 'Save changes' })).toBeNull()
+    await userEvent.click(sheet.getByRole('radio', { name: 'Custom' }))
+    await userEvent.click(sheet.getByRole('button', { name: 'Advanced' }))
+    await userEvent.selectOptions(
+      sheet.getByRole('combobox', { name: 'Deadline' }),
+      'By the end of the month before',
+    )
+    await userEvent.click(sheet.getByRole('button', { name: 'Save changes' }))
+    await toastShows('Cancellation deadline updated.')
+    await expect(
+      state.events.find((event) => event.id === 'sev_series')?.cancel_deadline,
+    ).toMatchObject({
+      rule: { kind: 'month', day: 0, time: '24:00' },
+    })
+    await waitFor(() => expect(sheet.queryByRole('button', { name: 'Save changes' })).toBeNull())
+  },
+}
+
 /** The series dialog alone: the three scopes, each with what it does; a rule change leaves out "This session". */
 const chosen = fn()
 export const SeriesScopes: Story = {

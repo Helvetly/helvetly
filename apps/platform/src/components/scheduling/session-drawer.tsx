@@ -32,7 +32,7 @@ import { toast } from 'sonner'
 import { toastError } from '@/components/billing/upgrade-prompt'
 import { LoadProblem } from '@/components/data/load-problem'
 import { RecordLink, RecordPageButton, useDrawers } from '@/components/record-link'
-import { apiFieldErrors } from '@/components/section-form'
+import { apiFieldErrors, type FieldErrors } from '@/components/section-form'
 import { Person } from '@/components/user-avatar'
 import { ApiError } from '@/lib/api'
 import { translate } from '@/lib/i18n'
@@ -53,6 +53,7 @@ import {
   type Occurrence,
   type SchedEvent,
 } from '@/lib/scheduling'
+import { deadlineProblems, useEventTypes } from '@/lib/scheduling-settings'
 
 import { MapLink } from './address-input'
 import { hasStarted, HostDot, StatusBadge, TimeLock } from './bits'
@@ -69,6 +70,7 @@ import {
   type Errors,
   type Values,
 } from './session-model'
+import { DeadlineOverride } from './settings/event-types'
 import { StatusActions } from './status-actions'
 
 export type NewSession = Parameters<typeof blankValues>[0]
@@ -486,6 +488,62 @@ function MakeUpRow({ event }: { event: SchedEvent }) {
   )
 }
 
+/** A series' own free-cancellation deadline, or the default it follows (its event type's, else the workspace's). */
+function DeadlineRow({ event }: { event: SchedEvent }) {
+  const typed = useEventTypes().data?.find((type) => type.id === event.event_type_id)
+  const [draft, setDraft] = useState(event.cancel_deadline)
+  const [errors, setErrors] = useState<FieldErrors>({})
+  const save = useSchedulingWrite(schedulingApi.setCancelDeadline)
+  const changed = JSON.stringify(draft) !== JSON.stringify(event.cancel_deadline)
+  const submit = () => {
+    const problems = draft ? deadlineProblems(draft, 'cancel_deadline.') : {}
+    if (Object.keys(problems).length > 0) return setErrors(problems)
+    save.mutate(
+      { id: event.id, cancel_deadline: draft },
+      {
+        onSuccess: () => toast.success(translate('schedDeadlineSaved')),
+        onError: (error) => {
+          const fields = apiFieldErrors(error)
+          if (fields && Object.keys(fields).length > 0) setErrors(fields)
+          else toastError(error)
+        },
+      },
+    )
+  }
+  return (
+    <div className="grid gap-3 border-t border-border/60 py-3" data-deadline-row>
+      <DeadlineOverride
+        value={draft}
+        onChange={(next) => {
+          setDraft(next)
+          setErrors({})
+        }}
+        errors={errors}
+        fallback={typed?.cancel_deadline ?? undefined}
+      />
+      {changed && (
+        <div className="flex justify-end gap-2">
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            disabled={save.isPending}
+            onClick={() => {
+              setDraft(event.cancel_deadline)
+              setErrors({})
+            }}
+          >
+            {translate('cancel')}
+          </Button>
+          <Button type="button" size="sm" disabled={save.isPending} onClick={submit}>
+            {translate('saveChanges')}
+          </Button>
+        </div>
+      )}
+    </div>
+  )
+}
+
 function Row({
   icon: Icon,
   label,
@@ -719,6 +777,7 @@ function SessionDetails({
           {canWrite && Boolean(event.recurrence?.count || event.recurrence?.until) && (
             <MakeUpRow event={event} />
           )}
+          {canWrite && event.recurrence && <DeadlineRow key={event.id} event={event} />}
         </Panel>
 
         {(event.client_note || event.description) && (

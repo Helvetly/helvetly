@@ -56,6 +56,8 @@ export type ClientSession = {
   late_reschedule_counts: boolean
   /** The unit the business gave its cancellation window in: the rule is worded in it. */
   notice_unit: 'hours' | 'days'
+  /** The business's words for a deadline that is more than a notice (a cut-off, the week or month before, a weekend rule). */
+  policy_text?: string | null
   /** The series it belongs to; null for a one-off. */
   series: ClientSeries | null
   /** A series' session moved off its slot: the slot it had. */
@@ -92,6 +94,8 @@ export type BookableType = {
   hosts: Ref[]
   /** The client's packages to choose from when several fit; empty otherwise. */
   engagements: Ref[]
+  /** The type's own free-cancellation policy when it differs from the business's. */
+  policy_text?: string | null
 }
 
 export type BookingInfo = {
@@ -460,6 +464,7 @@ export function ruleEvery(series: ClientSeries, session: ClientSession) {
 
 /** "Free cancellation up to 24 hours before each session", from a session's deadline; '' without one. */
 export function cancelRuleText(session: ClientSession) {
+  if (session.policy_text) return session.policy_text
   if (!session.deadline) return ''
   const hours = Math.round(
     (Date.parse(session.starts_at) - Date.parse(session.deadline)) / 3_600_000,

@@ -28,7 +28,7 @@ func (s *Service) getSettings(w http.ResponseWriter, r *http.Request, sess store
 	if err != nil {
 		return err
 	}
-	auth.WriteJSON(w, http.StatusOK, data(settingsView{set, schedpolicy.PolicyText(policyOf(set), langOf(r))}))
+	auth.WriteJSON(w, http.StatusOK, data(settingsView{set, schedpolicy.PolicyText(workspacePolicy(set), langOf(r))}))
 	return nil
 }
 
@@ -80,6 +80,11 @@ func validSettings(set store.SchedSettings) error {
 	if set.CancelPolicy != "move_to_end" && set.CancelPolicy != "cancel" {
 		f.fail("cancel_policy", "Choose move_to_end or cancel.")
 	}
+	if set.CancelDeadline != nil {
+		for k, msg := range schedpolicy.Problems(*set.CancelDeadline, "cancel_deadline.") {
+			f.fail(k, msg)
+		}
+	}
 	if l := set.DefaultLocation; l != nil && len([]rune(*l)) > 500 {
 		f.fail("default_location", "Use at most 500 characters.")
 	}
@@ -95,6 +100,8 @@ func (s *Service) putSettings(w http.ResponseWriter, r *http.Request, sess store
 	if err != nil {
 		return err
 	}
+	saved, legacy := set.CancelDeadline, set
+	set.CancelDeadline = nil
 	if !s.auth.Decode(w, r, &set) { // fields left out keep their value
 		return nil
 	}
@@ -104,6 +111,14 @@ func (s *Service) putSettings(w http.ResponseWriter, r *http.Request, sess store
 	if err := validSettings(set); err != nil {
 		return err
 	}
+	if set.CancelDeadline == nil { // left out: the saved policy, its rule as changed notice or cut-off fields say
+		p := *saved
+		if legacyChanged(legacy, set) {
+			p.Rule, p.SkipHolidays = set.LegacyRule(), set.CutoffSkipsHolidays
+		}
+		set.CancelDeadline = &p
+	}
+	set.MirrorDeadline()
 	err = s.db.Tx(ctx, func(q store.Q) error {
 		if err := q.RequireFeature(ctx, sess.Workspace.ID, store.FeatureScheduling); err != nil {
 			return err
@@ -116,8 +131,15 @@ func (s *Service) putSettings(w http.ResponseWriter, r *http.Request, sess store
 	if err != nil {
 		return err
 	}
-	auth.WriteJSON(w, http.StatusOK, data(settingsView{set, schedpolicy.PolicyText(policyOf(set), langOf(r))}))
+	auth.WriteJSON(w, http.StatusOK, data(settingsView{set, schedpolicy.PolicyText(workspacePolicy(set), langOf(r))}))
 	return nil
+}
+
+// legacyChanged: the notice and cut-off fields of after differ from before's.
+func legacyChanged(before, after store.SchedSettings) bool {
+	return before.NoticeMinutes != after.NoticeMinutes || deref(before.NoticeUnit) != deref(after.NoticeUnit) ||
+		deref(before.CutoffTime) != deref(after.CutoffTime) || (before.CutoffTime == nil) != (after.CutoffTime == nil) ||
+		!slices.Equal(before.CutoffDays, after.CutoffDays) || before.CutoffSkipsHolidays != after.CutoffSkipsHolidays
 }
 
 type holidaysView struct {
@@ -307,7 +329,7 @@ func (s *Service) listEventTypes(w http.ResponseWriter, r *http.Request, sess st
 }
 
 var eventTypeFields = []string{"name", "description", "duration_minutes", "mode", "meeting_provider", "location", "product_id", "unit_price",
-	"currency", "host_ids", "buffer_before", "buffer_after", "min_notice_minutes", "max_horizon_days", "slot_step_minutes", "bookable", "color"}
+	"currency", "host_ids", "buffer_before", "buffer_after", "min_notice_minutes", "max_horizon_days", "slot_step_minutes", "bookable", "color", "cancel_deadline"}
 
 // applyEventType reads body onto t, each field checked; create requires a name and a duration.
 func applyEventType(ctx context.Context, q store.Q, workspaceID string, t *store.SchedEventType, body map[string]json.RawMessage, create bool) error {
@@ -421,6 +443,9 @@ func applyEventType(ctx context.Context, q store.Q, workspaceID string, t *store
 	}
 	if raw, ok := body["color"]; ok {
 		t.Color = f.text("color", raw, 0, 20)
+	}
+	if raw, ok := body["cancel_deadline"]; ok {
+		t.CancelDeadline = readDeadline(f, raw)
 	}
 	if t.Mode == "live" {
 		t.MeetingProvider = nil

@@ -18,6 +18,7 @@ const input = {
   slot_step_minutes: null,
   bookable: true,
   color: null,
+  cancel_deadline: null,
 }
 
 test.each([

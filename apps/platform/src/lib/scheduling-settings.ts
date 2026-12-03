@@ -38,6 +38,40 @@ export type SchedulingSettings = {
   cancel_policy: CancelPolicy
   /** The unit the owner gave the window in; null: days once it is several whole days (the portal words it alike). */
   notice_unit: NoticeUnit | null
+  /**
+   * The free-cancellation deadline. The notice and cut-off fields above mirror its rule; the platform edits only this.
+   */
+  cancel_deadline: CancelDeadline
+}
+
+/**
+ * notice: a time before the start; cutoff: a time of day on chosen weekdays, at least the notice before; week: a
+ * weekday and time of the week before (weeks start on Monday); month: a day and time of the month before.
+ */
+export type CancelKind = 'notice' | 'cutoff' | 'week' | 'month'
+
+/** One deadline rule (Go's schedpolicy.Rule); fields its kind does not use stay zero. */
+export type CancelRule = {
+  kind: CancelKind
+  notice_minutes: number
+  notice_unit: NoticeUnit | ''
+  /** `HH:MM` in the workspace zone; week and month may say 24:00, the end of the day. */
+  time: string
+  /** cutoff: ISO weekdays, 1 = Monday. */
+  days: number[] | null
+  /** week: the ISO weekday of the week before. */
+  weekday: number
+  /** month: the day of the month before, 1–31 (a shorter month's last day); 0 = its last day. */
+  day: number
+}
+
+/** A free-cancellation policy: the workspace's, an event type's or a series' own. */
+export type CancelDeadline = {
+  rule: CancelRule
+  /** The rule for sessions starting on a Saturday or Sunday; null: the same rule. */
+  weekend: CancelRule | null
+  /** A cutoff, week or month deadline on a holiday moves to the working day before. */
+  skip_holidays: boolean
 }
 
 /** move_to_end: a make-up session at the series' end; cancel: just cancelled. */
@@ -70,6 +104,8 @@ export type EventType = {
   slot_step_minutes: number | null
   bookable: boolean
   color: string | null
+  /** The type's own free-cancellation deadline; null: the workspace's. */
+  cancel_deadline: CancelDeadline | null
   archived_at: string | null
 }
 export type EventTypeInput = Omit<EventType, 'id' | 'archived_at'>
@@ -292,6 +328,19 @@ export const DEFAULT_SETTINGS: SchedulingSettings = {
   default_location: null,
   cancel_policy: 'move_to_end',
   notice_unit: null,
+  cancel_deadline: {
+    rule: {
+      kind: 'notice',
+      notice_minutes: 1440,
+      notice_unit: '',
+      time: '',
+      days: null,
+      weekday: 0,
+      day: 0,
+    },
+    weekend: null,
+    skip_holidays: true,
+  },
 }
 
 export const MAX_NOTICE_MINUTES = 20160
@@ -367,34 +416,103 @@ export const noticeAmount = (minutes: number, unit: NoticeUnit) =>
 
 const BUSINESS_DAYS = '1,2,3,4,5'
 
+/** A rule of `kind`, its fields filled from `from` where they apply, else from the usual defaults. */
+export function cancelRule(kind: CancelKind, from?: CancelRule): CancelRule {
+  const hasNotice = (one?: CancelKind) => one === 'notice' || one === 'cutoff'
+  const notice = hasNotice(kind)
+  const keep = hasNotice(from?.kind) ? from : undefined
+  return {
+    kind,
+    notice_minutes: notice ? (keep?.notice_minutes ?? 1440) : 0,
+    notice_unit: notice ? (keep?.notice_unit ?? '') : '',
+    time:
+      kind === 'notice'
+        ? ''
+        : from?.kind === kind
+          ? from.time
+          : { cutoff: '14:00', week: '18:00', month: '24:00' }[kind],
+    days: kind === 'cutoff' ? (from?.days ?? [1, 2, 3, 4, 5]) : null,
+    weekday: kind === 'week' ? from?.weekday || 5 : 0,
+    day: kind === 'month' ? (from?.day ?? 0) : 0,
+  }
+}
+
+/** Uses more than a plain notice: a cut-off, a week or month deadline, or its own rule for weekend sessions. */
+export const advancedDeadline = (deadline: CancelDeadline) =>
+  deadline.rule.kind !== 'notice' || deadline.weekend !== null
+
+const rulesOf = (deadline: CancelDeadline) =>
+  deadline.weekend ? [deadline.rule, deadline.weekend] : [deadline.rule]
+
+/** "HH:MM" from 00:00 to 24:00. */
+const isDayClock = (value: string) => isClock(value) || value === '24:00'
+
+/** What is wrong with a deadline, by field (prefix + "rule.time", …), as Go's schedpolicy.Problems answers. */
+export function deadlineProblems(deadline: CancelDeadline, prefix = ''): Record<string, string> {
+  const problems: Record<string, string> = {}
+  for (const [at, rule] of [
+    ['rule', deadline.rule],
+    ['weekend', deadline.weekend],
+  ] as const) {
+    if (!rule) continue
+    const key = (field: string) => `${prefix}${at}.${field}`
+    if (rule.kind === 'notice' || rule.kind === 'cutoff') {
+      const minutes = rule.notice_minutes
+      if (!Number.isInteger(minutes) || minutes < 0 || minutes > MAX_NOTICE_MINUTES)
+        problems[key('notice_minutes')] = translate('schedulingSettingsNoticeWindowRange')
+    }
+    if (rule.kind === 'cutoff') {
+      if (!isClock(rule.time)) problems[key('time')] = translate('schedulingSettingsCutoffInvalid')
+      if (!rule.days?.length)
+        problems[key('days')] = translate('schedulingSettingsCutoffDaysNeeded')
+    }
+    if ((rule.kind === 'week' || rule.kind === 'month') && !isDayClock(rule.time))
+      problems[key('time')] = translate('schedulingDeadlineTimeInvalid')
+  }
+  return problems
+}
+
 /**
- * The free-cancellation window in one sentence, worded as the client portal words it (Go's schedpolicy.PolicyText;
- * keep the two in step). `unit` keeps the notice in the unit the person typed it in ("48 hours", not "2 days").
+ * The free-cancellation policy in words, as the client portal words it (Go's schedpolicy.PolicyText; keep the two
+ * in step): one sentence, or one per rule when weekend sessions have their own.
  */
-export function policyText(
-  settings: Pick<SchedulingSettings, 'notice_minutes' | 'cutoff_time' | 'cutoff_days'> &
-    Partial<Pick<SchedulingSettings, 'notice_unit'>>,
-  language: Locale = locale,
-  unit: NoticeUnit | null | undefined = settings.notice_unit,
-): string {
+export function policyText(deadline: CancelDeadline, language: Locale = locale): string {
   const t = translateFor(language)
-  const minutes = settings.notice_minutes
+  if (!deadline.weekend) return ruleText(deadline.rule, language)
+  const lower = (text: string) => text.charAt(0).toLocaleLowerCase(language) + text.slice(1)
+  return t('schedulingPolicySplit', {
+    weekdays: lower(ruleText(deadline.rule, language)),
+    weekend: lower(ruleText(deadline.weekend, language)),
+  })
+}
+
+function ruleText(rule: CancelRule, language: Locale): string {
+  const t = translateFor(language)
+  const minutes = rule.notice_minutes
+  const named = new Intl.DateTimeFormat(language, { weekday: 'long', timeZone: 'UTC' })
+  // 2024-01-07 was a Sunday.
+  const weekday = (day: number) => named.format(new Date(Date.UTC(2024, 0, 7 + (day % 7))))
+  const time = rule.time
+  if (rule.kind === 'week')
+    return t('schedulingPolicyWeekBefore', { weekday: weekday(rule.weekday), time })
+  if (rule.kind === 'month')
+    return rule.day === 0 || rule.day >= 31
+      ? t('schedulingPolicyMonthLast', { time })
+      : t('schedulingPolicyMonthDay', { day: rule.day, time })
+  const unit = rule.notice_unit
   const duration = () => {
     if (minutes > 0 && minutes % 1440 === 0 && (unit ? unit === 'days' : minutes > 1440))
       return t('schedulingSettingsDays', { count: minutes / 1440 })
     if (minutes % 60 === 0) return t('schedulingSettingsHours', { count: minutes / 60 })
     return t('schedulingSettingsMinutes', { count: minutes })
   }
-  const time = settings.cutoff_time
-  if (time === null)
+  if (rule.kind !== 'cutoff')
     return minutes <= 0
       ? t('schedulingPolicyUntilStart')
       : t('schedulingPolicyNotice', { notice: duration() })
   // Sunday first, as Go sorts its weekdays.
-  const days = [...new Set(settings.cutoff_days.map((day) => day % 7))].toSorted((a, b) => a - b)
-  const named = new Intl.DateTimeFormat(language, { weekday: 'long', timeZone: 'UTC' })
-  // 2024-01-07 was a Sunday.
-  const names = days.map((day) => named.format(new Date(Date.UTC(2024, 0, 7 + day))))
+  const days = [...new Set((rule.days ?? []).map((day) => day % 7))].toSorted((a, b) => a - b)
+  const names = days.map(weekday)
   const whole = days.join(',') === BUSINESS_DAYS || days.length === 7
   const dayWord =
     days.join(',') === BUSINESS_DAYS
@@ -412,15 +530,14 @@ export function policyText(
 const yes = (on: boolean) => (on ? 'yes' : 'no')
 
 /** The whole policy for the settings' summary: the window as the portal says it, then what each switch does. */
-export function policySummary(
-  settings: SchedulingSettings,
-  unit: NoticeUnit | null = settings.notice_unit,
-): string {
-  const window = settings.notice_minutes > 0 || settings.cutoff_time !== null
+export function policySummary(settings: SchedulingSettings): string {
+  const deadline = settings.cancel_deadline
+  const rules = rulesOf(deadline)
+  const window = rules.some((rule) => rule.kind !== 'notice' || rule.notice_minutes > 0)
   return [
-    policyText(settings, locale, unit),
-    settings.cutoff_time !== null &&
-      settings.cutoff_skips_holidays &&
+    policyText(deadline),
+    deadline.skip_holidays &&
+      rules.some((rule) => rule.kind !== 'notice') &&
       translate('schedulingPolicySkipsHolidays'),
     window && translate('schedulingPolicyLateCancel', { counts: yes(settings.late_cancel_counts) }),
     window &&
@@ -435,9 +552,10 @@ export function policySummary(
     .join(' ')
 }
 
-/** Strict for clients: late cancellations and no-shows both use the session, or a weekday cut-off applies. */
+/** Strict for clients: late cancellations and no-shows both use the session, or a deadline on fixed days applies. */
 export const strictPolicy = (settings: SchedulingSettings) =>
-  (settings.late_cancel_counts && settings.no_show_counts) || settings.cutoff_time !== null
+  (settings.late_cancel_counts && settings.no_show_counts) ||
+  rulesOf(settings.cancel_deadline).some((rule) => rule.kind !== 'notice')
 
 /** "HH:MM" must be a real wall-clock time. */
 export const isClock = (value: string) => /^([01]\d|2[0-3]):[0-5]\d$/.test(value)

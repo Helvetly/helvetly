@@ -100,6 +100,9 @@ function TypeCard({ type, onPick }: { type: BookableType; onPick: () => void }) 
             <span className="tabular-nums">{formatMoney(type.price, type.currency)}</span>
           )}
         </span>
+        {type.policy_text && (
+          <span className="text-body-sm text-pretty text-muted-foreground">{type.policy_text}</span>
+        )}
       </button>
     </li>
   )
