@@ -15,7 +15,7 @@ import { employeesHidden, featureLock } from '@/components/billing/feature-lock'
 import { addFiles as addImportFiles } from '@/components/import/import-files'
 import { useAI } from '@/lib/ai'
 import { useBilling } from '@/lib/billing'
-import { chatReadable, importable, type HeidiPage } from '@/lib/heidi'
+import { chatReadable, type HeidiPage } from '@/lib/heidi'
 import { translate } from '@/lib/i18n'
 import { effectiveScopes } from '@/lib/permissions'
 import { useSession } from '@/lib/queries'
@@ -148,8 +148,7 @@ export function HeidiProvider({ children, scope }: { children: ReactNode; scope:
   )
 
   const addFiles = useCallback((incoming: File[]) => {
-    // Archives go through the import review when sent.
-    const accepted = incoming.filter((file) => chatReadable(file) || importable(file))
+    const accepted = incoming.filter(chatReadable)
     if (accepted.length < incoming.length) toast.error(translate('heidiAcceptedImports'))
     setFiles((current) => {
       const { files: next, note } = addImportFiles(current, accepted)

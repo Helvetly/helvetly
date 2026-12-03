@@ -138,23 +138,6 @@ func TestClientActionCatalogMatchesThePlatform(t *testing.T) {
 			t.Errorf("ui_actions.json opens %s, which is no page", path)
 		}
 	}
-	for _, path := range append(slices.Collect(maps.Keys(pageNames)), settingsPages...) {
-		if _, ok := uiCatalog.Pages[path]; !ok {
-			t.Errorf("the short-command page %s is not in ui_actions.json", path)
-		}
-	}
-	for path, names := range pageNames {
-		for _, lang := range requestLanguages {
-			if names[lang] == "" {
-				t.Errorf("%s has no %s label", path, lang)
-			}
-		}
-	}
-	for _, lang := range requestLanguages {
-		if clientTexts[lang].language == "" || themeNames[lang]["dark"] == "" || statusNames[lang]["overdue"] == "" {
-			t.Errorf("the %s texts are incomplete", lang)
-		}
-	}
 	if !slices.Equal(slices.Sorted(maps.Keys(languageNames)), slices.Sorted(slices.Values(uiCatalog.Languages))) {
 		t.Errorf("language names %v differ from the interface languages %v", languageNames, uiCatalog.Languages)
 	}

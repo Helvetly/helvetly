@@ -9,20 +9,21 @@ import { ApiError, errorMessage } from '@/lib/api'
 import { expenseKeys } from '@/lib/expenses'
 import {
   chatReadable,
-  goesToImport,
   MAX_FILES,
   heidiApi,
   heidiErrorText,
   readEvents,
+  toNotice,
   usageKey,
   type HeidiAction,
   type HeidiConfirmation,
   type HeidiForm,
+  type HeidiMessage,
+  type HeidiNotice,
   type HeidiPage,
   type HeidiRecord,
 } from '@/lib/heidi'
 import { translate } from '@/lib/i18n'
-import { importsApi } from '@/lib/imports'
 import { invoiceKeys } from '@/lib/invoices'
 import { queryKeys } from '@/lib/queries'
 
@@ -47,6 +48,10 @@ export type ChatMessage = {
   form?: HeidiForm
   /** The import the answer follows: its progress and review show under it. */
   importId?: string
+  /** A system notice shown with the answer (`empty`: the turn ended with nothing to show). */
+  notice?: HeidiNotice | 'empty'
+  /** The API's reason a confirmed change was not made (notice `failed`), kept apart from the answer. */
+  noticeText?: string
   /** What Heidi is doing right now, while it streams. */
   status?: string
   /** The steps of this answer so far (status events), kept in this browser only. */
@@ -59,8 +64,6 @@ export type ChatMessage = {
   /** When it was sent or answered; missing for messages stored before times were returned. */
   at?: Date
 }
-
-export const EMPTY_ANSWER = translate('iDonTHaveAnAnswerForThatYet')
 
 const STORAGE = 'helvetly:heidi:conversation'
 /** A conversation left for longer starts over: Heidi's context is about what you're doing now. */
@@ -119,6 +122,14 @@ export function affectedQueries(statuses: string[]): QueryKey[] {
 
 export { usageKey }
 
+/** A stored answer's notice; a refusal's reason moves out of the text, as it does live. */
+function storedNotice(message: HeidiMessage): Pick<ChatMessage, 'notice' | 'noticeText' | 'text'> {
+  const notice = toNotice(message.notice)
+  return notice === 'failed'
+    ? { notice, noticeText: message.text, text: '' }
+    : { notice, text: message.text }
+}
+
 /** One conversation with Heidi: sending, streaming, stopping, retrying and confirmations. */
 const noScreens: readonly string[] = []
 
@@ -167,12 +178,12 @@ export function useHeidiChat(
           data.map((message) => ({
             id: message.id,
             role: message.role,
-            text: message.text,
             attachments: message.attachments ?? [],
             actions: (message.actions ?? []).filter((action) => action.id !== 'screen_action'),
             records: message.records,
             form: message.form,
             importId: message.import_id,
+            ...storedNotice(message),
             state: message.confirmation ? 'paused' : 'done',
             at: message.created_at ? new Date(message.created_at) : undefined,
           })),
@@ -221,7 +232,15 @@ export function useHeidiChat(
         await readEvents(response, (event) => {
           switch (event.type) {
             case 'text':
-              update(id, (message) => ({ text: message.text + event.value, status: undefined }))
+              update(id, (message) =>
+                event.notice === 'failed'
+                  ? { notice: 'failed', noticeText: event.value, status: undefined }
+                  : {
+                      text: message.text + event.value,
+                      status: undefined,
+                      ...(event.notice && { notice: event.notice }),
+                    },
+              )
               break
             case 'status':
               statuses.push(event.label)
@@ -264,14 +283,15 @@ export function useHeidiChat(
               update(id, (message) => ({
                 state: 'done',
                 status: undefined,
-                text:
+                notice:
                   message.text.trim() ||
                   message.actions.length ||
                   message.records?.length ||
                   message.form ||
-                  message.importId
-                    ? message.text
-                    : EMPTY_ANSWER,
+                  message.importId ||
+                  message.notice
+                    ? message.notice
+                    : 'empty',
               }))
               break
           }
@@ -326,7 +346,7 @@ export function useHeidiChat(
       const screen = captureScreen(paths)
       return run(
         assistantId,
-        async (signal) => {
+        (signal) => {
           const form = new FormData()
           form.set('message', text)
           form.set('conversation_id', conversationId)
@@ -338,21 +358,14 @@ export function useHeidiChat(
           form.set('search', window.location.search)
           // Heidi answers in the message's language; the interface's is its fallback for one too short to tell.
           form.set('lang', locale)
-          if (goesToImport(text, files)) {
-            // The files go to an import that works out what they are; the answer then follows it.
-            update(assistantId, () => ({
-              status: 'Uploading files',
-              steps: [translate('uploadingFiles')],
-            }))
-            const batch = await importsApi.upload('auto', files)
-            form.set('import_id', batch.id)
-          } else for (const file of files) form.append('files[]', file)
+          // The files go with the message; the model decides what they are for (an import answers with its form).
+          for (const file of files) form.append('files[]', file)
           return heidiApi.chat(form, signal)
         },
         screen,
       )
     },
-    [run, conversationId, page, paths, update],
+    [run, conversationId, page, paths],
   )
 
   /** Sends a message once the person has approved AI use; false when nothing was sent (keep the draft). */
@@ -360,10 +373,7 @@ export function useHeidiChat(
     async (text: string, files: File[] = []) => {
       const message = text.trim()
       if (!message || busy || abort.current || restoring || asking.current) return false
-      if (
-        !goesToImport(message, files) &&
-        (files.length > MAX_FILES || !files.every(chatReadable))
-      ) {
+      if (files.length > MAX_FILES || !files.every(chatReadable)) {
         toast.error(translate('heidiFilesReadLimit'))
         return false
       }

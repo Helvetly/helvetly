@@ -4,7 +4,6 @@ import { isLocale, locale } from '@helvetly/i18n'
 import { request, respond } from '@/lib/api'
 import { heidiHref, isHeidiTheme, type HeidiTheme } from '@/lib/heidi-ui'
 import { translate } from '@/lib/i18n'
-import { IMPORT_ACCEPT } from '@/lib/imports'
 import { STATUS_LABELS, type DisplayStatus } from '@/lib/invoices'
 import { STATUSES as SESSION_STATUSES, type Status as SessionStatus } from '@/lib/scheduling'
 
@@ -100,7 +99,7 @@ export type HeidiConfirmation = {
 export type HeidiGeneratedBy = 'model' | 'helvetly'
 
 export type HeidiEvent =
-  | { type: 'text'; value: string; generated_by?: HeidiGeneratedBy }
+  | { type: 'text'; value: string; notice?: HeidiNotice; generated_by?: HeidiGeneratedBy }
   | { type: 'status'; label: string }
   | { type: 'actions'; actions: HeidiAction[] }
   | { type: 'records'; records: HeidiRecord[] }
@@ -122,6 +121,8 @@ export type HeidiMessage = {
   /** The import this answer reports on: the chat shows its progress and review. */
   import_id?: string
   confirmation?: HeidiConfirmation
+  /** A system notice the app words; `failed` keeps the API's reason in `text`. */
+  notice?: HeidiNotice
   /** Set on assistant messages. */
   generated_by?: HeidiGeneratedBy
   /** When the message was stored (RFC 3339). */
@@ -202,23 +203,51 @@ export const MAX_FILES = 4
 export const MAX_FILE_BYTES = 8 * 1024 * 1024
 export const FILE_TYPES = ['image/png', 'image/jpeg', 'image/webp', 'image/gif', 'application/pdf']
 
-/** Chat reads images, PDFs, text, Word paragraphs and Excel cells up to 8 MB. */
+/** What the chat reads: images, PDFs, text, Word paragraphs and Excel cells, up to 8 MB each. */
+export const CHAT_ACCEPT = '.pdf,.gif,.jpg,.jpeg,.png,.webp,.txt,.csv,.xlsx,.docx'
+
 export const chatReadable = (file: File) =>
   file.size <= MAX_FILE_BYTES &&
   (FILE_TYPES.includes(file.type) ||
-    /\.(?:pdf|gif|jpe?g|png|webp|txt|csv|xlsx|docx)$/i.test(file.name))
+    CHAT_ACCEPT.split(',').some((extension) => file.name.toLowerCase().endsWith(extension)))
 
-/** An import can read it (spreadsheets, Word, CSV and ZIPs too), by its name as the import's picker does. */
-export const importable = (file: File) =>
-  IMPORT_ACCEPT.split(',').some((extension) => file.name.toLowerCase().endsWith(extension))
+/**
+ * System notices on an answer, worded by this app (heidiNotice*): what happened, never Heidi's own words. `empty`
+ * is this app's own, for a turn that ended with nothing to show.
+ */
+export const HEIDI_NOTICES = [
+  'truncated',
+  'withheld',
+  'declined',
+  'submitted',
+  'done',
+  'failed',
+  'no_model',
+  'no_approval',
+] as const
+export type HeidiNotice = (typeof HEIDI_NOTICES)[number]
 
-// Keep explicit offline commands aligned with heidi.importCommand. The model handles other phrasings.
-const IMPORT_COMMAND =
-  /^(?:(?:please|bitte|prosz[eę]|veuillez|per favore)[, ]+)?(?:import|importe|importa|importez|importieren|importiere|zaimportuj|importuj)(?:[\s\p{P}]|$)/iu
+/** A notice code from the server, or undefined for a missing or unknown one. */
+export const toNotice = (value: unknown): HeidiNotice | undefined =>
+  HEIDI_NOTICES.find((notice) => notice === value)
 
-/** Only an explicit import request starts a billable import. */
-export function goesToImport(text: string, files: File[]) {
-  return files.length > 0 && IMPORT_COMMAND.test(text.trim())
+// The server's step labels are English; known ones are shown in the reader's language, others as sent.
+const STEP_KEYS = {
+  'Checking the question': 'heidiStepChecking',
+  'Writing the answer': 'writingTheAnswer',
+  'Preparing workspace action': 'heidiStepPreparing',
+  'Saved documents': 'heidiStepSavedDocuments',
+  'Uploading files': 'uploadingFiles',
+} as const
+
+/** A status label from the stream, in the reader's language when this app knows it. */
+export function heidiStepLabel(label: string): string {
+  if (Object.hasOwn(STEP_KEYS, label)) return translate(STEP_KEYS[label as keyof typeof STEP_KEYS])
+  const many = /^Reading (\d+) attachments$/.exec(label)
+  if (many) return translate('heidiStepReadingAttachments', { count: Number(many[1]) })
+  if (label.startsWith('Reading ') && label.length > 8)
+    return translate('heidiStepReadingFile', { name: label.slice(8) })
+  return label
 }
 
 // The stream is a trust boundary: frames are checked by hand and anything unknown is skipped.
@@ -355,9 +384,13 @@ export function toHeidiEvent(value: unknown): HeidiEvent | null {
     case 'text': {
       if (!isString(value.value)) return null
       const by = value.generated_by
-      return by === 'model' || by === 'helvetly'
-        ? { type: 'text', value: value.value, generated_by: by }
-        : { type: 'text', value: value.value }
+      const notice = toNotice(value.notice)
+      return {
+        type: 'text',
+        value: value.value,
+        ...(notice && { notice }),
+        ...((by === 'model' || by === 'helvetly') && { generated_by: by }),
+      }
     }
     case 'status':
       return isString(value.label) ? { type: 'status', label: value.label } : null

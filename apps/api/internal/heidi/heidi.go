@@ -54,7 +54,6 @@ type Service struct {
 	auth          Auth
 	files         Storage
 	engagements   Engagements
-	sessions      Sessions // nil: no Scheduling answers
 	provider      Provider
 	allowance     aimodel.Allowance
 	costAllowance aimodel.Allowance
@@ -141,7 +140,7 @@ func (s *Service) conversation(w http.ResponseWriter, r *http.Request, sess stor
 				return err
 			}
 			if m.Role == "assistant" && (m.Access != "" || sess.Role != "owner") && m.Access != accessKey(sess) {
-				m = Message{ID: m.ID, Role: m.Role, Text: "Access to this earlier answer cannot be verified. Ask again with your current permissions.", CreatedAt: m.CreatedAt, GeneratedBy: "helvetly"}
+				m = Message{ID: m.ID, Role: m.Role, Notice: noticeWithheld, CreatedAt: m.CreatedAt, GeneratedBy: "helvetly"}
 			}
 			m.Access = ""
 			if m.ProposalID != "" {
@@ -157,16 +156,6 @@ func (s *Service) conversation(w http.ResponseWriter, r *http.Request, sess stor
 				at = len(list) - 1
 			} // A confirmation saved by an older version has no proposal ID.
 			switch pending.Kind {
-			case "log_entry":
-				if need(sess, "write:engagements") != nil {
-					break
-				}
-				var request logRequest
-				if err := json.Unmarshal(pending.Payload, &request); err != nil {
-					return err
-				}
-				list[at].Confirmation = confirmationFor(pending.ID, request)
-				list[at].Confirmation.Digest = digest(pending)
 			case "workspace_operation":
 				var change proposedChange
 				if e := json.Unmarshal(pending.Payload, &change); e != nil {
@@ -313,18 +302,35 @@ func (s *Service) usage(w http.ResponseWriter, r *http.Request, sess store.Sessi
 	return nil
 }
 
+// System notices: what happened, worded by the platform in the reader's language (heidiNotice*).
+const (
+	noticeTruncated = "truncated" // the model's answer stopped at its output budget
+	noticeWithheld  = "withheld"  // an answer given under other permissions is not shown
+	noticeDeclined  = "declined"  // the confirmation card was declined: nothing changed
+	noticeSubmitted = "submitted" // a confirmed change was handed to the API; its outcome follows
+	noticeDone      = "done"      // the confirmed change succeeded (the model's words were unavailable)
+	noticeFailed    = "failed"    // the confirmed change was refused; the text is the API's reason
+	// Heidi understands a message only through the model: without it she says so and where to turn it on, never
+	// guesses from keywords. Attachments are still saved in Documents.
+	noticeNoModel    = "no_model"    // no AI model is configured on this server
+	noticeNoApproval = "no_approval" // the member has not approved AI use in this workspace
+)
+
 type Message struct {
-	ProposalID   string        `json:"proposal_id,omitempty"` // Matches a pending decision to its own message even if another tab posts later.
-	Access       string        `json:"access,omitempty"`      // Membership when this answer was read; never sent to the platform.
-	ID           string        `json:"id"`
-	Role         string        `json:"role"`
-	Text         string        `json:"text"`
+	ProposalID string `json:"proposal_id,omitempty"` // Matches a pending decision to its own message even if another tab posts later.
+	Access     string `json:"access,omitempty"`      // Membership when this answer was read; never sent to the platform.
+	ID         string `json:"id"`
+	Role       string `json:"role"`
+	Text       string `json:"text"`
+	// Notice is a system notice the platform words from its catalogs (notice* below); Heidi's own words are only
+	// ever the model's (TestNoCannedReplies).
+	Notice       string        `json:"notice,omitempty"`
 	Attachments  []string      `json:"attachments,omitempty"`
 	Actions      []Action      `json:"actions,omitempty"`
 	Records      []Record      `json:"records,omitempty"`
 	Form         *Form         `json:"form,omitempty"`
 	Confirmation *Confirmation `json:"confirmation,omitempty"`
-	// ImportID is the import this answer reports on: the chat shows its progress and review.
+	// ImportID is the import an answer by an earlier version reports on: the chat shows its progress and review.
 	ImportID string `json:"import_id,omitempty"`
 	// GeneratedBy marks an assistant message machine-readably (AI Act Art. 50(2)): "model" for the AI model's text,
 	// "helvetly" for Helvetly's own answers; empty on the user's messages.
@@ -380,10 +386,9 @@ type turn struct {
 	Tokens           int64
 	Provider         bool
 	Model            bool // the text is the AI model's (generated_by "model")
+	Notice           string
 	ConsumePendingID string
 	Statuses         []string
-	ImportID         string
-	importFiles      []string // the import's file names, shown as the question's attachments
 }
 
 // stream writes Server-Sent Events; the headers go out with the first event, so an error before it is still a
@@ -479,7 +484,7 @@ func writeEvents(st *stream, t turn) error {
 		}
 	}
 	send := st.send
-	if err := send(map[string]any{"type": "text", "value": t.Text, "generated_by": t.generatedBy()}); err != nil {
+	if err := send(map[string]any{"type": "text", "value": t.Text, "notice": t.Notice, "generated_by": t.generatedBy()}); err != nil {
 		return err
 	}
 	if len(t.Records) > 0 {
@@ -494,11 +499,6 @@ func writeEvents(st *stream, t turn) error {
 	}
 	if t.Form != nil {
 		if err := send(map[string]any{"type": "form", "form": t.Form}); err != nil {
-			return err
-		}
-	}
-	if t.ImportID != "" {
-		if err := send(map[string]any{"type": "import", "import_id": t.ImportID}); err != nil {
 			return err
 		}
 	}

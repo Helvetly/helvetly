@@ -41,16 +41,24 @@ function parseAnswer(form: HeidiForm, answer: string): Values {
   return values
 }
 
+// The import form's words come from the server in English; they are shown in the reader's language, while the
+// answer keeps the server's label and options (formAnswer), which it and importKindByLabel read back.
+const isImport = (form: HeidiForm) => form.intent === 'import'
+const shownLabel = (form: HeidiForm, field: HeidiField) =>
+  isImport(form) && field.name === 'kind' ? translate('heidiImportAs') : field.label
+
 const pill =
   'h-8 rounded-full px-3 text-body-sm shadow-elevation-1 transition-[background-color,color,box-shadow] duration-150 enabled:hover:bg-muted aria-checked:bg-primary aria-checked:text-primary-foreground aria-checked:shadow-none disabled:opacity-60 bg-card'
 
 function Choice({
   field,
+  label,
   value,
   locked,
   onChange,
 }: {
   field: Extract<HeidiField, { kind: 'choice' | 'multichoice' }>
+  label: string
   value: string[]
   locked: boolean
   onChange: (value: string[]) => void
@@ -59,7 +67,7 @@ function Choice({
   return (
     <div
       role={many ? 'group' : 'radiogroup'}
-      aria-label={field.label}
+      aria-label={label}
       className="flex flex-wrap gap-1.5"
     >
       {field.options.map((option) => {
@@ -236,10 +244,11 @@ export function HeidiFormView({
   const set = (name: string, value: string[]) =>
     setValues((current) => ({ ...current, [name]: value }))
   const filled = Object.values(values).some((value) => value.length)
+  const question = isImport(form) ? translate('heidiImportQuestion') : form.question
 
   return (
     <form
-      aria-label={form.question}
+      aria-label={question}
       className="mt-3 grid gap-4 rounded-xl bg-muted/50 p-4"
       onSubmit={(event) => {
         event.preventDefault()
@@ -257,10 +266,12 @@ export function HeidiFormView({
         }
       }}
     >
-      <p className="text-[14px]">{form.question}</p>
+      <p className="text-[14px]">{question}</p>
       {form.fields.map((field) => (
         <div key={field.name} className="grid gap-2">
-          <span className="text-[12px] font-medium text-muted-foreground">{field.label}</span>
+          <span className="text-[12px] font-medium text-muted-foreground">
+            {shownLabel(form, field)}
+          </span>
           {field.kind === 'record' ? (
             <RecordPicker
               field={field}
@@ -284,6 +295,7 @@ export function HeidiFormView({
           ) : (
             <Choice
               field={field}
+              label={shownLabel(form, field)}
               value={shown[field.name] ?? []}
               locked={locked}
               onChange={(value) => set(field.name, value)}

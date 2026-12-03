@@ -7,13 +7,14 @@ import { switchLanguage } from '@helvetly/ui/components/language-switcher'
 import { useSidebarIfAny } from '@helvetly/ui/components/sidebar'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@helvetly/ui/components/tooltip'
 import { cn } from '@helvetly/ui/lib/utils'
-import { AlertCircle, Check, Copy, FileText, RotateCw } from 'lucide-react'
+import { AlertCircle, Check, Copy, FileText, Info, RotateCw } from 'lucide-react'
 import { useTheme } from 'next-themes'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { lazy, Suspense, useRef, useState } from 'react'
 import { toast } from 'sonner'
 
+import { useAIApproval } from '@/components/ai/ai-approval'
 import { useOpenHref } from '@/components/record-link'
 import { errorMessage } from '@/lib/api'
 import type { HeidiAction } from '@/lib/heidi'
@@ -141,6 +142,75 @@ function Actions({ actions, screen }: { actions: HeidiAction[]; screen?: BoundSc
               )
           }}
         />
+      )}
+    </div>
+  )
+}
+
+const NOTICES = {
+  empty: 'heidiNoticeEmpty',
+  truncated: 'heidiNoticeTruncated',
+  withheld: 'heidiNoticeWithheld',
+  declined: 'heidiNoticeDeclined',
+  submitted: 'heidiNoticeSubmitted',
+  done: 'heidiNoticeDone',
+  failed: 'heidiNoticeFailed',
+  no_model: 'heidiNoticeNoModel',
+  no_approval: 'heidiNoticeNoApproval',
+} as const satisfies Record<NonNullable<ChatMessage['notice']>, string>
+
+/**
+ * A system notice on an answer, in the reader's language: muted, like the other words Helvetly adds around
+ * Heidi's. Without AI approval it offers the approval and sends the question again.
+ */
+export function Notice({
+  message,
+  busy,
+  onRetry,
+}: {
+  message: ChatMessage
+  busy: boolean
+  onRetry: () => void
+}) {
+  const { ensure } = useAIApproval()
+  if (!message.notice) return null
+  return (
+    <div
+      role="note"
+      data-notice={message.notice}
+      className="mt-2 grid gap-2 rounded-lg bg-muted/50 px-3 py-2 text-body-sm text-muted-foreground"
+    >
+      <div className="flex items-start gap-2">
+        <Info aria-hidden className="mt-0.5 size-3.5 shrink-0" />
+        <div className="grid min-w-0 gap-1 text-pretty">
+          <p>{translate(NOTICES[message.notice])}</p>
+          {message.noticeText && (
+            <Suspense fallback={<p className="whitespace-pre-wrap">{message.noticeText}</p>}>
+              <div className="text-foreground">
+                <Markdown text={message.noticeText} streaming={false} />
+              </div>
+            </Suspense>
+          )}
+        </div>
+      </div>
+      {message.notice === 'no_approval' && (
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 pl-5.5">
+          <Button
+            variant="outline"
+            size="sm"
+            className="bg-background"
+            disabled={busy}
+            onClick={() => void ensure().then((approved) => approved && onRetry())}
+          >
+            {translate('heidiNoticeApproveAndSend')}
+          </Button>
+          <Link
+            href="/account#ai-approval"
+            className="underline underline-offset-2 transition-colors hover:text-foreground"
+          >
+            {translate('aiApprovalSettings')}
+          </Link>
+        </div>
       )}
     </div>
   )
@@ -307,6 +377,7 @@ export function Message({
               )}
             </div>
           )}
+          <Notice message={message} busy={busy} onRetry={onRetry} />
           {message.records && message.records.length > 0 && <Records records={message.records} />}
           {message.importId && <ImportCard batchId={message.importId} />}
           {message.form && (

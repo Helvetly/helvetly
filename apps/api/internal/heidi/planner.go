@@ -40,66 +40,6 @@ func recordNumbers(message string) []string {
 	return found
 }
 
-// personName is two or more capitalised words, such as Clark Wang; a suffix after an apostrophe (Wang'a, Wang's) is dropped.
-var personName = regexp.MustCompile(`\p{Lu}\p{L}+(?:[ -]\p{Lu}\p{L}+)+`)
-
-func personNames(message string) []string {
-	var found []string
-	for _, loc := range personName.FindAllStringIndex(message, -1) {
-		if n := message[loc[0]:loc[1]]; !slices.Contains(found, n) && len(found) < 2 {
-			found = append(found, n)
-		}
-	}
-	return found
-}
-
-// resolveFurther reads on from a named client to its invoices, newest first, and from those to the latest one
-// in full (its payments and instalments), so a question about "her invoice" is answered from the record, not a tutorial.
-func resolveFurther(cmd workspaceCommand, data json.RawMessage) []workspaceCommand {
-	var rows []struct {
-		ID        string `json:"id"`
-		IssueDate string `json:"issue_date"`
-	}
-	if json.Unmarshal(data, &rows) != nil {
-		return nil
-	}
-	var next []workspaceCommand
-	switch {
-	case cmd.Operation == "list_clients":
-		for _, c := range rows[:min(2, len(rows))] {
-			next = append(next, workspaceCommand{Operation: "list_invoices", Params: map[string]string{"client_id": c.ID, "sort": "-issue_date", "page_size": "5"}})
-		}
-	case cmd.Operation == "list_invoices" && cmd.Params["client_id"] != "":
-		for _, inv := range rows {
-			if inv.IssueDate != "" {
-				return []workspaceCommand{{Operation: "get_invoice", Params: map[string]string{"id": inv.ID}}}
-			}
-		}
-	}
-	return next
-}
-
-// latestRecord is "the latest/last invoice" and the like in Heidi's languages: answered from the records, not in general.
-var latestRecord = regexp.MustCompile(`(?i)\b(?:latest|last|newest|recent|letzte|neueste|dernière|derniere|ultima|ostatni\p{L}*|najnowsz\p{L}*)\s+(?:\p{L}+\s+)?(?:invoice|quote|rechnung|offerte|angebot|facture|devis|fattura|preventivo|faktur\p{L}*|ofert\p{L}*)`)
-
-// namesWorkspaceData: a capitalised pair counts only when it is a client ("Swiss VAT" is not), checked by the same read.
-func (s *Service) namesWorkspaceData(r *http.Request, sess store.Session, message string) bool {
-	if len(recordNumbers(message)) > 0 || latestRecord.MatchString(message) {
-		return true
-	}
-	for _, name := range personNames(message) {
-		if !canOperate(sess, workspaceOps["list_clients"]) {
-			return false
-		}
-		raw, err := s.execute(r, sess, workspaceCommand{Operation: "list_clients", Params: map[string]string{"search": name}})
-		var found struct{ Data []json.RawMessage }
-		if err == nil && json.Unmarshal(raw, &found) == nil && len(found.Data) > 0 {
-			return true
-		}
-	}
-	return false
-}
-
 // withoutFilters keeps what identifies the records (path values, search, client) and drops every other filter.
 func withoutFilters(op openapi.Operation, c workspaceCommand) workspaceCommand {
 	kept := map[string]string{}
@@ -115,17 +55,6 @@ func withoutFilters(op openapi.Operation, c workspaceCommand) workspaceCommand {
 // canDo stops "I can't" for what Helvetly does: every listed operation is Heidi's, after the member confirms its card.
 const canDo = "\nHeidi can carry out every operation in the lists given to you after the user confirms a card that shows it, including credit notes (whole, chosen lines, a percent or an amount), refunds, payments, voids, reminders, expenses, sessions and closing periods. Never say you cannot do something an operation covers: prepare it, or say which detail you need. When an operation was refused, give its reason exactly (permission, plan, closed period, approval, state). Helvetly records money events; the user moves the money: a refund is recorded with the date the user sent it or says they will send it today, never as Helvetly paying."
 
-type betterWay struct{ op, why string }
-
-// betterWays are the writes that serve the person's goal better than the one asked for, when the records show it.
-var betterWays = map[string][]betterWay{
-	"void_invoice":   {{"create_credit_note", "an invoice with payments cannot be voided: credit all or part of it instead"}, {"correct_invoice", "a wrong invoice without credit notes is replaced by a correction"}},
-	"delete_invoice": {{"void_invoice", "an issued invoice is never deleted: void it"}, {"create_credit_note", "a paid one is credited"}},
-	"delete_client":  {{"archive_client", "archiving hides the client and keeps its history and documents"}},
-	"delete_product": {{"archive_product", "archiving keeps it on past documents and out of new ones"}},
-	"delete_expense": {{"void_expense", "a booked expense is voided, not deleted"}},
-}
-
 // recordNumbersIn are the record numbers of the request, or of the two turns before it when it names none:
 // "can you create it?" refers to the invoice discussed.
 func recordNumbersIn(req ProviderRequest) []string {
@@ -135,6 +64,9 @@ func recordNumbersIn(req ProviderRequest) []string {
 	}
 	return numbers
 }
+
+// proactive is how Heidi thinks ahead, in the model's own words: no fixed list of better ways or next steps.
+const proactive = "\nThink ahead for the user. When something they did not mention matters (money already paid, a closed period, an approval, an automatic email), say it. When a better way exists than what they asked (a credit note instead of voiding a paid invoice, automatic reminders instead of sending each by hand, an existing feature), say so in one sentence and offer it. After preparing or answering, offer the logical next step when an operation for it exists (record the refund once money is due back, issue a draft, send an issued invoice). For a change that needs values the user did not give (which client, which lines or products, quantities, prices, dates), never invent them: read the real options first (list_clients, list_products and the like) and ask one short question that offers them, with the default you would take. Never pushy, never acting without the user's confirmation."
 
 // The catalogue selects an operation first. Only its schema is sent on the next call.
 func objectSchema(name string, props map[string]any) *aimodel.Schema {
@@ -180,8 +112,8 @@ func (p proposedChange) confirmation(id string) *Confirmation {
 	return &Confirmation{Type: "confirmation", ID: id, Title: p.Label, Body: cmp.Or(p.Review, op.Summary), ConfirmLabel: p.Label, Tone: tone, Target: p.Target, Changes: p.Changes, Effects: p.Effects}
 }
 
-func (s *Service) planOperation(r *http.Request, sess store.Session, budget aimodel.Budget, call aimodel.Call, operation string, original ProviderRequest, path, ui, lang string, readFile bool, fileNames []string, writes []string, blocked string) (turn, error) {
-	instructions := scopePolicy + "\n" + formatting + "\n" + replyInstruction(ui) + askedIn(lang) + today(sess, s.now()) + canDo + blocked
+func (s *Service) planOperation(r *http.Request, sess store.Session, budget aimodel.Budget, call aimodel.Call, operation string, original ProviderRequest, path, ui, lang string, readFile bool, fileNames []string) (turn, error) {
+	instructions := scopePolicy + "\n" + formatting + "\n" + replyInstruction(ui) + askedIn(lang) + today(sess, s.now()) + canDo + proactive
 	// Fix the permitted document IDs from the person's words before any record or file contents reach the planner.
 	fileIDs := map[string]bool{}
 	if readFile && canOperate(sess, workspaceOps["get_document_content"]) {
@@ -231,10 +163,6 @@ func (s *Service) planOperation(r *http.Request, sess store.Session, budget aimo
 		// Its history: who issued, paid, voided or changed it, for those allowed to read the log.
 		lookups = append(lookups, workspaceCommand{Operation: "list_activity", Params: map[string]string{"q": number, "order": "newest", "limit": "20"}})
 	}
-	for _, name := range personNames(original.Message) {
-		lookups = append(lookups, workspaceCommand{Operation: "list_clients", Params: map[string]string{"search": name}},
-			workspaceCommand{Operation: "list_documents", Params: map[string]string{"search": name}})
-	}
 	for i := 0; i < len(lookups); i++ {
 		cmd := lookups[i]
 		id := cmd.Operation
@@ -255,12 +183,13 @@ func (s *Service) planOperation(r *http.Request, sess store.Session, budget aimo
 			continue
 		}
 		evidenceSoFar = append(evidenceSoFar, evidence{Operation: id, Arguments: cmd, Result: facts})
-		lookups = append(lookups, resolveFurther(cmd, found.Data)...)
 	}
 	goal := operation
-	reads := []string{}
+	reads, writable := []string{}, []string{}
 	for _, id := range operationNames(sess) {
-		if !workspaceOps[id].Write && (id != "get_document_content" || readFile) {
+		if workspaceOps[id].Write {
+			writable = append(writable, id)
+		} else if id != "get_document_content" || readFile {
 			reads = append(reads, id)
 		}
 	}
@@ -320,16 +249,7 @@ func (s *Service) planOperation(r *http.Request, sess store.Session, budget aimo
 			Body   json.RawMessage
 		}{op.Params, op.Body})
 		task := "Prepare " + op.ID + " (" + op.Summary + "). " + op.Description + "\nSchema: " + string(spec) + `
-Return arguments_json as one JSON object with params (path and query values as strings) and body (the documented JSON body if needed). Use actual record IDs only when supplied by the user or found in results, never guess them. Use only values the user requested and documented defaults. For a general search use search/filter parameters. If you need a record ID, choose one read-only lookup in lookup first (otherwise empty). Choose only from: ` + strings.Join(reads, ", ") + `. question is only for something you cannot assume: never restate the request or announce what you will do. If the request is ambiguous or a required value is missing and no reading is likely, ask instead of refusing or guessing: one or two short, focused questions in question that name the options and the default you would take (\"50% of the whole invoice, or only some lines? Shall I also record the refund, and on which date?\"), with empty arguments_json; when a likely reading exists (this month, the whole history, payments received), use it. For writes give a concrete review in the user's language including recipient, record identifiers, amounts and values; confirm_label names the action. No claim of completion.`
-		better := []string{}
-		for _, alt := range betterWays[op.ID] {
-			if canOperate(sess, workspaceOps[alt.op]) {
-				better = append(better, alt.op+" ("+alt.why+")")
-			}
-		}
-		if op.ID == goal && len(better) > 0 {
-			task += "\nWhen the records show a better way for this case, choose it in lookup instead and, when you prepare it, say why in one sentence of review: " + strings.Join(better, "; ") + "."
-		}
+Return arguments_json as one JSON object with params (path and query values as strings) and body (the documented JSON body if needed). Use actual record IDs only when supplied by the user or found in results, never guess them. Use only values the user requested and documented defaults. For a general search use search/filter parameters. If you need a record ID, choose one read-only lookup in lookup first (otherwise empty). Choose only from: ` + strings.Join(reads, ", ") + `. When the results show that a different change serves the user's goal better (an invoice with payments cannot be voided: credit it; a wrong invoice is corrected; a client with history is archived, not deleted), put that write operation in lookup instead and say why in one sentence when you prepare it; choose from: ` + strings.Join(writable, ", ") + `. question is only for something you cannot assume: never restate the request or announce what you will do. If the request is ambiguous or a required value is missing and no reading is likely, ask instead of refusing or guessing: one or two short, focused questions in question that name the options and the default you would take (\"50% of the whole invoice, or only some lines? Shall I also record the refund, and on which date?\"), with empty arguments_json; when a likely reading exists (this month, the whole history, payments received), use it. For writes give a concrete review in the user's language including recipient, record identifiers, amounts and values; confirm_label names the action. No claim of completion.`
 		if op.Write {
 			task += "\nWhen a setting or existing feature would do this for the user from now on (automatic reminders in the invoice settings, automatic sending, a recurring engagement), add it to review in one short sentence."
 		}
@@ -351,8 +271,10 @@ Return arguments_json as one JSON object with params (path and query values as s
 		if args.Lookup == op.ID || (args.Lookup == goal && op.ID != goal) {
 			args.Lookup = ""
 		}
-		if i := slices.IndexFunc(betterWays[op.ID], func(b betterWay) bool { return b.op == args.Lookup }); i >= 0 && op.ID == goal && canOperate(sess, workspaceOps[args.Lookup]) {
-			goal, operation = args.Lookup, args.Lookup // the better write replaces the requested one; it is confirmed like any
+		// A different write that serves the person's goal better (a credit note for a paid invoice that cannot be voided)
+		// becomes the goal: the model decides, the confirmation card still shows exactly what it does.
+		if w, ok := workspaceOps[args.Lookup]; ok && w.Write && args.Lookup != goal && canOperate(sess, w) {
+			goal, operation = args.Lookup, args.Lookup
 			continue
 		}
 		if args.Lookup != "" && args.Lookup != "none" {
@@ -448,8 +370,8 @@ Return arguments_json as one JSON object with params (path and query values as s
 		if workspaceOps[goal].Write {
 			ops = append(ops, goal)
 		}
-		// Writes the person's own words ask for (requestedWrites), reachable after a read: "can you create it?"
-		for _, id := range writes {
+		// Any write the member may make: the model decides whether the person asked for one; the card confirms it.
+		for _, id := range writable {
 			if !slices.Contains(ops, id) {
 				ops = append(ops, id)
 			}

@@ -28,13 +28,6 @@ func TestMemoryFollowsMemberAndWorkspaceAcrossConversations(t *testing.T) {
 		}
 		return res.Data[0].Title
 	}
-	mustChat := func(id, msg string) {
-		t.Helper()
-		w := chat(t, mux, id, msg)
-		if w.Code != 200 || !strings.Contains(w.Body.String(), `"type":"done"`) {
-			t.Fatalf("chat %d %s", w.Code, w.Body)
-		}
-	}
 	assertMemory := func(want string) {
 		t.Helper()
 		w := change("GET", "")
@@ -42,8 +35,12 @@ func TestMemoryFollowsMemberAndWorkspaceAcrossConversations(t *testing.T) {
 			t.Fatalf("memory %d %s, want %s", w.Code, w.Body, want)
 		}
 	}
-	mustChat("first", "jaka ostatnio byla wystawiona faktura")
-	mustChat("second", "What was the latest issued invoice?")
+	// A turn that read the latest invoice (the model chose latest_issued_invoice) teaches its topic.
+	for range 2 {
+		if err := s.db.Tx(ctx, func(q store.Q) error { return s.learn(ctx, q, *sess, "latest_issued_invoice") }); err != nil {
+			t.Fatal(err)
+		}
+	}
 	assertMemory(`"count":2`)
 	if got := first(); got != "Latest issued invoice" {
 		t.Fatal(got)
@@ -75,11 +72,15 @@ func TestMemoryFollowsMemberAndWorkspaceAcrossConversations(t *testing.T) {
 	if got := first(); got == "Latest issued invoice" {
 		t.Fatal("cleared topic still suggested")
 	}
-	mustChat("third", "Show recent clients")
+	if err := s.learn(ctx, s.db.Q, *sess, "list_clients"); err != nil {
+		t.Fatal(err)
+	}
 	if w := change("PATCH", `{"enabled":false}`); w.Code != 200 {
 		t.Fatal(w.Body)
 	}
-	mustChat("fourth", "Show recent invoices")
+	if err := s.learn(ctx, s.db.Q, *sess, "list_invoices"); err != nil {
+		t.Fatal(err)
+	}
 	assertMemory(`"topics":[]`)
 	if w := change("PATCH", `{"enabled":true}`); w.Code != 200 {
 		t.Fatal(w.Body)
@@ -96,26 +97,6 @@ func TestMemoryFollowsMemberAndWorkspaceAcrossConversations(t *testing.T) {
 		t.Fatal(err)
 	}
 	assertMemory(`"topics":[]`)
-}
-
-func TestMemoryIsLocalWithoutProviderConsent(t *testing.T) {
-	s, mux, sess, _ := fixture(t)
-	ctx := context.Background()
-	c, err := s.db.AIConsent(ctx, sess.Workspace.ID, sess.User.ID)
-	if err != nil || c.Granted {
-		t.Fatalf("consent %+v %v", c, err)
-	}
-	if w := chat(t, mux, "local", "Show recent clients"); w.Code != 200 {
-		t.Fatal(w.Body)
-	}
-	m, err := s.db.HeidiMemory(ctx, sess.Workspace.ID, sess.User.ID)
-	if err != nil || m.Topics["list_clients"] != 1 {
-		t.Fatalf("memory %+v %v", m, err)
-	}
-	c, err = s.db.AIConsent(ctx, sess.Workspace.ID, sess.User.ID)
-	if err != nil || c.Granted {
-		t.Fatalf("learning changed provider consent %+v %v", c, err)
-	}
 }
 
 func TestMemoryRejectsReplyStylesAndUsesDefaultFormatting(t *testing.T) {

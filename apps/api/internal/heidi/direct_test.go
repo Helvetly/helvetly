@@ -66,40 +66,46 @@ func hanaInvoices(w http.ResponseWriter, r *http.Request) bool {
 	return true
 }
 
-// The owner's question: advice on a client's own invoice. Heidi reads the client's latest invoice before the model
-// answers (even when the classifier calls it general advice) and the model gets the exact refund figure to quote.
+// The owner's question: advice on a client's own invoice. The model reads its way to the record (the client, her
+// invoices, the latest one in full) before it answers, and gets the exact refund figure to quote; nothing is changed.
 func TestRefundAdviceResolvesTheClientsLatestInvoiceFirst(t *testing.T) {
 	s, mux, p, _ := modelFixture(t)
 	calls := &apiCalls{}
 	s.SetAPI(calls.handler(hanaInvoices))
 	p.scope = func(ProviderRequest) (ProviderReply, error) {
-		return structured(map[string]any{"in_scope": true, "operation": "none"}) // as in production: "general advice"
+		return structured(map[string]any{"in_scope": true, "operation": "list_clients", "language": "pl"})
 	}
-	var general, planned int
+	var general int
+	var final ProviderRequest
 	p.answer = func(_ context.Context, r ProviderRequest) (ProviderReply, error) {
-		if r.Schema == nil {
+		switch {
+		case r.Schema == nil:
 			general++
 			return ProviderReply{Text: "First find out whether the instalments were one invoice or several…", Tokens: new(int64(4))}, nil
-		}
-		planned++
-		for _, want := range []string{"2026/IN/020", `"amount":"805.80","last":3`, `"interval":"monthly"`} {
-			if !strings.Contains(r.Message, want) {
-				t.Errorf("planner call %d lacks %s: %s", planned, want, r.Message)
-			}
-		}
-		if r.Schema.Name == "heidi_next" && (!strings.Contains(r.Instructions, "Never answer with branches") || !strings.Contains(r.Instructions, "offering to do the next step")) {
-			t.Error("the direct-answer rules are not in the planner's instructions")
-		}
-		if r.Schema.Name == "heidi_arguments" {
+		case strings.Contains(r.Instructions, "Prepare list_clients"):
+			return structured(map[string]string{"arguments_json": `{"params":{"search":"Hana Janekova"}}`})
+		case strings.Contains(r.Instructions, "Prepare list_invoices"):
 			return structured(map[string]string{"arguments_json": `{"params":{"client_id":"cli_hana","sort":"-issue_date"}}`})
+		case strings.Contains(r.Instructions, "Prepare get_invoice"):
+			return structured(map[string]string{"arguments_json": `{"params":{"id":"inv_20"}}`})
+		case !strings.Contains(r.Message, "cli_hana"):
+			t.Errorf("the client was not read: %.300s", r.Message)
+		case !strings.Contains(r.Message, "2026/IN/020"):
+			return structured(map[string]string{"operation": "list_invoices"})
+		case !strings.Contains(r.Message, `"interval":"monthly"`):
+			return structured(map[string]string{"operation": "get_invoice"})
 		}
+		final = r
 		return structured(map[string]string{"operation": "none", "answer": "Hana Janekova's latest invoice 2026/IN/020 (CHF 1'611.60) was paid in 6 instalments of CHF 268.60. Refunding the last 3 is CHF 805.80: create a credit note for CHF 805.80 on 2026/IN/020, then Record refund. Shall I prepare the credit note draft?"})
 	}
 	question := "Mam taką sytuację: mam fakturę dla Hana Janekova wygenerowaną jakiś czas temu. Zapłaciła wszystko w ratach, ale musiała przerwać kurs i muszę zwrócić część kwoty za ostatnie 3 raty. Co polecasz?"
 	w := chat(t, mux, "refund", question)
 	body := w.Body.String()
-	if w.Code != 200 || general != 0 || planned == 0 || !strings.Contains(body, "CHF 805.80") || !strings.Contains(body, "Shall I prepare") {
-		t.Fatalf("%d general=%d planned=%d %s", w.Code, general, planned, body)
+	if w.Code != 200 || general != 0 || !strings.Contains(body, "CHF 805.80") || !strings.Contains(body, "Shall I prepare") {
+		t.Fatalf("%d general=%d %s", w.Code, general, body)
+	}
+	if !strings.Contains(final.Message, `"amount":"805.80","last":3`) || !strings.Contains(final.Instructions, "Never answer with branches") || !strings.Contains(final.Instructions, "offering to do the next step") {
+		t.Errorf("the final answer lacks the exact figure or the direct-answer rules: %.400s", final.Message)
 	}
 	if strings.Contains(body, `"type":"confirmation"`) || len(calls.wrote()) != 0 {
 		t.Fatalf("advice proposed or made a change: %v %s", calls.wrote(), body)

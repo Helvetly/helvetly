@@ -8,7 +8,7 @@ import (
 )
 
 // AI Act Art. 50(2): a model's answer is marked machine-readably, in the stream and in the stored conversation, apart
-// from Helvetly's own (local command, guide, refusal) answers.
+// from Helvetly's own system notices.
 func TestAnswersAreMarkedByWhoGeneratedThem(t *testing.T) {
 	s, mux, _, _ := fixture(t)
 	tokens := int64(5)
@@ -18,8 +18,11 @@ func TestAnswersAreMarkedByWhoGeneratedThem(t *testing.T) {
 	grant(t, mux)
 	for _, tc := range []struct{ conversation, message, want string }{
 		{"model", "Explain this accounting term", "model"},
-		{"local", "Which invoices are overdue?", "helvetly"},
+		{"notice", "Explain another term", "helvetly"},
 	} {
+		if tc.want == "helvetly" {
+			s.provider = nil // the no-model notice is Helvetly's
+		}
 		w := chat(t, mux, tc.conversation, tc.message)
 		if w.Code != 200 || !strings.Contains(w.Body.String(), `"generated_by":"`+tc.want+`"`) {
 			t.Fatalf("%s stream: %d %s", tc.conversation, w.Code, w.Body)

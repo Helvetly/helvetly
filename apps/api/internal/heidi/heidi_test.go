@@ -185,18 +185,15 @@ func TestReadEndpointsAndTranscriptIsolation(t *testing.T) {
 	if w.Code != 404 {
 		t.Fatalf("foreign transcript: %d %s", w.Code, w.Body)
 	}
-	sess.User.ID = "usr_heidi"
-	sess.Role = "member"
-	sess.Scopes = []string{"read:clients"}
-	w = chat(t, mux, "forbidden", "Which invoices are overdue?")
-	if w.Code != 403 {
-		t.Fatalf("scope: %d %s", w.Code, w.Body)
-	}
 	_ = s
 }
 
 func TestConversationListIsNewestFirstAndPrivate(t *testing.T) {
 	s, mux, sess, _ := fixture(t)
+	s.provider = &testProvider{input: 10, answer: func(context.Context, ProviderRequest) (ProviderReply, error) {
+		return ProviderReply{Text: "Model answer.", Tokens: new(int64(2))}, nil
+	}}
+	grant(t, mux)
 	start := time.Now().UTC()
 	s.now = func() time.Time { return start }
 	chat(t, mux, "older", "Which invoices are overdue?")

@@ -324,7 +324,6 @@ func run() error {
 		Provider: model, Allowance: billingSvc.AITokens, CostAllowance: billingSvc.AICost, AllowStorage: billingSvc.AllowStorage,
 		File: documentsSvc.QueueFiling,
 	})
-	heidiSvc.SetSessions(schedulingSvc)
 	importModel := model
 	if cfg.AI.FakeImportModel {
 		importModel = aimodel.Fake{}

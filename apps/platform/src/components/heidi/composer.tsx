@@ -12,9 +12,9 @@ import {
 } from 'lucide-react'
 import { useRef, type Ref } from 'react'
 
-import { MAX_MESSAGE } from '@/lib/heidi'
+import { CHAT_ACCEPT, MAX_MESSAGE } from '@/lib/heidi'
 import { translate } from '@/lib/i18n'
-import { IMPORT_ACCEPT, MAX_IMPORT_FILES } from '@/lib/imports'
+import { MAX_IMPORT_FILES } from '@/lib/imports'
 
 import { withQuote } from './quote'
 
@@ -154,7 +154,7 @@ export function Composer({
           ref={picker}
           type="file"
           multiple
-          accept={IMPORT_ACCEPT + ',.gif'}
+          accept={CHAT_ACCEPT}
           className="sr-only"
           tabIndex={-1}
           aria-hidden
