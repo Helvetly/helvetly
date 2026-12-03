@@ -33,11 +33,12 @@ import { Bar, CartesianGrid, ComposedChart, XAxis, YAxis } from 'recharts'
 import { LegendChip } from '@/components/dashboard/cash-flow-card'
 import { BAR_LIST, BarRow, DashboardCard, SERIES } from '@/components/dashboard/dashboard-card'
 import { Change, KpiCard, KpiRow, MiniBars } from '@/components/dashboard/dashboard-kpis'
+import { DASHBOARD_PAGES } from '@/components/dashboard/dashboard-tabs'
 import { PeriodMenu } from '@/components/dashboard/period-menu'
 import { Money } from '@/components/invoices/invoice-bits'
 import { RecordLink } from '@/components/record-link'
 import { HelpTip } from '@/components/settings/help-tip'
-import { PageHeader } from '@/components/shell/page-header'
+import { TabsHeader } from '@/components/settings/settings-tabs'
 import { errorMessage } from '@/lib/api'
 import { translate } from '@/lib/i18n'
 import { useCan } from '@/lib/permissions'
@@ -123,10 +124,8 @@ export function StatisticsPage() {
 
   return (
     <>
-      <PageHeader
-        tabs={[translate('statistics')]}
-        tabIcons={[ChartColumn]}
-        savedViews={false}
+      <TabsHeader
+        pages={DASHBOARD_PAGES}
         actions={
           <PeriodMenu
             name={translate('statsYear')}

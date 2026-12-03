@@ -1,12 +1,10 @@
 'use client'
 import { Button } from '@helvetly/ui/components/button'
 import { Loader } from '@helvetly/ui/components/loader'
-import { ArrowRight, ChartColumn, LayoutGrid } from 'lucide-react'
-import Link from 'next/link'
 import { useState } from 'react'
 
 import { useDrawers } from '@/components/record-link'
-import { PageHeader } from '@/components/shell/page-header'
+import { TabsHeader } from '@/components/settings/settings-tabs'
 import { errorMessage, type Session } from '@/lib/api'
 import { translate } from '@/lib/i18n'
 import { SUMMARY_PERIODS, formatRange, useInvoiceSummary, type SummaryPeriod } from '@/lib/invoices'
@@ -28,6 +26,7 @@ import {
   saveDashboardLayout,
   type DashboardLayout,
 } from './dashboard-layout'
+import { DASHBOARD_PAGES } from './dashboard-tabs'
 import { firstName, greetingKey } from './figures'
 import { PeriodMenu } from './period-menu'
 import { WorkspaceAuditButton } from './workspace-audit'
@@ -104,14 +103,17 @@ function DashboardPage({ session, layoutKey }: { session: Session; layoutKey: st
 
   return (
     <>
-      <PageHeader
-        tabs={[translate('dashboard')]}
-        tabIcons={[LayoutGrid]}
+      <TabsHeader
+        pages={DASHBOARD_PAGES}
         primary={allows('write:invoices') ? translate('newInvoice') : undefined}
         onPrimary={() => drawers.open({ kind: 'invoice', mode: 'new' })}
         actions={
           <>
             {canReadInvoices && <PeriodFilter value={period} onChange={setPeriod} />}
+            {cards.length > 0 && (
+              <DashboardCustomize cards={cards} layout={layout} onChange={changeLayout} />
+            )}
+            {/* Directly before New invoice: the page's two actions on the records themselves. */}
             {canAudit && (
               <WorkspaceAuditButton
                 key={[
@@ -121,9 +123,6 @@ function DashboardPage({ session, layoutKey }: { session: Session; layoutKey: st
                   ...(session.scopes ?? []),
                 ].join('/')}
               />
-            )}
-            {cards.length > 0 && (
-              <DashboardCustomize cards={cards} layout={layout} onChange={changeLayout} />
             )}
           </>
         }
@@ -140,20 +139,6 @@ function DashboardPage({ session, layoutKey }: { session: Session; layoutKey: st
               {translate('heresWhatSHappeningWithYourBusiness')}
             </p>
           </div>
-          {(canReadInvoices || allows('read:expenses')) && (
-            <Button
-              asChild
-              variant="ghost"
-              size="sm"
-              className="font-normal text-muted-foreground underline-offset-4 hover:underline"
-            >
-              <Link href="/statistics">
-                <ChartColumn className="stroke-[1.5]" />
-                {translate('statsSeeAll')}
-                <ArrowRight className="stroke-[1.5]" />
-              </Link>
-            </Button>
-          )}
         </div>
         <DashboardKpis period={period} extras={layout.kpis} />
         {visible.length > 0 && (

@@ -4,7 +4,6 @@ import {
   BookOpen,
   Building2,
   CalendarDays,
-  ChartColumn,
   ClipboardCheck,
   FileText,
   FileUp,
@@ -47,7 +46,8 @@ export type NavItem = {
 export const NAV: { label?: string; items: NavItem[]; bottom?: boolean }[] = [
   {
     items: [
-      { label: translate('dashboard'), icon: LayoutGrid, href: '/' },
+      // The dashboard and its Statistics tab.
+      { label: translate('dashboard'), icon: LayoutGrid, href: '/', pages: ['/', '/statistics'] },
       {
         label: translate('schedScheduling'),
         icon: CalendarDays,
@@ -74,7 +74,6 @@ export const NAV: { label?: string; items: NavItem[]; bottom?: boolean }[] = [
         href: '/books',
         pages: ['/books', '/books/vat-return', '/books/ledger'],
       },
-      { label: translate('statistics'), icon: ChartColumn, href: '/statistics' },
     ],
   },
   {

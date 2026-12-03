@@ -67,9 +67,12 @@ import { visibleNav } from './nav'
 import { planLabel, SidebarPlanNotice } from './plan-notice'
 import { ThemeSwitcher } from './theme-switcher'
 
-export const isCurrent = (pathname: string, href: string) => {
+/** Whether the path is the item's page, one below it, or another page of its area (`pages`). */
+export const isCurrent = (pathname: string, href: string, pages: string[] = []) => {
   const path = pathname.replace(/\/$/, '') || '/'
-  return href === '/' ? path === '/' : path === href || path.startsWith(`${href}/`)
+  return [href, ...pages].some((page) =>
+    page === '/' ? path === '/' : path === page || path.startsWith(`${page}/`),
+  )
 }
 
 /** The item's own page is open (not one below it, such as an invoice's). */
@@ -182,6 +185,7 @@ export function AppSidebar({ session }: { session: Session }) {
                     label,
                     icon: Icon,
                     href,
+                    pages,
                     isNew,
                     heidi: opensHeidi,
                     bell,
@@ -211,7 +215,7 @@ export function AppSidebar({ session }: { session: Session }) {
                               ? { children: <WithShortcut label={label} id="heidi" /> }
                               : label
                           }
-                          isActive={href ? isCurrent(current, href) : false}
+                          isActive={href ? isCurrent(current, href, pages) : false}
                           aria-expanded={opensHeidi ? Boolean(heidi?.open) : undefined}
                           className={itemClass}
                           onClick={

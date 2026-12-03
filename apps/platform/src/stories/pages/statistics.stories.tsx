@@ -1,4 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/nextjs-vite'
+import { getRouter } from '@storybook/nextjs-vite/navigation.mock'
 import { http, HttpResponse } from 'msw'
 import { expect, userEvent, within } from 'storybook/test'
 
@@ -256,6 +257,25 @@ export const Full: Story = {
   },
 }
 export const FullDark = dark(Full)
+
+/** The Dashboard's second tab: Statistics is current, Dashboard goes back, and the year is its only action. */
+export const Tabs: Story = {
+  beforeEach: () => {
+    getRouter().push.mockClear()
+    return closeHeidi()
+  },
+  play: async () => {
+    const tabs = within(await body().findByRole('navigation', { name: 'Views' }))
+    await expect(tabs.getByRole('button', { name: 'Statistics' })).toHaveAttribute(
+      'aria-current',
+      'page',
+    )
+    await expect(body().getByRole('button', { name: `Year ${year}` })).toBeVisible()
+    await expect(body().queryByRole('button', { name: /New invoice/ })).toBeNull()
+    await userEvent.click(tabs.getByRole('button', { name: 'Dashboard' }))
+    await expect(getRouter().push).toHaveBeenCalledWith('/')
+  },
+}
 export const FullPhone = phone(Full)
 
 /** The VAT periods, the month table, the links of the rankings and ages, and the fine print in the heading's (?). */

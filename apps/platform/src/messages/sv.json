@@ -7010,7 +7010,6 @@
   "alsoForInstalments": "Även för delbetalningar",
   "alsoForInstalmentsDescription": "Varje delbetalning får dessa steg, räknat från sin egen förfallodag. Av: delbetalningar får inga automatiska påminnelser; du kan fortfarande skicka en för hand.",
   "statistics": "Statistik",
-  "statsSeeAll": "All statistik",
   "statsYear": "År",
   "statsHeading": "Ditt år {year}",
   "statsHeadingSoFar": "Ditt år {year} hittills",

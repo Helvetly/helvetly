@@ -7010,7 +7010,6 @@
   "alsoForInstalments": "Auch für Raten",
   "alsoForInstalmentsDescription": "Jede Rate erhält diese Schritte, gezählt ab ihrem eigenen Fälligkeitsdatum. Aus: Raten erhalten keine automatischen Erinnerungen; von Hand können Sie weiterhin eine senden.",
   "statistics": "Statistiken",
-  "statsSeeAll": "Alle Statistiken",
   "statsYear": "Jahr",
   "statsHeading": "Ihr Jahr {year}",
   "statsHeadingSoFar": "Ihr Jahr {year} bis heute",

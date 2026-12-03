@@ -1,4 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/nextjs-vite'
+import { getRouter } from '@storybook/nextjs-vite/navigation.mock'
 import { delay, http, HttpResponse } from 'msw'
 import { expect, userEvent, waitFor, within } from 'storybook/test'
 
@@ -74,6 +75,38 @@ export const WithData: Story = {
   },
 }
 export const WithDataDark = dark(WithData)
+
+/** Dashboard and Statistics are one header's two tabs; AI Audit sits directly before New invoice. */
+export const Tabs: Story = {
+  beforeEach: () => {
+    getRouter().push.mockClear()
+    return closeHeidi()
+  },
+  play: async () => {
+    const header = within(await body().findByRole('navigation', { name: 'Views' }))
+    await expect(header.getByRole('button', { name: 'Dashboard' })).toHaveAttribute(
+      'aria-current',
+      'page',
+    )
+    const statistics = header.getByRole('button', { name: 'Statistics' })
+    await expect(statistics).not.toHaveAttribute('aria-current')
+    await expect(body().queryByRole('link', { name: /See all statistics/ })).toBeNull()
+    const bar = body().getByRole('navigation', { name: 'Views' }).closest('header')
+    if (!bar) throw new Error('No page header')
+    const actions = within(bar)
+    await actions.findByRole('button', { name: 'AI Audit' })
+    const buttons = actions.getAllByRole('button')
+    const positions = [/^Period:/, /^Customize$/, /^AI Audit$/, /^New invoice$/].map((name) =>
+      buttons.indexOf(actions.getByRole('button', { name })),
+    )
+    // In this order, and New invoice right after AI Audit.
+    await expect(positions).toEqual(positions.toSorted((a, b) => a - b))
+    await expect(positions[3]).toBe((positions[2] ?? 0) + 1)
+    statistics.focus()
+    await userEvent.keyboard('{Enter}')
+    await expect(getRouter().push).toHaveBeenCalledWith('/statistics')
+  },
+}
 export const WithDataPhone = phone(WithData)
 /** On a phone the header's period button names only the period, without its dates. */
 export const PeriodPhone: Story = {

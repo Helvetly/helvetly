@@ -7010,7 +7010,6 @@
   "alsoForInstalments": "Ook voor termijnen",
   "alsoForInstalmentsDescription": "Elke termijn krijgt deze stappen, gerekend vanaf zijn eigen vervaldatum. Uit: termijnen krijgen geen automatische herinneringen; u kunt er nog steeds een met de hand sturen.",
   "statistics": "Statistieken",
-  "statsSeeAll": "Alle statistieken",
   "statsYear": "Jaar",
   "statsHeading": "Uw jaar {year}",
   "statsHeadingSoFar": "Uw jaar {year} tot nu toe",
