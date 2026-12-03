@@ -138,13 +138,19 @@ func SwissDate(d string) string { return swissDate(d) }
 // RenderReminder renders the letter of notice n for the issued invoice of d (its snapshots, logo and payment
 // details), with d.Bill, when set, as the QR bill for the notice's total.
 func RenderReminder(d Document, n Notice) ([]byte, error) {
+	return Numbered(func(pages int) ([]byte, int, error) { return renderReminder(d, n, pages) })
+}
+
+// renderReminder returns the letter and its pages before the QR bill, numbered as of pages.
+func renderReminder(d Document, n Notice, pages int) ([]byte, int, error) {
 	inv := d.Invoice
 	w := n.Words
 	r, onQRPage, err := newRenderer(d, n.Title+" "+number(inv))
 	if err != nil {
-		return nil, err
+		return nil, 0, err
 	}
 	pdf, cur := r.pdf, inv.Currency
+	r.pages = pages
 	pdf.AddPage()
 	r.letterhead(d.Seller, d.Buyer, d.Phone)
 	details := [][2]string{{w.Date, r.f.Date(n.SentOn)}, {w.Invoice, number(inv)}, {w.InvoiceDate, r.f.Date(inv.IssueDate)},
@@ -199,14 +205,15 @@ func RenderReminder(d Document, n Notice) ([]byte, error) {
 	}
 	block = append(block, "", w.SignOff, d.Seller.Name)
 	r.block(y, block)
-	pdf.RegisterAlias("{nb}", fmt.Sprint(pdf.PageNo()))
+	numbered := pdf.PageNo()
 
 	if d.Bill != nil {
 		pdf.AddPage()
 		*onQRPage = true
 		if err := r.qrBill(*d.Bill); err != nil {
-			return nil, err
+			return nil, 0, err
 		}
 	}
-	return r.output()
+	out, err := r.output()
+	return out, numbered, err
 }

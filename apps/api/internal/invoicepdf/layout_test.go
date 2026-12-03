@@ -38,12 +38,13 @@ func at(page []byte, s string) (placed, bool) {
 	return placed{}, false
 }
 
-// invoicePages: the content streams that print a page number (the QR bill pages have none).
+// invoicePages: the content streams of the invoice's pages, not of its QR bill pages.
 func invoicePages(t *testing.T, d Document) [][]byte {
 	t.Helper()
+	receipt := unicodePDFLiteral(languages[d.Invoice.Language].Receipt)
 	var pages [][]byte
 	for _, s := range streams(t, d) {
-		if bytes.Contains(s, unicodePDFLiteral("Page ")[:len(unicodePDFLiteral("Page "))-1]) {
+		if len(texts(s)) > 0 && !bytes.Contains(s, receipt) {
 			pages = append(pages, s)
 		}
 	}
@@ -85,13 +86,14 @@ func TestFooterTextInThePageFooter(t *testing.T) {
 			}
 			for i, page := range pages {
 				number, ok := at(page, fmt.Sprintf("Page %d of %d", i+1, len(pages)))
-				if !ok {
-					t.Fatalf("page %d: no page number", i+1)
+				if ok == (len(pages) == 1) {
+					t.Fatalf("page %d of %d: page number printed %v", i+1, len(pages), ok)
 				}
 				above := number.y // each footer line sits above the next, the last above the contact line
 				if tt.contact {
-					contact, ok := at(page, "rechnung@muster.ch")
-					if !ok || math.Abs(number.y-contact.y-(pageNoY-contactY)) > 0.05 {
+					contact, found := at(page, "rechnung@muster.ch")
+					// one page prints no number to measure from: TestPageNumbers holds its contact line in place
+					if !found || ok && math.Abs(number.y-contact.y-(pageNoY-contactY)) > 0.05 {
 						t.Fatalf("page %d: contact line missing or not %.0f mm above the page number", i+1, pageNoY-contactY)
 					}
 					above = contact.y
