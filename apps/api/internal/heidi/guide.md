@@ -857,22 +857,15 @@ Pages: /account, /settings/security
 
 ## Change the language of Helvetly
 
-Keywords: language, change language, interface language, sprache, langue, lingua, translate, english, german, deutsch, french, italian, number format, date format
+Keywords: language, change language, switch language, interface language, sprache, langue, lingua, taal, språk, jazyk, język, translate, english, german, deutsch, french, italian, dutch, swedish, czech, polish, number format, date format
 Pages: /account, /settings/workspace
 
 1. Click your name at the bottom left, choose **Settings**, then the **Account** tab.
 2. Under **Language**, click **Change** and pick English, Deutsch, Français, Italiano, Nederlands, Čeština or Svenska. The page reloads in it. The sign-in page has the same language button.
    The language is kept in this browser, so set it again on another device. Invoices, quotes and client emails do not follow it: each uses its client's document language.
 3. Owners and admins set how amounts and dates are written in **Settings → Workspace → Number and date format** (see "Change how numbers and dates are written").
-
-## Change the language of Helvetly
-
-Pages: /account, /settings/workspace
-
-1. Click your name at the bottom left and choose **Settings**, or go to **Settings → Account settings**.
-2. Under **Language**, click **Change** and pick a language. The page reloads in it.
-   The language is kept in this browser, so set it again on another device. Invoices, quotes and client emails do not follow it: each uses its client's document language.
-3. Owners and admins set how numbers and dates are written in **Settings → Workspace → Number format**.
+4. Or ask Heidi ("switch to German", "Sprache auf Französisch"): she answers with a button for that language, which does the same as **Change**.
+   The interface has these seven languages only. Heidi answers in the language you write in, also in one the interface does not have, such as Polish.
 
 ## Manage sign-in methods and passkeys
 
@@ -963,7 +956,8 @@ Keywords: heidi, assistant, ai, chat, ask, chatbot, openai, consent, allow ai, w
 Pages: /account
 
 1. Press ⌘J (Ctrl+J) or click **Ask Heidi**. Ask in your own language and include the client, record or date range when relevant. For example, “What was our latest issued invoice?” returns the invoice from this workspace.
-2. Heidi looks up permitted records such as clients, invoices, quotes, expenses, documents and sessions, and does what the API & MCP can do: for example create a credit note (also for a percent or an amount), record a payment or refund, void an invoice, send a reminder, create an expense or book a session. For a change, review the proposed operation, its values and amounts before confirming. If something is not allowed, Heidi says why: your role, the plan, a closed period or a pending approval. The same permissions, plan limits and approval rules apply as on the corresponding page. When Heidi offers a button for the current screen, you choose whether to activate it.
+2. Heidi looks up permitted records such as clients, invoices, quotes, expenses, documents and sessions, and does what the API & MCP can do: for example create a credit note (also for a percent or an amount), record a payment or refund, void an invoice, send a reminder, create an expense or book a session. For a change, review the proposed operation, its values and amounts before confirming. If something is not allowed, Heidi says why: your role, the plan, a closed period or a pending approval. The same permissions, plan limits and approval rules apply as on the corresponding page. When Heidi offers a button for the current screen, you choose whether to activate it. For a change, review the proposed operation and its values before confirming. The same permissions, plan limits and approval rules apply as on the corresponding page. When Heidi offers a button for the current screen, you choose whether to activate it.
+   Heidi also does what you would otherwise click: ask her to switch the interface language or the theme (light, dark, system), show or hide the sidebar, open a page or a record by its number ("open invoice 2026/IN/020"), a filtered list ("show overdue invoices"), a new record's form ("new expense") or an import ("import clients"). Her answer has a button for it; nothing happens until you click it, and a change to your data still goes through the confirmation card. Passwords, passkeys, two-factor authentication, payment cards and deleting an account or a workspace stay with you: Heidi tells you where to click.
 3. Add up to four PDFs, images, text or CSV files, Word documents (.docx) or Excel workbooks (.xlsx) per message, up to 8 MiB each. Heidi can also read a supported file already in Documents when you ask. To import records from attached files, start your message with "Import". Employee and payroll records are excluded from AI lookups.
 4. Each member approves model use for themselves in the current workspace (**Approve and continue**) before requests go to the AI provider. Without approval, local lookups and the built-in guide remain available. The footer shows the chat token allowance, which is separate from AI import and filing.
    To withdraw it, go to **Settings → Account → AI approval** and click **Withdraw approval**. Heidi's AI answers, AI import, reading receipts and automatic filing of your uploads then stop for you in this workspace; nothing already processed is undone, and you are asked again before your next AI use.

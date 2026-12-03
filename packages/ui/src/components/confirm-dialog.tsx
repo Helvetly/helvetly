@@ -1,14 +1,27 @@
 'use client'
 import { Button } from '@helvetly/ui/components/button'
+import { ButtonGroup } from '@helvetly/ui/components/button-group'
 import {
   Dialog,
   DialogContent,
   DialogDescription,
   DialogTitle,
 } from '@helvetly/ui/components/dialog'
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from '@helvetly/ui/components/dropdown-menu'
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipProvider,
+  TooltipTrigger,
+} from '@helvetly/ui/components/tooltip'
 import { translate } from '@helvetly/ui/lib/i18n'
 import { cn } from '@helvetly/ui/lib/utils'
-import { CircleQuestionMark, Trash2, TriangleAlert } from 'lucide-react'
+import { ChevronDown, CircleQuestionMark, Trash2, TriangleAlert } from 'lucide-react'
 import { useRef, type ReactNode } from 'react'
 
 /**
@@ -36,8 +49,8 @@ export function ConfirmDialog({
   /** The destructive confirm's icon; a bin unless the action is not a deletion (void, leave). */
   confirmIcon?: ReactNode
   onDecide: (approved: boolean) => void
-  /** A second way to approve, shown full width under the two buttons. */
-  alternative?: { label: string; onChoose: () => void }
+  /** A second way to approve, in a menu on the confirm button's chevron; `menuLabel` names the chevron. */
+  alternative?: { label: string; menuLabel: string; onChoose: () => void }
   /** Extra input under the body, such as an optional reason. */
   children?: ReactNode
 }) {
@@ -50,6 +63,18 @@ export function ConfirmDialog({
 
   const destructive = tone === 'destructive'
   const Icon = destructive ? TriangleAlert : CircleQuestionMark
+  const confirmVariant = destructive ? 'destructive' : 'default'
+  const confirmButton = (
+    <Button
+      variant={confirmVariant}
+      size="xl"
+      className="min-w-fit flex-1 px-5"
+      onClick={() => decide(true)}
+    >
+      {destructive && (confirmIcon ?? <Trash2 />)}
+      {confirmLabel}
+    </Button>
+  )
 
   return (
     <Dialog open onOpenChange={(open) => !open && decide(false)}>
@@ -76,31 +101,52 @@ export function ConfirmDialog({
         </DialogDescription>
         {children}
         {/* Two equal buttons side by side; a label too long for half the width puts its button on a row of its own. */}
-        <div className="mt-6 flex flex-wrap gap-2 *:min-w-fit *:flex-1 *:px-5">
-          <Button variant="outline" size="xl" onClick={() => decide(false)}>
+        <div className="mt-6 flex flex-wrap gap-2">
+          <Button
+            variant="outline"
+            size="xl"
+            className="min-w-fit flex-1 px-5"
+            onClick={() => decide(false)}
+          >
             {cancelLabel ?? (destructive ? translate('keepIt') : translate('notNow'))}
           </Button>
-          <Button
-            variant={destructive ? 'destructive' : 'default'}
-            size="xl"
-            onClick={() => decide(true)}
-          >
-            {destructive && (confirmIcon ?? <Trash2 />)}
-            {confirmLabel}
-          </Button>
-          {alternative && (
-            <Button
-              variant="outline"
-              size="xl"
-              className="basis-full"
-              onClick={() => {
-                if (decided.current) return
-                decided.current = true
-                alternative.onChoose()
-              }}
-            >
-              {alternative.label}
-            </Button>
+          {alternative ? (
+            <ButtonGroup className="min-w-fit flex-1">
+              {confirmButton}
+              <DropdownMenu>
+                <TooltipProvider>
+                  <Tooltip>
+                    <TooltipTrigger asChild>
+                      <DropdownMenuTrigger asChild>
+                        <Button
+                          variant={confirmVariant}
+                          size="xl"
+                          aria-label={alternative.menuLabel}
+                          // shortcut: a className divider, not ButtonGroupSeparator; switch once that lands.
+                          className="w-10 border-l! border-l-primary-foreground/25 px-0"
+                        >
+                          <ChevronDown />
+                        </Button>
+                      </DropdownMenuTrigger>
+                    </TooltipTrigger>
+                    <TooltipContent>{alternative.menuLabel}</TooltipContent>
+                  </Tooltip>
+                </TooltipProvider>
+                <DropdownMenuContent align="end">
+                  <DropdownMenuItem
+                    onSelect={() => {
+                      if (decided.current) return
+                      decided.current = true
+                      alternative.onChoose()
+                    }}
+                  >
+                    {alternative.label}
+                  </DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
+            </ButtonGroup>
+          ) : (
+            confirmButton
           )}
         </div>
       </DialogContent>

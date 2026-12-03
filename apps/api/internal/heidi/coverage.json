@@ -1,0 +1,716 @@
+{
+  "$comment": "Every user-facing capability and how Heidi covers it. One entry per guide.md section (and per public page outside the app). status: api = a Heidi workspace operation (reads, writes after the confirmation card); parity = a public API operation Heidi reaches only after the heidi-parity work; client = a client action (ui_actions.json) the platform runs when the person clicks Heidi's button; screen = Heidi opens the page and offers its visible control (screen_action), reviewed before it runs; guide = Heidi explains the exact path, the person clicks; manual = intentionally kept with the person (reason). ui lists the platform's entry points (nav, create, shortcut, settings) checked by apps/platform/src/lib/heidi-coverage.test.ts. Checked by coverage_test.go.",
+  "capabilities": [
+    {
+      "guide": "Get around Helvetly (sidebar, Quick Actions, + button, Heidi)",
+      "status": "client",
+      "how": "Heidi opens any page (open_page), switches the theme (set_theme) and shows or hides the sidebar (toggle_sidebar); she explains the rest of the menus.",
+      "actions": ["open_page", "set_theme", "toggle_sidebar"],
+      "ui": [
+        "nav:/",
+        "nav:/scheduling",
+        "nav:/documents",
+        "nav:/clients",
+        "nav:/quotes",
+        "nav:/engagements",
+        "nav:/invoices",
+        "nav:/products",
+        "nav:/expenses",
+        "nav:/books",
+        "nav:/members",
+        "nav:/employees",
+        "nav:heidi",
+        "nav:/developers",
+        "nav:/notifications",
+        "create:write:invoices",
+        "create:write:expenses",
+        "create:write:clients",
+        "create:write:engagements",
+        "create:write:products",
+        "create:write:documents",
+        "create:write:members"
+      ]
+    },
+    {
+      "guide": "Keyboard shortcuts",
+      "status": "guide",
+      "how": "Heidi explains every shortcut; the theme and sidebar ones she can also do herself (set_theme, toggle_sidebar).",
+      "actions": ["set_theme", "toggle_sidebar"],
+      "ui": [
+        "shortcut:quickActions",
+        "shortcut:heidi",
+        "shortcut:help",
+        "shortcut:shortcuts",
+        "shortcut:settings",
+        "shortcut:sidebar",
+        "shortcut:notifications",
+        "shortcut:theme",
+        "shortcut:newRecord"
+      ]
+    },
+    {
+      "guide": "Add a client",
+      "status": "api",
+      "how": "create_client with a confirmation card; \"new client\" opens the form (open_page /clients?new=1).",
+      "actions": ["open_page"]
+    },
+    {
+      "guide": "Deactivate, archive or delete a client",
+      "status": "api",
+      "how": "archive_client, unarchive_client and delete_client with a confirmation card that names what goes."
+    },
+    {
+      "guide": "Find clients and change several at once",
+      "status": "api",
+      "how": "query_records and list_clients read every client; open_page opens the filtered list.",
+      "actions": ["open_page"]
+    },
+    {
+      "guide": "Add contact persons and participants to a client",
+      "status": "api",
+      "how": "create_client_contact, update_client_contact and delete_client_contact with a confirmation card."
+    },
+    {
+      "guide": "Make a person client a participant of a company",
+      "status": "api",
+      "how": "update_client and the contact operations with a confirmation card."
+    },
+    {
+      "guide": "Keep files for a client",
+      "status": "api",
+      "how": "list_client_files and delete_client_file; a file attached in the chat is kept in Documents. upload_client_files is a multipart upload (heidi-parity)."
+    },
+    {
+      "guide": "Give a client access to the client portal",
+      "status": "screen",
+      "how": "Portal access is session-only: Heidi opens the client (open_page ?id=) and offers its Portal control on the screen.",
+      "actions": ["open_page"]
+    },
+    {
+      "guide": "Share a document with a client",
+      "status": "api",
+      "how": "share_document and unshare_document with a confirmation card (outward: the email is named)."
+    },
+    {
+      "guide": "Share a file by download link",
+      "status": "api",
+      "how": "share_document and change_document_share_expiry with a confirmation card."
+    },
+    {
+      "guide": "Share a whole folder",
+      "status": "screen",
+      "how": "Folder shares are session-only: Heidi opens Documents (open_page ?folder=) and offers the Share control.",
+      "actions": ["open_page"]
+    },
+    {
+      "guide": "Approve or reject a client's change request",
+      "status": "screen",
+      "how": "Change requests are session-only: Heidi opens the client and offers Approve or Reject on the screen, which you review first.",
+      "actions": ["open_page"]
+    },
+    {
+      "guide": "Record a self-billing agreement with a client",
+      "status": "api",
+      "how": "create_self_billing_agreement and delete_self_billing_agreement with a confirmation card."
+    },
+    {
+      "guide": "Add products and services to your catalogue",
+      "status": "api",
+      "how": "create_product, update_product, archive_product, duplicate_product, delete_product with a confirmation card; open_page /products?new=1.",
+      "actions": ["open_page"]
+    },
+    {
+      "guide": "Create and issue an invoice",
+      "status": "api",
+      "how": "create_invoice and issue_invoice with a confirmation card naming the number and PDF; \"new invoice\" opens the editor (open_page /invoices/new).",
+      "actions": ["open_page"]
+    },
+    {
+      "guide": "Duplicate an invoice",
+      "status": "api",
+      "how": "duplicate_invoice with a confirmation card."
+    },
+    {
+      "guide": "Find invoices and act on several at once (filters, bulk actions, PDFs)",
+      "status": "api",
+      "how": "query_records and list_invoices read every invoice; open_page opens the filtered list (status, client, dates, amounts). PDFs are files (get_invoice_pdf, heidi-parity).",
+      "actions": ["open_page"]
+    },
+    {
+      "guide": "Make a quote (Offerte) and turn it into an invoice",
+      "status": "api",
+      "how": "create_quote, send_quote, accept_quote, decline_quote, create_invoice_from_quote with a confirmation card.",
+      "actions": ["open_page"]
+    },
+    {
+      "guide": "Create a contract from a quote",
+      "status": "screen",
+      "how": "Contracts are filled from templates in the session: Heidi reads get_quote_contracts and offers the quote's Create contract control.",
+      "actions": ["open_page"]
+    },
+    {
+      "guide": "Choose another document type (credit note, proforma, prepayment and more)",
+      "status": "api",
+      "how": "create_credit_note, create_debit_note, convert_proforma, correct_invoice with a confirmation card."
+    },
+    {
+      "guide": "Get a Swiss QR bill on your invoices",
+      "status": "screen",
+      "how": "Payment settings are session-only: Heidi opens Settings → Documents (open_page) and offers its fields on the screen; get_invoice_settings is read.",
+      "actions": ["open_page"]
+    },
+    {
+      "guide": "Send an invoice by email",
+      "status": "api",
+      "how": "send_invoice with a confirmation card naming the recipient and subject."
+    },
+    {
+      "guide": "Record a payment",
+      "status": "api",
+      "how": "record_payment and mark_invoice_paid with a confirmation card (money event)."
+    },
+    {
+      "guide": "Attach a bank statement or payment confirmation to a payment",
+      "status": "api",
+      "how": "attach_payment_document and detach_payment_document with a confirmation card."
+    },
+    {
+      "guide": "Record a refund",
+      "status": "api",
+      "how": "record_refund with a confirmation card (money event)."
+    },
+    {
+      "guide": "Void an invoice",
+      "status": "api",
+      "how": "void_invoice with a destructive confirmation card."
+    },
+    {
+      "guide": "Let a client pay in instalments (one invoice, several due dates)",
+      "status": "api",
+      "how": "create_invoice/update_invoice instalment schedule with a confirmation card."
+    },
+    {
+      "guide": "Split an invoice into instalment invoices (instalment plan)",
+      "status": "api",
+      "how": "create_instalment_plan, pause, resume and cancel with a confirmation card."
+    },
+    {
+      "guide": "Send payment reminders (dunning)",
+      "status": "api",
+      "how": "send_invoice_dunning, pause_invoice_dunning, resume_invoice_dunning; the dunning rules are read with get_invoice_settings."
+    },
+    {
+      "guide": "Export an e-invoice (XRechnung, Peppol, ZUGFeRD / Factur-X, e-Factura, KSeF)",
+      "status": "parity",
+      "how": "get_invoice_einvoice returns an XML file, not JSON: exposed by the heidi-parity work; Heidi explains the More actions → E-invoice path meanwhile."
+    },
+    {
+      "guide": "Set up an engagement (retainer or recurring work)",
+      "status": "api",
+      "how": "create_engagement with a confirmation card; open_page /engagements?new=1.",
+      "actions": ["open_page"]
+    },
+    {
+      "guide": "Log work on an engagement",
+      "status": "api",
+      "how": "create_engagement_entry (also the local \"log 2h on …\" command) with a confirmation card."
+    },
+    {
+      "guide": "Invoice an engagement and send a service report",
+      "status": "api",
+      "how": "invoice_engagement_period and send_engagement_report with a confirmation card."
+    },
+    {
+      "guide": "Renew, cancel, finish or delete an engagement",
+      "status": "api",
+      "how": "renew_engagement, cancel_engagement, complete_engagement, reopen_engagement, delete_engagement with a confirmation card."
+    },
+    {
+      "guide": "Add an expense with a receipt",
+      "status": "api",
+      "how": "create_expense with a confirmation card; \"new expense\" or \"upload a receipt\" opens the form (open_page /expenses?new=1).",
+      "actions": ["open_page"]
+    },
+    {
+      "guide": "Book, void or copy an expense",
+      "status": "api",
+      "how": "book_expense, void_expense and duplicate_expense with a confirmation card."
+    },
+    {
+      "guide": "Turn receipts into expenses automatically",
+      "status": "screen",
+      "how": "Automatic receipt reading is set up in the session: Heidi opens the page and offers its controls.",
+      "actions": ["open_page"]
+    },
+    {
+      "guide": "Mark expenses paid or reimbursed",
+      "status": "api",
+      "how": "update_expense with a confirmation card."
+    },
+    {
+      "guide": "Find, filter and export expenses",
+      "status": "api",
+      "how": "query_records and list_expenses; open_page opens the filtered list. export_expenses is a file (heidi-parity).",
+      "actions": ["open_page"]
+    },
+    {
+      "guide": "Manage expense categories",
+      "status": "screen",
+      "how": "Categories are edited in the session: Heidi reads list_expense_categories and offers the screen's controls.",
+      "actions": ["open_page"]
+    },
+    {
+      "guide": "Get expenses approved before they are booked",
+      "status": "screen",
+      "how": "Approval rules are session-only: Heidi reads get_approval_settings and list_approval_inbox, opens Settings → Approvals and offers its controls (owners and admins).",
+      "actions": ["open_page"]
+    },
+    {
+      "guide": "Organize documents (upload, folders, move, star)",
+      "status": "api",
+      "how": "create_document_folder, update_document, bulk_documents and copy_document with a confirmation card."
+    },
+    {
+      "guide": "Preview a file and see its details",
+      "status": "client",
+      "how": "open_page /documents?file=<id> opens the file's preview; get_document reads its details.",
+      "actions": ["open_page"]
+    },
+    {
+      "guide": "Let Helvetly file documents for you (Clients, Expenses and Tax Documents folders)",
+      "status": "screen",
+      "how": "Filing rules are session-only settings: Heidi opens Documents and offers its controls.",
+      "actions": ["open_page"]
+    },
+    {
+      "guide": "Choose where new uploads go (Just upload or AI smart grouping)",
+      "status": "screen",
+      "how": "The upload mode is a session-only setting on Documents: Heidi offers the control.",
+      "actions": ["open_page"]
+    },
+    {
+      "guide": "Tidy up existing documents with AI (Organize with AI)",
+      "status": "screen",
+      "how": "Organize with AI runs in the session and uses the AI budget: Heidi offers its button, which you review first.",
+      "actions": ["open_page"]
+    },
+    {
+      "guide": "Add tags to a file or link it to a client",
+      "status": "api",
+      "how": "update_document, link_document and unlink_document with a confirmation card."
+    },
+    {
+      "guide": "See documents grouped by type, year or client (Group by)",
+      "status": "client",
+      "how": "open_page /documents?group=type|year|client switches the grouping.",
+      "actions": ["open_page"]
+    },
+    {
+      "guide": "Download many files as a ZIP",
+      "status": "screen",
+      "how": "A ZIP is built in the session: Heidi offers the selection's Download control.",
+      "actions": ["open_page"]
+    },
+    {
+      "guide": "Turn a stored file into records (Extract with AI)",
+      "status": "screen",
+      "how": "Extract with AI runs in the session: Heidi offers its button on the file.",
+      "actions": ["open_page"]
+    },
+    {
+      "guide": "See how much storage you use",
+      "status": "api",
+      "how": "get_document_usage."
+    },
+    {
+      "guide": "Restore or permanently delete files (Trash)",
+      "status": "api",
+      "how": "list_document_trash and bulk_documents (restore, delete for good) with a destructive confirmation card."
+    },
+    {
+      "guide": "Make a template and fill it for a client",
+      "status": "screen",
+      "how": "Templates are session-only: Heidi reads list_document_templates and get_document_template and offers the Fill control.",
+      "actions": ["open_page"]
+    },
+    {
+      "guide": "Send a PDF for signature",
+      "status": "screen",
+      "how": "Signature requests are session-only: Heidi reads list_signature_requests and offers the Request signature control, which you review before anything is sent.",
+      "actions": ["open_page"]
+    },
+    {
+      "guide": "Import records with AI (clients, products, engagements, invoices, quotes, expenses)",
+      "status": "client",
+      "how": "\"import clients\" opens the page's import (open_page ?import=1); files attached in the chat go to it through review_attached_import. Nothing is created before you choose Import.",
+      "actions": ["open_page"]
+    },
+    {
+      "guide": "Set up company details (name, legal form, address, VAT)",
+      "status": "screen",
+      "how": "Company settings are session-only: Heidi opens Settings → Company and offers its fields; get_invoice_settings is read.",
+      "actions": ["open_page"],
+      "ui": ["settings:/settings/company"]
+    },
+    {
+      "guide": "Charge US sales tax (Stripe Tax, for US companies)",
+      "status": "manual",
+      "how": "Heidi explains where to click and opens Settings → Company.",
+      "actions": ["open_page"],
+      "reason": "Connecting Stripe Tax is an onboarding with a third party that asks for the company's identity and bank data: the owner does it in Stripe's own form."
+    },
+    {
+      "guide": "Set up document settings (numbering, payment methods, defaults, dunning)",
+      "status": "screen",
+      "how": "Document settings are session-only: Heidi opens Settings → Documents and offers its fields; get_invoice_settings and get_next_numbers are read.",
+      "actions": ["open_page"],
+      "ui": ["settings:/settings/documents"]
+    },
+    {
+      "guide": "Add your signature for contracts",
+      "status": "manual",
+      "how": "Heidi explains where to click and opens Settings → Documents.",
+      "actions": ["open_page"],
+      "reason": "A handwritten signature is drawn by the person it belongs to; an assistant never makes one."
+    },
+    {
+      "guide": "Require approval before documents are issued, sent or booked (approvals, approver groups)",
+      "status": "screen",
+      "how": "Approval policies are session-only: Heidi reads get_approval_settings, opens Settings → Approvals (owners and admins) and offers its controls.",
+      "actions": ["open_page"],
+      "ui": ["settings:/settings/approvals"]
+    },
+    {
+      "guide": "Client emails: text, footer and automatic emails",
+      "status": "screen",
+      "how": "Client email settings are session-only: Heidi reads get_client_email_settings, opens Settings → Client emails and offers its fields.",
+      "actions": ["open_page"],
+      "ui": ["settings:/settings/emails"]
+    },
+    {
+      "guide": "Close a month (month-end close, periods)",
+      "status": "api",
+      "how": "close_period and reopen_period with a confirmation card; list_closed_periods is read.",
+      "actions": ["open_page"]
+    },
+    {
+      "guide": "View the audit log",
+      "status": "client",
+      "how": "open_page /settings/audit-log; list_activity reads who did what. The export and verification are files (heidi-parity).",
+      "actions": ["open_page"],
+      "ui": ["settings:/settings/audit-log"]
+    },
+    {
+      "guide": "Prepare the Swiss VAT return (MWST, ESTV, eCH-0217)",
+      "status": "api",
+      "how": "get_vat_return reads any period; open_page opens Books → VAT return. The eCH-0217 XML and CSV are files (heidi-parity).",
+      "actions": ["open_page"]
+    },
+    {
+      "guide": "See the ledger and export it for your accountant (Saldenliste, Hauptbuch, Treuhänder)",
+      "status": "api",
+      "how": "get_ledger_balances, get_ledger_account and list_ledger_journal; open_page opens Books → Ledger. export_ledger is a file (heidi-parity).",
+      "actions": ["open_page"]
+    },
+    {
+      "guide": "Create or switch workspaces",
+      "status": "guide",
+      "how": "Heidi explains the workspace menu at the top left.",
+      "reason": "Heidi works inside the workspace she was asked in; switching changes her own session and permissions, so the person switches."
+    },
+    {
+      "guide": "Join a workspace you were invited to",
+      "status": "manual",
+      "how": "Heidi explains the invitation link.",
+      "reason": "Accepting an invitation is done by the invited person from the emailed link: it grants access."
+    },
+    {
+      "guide": "Rename a workspace, or change its time zone or logo",
+      "status": "screen",
+      "how": "Workspace settings are session-only: Heidi opens Settings → Workspace and offers its fields (owners and admins); get_workspace is read.",
+      "actions": ["open_page"],
+      "ui": ["settings:/settings/workspace"]
+    },
+    {
+      "guide": "Change how numbers and dates are written",
+      "status": "screen",
+      "how": "The number and date format is a workspace setting: Heidi opens Settings → Workspace and offers the Number and date format option; get_workspace is read.",
+      "actions": ["open_page"]
+    },
+    {
+      "guide": "Change the client portal address or turn the portal off",
+      "status": "screen",
+      "how": "Portal settings are session-only: Heidi reads get_workspace_portal and offers the controls on Settings → Workspace.",
+      "actions": ["open_page"]
+    },
+    {
+      "guide": "Show the client portal on your own domain",
+      "status": "screen",
+      "how": "The custom domain is session-only: Heidi reads get_portal_domain, opens Settings → Workspace and offers its fields; the DNS records are added at your provider.",
+      "actions": ["open_page"]
+    },
+    {
+      "guide": "Delete a workspace",
+      "status": "manual",
+      "how": "Heidi explains the Danger zone in Settings → Workspace.",
+      "actions": ["open_page"],
+      "reason": "Deleting a workspace removes everyone's access and asks for its typed name: it stays a person's own decision."
+    },
+    {
+      "guide": "Invite a team member",
+      "status": "screen",
+      "how": "Invitations are session-only: Heidi reads list_member_invitations, opens Members and offers Invite member, which you review before the email goes.",
+      "actions": ["open_page"]
+    },
+    {
+      "guide": "Change a member's role or access, or remove them",
+      "status": "screen",
+      "how": "Roles and access are session-only: Heidi reads list_workspace_members, opens Members and offers the member's controls, which you review first.",
+      "actions": ["open_page"]
+    },
+    {
+      "guide": "Choose or change a plan (billing, trial, limits)",
+      "status": "manual",
+      "how": "Heidi reads get_workspace_plan, explains the plans and opens Settings → Billing.",
+      "actions": ["open_page"],
+      "reason": "A plan change charges the card and is confirmed in Stripe's checkout with the card holder's details.",
+      "ui": ["settings:/settings/billing"]
+    },
+    {
+      "guide": "Buy more AI tokens",
+      "status": "manual",
+      "how": "Heidi explains the allowance and opens Settings → Billing.",
+      "actions": ["open_page"],
+      "reason": "Buying tokens is a payment with the workspace's card."
+    },
+    {
+      "guide": "Update your profile",
+      "status": "guide",
+      "how": "Heidi reads get_account and explains Settings → Account; open_page opens it.",
+      "actions": ["open_page"],
+      "reason": "Account settings hold sign-in and security controls, so the screen offers Heidi no controls there (screen-controls neutralPage).",
+      "ui": ["settings:/account"]
+    },
+    {
+      "guide": "Change the language of Helvetly",
+      "status": "client",
+      "how": "set_language switches the interface through the language menu's own code (switchLanguage, then PUT /api/v1/account/language on the next session read); Polish and other languages are answered, not offered.",
+      "actions": ["set_language"]
+    },
+    {
+      "guide": "Manage sign-in methods and passkeys",
+      "status": "manual",
+      "how": "Heidi explains Settings → Account → Sign-in methods.",
+      "actions": ["open_page"],
+      "reason": "Passwords and passkeys are credentials: they are entered and created by the person only."
+    },
+    {
+      "guide": "Turn on two-factor authentication (2FA) in your account",
+      "status": "manual",
+      "how": "Heidi explains Settings → Account → Two-factor authentication.",
+      "actions": ["open_page"],
+      "reason": "Two-factor authentication secures the account itself: set up by the person only."
+    },
+    {
+      "guide": "See and end active sessions",
+      "status": "manual",
+      "how": "Heidi explains Settings → Account → Active sessions.",
+      "actions": ["open_page"],
+      "reason": "Ending sessions is an account security action: the person does it."
+    },
+    {
+      "guide": "Connect Claude or your own scripts (API tokens, MCP, API)",
+      "status": "manual",
+      "how": "Heidi explains API & MCP and opens it.",
+      "actions": ["open_page"],
+      "reason": "An API token is a secret shown once: Heidi never creates or reads one."
+    },
+    {
+      "guide": "Delete your account",
+      "status": "manual",
+      "how": "Heidi explains Settings → Account → Delete account.",
+      "actions": ["open_page"],
+      "reason": "Deleting an account is irreversible and asks for confirmation by the person."
+    },
+    {
+      "guide": "Restore a deleted workspace",
+      "status": "guide",
+      "how": "Heidi explains Settings → Account → Deleted workspaces.",
+      "actions": ["open_page"],
+      "reason": "Account settings offer Heidi no controls (neutralPage)."
+    },
+    {
+      "guide": "Manage notifications",
+      "status": "screen",
+      "how": "Heidi reads get_my_notification_settings and list_notifications, opens Settings → Notifications (open_page) and offers its switches.",
+      "actions": ["open_page"],
+      "ui": ["settings:/settings/notifications"]
+    },
+    {
+      "guide": "Export your data",
+      "status": "screen",
+      "how": "The workspace export runs in the session: Heidi opens Settings → Workspace and offers its Export control.",
+      "actions": ["open_page"]
+    },
+    {
+      "guide": "Use Heidi, the assistant",
+      "status": "client",
+      "how": "Heidi herself: client actions, screen actions, confirmation cards, approval and memory, explained in the guide.",
+      "actions": ["open_page", "set_language", "set_theme", "toggle_sidebar"]
+    },
+    {
+      "guide": "Write or improve text with AI",
+      "status": "screen",
+      "how": "The AI write buttons sit in the forms: Heidi offers them on the screen, or drafts the text in the chat."
+    },
+    {
+      "guide": "Get help or send feedback",
+      "status": "guide",
+      "how": "Heidi explains Help & feedback (key H) and suggests Send feedback when the guide does not cover something.",
+      "reason": "The feedback form sends the person's own words; Heidi points to it."
+    },
+    {
+      "guide": "Read the dashboard",
+      "status": "api",
+      "how": "get_key_figures and the summaries read the dashboard's figures; open_page opens it.",
+      "actions": ["open_page"]
+    },
+    {
+      "guide": "Show, hide or reorder dashboard cards",
+      "status": "screen",
+      "how": "The dashboard layout is kept in this browser: Heidi offers the Customize control on the dashboard.",
+      "actions": ["open_page"]
+    },
+    {
+      "guide": "Check your records with the AI Audit",
+      "status": "screen",
+      "how": "An audit run uses one of the month's 10 audits: Heidi offers the dashboard's AI Audit button, which you review first.",
+      "actions": ["open_page"]
+    },
+    {
+      "guide": "Set up your workspace (welcome)",
+      "status": "screen",
+      "how": "The welcome steps run in the session: Heidi offers their controls."
+    },
+    {
+      "guide": "Keep employee records",
+      "status": "manual",
+      "how": "Heidi explains where Employees is.",
+      "actions": ["open_page"],
+      "reason": "HR records never enter Heidi (AGENTS.md: nothing HR is a public operation, MCP tool or Heidi answer)."
+    },
+    {
+      "guide": "Archive an employee, set a legal hold or erase personal data",
+      "status": "manual",
+      "how": "Heidi explains where Employees is.",
+      "actions": ["open_page"],
+      "reason": "HR records never enter Heidi (AGENTS.md)."
+    },
+    {
+      "guide": "Record payroll (payroll register)",
+      "status": "manual",
+      "how": "Heidi explains where Payroll is.",
+      "actions": ["open_page"],
+      "reason": "Payroll is HR data and never enters Heidi (AGENTS.md)."
+    },
+    {
+      "guide": "Set up employment (employer and payroll approval)",
+      "status": "manual",
+      "how": "Heidi explains Settings → Employment.",
+      "actions": ["open_page"],
+      "reason": "Employment settings are HR and never enter Heidi (AGENTS.md).",
+      "ui": ["settings:/settings/employment"]
+    },
+    {
+      "guide": "Schedule client sessions (scheduling)",
+      "status": "api",
+      "how": "create_session with a confirmation card; open_page /scheduling.",
+      "actions": ["open_page"]
+    },
+    {
+      "guide": "Move, change or cancel a session or a series",
+      "status": "api",
+      "how": "update_session and cancel_session with a confirmation card naming the series and client emails."
+    },
+    {
+      "guide": "Mark sessions attended or no-show, and waive a charge",
+      "status": "api",
+      "how": "set_session_attendance with a confirmation card."
+    },
+    {
+      "guide": "Answer clients' requests to book, move or cancel a session",
+      "status": "screen",
+      "how": "list_session_requests is read; answering a request is session-only: Heidi opens the session (open_page ?session=) and offers its controls.",
+      "actions": ["open_page"]
+    },
+    {
+      "guide": "Hold online sessions (Google Meet, Microsoft Teams, Zoom)",
+      "status": "manual",
+      "how": "Heidi explains Settings → Scheduling → Online meetings.",
+      "actions": ["open_page"],
+      "reason": "Connecting Google, Microsoft or Zoom is an OAuth sign-in to the person's own account."
+    },
+    {
+      "guide": "Connect your Google or Outlook calendar, or subscribe to a calendar feed",
+      "status": "manual",
+      "how": "Heidi reads list_connected_calendars and explains Settings → Scheduling.",
+      "actions": ["open_page"],
+      "reason": "Connecting a calendar is an OAuth sign-in to the person's own account."
+    },
+    {
+      "guide": "Set your working hours and time off",
+      "status": "screen",
+      "how": "Working hours are session-only: Heidi opens Settings → Scheduling and offers its fields.",
+      "actions": ["open_page"]
+    },
+    {
+      "guide": "Create event types (the kinds of session you offer)",
+      "status": "screen",
+      "how": "Event types are session-only: Heidi reads list_event_types and offers the controls on Settings → Scheduling.",
+      "actions": ["open_page"]
+    },
+    {
+      "guide": "Set up booking and cancellation rules (scheduling settings)",
+      "status": "screen",
+      "how": "Booking rules are session-only: Heidi reads get_scheduling_settings and offers its fields on Settings → Scheduling.",
+      "actions": ["open_page"],
+      "ui": ["settings:/settings/scheduling"]
+    },
+    {
+      "route": "/login",
+      "status": "manual",
+      "how": "Outside the signed-in app; Heidi explains it when asked.",
+      "reason": "Signing in happens before Heidi exists in the session; passwords and passkeys are the person's own."
+    },
+    {
+      "route": "/signin/link",
+      "status": "manual",
+      "how": "Outside the signed-in app; Heidi explains it when asked.",
+      "reason": "A sign-in link proves the person's email: it is opened by the person."
+    },
+    {
+      "route": "/share",
+      "status": "manual",
+      "how": "Outside the signed-in app; Heidi explains it when asked.",
+      "reason": "A shared file's page is for the client who got the link, outside the signed-in app."
+    },
+    {
+      "route": "/share/folder",
+      "status": "manual",
+      "how": "Outside the signed-in app; Heidi explains it when asked.",
+      "reason": "A shared folder's page is for the client who got the link, outside the signed-in app."
+    },
+    {
+      "route": "/sign",
+      "status": "manual",
+      "how": "Outside the signed-in app; Heidi explains it when asked.",
+      "reason": "The signing page is for the signer, who signs in person."
+    },
+    {
+      "route": "/unsubscribe",
+      "status": "manual",
+      "how": "Outside the signed-in app; Heidi explains it when asked.",
+      "reason": "Unsubscribing is the recipient's own choice from the email's link."
+    }
+  ]
+}

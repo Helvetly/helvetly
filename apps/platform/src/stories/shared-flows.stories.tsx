@@ -88,6 +88,56 @@ export const EscapeCancelsConfirmation: Story = {
   },
 }
 
+function IssueConfirmation() {
+  const [decision, setDecision] = useState<string | null>(null)
+  return decision === null ? (
+    <ConfirmDialog
+      title="Issue this credit note?"
+      body="Weber Design has already paid, so they will be owed CHF 200.00 back."
+      confirmLabel="Issue credit note"
+      tone="default"
+      onDecide={(approved) => setDecision(approved ? 'Issued' : 'Cancelled')}
+      alternative={{
+        label: 'Issue and record refund now',
+        menuLabel: 'More ways to issue',
+        onChoose: () => setDecision('Issued, refund next'),
+      }}
+    />
+  ) : (
+    <output aria-label="Decision">{decision}</output>
+  )
+}
+
+export const SplitConfirmationIssues: Story = {
+  render: () => <IssueConfirmation />,
+  play: async () => {
+    const body = within(document.body)
+    const dialog = await body.findByRole('dialog', { name: 'Issue this credit note?' })
+    const main = within(dialog).getByRole('button', { name: 'Issue credit note' })
+    const chevron = within(dialog).getByRole('button', { name: 'More ways to issue' })
+    await expect(main.getBoundingClientRect().top).toBe(chevron.getBoundingClientRect().top)
+    await expect(main.getBoundingClientRect().height).toBe(chevron.getBoundingClientRect().height)
+    main.focus()
+    await userEvent.keyboard('{Enter}')
+    await expect(await body.findByRole('status', { name: 'Decision' })).toHaveTextContent('Issued')
+  },
+}
+
+export const SplitConfirmationRecordsRefund: Story = {
+  render: () => <IssueConfirmation />,
+  play: async () => {
+    const body = within(document.body)
+    const dialog = await body.findByRole('dialog', { name: 'Issue this credit note?' })
+    within(dialog).getByRole('button', { name: 'More ways to issue' }).focus()
+    await userEvent.keyboard('{Enter}')
+    await body.findByRole('menuitem', { name: 'Issue and record refund now' })
+    await userEvent.keyboard('{Enter}')
+    await expect(await body.findByRole('status', { name: 'Decision' })).toHaveTextContent(
+      'Issued, refund next',
+    )
+  },
+}
+
 const closeWizard = fn()
 const changeStep = fn()
 function Wizard({ busy = false }: { busy?: boolean }) {

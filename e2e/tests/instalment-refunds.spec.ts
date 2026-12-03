@@ -268,7 +268,8 @@ test('instalment plan: partials 3 to 5 credited in full are refunded, 1 and 2 st
     await expect(confirm).toContainText('they will be owed CHF 200.00 back')
     if (partial.refundNow) {
       // one step: issued, then the credited partial opens with its refund dialog
-      await confirm.getByRole('button', { name: 'Issue and record refund now' }).click()
+      await confirm.getByRole('button', { name: 'More ways to issue' }).click()
+      await page.getByRole('menuitem', { name: 'Issue and record refund now' }).click()
     } else {
       await confirm.getByRole('button', { name: 'Issue credit note' }).click()
       await expect.poll(async () => (await read(partial)).refund_due).toBe('200.00')

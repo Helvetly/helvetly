@@ -96,6 +96,10 @@ func (s *Service) answer(ctx context.Context, q store.Q, sess store.Session, con
 		}
 		livePlanner = consent.Granted
 	}
+	// A short interface command (switch to German, dark mode, open overdue invoices) needs no model: its button runs it.
+	if t, ok := clientCommand(sess, message, livePlanner); ok && !localQuestion.MatchString(message) && !otherLocalQuestion.MatchString(message) {
+		return t, nil
+	}
 	if compoundQuestion.MatchString(message) {
 		return turn{Provider: true}, nil
 	}

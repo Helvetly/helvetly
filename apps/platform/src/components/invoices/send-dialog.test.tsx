@@ -8,6 +8,7 @@ import { setupServer } from 'msw/node'
 import { QuoteSendDialog } from '@/components/quotes/quote-dialogs'
 import { emailTextHandlers } from '@/mocks/email-texts'
 import { sampleQuote } from '@/mocks/quotes'
+import { docFile } from '@/test/doc-file'
 import { listItem, sampleInvoice } from '@/test/invoice-api'
 
 import { SendDialog } from './invoice-dialogs'
@@ -43,6 +44,8 @@ function open(kind: 'invoice' | 'quote', handlers: Parameters<typeof server.use>
   const posted: { body: Record<string, unknown> | null } = { body: null }
   server.use(
     ...handlers,
+    // A plan whose emails carry at most 10 MiB of attachments.
+    http.get('/api/v1/billing', () => HttpResponse.json({ data: { entitlements: [attachCap] } })),
     http.get('/api/v1/clients/:id', () =>
       HttpResponse.json({ error: { code: 'not_found', message: 'No.' } }, { status: 404 }),
     ),
@@ -67,6 +70,21 @@ function open(kind: 'invoice' | 'quote', handlers: Parameters<typeof server.use>
     </QueryClientProvider>,
   )
   return Object.assign(posted, { queries, onClose })
+}
+
+const attachCap = {
+  key: 'max_email_attachment_bytes',
+  kind: 'technical_guard',
+  unit: 'bytes',
+  scope: 'workspace',
+  period: null,
+  state: 'limited',
+  value: 10 * 1024 * 1024,
+  per_seat: false,
+  source: 'plan',
+  expires_at: null,
+  used: null,
+  reset_at: null,
 }
 
 const field = (name: RegExp) => screen.getByRole('textbox', { name })
@@ -186,4 +204,66 @@ test('mailDownOffersMarkingSent', async () => {
   ).toBeVisible()
   await userEvent.click(screen.getByRole('button', { name: 'Mark as sent' }))
   await waitFor(() => expect(posted.body).toEqual({ email: false }))
+})
+
+test('files from Documents and the computer go with the invoice, each removable', async () => {
+  const posted = open('invoice', [
+    http.get('/api/v1/documents', () =>
+      HttpResponse.json({
+        data: [docFile('doc_terms', 'Terms.pdf'), docFile('doc_offer', 'Offer.pdf')],
+        meta: { page: 1, page_size: 20, total: 2, total_pages: 1 },
+      }),
+    ),
+    http.post('/api/v1/clients/:id/files', () =>
+      HttpResponse.json(
+        {
+          data: [{ id: 'fil_scan', name: 'scan.pdf', size: 2048, content_type: 'application/pdf' }],
+        },
+        { status: 201 },
+      ),
+    ),
+  ])
+  await waitFor(() => expect(field(/^To/)).toHaveValue(fakeDraft.to.join(', ')))
+  const list = screen.getByRole('list', { name: 'Attachments' })
+  expect(list).toHaveTextContent('2026-001.pdf')
+  expect(screen.queryByRole('button', { name: /^Remove 2026-001/ })).toBeNull()
+
+  await userEvent.click(screen.getByRole('button', { name: 'From Documents' }))
+  await userEvent.click(await screen.findByRole('button', { name: /Terms\.pdf/ }))
+  await userEvent.click(screen.getByRole('button', { name: 'From Documents' }))
+  await userEvent.click(await screen.findByRole('button', { name: /Offer\.pdf/ }))
+  await userEvent.upload(
+    screen.getByTestId('send-attachments-input'),
+    new File(['%PDF'], 'scan.pdf', { type: 'application/pdf' }),
+  )
+  await waitFor(() => expect(list).toHaveTextContent('scan.pdf'))
+  await userEvent.click(screen.getByRole('button', { name: 'Remove Offer.pdf' }))
+  expect(list).not.toHaveTextContent('Offer.pdf')
+
+  await userEvent.click(screen.getByRole('button', { name: 'Send' }))
+  await waitFor(() => expect(posted.body).not.toBeNull())
+  expect(posted.body?.document_ids).toEqual(['doc_terms', 'fil_scan'])
+})
+
+test('files over the plan cap are named and nothing is sent until some go', async () => {
+  const posted = open('invoice', [
+    http.get('/api/v1/documents', () =>
+      HttpResponse.json({
+        data: [docFile('doc_big', 'Scans.pdf', { size: 12 * 1024 * 1024 })],
+        meta: { page: 1, page_size: 20, total: 1, total_pages: 1 },
+      }),
+    ),
+  ])
+  await waitFor(() => expect(field(/^To/)).toHaveValue(fakeDraft.to.join(', ')))
+  await userEvent.click(screen.getByRole('button', { name: 'From Documents' }))
+  await userEvent.click(await screen.findByRole('button', { name: /Scans\.pdf/ }))
+  expect(await screen.findByText(/one email can carry at most 10/)).toBeVisible()
+  await userEvent.click(screen.getByRole('button', { name: 'Send' }))
+  expect(posted.body).toBeNull()
+
+  await userEvent.click(screen.getByRole('button', { name: 'Remove Scans.pdf' }))
+  expect(screen.queryByText(/one email can carry at most/)).toBeNull()
+  await userEvent.click(screen.getByRole('button', { name: 'Send' }))
+  await waitFor(() => expect(posted.body).not.toBeNull())
+  expect(posted.body?.document_ids).toBeUndefined()
 })

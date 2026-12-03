@@ -1731,6 +1731,7 @@
   "issue4": "Issue {noun}",
   "issueACreditNote": "Utfärda en kreditnota?",
   "issueAndRecordRefundNow": "Utfärda och registrera återbetalning nu",
+  "moreWaysToIssue": "Fler sätt att utfärda",
   "issueAnInvoiceRecordAPaymentOrBookAn": "Utfärda en faktura, registrera en betalning eller bokför en utgift så visas den här.",
   "issueBookOrDeleteThemBeforeClosingIt": "Utfärda, bokför eller radera dem innan du stänger den.",
   "issued": " utfärdad",
@@ -2223,7 +2224,6 @@
   "notSavedRetry": " Inte sparat · Försök igen",
   "notSent": "Inte skickat",
   "notSentYet": "Inte skickat ännu",
-  "notSentYetSendItFromHereOrDownload": "Inte skickat ännu. Skicka det härifrån, eller ladda ner PDF-filen och skicka själv.",
   "notSet": "Inte inställd",
   "notSharedWithAnyoneYet": "Inte delat med någon ännu.",
   "notStarted": "Inte startat",
@@ -4823,7 +4823,6 @@
   "customDomainBenefitSetup": "En DNS-post, klar på några minuter",
   "optionalStep": "valfritt steg",
   "stepNotRecorded": "Skippad: inte registrerad",
-  "sendTip": "Granska och e-posta den till kunden. Inget skickas förrän du bekräftar.",
   "approval": "Godkännande",
   "approvals": "Godkännanden",
   "documentApprovals": "dokumentgodkännanden",
@@ -6984,5 +6983,13 @@
   "howAnInvoicePaidInPartsStarts": "Hur en faktura som betalas i delar börjar. Varje faktura kan ändra det på egen hand.",
   "remindersInUpToTenSteps": "Påminnelser i upp till tio steg: vänliga meddelanden före förfallodagen, sedan påminnelser efter den. Varje faktura kan pausas och varje kund undantas.",
   "alsoForInstalments": "Även för delbetalningar",
-  "alsoForInstalmentsDescription": "Varje delbetalning får dessa steg, räknat från sin egen förfallodag. Av: delbetalningar får inga automatiska påminnelser; du kan fortfarande skicka en för hand."
+  "alsoForInstalmentsDescription": "Varje delbetalning får dessa steg, räknat från sin egen förfallodag. Av: delbetalningar får inga automatiska påminnelser; du kan fortfarande skicka en för hand.",
+  "editEmailAndAttachments": "Redigera e-post och bilagor…",
+  "notSentYetUseSendAboveOrDownload": "Inte skickad än. Använd Skicka längst upp, eller ladda ned PDF:en och skicka den själv.",
+  "emailAlsoAttached": "Även bifogat: {names}",
+  "attachFromComputer": "Från datorn",
+  "attachFromComputerTip": "Sparas med kundens dokument och bifogas sedan. Du kan också släppa filer här.",
+  "attachFromDocuments": "Från Dokument",
+  "attachmentsTooLargeForEmail": "Filerna är sammanlagt {size}; ett e-postmeddelande kan bära högst {max}. Ta bort några, eller ladda ned dem och skicka dem själv.",
+  "sendNowTip": "Skickar det nu med e-post till kunden, med PDF:en och det vanliga meddelandet. Använd gemet för att ändra e-postmeddelandet eller bifoga filer."
 }

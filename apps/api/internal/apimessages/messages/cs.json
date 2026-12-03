@@ -792,6 +792,7 @@
   "The request has changed. Review the current changes before deciding.": "Žádost se změnila. Před rozhodnutím zkontrolujte aktuální změny.",
   "The schedule and the client cannot change once there are entries or invoices.": "Jakmile existují záznamy nebo faktury, nelze změnit harmonogram ani klienta.",
   "The screen action could not be identified.": "Akci na obrazovce se nepodařilo určit.",
+  "The interface action could not be identified.": "Akci v rozhraní se nepodařilo určit.",
   "The screen address is too long.": "Adresa obrazovky je příliš dlouhá.",
   "The session's date is outside the engagement's open periods: it has ended, or its period has not started yet.": "Datum setkání je mimo otevřená období zakázky: zakázka skončila nebo období ještě nezačalo.",
   "The start date must be on or before the end date.": "Datum zahájení musí být stejné nebo dřívější než datum ukončení.",
@@ -1063,6 +1064,7 @@
   "Choose notice, cutoff, week or month.": "Vyberte notice, cutoff, week nebo month.",
   "Enter a time from 00:00 to 24:00.": "Zadejte čas od 00:00 do 24:00.",
   "Choose a cancellation deadline, or null for the workspace's.": "Vyberte lhůtu pro zrušení, nebo null pro lhůtu pracovního prostoru.",
+  "The attachments are larger than one email can carry. Send fewer files, or download them to send yourself.": "Přílohy jsou větší, než jeden e-mail unese. Pošlete méně souborů, nebo je stáhněte a pošlete sami.",
   "Enter a percentage above 0 and up to 100 with at most two decimals.": "Zadejte procento vyšší než 0 a nejvýše 100, s nejvýše dvěma desetinnými místy.",
   "Enter an amount above 0 with at most two decimals.": "Zadejte částku vyšší než 0, s nejvýše dvěma desetinnými místy.",
   "Send lines, percent or amount, not more than one.": "Pošlete řádky, procento nebo částku, ne více z nich najednou."

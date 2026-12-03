@@ -792,6 +792,7 @@
   "The request has changed. Review the current changes before deciding.": "Het verzoek is gewijzigd. Bekijk de huidige wijzigingen voordat je beslist.",
   "The schedule and the client cannot change once there are entries or invoices.": "Je kunt het schema en de klant niet meer wijzigen zodra er boekingen of facturen zijn.",
   "The screen action could not be identified.": "De actie op het scherm kon niet worden herkend.",
+  "The interface action could not be identified.": "De actie in de interface kon niet worden herkend.",
   "The screen address is too long.": "Het schermadres is te lang.",
   "The session's date is outside the engagement's open periods: it has ended, or its period has not started yet.": "De datum van de sessie valt buiten de open periodes van de opdracht: de opdracht is beëindigd of de periode is nog niet begonnen.",
   "The start date must be on or before the end date.": "De begindatum moet op of vóór de einddatum vallen.",
@@ -1063,6 +1064,7 @@
   "Choose notice, cutoff, week or month.": "Kies notice, cutoff, week of month.",
   "Enter a time from 00:00 to 24:00.": "Voer een tijd in van 00:00 tot 24:00.",
   "Choose a cancellation deadline, or null for the workspace's.": "Kies een annuleringstermijn, of null voor die van de werkruimte.",
+  "The attachments are larger than one email can carry. Send fewer files, or download them to send yourself.": "De bijlagen zijn groter dan één e-mail kan bevatten. Verstuur minder bestanden, of download ze en verstuur ze zelf.",
   "Enter a percentage above 0 and up to 100 with at most two decimals.": "Voer een percentage boven 0 en tot 100 in, met hoogstens twee decimalen.",
   "Enter an amount above 0 with at most two decimals.": "Voer een bedrag boven 0 in, met hoogstens twee decimalen.",
   "Send lines, percent or amount, not more than one.": "Stuur regels, een percentage of een bedrag, niet meer dan één daarvan."

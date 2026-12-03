@@ -36,9 +36,10 @@ func (s *Service) ReserveEmail(ctx context.Context, workspaceID string, recipien
 		return nil, fmt.Errorf("%w: %w", store.ErrAdmissionDenied, errPlanRequired)
 	}
 	if max, err := r.Cap(MaxEmailAttach); err == nil && max != Unlimited && attachmentBytes > max {
+		// a fixed message, so it is answered in the UI's language; details carry the cap for the UI to name
 		return nil, auth.Error(http.StatusUnprocessableEntity, "attachments_too_large",
-			fmt.Sprintf("The attachments add up to %.1f MiB; one email can carry at most %.0f MiB. Send fewer files, or download them to send yourself.",
-				float64(attachmentBytes)/(1<<20), float64(max)/(1<<20)), map[string]any{"limit": MaxEmailAttach, "max": max})
+			"The attachments are larger than one email can carry. Send fewer files, or download them to send yourself.",
+			map[string]any{"limit": MaxEmailAttach, "max": max, "size": attachmentBytes})
 	}
 	if recipients == 0 {
 		return noop, nil

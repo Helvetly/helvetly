@@ -94,7 +94,7 @@ func (s *Service) modelAnswer(r *http.Request, sess store.Session, id, message, 
 			review = importForm(sess)
 		}
 		if s.api != nil {
-			ops = append(operationNames(sess), "none", "interact_with_screen")
+			ops = append(operationNames(sess), "none", "interact_with_screen", "client_action")
 			if review != nil {
 				ops = append(ops, "review_attached_import")
 			}
