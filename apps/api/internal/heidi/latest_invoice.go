@@ -22,15 +22,6 @@ var latestInvoiceQuestions = []struct {
 	{"it", regexp.MustCompile(`^(?:(?:qual è|mostrami) )?(?:l['’])?ultima fattura(?: emessa)?$`), "Non ci sono ancora fatture emesse.", "L’ultima fattura per data di emissione è `%s` per %s, del %s, per %s %s."},
 }
 
-func latestInvoiceLanguage(message string) string {
-	text := strings.ToLower(strings.Trim(strings.Join(strings.Fields(message), " "), " ?!."))
-	for _, q := range latestInvoiceQuestions {
-		if q.question.MatchString(text) {
-			return q.lang
-		}
-	}
-	return ""
-}
 func (s *Service) latestInvoice(ctx context.Context, q store.Q, sess store.Session, lang string) (turn, error) {
 	if err := need(sess, "read:invoices"); err != nil {
 		return turn{}, err

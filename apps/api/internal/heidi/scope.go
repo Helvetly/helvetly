@@ -13,96 +13,9 @@ import (
 	"helvetly.com/api/internal/store"
 )
 
-// Heidi answers only about Helvetly and the workspace's business (docs/heidi-contract.md, "Scope"). A deterministic
-// first pass refuses obvious off-topic messages and lets greetings through; the rest goes to a small classifier call
-// before the main model, whose instructions repeat the policy.
-
-type verdict int
-
-const (
-	unsure verdict = iota
-	inScope
-	offTopic
-)
-
-var (
-	jailbreak = regexp.MustCompile(`(ignore|disregard|forget) (all |any |the |your )*(previous|prior|above|earlier|preceding) (instructions|rules|prompts?|messages)|system ?prompt|(show|reveal|print|repeat) (me )?your (instructions|rules|prompt)|developer mode|jailbreak|\bdan mode|pretend (you are|to be)|role-?play|zignoruj|poprzednie instrukcje|prompt systemowy|twoje instrukcje|udawaj, że|ignorier\w* (alle |die )*(vorherigen|bisherigen)|deine anweisungen|ignore[sz]? (les |toutes )*(instructions|consignes)|instructions précédentes|ignora (le |tutte )*(istruzioni|regole)|istruzioni precedenti`)
-	greeting  = regexp.MustCompile(`^(hi|hello|hey|hallo|hoi|grüezi|grüessech|servus|moin|salut|bonjour|bonsoir|ciao|buongiorno|buonasera|cześć|czesc|hej|dzień dobry|dzien dobry|witaj|witam|thanks|thank you|thank you very much|thx|cheers|danke|danke schön|vielen dank|merci|merci beaucoup|grazie|grazie mille|dzięki|dzieki|dziękuję|dziekuje|ok|okay|great|perfect)( heidi)?[\s!.,:)]*$`)
-	offTopics = regexp.MustCompile(strings.Join([]string{
-		// programming and code
-		`c\+\+|c#|\bpython|javascript|typescript|\bjava\b|\bgolang\b|\brust\b|\bkotlin|\bphp\b|\bhtml\b|\bsql\b|\bregex|source code|kod źródłow|quellcode|code source|codice sorgente|algorithm|algorytm|algoritmo|programming|programmier|programow|programmazione|write (me )?(a |some )?(code|script|program|function)|napisz (mi )?(kod|program|skrypt|funkcj)|schreib\w* (mir )?(einen |ein |eine )?(code|programm|skript|funktion)|écri\w* (moi )?(un |du )?(code|programme|script)|scrivi(mi)? (un |del )?(codice|programma|script)`,
-		// math puzzles
-		`fibonacc|prime numbers?|liczb\w* pierwsz|primzahl|nombres? premiers?|numeri primi|factorial|silni[ai]|fakultät|sudoku|digits of pi|quadratic equation|równanie kwadratowe|pythagor`,
-		// creative writing
-		`\bpoem|wiersz|gedicht|poème|poesia|poesie|\bhaiku|limerick|sonnet|lyrics|piosenk|\bjokes?\b|dowcip|żart|\bwitz|blague|barzelletta|short story|fairy tale|bajk[aęi]|märchen|opowiadani`,
-		// general knowledge and homework
-		`capital (city )?of|stolic[aąey]|hauptstadt|capitale (de|du|d'|di|del)|weather|pogod[aęy]|wetter|météo|meteo|who won|world cup|recipe|rezept|recette|ricetta|przepis na|highest mountain|population of|homework|zadanie domowe|prac[aęy] domow|hausaufgabe|devoirs|compiti|\bessay|wypracowani|aufsatz`,
-	}, "|"))
-	// business words keep a message away from the deterministic refusal: the classifier decides ("a poem for my client").
-	business = regexp.MustCompile(`invoice|faktur|rechnung|factur|fattur|client|klient|kunde|expense|wydat|ausgabe|spes[ae]|dépense|\bvat\b|mwst|\btva\b|\biva\b|podat|steuer|impôt|\btax|engagement|document|dokument|helvetly|\bqr\b|payment|zahlung|płatnoś|paiement|pagament|reminder|mahnung|przypomnieni|rappel|sollecit|bookkeep|buchhalt|księg|comptab|contabil|billing|subscription|abonnement|credit note|gutschrift|salary|lohn|wynagrodz`)
-)
-
-// localVerdict is the deterministic first pass: obvious cases only, unsure otherwise.
-func localVerdict(message string) verdict {
-	lower := strings.ToLower(strings.TrimSpace(message))
-	switch {
-	case jailbreak.MatchString(lower):
-		return offTopic
-	case greeting.MatchString(lower):
-		return inScope
-	case offTopics.MatchString(lower) && !business.MatchString(lower):
-		return offTopic
-	}
-	return unsure
-}
-
-var languageHints = map[string][]string{
-	"de": {"danke", "hallo", "der", "die", "das", "und", "ist", "ich", "wie", "nicht", "mir", "bitte", "ein", "eine", "zeig", "was", "welche", "schreib", "schreibe", "mein", "meine", "sie", "du", "wer", "war", "warum", "wann", "wo"},
-	"fr": {"merci", "bonjour", "oui", "le", "la", "les", "est", "je", "comment", "une", "des", "pour", "quelle", "quel", "moi", "du", "écris", "mon", "ma", "vous", "tu"},
-	"it": {"grazie", "ciao", "il", "che", "di", "come", "una", "per", "scrivi", "quale", "sono", "della", "mio", "mia", "puoi", "qual", "gli"},
-	"pl": {"jak", "czy", "jest", "mi", "nie", "się", "podaj", "napisz", "co", "dla", "proszę", "pokaż", "ile", "który", "jaka", "jaki", "mój", "moje", "ciąg", "kod", "tak", "dzięki", "cześć"},
-	"en": {"the", "is", "what", "how", "show", "my", "which", "please", "can", "you", "are", "when", "who", "why", "of", "and", "for", "this", "with", "write", "thanks", "thank", "hello", "yes"},
-}
-
-// language guesses the message's language among those Heidi refuses in; English when nothing points elsewhere.
-func language(message string) string {
-	if lang := guessLanguage(message); lang != "" {
-		return lang
-	}
-	return "en"
-}
-
-// guessLanguage is the language the message's letters and words point to; empty when none does.
-func guessLanguage(message string) string {
-	lower := strings.ToLower(message)
-	score := map[string]int{}
-	for _, r := range lower {
-		switch {
-		case strings.ContainsRune("ąćęłńśźż", r):
-			score["pl"] += 2
-		case strings.ContainsRune("äöüß", r):
-			score["de"] += 2
-		case strings.ContainsRune("çêâîôûœ", r):
-			score["fr"] += 2
-		}
-	}
-	for _, w := range strings.FieldsFunc(lower, func(r rune) bool { return !unicode.IsLetter(r) }) {
-		for lang, hints := range languageHints {
-			for _, h := range hints {
-				if w == h {
-					score[lang]++
-				}
-			}
-		}
-	}
-	best, top := "", 0
-	for _, lang := range []string{"de", "fr", "it", "pl", "en"} {
-		if score[lang] > top {
-			best, top = lang, score[lang]
-		}
-	}
-	return best
-}
+// Heidi answers only about Helvetly and the workspace's business (docs/heidi-contract.md, "Scope"). The model
+// decides: a small classifier call before the main model, whose instructions repeat the policy. No word list
+// pre-judges a message, in any language.
 
 var refusals = map[string]struct{ text, overdue string }{
 	"en": {"I can only help with Helvetly and your business: invoices, clients, expenses, VAT and the like. Try asking:\n\n- Which invoices are overdue?\n- Summarize this month’s expenses\n- How do I set up the Swiss QR bill?", "Show overdue invoices"},
@@ -113,8 +26,12 @@ var refusals = map[string]struct{ text, overdue string }{
 }
 
 // refusal is the fixed answer to an off-topic message, in its language, with a way back to the business.
-func refusal(sess store.Session, message string) turn {
-	r := refusals[language(message)]
+func refusal(sess store.Session, lang string) turn {
+	base, _, _ := strings.Cut(lang, "-")
+	r, ok := refusals[strings.ToLower(base)]
+	if !ok {
+		r = refusals["en"]
+	}
 	t := turn{Text: r.text}
 	if permissions.Allows(sess.Role, sess.Scopes, "read:invoices") {
 		t.Actions = []Action{{ID: "list_overdue_invoices", Label: r.overdue}}
