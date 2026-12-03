@@ -100,6 +100,8 @@ const consented: HeidiUsage = {
     current_version: 'v1',
     changed_at: null,
     changed_by: '',
+    method: null,
+    language: null,
   },
 }
 

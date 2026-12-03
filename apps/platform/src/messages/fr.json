@@ -255,6 +255,7 @@
   "aiApprovalGranted": "Accordé",
   "aiApprovalNotGranted": "Non accordé",
   "aiApprovalGrantedOn": "Vous avez autorisé l'IA le {date}. Heidi, l'import par IA, la lecture des justificatifs et le classement automatique de vos fichiers l'utilisent.",
+  "aiApprovalRecordCheckbox": "Autorisé en cochant la case dans la fenêtre d'autorisation de l'IA. L'avis était affiché en {language}.",
   "aiApprovalAskedOnUse": "La question vous sera posée avant votre prochaine utilisation d'une fonction d'IA.",
   "aiApprovalWithdraw": "Retirer l'accord",
   "aiApprovalWithdrawTitle": "Retirer l'accord pour l'IA ?",
@@ -7097,5 +7098,6 @@
   "attachFromComputerTip": "Enregistré avec les documents du client, puis joint. Vous pouvez aussi déposer des fichiers ici.",
   "attachFromDocuments": "Depuis Documents",
   "attachmentsTooLargeForEmail": "Ces fichiers totalisent {size} ; un e-mail peut en contenir au plus {max}. Retirez-en quelques-uns, ou téléchargez-les pour les envoyer vous-même.",
-  "sendNowTip": "L'envoie maintenant par e-mail au client, avec son PDF et le message habituel. Pour modifier l'e-mail ou joindre des fichiers, utilisez le trombone."
+  "sendNowTip": "L'envoie maintenant par e-mail au client, avec son PDF et le message habituel. Pour modifier l'e-mail ou joindre des fichiers, utilisez le trombone.",
+  "aiApprovalAccept": "J’ai lu ce que Helvetly envoie au fournisseur d’IA et j’accepte d’utiliser les fonctions d’IA dans cet espace de travail."
 }

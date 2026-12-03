@@ -56,7 +56,7 @@ func (e *env) withAI(allowance aimodel.Allowance) *fakeModel {
 
 func (e *env) consent(b *browser, granted bool) {
 	e.t.Helper()
-	if err := e.st.SetAIConsent(context.Background(), b.workspace, b.user, granted, time.Now()); err != nil {
+	if err := e.st.SetAIConsent(context.Background(), b.workspace, b.user, granted, "", "", time.Now()); err != nil {
 		e.t.Fatal(err)
 	}
 }

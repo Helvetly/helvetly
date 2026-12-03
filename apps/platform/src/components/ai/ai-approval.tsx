@@ -1,6 +1,7 @@
 'use client'
 import { Button } from '@helvetly/ui/components/button'
 import { Callout } from '@helvetly/ui/components/callout'
+import { Checkbox } from '@helvetly/ui/components/checkbox'
 import {
   Dialog,
   DialogContent,
@@ -108,11 +109,15 @@ export function AIApprovalProvider({ children }: { children: ReactNode }) {
   const returnFocus = useRef<HTMLElement | null>(null)
 
   /** Answers ask, unless a newer question or another identity has replaced it. */
+  // The approval is an explicit act: the person ticks that they read this version of the notice and agree, then
+  // approves. A changed notice (or the dialog shown again) needs a new tick.
+  const [acceptedVersion, setAcceptedVersion] = useState<string | null>(null)
   const settle = useCallback((ask: Ask, approved: boolean) => {
     if (pending.current !== ask) return
     pending.current = null
     returnFocus.current = ask.invoker
     setOpen(false)
+    setAcceptedVersion(null)
     ask.resolve(approved)
   }, [])
 
@@ -126,8 +131,13 @@ export function AIApprovalProvider({ children }: { children: ReactNode }) {
     }
   }, [identity, settle])
 
-  const approve = useMutation<{ data: HeidiConsent }, Error, { ask: Ask; version: string }>({
-    mutationFn: ({ version }) => heidiApi.setConsent(true, version),
+  const approve = useMutation<
+    { data: HeidiConsent },
+    Error,
+    { ask: Ask; version: string; language: string }
+  >({
+    mutationFn: ({ version, language }) =>
+      heidiApi.setConsent({ granted: true, version, language, method: 'checkbox' }),
     onSuccess: ({ data }, { ask }) => {
       // A late answer for a question already dropped (Not now, another workspace) changes nothing here.
       if (pending.current !== ask || current.current !== ask.identity) return
@@ -184,6 +194,7 @@ export function AIApprovalProvider({ children }: { children: ReactNode }) {
 
   const value = useMemo(() => ({ ensure }), [ensure])
   const text = notice.data?.notice
+  const accepted = open && !!text && acceptedVersion === text.version
 
   return (
     <Context.Provider value={value}>
@@ -195,7 +206,7 @@ export function AIApprovalProvider({ children }: { children: ReactNode }) {
         }}
       >
         <DialogContent
-          className="max-h-[calc(100svh-2rem)] overflow-y-auto sm:max-w-2xl"
+          className="max-h-[calc(100svh-2rem)] overflow-y-auto sm:max-w-4xl"
           // Until the notice arrives there is no lead to describe the dialog.
           {...(text ? {} : { 'aria-describedby': undefined })}
           // The dialog has no trigger: focus goes back to whatever asked, if it is still on the page.
@@ -266,6 +277,19 @@ export function AIApprovalProvider({ children }: { children: ReactNode }) {
           >
             {translate('aiApprovalPrivacyLink')}
           </a>
+          {text && (
+            <label className="flex items-start gap-2.5 rounded-lg border p-3 text-body-sm">
+              <Checkbox
+                className="mt-0.5"
+                checked={accepted}
+                disabled={approve.isPending}
+                onCheckedChange={(checked) =>
+                  setAcceptedVersion(checked === true && text ? text.version : null)
+                }
+              />
+              <span className="text-pretty">{translate('aiApprovalAccept')}</span>
+            </label>
+          )}
           <DialogFooter>
             <Button
               variant="outline"
@@ -275,11 +299,15 @@ export function AIApprovalProvider({ children }: { children: ReactNode }) {
               {translate('aiApprovalNotNow')}
             </Button>
             <Button
-              disabled={approve.isPending || !text || notice.isFetching}
+              disabled={approve.isPending || !text || notice.isFetching || !accepted}
               onClick={() =>
                 pending.current &&
                 text &&
-                approve.mutate({ ask: pending.current, version: text.version })
+                approve.mutate({
+                  ask: pending.current,
+                  version: text.version,
+                  language: text.language,
+                })
               }
             >
               {approve.isPending

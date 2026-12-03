@@ -434,7 +434,7 @@ func TestCleanSuggestion(t *testing.T) {
 func (e *env) approvedOwner(name, role string) (*browser, string) {
 	e.t.Helper()
 	b, ws := e.person(name, role)
-	if err := e.st.SetAIConsent(context.Background(), ws, b.userID, true, time.Now()); err != nil {
+	if err := e.st.SetAIConsent(context.Background(), ws, b.userID, true, "", "", time.Now()); err != nil {
 		e.t.Fatal(err)
 	}
 	return b, ws
@@ -447,7 +447,7 @@ func TestSuggestNeedsThePersonsOwnAIApproval(t *testing.T) {
 	e.svc.SetNamer(namer)
 	owner, ws := e.person("My workspace", "owner")
 	other := e.join(ws, "owner")
-	if err := e.st.SetAIConsent(context.Background(), ws, other.userID, true, time.Now()); err != nil {
+	if err := e.st.SetAIConsent(context.Background(), ws, other.userID, true, "", "", time.Now()); err != nil {
 		t.Fatal(err)
 	}
 	if code, body := e.do(owner, http.MethodPost, path, ask("Muster GmbH")); code != http.StatusForbidden || !strings.Contains(fmt.Sprint(body), "ai_consent_required") {

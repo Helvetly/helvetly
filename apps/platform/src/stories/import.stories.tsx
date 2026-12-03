@@ -411,6 +411,9 @@ export const ApprovalApprove: Story = {
   play: async () => {
     await chooseAndRead()
     const ask = await body().findByRole('dialog', { name: aiNotice.title })
+    await userEvent.click(
+      within(ask).getByRole('checkbox', { name: /I have read what Helvetly sends/ }),
+    )
     await userEvent.click(within(ask).getByRole('button', { name: 'Approve and continue' }))
     await expect(await body().findByText('Reading part 2 of 5')).toBeVisible()
     await expect(uploads).toBe(1)
@@ -455,12 +458,18 @@ export const ApprovalNoticeChanged: Story = {
     await chooseAndRead()
     const ask = await body().findByRole('dialog', { name: aiNotice.title })
     await expect(ask).toHaveAccessibleDescription('The earlier notice.')
+    await userEvent.click(
+      within(ask).getByRole('checkbox', { name: /I have read what Helvetly sends/ }),
+    )
     await userEvent.click(within(ask).getByRole('button', { name: 'Approve and continue' }))
     await expect(await within(ask).findByRole('status')).toHaveTextContent(
       'This notice has changed since it was shown',
     )
     await waitFor(() => expect(ask).toHaveAccessibleDescription(aiNotice.lead))
     await expect(uploads).toBe(0)
+    await userEvent.click(
+      within(ask).getByRole('checkbox', { name: /I have read what Helvetly sends/ }),
+    )
     await userEvent.click(within(ask).getByRole('button', { name: 'Approve and continue' }))
     await expect(await body().findByText('Reading part 2 of 5')).toBeVisible()
     await expect(uploads).toBe(1)

@@ -255,6 +255,7 @@
   "aiApprovalGranted": "Zugestimmt",
   "aiApprovalNotGranted": "Nicht zugestimmt",
   "aiApprovalGrantedOn": "Sie haben der KI-Nutzung am {date} zugestimmt. Heidi, KI-Import, das Lesen von Belegen und das automatische Ablegen Ihrer Uploads nutzen sie.",
+  "aiApprovalRecordCheckbox": "Zugestimmt mit dem Kontrollkästchen im Dialog zur KI-Freigabe. Der Hinweis wurde auf {language} angezeigt.",
   "aiApprovalAskedOnUse": "Sie werden gefragt, bevor Sie das nächste Mal eine KI-Funktion nutzen.",
   "aiApprovalWithdraw": "Zustimmung widerrufen",
   "aiApprovalWithdrawTitle": "KI-Zustimmung widerrufen?",
@@ -7097,5 +7098,6 @@
   "attachFromComputerTip": "Wird bei den Dokumenten des Kunden gespeichert und dann angehängt. Sie können Dateien auch hierher ziehen.",
   "attachFromDocuments": "Aus Dokumente",
   "attachmentsTooLargeForEmail": "Diese Dateien ergeben zusammen {size}; eine E-Mail kann höchstens {max} tragen. Entfernen Sie einige, oder laden Sie sie herunter und senden Sie sie selbst.",
-  "sendNowTip": "Sendet es jetzt per E-Mail an den Kunden, mit dem PDF und der üblichen Nachricht. Um die E-Mail zu ändern oder Dateien anzuhängen, verwenden Sie die Büroklammer."
+  "sendNowTip": "Sendet es jetzt per E-Mail an den Kunden, mit dem PDF und der üblichen Nachricht. Um die E-Mail zu ändern oder Dateien anzuhängen, verwenden Sie die Büroklammer.",
+  "aiApprovalAccept": "Ich habe gelesen, was Helvetly an den KI-Anbieter sendet, und stimme der Nutzung der KI-Funktionen in diesem Arbeitsbereich zu."
 }

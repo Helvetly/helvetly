@@ -126,9 +126,15 @@ test('approving writes only the own approval, runs the action once, and is not a
   await screen.findByRole('dialog')
   // A second action while asking does not run behind the dialog (the page is inert, so no pointer).
   fireEvent.click(screen.getByRole('button', { name: 'Ask Heidi', hidden: true }))
+  await userEvent.click(
+    await screen.findByRole('checkbox', { name: /I have read what Helvetly sends/ }),
+  )
   await userEvent.click(screen.getByRole('button', { name: 'Approve and continue' }))
   await waitFor(() => expect(answers.toSorted()).toEqual([false, true]))
-  expect(puts).toEqual([{ granted: true, version: aiNotice.version }])
+  // the checkbox approval names the version and the language the notice was served in
+  expect(puts).toEqual([
+    { granted: true, version: aiNotice.version, language: 'en', method: 'checkbox' },
+  ])
   await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
   await run()
   await waitFor(() => expect(answers).toHaveLength(3))
@@ -186,6 +192,9 @@ test('a late approval from the previous workspace neither answers a newer questi
   )
   const { client, answers, act: run } = setup('ws_a')
   await run()
+  await userEvent.click(
+    await screen.findByRole('checkbox', { name: /I have read what Helvetly sends/ }),
+  )
   await userEvent.click(await screen.findByRole('button', { name: 'Approve and continue' }))
   act(() =>
     client.setQueryData(queryKeys.session, {
@@ -319,12 +328,14 @@ test('a notice that fails to load cannot be approved; trying again shows it', as
   fail = false
   await userEvent.click(screen.getByRole('button', { name: 'Try again' }))
   await screen.findByRole('dialog', { name: aiNotice.title })
+  expect(screen.getByRole('button', { name: 'Approve and continue' })).toBeDisabled()
+  await userEvent.click(screen.getByRole('checkbox', { name: /I have read what Helvetly sends/ }))
   expect(screen.getByRole('button', { name: 'Approve and continue' })).toBeEnabled()
   expect(puts).toEqual([])
 })
 
 test('a notice that changed while shown is shown again and approved only when the person approves it', async () => {
-  const old = { ...aiNotice, version: '2000-01-01', lead: 'The earlier notice.' }
+  const old = { ...aiNotice, version: '2000-01-01', language: 'de', lead: 'The earlier notice.' }
   let reads = 0
   const puts: { granted: boolean; version: string }[] = []
   server.use(
@@ -352,18 +363,26 @@ test('a notice that changed while shown is shown again and approved only when th
   await run()
   const dialog = await screen.findByRole('dialog')
   await waitFor(() => expect(dialog).toHaveAccessibleDescription('The earlier notice.'))
+  await userEvent.click(
+    await screen.findByRole('checkbox', { name: /I have read what Helvetly sends/ }),
+  )
   await userEvent.click(screen.getByRole('button', { name: 'Approve and continue' }))
   expect(await within(dialog).findByRole('status')).toHaveTextContent(
     'This notice has changed since it was shown',
   )
   await waitFor(() => expect(dialog).toHaveAccessibleDescription(aiNotice.lead))
   expect(answers).toEqual([]) // never approved on the person's behalf
-  expect(puts).toEqual([{ granted: true, version: '2000-01-01' }])
+  expect(puts).toEqual([
+    { granted: true, version: '2000-01-01', language: 'de', method: 'checkbox' },
+  ])
+  await userEvent.click(
+    await screen.findByRole('checkbox', { name: /I have read what Helvetly sends/ }),
+  )
   await userEvent.click(screen.getByRole('button', { name: 'Approve and continue' }))
   await waitFor(() => expect(answers).toEqual([true]))
   expect(puts).toEqual([
-    { granted: true, version: '2000-01-01' },
-    { granted: true, version: aiNotice.version },
+    { granted: true, version: '2000-01-01', language: 'de', method: 'checkbox' },
+    { granted: true, version: aiNotice.version, language: 'en', method: 'checkbox' },
   ])
 })
 
