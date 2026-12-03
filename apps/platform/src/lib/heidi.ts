@@ -1,7 +1,8 @@
 // Heidi, typed by hand from docs/heidi-contract.md.
-import { locale } from '@helvetly/i18n'
+import { isLocale, locale } from '@helvetly/i18n'
 
 import { request, respond } from '@/lib/api'
+import { heidiHref, isHeidiTheme, type HeidiTheme } from '@/lib/heidi-ui'
 import { translate } from '@/lib/i18n'
 import { IMPORT_ACCEPT } from '@/lib/imports'
 import { STATUS_LABELS, type DisplayStatus } from '@/lib/invoices'
@@ -16,6 +17,11 @@ export type HeidiAction =
   | { id: 'create_invoice'; label: string }
   | { id: 'list_overdue_invoices'; label: string }
   | { id: 'send_invoice'; invoice_id: string; label: string; subject: string }
+  // Client actions (lib/heidi-ui.ts): the button does in this browser what the menus do by hand.
+  | { id: 'set_language'; label: string; value: string }
+  | { id: 'set_theme'; label: string; value: HeidiTheme }
+  | { id: 'toggle_sidebar'; label: string }
+  | { id: 'open_page'; label: string; href: string }
 
 /** A workspace record shown as a card under an answer; it opens in place. */
 export type HeidiRecord =
@@ -245,8 +251,15 @@ function isAction(value: unknown): value is HeidiAction {
       return isString(value.occurrence_id)
     case 'send_invoice':
       return isString(value.invoice_id) && isString(value.subject)
+    case 'set_language':
+      return isString(value.value) && isLocale(value.value)
+    case 'set_theme':
+      return isHeidiTheme(value.value)
+    case 'open_page':
+      return isString(value.href) && heidiHref(value.href) === value.href
     case 'create_invoice':
     case 'list_overdue_invoices':
+    case 'toggle_sidebar':
       return true
     default:
       return false

@@ -1,0 +1,96 @@
+{
+  "languages": ["en", "de", "fr", "it", "nl", "cs", "sv"],
+  "themes": ["light", "dark", "system"],
+  "pages": {
+    "/": { "need": "", "params": [] },
+    "/invoices": {
+      "need": "read:invoices",
+      "params": [
+        "q",
+        "status",
+        "kind",
+        "client",
+        "from",
+        "to",
+        "min",
+        "max",
+        "sort",
+        "id",
+        "compose",
+        "import"
+      ]
+    },
+    "/invoices/new": { "need": "write:invoices", "params": ["client"] },
+    "/quotes": {
+      "need": "read:invoices",
+      "params": ["q", "status", "client", "from", "to", "min", "max", "sort", "id", "new", "import"]
+    },
+    "/clients": {
+      "need": "read:clients",
+      "params": ["q", "status", "type", "city", "sort", "id", "new", "import"]
+    },
+    "/engagements": { "need": "read:engagements", "params": ["q", "sort", "id", "new", "import"] },
+    "/expenses": {
+      "need": "read:expenses",
+      "params": [
+        "q",
+        "category",
+        "from",
+        "to",
+        "min",
+        "max",
+        "receipt",
+        "view",
+        "sort",
+        "id",
+        "new",
+        "import"
+      ]
+    },
+    "/products": {
+      "need": "read:products",
+      "params": ["q", "status", "type", "sort", "id", "new", "import"]
+    },
+    "/documents": {
+      "need": "read:documents",
+      "params": [
+        "q",
+        "view",
+        "folder",
+        "group",
+        "client",
+        "kind",
+        "type",
+        "from",
+        "to",
+        "year",
+        "sort",
+        "file"
+      ]
+    },
+    "/scheduling": { "need": "read:scheduling", "params": ["view", "date", "session"] },
+    "/books": { "need": "read:periods", "params": [] },
+    "/books/vat-return": { "need": "read:vat-return", "params": [] },
+    "/books/ledger": { "need": "read:ledger", "params": [] },
+    "/members": { "need": "read:members", "params": ["q", "role", "view"] },
+    "/employees": {
+      "need": "read:employees|read:payroll",
+      "params": ["q", "status", "department", "id", "new"]
+    },
+    "/employees/payroll": { "need": "read:payroll", "params": ["month"] },
+    "/notifications": { "need": "", "params": [] },
+    "/developers": { "need": "read:api", "params": [] },
+    "/account": { "need": "", "params": [] },
+    "/settings/workspace": { "need": "read:workspace", "params": [] },
+    "/settings/company": { "need": "read:invoice-settings", "params": [] },
+    "/settings/emails": { "need": "read:workspace", "params": [] },
+    "/settings/notifications": { "need": "", "params": [] },
+    "/settings/documents": { "need": "read:invoices|read:invoice-settings", "params": [] },
+    "/settings/approvals": { "need": "read:workspace", "params": [] },
+    "/settings/employment": { "need": "read:employees|read:payroll", "params": [] },
+    "/settings/scheduling": { "need": "read:scheduling", "params": [] },
+    "/settings/billing": { "need": "read:billing", "params": [] },
+    "/settings/billing/plans": { "need": "read:billing", "params": [] },
+    "/settings/audit-log": { "need": "read:audit-log", "params": [] }
+  }
+}

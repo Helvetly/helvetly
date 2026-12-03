@@ -336,6 +336,7 @@ type Action struct {
 	Control      string `json:"control,omitempty"`
 	Value        string `json:"value,omitempty"`
 	Row          string `json:"row,omitempty"`
+	Href         string `json:"href,omitempty"` // open_page: a page and query from ui_actions.json
 	ID           string `json:"id"`
 	Label        string `json:"label"`
 	ClientID     string `json:"client_id,omitempty"`
