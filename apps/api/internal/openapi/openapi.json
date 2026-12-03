@@ -11092,6 +11092,12 @@
       "InvoiceSendInput": {
         "type": "object",
         "properties": {
+          "document_ids": {
+            "type": "array",
+            "items": { "type": "string" },
+            "maxItems": 10,
+            "description": "Files from Documents to attach besides the PDF, each one the member can read (else 422 on document_ids.N). 422 attachments_too_large when they add up to more than 25 MB or the plan's max_email_attachment_bytes."
+          },
           "expected_amount_due": {
             "type": "string",
             "description": "Refuse a send prepared for a different outstanding balance."
@@ -11605,7 +11611,12 @@
           },
           "level": { "type": ["integer", "null"], "description": "A dunning notice's step." },
           "levels": { "type": ["integer", "null"] },
-          "title": { "type": ["string", "null"], "description": "A dunning notice's title." }
+          "title": { "type": ["string", "null"], "description": "A dunning notice's title." },
+          "attachments": {
+            "type": "array",
+            "items": { "type": "string" },
+            "description": "The names of the files a member added to the email besides the document's own."
+          }
         },
         "required": [
           "id",
@@ -11618,7 +11629,8 @@
           "seq",
           "level",
           "levels",
-          "title"
+          "title",
+          "attachments"
         ]
       },
       "InvoiceDeliveryList": {

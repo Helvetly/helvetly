@@ -71,6 +71,7 @@ const history: InvoiceEmail[] = [
     kind: 'invoice',
     sent_at: '2026-11-03T14:20:00Z',
     cc: ['finance@alpenglow.ch'],
+    attachments: ['AGB 2026.pdf', 'Rapport Oktober.pdf'],
   }),
   email({ id: 'dlv_first', kind: 'invoice', sent_at: '2026-11-02T08:31:00Z' }),
 ]
@@ -78,10 +79,13 @@ const history: InvoiceEmail[] = [
 const sent: { count: number } = { count: 0 }
 const sentCount = () => sent.count
 
-const drawer = (emails: InvoiceEmail[]) =>
+const drawer = (emails: InvoiceEmail[], invoice = scheduledInvoice) =>
   pageParameters('/invoices', { id: scheduledInvoice.id }, [
-    http.get(`/api/v1/invoices/${scheduledInvoice.id}`, () =>
-      HttpResponse.json({ data: scheduledInvoice }),
+    http.get(`/api/v1/invoices/${scheduledInvoice.id}`, () => HttpResponse.json({ data: invoice })),
+    http.get(`/api/v1/invoices/${scheduledInvoice.id}/email`, () =>
+      HttpResponse.json({
+        data: { to: ['hello@alpenglow.ch'], subject: 'Rechnung', message: 'Guten Tag' },
+      }),
     ),
     http.get(`/api/v1/invoices/${scheduledInvoice.id}/emails`, () =>
       HttpResponse.json({ data: emails }),
@@ -131,6 +135,7 @@ export const History: Story = {
     await expect(item(2)).toHaveTextContent('5 days before due')
     await expect(item(3)).toHaveTextContent('Payment confirmation')
     await expect(item(4)).toHaveTextContent('Invoice sent again')
+    await expect(item(4)).toHaveTextContent('Also attached: AGB 2026.pdf, Rapport Oktober.pdf')
     await expect(item(5)).toHaveTextContent('Invoice sent')
     // The drawer never scrolls sideways, even with long recipient lists.
     const scroller = canvasElement.ownerDocument.querySelector('[role=dialog]')
@@ -148,8 +153,43 @@ export const HistoryEmpty: Story = {
   play: async ({ canvasElement }) => {
     const sheet = await openEmails(canvasElement)
     await expect(await sheet.findByText('No emails yet')).toBeVisible()
+    await expect(sheet.getByText(/Use Send at the top/)).toBeVisible()
+    // The card sends nothing itself: Send lives in the drawer's header only.
+    const card = sheet.getByText('No emails yet').closest('section')
+    await expect(card).not.toBeNull()
+    await expect(within(card ?? document.body).queryByRole('button', { name: /Send/ })).toBeNull()
   },
 }
+
+/** An invoice not sent yet: Send is one split control. Its main part opens the review as before; the paperclip
+ * opens the same email, with its attachments to add. */
+export const SplitSend: Story = {
+  parameters: drawer([], { ...scheduledInvoice, sent_at: null }),
+  play: async ({ canvasElement }) => {
+    const body = within(canvasElement.ownerDocument.body)
+    const sheet = within(await body.findByRole('dialog'))
+    const group = await sheet.findByRole('group', { name: 'Send' })
+    const main = within(group).getByRole('button', { name: 'Send' })
+    const compose = within(group).getByRole('button', { name: 'Edit email and attachments…' })
+    // One control: both parts are as tall as each other and touch.
+    await expect(main.getBoundingClientRect().height).toBe(compose.getBoundingClientRect().height)
+    await expect(
+      compose.getBoundingClientRect().left - main.getBoundingClientRect().right,
+    ).toBeLessThanOrEqual(1)
+
+    await userEvent.click(main)
+    const review = await body.findByRole('dialog', { name: 'Send by email' })
+    await userEvent.click(within(review).getByRole('button', { name: 'Cancel' }))
+    await waitFor(() => expect(body.queryByRole('dialog', { name: 'Send by email' })).toBeNull())
+
+    await userEvent.click(compose)
+    const composer = await body.findByRole('dialog', { name: 'Send by email' })
+    await expect(within(composer).getByRole('list', { name: 'Attachments' })).toBeVisible()
+    await expect(within(composer).getByRole('button', { name: 'From Documents' })).toBeVisible()
+  },
+}
+export const SplitSendDark = dark(SplitSend)
+export const SplitSendPhone = phone(SplitSend)
 
 /** An invoice with instalments: the reminders card under the schedule names the instalment that goes next, and "Send
  * reminder" in the "…" menu sends that one, the same as the card's button. */

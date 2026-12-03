@@ -36,6 +36,7 @@ import { Money } from '@/components/invoices/invoice-bits'
 import { PdfView } from '@/components/invoices/pdf-view'
 import { HeroFact, RecordHero } from '@/components/invoices/record-hero'
 import { RecordLink, useOpenHref } from '@/components/record-link'
+import { SendSplitButton } from '@/components/send-split-button'
 import { tabIcons } from '@/components/tab-icons'
 import { errorMessage } from '@/lib/api'
 import { useApproval } from '@/lib/approvals'
@@ -562,6 +563,15 @@ function PrimaryButton({
           {translate('downloadPDF2')}
         </a>
       </Button>
+    )
+  if (command === 'send')
+    return (
+      <SendSplitButton
+        label={commandLabel(command, quote)}
+        disabled={busy}
+        onSend={() => onRun('send')}
+        onCompose={() => onRun('send')}
+      />
     )
   const Icon = ACTIONS[command].icon
   return (

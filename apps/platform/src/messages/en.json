@@ -2224,7 +2224,6 @@
   "notSavedRetry": " Not saved · Retry",
   "notSent": "Not sent",
   "notSentYet": "Not sent yet",
-  "notSentYetSendItFromHereOrDownload": "Not sent yet. Send it from here, or download the PDF and send it yourself.",
   "notSet": "Not set",
   "notSharedWithAnyoneYet": "Not shared with anyone yet.",
   "notStarted": "Not started",
@@ -6989,5 +6988,12 @@
   "howAnInvoicePaidInPartsStarts": "How an invoice paid in parts starts. Each invoice can change its own.",
   "remindersInUpToTenSteps": "Reminders in up to ten steps: friendly notes before the due date, then reminders after it. Each invoice can be paused and each client left out.",
   "alsoForInstalments": "Also for instalments",
-  "alsoForInstalmentsDescription": "Each instalment gets these steps, counted from its own due date. Off: instalments get no automatic reminders; you can still send one by hand."
+  "alsoForInstalmentsDescription": "Each instalment gets these steps, counted from its own due date. Off: instalments get no automatic reminders; you can still send one by hand.",
+  "editEmailAndAttachments": "Edit email and attachments…",
+  "notSentYetUseSendAboveOrDownload": "Not sent yet. Use Send at the top, or download the PDF and send it yourself.",
+  "emailAlsoAttached": "Also attached: {names}",
+  "attachFromComputer": "From your computer",
+  "attachFromComputerTip": "Saved with the client's documents, then attached. You can also drop files here.",
+  "attachFromDocuments": "From Documents",
+  "attachmentsTooLargeForEmail": "These files add up to {size}; one email can carry at most {max}. Remove some, or download them to send yourself."
 }

@@ -3,7 +3,7 @@ import { Callout } from '@helvetly/ui/components/callout'
 import { describedBy, FormField } from '@helvetly/ui/components/form-field'
 import { formatDate, formatMoney } from '@helvetly/ui/lib/format'
 import { useQueryClient } from '@tanstack/react-query'
-import { MailX } from 'lucide-react'
+import { MailX, Send } from 'lucide-react'
 import { useState } from 'react'
 import { toast } from 'sonner'
 
@@ -117,6 +117,7 @@ export function QuoteSendDialog({ quote, onClose }: { quote: Quote; onClose: () 
         value2: quote.client.name,
       })}
       action="Send"
+      actionIcon={<Send />}
       pending={send.isPending}
       onSubmit={submit}
       onClose={onClose}

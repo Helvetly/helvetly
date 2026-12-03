@@ -1060,5 +1060,6 @@
   "Choose a day of the month (1 to 31), or 0 for its last day.": "Vyberte den v měsíci (1 až 31), nebo 0 pro jeho poslední den.",
   "Choose notice, cutoff, week or month.": "Vyberte notice, cutoff, week nebo month.",
   "Enter a time from 00:00 to 24:00.": "Zadejte čas od 00:00 do 24:00.",
-  "Choose a cancellation deadline, or null for the workspace's.": "Vyberte lhůtu pro zrušení, nebo null pro lhůtu pracovního prostoru."
+  "Choose a cancellation deadline, or null for the workspace's.": "Vyberte lhůtu pro zrušení, nebo null pro lhůtu pracovního prostoru.",
+  "The attachments are larger than one email can carry. Send fewer files, or download them to send yourself.": "Přílohy jsou větší, než jeden e-mail unese. Pošlete méně souborů, nebo je stáhněte a pošlete sami."
 }

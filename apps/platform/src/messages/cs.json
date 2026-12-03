@@ -2224,7 +2224,6 @@
   "notSavedRetry": " Neuloženo · Zkusit znovu",
   "notSent": "Neposláno",
   "notSentYet": "Ještě neodesláno",
-  "notSentYetSendItFromHereOrDownload": "Ještě neodesláno. Odešlete je odsud, nebo stáhněte PDF a odešlete je sami.",
   "notSet": "Nenastaveno",
   "notSharedWithAnyoneYet": "Dosud nesdíleno s nikým.",
   "notStarted": "Nezahájeno",
@@ -6989,5 +6988,12 @@
   "howAnInvoicePaidInPartsStarts": "Jak začíná faktura placená ve splátkách. Každá faktura si to může změnit.",
   "remindersInUpToTenSteps": "Upomínky až v deseti krocích: přátelská upozornění před splatností, po ní upomínky. Každou fakturu lze pozastavit a každého klienta vynechat.",
   "alsoForInstalments": "I pro splátky",
-  "alsoForInstalmentsDescription": "Každá splátka projde těmito kroky, počítanými od jejího vlastního data splatnosti. Vypnuto: splátky nedostávají automatické upomínky; ručně ji můžete poslat i nadále."
+  "alsoForInstalmentsDescription": "Každá splátka projde těmito kroky, počítanými od jejího vlastního data splatnosti. Vypnuto: splátky nedostávají automatické upomínky; ručně ji můžete poslat i nadále.",
+  "editEmailAndAttachments": "Upravit e-mail a přílohy…",
+  "notSentYetUseSendAboveOrDownload": "Zatím neodesláno. Použijte Odeslat nahoře, nebo si PDF stáhněte a pošlete ho sami.",
+  "emailAlsoAttached": "Také přiloženo: {names}",
+  "attachFromComputer": "Z počítače",
+  "attachFromComputerTip": "Uloží se k dokumentům klienta a pak se přiloží. Soubory sem můžete také přetáhnout.",
+  "attachFromDocuments": "Z Dokumentů",
+  "attachmentsTooLargeForEmail": "Tyto soubory mají dohromady {size}; jeden e-mail unese nejvýše {max}. Některé odeberte, nebo je stáhněte a pošlete sami."
 }
