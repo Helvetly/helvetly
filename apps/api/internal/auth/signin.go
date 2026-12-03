@@ -28,6 +28,11 @@ func (s *Service) signInIdentity(ctx context.Context, q store.Q, id identity, ti
 	if err != nil {
 		return newSession{}, err
 	}
+	if created {
+		if err := q.QueueAdminAlert(ctx, signupAlert(user, id.provider, signInZone(timezone), s.now())); err != nil {
+			return newSession{}, err
+		}
+	}
 	ns, err := s.signInUser(ctx, q, user, timezone, next)
 	ns.createdAccount = created
 	return ns, err
@@ -119,9 +124,6 @@ func (s *Service) upsertUser(ctx context.Context, q store.Q, id identity) (store
 				return store.User{}, false, err
 			}
 			created = true
-			if err := q.QueueAdminAlert(ctx, "New sign-up\nUser: "+store.NameAndEmail(u.Name, u.Email)); err != nil {
-				return store.User{}, false, err
-			}
 		} else if err != nil {
 			return store.User{}, false, err
 		}
