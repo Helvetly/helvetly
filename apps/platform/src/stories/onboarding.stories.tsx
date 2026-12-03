@@ -508,8 +508,7 @@ export const AllSteps: Story = {
     await TermsRequired.play?.(context)
     const done = within(await step(context.canvasElement, 'done'))
     await userEvent.click(done.getByRole('checkbox', { name: /I accept the Terms of Service/ }))
-    await expect(done.getByRole('heading', { name: 'You’re all set, Anna Muster' })).toBeVisible()
-    await expect(done.getByText('Your company is ready to issue invoices')).toBeVisible()
+    await expect(done.getByRole('heading', { name: 'One last step' })).toBeVisible()
     await Promise.all(
       [/Add your first client/, /Create an invoice/].map((name) =>
         waitFor(() => expect(done.getByRole('button', { name })).toBeEnabled()),

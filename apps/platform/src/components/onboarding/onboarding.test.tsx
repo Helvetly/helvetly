@@ -877,8 +877,12 @@ describe('the welcome', () => {
     await user.click(consent)
     expect(dashboard).toBeDisabled()
     expect(firstClient).toBeDisabled()
-    await user.click(consent)
-    expect(screen.getByRole('heading', { name: 'You’re all set, Anna Muster' })).toBeInTheDocument()
+    // Clicking the agreement's text ticks the box too, and ticking it changes nothing else on the step.
+    await user.click(screen.getByText(/I accept the/))
+    expect(consent).toBeChecked()
+    expect(dashboard).toBeEnabled()
+    expect(screen.getByRole('heading', { name: 'One last step' })).toBeInTheDocument()
+    expect(screen.getByText('Accept both to finish setup.')).toBeInTheDocument()
     // The UID follows the invoice language.
     expect(saved[1]).toMatchObject({
       language: 'fr',

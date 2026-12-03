@@ -24,11 +24,9 @@ import {
   ArrowLeft,
   ArrowRight,
   BookOpenCheck,
-  Check,
   FileText,
   FileUp,
   Landmark,
-  PartyPopper,
   ReceiptText,
   UserPlus,
   UsersRound,
@@ -409,7 +407,6 @@ export function WelcomePage({ session }: { session: Session }) {
               {step === 'done' && (
                 <DoneStep
                   heading={heading}
-                  name={confirmedName}
                   choosePlan={Boolean(session.plan_choice_required)}
                   settings={settings.data}
                   busy={busy}
@@ -1187,7 +1184,6 @@ const PITCH = [
 
 function DoneStep({
   heading,
-  name,
   choosePlan,
   settings,
   busy,
@@ -1200,7 +1196,6 @@ function DoneStep({
   onClose,
 }: {
   heading: HeadingRef
-  name: string | null
   choosePlan: boolean
   settings: InvoiceSettings | undefined
   busy: boolean
@@ -1215,76 +1210,48 @@ function DoneStep({
 }) {
   const missing = settings?.missing_fields ?? []
   const disabled = busy || !accepted
-  const StatusIcon = accepted ? PartyPopper : FileText
-  // What is set up is a quiet confirmation; what is still needed to issue invoices is a warning with its way out.
-  const ready: { key: string; text: string }[] =
-    accepted && settings
-      ? [
-          ...(missing.length === 0
-            ? [{ key: 'company', text: translate('yourCompanyIsReadyToIssueInvoices') }]
-            : []),
-          ...(settings.logo_url ? [{ key: 'logo', text: translate('yourLogoIsOnEveryPDF') }] : []),
-        ]
-      : []
   return (
     <div>
       <div className="flex size-14 items-center justify-center rounded-2xl bg-primary/5 text-primary ring-1 ring-border">
-        <StatusIcon
-          className={cn(
-            'size-7 stroke-[1.75]',
-            accepted && 'motion-safe:animate-[bounce_1s_ease-in-out_2]',
-          )}
-        />
+        <FileText className="size-7 stroke-[1.75]" />
       </div>
       <div className="mt-6">
-        {accepted ? (
-          <StepHeader
-            heading={heading}
-            title={name ? translate('youReAllSetNamed', { name }) : translate('youReAllSet')}
-          >
-            {choosePlan
-              ? translate('onboardingChoosePlanHint')
-              : onAskHeidi
-                ? translate('hereIsWhereMostPeopleStartHeidiIsOne')
-                : translate('hereIsWhereMostPeopleStart')}
-          </StepHeader>
-        ) : (
-          <StepHeader heading={heading} title={translate('onboardingTermsTitle')}>
-            {translate(choosePlan ? 'onboardingTermsLeadPlan' : 'onboardingTermsLead')}
-          </StepHeader>
-        )}
+        <StepHeader heading={heading} title={translate('onboardingTermsTitle')}>
+          {translate(choosePlan ? 'onboardingTermsLeadPlan' : 'onboardingTermsLead')}
+        </StepHeader>
       </div>
 
-      {!accepted && (
-        <ul aria-label={translate('whatHelvetlyDoesForYou')} className="mt-5 grid gap-2">
-          {PITCH.map(({ key, icon: Icon }) => (
-            <li key={key} className="flex items-start gap-2.5 text-sm">
-              <Icon aria-hidden className="mt-0.5 size-4 shrink-0 text-primary" />
-              <span className="min-w-0 wrap-anywhere">{translate(key)}</span>
-            </li>
-          ))}
-        </ul>
-      )}
+      <ul aria-label={translate('whatHelvetlyDoesForYou')} className="mt-5 grid gap-2">
+        {PITCH.map(({ key, icon: Icon }) => (
+          <li key={key} className="flex items-start gap-2.5 text-sm">
+            <Icon aria-hidden className="mt-0.5 size-4 shrink-0 text-primary" />
+            <span className="min-w-0 wrap-anywhere">{translate(key)}</span>
+          </li>
+        ))}
+      </ul>
 
-      <div className="mt-5 flex items-start gap-3 rounded-xl border px-4 py-3">
+      {/* The whole box is the label: clicking its text ticks the box, its links still open the terms. */}
+      <label
+        htmlFor="onboarding-legal-accept"
+        className="mt-5 flex cursor-pointer items-start gap-3 rounded-xl border px-4 py-3"
+      >
         <Checkbox
+          id="onboarding-legal-accept"
           className="mt-0.5"
           required
           checked={accepted}
           disabled={busy || !termsAvailable}
           aria-labelledby="onboarding-legal-agreement"
-          aria-describedby={accepted ? undefined : 'onboarding-legal-hint'}
+          aria-describedby="onboarding-legal-hint"
           onCheckedChange={(checked) => onAccept(checked === true)}
         />
         <div className="grid gap-1 text-sm">
-          <p id="onboarding-legal-agreement">{termsAgreement()}</p>
-          {!accepted && (
-            <p id="onboarding-legal-hint" className="text-muted-foreground">
-              {translate(termsAvailable ? 'onboardingTermsRequired' : 'onboardingTermsReload')}
-            </p>
-          )}
+          <span id="onboarding-legal-agreement">{termsAgreement()}</span>
+          <span id="onboarding-legal-hint" className="text-muted-foreground">
+            {translate(termsAvailable ? 'onboardingTermsRequired' : 'onboardingTermsReload')}
+          </span>
         </div>
-      </div>
+      </label>
       {missing.length > 0 && (
         <output className="mt-7 block">
           <Callout
@@ -1310,19 +1277,6 @@ function DoneStep({
             )}
           </Callout>
         </output>
-      )}
-      {ready.length > 0 && (
-        <ul
-          aria-label={translate('whatIsSetUp')}
-          className={cn('grid gap-1.5', missing.length ? 'mt-4' : 'mt-7')}
-        >
-          {ready.map((item) => (
-            <li key={item.key} className="flex items-center gap-2 text-sm text-muted-foreground">
-              <Check aria-hidden className="size-4 shrink-0 text-success" />
-              <span className="min-w-0 wrap-anywhere">{item.text}</span>
-            </li>
-          ))}
-        </ul>
       )}
       {!choosePlan && (
         <div className="mt-6 grid gap-2.5 sm:grid-cols-2">
