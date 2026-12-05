@@ -107,12 +107,17 @@ func (q Q) PrivateRevisionAddresses(ctx context.Context, workspace, user, afterR
 	return addresses, rows.Err()
 }
 
-// GrantPrivateRevision accepts retries of the same signed grant and only the revision author's writes.
+// A numbering successor must still hold their grant while issuing the next one.
 func (q Q) GrantPrivateRevision(ctx context.Context, workspace, author, record, revision, recipient, resource string, grant []byte) (bool, error) {
 	tag, err := q.db.Exec(ctx, `WITH granted AS (INSERT INTO private_revision_grants (workspace_id,record_id,revision_id,recipient_id,envelope)
  SELECT r.workspace_id,r.record_id,r.revision_id,m.user_id,$6 FROM private_record_revisions r
  JOIN workspace_members m ON m.workspace_id=r.workspace_id AND m.user_id=$5
- WHERE r.workspace_id=$1 AND r.created_by=$2 AND r.record_id=$3 AND r.revision_id=$4 AND (r.read_resource=$7 OR (r.read_resource='' AND $7='invoices'))
+ WHERE r.workspace_id=$1 AND (r.created_by=$2 OR ($7='invoice-numbering' AND EXISTS (
+		SELECT 1 FROM private_revision_grants prior
+		JOIN workspace_members actor ON actor.workspace_id=prior.workspace_id AND actor.user_id=prior.recipient_id
+		WHERE (prior.workspace_id,prior.record_id,prior.revision_id)=(r.workspace_id,r.record_id,r.revision_id)
+		  AND prior.recipient_id=$2 AND actor.role='owner' FOR SHARE OF prior)))
+		AND r.record_id=$3 AND r.revision_id=$4 AND (r.read_resource=$7 OR (r.read_resource='' AND $7='invoices'))
  ON CONFLICT (workspace_id,record_id,revision_id,recipient_id) DO UPDATE SET envelope=EXCLUDED.envelope
  WHERE private_revision_grants.envelope=EXCLUDED.envelope RETURNING workspace_id,record_id,revision_id)
  UPDATE private_record_revisions r SET read_resource=$7 FROM granted g WHERE (r.workspace_id,r.record_id,r.revision_id)=(g.workspace_id,g.record_id,g.revision_id)`, workspace, author, record, revision, recipient, grant, resource)

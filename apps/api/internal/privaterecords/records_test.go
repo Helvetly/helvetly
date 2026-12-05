@@ -559,6 +559,14 @@ func TestPrivateRecordHTTP(t *testing.T) {
 	path = numbering + "/invoice-numbering-grant"
 	call(member, "GET", "", 404, nil)
 	call(successor, "GET", "", 200, nil)
+	path = numbering + "/invoice-numbering-grants/" + member.userID
+	call(successor, "PUT", successor.csrf, 204, grant)
+	path = numbering + "/invoice-numbering-grant"
+	call(member, "GET", "", 200, nil)
+	path = numbering + "/invoice-numbering-grants/" + successor.userID
+	call(successor, "DELETE", successor.csrf, 204, nil)
+	path = numbering + "/invoice-numbering-grants/" + member.userID
+	call(successor, "PUT", successor.csrf, 409, grant)
 	var exportQuery string
 	for _, table := range store.WorkspaceExportTables {
 		if table.Name == "private_record_revisions" {
