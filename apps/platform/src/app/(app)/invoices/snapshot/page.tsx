@@ -77,6 +77,14 @@ function Snapshot({ workspace, user }: { workspace: string; user: string }) {
       </label>
       {failed && <p role="alert">{translate('draftCopyFailed')}</p>}
       {invoice && <>
+        {invoice.buyer && <section>
+          <h2>{translate('billedTo')}</h2>
+          <p>{invoice.buyer.name}</p>
+          <p>{[invoice.buyer.street, invoice.buyer.street_number, invoice.buyer.apt].filter(Boolean).join(' ')}</p>
+          <p>{[invoice.buyer.zip, invoice.buyer.city, invoice.buyer.country].filter(Boolean).join(' ')}</p>
+          {invoice.buyer.vat_number && <p>{translate('vatNumber')} {invoice.buyer.vat_number}</p>}
+          {invoice.buyer.email && <p>{invoice.buyer.email}</p>}
+        </section>}
         <InvoiceLineSummary invoice={invoice} />
         <details>
           <summary>{translate('details')}</summary>

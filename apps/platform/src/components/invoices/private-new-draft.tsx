@@ -7,7 +7,7 @@ import { useState, type FormEvent } from 'react'
 
 import { getCsrfToken } from '@/lib/api'
 import { translate } from '@/lib/i18n'
-import type { LineInput } from '@/lib/invoices'
+import type { LineInput, Party } from '@/lib/invoices'
 import { privateInvoicePreview } from '@/lib/private-invoice-preview'
 
 export function PrivateNewDraft({ workspace, user, onCreated }: { workspace: string; user: string; onCreated: (id: string) => void }) {
@@ -38,8 +38,14 @@ export function PrivateNewDraft({ workspace, user, onCreated }: { workspace: str
         }
       })
       const totals = await privateInvoicePreview({ lines, discount_percent: '0', currency, vat_mode: 'exclusive' }, new AbortController().signal)
+      const buyerField = (name: string) => String(values.get(name) ?? '').trim()
+      const buyer: Party = {
+        name: buyerField('buyerName'), street: buyerField('street'), street_number: buyerField('street_number'),
+        apt: null, zip: buyerField('zip'), city: buyerField('city'), country: buyerField('country'),
+        vat_number: buyerField('vat_number') || null, email: buyerField('email') || null,
+      }
       const invoice = {
-        ...totals, currency, id: context.record, kind: 'invoice', status: 'draft', vat_mode: 'exclusive',
+        ...totals, buyer: Object.values(buyer).some(Boolean) ? buyer : null, currency, id: context.record, kind: 'invoice', status: 'draft', vat_mode: 'exclusive',
         lines: lines.map((line, i) => ({ ...line, ...totals.lines[i], id: lineIds[i] })), prepayments: [], discount_percent: '0',
       }
       await privateFileRequest(file, { operation: 'createInvoiceDraft', context, invoiceId: context.record, user, invoice, csrfToken: getCsrfToken() })
@@ -55,6 +61,17 @@ export function PrivateNewDraft({ workspace, user, onCreated }: { workspace: str
     <summary>{translate('newInvoice')}</summary>
     <form onSubmit={save}>
       <fieldset disabled={busy}>
+        <fieldset>
+          <legend>{translate('billTo')}</legend>
+          <label>{translate('name')}<Input name="buyerName" /></label>
+          <label>{translate('street')}<Input name="street" /></label>
+          <label>{translate('number')}<Input name="street_number" /></label>
+          <label>{translate('postcode')}<Input name="zip" /></label>
+          <label>{translate('city')}<Input name="city" /></label>
+          <label>{translate('country')}<Input name="country" placeholder="CH" pattern="[A-Z]{2}" /></label>
+          <label>{translate('vatNumber')}<Input name="vat_number" /></label>
+          <label>{translate('email')}<Input name="email" type="email" /></label>
+        </fieldset>
         <label>{translate('currency')}<Input required name="currency" pattern="[A-Z]{3}" defaultValue="CHF" /></label>
         {lineIds.map((id, index) => <div key={id}>
           <label>{translate('description')}<Input required name={`description-${id}`} maxLength={2000} /></label>
