@@ -24,7 +24,7 @@ export function PrivateInvoiceText({ shared = false }: { shared?: boolean }) {
   return <div key={identity}>
     <PrivateWorkspaceRecipient workspace={workspace.id} user={user.id} />
     {shared ? <SharedSettings workspace={workspace.id} user={user.id} /> :
-      <Editor workspace={workspace.id} user={user.id} canWrite={canWrite} />}
+      <Editor workspace={workspace.id} user={user.id} canWrite={canWrite} owner={session.role === "owner"} />}
   </div>
 }
 function SharedSettings({ workspace, user }: { workspace: string; user: string }) {
@@ -71,7 +71,7 @@ function SharedSettings({ workspace, user }: { workspace: string; user: string }
   </form>
 }
 
-function Editor({ workspace, user, canWrite }: { workspace: string; user: string; canWrite: boolean }) {
+function Editor({ workspace, user, canWrite, owner }: { workspace: string; user: string; canWrite: boolean; owner: boolean }) {
   const storageKey = JSON.stringify(['helvetly.private-invoice-text', workspace, user])
   const [startEmpty, setStartEmpty] = useState(false)
   const [key, setKey] = useState<File>()
@@ -92,6 +92,29 @@ function Editor({ workspace, user, canWrite }: { workspace: string; user: string
   const [scanStatus, setScanStatus] = useState('')
   const scan = useRef<AbortController | null>(null)
   useEffect(() => () => scan.current?.abort(), [])
+  const [numberingReady, setNumberingReady] = useState(false)
+  async function openNumbering() {
+    if (!key || busy) return
+    setBusy(true)
+    setError(false)
+    const find = () => privateFileRequest(key, { operation: 'findInvoiceNumbering', context: { workspace }, user })
+    try {
+      if (!(await find())) {
+        const context = { workspace, record: crypto.randomUUID(), revision: crypto.randomUUID() }
+        try {
+          await privateFileRequest(key, { operation: 'initializeInvoiceNumbering', context, user, csrfToken: getCsrfToken() })
+        } catch (error) {
+          if (!(error instanceof PrivateRevisionConflict)) throw error
+        }
+        if (!(await find())) throw new Error('Private numbering unavailable')
+      }
+      setNumberingReady(true)
+    } catch {
+      setError(true)
+    } finally {
+      setBusy(false)
+    }
+  }
   async function classifyDrafts() {
     if (!key || busy || scan.current) return
     const controller = new AbortController()
@@ -146,6 +169,7 @@ function Editor({ workspace, user, canWrite }: { workspace: string; user: string
     setDraft(undefined)
     setConflict(false)
     setError(false)
+    setNumberingReady(false)
     setKey(file)
     if (!file) return
     setBusy(true)
@@ -284,6 +308,14 @@ function Editor({ workspace, user, canWrite }: { workspace: string; user: string
             {translate('save')}
           </Button>
         </form>
+      )}
+      {owner && key && draft && (
+        <div>
+          <Button type="button" variant="outline" disabled={busy || numberingReady} onClick={() => void openNumbering()}>
+            {translate('openPrivateNumbering')}
+          </Button>
+          {numberingReady && <p role="status">{translate('privateNumberingReady')}</p>}
+        </div>
       )}
       {key && (
         <Button

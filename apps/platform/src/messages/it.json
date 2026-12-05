@@ -1,4 +1,6 @@
 {
+  "openPrivateNumbering": "Configura o sblocca la numerazione privata",
+  "privateNumberingReady": "La numerazione privata è pronta",
   "startEmptyPrivateInvoiceSettings": "Inizia con impostazioni vuote se non esiste una copia privata",
   "encryptedCopySourceAccess": "Dopo la creazione di una copia cifrata, il record originale e i relativi file restano accessibili al gestore del server.",
   "privateExpenseDirectory": "Cerca copie private delle spese",

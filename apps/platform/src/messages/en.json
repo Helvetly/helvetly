@@ -1,4 +1,6 @@
 {
+  "openPrivateNumbering": "Set up or unlock private numbering",
+  "privateNumberingReady": "Private numbering is ready",
   "startEmptyPrivateInvoiceSettings": "Start with blank settings if no private copy exists",
   "encryptedCopySourceAccess": "Creating an encrypted copy leaves the original record and its existing files accessible to the server operator.",
   "privateExpenseDirectory": "Find private expense snapshots",

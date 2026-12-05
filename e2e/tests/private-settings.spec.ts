@@ -58,6 +58,11 @@ test('two profiles with restored keys initialize one private settings revision',
     expect(writes).toHaveLength(4)
     expect(new Set(writes).size).toBe(2)
     expect(statuses.sort()).toEqual([201, 201, 409, 409])
+    for (const profile of profiles) {
+      await profile.getByRole('button', { name: 'Set up or unlock private numbering' }).click()
+      await expect(profile.getByText('Private numbering is ready')).toBeVisible()
+    }
+    expect(writes.filter(url => url.endsWith('/invoice-numbering'))).toHaveLength(1)
     const footer = 'Private footer ' + randomBytes(8).toString('hex')
     await page.getByRole('textbox', { name: 'Footer', exact: true }).fill(footer)
     const saved = page.waitForResponse(response => response.request().method() === 'PUT' && response.url().includes('/private-records/'))

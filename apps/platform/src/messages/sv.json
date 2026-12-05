@@ -1,4 +1,6 @@
 {
+  "openPrivateNumbering": "Konfigurera eller lås upp privat numrering",
+  "privateNumberingReady": "Privat numrering är klar att använda",
   "startEmptyPrivateInvoiceSettings": "Börja med tomma inställningar om det inte finns någon privat kopia",
   "encryptedCopySourceAccess": "När en krypterad kopia har skapats kan serveroperatören fortfarande komma åt den ursprungliga posten och dess filer.",
   "privateExpenseDirectory": "Hitta privata kopior av utgifter",

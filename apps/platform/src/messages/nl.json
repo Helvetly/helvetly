@@ -1,4 +1,6 @@
 {
+  "openPrivateNumbering": "Privénummering instellen of ontgrendelen",
+  "privateNumberingReady": "Privénummering is klaar voor gebruik",
   "startEmptyPrivateInvoiceSettings": "Begin met lege instellingen als er geen privékopie bestaat",
   "encryptedCopySourceAccess": "Na het maken van een versleutelde kopie blijven het oorspronkelijke record en de bijbehorende bestanden toegankelijk voor de serverbeheerder.",
   "privateExpenseDirectory": "Privékopieën van uitgaven zoeken",
