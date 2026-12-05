@@ -878,13 +878,21 @@ function SalesTaxRows({ invoice }: { invoice: Invoice }) {
         </dd>
       </div>
     )
-  const suffix = draft ? ` ${translate('salesTaxEstimate')}` : ''
+  return <TaxJurisdictions tax={tax} currency={invoice.currency} estimate={draft} />
+}
+
+function TaxJurisdictions({ tax, currency, estimate = false }: {
+  tax: NonNullable<Invoice['sales_tax']>
+  currency: string
+  estimate?: boolean
+}) {
+  const suffix = estimate ? ` ${translate('salesTaxEstimate')}` : ''
   if (tax.jurisdictions.length === 0)
     return (
       <TotalRow
         muted
         label={`${translate('salesTaxNone')}${suffix}`}
-        value={formatMoney('0.00', invoice.currency)}
+        value={formatMoney('0.00', currency)}
       />
     )
   // two taxes may share a name and rate (Los Angeles County's two transit measures): their count keeps them apart
@@ -898,7 +906,7 @@ function SalesTaxRows({ invoice }: { invoice: Invoice }) {
         key={`${base}|${nth}`}
         muted
         label={`${jurisdictionLabel(j)}${suffix}`}
-        value={formatMoney(j.amount, invoice.currency)}
+        value={formatMoney(j.amount, currency)}
       />
     )
   })
@@ -1296,7 +1304,7 @@ export function InvoiceLineSummary({ invoice, salesTax }: { invoice: Invoice; sa
               value={formatMoney(group.vat_amount, invoice.currency)}
             />
           ))}
-        {salesTax}
+        {salesTax ?? (invoice.sales_tax && <TaxJurisdictions tax={invoice.sales_tax} currency={invoice.currency} />)}
         {!isZero(invoice.rounding_amount) && (
           <TotalRow
             muted
