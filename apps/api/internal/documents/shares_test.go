@@ -101,7 +101,10 @@ func TestEncryptedDocumentGrant(t *testing.T) {
 	grant[0] = 2
 	e.fails(b, "POST", "/api/v1/documents/"+plain.ID+"/shares", map[string]any{"client_id": cli, "private_grant": grant}, 400, "invalid_request")
 	e.fails(b, "POST", path, map[string]any{"client_id": cli, "private_grant": grant[:15]}, 400, "invalid_request")
-	e.do(b, "POST", path, map[string]any{"client_id": cli, "private_grant": grant}, 204, nil)
+	for _, sender := range []string{"", "other-member"} {
+		e.do(b, "POST", path, map[string]any{"client_id": cli, "private_grant": grant, "private_grant_sender": sender}, 403, nil)
+	}
+	e.do(b, "POST", path, map[string]any{"client_id": cli, "private_grant": grant, "private_grant_sender": b.user}, 204, nil)
 	read := func(client, participant string) ([]byte, error) {
 		return e.st.PortalPrivateGrant(t.Context(), b.workspace, d.ID, client, participant, time.Now())
 	}

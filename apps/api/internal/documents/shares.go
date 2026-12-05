@@ -80,8 +80,9 @@ func (s *Service) share(w http.ResponseWriter, r *http.Request, sess store.Sessi
 		ClientID         string `json:"client_id"`
 		ExpiresInSeconds *int64 `json:"expires_in_seconds"`
 		// ParticipantID shares with one participant of the client only (their portal session sees it), never expiring.
-		ParticipantID string `json:"participant_id"`
-		PrivateGrant  []byte `json:"private_grant"`
+		ParticipantID      string `json:"participant_id"`
+		PrivateGrant       []byte `json:"private_grant"`
+		PrivateGrantSender string `json:"private_grant_sender"`
 	}
 	if !s.auth.Decode(w, r, &body) {
 		return nil
@@ -95,6 +96,10 @@ func (s *Service) share(w http.ResponseWriter, r *http.Request, sess store.Sessi
 	}
 	if private != (body.PrivateGrant != nil) || private && (len(body.PrivateGrant) != 6432 || body.PrivateGrant[0] != 2) {
 		return auth.Error(http.StatusBadRequest, "invalid_request", "Invalid encrypted file grant.", nil)
+	}
+	if private && body.PrivateGrantSender != sess.User.ID {
+		w.WriteHeader(http.StatusForbidden)
+		return nil
 	}
 	now := s.now()
 	id := doc.ID

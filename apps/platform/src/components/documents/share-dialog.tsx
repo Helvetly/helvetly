@@ -205,7 +205,7 @@ function ClientMode({ subject, onClose }: { subject: Subject; onClose: () => voi
     setFingerprint('')
   }
   const add = useShareMutation(subject.id, async (clientId: string) => {
-    let grant: string | undefined
+    let grant: { envelope: string; sender: string } | undefined
     let signer = ''
     if (privateShare) {
       if (
@@ -225,7 +225,7 @@ function ClientMode({ subject, onClose }: { subject: Subject; onClose: () => voi
           parseInt(pair, 16),
         ),
       })) as { privateGrant: string; senderFingerprint: ArrayBuffer }
-      grant = result.privateGrant
+      grant = { envelope: result.privateGrant, sender: session.user.id }
       signer = Array.from(new Uint8Array(result.senderFingerprint), (byte) =>
         byte.toString(16).padStart(2, '0'),
       ).join('')

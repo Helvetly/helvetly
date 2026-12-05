@@ -1007,11 +1007,11 @@ export const shareWithParticipant = (
   id: string,
   clientId: string,
   participantId: string,
-  privateGrant?: string,
+  privateGrant?: { envelope: string; sender: string },
 ) =>
   request<void>(`${sharePath(id)}/shares`, {
     method: 'POST',
-    json: { client_id: clientId, participant_id: participantId, private_grant: privateGrant },
+    json: { client_id: clientId, participant_id: participantId, private_grant: privateGrant?.envelope, private_grant_sender: privateGrant?.sender },
   })
 export const unshareWithParticipant = (id: string, participantId: string) =>
   request<void>(`${sharePath(id)}/shares?participant_id=${encodeURIComponent(participantId)}`, {
@@ -1021,14 +1021,14 @@ export const shareDocument = (
   id: string,
   clientId: string,
   expiresInSeconds?: number,
-  privateGrant?: string,
+  privateGrant?: { envelope: string; sender: string },
 ) =>
   request<void>(`${sharePath(id)}/shares`, {
     method: 'POST',
     json: {
       client_id: clientId,
       expires_in_seconds: expiresInSeconds,
-      private_grant: privateGrant,
+      private_grant: privateGrant?.envelope, private_grant_sender: privateGrant?.sender,
     },
   })
 /** Sets an active share's expiry in place; null: it never expires. */
