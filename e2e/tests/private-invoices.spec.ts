@@ -74,10 +74,14 @@ test('create and unlock a private invoice without sending clear invoice requests
     await restored.goto('/invoices/snapshot/')
     const card = restored.locator('details').filter({ has: restored.locator('summary', { hasText: /^Encrypted key backup$/ }) })
     await card.locator('summary').click()
-    await card.getByLabel('Unlock file').setInputFiles(key)
+    await card.getByLabel('Unlock file').setInputFiles(readerKey)
     await card.getByLabel('Encrypted key backup', { exact: true }).setInputFiles({
       name: backup.suggestedFilename(), mimeType: 'application/octet-stream', buffer: backupBytes,
     })
+    await card.getByRole('button', { name: 'Restore' }).click()
+    await expect(card.getByRole('status')).toHaveText("Key backup operation failed.")
+    await expect(restored.getByText(buyer, { exact: true })).toHaveCount(0)
+    await card.getByLabel('Unlock file').setInputFiles(key)
     await card.getByRole('button', { name: 'Restore' }).click()
     await expect(card.getByRole('status')).toHaveText('Draft revisions verified: 1.')
     await restored.goto('/invoices/snapshot/#' + recordId)
