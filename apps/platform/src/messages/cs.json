@@ -3182,7 +3182,7 @@
   "theAmountCountsAsOwedAgainAndTheStatus": "Částka se znovu počítá jako dlužná a stav se přepočítá. Použijte to k opravě chyby.",
   "theAmountCountsAsOwedBackToTheCustomer": "Částka se znovu počítá jako dlužná vůči zákazníkovi. Použijte to k opravě chyby.",
   "theAnswerStoppedBeforeItWasFinished": "Odpověď se zastavila dřív, než byla dokončena.",
-  "theAPIOffers": ", co nabízí API.",
+  "theAPIOffers": " (vše, co nabízí API).",
   "theBarcodeNumberGTIN81213Or14": "Číslo čárového kódu (GTIN-8, 12, 13 nebo 14). Pouze pro fyzické produkty.",
   "theBellInHelvetlyStillShowsThemUnlessYou": ". Zvonění v Helvetly je stále zobrazuje, pokud to také nevypnete.",
   "theBillingEmail": " · fakturační e-mail",

@@ -10,7 +10,6 @@
   "done": "Erledigt: Hier ist nichts mehr zu tun.",
   "fallback.title": "In Ihrem Arbeitsbereich ist etwas passiert",
   "sessions": "{count, plural, one {# Termin} other {# Termine}}",
-
   "action.default": "Helvetly öffnen",
   "action.openDocuments": "Dokumente öffnen",
   "action.invoice.paid": "Rechnung ansehen",
@@ -61,7 +60,6 @@
   "action.scheduling.calendar_disconnected": "Wieder verbinden",
   "action.scheduling.event_detached": "Termin öffnen",
   "action.documents.zip_ready": "ZIP herunterladen",
-
   "invoice.paid.title": "Rechnung {number} wurde bezahlt",
   "invoice.paid.body": "{money}{client, select, none {} other { von {client}}} erhalten.",
   "invoice.partly_paid.title": "Rechnung {number} wurde teilweise bezahlt",
@@ -80,7 +78,6 @@
   "einvoice.delivered.body": "Über {channel, select, none {den Kanal} other {{channel}}}.",
   "client.change_requested.title": "{client, select, none {Ein Kunde} other {{client}}} möchte die Rechnungsangaben ändern",
   "client.change_requested.body": "{contact, select, none {Der Kunde} other {{contact}}} hat die Änderung im Kundenportal gesendet. Genehmigen oder lehnen Sie sie auf der Seite des Kunden ab.",
-
   "approval.requested.title": "{actor, select, none {Ein Teammitglied} other {{actor}}} bittet Sie, {kind, select, quote {die Offerte{client, select, none {} other { für {client}}}} expense {die Ausgabe{client, select, none {} other { von {client}}}} credit_note {die Gutschrift{client, select, none {} other { für {client}}}} debit_note {die Belastungsanzeige{client, select, none {} other { für {client}}}} corrected {die korrigierte Rechnung{client, select, none {} other { für {client}}}} proforma {die Proforma-Rechnung{client, select, none {} other { für {client}}}} other {die Rechnung{client, select, none {} other { für {client}}}}} freizugeben",
   "approval.requested.body": "{kind, select, quote {sie wird nach der Freigabe gesendet.} expense {sie wird nach der Freigabe verbucht.} other {sie wird nach der Freigabe ausgestellt.}}",
   "approval.approved.title": "{kind, select, quote {Ihre Offerte{client, select, none {} other { für {client}}}} expense {Ihre Ausgabe{client, select, none {} other { von {client}}}} credit_note {Ihre Gutschrift{client, select, none {} other { für {client}}}} debit_note {Ihre Belastungsanzeige{client, select, none {} other { für {client}}}} corrected {Ihre korrigierte Rechnung{client, select, none {} other { für {client}}}} proforma {Ihre Proforma-Rechnung{client, select, none {} other { für {client}}}} other {Ihre Rechnung{client, select, none {} other { für {client}}}}} wurde freigegeben",
@@ -91,7 +88,6 @@
   "quote.accepted.title": "{client, select, none {Der Kunde} other {{client}}} hat Offerte {number} angenommen",
   "quote.declined.title": "{client, select, none {Der Kunde} other {{client}}} hat Offerte {number} abgelehnt",
   "quote.answered.body": "Im Kundenportal.",
-
   "scheduling.booked.title": "{client, select, none {Ein Kunde} other {{client}}} hat {title, select, none {einen Termin} other {{title}}} gebucht",
   "scheduling.booking_requested.title": "{client, select, none {Ein Kunde} other {{client}}} möchte {title, select, none {einen Termin} other {{title}}} buchen",
   "scheduling.booking_requested.body": "Bestätigen oder lehnen Sie die Buchung ab.",
@@ -114,7 +110,6 @@
   "makeUp.added": "Am Ende der Serie ergänzt: {dates}.",
   "makeUp.pending": "Mit Ihrer Zustimmung {count, plural, one {wird # weiterer Termin} other {werden # weitere Termine}} am Ende der Serie ergänzt.",
   "makeUp.declined": "Der Kunde hat sich entschieden, die abgesagten Termine nicht am Ende der Serie zu ergänzen.",
-
   "portal.first_sign_in.title": "{contact, select, none {Der Kunde} other {{contact}}} hat sich zum ersten Mal im Kundenportal angemeldet",
   "portal.first_sign_in.body": "{client, select, none {Der Kunde} other {{client}}} sieht dort jetzt seine Rechnungen und geteilten Dokumente.",
   "portal.domain_active.title": "Ihr Kundenportal ist unter {hostname} online",
@@ -126,7 +121,6 @@
   "portal.domain_released.bodyClaimed": "Ein anderer Arbeitsbereich hat mit seinem DNS-Eintrag nachgewiesen, dass ihm die Domain gehört. Ihre Kunden melden sich unter Ihrer Portaladresse bei Helvetly an.",
   "portal.document_viewed.title": "{contact, select, none {Der Kunde} other {{contact}}} hat «{document}» geöffnet",
   "portal.document_viewed.body": "Mit {client, select, none {dem Kunden} other {{client}}} im Kundenportal geteilt.",
-
   "signature.viewed.title": "{signer, select, none {Eine unterzeichnende Person} other {{signer}}} hat «{title}» geöffnet",
   "signature.viewed.body": "Die Unterschrift steht noch aus.",
   "signature.signed.title": "{signer, select, none {Eine unterzeichnende Person} other {{signer}}} hat «{title}» unterschrieben",
@@ -134,14 +128,12 @@
   "signature.completed.title": "«{title}» wurde von allen unterschrieben",
   "signature.completed.body": "Das unterschriebene PDF liegt in Dokumente.",
   "signature.declined.title": "{signer, select, none {Eine unterzeichnende Person} other {{signer}}} hat die Unterschrift von «{title}» abgelehnt",
-
   "expense.reimbursed.title": "Ihre Ausgabe «{description, select, none {ohne Beschreibung} other {{description}}}» wurde zurückerstattet",
   "expense.reimbursed.body": "{money} am {date} zurückbezahlt.",
   "engagement.draft_created.title": "Rechnungsentwurf für {engagement, select, none {einen Auftrag} other {{engagement}}} bereit",
   "engagement.draft_created.body": "{details}. Prüfen Sie ihn und stellen Sie ihn aus.",
   "engagement.over_committed.title": "{engagement, select, none {Ein Auftrag} other {{engagement}}} liegt über der vereinbarten Menge",
   "engagement.over_committed.body": "{overage} {unit} mehr in {period}{client, select, none {} other { bei {client}}}",
-
   "member.role": "Rolle: {role, select, owner {Eigentümer} admin {Admin} other {Mitglied}}.",
   "member.invited.title": "{actor, select, none {Jemand} other {{actor}}} hat {email} eingeladen",
   "member.joined.title": "{name, select, none {Jemand} other {{name}}} ist dem Arbeitsbereich beigetreten",
@@ -149,7 +141,6 @@
   "member.role_changed.body": "Geändert von {actor, select, none {einem Eigentümer} other {{actor}}}.",
   "member.removed.title": "{name, select, none {Jemand} other {{name}}} wurde aus dem Arbeitsbereich entfernt",
   "member.removed.body": "Von {actor, select, none {einem Eigentümer} other {{actor}}}.",
-
   "billing.trial_ending.title": "{date, select, none {Ihre Testphase endet bald} other {Ihre Testphase endet am {date}}}",
   "billing.trial_ending.body": "Wählen Sie einen Plan, um ohne Unterbruch weiterzuarbeiten.",
   "billing.payment_failed.title": "Eine Abo-Zahlung ist fehlgeschlagen",
@@ -176,14 +167,12 @@
   "limit.automation_actions": "automatischen Aktionen diesen Monat",
   "limit.emails": "Geschäfts-E-Mails diesen Monat",
   "limit.scheduled_events": "geplanten Terminen diesen Monat",
-
   "period.closed.title": "{month} wurde abgeschlossen",
   "period.closed.body": "Rechnungen, Zahlungen und Ausgaben darin sind jetzt gesperrt.",
   "period.reopened.title": "{month} wurde wieder geöffnet",
   "period.reopened.body": "Ihre Rechnungen, Zahlungen und Ausgaben können wieder geändert werden.",
   "vat.return_due.title": "MWST-Abrechnung {period} ist bereit zum Einreichen",
   "vat.return_due.body": "Die Periode endete am {date}. Schliessen Sie ihre Monate ab und exportieren Sie dann die Abrechnung.",
-
   "import.ready.title": "Ihr {kind, select, document {Dokumentimport} clients {Kundenimport} invoices {Rechnungsimport} quotes {Offertenimport} expenses {Ausgabenimport} products {Produktimport} engagements {Auftragsimport} payroll {Lohnimport} other {Dateiimport}} ist bereit zur Prüfung",
   "import.ready.body": "{records, plural, one {# Datensatz} other {# Datensätze}} in {files, plural, one {# Datei} other {# Dateien}} gefunden.",
   "import.failed.title": "Ihr {kind, select, document {Dokumentimport} clients {Kundenimport} invoices {Rechnungsimport} quotes {Offertenimport} expenses {Ausgabenimport} products {Produktimport} engagements {Auftragsimport} payroll {Lohnimport} other {Dateiimport}} konnte nicht gelesen werden",
@@ -193,7 +182,6 @@
   "documents.zip_ready.body": "{name}, {files, plural, one {# Datei} other {# Dateien}}. Der Link funktioniert 7 Tage lang.",
   "documents.zip_ready.failedTitle": "Ihr ZIP konnte nicht erstellt werden",
   "documents.zip_ready.failedBody": "Laden Sie es unter Dokumente erneut herunter.",
-
   "burst.invoice.paid": "{count, plural, one {# Rechnung wurde bezahlt} other {# Rechnungen wurden bezahlt}}",
   "burst.invoice.partly_paid": "{count, plural, one {# Rechnung wurde teilweise bezahlt} other {# Rechnungen wurden teilweise bezahlt}}",
   "burst.invoice.overdue": "{count, plural, one {# Rechnung ist überfällig} other {# Rechnungen sind überfällig}}",
@@ -201,7 +189,6 @@
   "burst.client.change_requested": "{count, plural, one {# Kunde möchte die Rechnungsangaben ändern} other {# Kunden möchten die Rechnungsangaben ändern}}",
   "burst.einvoice.delivery_failed": "{count, plural, one {# E-Rechnung konnte nicht zugestellt werden} other {# E-Rechnungen konnten nicht zugestellt werden}}",
   "burst.other": "{count, plural, one {# Neuigkeit in Helvetly} other {# Neuigkeiten in Helvetly}}",
-
   "email.openNotifications": "Benachrichtigungen öffnen",
   "email.burstLead": "Hier sind die Neuigkeiten aus Ihrem Arbeitsbereich. Öffnen Sie einen Eintrag für die Details oder gehen Sie zu den Benachrichtigungen, um alle zusammen anzusehen.",
   "email.because": "Sie erhalten diese E-Mail, weil Sie Mitglied von {workspace} bei Helvetly sind.",
@@ -243,7 +230,6 @@
   "email.billing.payment_disputed.subscriptionNext": "Geht das Verfahren verloren, endet der bezahlte Zugang aus diesem Abo. Öffnen Sie Abrechnung, um die Zahlung und Ihren Plan zu prüfen.",
   "email.billing.subscription_changed.lead": "Die Änderung betrifft den {plan}.",
   "email.billing.subscription_changed.status": "{status, select, active {Ihr Abo ist aktiv und die Funktionen des Plans stehen Ihrem Arbeitsbereich zur Verfügung. Öffnen Sie Abrechnung, um Ihren Plan und Ihre Zahlungsangaben zu prüfen.} trialing {Ihr Arbeitsbereich ist in der Testphase. Öffnen Sie Abrechnung, um zu sehen, wann sie endet, und die Pläne zu vergleichen.} past_due {Eine Abo-Zahlung ist ausstehend. Öffnen Sie Abrechnung, um die Zahlung zu prüfen und Ihre Zahlungsmethode zu aktualisieren.} unpaid {Eine Abo-Zahlung ist ausstehend. Öffnen Sie Abrechnung, um die Zahlung zu prüfen und Ihre Zahlungsmethode zu aktualisieren.} canceled {Ihr bezahltes Abo ist nicht mehr aktiv. Ihre Daten sind weiterhin verfügbar. Öffnen Sie Abrechnung, um zu sehen, welcher Plan und welche Limits gelten, und Ihre Möglichkeiten zu prüfen.} paused {Ihr bezahltes Abo ist nicht mehr aktiv. Ihre Daten sind weiterhin verfügbar. Öffnen Sie Abrechnung, um zu sehen, welcher Plan und welche Limits gelten, und Ihre Möglichkeiten zu prüfen.} other {Öffnen Sie Abrechnung, um zu prüfen, welcher Plan und welche Funktionen Ihrem Arbeitsbereich zur Verfügung stehen, und Ihre Abo-Details anzusehen.}}",
-
   "email.next.invoice.paid": "Öffnen Sie die Rechnung, um Zahlungsdatum, Betrag und Zahlungsverlauf zu prüfen.",
   "email.next.invoice.partly_paid": "Öffnen Sie die Rechnung, um zu sehen, was eingegangen ist, und prüfen Sie den offenen Betrag, bevor Sie nachfassen.",
   "email.next.invoice.overdue": "Prüfen Sie den Zahlungsverlauf, bevor Sie nachfassen. In der Rechnung können Sie eine Zahlung erfassen oder eine Erinnerung senden.",

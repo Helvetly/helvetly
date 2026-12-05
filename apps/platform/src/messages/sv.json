@@ -2684,7 +2684,7 @@
   "refundAdded": "Återbetalning tillagd",
   "refundDeleted": "Återbetalning borttagen.",
   "refundDue": "Att återbetala",
-  "refundDue2": "Att återbetala",
+  "refundDue2": "Att återbetala ",
   "refundedOn": "Återbetalad den",
   "refundMethod": "Återbetalningsmetod",
   "refundOfRecorded": "Återbetalning på {value1} registrerad.",
