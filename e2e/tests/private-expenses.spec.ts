@@ -198,6 +198,24 @@ test('a workspace reader cannot open another member’s personal expense by its 
       await reader.page.locator('input[name=key]').setInputFiles(readerKey)
       await reader.page.locator('form button[type=submit]').click()
     }
+    const sharedURL = await link.inputValue()
+    const originalWorkspace = new URLSearchParams(new URL(sharedURL).hash.slice(1)).get('workspace')
+    const other = await reader.api.write('/workspaces', { name: 'Other expense workspace', timezone: 'Europe/Zurich' })
+    await expect(other).toBeOK()
+    reader.api.csrf = (await other.json()).csrf_token
+    await reader.api.settings()
+    await reader.api.finishOnboarding()
+    let reads = 0
+    reader.context.on('request', request => { if (request.url().endsWith('/expense-grant')) reads++ })
+    await reader.page.reload()
+    await unlock(await share.getByLabel(/Give this fingerprint/).inputValue())
+    await expect(reader.page.locator('form [role=alert]')).toBeVisible()
+    expect(reads).toBe(0)
+    expect((await reader.api.request.get(revision + '/expense-grant', { headers: { 'X-Helvetly-User': reader.id } })).status()).toBe(404)
+    const switched = await reader.api.write('/session/workspace', { workspace_id: originalWorkspace })
+    await expect(switched).toBeOK()
+    reader.api.csrf = (await switched.json()).csrf_token
+    await reader.page.goto(sharedURL)
     await unlock('0'.repeat(64))
     await expect(reader.page.locator('form [role=alert]')).toBeVisible()
     await expect(reader.page.locator('pre')).toHaveCount(0)
