@@ -2,6 +2,8 @@ package store
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -717,6 +719,25 @@ func (q Q) LegacyInvoiceNumbers(ctx context.Context, workspace, after string) ([
 		return nil, err
 	}
 	return pgx.CollectRows(rows, pgx.RowToStructByPos[LegacyInvoiceNumber])
+}
+
+// LegacyInvoiceNumberDigest reads one snapshot, including rows on either side of a page cursor.
+func (q Q) LegacyInvoiceNumberDigest(ctx context.Context, workspace string) (string, error) {
+	rows, err := q.db.Query(ctx, `SELECT id, number FROM invoices WHERE workspace_id=$1 AND number IS NOT NULL ORDER BY id`, workspace)
+	if err != nil {
+		return "", err
+	}
+	defer rows.Close()
+	h := sha256.New()
+	for rows.Next() {
+		var id, number string
+		if err := rows.Scan(&id, &number); err != nil {
+			return "", err
+		}
+		// PostgreSQL text excludes NUL, so field and row boundaries are unambiguous.
+		fmt.Fprintf(h, "%s\x00%s\x00", id, number)
+	}
+	return hex.EncodeToString(h.Sum(nil)), rows.Err()
 }
 
 // InvoiceNumberUsed: a document of the workspace, of any kind, already carries the number (one imported as issued

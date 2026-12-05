@@ -1,6 +1,9 @@
 package invoices
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
+	"fmt"
 	"net/http"
 	"testing"
 )
@@ -17,6 +20,10 @@ func TestIssueSkipsNumberTakenByImportedInvoice(t *testing.T) {
 			"due_date": e.today()}), &docID); err != nil {
 			t.Fatal(err)
 		}
+	}
+	before, err := e.st.LegacyInvoiceNumberDigest(t.Context(), b.workspace)
+	if err != nil {
+		t.Fatal(err)
 	}
 	first := e.issued(b, clientID, nil)
 	second := e.issued(b, clientID, map[string]any{"kind": "partial"}) // shares the invoice series
@@ -42,6 +49,18 @@ func TestIssueSkipsNumberTakenByImportedInvoice(t *testing.T) {
 	next, err := e.st.LegacyInvoiceNumbers(t.Context(), b.workspace, numbers[2].ID)
 	if err != nil || len(next) != 1 || next[0] != numbers[3] {
 		t.Fatalf("legacy cursor: %+v, %v", next, err)
+	}
+
+	after, err := e.st.LegacyInvoiceNumberDigest(t.Context(), b.workspace)
+	if err != nil || before == after {
+		t.Fatalf("issue changed inventory without changing digest: %v", err)
+	}
+	expected := sha256.New()
+	for _, row := range numbers {
+		fmt.Fprintf(expected, "%s\x00%s\x00", row.ID, row.Number)
+	}
+	if after != hex.EncodeToString(expected.Sum(nil)) {
+		t.Fatal("migration pages and snapshot disagree")
 	}
 
 }

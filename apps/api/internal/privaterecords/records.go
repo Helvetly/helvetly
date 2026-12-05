@@ -91,6 +91,8 @@ func Register(mux *http.ServeMux, db *store.Store, authentication *auth.Service)
 			return
 		}
 		var numbers []store.LegacyInvoiceNumber
+		var digest string
+		digestOnly := r.URL.Query().Get("digest") == "1"
 		err := db.Tx(r.Context(), func(q store.Q) error {
 			role, _, err := q.LockMemberAccess(r.Context(), s.Workspace.ID, s.User.ID)
 			if err != nil {
@@ -98,6 +100,10 @@ func Register(mux *http.ServeMux, db *store.Store, authentication *auth.Service)
 			}
 			if role != "owner" {
 				return errReadDenied
+			}
+			if digestOnly {
+				digest, err = q.LegacyInvoiceNumberDigest(r.Context(), s.Workspace.ID)
+				return err
 			}
 			numbers, err = q.LegacyInvoiceNumbers(r.Context(), s.Workspace.ID, r.URL.Query().Get("after"))
 			return err
@@ -108,6 +114,10 @@ func Register(mux *http.ServeMux, db *store.Store, authentication *auth.Service)
 		}
 		if err != nil {
 			w.WriteHeader(http.StatusInternalServerError)
+			return
+		}
+		if digestOnly {
+			auth.WriteJSON(w, http.StatusOK, map[string]string{"digest": digest})
 			return
 		}
 		auth.WriteJSON(w, http.StatusOK, map[string]any{"data": numbers})
