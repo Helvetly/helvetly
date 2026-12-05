@@ -106,6 +106,35 @@ func TestPrivateRecordHTTP(t *testing.T) {
 	call(owner, "PUT", owner.csrf, 204, fingerprint)
 	call(owner, "PUT", owner.csrf, 204, fingerprint)
 	call(owner, "PUT", owner.csrf, 409, bytes.Repeat([]byte{4}, 32))
+	// Concurrent self-enrollment must select one key and allow retries of that key.
+	type pinResult struct {
+		key byte
+		ok  bool
+		err error
+	}
+	pinStart, pinResults := make(chan struct{}), make(chan pinResult, 8)
+	for i := range cap(pinResults) {
+		go func() {
+			<-pinStart
+			key := byte(i%2 + 1)
+			ok, err := db.PinPrivateReviewer(t.Context(), ws, owner.userID, owner.userID, bytes.Repeat([]byte{key}, 32))
+			pinResults <- pinResult{key, ok, err}
+		}()
+	}
+	close(pinStart)
+	accepted := map[byte]int{}
+	for range cap(pinResults) {
+		result := <-pinResults
+		if result.err != nil {
+			t.Fatal(result.err)
+		}
+		if result.ok {
+			accepted[result.key]++
+		}
+	}
+	if len(accepted) != 1 || accepted[1]+accepted[2] != 4 {
+		t.Fatalf("competing reviewer fingerprints accepted: %v", accepted)
+	}
 	path = srv.URL + "/api/v1/private-migration/" + ws + "/invoice-numbers"
 	call(owner, "GET", "", 200, nil)
 	call(member, "GET", "", 403, nil)

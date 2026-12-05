@@ -458,10 +458,23 @@ func (q Q) PrivateInvoiceNumberUsed(ctx context.Context, workspace, user string,
 	return used, err
 }
 
-// PinPrivateReviewer accepts the first owner-confirmed fingerprint for this membership.
-func (q Q) PinPrivateReviewer(ctx context.Context, workspace, member string, fingerprint []byte) (bool, error) {
-	tag, err := q.db.Exec(ctx, `UPDATE workspace_members SET private_review_fingerprint=$3
-		WHERE workspace_id=$1 AND user_id=$2 AND (private_review_fingerprint IS NULL OR private_review_fingerprint=$3)`,
-		workspace, member, fingerprint)
-	return tag.RowsAffected() == 1, err
+// Lock the owner and recipient in the same order, including when they are the same member.
+func (q Q) PinPrivateReviewer(ctx context.Context, workspace, owner, member string, fingerprint []byte) (bool, error) {
+	var authorized, pinned bool
+	err := q.db.QueryRow(ctx, `WITH members AS MATERIALIZED (
+		SELECT user_id,role FROM workspace_members WHERE workspace_id=$1 AND user_id IN ($2,$3)
+		ORDER BY user_id FOR UPDATE
+	), permitted AS (
+		SELECT count(*) FILTER (WHERE user_id=$2 AND role='owner')=1 AS allowed FROM members
+	), updated AS (
+		UPDATE workspace_members SET private_review_fingerprint=$4
+		WHERE workspace_id=$1 AND user_id=$3 AND (SELECT allowed FROM permitted)
+		AND user_id IN (SELECT user_id FROM members)
+		AND (private_review_fingerprint IS NULL OR private_review_fingerprint=$4) RETURNING 1
+	)
+	SELECT allowed, EXISTS(SELECT FROM updated) FROM permitted`, workspace, owner, member, fingerprint).Scan(&authorized, &pinned)
+	if err == nil && !authorized {
+		return false, ErrNotFound
+	}
+	return pinned, err
 }

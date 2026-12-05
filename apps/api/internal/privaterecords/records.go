@@ -74,20 +74,9 @@ func Register(mux *http.ServeMux, db *store.Store, authentication *auth.Service)
 			w.WriteHeader(http.StatusBadRequest)
 			return
 		}
-		var pinned bool
-		err = db.Tx(r.Context(), func(q store.Q) error {
-			role, _, err := q.LockMemberAccess(r.Context(), s.Workspace.ID, s.User.ID)
-			if err != nil {
-				return err
-			}
-			if role != "owner" {
-				return errReadDenied
-			}
-			pinned, err = q.PinPrivateReviewer(r.Context(), s.Workspace.ID, r.PathValue("member"), fingerprint)
-			return err
-		})
+		pinned, err := db.PinPrivateReviewer(r.Context(), s.Workspace.ID, s.User.ID, r.PathValue("member"), fingerprint)
 		switch {
-		case errors.Is(err, errReadDenied), errors.Is(err, store.ErrNotFound):
+		case errors.Is(err, store.ErrNotFound):
 			w.WriteHeader(http.StatusForbidden)
 		case err != nil:
 			w.WriteHeader(http.StatusInternalServerError)
