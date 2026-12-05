@@ -72,6 +72,27 @@ other host. It applies database migrations at start. `GET /api/health` answers w
 Stack: Go (standard library `net/http`, pgx, goose), PostgreSQL, Next.js 16, React 19, Tailwind CSS 4, shadcn/ui,
 TanStack Query, Turborepo, Vitest, Storybook and Playwright.
 
+### Experimental private records
+
+The private invoice, expense and document workflows encrypt content in a browser worker. Build the
+platform and portal with `NEXT_PUBLIC_PRIVATE_FILE_UPLOADS=1` and set
+`HELVETLY_PRIVATE_RECORDS_EXPERIMENT=1` on the API to exercise them. Existing business records and
+files retain their original storage format. Copying an existing record leaves its source in place.
+Account emails, workspace membership, roles and session metadata remain readable by the service.
+
+The Go server delivers the page that asks for the unlock file and the worker that uses it. An operator
+who controls that server can replace either before the user selects the file. For release inspection,
+run this from the repository root after building both static exports, using a publisher public key
+obtained independently of the operator:
+
+```sh
+node scripts/private-client-manifest.mjs --verify-signed MANIFEST SIGNATURE TRUSTED_PUBLIC_KEY
+```
+
+This checks the local export files against the ML-DSA-65 signed manifest. Protecting a live session
+against client replacement requires a trusted delivery path for the platform and portal that the API
+operator cannot modify. The experimental build currently relies on the operator for that delivery.
+
 ## Languages
 
 All interfaces keep their English source catalogs (`src/messages/en.json`) in each app and `packages/ui`.
