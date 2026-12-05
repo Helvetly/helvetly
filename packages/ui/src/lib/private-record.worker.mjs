@@ -444,9 +444,12 @@ async function localOperation(data, verifiedReceipt, expenseParent) {
       }
     })
   }
-  if (data.operation === 'signInvoiceReview') {
+  if (data.operation === 'signInvoiceReview' || data.operation === 'verifyInvoiceReview') {
+    const verifying = data.operation === 'verifyInvoiceReview'
+    const reviewer = verifying ? data.reviewer : data.user
     const { user, requestId, decision, reviewedDigest, invoiceId } = data
-    if (typeof user !== 'string' || !user || !uuid.test(requestId) ||
+    if (typeof reviewer !== 'string' || !reviewer || typeof user !== 'string' || !user ||
+        typeof requestId !== 'string' || !(uuid.test(requestId) || /^apr_[a-z2-7]{26}$/.test(requestId)) ||
         !['approve', 'reject'].includes(decision) || !/^[a-f0-9]{64}$/.test(reviewedDigest))
       throw new Error('Invalid invoice review')
     const { digest } = await runOperation({
@@ -456,10 +459,15 @@ async function localOperation(data, verifiedReceipt, expenseParent) {
       includeDraftDigest: true,
     })
     if (digest !== reviewedDigest) throw new Error('Reviewed invoice changed')
-    const signer = await devicePair('ML-DSA-65', 'verify', 'sign', true)
     const message = new TextEncoder().encode(JSON.stringify([
-      'helvetly/invoice-review/v1', workspace, record, revision, digest, requestId, user, decision,
+      'helvetly/invoice-review/v1', workspace, record, revision, digest, requestId, reviewer, decision,
     ]))
+    if (verifying) {
+      const key = await pinnedKey(data.publicKey, data.reviewerFingerprint, 'ML-DSA-65', 'verify')
+      if (!await crypto.subtle.verify('ML-DSA-65', key, data.signature, message)) throw new Error('Invalid review signature')
+      return true
+    }
+    const signer = await devicePair('ML-DSA-65', 'verify', 'sign', true)
     return {
       signature: await crypto.subtle.sign('ML-DSA-65', signer.privateKey, message),
       publicKey: await crypto.subtle.exportKey('spki', signer.publicKey),
@@ -1841,6 +1849,7 @@ async function runOperation(data) {
       case 'openShared':
       case 'save':
       case 'load':
+      case 'verifyInvoiceReview':
       case 'signInvoiceReview':
         result = await localOperation(data)
         break

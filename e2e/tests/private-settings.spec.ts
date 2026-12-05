@@ -17,6 +17,7 @@ async function runNumberingWorker({ workerURL, message, bytes }: { workerURL: st
         resolve(result)
       }
       if (Array.isArray(message.publicKey)) message.publicKey = Uint8Array.from(message.publicKey)
+      if (Array.isArray(message.signature)) message.signature = Uint8Array.from(message.signature)
       worker.postMessage({ ...message,
         keyFile: new File([Uint8Array.from(bytes)], 'unlock.key') }, [channel.port2])
     })
@@ -263,7 +264,7 @@ test('two profiles with restored keys initialize one private settings revision',
       expect(storedDraft.status()).toBe(200)
       const reviewedDraft = { ...draft, digest: createHash('sha256').update(await storedDraft.body()).digest('hex') }
       const firstNumber = await prepare() as { number: string; tag: Uint8Array }
-      const requestId = randomUUID()
+      const requestId = 'apr_abcdefghijklmnopqrstuvwxyz'
       const signReview = (reviewedDigest: string) => page.evaluate(runNumberingWorker, {
         workerURL: ownerWorkerURL, bytes: Array.from(key.buffer), message: {
           operation: 'signInvoiceReview', context: draft, invoiceId: draft.record, user: ownerSession.user.id,
@@ -299,6 +300,17 @@ test('two profiles with restored keys initialize one private settings revision',
           expectedFingerprint: Array.from(Buffer.from(sender, 'hex')), series: 'self_billed', year: 0 } })
       const sharedSettings = new URLSearchParams(new URL(sharedUrl).hash.slice(1))
       const fingerprintBytes = Array.from(Buffer.from(sender, 'hex'))
+      const verifyOwnerReview = (overrides: Record<string, unknown>) => reader.page.evaluate(runNumberingWorker, {
+        workerURL, bytes: Array.from(readerKey.buffer), message: {
+          operation: 'verifyInvoiceReview', context: draft, invoiceId: draft.record, user: reader.id,
+          draftGrant: { author: ownerSession.user.id, expectedFingerprint: fingerprintBytes },
+          requestId, decision: 'approve', reviewedDigest: reviewedDraft.digest, reviewer: ownerSession.user.id,
+          reviewerFingerprint: fingerprintBytes, ...signed, ...overrides,
+        },
+      })
+      expect(await verifyOwnerReview({})).toBe(true)
+      await expect(verifyOwnerReview({ reviewerFingerprint: Array(32).fill(0) })).rejects.toThrow()
+      await expect(verifyOwnerReview({ reviewer: reader.id })).rejects.toThrow()
       const reviewShared = (fingerprint = fingerprintBytes) => reader.page.evaluate(runNumberingWorker, {
         workerURL, bytes: Array.from(readerKey.buffer), message: {
           operation: 'signInvoiceReview', context: draft, invoiceId: draft.record, user: reader.id,
