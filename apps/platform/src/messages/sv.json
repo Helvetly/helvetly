@@ -1,4 +1,5 @@
 {
+  "sharePrivateNumbering": "Dela privat numrering",
   "openPrivateNumbering": "Konfigurera eller lås upp privat numrering",
   "privateNumberingReady": "Privat numrering är klar att använda",
   "startEmptyPrivateInvoiceSettings": "Börja med tomma inställningar om det inte finns någon privat kopia",

@@ -53,11 +53,18 @@ function SharedSettings({ workspace, user }: { workspace: string; user: string }
       const key = fields.get('key')
       const fingerprint = String(fields.get('fingerprint')).trim()
       if (!(key instanceof File) || !/^[a-f0-9]{64}$/i.test(fingerprint) || grant.get('workspace') !== workspace) throw new Error()
+      const numbering = grant.get('purpose') === 'invoice-numbering'
       const bytes = await privateFileRequest(key, {
-        operation: 'openGrantedSettingsRevision', user, author: grant.get('author'),
+        operation: numbering ? 'openGrantedNumberTag' : 'openGrantedSettingsRevision', number: 'key verification', user, author: grant.get('author'),
         context: { workspace, record: grant.get('record'), revision: grant.get('revision') },
         expectedFingerprint: Uint8Array.from(fingerprint.match(/../g)!, byte => parseInt(byte, 16)),
-      }) as ArrayBuffer
+      })
+      if (numbering) {
+        if (!(bytes instanceof Uint8Array) || bytes.length !== 32) throw new Error()
+        if (active()) setSettings(translate('privateNumberingReady'))
+        return
+      }
+      if (!(bytes instanceof ArrayBuffer)) throw new Error()
       const manifest = JSON.parse(new TextDecoder().decode(bytes))
       if (manifest.type !== 'invoice-settings' || ![1, 2].includes(manifest.version) || !manifest.settings || typeof manifest.settings !== 'object') throw new Error()
       if (active()) setSettings(JSON.stringify(manifest.settings, null, 2))
@@ -92,23 +99,25 @@ function Editor({ workspace, user, canWrite, owner }: { workspace: string; user:
   const [scanStatus, setScanStatus] = useState('')
   const scan = useRef<AbortController | null>(null)
   useEffect(() => () => scan.current?.abort(), [])
-  const [numberingReady, setNumberingReady] = useState(false)
+  const [numberingAddress, setNumberingAddress] = useState<Address>()
   async function openNumbering() {
     if (!key || busy) return
     setBusy(true)
     setError(false)
     const find = () => privateFileRequest(key, { operation: 'findInvoiceNumbering', context: { workspace }, user })
     try {
-      if (!(await find())) {
+      let root = await find() as Address | null
+      if (!root) {
         const context = { workspace, record: crypto.randomUUID(), revision: crypto.randomUUID() }
         try {
           await privateFileRequest(key, { operation: 'initializeInvoiceNumbering', context, user, csrfToken: getCsrfToken() })
         } catch (error) {
           if (!(error instanceof PrivateRevisionConflict)) throw error
         }
-        if (!(await find())) throw new Error('Private numbering unavailable')
+        root = await find() as Address | null
+        if (!root) throw new Error('Private numbering unavailable')
       }
-      setNumberingReady(true)
+      setNumberingAddress(root)
     } catch {
       setError(true)
     } finally {
@@ -169,7 +178,7 @@ function Editor({ workspace, user, canWrite, owner }: { workspace: string; user:
     setDraft(undefined)
     setConflict(false)
     setError(false)
-    setNumberingReady(false)
+    setNumberingAddress(undefined)
     setKey(file)
     if (!file) return
     setBusy(true)
@@ -311,10 +320,13 @@ function Editor({ workspace, user, canWrite, owner }: { workspace: string; user:
       )}
       {owner && key && draft && (
         <div>
-          <Button type="button" variant="outline" disabled={busy || numberingReady} onClick={() => void openNumbering()}>
+          <Button type="button" variant="outline" disabled={busy || !!numberingAddress} onClick={() => void openNumbering()}>
             {translate('openPrivateNumbering')}
           </Button>
-          {numberingReady && <p role="status">{translate('privateNumberingReady')}</p>}
+          {numberingAddress && <>
+            <p role="status">{translate('privateNumberingReady')}</p>
+            <PrivateRevisionShare workspace={workspace} user={user} numbering={numberingAddress} />
+          </>}
         </div>
       )}
       {key && (

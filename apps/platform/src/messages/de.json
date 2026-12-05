@@ -1,4 +1,5 @@
 {
+  "sharePrivateNumbering": "Private Nummerierung freigeben",
   "openPrivateNumbering": "Private Nummerierung einrichten oder entsperren",
   "privateNumberingReady": "Die private Nummerierung ist bereit",
   "startEmptyPrivateInvoiceSettings": "Mit leeren Einstellungen beginnen, wenn keine private Kopie vorhanden ist",

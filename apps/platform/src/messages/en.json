@@ -1,4 +1,5 @@
 {
+  "sharePrivateNumbering": "Share private numbering",
   "openPrivateNumbering": "Set up or unlock private numbering",
   "privateNumberingReady": "Private numbering is ready",
   "startEmptyPrivateInvoiceSettings": "Start with blank settings if no private copy exists",
