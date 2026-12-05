@@ -670,13 +670,17 @@ export function DocumentsPage() {
   const downloadSelected = async (ids: string[]) => {
     if (!privateDocuments) return downloadFiles(ids)
     const key = unlockPicker.current?.files?.[0]
-    if (!privateFileUploads || !key || key.size !== 32 || !session?.workspace.id) {
-      toast.error(translate('privateUnlockFile'))
-      return
-    }
     try {
       for (const id of ids) {
-        const file = (await docsApi.get(id)).data
+        const file = (await docsApi.downloadInfo(id)).data
+        if (file.private_envelope === false) {
+          downloadFiles([id])
+          continue
+        }
+        if (!privateFileUploads || !key || key.size !== 32 || !session?.workspace.id) {
+          toast.error(translate('privateUnlockFile'))
+          return
+        }
         await downloadPrivateFile(id, file.name, session.workspace.id, session.user.id, key)
       }
     } catch (error) {

@@ -27,6 +27,10 @@ test('private Documents upload requires an unlock file and downloads the origina
     'Requires the private Documents build',
   )
   await api.settings()
+  const legacy = { name: 'existing.txt', mimeType: 'text/plain', buffer: Buffer.from('existing document') }
+  await expect(await api.request.post('/api/v1/documents', {
+    headers: { 'X-CSRF-Token': api.csrf }, multipart: { file: legacy },
+  })).toBeOK()
   await page.goto('/documents')
   const key = page.getByLabel('Select your 32-byte unlock file for private uploads')
   await expect(page.locator('input[type=file][multiple]').first()).toBeAttached()
@@ -62,13 +66,19 @@ test('private Documents upload requires an unlock file and downloads the origina
     mimeType: 'application/octet-stream',
     buffer: randomBytes(32),
   }
+  await page.getByText(legacy.name, { exact: true }).first().click({ button: 'right' })
+  const legacyDownload = page.waitForEvent('download')
+  await page.getByRole('menuitem', { name: /Download/ }).click()
+  const legacyItem = await legacyDownload
+  expect(legacyItem.suggestedFilename()).toBe(legacy.name)
+  expect(await readFile((await legacyItem.path())!)).toEqual(legacy.buffer)
   await key.setInputFiles(keyFile)
   const review = page.getByRole('dialog', { name: 'Upload files' })
   await picker.setInputFiles(file)
   await expect(review.getByText(file.name, { exact: true })).toBeVisible()
   await review.getByRole('button', { name: 'Cancel' }).click()
   expect(writes).toBe(0)
-  expect((await (await api.request.get('/api/v1/documents')).json()).data).toHaveLength(0)
+  expect((await (await api.request.get('/api/v1/documents')).json()).data.map((d: { name: string }) => d.name)).toEqual([legacy.name])
   const uploaded = page
     .context()
     .waitForEvent(

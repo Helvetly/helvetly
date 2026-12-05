@@ -549,7 +549,23 @@ func (s *Service) writeDocument(w http.ResponseWriter, r *http.Request, sess sto
 }
 
 func (s *Service) get(w http.ResponseWriter, r *http.Request, sess store.Session) error {
-	return s.writeDocument(w, r, sess, http.StatusOK, r.PathValue("id"))
+	if r.URL.Query().Get("file_format") != "1" {
+		return s.writeDocument(w, r, sess, http.StatusOK, r.PathValue("id"))
+	}
+	d, err := s.document(r.Context(), sess, r.PathValue("id"))
+	if err != nil {
+		return err
+	}
+	private, err := s.hasPrivateFileEnvelope(r.Context(), d.ObjectKey)
+	if err != nil {
+		return err
+	}
+	localizeDocument(r, &d)
+	auth.WriteJSON(w, http.StatusOK, data(struct {
+		store.Document
+		PrivateEnvelope bool `json:"private_envelope"`
+	}{d, private}))
+	return nil
 }
 
 func onConflict(raw string) (string, error) {

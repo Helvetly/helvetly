@@ -612,6 +612,8 @@ export const docsApi = {
   zipExport: (id: string) =>
     request<{ data: ZipExport }>(`/documents/exports/${encodeURIComponent(id)}/status`),
   get: (id: string) => request<{ data: DocFile }>(path(id)),
+  downloadInfo: (id: string) =>
+    request<{ data: DocFile & { private_envelope?: boolean } }>(path(id) + '?file_format=1'),
   update: (
     id: string,
     change: {
