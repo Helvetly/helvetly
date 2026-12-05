@@ -119,6 +119,7 @@ func newEnv(t *testing.T) *env {
 	mux := http.NewServeMux()
 	a.Register(mux)
 	svc.Register(mux)
+	svc.RegisterPrivateMigration(mux)
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
 	return &env{t: t, st: st, raw: raw, srv: srv, files: files, svc: svc}

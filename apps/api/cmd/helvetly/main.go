@@ -428,6 +428,7 @@ func run() error {
 			privaterecords.Register(mux, db, authSvc)
 			invoicesSvc.RegisterPrivateMigration(mux)
 			expensesSvc.RegisterPrivateMigration(mux)
+			documentsSvc.RegisterPrivateMigration(mux)
 		}
 		customDomainsSvc.Register(mux)
 		dashboardSvc.Register(mux)
