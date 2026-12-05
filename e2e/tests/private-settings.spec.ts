@@ -270,7 +270,17 @@ test('two profiles with restored keys initialize one private settings revision',
       expect(storedDraft.status()).toBe(200)
       const reviewedDraft = { ...draft, digest: createHash('sha256').update(await storedDraft.body()).digest('hex') }
       const firstNumber = await prepare() as { number: string; tag: Uint8Array }
-      const requestId = 'apr_abcdefghijklmnopqrstuvwxyz'
+      const openReview = (digest: string) => api.request.put('/api/v1/private-records/' + workspace + '/' + draft.record + '/' + draft.revision + '/review-request', {
+        headers: { 'Content-Type': 'application/octet-stream', 'X-CSRF-Token': api.csrf, 'X-Helvetly-Workspace': workspace, 'X-Helvetly-User': ownerSession.user.id },
+        data: Buffer.from(digest, 'hex'),
+      })
+      expect((await openReview('0'.repeat(64))).status()).toBe(404)
+      const openedReview = await page.evaluate(runNumberingWorker, { workerURL: ownerWorkerURL, bytes: Array.from(key.buffer),
+        message: { operation: 'openInvoiceReviewRequest', context: draft, invoiceId: draft.record,
+          user: ownerSession.user.id, csrfToken: api.csrf } }) as { requestId: string; digest: string }
+      expect(openedReview.digest).toBe(reviewedDraft.digest)
+      const requestId = openedReview.requestId
+      expect(await (await openReview(reviewedDraft.digest)).json()).toBe(requestId)
       const signReview = (reviewedDigest: string) => page.evaluate(runNumberingWorker, {
         workerURL: ownerWorkerURL, bytes: Array.from(key.buffer), message: {
           operation: 'signInvoiceReview', context: draft, invoiceId: draft.record, user: ownerSession.user.id,

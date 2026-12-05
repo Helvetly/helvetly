@@ -60,6 +60,53 @@ func memberRead[T any](ctx context.Context, db *store.Store, s store.Session, re
 }
 
 func Register(mux *http.ServeMux, db *store.Store, authentication *auth.Service) {
+	mux.Handle("PUT /api/v1/private-records/{workspace}/{record}/{revision}/review-request", authentication.SignedIn(func(w http.ResponseWriter, r *http.Request, s store.Session) {
+		w.Header().Set("Cache-Control", "no-store")
+		record, revision := r.PathValue("record"), r.PathValue("revision")
+		if r.PathValue("workspace") != s.Workspace.ID || r.Header.Get("X-Helvetly-User") != s.User.ID {
+			w.WriteHeader(http.StatusForbidden)
+			return
+		}
+		if !auth.PrivateReadScope(w, r, s) {
+			return
+		}
+		if !uuid.MatchString(record) || !uuid.MatchString(revision) {
+			w.WriteHeader(http.StatusNotFound)
+			return
+		}
+		if r.Header.Get("Content-Type") != "application/octet-stream" {
+			w.WriteHeader(http.StatusUnsupportedMediaType)
+			return
+		}
+		digest, err := io.ReadAll(http.MaxBytesReader(w, r.Body, 32))
+		if err != nil || len(digest) != 32 {
+			w.WriteHeader(http.StatusBadRequest)
+			return
+		}
+		var request string
+		err = db.Tx(r.Context(), func(q store.Q) error {
+			role, scopes, err := q.LockMemberAccess(r.Context(), s.Workspace.ID, s.User.ID)
+			if err != nil {
+				return err
+			}
+			if !permissions.Allows(role, scopes, "write:invoices") {
+				return errReadDenied
+			}
+			request, err = q.OpenPrivateInvoiceReview(r.Context(), s.Workspace.ID, s.User.ID, record, revision, digest)
+			return err
+		})
+		switch {
+		case errors.Is(err, errReadDenied):
+			w.WriteHeader(http.StatusForbidden)
+		case errors.Is(err, store.ErrNotFound):
+			w.WriteHeader(http.StatusNotFound)
+		case err != nil:
+			w.WriteHeader(http.StatusInternalServerError)
+		default:
+			w.Header().Set("Content-Type", "application/json")
+			_ = json.NewEncoder(w).Encode(request)
+		}
+	}))
 	mux.Handle("PUT /api/v1/private-records/{workspace}/reviewers/{member}/fingerprint", authentication.SignedIn(func(w http.ResponseWriter, r *http.Request, s store.Session) {
 		if r.PathValue("workspace") != s.Workspace.ID || r.Header.Get("X-Helvetly-User") != s.User.ID {
 			w.WriteHeader(http.StatusForbidden)

@@ -478,3 +478,18 @@ func (q Q) PinPrivateReviewer(ctx context.Context, workspace, owner, member stri
 	}
 	return pinned, err
 }
+
+// OpenPrivateInvoiceReview binds a retryable review request to the author's current encrypted draft.
+func (q Q) OpenPrivateInvoiceReview(ctx context.Context, workspace, user, record, revision string, digest []byte) (string, error) {
+	if err := q.lockPrivateRecord(ctx, workspace, record); err != nil {
+		return "", err
+	}
+	var request string
+	err := q.db.QueryRow(ctx, `UPDATE private_record_revisions r SET review_request_id=COALESCE(review_request_id,gen_random_uuid())
+		WHERE workspace_id=$1 AND created_by=$2 AND record_id=$3 AND revision_id=$4 AND read_resource='invoices'
+		AND sha256(envelope)=$5 AND invoice_number_tag IS NULL
+		AND NOT EXISTS (SELECT FROM private_record_revisions child WHERE child.workspace_id=r.workspace_id
+			AND child.record_id=r.record_id AND child.parent_revision_id=r.revision_id)
+		RETURNING review_request_id::text`, workspace, user, record, revision, digest).Scan(&request)
+	return request, err
+}

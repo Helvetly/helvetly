@@ -1539,6 +1539,25 @@ async function runOperation(data) {
         result = context
         break
       }
+      case 'openInvoiceReviewRequest': {
+        const { workspace, record, revision } = data.context
+        const { digest } = await runOperation({
+          operation: 'readInvoiceDraft', includeDraftDigest: true, context: { workspace, record, revision },
+          invoiceId: data.invoiceId, user: data.user, keyFile: data.keyFile,
+        })
+        const response = await fetch(`/api/v1/private-records/${workspace}/${record}/${revision}/review-request`, {
+          method: 'PUT', cache: 'no-store', redirect: 'error', body: Uint8Array.fromHex(digest),
+          headers: { 'Content-Type': 'application/octet-stream', 'X-CSRF-Token': data.csrfToken,
+            'X-Helvetly-Workspace': workspace, 'X-Helvetly-User': data.user },
+        })
+        if (response.status !== 200 || response.headers.get('X-Helvetly-Workspace') !== workspace ||
+            response.headers.get('X-Helvetly-User') !== data.user) throw new Error('Review request unavailable')
+        const requestId = JSON.parse(new TextDecoder().decode(await readPrivateBytes(response, 128)))
+        if (typeof requestId !== 'string' || !/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(requestId))
+          throw new Error('Invalid review request')
+        result = { requestId, digest }
+        break
+      }
       case 'verifyInvoiceDraftCopy':
       case 'readInvoiceDraft':
       case 'readGrantedInvoiceDraft': {
