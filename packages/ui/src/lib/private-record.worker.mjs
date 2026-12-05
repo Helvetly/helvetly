@@ -591,6 +591,54 @@ self.onmessage = async ({ data, ports }) => {
         result = { settings: { ...settings, logo_url: null }, logo }
         break
       }
+      case 'readExpense':
+      case 'readExpenseReceipt': {
+        const pull = (context) => localOperation({ ...data, operation: 'pull', context })
+        const manifest = JSON.parse(new TextDecoder().decode(await pull(data.context)))
+        if (
+          manifest.type !== 'expense' ||
+          ![1, 2].includes(manifest.version) ||
+          typeof data.expenseId !== 'string' ||
+          manifest.expense?.id !== data.expenseId
+        )
+          throw new Error('Invalid expense revision')
+        const receipts = manifest.version === 1 ? [] : manifest.receipts
+        if (!Array.isArray(receipts) || receipts.length !== manifest.expense.receipts_count)
+          throw new Error('Incomplete expense')
+        if (data.operation === 'readExpense') {
+          result = { expense: manifest.expense, receipts: receipts.map(({ file }) => file) }
+          break
+        }
+        const selected = receipts.find(({ file }) => file.id === data.receiptId)
+        if (!selected) throw new Error('Receipt unavailable')
+        const { file, parts, sha256 } = selected
+        const chunkSize = 512 * 1024
+        if (
+          !Number.isSafeInteger(file.size) ||
+          file.size < 1 ||
+          file.size > 25 * 1024 * 1024 ||
+          !Array.isArray(parts) ||
+          parts.length !== Math.ceil(file.size / chunkSize)
+        )
+          throw new Error('Invalid receipt size')
+        const bytes = new Uint8Array(file.size)
+        for (const [i, { record, revision }] of parts.entries()) {
+          const chunk = new Uint8Array(
+            await pull({ workspace: data.context.workspace, record, revision }),
+          )
+          const offset = i * chunkSize
+          if (chunk.length !== Math.min(chunkSize, file.size - offset))
+            throw new Error('Incomplete receipt')
+          bytes.set(chunk, offset)
+        }
+        if (new Uint8Array(await crypto.subtle.digest('SHA-256', bytes)).toHex() !== sha256)
+          throw new Error('Receipt verification failed')
+        result = new File([bytes], file.name, {
+          type: file.content_type,
+          lastModified: Date.parse(file.created_at),
+        })
+        break
+      }
       case 'copyExpense': {
         const { workspace } = data.context
         if (typeof data.expenseId !== 'string' || !/^[a-zA-Z0-9_-]+$/.test(data.expenseId))
