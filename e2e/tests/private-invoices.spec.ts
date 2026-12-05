@@ -367,3 +367,29 @@ test('opening a private copy of an issued invoice recovers its original PDF', as
   } finally { await fresh.close() }
   expect(sourceReads).toEqual([])
 })
+
+for (const mode of ['inclusive', 'none'] as const) test('private invoice agrees with standard preview for VAT mode ' + mode, async ({ page, api }) => {
+  test.skip(process.env.NEXT_PUBLIC_PRIVATE_FILE_UPLOADS !== '1', 'Requires private workspace build')
+  await api.settings()
+  const client = await api.client()
+  const standard = await api.save('/invoices/preview', {
+    client_id: client.id, currency: 'CHF', kind: 'invoice', vat_mode: mode, discount_percent: '0',
+    lines: [{ description: 'Service', quantity: '1', unit_price: '108.10', discount_percent: '0',
+      vat_category: mode === 'none' ? 'O' : 'S', vat_rate: mode === 'none' ? '0' : '8.1' }],
+  })
+  await page.goto('/invoices/snapshot/')
+  await page.getByText('New invoice', { exact: true }).click()
+  await page.locator('select[name=vatMode]').selectOption(mode)
+  await page.getByLabel('Description', { exact: true }).fill('Service')
+  await page.getByLabel('Unit price', { exact: true }).fill('108.10')
+  if (mode === 'inclusive') await page.getByLabel('VAT rate', { exact: true }).fill('8.1')
+  else await expect(page.getByLabel('VAT rate', { exact: true })).toBeDisabled()
+  const key = { name: 'unlock.key', mimeType: 'application/octet-stream', buffer: randomBytes(32) }
+  await page.getByLabel(/Select your unlock file to create/).setInputFiles(key)
+  await page.getByRole('button', { name: 'Save draft' }).click()
+  await expect(page).toHaveURL(/snapshot\/?#.+/)
+  await page.getByLabel('Open encrypted snapshot', { exact: true }).setInputFiles(key)
+  await expect(page.getByText('Service', { exact: true })).toBeVisible()
+  const invoice = JSON.parse(await page.locator('pre').textContent() ?? '')
+  expect(invoice).toMatchObject({ vat_mode: mode, net_total: standard.net_total, vat_total: standard.vat_total, total: standard.total })
+})

@@ -9,12 +9,15 @@ import { useState, type FormEvent } from 'react'
 import { getCsrfToken } from '@/lib/api'
 import { useCan } from '@/lib/permissions'
 import { translate } from '@/lib/i18n'
-import { DOC_LANGUAGES, type DocLanguage, type LineInput, type Party } from '@/lib/invoices'
+import { DOC_LANGUAGES, type DocLanguage, type LineInput, type Party, type VatMode } from '@/lib/invoices'
 import { privateInvoicePreview } from '@/lib/private-invoice-preview'
+
+import { VAT_CHOICES } from './editor-model'
 
 export function PrivateNewDraft({ workspace, user, onCreated }: { workspace: string; user: string; onCreated: (id: string) => void }) {
   const canReadSettings = useCan('read:invoice-settings')
   const [lineIds, setLineIds] = useState(() => [crypto.randomUUID()])
+  const [vatMode, setVatMode] = useState<VatMode>('exclusive')
   const [language, setLanguage] = useState<DocLanguage>('en')
   const [issueDate, setIssueDate] = useState('')
   const [busy, setBusy] = useState(false)
@@ -32,17 +35,17 @@ export function PrivateNewDraft({ workspace, user, onCreated }: { workspace: str
     try {
       const currency = String(values.get('currency')).toUpperCase()
       const lines = lineIds.map((id): LineInput => {
-        const rate = String(values.get(`rate-${id}`))
+        const rate = vatMode === 'none' ? '0' : String(values.get(`rate-${id}`))
         return {
           description: String(values.get(`description-${id}`)),
           quantity: String(values.get(`quantity-${id}`)),
           unit_price: String(values.get(`price-${id}`)),
           unit: null, discount_percent: '0',
-          vat_category: Number(rate) === 0 ? 'Z' : 'S', vat_rate: rate,
+          vat_category: vatMode === 'none' ? 'O' : Number(rate) === 0 ? 'Z' : 'S', vat_rate: rate,
           vat_exemption_code: null, vat_exemption_reason: null,
         }
       })
-      const totals = await privateInvoicePreview({ lines, discount_percent: '0', currency, vat_mode: 'exclusive' }, new AbortController().signal)
+      const totals = await privateInvoicePreview({ lines, discount_percent: '0', currency, vat_mode: vatMode }, new AbortController().signal)
       function party(side: 'seller' | 'buyer'): Party | null {
         const field = (name: string) => String(values.get(side + '-' + name) ?? '').trim()
         const result = {
@@ -54,7 +57,7 @@ export function PrivateNewDraft({ workspace, user, onCreated }: { workspace: str
       }
       const invoice = {
         ...totals, seller: party('seller'), buyer: party('buyer'),
-        language, issue_date: issueDate, due_date: String(values.get('due_date') ?? ''), currency, id: context.record, kind: 'invoice', status: 'draft', vat_mode: 'exclusive',
+        language, issue_date: issueDate, due_date: String(values.get('due_date') ?? ''), currency, id: context.record, kind: 'invoice', status: 'draft', vat_mode: vatMode,
         lines: lines.map((line, i) => ({ ...line, ...totals.lines[i], id: lineIds[i] })), prepayments: [], discount_percent: '0',
       }
       const saved = canReadSettings ? localStorage.getItem(JSON.stringify(['helvetly.private-invoice-text', workspace, user])) : null
@@ -87,11 +90,15 @@ export function PrivateNewDraft({ workspace, user, onCreated }: { workspace: str
         <label>{translate('issueDate')}<Input name="issue_date" type="date" value={issueDate} onChange={event => setIssueDate(event.target.value)} /></label>
         <label>{translate('dueDate')}<Input name="due_date" type="date" min={issueDate || undefined} /></label>
         <label>{translate('currency')}<Input required name="currency" pattern="[A-Z]{3}" defaultValue="CHF" /></label>
+        <label>{translate('vat')}<select name="vatMode" value={vatMode}
+          onChange={event => setVatMode(VAT_CHOICES.find(option => option.value === event.target.value)!.value)}>
+          {VAT_CHOICES.map(option => <option key={option.value} value={option.value}>{option.label}</option>)}
+        </select></label>
         {lineIds.map((id, index) => <div key={id}>
           <label>{translate('description')}<Input required name={`description-${id}`} maxLength={2000} /></label>
           <label>{translate('quantity')}<Input required name={`quantity-${id}`} inputMode="decimal" defaultValue="1" /></label>
           <label>{translate('unitPrice')}<Input required name={`price-${id}`} inputMode="decimal" /></label>
-          <label>{translate('vatRate')}<Input required name={`rate-${id}`} inputMode="decimal" defaultValue="0" /></label>
+          <label>{translate('vatRate')}<Input disabled={vatMode === 'none'} required name={`rate-${id}`} inputMode="decimal" defaultValue="0" /></label>
           <Button type="button" disabled={lineIds.length === 1}
             onClick={() => setLineIds((ids) => ids.filter((item) => item !== id))}>{translate('removeLine', { value1: String(index + 1) })}</Button>
         </div>)}
