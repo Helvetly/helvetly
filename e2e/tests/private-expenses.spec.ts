@@ -178,18 +178,31 @@ test('a workspace reader cannot open another member’s personal expense by its 
     const share = page.locator('details').filter({ has: page.locator('summary', { hasText: /^Share$/ }) })
     await share.locator('summary').click()
     await share.getByLabel('Recipient public key').fill(await publicKey.inputValue())
-    await share.getByLabel(/Recipient fingerprint/).fill(await card.getByLabel(/Recipient fingerprint/).inputValue())
+    let grantWrites = 0
+    page.context().on('request', request => {
+      if (request.method() === 'PUT' && request.url().includes('/expense-grants/')) grantWrites++
+    })
+    await share.getByLabel(/Recipient fingerprint/).fill('0'.repeat(64))
     await share.getByLabel('Unlock file').setInputFiles(key)
+    await share.getByRole('button', { name: 'Share', exact: true }).click()
+    await expect(share.getByRole('alert')).toBeVisible()
+    expect(grantWrites).toBe(0)
+    await share.getByLabel(/Recipient fingerprint/).fill(await card.getByLabel(/Recipient fingerprint/).inputValue())
     await share.getByRole('button', { name: 'Share', exact: true }).click()
     const link = share.getByLabel('Shared expense link')
     await expect(link).toBeVisible()
     await reader.page.goto(await link.inputValue())
-    const unlock = async () => {
-      await reader.page.locator('input[name=fingerprint]').fill(await share.getByLabel(/Give this fingerprint/).inputValue())
+    expect(grantWrites).toBe(1)
+    const unlock = async (fingerprint: string) => {
+      await reader.page.locator('input[name=fingerprint]').fill(fingerprint)
       await reader.page.locator('input[name=key]').setInputFiles(readerKey)
       await reader.page.locator('form button[type=submit]').click()
     }
-    await unlock()
+    await unlock('0'.repeat(64))
+    await expect(reader.page.locator('form [role=alert]')).toBeVisible()
+    await expect(reader.page.locator('pre')).toHaveCount(0)
+    await expect(reader.page.getByRole('link', { name: receipt.name })).toHaveCount(0)
+    await unlock(await share.getByLabel(/Give this fingerprint/).inputValue())
     await expect(reader.page.locator('pre')).toContainText('Confidential supplier')
     const file = reader.page.getByRole('link', { name: receipt.name })
     const content = await file.evaluate(async a => Array.from(new Uint8Array(await (await fetch((a as HTMLAnchorElement).href)).arrayBuffer())))
