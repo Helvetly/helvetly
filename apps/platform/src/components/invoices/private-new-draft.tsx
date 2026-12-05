@@ -12,6 +12,7 @@ import { translate } from '@/lib/i18n'
 import { DOC_LANGUAGES, type DocLanguage, type LineInput, type Party, type VatMode } from '@/lib/invoices'
 import { privateInvoicePreview } from '@/lib/private-invoice-preview'
 
+import { ServiceField } from './date-fields'
 import { VAT_CHOICES } from './editor-model'
 
 export function PrivateNewDraft({ workspace, user, onCreated }: { workspace: string; user: string; onCreated: (id: string) => void }) {
@@ -19,6 +20,7 @@ export function PrivateNewDraft({ workspace, user, onCreated }: { workspace: str
   const [lineIds, setLineIds] = useState(() => [crypto.randomUUID()])
   const [vatMode, setVatMode] = useState<VatMode>('exclusive')
   const [language, setLanguage] = useState<DocLanguage>('en')
+  const [[serviceStart, serviceEnd], setServiceDates] = useState(['', ''])
   const [issueDate, setIssueDate] = useState('')
   const [busy, setBusy] = useState(false)
   const [failed, setFailed] = useState(false)
@@ -58,6 +60,7 @@ export function PrivateNewDraft({ workspace, user, onCreated }: { workspace: str
       }
       const invoice = {
         ...totals, seller: party('seller'), buyer: party('buyer'),
+        service_date: serviceStart || null, service_date_end: serviceEnd || null,
         language, issue_date: issueDate, due_date: String(values.get('due_date') ?? ''), currency, id: context.record, kind: 'invoice', status: 'draft', vat_mode: vatMode,
         lines: lines.map((line, i) => ({ ...line, ...totals.lines[i], id: lineIds[i] })), prepayments: [], discount_percent: discount,
       }
@@ -89,6 +92,8 @@ export function PrivateNewDraft({ workspace, user, onCreated }: { workspace: str
         <LanguageSelect value={language} languages={DOC_LANGUAGES} label={translate('documentLanguage')}
           placeholder={translate('documentLanguage')} onChange={setLanguage} />
         <label>{translate('issueDate')}<Input name="issue_date" type="date" value={issueDate} onChange={event => setIssueDate(event.target.value)} /></label>
+        <ServiceField id="private-invoice-service" start={serviceStart} end={serviceEnd}
+          onChange={(start, end) => setServiceDates([start, end])} />
         <label>{translate('dueDate')}<Input name="due_date" type="date" min={issueDate || undefined} /></label>
         <label>{translate('currency')}<Input required name="currency" pattern="[A-Z]{3}" defaultValue="CHF" /></label>
         <label>{translate('vat')}<select name="vatMode" value={vatMode}

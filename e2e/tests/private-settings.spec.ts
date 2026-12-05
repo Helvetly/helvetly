@@ -236,6 +236,11 @@ test('a delayed settings save preserves the newer revision verified in another t
     await tab.getByRole('button', { name: /Document language/ }).click()
     await tab.getByRole('option', { name: /Français/i }).click()
     await tab.getByLabel('Issue date').fill('2026-12-01')
+    await tab.getByRole('button', { name: /^Service date:/ }).click()
+    await tab.getByRole('radio', { name: 'Period', exact: true }).check()
+    const days = tab.locator('button[data-day]').filter({ hasText: /^12$/ })
+    await days.click()
+    await tab.locator('button[data-day]').filter({ hasText: /^15$/ }).click()
     await tab.getByLabel('Due date').fill('2026-12-31')
     await tab.getByLabel('Description', { exact: true }).fill('Service')
     await tab.getByLabel('Unit price', { exact: true }).fill('15')
@@ -248,6 +253,9 @@ test('a delayed settings save preserves the newer revision verified in another t
     expect(JSON.parse(await tab.locator('pre').textContent() ?? '')).toMatchObject({
       language: 'fr', seller: { name: 'Private seller' }, issue_date: '2026-12-01', due_date: '2026-12-31', footer: 'Second edit',
     })
+    const period = JSON.parse(await tab.locator('pre').textContent() ?? '')
+    expect(period.service_date).toMatch(/^\d{4}-\d{2}-12$/)
+    expect(period.service_date_end).toBe(period.service_date.slice(0, 8) + '15')
     const downloading = tab.waitForEvent('download')
     await tab.getByRole('button', { name: 'PDF preview' }).click()
     const download = await downloading
