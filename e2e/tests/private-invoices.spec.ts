@@ -3,7 +3,7 @@ import { createHash, randomBytes } from 'node:crypto'
 import { readFile } from 'node:fs/promises'
 import type { Request } from '@playwright/test'
 
-import { expect, join, test } from './fixtures'
+import { expect, join, test, today } from './fixtures'
 
 test('create and unlock a private invoice without sending clear invoice requests or buyer details', async ({ page, api, browser, baseURL }) => {
   test.skip(process.env.NEXT_PUBLIC_PRIVATE_FILE_UPLOADS !== '1', 'Requires the private workspace build')
@@ -256,6 +256,22 @@ test('opening a private copy of an issued invoice recovers its original PDF', as
   await api.settings()
   const draft = await api.draft(await api.client())
   const issued = await api.save('/invoices/' + draft.id + '/issue')
+  const path = '/invoices/' + draft.id
+  await api.save(path + '/mark-paid')
+  const credit = await api.save(path + '/credit-note', { reason: 'Partial refund',
+    lines: [{ description: 'One hour returned', quantity: '1', unit_price: '100', vat_rate: '8.1' }] })
+  await api.save('/invoices/' + credit.id + '/issue')
+  await api.save(path + '/refunds', { amount: '108.10', refunded_on: today(), method: 'bank_transfer' })
+  const invoice = await api.read(path)
+  const attachments = []
+  for (const kind of ['payments', 'refunds']) {
+    const [movement] = invoice[kind] as { id: string }[]
+    const file = { name: kind + '.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4\n' + kind + '\n%%EOF\n') }
+    await expect(await api.request.post('/api/v1' + path + '/' + kind + '/' + movement!.id + '/documents', {
+      headers: { 'X-CSRF-Token': api.csrf }, multipart: { file },
+    })).toBeOK()
+    attachments.push(file)
+  }
   const pdf = await api.request.get('/api/v1/invoices/' + draft.id + '/pdf')
   await expect(pdf).toBeOK()
   const key = { name: 'unlock.key', mimeType: 'application/octet-stream', buffer: randomBytes(32) }
@@ -269,11 +285,24 @@ test('opening a private copy of an issued invoice recovers its original PDF', as
     sourceReads.push(route.request().url())
     await route.abort()
   })
+  await page.context().route('**/api/v1/documents/*/content**', async route => {
+    sourceReads.push(route.request().url())
+    await route.abort()
+  })
   await link.click()
   await page.locator('label').filter({ hasText: /^Unlock file$/ }).locator('input:visible').setInputFiles(key)
   await expect(page.locator('details pre')).toContainText(String(issued.number))
   const downloaded = page.waitForEvent('download')
   await page.getByRole('button', { name: /Download ·/ }).click()
   expect(await readFile((await (await downloaded).path())!)).toEqual(await pdf.body())
+  await page.getByLabel('Unlock file · payments.pdf').setInputFiles({ ...key, buffer: randomBytes(32) })
+  await expect(page.getByRole('alert')).toBeVisible()
+  for (const file of attachments) {
+    const download = page.waitForEvent('download')
+    await page.getByLabel('Unlock file · ' + file.name).setInputFiles(key)
+    const recovered = await download
+    expect(recovered.suggestedFilename()).toBe(file.name)
+    expect(await readFile((await recovered.path())!)).toEqual(file.buffer)
+  }
   expect(sourceReads).toEqual([])
 })

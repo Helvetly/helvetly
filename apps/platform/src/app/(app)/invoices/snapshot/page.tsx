@@ -34,13 +34,22 @@ function SupportedSnapshot({ workspace, user }: { workspace: string; user: strin
   return <Snapshot workspace={workspace} user={user} />
 }
 
+function downloadFile(file: File) {
+  const url = URL.createObjectURL(file)
+  const link = document.createElement('a')
+  link.href = url
+  link.download = file.name
+  link.click()
+  setTimeout(() => URL.revokeObjectURL(url), 60000)
+}
+
 function Snapshot({ workspace, user }: { workspace: string; user: string }) {
   const canWrite = useCan('write:invoices')
   const [created, setCreated] = useState('')
   const [invoice, setInvoice] = useState<Invoice | null>(null)
   const [ids, setIds] = useState<string[] | null>(null)
   const [fingerprint, setFingerprint] = useState('')
-  const [original, setOriginal] = useState<File>()
+  const [original, setOriginal] = useState<{ file: File; context: { workspace: string; record: string; revision: string } }>()
   const [shared, setShared] = useState(false)
   const [selected, setSelected] = useState('')
   const [failed, setFailed] = useState(false)
@@ -56,11 +65,12 @@ function Snapshot({ workspace, user }: { workspace: string; user: string }) {
       const invoiceId = selected || decodeURIComponent(window.location.hash.slice(1))
       const grant = new URLSearchParams(invoiceId)
       if (grant.has('issued') && !grant.has('author')) {
-        if (grant.get('workspace') !== workspace) throw new Error()
-        const request = { user, invoiceId: grant.get('issued'), context: { workspace, record: grant.get('record'), revision: grant.get('revision') } }
+        const record = grant.get('record'), revision = grant.get('revision')
+        if (grant.get('workspace') !== workspace || !record || !revision) throw new Error()
+        const request = { user, invoiceId: grant.get('issued'), context: { workspace, record, revision } }
         const issued = await privateFileRequest(file, { ...request, operation: 'readIssuedInvoice' }) as Invoice
         const document = await privateFileRequest(file, { ...request, operation: 'readIssuedInvoiceOriginal' }) as File
-        setOriginal(document)
+        setOriginal({ file: document, context: request.context })
         setInvoice(issued)
         return
       }
@@ -134,14 +144,28 @@ function Snapshot({ workspace, user }: { workspace: string; user: string }) {
           {invoice.buyer.email && <p>{invoice.buyer.email}</p>}
         </section>}
         {canWrite && !shared && !original && <PrivateRevisionShare key={invoice.id} workspace={workspace} user={user} invoiceId={invoice.id} />}
-        {original && <button type="button" onClick={() => {
-          const url = URL.createObjectURL(original)
-          const link = document.createElement('a')
-          link.href = url
-          link.download = original.name
-          link.click()
-          setTimeout(() => URL.revokeObjectURL(url), 60000)
-        }}>{translate('download')} · {original.name}</button>}
+        {original && <>
+          <button type="button" onClick={() => downloadFile(original.file)}>{translate('download')} · {original.file.name}</button>
+          {[...(invoice.payments ?? []), ...(invoice.refunds ?? [])].map(movement =>
+            (movement.documents ?? []).map(doc => <label key={movement.id + '/' + doc.id}>
+              {translate('unlockFile')} · {doc.name}
+              <Input type="file" disabled={busy} onChange={async event => {
+                const input = event.currentTarget
+                const key = input.files?.[0]
+                input.value = ''
+                if (!key) return
+                setBusy(true)
+                setFailed(false)
+                try {
+                  const file = await privateFileRequest(key, {
+                    operation: 'readInvoicePaymentDocument', invoiceId: invoice.id,
+                    documentId: doc.id, user, context: original.context,
+                  }) as File
+                  if (input.isConnected) downloadFile(file)
+                } catch { setFailed(true) } finally { setBusy(false) }
+              }} />
+            </label>))}
+        </>}
         <InvoiceLineSummary invoice={invoice} />
         <details>
           <summary>{translate('details')}</summary>
