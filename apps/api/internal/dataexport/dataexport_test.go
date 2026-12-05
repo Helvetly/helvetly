@@ -221,6 +221,11 @@ func TestWorkspaceExportPreservesPrivateRevisionsAndGrants(t *testing.T) {
 		t.Fatal(w.Code)
 	}
 	entries := zipEntries(t, w.Body.String())
+	for _, detail := range []string{"data/private_record_revisions.json", "data/private_revision_grants.json", "encrypted key backup", "original unlock file"} {
+		if !strings.Contains(entries["README.txt"], detail) {
+			t.Fatalf("missing private recovery guidance for %q", detail)
+		}
+	}
 	for table, payload := range envelopes {
 		var rows []map[string]any
 		if err := json.Unmarshal([]byte(entries["data/"+table+".json"]), &rows); err != nil {

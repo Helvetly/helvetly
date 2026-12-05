@@ -229,6 +229,12 @@ func readme(z *zip.Writer, ws store.Workspace, now time.Time, files int, missing
 		"files/ documents in their folder tree, receipts, stored invoice and quote PDFs, e-invoice XML, originals sent for signature and logos.\n\n"+
 		"Sign-in and processing data, software subscription records and each person's Heidi conversations are excluded.\n"+
 		"%d stored files listed.\n", ws.Name, ws.ID, now.UTC().Format(time.DateTime), files)
+	text += "\nFor workspaces using private records, data/private_record_revisions.json contains encrypted revisions " +
+		"and data/private_revision_grants.json contains encrypted keys for their recipients. Private document files " +
+		"under files/ keep their encrypted contents. Other records and files can contain readable business data.\n" +
+		"Before clearing browser storage or moving to a new browser profile, each person should download their " +
+		"encrypted key backup for this workspace and keep their original unlock file separately. " +
+		"Both are needed to recover their keys in the new profile. The workspace ZIP contains neither.\n"
 	if hr {
 		text += "\nemployees/ the Employees module, exported because you are the owner:\n" +
 			"  data/   employment settings, employees, pay terms, employee documents (their records), payroll entries and their\n" +
