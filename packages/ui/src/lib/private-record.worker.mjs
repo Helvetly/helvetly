@@ -75,7 +75,7 @@ async function localOperation(data) {
   const download = data.operation === 'downloadFile' || grantFile || openGrant
   let encryptionContext =
     upload || download ? { ...data.context, record: 'file:' + record } : data.context
-  const remote = data.operation === 'push' || data.operation === 'pull'
+  const remote = ['push', 'pull', 'resumePush'].includes(data.operation)
   let url
   const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/
   if (remote || upload || download) {
@@ -89,6 +89,40 @@ async function localOperation(data) {
     url = `/api/v1/private-records/${workspace}/${record}/${revision}`
   }
   const read = (store, key) => requestResult(db.transaction(store).objectStore(store).get(key))
+  const pendingScope = [identity, workspace]
+  const pendingId = [pendingScope, record, revision]
+  if (data.operation === 'pendingPushes') {
+    const range = IDBKeyRange.bound([pendingScope], [pendingScope, []])
+    const keys = await requestResult(
+      db.transaction('records').objectStore('records').getAllKeys(range, 100),
+    )
+    return keys.map(([, record, revision]) => ({ record, revision }))
+  }
+  async function sendPending(signed) {
+    const put = () =>
+      fetch(url, {
+        method: 'PUT',
+        redirect: 'error',
+        headers: { 'Content-Type': 'application/octet-stream', 'X-CSRF-Token': data.csrfToken },
+        body: signed,
+      })
+    // A lost response can follow a committed revision. Replay the exact signed bytes once.
+    const response = await put().catch(put)
+    if (!response.ok) throw new Error('Private record write failed')
+    const tx = db.transaction('records', 'readwrite')
+    const done = new Promise((resolve, reject) => {
+      tx.oncomplete = resolve
+      tx.onabort = () => reject(tx.error)
+    })
+    tx.objectStore('records').delete(pendingId)
+    await done
+  }
+  if (data.operation === 'resumePush') {
+    const signed = await read('records', pendingId)
+    if (!(signed instanceof Blob)) throw new Error('Missing pending revision')
+    await sendPending(signed)
+    return
+  }
   if (data.operation === 'backup' || data.operation === 'restore') {
     const addresses = ['ML-KEM-768', 'ML-DSA-65'].map((algorithm) => [
       identity,
@@ -352,16 +386,8 @@ async function localOperation(data) {
       if (!response.ok) throw new Error('Private upload failed')
       return (await response.json()).data.id
     }
-    const put = () =>
-      fetch(url, {
-        method: 'PUT',
-        redirect: 'error',
-        headers: { 'Content-Type': 'application/octet-stream', 'X-CSRF-Token': data.csrfToken },
-        body: signed,
-      })
-    // A lost response can follow a committed revision. Replay the exact signed bytes once.
-    const response = await put().catch(put)
-    if (!response.ok) throw new Error('Private record write failed')
+    await storeOnce(db, 'records', pendingId, signed)
+    await sendPending(signed)
     return
   }
   await storeOnce(db, 'records', id, envelope)
@@ -380,6 +406,8 @@ self.onmessage = async ({ data, ports }) => {
       case 'downloadFile':
       case 'backup':
       case 'restore':
+      case 'pendingPushes':
+      case 'resumePush':
       case 'push':
       case 'pull':
       case 'recipient':

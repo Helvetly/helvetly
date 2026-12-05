@@ -38,6 +38,10 @@ const server = createServer(async (request, response) => {
         return
       }
       if (!remoteEnvelope) assert.deepEqual(received, lostResponse)
+      if (request.headers.cookie?.includes('offline=1')) {
+        response.writeHead(503).end()
+        return
+      }
       remoteEnvelope = received
       response.writeHead(201).end()
     } else if (request.method === 'GET' && remoteEnvelope) {
@@ -105,13 +109,40 @@ try {
           record: crypto.randomUUID(),
           revision: crypto.randomUUID(),
         }
+        document.cookie = 'offline=1; Path=/'
         const pushed = await call(worker, {
           operation: 'push',
           context: remoteContext,
           csrfToken: 'test',
           plaintext: new TextEncoder().encode('private-invoice-description'),
         })
-        if (pushed.error) throw new Error(pushed.error)
+        if (!pushed.error) throw new Error('Expected interrupted push')
+        document.cookie = 'offline=; Max-Age=0; Path=/'
+        const resumed = new Worker('/private-record.worker.mjs', { type: 'module' })
+        try {
+          const pending = (
+            await call(resumed, { operation: 'pendingPushes', context: { workspace: 'firm' } })
+          ).result
+          if (
+            pending.length !== 1 ||
+            pending[0].record !== remoteContext.record ||
+            pending[0].revision !== remoteContext.revision
+          )
+            throw new Error('Missing pending revision')
+          const replay = await call(resumed, {
+            operation: 'resumePush',
+            context: remoteContext,
+            csrfToken: 'test',
+          })
+          if (
+            replay.error ||
+            (await call(resumed, { operation: 'pendingPushes', context: { workspace: 'firm' } }))
+              .result.length
+          )
+            throw new Error('Replay failed')
+        } finally {
+          resumed.terminate()
+        }
         const sample = new Uint8Array(1_200_000).fill(71)
         const file = new File([sample], 'private-receipt.pdf', {
           type: 'application/pdf',
