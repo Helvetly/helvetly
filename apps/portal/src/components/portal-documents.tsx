@@ -97,14 +97,15 @@ export function PortalDocuments() {
                     {sharedText(doc.shared_at, today)}
                   </span>
                 </span>
-                {process.env.NEXT_PUBLIC_PRIVATE_FILE_UPLOADS === '1' && (
+                {process.env.NEXT_PUBLIC_PRIVATE_FILE_UPLOADS === '1' && doc.has_private_grant ? (
                   <PrivateDocumentDownload id={doc.id} />
+                ) : (
+                  <DownloadLink
+                    href={portalDocumentUrl(doc.id)}
+                    label={translate('download2', { name: documentTitle(doc) })}
+                    text={translate('download')}
+                  />
                 )}
-                <DownloadLink
-                  href={portalDocumentUrl(doc.id)}
-                  label={translate('download2', { name: documentTitle(doc) })}
-                  text={translate('download')}
-                />
               </li>
             ))}
           </ul>

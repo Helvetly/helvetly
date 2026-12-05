@@ -88,6 +88,7 @@ export type PortalEngagementPeriod = {
 }
 
 export type PortalDocument = {
+  has_private_grant?: boolean
   id: string
   name: string
   size: number
