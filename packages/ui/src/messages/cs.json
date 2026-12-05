@@ -86,6 +86,7 @@
   "planFreeForever": "{count, plural, one {# osoba} few {# osoby} many {# osoby} other {# osob}} · navždy zdarma",
   "planPeopleIncluded": "{count, plural, one {# osoba v ceně} few {# osoby v ceně} many {# osoby v ceně} other {# osob v ceně}}",
   "planExtraPerson": "+{extra} / osoba",
+  "planMonthlyExtraPerson": "+{extra} / osoba / měs.",
   "planNoCard": "Bez platební karty",
   "planFreeSummary": "{price} navždy · {count, plural, one {# osoba} few {# osoby} many {# osoby} other {# osob}} · bez platební karty",
   "planFreeFactInvoicesQuotes": "{invoices, plural, one {# faktura} few {# faktury} many {# faktury} other {# faktur}} & {quotes, plural, one {# nabídka} few {# nabídky} many {# nabídky} other {# nabídek}} / měsíc",

@@ -487,12 +487,56 @@ func TestTrialIsOncePerCustomer(t *testing.T) {
 	if !trialIn(card) {
 		t.Fatal("no trial for a new customer")
 	}
-	id := e.trialing(card.workspace, "fp_1", time.Now().Add(-time.Hour))
-	if f := e.stripe.form("POST /v1/subscriptions/" + id); f.Get("trial_end") != "now" {
+	id := "sub_" + card.workspace
+	e.stripe.put(id, card.workspace, e.billing(card.workspace).CustomerID, "trialing", "price_pm")
+	e.stripe.set(id, map[string]any{"default_payment_method": map[string]any{"card": map[string]any{"fingerprint": "fp_1"}}})
+	e.stripe.mu.Lock()
+	e.stripe.failNext = "POST /v1/subscriptions/" + id
+	e.stripe.mu.Unlock()
+	deliver := func() int { return e.event("evt_"+id, "customer.subscription.created", map[string]any{"id": id}) }
+	if code := deliver(); code < 500 {
+		t.Fatalf("provider failure acknowledged: %d", code)
+	}
+	postTrial := "POST /v1/subscriptions/" + id
+	firstKey := e.stripe.keys[postTrial]
+	if code := deliver(); code != http.StatusOK {
+		t.Fatalf("redelivery: %d", code)
+	}
+	if want := fmt.Sprintf("helvetly-end-trial-%s-%d", id, periodEnd); firstKey != want || e.stripe.keys[postTrial] != want {
+		t.Fatalf("end-trial idempotency keys: %q then %q, want %q", firstKey, e.stripe.keys[postTrial], want)
+	}
+	if f := e.stripe.form(postTrial); f.Get("trial_end") != "now" {
 		t.Fatalf("second trial not ended: %v", f)
 	}
-	if b := e.billing(card.workspace); b.Status != "active" || mustRights(t, e, card.workspace).Trial {
+	if b := e.billing(card.workspace); b.Status != "active" || !b.TrialUsed || b.TrialEnd == nil || mustRights(t, e, card.workspace).Trial {
 		t.Fatalf("after ending it: %+v", b)
+	}
+
+	// A lost response is different: Stripe already ended this customer's trial. Replay must not bill again.
+	lost := e.workspace()
+	lostID := "sub_" + lost.workspace
+	e.stripe.put(lostID, lost.workspace, "cus_"+lost.workspace, "trialing", "price_pm")
+	e.stripe.set(lostID, map[string]any{"default_payment_method": map[string]any{"card": map[string]any{"fingerprint": "fp_1"}},
+		"metadata": map[string]string{"workspace_id": lost.workspace, "trial_user": e.ownerID(lost.workspace)}})
+	post := "POST /v1/subscriptions/" + lostID
+	e.stripe.mu.Lock()
+	e.stripe.loseReply = post
+	e.stripe.mu.Unlock()
+	deliverLost := func() int {
+		return e.event("evt_"+lostID, "customer.subscription.created", map[string]any{"id": lostID})
+	}
+	if code := deliverLost(); code < 500 {
+		t.Fatalf("lost response acknowledged: %d", code)
+	}
+	if code := deliverLost(); code != http.StatusOK {
+		t.Fatalf("redelivery after lost response: %d", code)
+	}
+	if n, b := e.stripe.called(post), e.billing(lost.workspace); n != 1 || b.Status != "active" || !b.TrialUsed || b.TrialEnd == nil || mustRights(t, e, lost.workspace).Trial {
+		t.Fatalf("after lost response: %d Stripe writes, local status %s", n, b.Status)
+	}
+	claimed, err := e.st.TrialClaimed(context.Background(), trialClaims(e.ownerID(lost.workspace), "", ""))
+	if err != nil || !claimed {
+		t.Fatalf("trial claim after lost response: claimed=%v err=%v", claimed, err)
 	}
 }
 

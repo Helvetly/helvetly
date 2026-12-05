@@ -38,19 +38,7 @@ const settled = () =>
 const meta = {
   title: 'Pages/Invoice editor',
   beforeEach: closeHeidi,
-  parameters: {
-    ...pageParameters('/invoices', { compose: 'inv_draft' }, [autosave]),
-    // shortcut: the date buttons' aria-labels ("Due date: 5 Dec 2026") leave out visible text
-    // ("in 30 days", "Add date or period"); turn this rule on again once the editor fixes them.
-    a11y: {
-      config: {
-        rules: [
-          { id: 'color-contrast', enabled: false },
-          { id: 'label-content-name-mismatch', enabled: false },
-        ],
-      },
-    },
-  },
+  parameters: pageParameters('/invoices', { compose: 'inv_draft' }, [autosave]),
   render: () => (
     <Frame>
       <InvoiceEditorDrawer
@@ -211,11 +199,7 @@ export const FooterAtTheBottomPhone = phone(FooterAtTheBottom)
 
 /** With no client chosen nothing follows the paper, so it meets the bottom panel directly. */
 export const PaperMeetsBottomPanel: Story = {
-  parameters: {
-    ...meta.parameters,
-    ...pageParameters('/invoices', { compose: 'new' }, [autosave]),
-    a11y: meta.parameters.a11y,
-  },
+  parameters: pageParameters('/invoices', { compose: 'new' }, [autosave]),
   render: () => (
     <Frame>
       <InvoiceEditorDrawer
@@ -232,21 +216,18 @@ export const PaperMeetsBottomPanel: Story = {
 }
 
 /** The preview answers the schedule's rows, as the server does: the draft's 3'134.90 in three monthly parts. */
-const instalmentPreview = {
-  ...pageParameters('/invoices', { compose: 'inv_draft' }, [
-    autosave,
-    http.post<never, Partial<InvoiceInput>>('/api/v1/invoices/preview', async ({ request }) => {
-      const input = await request.json()
-      return HttpResponse.json({
-        data: {
-          ...draftInvoice,
-          instalments: input.instalments ? sampleSchedule(previewRows) : null,
-        },
-      })
-    }),
-  ]),
-  a11y: meta.parameters.a11y,
-}
+const instalmentPreview = pageParameters('/invoices', { compose: 'inv_draft' }, [
+  autosave,
+  http.post<never, Partial<InvoiceInput>>('/api/v1/invoices/preview', async ({ request }) => {
+    const input = await request.json()
+    return HttpResponse.json({
+      data: {
+        ...draftInvoice,
+        instalments: input.instalments ? sampleSchedule(previewRows) : null,
+      },
+    })
+  }),
+])
 const instalmentsDialog = () =>
   within(document.body).getByRole('dialog', { name: 'Pay in instalments' })
 const switchOn = async () => {

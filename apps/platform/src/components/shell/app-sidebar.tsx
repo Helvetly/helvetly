@@ -173,7 +173,7 @@ export function AppSidebar({ session }: { session: Session }) {
             className={cn('py-1', group.bottom && 'mt-auto')}
           >
             {group.label && (
-              <SidebarGroupLabel className="h-8 px-2.5 text-[13px] font-normal text-[#a8a7aa] dark:text-muted-foreground">
+              <SidebarGroupLabel className="h-8 px-2.5 text-[13px] font-normal text-muted-foreground">
                 {group.label}
               </SidebarGroupLabel>
             )}

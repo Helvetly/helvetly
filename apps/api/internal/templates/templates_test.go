@@ -393,6 +393,23 @@ func TestTemplateLifecycle(t *testing.T) {
 	}
 }
 
+func TestTemplateSignerCeiling(t *testing.T) {
+	e := newEnv(t, true)
+	b := e.workspace()
+	doc := e.document(b, samplePDF(t, 2), "application/pdf")
+	for _, count := range []int{9, 10, 11} {
+		signers := make([]string, count)
+		for i := range signers {
+			signers[i] = fmt.Sprintf("signer%d@example.com", i)
+		}
+		want := http.StatusCreated
+		if count > 10 {
+			want = http.StatusUnprocessableEntity
+		}
+		e.do(b, "POST", "/api/v1/templates", templateInput(doc, signers...), want, nil)
+	}
+}
+
 func TestTemplateValidation(t *testing.T) {
 	e := newEnv(t, true)
 	b := e.workspace()

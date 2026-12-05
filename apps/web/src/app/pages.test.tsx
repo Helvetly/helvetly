@@ -209,7 +209,8 @@ it('lets the keyboard select each home showcase tab and reach its panel', async 
     ['Features', '{ArrowDown}'],
     ['Examples', '{ArrowRight}'],
   ] as const) {
-    const tabs = within(screen.getByRole('tablist', { name: list })).getAllByRole('tab')
+    const tablist = screen.getByRole('tablist', { name: list })
+    const tabs = within(tablist).getAllByRole('tab')
     act(() => tabs[0]!.focus())
     await userEvent.keyboard(next)
     expect(tabs[1]).toHaveFocus()
@@ -217,6 +218,7 @@ it('lets the keyboard select each home showcase tab and reach its panel', async 
     expect(tabs[0]).toHaveAttribute('tabindex', '-1')
     const panel = document.getElementById(tabs[1]!.getAttribute('aria-controls')!)
     expect(panel).toHaveAttribute('role', 'tabpanel')
+    expect(tablist).not.toContainElement(panel)
     expect(panel).toHaveAttribute('aria-labelledby', tabs[1]!.id)
     await userEvent.tab()
     expect(panel).toHaveFocus()
@@ -336,13 +338,13 @@ describe('pricing page', () => {
     await renderPage(await PricingPage(english))
     const pro = card(2)
     expect(within(pro).getByText('39.25')).toBeTruthy()
-    expect(pro).toHaveTextContent('2 people incl. · +CHF 15 / person')
+    expect(pro).toHaveTextContent('2 people incl. · +CHF 12 / person / mo')
     expect(pro).toHaveTextContent('CHF 471 / year · save CHF 117')
     expect(screen.getByText('Pay yearly: over 2 months of Pro free')).toBeTruthy()
 
     await userEvent.click(screen.getByRole('radio', { name: 'Monthly' }))
     expect(within(pro).getByText('49')).toBeTruthy()
-    expect(pro).toHaveTextContent('2 people incl. · +CHF 15 / person')
+    expect(pro).toHaveTextContent('2 people incl. · +CHF 15 / person / mo')
     expect(pro).toHaveTextContent('Billed monthly')
     expect(window.location.search).toBe('?billing=monthly')
     // Free is a small, inviting row under the three paid cards, with three facts and no limits block.
@@ -475,12 +477,13 @@ describe('comparison with Magic Heidi', () => {
     expect(screen.getByText('Team of 3 people')).toBeTruthy()
     const pro = document.querySelector('[data-plan="pro"]')!
     expect(pro).toHaveTextContent('CHF 615 / year')
-    expect(pro).toHaveTextContent('+CHF 15 / person')
+    expect(pro).toHaveTextContent('+CHF 144 / person / year')
     expect(pro).toHaveTextContent('Billed yearly −20% · save CHF 153')
     expect(screen.getByText(/Advanced CHF 504/)).toBeTruthy()
     expect(screen.getByText(/As published on 24 November 2026/)).toBeTruthy()
     await userEvent.click(screen.getByRole('radio', { name: 'Monthly' }))
     expect(pro).toHaveTextContent('CHF 64 / month')
+    expect(pro).toHaveTextContent('+CHF 15 / person / month')
     screen.getByRole('slider', { name: 'Team of 3 people' }).focus()
     await userEvent.keyboard('{ArrowRight}')
     expect(screen.getByRole('slider', { name: 'Team of 4 people' })).toHaveAttribute(

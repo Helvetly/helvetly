@@ -130,7 +130,9 @@ pnpm check          # the full gate: format, lint, typecheck, tests, builds, Sto
 
 `pnpm check` also needs Chromium for Playwright (`pnpm --filter @helvetly/e2e exec playwright install chromium`)
 and Docker: E2E starts its own PostgreSQL and S3, and the e-invoice validation runs the official KoSIT validator in
-a container.
+a container. To run E2E alongside another checkout, set a distinct `COMPOSE_PROJECT_NAME` and choose unused ports
+with `HELVETLY_E2E_PORT_OFFSET` (application), `HELVETLY_E2E_DB_PORT` (PostgreSQL) and `HELVETLY_E2E_S3_PORT` (S3).
+Use the same environment for `pnpm e2e:down`.
 
 ## Self-hosting
 
@@ -280,7 +282,9 @@ published offer: `limits` defines every key, `offer_versions` keeps each publish
 `limit_plans` its values per plan (a feature enabled or disabled, a limit limited or unlimited, growing with every
 paid seat where the offer says so), and `limit_workspaces` gives one workspace its own value until it expires. A
 workspace stays on the offer it subscribed under. `helvetly offer validate|diff|publish FILE` checks, compares and
-publishes an offer file, and `helvetly offer override set|clear` sets one workspace's value; each change is audited
+publishes an offer file, and `helvetly offer override set|clear` customizes a workspace's commercial limits.
+Offer files must match the service ceilings for file size, signers and AI processing. Workspace and trial overrides
+for those fixed guards are rejected. Deployment-specific upload limits can be lower. Each change is audited
 in `offer_audit`. `GET /api/v1/public/offers/current` serves the current prices and public comparison. Monthly
 limits count per UTC calendar month (a trial's, for the whole trial) in `usage_events`, one row per counted operation
 (an issued invoice, an expense's first save, a sent signature package), kept when the record is deleted; drafts,

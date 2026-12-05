@@ -48,10 +48,12 @@ export function FeatureExplorer({ features }: { features: Feature[] }) {
     const place = () => {
       const view = viewport.current
       const items = list.current
-      const item = items?.children[active]
-      if (!view || !items || !(item instanceof HTMLElement)) return
+      const item = items?.querySelectorAll<HTMLButtonElement>('[role="tab"]')[active]
+      const panel = items?.querySelector<HTMLElement>('[role="tabpanel"]')
+      if (!view || !items || !item || !panel) return
       const room = Math.min(0, view.clientHeight - items.scrollHeight)
-      const middle = view.clientHeight / 2 - (item.offsetTop + item.offsetHeight / 2)
+      const middle =
+        view.clientHeight / 2 - (item.offsetTop + (item.offsetHeight + panel.offsetHeight) / 2)
       const shift = Math.min(0, Math.max(room, middle))
       items.style.setProperty('--shift', `${shift}px`)
       // Fade only an edge with entries hidden past it.
@@ -137,24 +139,22 @@ export function FeatureExplorer({ features }: { features: Feature[] }) {
       >
         <div
           ref={list}
-          role="tablist"
-          tabIndex={-1}
-          onKeyDown={moveShowcaseFocus}
-          aria-label={translate('features')}
-          aria-orientation="vertical"
           className="relative flex flex-col gap-1 transition-transform duration-700 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none lg:translate-y-(--shift)"
         >
-          {features.map((f, i) => {
-            const open = i === active
-            return (
-              <div
-                key={f.id}
-                className={cn(
-                  'rounded-2xl transition-colors',
-                  open ? 'bg-site-tint' : 'hover:bg-site-tint/60',
-                )}
-              >
+          <div
+            role="tablist"
+            tabIndex={-1}
+            onKeyDown={moveShowcaseFocus}
+            aria-label={translate('features')}
+            aria-orientation="vertical"
+            className="contents"
+          >
+            {features.map((f, i) => {
+              const open = i === active
+              return (
                 <button
+                  key={f.id}
+                  style={{ order: i * 2 }}
                   type="button"
                   role="tab"
                   id={`feature-${f.id}`}
@@ -163,7 +163,10 @@ export function FeatureExplorer({ features }: { features: Feature[] }) {
                   aria-controls="feature-panel"
                   onClick={() => setActive(i)}
                   onFocus={() => setActive(i)}
-                  className="flex w-full items-center gap-3.5 rounded-2xl px-4 py-3 text-left outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+                  className={cn(
+                    'flex w-full items-center gap-3.5 rounded-2xl px-4 py-3 text-left transition-colors outline-none focus-visible:ring-3 focus-visible:ring-ring/50',
+                    open ? 'bg-site-tint rounded-b-none' : 'hover:bg-site-tint/60',
+                  )}
                 >
                   <span
                     className={cn(
@@ -184,30 +187,29 @@ export function FeatureExplorer({ features }: { features: Feature[] }) {
                     {f.title}
                   </span>
                 </button>
-                {open && (
-                  <div
-                    id="feature-panel"
-                    role="tabpanel"
-                    tabIndex={0}
-                    aria-labelledby={`feature-${f.id}`}
-                    className="px-4 pb-4 pl-[3.875rem]"
-                  >
-                    <p className="text-body text-pretty text-muted-foreground">{f.body}</p>
-                    <div className="mt-3 h-0.5 overflow-hidden rounded-full bg-foreground/8">
-                      {playing && (
-                        <div
-                          key={f.id}
-                          className={cn('fill-progress h-full origin-left', TONES[f.tone].solid)}
-                          style={{ ['--dur' as string]: `${HOLD_MS}ms` }}
-                        />
-                      )}
-                    </div>
-                    <div className="mt-4 lg:hidden">{preview(f)}</div>
-                  </div>
-                )}
-              </div>
-            )
-          })}
+              )
+            })}
+          </div>
+          <div
+            id="feature-panel"
+            role="tabpanel"
+            tabIndex={0}
+            style={{ order: active * 2 + 1 }}
+            aria-labelledby={`feature-${feature.id}`}
+            className="bg-site-tint -mt-1 rounded-b-2xl px-4 pb-4 pl-[3.875rem]"
+          >
+            <p className="text-body text-pretty text-muted-foreground">{feature.body}</p>
+            <div className="mt-3 h-0.5 overflow-hidden rounded-full bg-foreground/8">
+              {playing && (
+                <div
+                  key={feature.id}
+                  className={cn('fill-progress h-full origin-left', TONES[feature.tone].solid)}
+                  style={{ ['--dur' as string]: `${HOLD_MS}ms` }}
+                />
+              )}
+            </div>
+            <div className="mt-4 lg:hidden">{preview(feature)}</div>
+          </div>
         </div>
       </div>
 

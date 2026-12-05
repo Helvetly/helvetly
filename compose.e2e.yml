@@ -13,7 +13,7 @@ services:
       # As in CI (.github/workflows/ci.yml): no initdb warnings, code-point sorting.
       POSTGRES_INITDB_ARGS: --auth=scram-sha-256 --locale-provider=builtin --locale=C.UTF-8
     ports:
-      - '127.0.0.1:5434:5432'
+      - '127.0.0.1:${HELVETLY_E2E_DB_PORT:-5434}:5432'
     tmpfs:
       - /var/lib/postgresql
     healthcheck:
@@ -28,6 +28,6 @@ services:
       MAXIOFS_BOOTSTRAP_ACCESS_KEY: helvetly
       MAXIOFS_BOOTSTRAP_SECRET_KEY: helvetly-secret
     ports:
-      - '127.0.0.1:9310:8080' # S3 API
+      - '127.0.0.1:${HELVETLY_E2E_S3_PORT:-9310}:8080' # S3 API
     tmpfs:
       - /data

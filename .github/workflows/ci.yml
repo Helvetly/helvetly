@@ -443,6 +443,8 @@ jobs:
         shard: ${{ fromJSON(needs.changes.outputs.e2e-shards) }}
     env: # Postgres and S3 come from compose.e2e.yml, started by pnpm test:e2e
       HELVETLY_E2E_SHARD: ${{ matrix.shard }}
+      HELVETLY_E2E_DB_PORT: 15434
+      HELVETLY_E2E_S3_PORT: 19310
     steps:
       - *checkout
       - *pnpm

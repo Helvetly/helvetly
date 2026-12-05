@@ -51,7 +51,6 @@ type Mailer interface {
 }
 
 const (
-	maxSigners     = 10
 	maxFields      = 200
 	defaultExpiry  = 30
 	remindPerHour  = 5
@@ -377,8 +376,8 @@ func prepare(body CreateBody, workspaceID string, now time.Time) (store.Signatur
 			bad["expires_in_days"] = "Use 1 to 365 days."
 		}
 	}
-	if len(body.Signers) == 0 || len(body.Signers) > maxSigners {
-		bad["signers"] = fmt.Sprintf("Add 1 to %d signers.", maxSigners)
+	if len(body.Signers) == 0 || len(body.Signers) > store.MaxSignatureSigners {
+		bad["signers"] = fmt.Sprintf("Add 1 to %d signers.", store.MaxSignatureSigners)
 	}
 	req := store.SignatureRequest{ID: auth.NewID("sig"), WorkspaceID: workspaceID, Title: title, Message: message,
 		Language: body.Language, SigningOrder: body.SigningOrder, ExpiresAt: now.AddDate(0, 0, days), CreatedAt: now}

@@ -7,6 +7,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"helvetly.com/api/internal/aimodel"
 	"helvetly.com/api/internal/store"
@@ -124,6 +125,51 @@ func TestAIGuardMetadata(t *testing.T) {
 	}
 }
 
+func TestFixedGuardsCannotBeChangedByAnOfferOrOverride(t *testing.T) {
+	e, current, defs := seeded(t)
+	ctx := context.Background()
+	ws := e.workspace().workspace
+	for _, key := range []string{"max_upload_bytes", "max_ai_attachment_bytes", "max_signature_signers", "ai_concurrency", "ai_import_call_max_usd_micros", "ai_heidi_operation_max_usd_micros", "ai_input_tokens_max", "ai_import_file_max_usd_micros", "ai_import_batch_max_usd_micros"} {
+		t.Run(key, func(t *testing.T) {
+			offer := clone(t, current)
+			record := recordOf(&offer, key)
+			width := *record.Values[Pro].Value
+			record.Values[Pro] = OfferValue{State: StateLimited, Value: n64(width + 1)}
+			if err := offer.Validate(defs); err == nil {
+				t.Errorf("validated offer changing %s", key)
+			}
+			offer = clone(t, current)
+			if offer.Trial.Overrides == nil {
+				offer.Trial.Overrides = map[string]int64{}
+			}
+			offer.Trial.Overrides[key] = width + 1
+			if err := offer.Validate(defs); err == nil {
+				t.Errorf("validated trial changing %s", key)
+			}
+			override := store.WorkspaceLimit{WorkspaceID: ws, Key: key, State: StateLimited, Value: n64(width - 1), Reason: "historical override"}
+			if err := SetWorkspaceOverride(ctx, e.st, override, "operator", time.Now()); err == nil {
+				t.Errorf("accepted ineffective workspace override for %s", key)
+			}
+			override.OfferID = current.ID
+			override.SetBy = "operator"
+			override.UpdatedAt = time.Now()
+			if err := e.st.SetWorkspaceLimit(ctx, override); err != nil {
+				t.Fatal(err)
+			}
+			r, err := e.svc.rightsOn(ctx, e.st.Q, ws, current.ID, Pro, 1)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if v := r.Items[key]; v.Value != width || v.Source == SourceWorkspace || v.PerSeat || v.ExpiresAt != nil {
+				t.Errorf("presented an ineffective old override: %+v", v)
+			}
+			if err := ClearWorkspaceOverride(ctx, e.st, ws, key, "operator", "cleanup"); err != nil {
+				t.Fatal(err)
+			}
+		})
+	}
+}
+
 func TestOfferValidation(t *testing.T) {
 	_, base, defs := seeded(t)
 	for _, tc := range []struct {
@@ -134,10 +180,10 @@ func TestOfferValidation(t *testing.T) {
 		{"a missing key", func(o *Offer) { o.Records = o.Records[1:] }, "identity_security: missing"},
 		{"outdated import cap", func(o *Offer) {
 			recordOf(o, "ai_import_batch_max_usd_micros").Values[Pro] = OfferValue{State: StateLimited, Value: n64(1_000_000)}
-		}, "must match the enforced batch cap of 5000000 micro-USD"},
+		}, "the service enforces a fixed limit of 5000000 USD_micro"},
 		{"incorrect AI concurrency", func(o *Offer) {
 			recordOf(o, "ai_concurrency").Values[Pro] = OfferValue{State: StateLimited, Value: n64(2)}
-		}, "must allow one in-flight call per workspace and pool"},
+		}, "the service enforces a fixed limit of 1"},
 		{"an unknown key", func(o *Offer) {
 			r := *recordOf(o, "heidi")
 			r.Key = "teleport"

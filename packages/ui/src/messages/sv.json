@@ -86,6 +86,7 @@
   "planFreeForever": "{count, plural, one {# person} other {# personer}} · gratis för alltid",
   "planPeopleIncluded": "{count, plural, one {# person ingår} other {# personer ingår}}",
   "planExtraPerson": "+{extra} / person",
+  "planMonthlyExtraPerson": "+{extra} / person / mån",
   "planNoCard": "Inget kort behövs",
   "planFreeSummary": "{price} för alltid · {count, plural, one {# person} other {# personer}} · inget kort behövs",
   "planFreeFactInvoicesQuotes": "{invoices, plural, one {# faktura} other {# fakturor}} & {quotes, plural, one {# offert} other {# offerter}} / månad",

@@ -22,7 +22,7 @@ import (
 	"helvetly.com/api/internal/uploads"
 )
 
-const maxFileBytes = 8 << 20
+const maxFileBytes = uploads.MaxAIAttachmentBytes
 
 const maxAttachmentText = 128 << 10
 

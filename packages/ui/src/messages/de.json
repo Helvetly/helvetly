@@ -86,6 +86,7 @@
   "planFreeForever": "{count, plural, one {# Person} other {# Personen}} · für immer kostenlos",
   "planPeopleIncluded": "{count, plural, one {# Person inkl.} other {# Personen inkl.}}",
   "planExtraPerson": "+{extra} / Person",
+  "planMonthlyExtraPerson": "+{extra} / Person / Mt.",
   "planNoCard": "Keine Kreditkarte nötig",
   "planFreeSummary": "{price} für immer · {count, plural, one {# Person} other {# Personen}} · ohne Kreditkarte",
   "planFreeFactInvoicesQuotes": "{invoices, plural, one {# Rechnung} other {# Rechnungen}} & {quotes, plural, one {# Offerte} other {# Offerten}} / Monat",

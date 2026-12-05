@@ -42,7 +42,13 @@ export function ClientSearch({
       <LookupStatus query={search} what={translate('clients')} />
       <CommandList className="max-h-80">
         {search.isSuccess && clients.length === 0 && (
-          <output className="block py-6 text-center text-sm">{translate('noClientFound')}</output>
+          <CommandItem
+            disabled
+            value="__empty"
+            className="justify-center py-6 text-muted-foreground data-[disabled=true]:opacity-100"
+          >
+            {translate('noClientFound')}
+          </CommandItem>
         )}
         <CommandGroup heading={term ? translate('results') : translate('activeClients')}>
           {clients.map((client) => (

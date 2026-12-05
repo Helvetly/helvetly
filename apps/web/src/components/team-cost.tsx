@@ -75,7 +75,9 @@ export function TeamCost({ them }: { them: TheirPrices }) {
                       })}
                     </span>
                     <span className="block text-body-sm whitespace-nowrap">
-                      {ui('planExtraPerson', { extra: cost.extraPerson })}
+                      {translate(interval === 'year' ? 'cmpPerYear' : 'cmpPerMonth', {
+                        price: ui('planExtraPerson', { extra: cost.extraPerson }),
+                      })}
                     </span>
                     <span className="block text-body-sm text-muted-foreground">
                       {cost.saving

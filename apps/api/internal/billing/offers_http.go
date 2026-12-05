@@ -22,7 +22,7 @@ type entitlementItem struct {
 	State     string     `json:"state"`
 	Value     *int64     `json:"value"`    // the cap when limited, else null
 	PerSeat   bool       `json:"per_seat"` // grows with every paid seat
-	Source    string     `json:"source"`   // plan, workspace (an operator's value) or none (missing)
+	Source    string     `json:"source"`   // effective source, including trial, payment_overdue and system
 	ExpiresAt *time.Time `json:"expires_at"`
 	Used      *int64     `json:"used"`     // null while the key is not metered
 	ResetAt   *time.Time `json:"reset_at"` // when a monthly count starts again; null otherwise

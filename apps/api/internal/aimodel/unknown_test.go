@@ -107,18 +107,17 @@ func automationUsage(t *testing.T, db *store.Store, ws store.Workspace) store.He
 // deadline records the deadline the count and the answer are given.
 type deadline struct {
 	scripted
-	got, count time.Duration
+	countStarted, countDeadline, answerDeadline time.Time
 }
 
 func (p *deadline) InputTokens(ctx context.Context, r Request) (int64, error) {
-	d, _ := ctx.Deadline()
-	p.count = time.Until(d).Round(time.Second)
+	p.countStarted = time.Now()
+	p.countDeadline, _ = ctx.Deadline()
 	return p.scripted.InputTokens(ctx, r)
 }
 
 func (p *deadline) Answer(ctx context.Context, r Request) (Reply, error) {
-	d, _ := ctx.Deadline()
-	p.got = time.Until(d).Round(time.Second)
+	p.answerDeadline, _ = ctx.Deadline()
 	return p.scripted.Answer(ctx, r)
 }
 
@@ -132,8 +131,19 @@ func TestACallHasOneDeadline(t *testing.T) {
 		p := &deadline{scripted: scripted{input: 10, reply: used(10, 0, 1, 0)}}
 		call := testCall
 		call.Operation, call.Timeout = fmt.Sprint("op", i), tc.timeout
-		if _, err := b.Generate(context.Background(), p, ws, Request{}, call); err != nil || p.got != tc.want || p.count != countTimeout {
-			t.Fatalf("timeout %v: answer %v, count %v (err %v), want %v and %v", tc.timeout, p.got, p.count, err, tc.want, countTimeout)
+		started := time.Now()
+		if _, err := b.Generate(context.Background(), p, ws, Request{}, call); err != nil {
+			t.Fatal(err)
+		}
+		// Both deadlines are set before counting starts, regardless of how long the database reservation takes.
+		for _, check := range []struct {
+			name     string
+			deadline time.Time
+			timeout  time.Duration
+		}{{"answer", p.answerDeadline, tc.want}, {"count", p.countDeadline, countTimeout}} {
+			if check.deadline.Before(started.Add(check.timeout)) || check.deadline.After(p.countStarted.Add(check.timeout)) {
+				t.Errorf("%s deadline %v outside call-start interval plus %v", check.name, check.deadline, check.timeout)
+			}
 		}
 	}
 }

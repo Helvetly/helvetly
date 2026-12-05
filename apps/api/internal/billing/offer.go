@@ -15,6 +15,7 @@ import (
 
 	"helvetly.com/api/internal/aimodel"
 	"helvetly.com/api/internal/store"
+	"helvetly.com/api/internal/uploads"
 )
 
 // Offer is one version of what Helvetly sells: the tiered prices of the paid plans, every plan's value of every feature and limit
@@ -264,6 +265,33 @@ func (o Offer) validateAIPacks(fail func(string, ...any)) {
 	}
 }
 
+// fixedGuard contains system ceilings reported in an offer. The API applies them independently
+// of billing; purpose-specific uploads may also have a lower deployment or route limit.
+func fixedGuard(key string) (int64, bool) {
+	switch key {
+	case "max_upload_bytes":
+		return uploads.MaxFileBytes, true
+	case "max_ai_attachment_bytes":
+		return uploads.MaxAIAttachmentBytes, true
+	case "max_signature_signers":
+		return store.MaxSignatureSigners, true
+	case "ai_concurrency":
+		return 1, true // The store has a single writer for each model pool.
+	case "ai_import_call_max_usd_micros":
+		return aimodel.ImportCaps.Call, true
+	case "ai_heidi_operation_max_usd_micros":
+		return aimodel.HeidiCaps.Operation, true
+	case "ai_input_tokens_max":
+		return aimodel.MaxInputTokens, true
+	case "ai_import_file_max_usd_micros":
+		return aimodel.ImportCaps.Operation, true
+	case "ai_import_batch_max_usd_micros":
+		return aimodel.ImportCaps.Group, true
+	default:
+		return 0, false
+	}
+}
+
 func (o Offer) validateRecord(r OfferRecord, def store.LimitDef, fail func(string, ...any)) {
 	period := ""
 	if r.Period != nil {
@@ -280,15 +308,8 @@ func (o Offer) validateRecord(r OfferRecord, def store.LimitDef, fail func(strin
 	for _, plan := range offerPlans {
 		v := r.Values[plan]
 		inc, hasInc := r.PerAdditionalPaidSeat[plan]
-		switch r.Key {
-		case "ai_concurrency":
-			if v.State != StateLimited || v.Value == nil || *v.Value != 1 || inc != 0 {
-				fail("%s on %s: must allow one in-flight call per workspace and pool", r.Key, plan)
-			}
-		case "ai_import_batch_max_usd_micros":
-			if v.State != StateLimited || v.Value == nil || *v.Value != aimodel.ImportCaps.Group || inc != 0 {
-				fail("%s on %s: must match the enforced batch cap of %d micro-USD", r.Key, plan, aimodel.ImportCaps.Group)
-			}
+		if cap, fixed := fixedGuard(r.Key); fixed && (v.State != StateLimited || v.Value == nil || *v.Value != cap || inc != 0) {
+			fail("%s on %s: the service enforces a fixed limit of %d %s", r.Key, plan, cap, r.Unit)
 		}
 		for _, f := range r.RequiresFeatures {
 			fr, ok := o.record(f)
@@ -329,7 +350,9 @@ func (o Offer) validateTrial(fail func(string, ...any)) {
 		fail("trial: access_plan must be a plan, days and seats 1 or more")
 	}
 	for _, key := range slices.Sorted(maps.Keys(t.Overrides)) {
-		if r, ok := o.record(key); !ok || r.Type == KindAccess || t.Overrides[key] < 0 {
+		if _, fixed := fixedGuard(key); fixed {
+			fail("trial.overrides.%s: a trial cannot override a system limit", key)
+		} else if r, ok := o.record(key); !ok || r.Type == KindAccess || t.Overrides[key] < 0 {
 			fail("trial.overrides.%s: not a limit, or below 0", key)
 		}
 	}

@@ -284,7 +284,7 @@ export async function openPage(page: Page, path: string, heading: string) {
   await expect(page.locator('main'), heading).toBeVisible()
 }
 
-// HELVETLY_E2E_PORT_OFFSET moves every port (e2e/scripts/e2e-server.mjs), so two checkouts can run E2E side by side.
+// HELVETLY_E2E_PORT_OFFSET moves the application ports (e2e/scripts/e2e-server.mjs), so two checkouts can run E2E side by side.
 const portOffset = Number(process.env.HELVETLY_E2E_PORT_OFFSET ?? 0)
 export const platformURL = `http://localhost:${8008 + portOffset}`
 export const portalURL = `http://localhost:${8009 + portOffset}`

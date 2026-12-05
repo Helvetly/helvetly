@@ -22,7 +22,13 @@ function HeadPrice({ plan }: { plan: PlanId }) {
     return (
       <p className="mt-1 text-body-sm text-muted-foreground">{translate('planPriceUnavailable')}</p>
     )
-  return <PlanHeadPrice prices={publishedPrices(plan)} interval={interval} currency={currency} />
+  return (
+    <PlanHeadPrice
+      prices={publishedPrices(plan, currency)}
+      interval={interval}
+      currency={currency}
+    />
+  )
 }
 
 /** Every feature and allowance of the plans side by side, from the same rows as the cards. */

@@ -80,8 +80,8 @@ export type Entitlement = {
   /** The cap when limited, else null. */
   value: number | null
   per_seat: boolean
-  /** plan, workspace (an operator's value) or none (the offer has no value). */
-  source: 'plan' | 'workspace' | 'none'
+  /** The source of the effective entitlement. */
+  source: 'plan' | 'workspace' | 'trial' | 'payment_overdue' | 'system' | 'none'
   expires_at: string | null
   used: number | null
   reset_at: string | null

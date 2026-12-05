@@ -680,6 +680,23 @@ func TestWorkspaceIsolation(t *testing.T) {
 	e.do(nil, "GET", "/api/v1/signatures", nil, http.StatusUnauthorized, nil)
 }
 
+func TestSignatureRequestSignerCeiling(t *testing.T) {
+	e := newEnv(t)
+	b := e.workspace()
+	doc, _ := e.pdfDocument(b, samplePDF(t, 2), "application/pdf")
+	for _, count := range []int{9, 10, 11} {
+		signers := make([]string, count)
+		for i := range signers {
+			signers[i] = fmt.Sprintf("signer%d@example.com", i)
+		}
+		want := http.StatusCreated
+		if count > 10 {
+			want = http.StatusUnprocessableEntity
+		}
+		e.code(b, "POST", "/api/v1/signatures", newRequest(doc, "parallel", signers...), want)
+	}
+}
+
 func TestCreateValidation(t *testing.T) {
 	e := newEnv(t)
 	b := e.workspace()

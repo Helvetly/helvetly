@@ -249,7 +249,7 @@ export function LetterheadLogo({ url, canEdit }: { url: string | null; canEdit: 
         type="button"
         disabled={busy}
         onClick={open}
-        className="flex h-14 w-40 items-center justify-center gap-1.5 rounded-lg border border-dashed border-border text-body-sm text-muted-foreground/80 transition-colors hover:border-foreground/30 hover:bg-muted/40 hover:text-foreground"
+        className="flex h-14 w-40 items-center justify-center gap-1.5 rounded-lg border border-dashed border-border text-body-sm text-muted-foreground transition-colors hover:border-foreground/30 hover:bg-muted/40 hover:text-foreground"
       >
         {busy ? <LoaderCircle className="size-3.5 animate-spin" /> : <Plus className="size-3.5" />}
         {busy ? translate('uploading3') : translate('addLogo')}

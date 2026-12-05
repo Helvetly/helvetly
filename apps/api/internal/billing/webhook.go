@@ -167,7 +167,7 @@ func (s *Service) record(ctx context.Context, q store.Q, ev event) error {
 // one that bills another number than the workspace's people is then synced.
 func (s *Service) apply(ctx context.Context, sub subscription, ev event) error {
 	ws := sub.Metadata["workspace_id"]
-	var resync, secondTrial bool
+	var resync bool
 	err := s.db.Tx(ctx, func(q store.Q) error {
 		if err := s.record(ctx, q, ev); err != nil {
 			return err
@@ -214,9 +214,27 @@ func (s *Service) apply(ctx context.Context, sub subscription, ev event) error {
 		if err != nil {
 			return err
 		}
-		if after.Status == "trialing" {
-			if secondTrial, err = s.claimTrial(ctx, q, ws, sub); err != nil {
+		// A replay may first observe the trial after Stripe ended it but before its claims committed.
+		trialing := after.Status == "trialing"
+		if trialing || !b.TrialUsed && sub.TrialEnd != nil {
+			second, err := s.claimTrial(ctx, q, ws, sub)
+			if err != nil {
 				return err
+			}
+			if second && trialing {
+				// Commit the event only once Stripe has ended the trial and its new state is recorded.
+				sub, err = s.endTrial(ctx, sub)
+				if err != nil {
+					return err
+				}
+				trial, err := q.WorkspaceBilling(ctx, ws)
+				if err != nil {
+					return err
+				}
+				after, err = s.save(ctx, q, ws, trial, sub)
+				if err != nil {
+					return err
+				}
 			}
 		}
 		if after.PerSeat && live(after.Status) {
@@ -250,9 +268,6 @@ func (s *Service) apply(ctx context.Context, sub subscription, ev event) error {
 		return err
 	}
 	s.voidUnpaidInvoices(ctx, sub)
-	if secondTrial {
-		return s.endTrial(ctx, sub)
-	}
 	if resync {
 		s.resyncSeats(ctx, ws)
 	}
