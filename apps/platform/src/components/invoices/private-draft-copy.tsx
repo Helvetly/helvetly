@@ -1,5 +1,7 @@
 'use client'
 
+import { Button } from '@helvetly/ui/components/button'
+import { ConfirmDialog } from '@helvetly/ui/components/confirm-dialog'
 import { Input } from '@helvetly/ui/components/input'
 import { privateFileRequest } from '@helvetly/ui/lib/private-file-request'
 import { useState } from 'react'
@@ -14,8 +16,44 @@ export function PrivateDraftCopy({ invoiceId }: { invoiceId: string }) {
   const [busy, setBusy] = useState(false)
   const [message, setMessage] = useState('')
   const [backup, setBackup] = useState<File>()
+  const [verified, setVerified] = useState<{
+    context: { workspace: string; record: string; revision: string }
+    unlock: File
+  }>()
+  const [confirm, setConfirm] = useState(false)
+  const snapshot = `/invoices/snapshot/#${encodeURIComponent(invoiceId)}`
+
+  async function finalize() {
+    if (
+      busy ||
+      !verified ||
+      !backup ||
+      session?.role !== 'owner' ||
+      session.workspace.id !== verified.context.workspace
+    )
+      return
+    setBusy(true)
+    setMessage('')
+    try {
+      await privateFileRequest(verified.unlock, {
+        operation: 'finalizeInvoiceDraftMigration',
+        context: verified.context,
+        user: session.user.id,
+        invoiceId,
+        backup: await backup.arrayBuffer(),
+        csrfToken: getCsrfToken(),
+      })
+      window.location.assign(snapshot)
+    } catch {
+      setMessage(translate('draftMigrationFailed'))
+      setVerified(undefined)
+    } finally {
+      setBusy(false)
+    }
+  }
   async function copy(file: File) {
     if (!session || busy) return
+    setVerified(undefined)
     setBusy(true)
     setMessage('')
     const workspace = session.workspace.id
@@ -81,6 +119,7 @@ export function PrivateDraftCopy({ invoiceId }: { invoiceId: string }) {
               backup: recovery,
             })
           }
+          if (backup && session.role === 'owner') setVerified({ context, unlock: file })
           setMessage(translate(backup ? 'draftRecoveryVerified' : 'draftCopyVerified'))
         },
       )
@@ -100,6 +139,7 @@ export function PrivateDraftCopy({ invoiceId }: { invoiceId: string }) {
           disabled={busy}
           onChange={(event) => {
             setBackup(event.currentTarget.files?.[0])
+            setVerified(undefined)
             setMessage('')
           }}
         />
@@ -117,9 +157,24 @@ export function PrivateDraftCopy({ invoiceId }: { invoiceId: string }) {
         />
       </label>
       <output>{message}</output>
-      <a href={`/invoices/snapshot/#${encodeURIComponent(invoiceId)}`}>
-        {translate('openDraftSnapshot')}
-      </a>
+      {verified && session?.role === 'owner' && (
+        <Button type="button" variant="outline" disabled={busy} onClick={() => setConfirm(true)}>
+          {translate('draftMigrate')}
+        </Button>
+      )}
+      {confirm && (
+        <ConfirmDialog
+          tone="destructive"
+          title={translate('draftMigrate')}
+          body={translate('draftMigrateBody')}
+          confirmLabel={translate('draftMigrateConfirm')}
+          onDecide={(approved) => {
+            setConfirm(false)
+            if (approved) void finalize()
+          }}
+        />
+      )}
+      <a href={snapshot}>{translate('openDraftSnapshot')}</a>
     </div>
   )
 }

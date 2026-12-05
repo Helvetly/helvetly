@@ -83,6 +83,10 @@ Account emails, workspace membership, roles and session metadata remain readable
 When copying an invoice draft, you can also select an encrypted key backup before unlocking. The browser
 checks that the backup contains the keys that open the snapshot and that the snapshot matches the current
 draft source.
+Workspace owners can then choose **Finish private migration** and explicitly confirm removal of the
+legacy draft from the live database. The worker repeats the checks before requesting removal.
+Drafts with relationships such as a quote, attachments, or approval history stay in the legacy system
+until those relationships can be migrated. Earlier backups and logs may still hold legacy data.
 
 For Documents, a workspace owner selects **Require encrypted document uploads** on the Documents page and confirms. The platform enables the setting with a signed-in
 `PUT /api/v1/private-records/{workspace}/document-upload-policy` carrying the session CSRF token

@@ -2328,16 +2328,20 @@ async function runOperation(data) {
       result = decision
       break
     }
+    case 'finalizeInvoiceDraftMigration':
     case 'verifyInvoiceDraftCopy':
     case 'readInvoiceDraft':
     case 'readGrantedInvoiceDraft': {
+      const finalize = data.operation === 'finalizeInvoiceDraftMigration'
+      const includeDraftDigest = finalize || data.includeDraftDigest
       const opened = await localOperation({
         ...data,
+        includeDraftDigest,
         operation:
           data.operation === 'readGrantedInvoiceDraft' ? 'openGrantedInvoiceRevision' : 'pull',
       })
       const manifest = JSON.parse(
-        new TextDecoder().decode(data.includeDraftDigest ? opened.plaintext : opened),
+        new TextDecoder().decode(includeDraftDigest ? opened.plaintext : opened),
       )
       if (
         manifest.type !== 'invoice-draft' ||
@@ -2347,17 +2351,38 @@ async function runOperation(data) {
         manifest.invoice.status !== 'draft'
       )
         throw new Error('Invalid draft invoice')
-      if (data.operation === 'verifyInvoiceDraftCopy') {
-        const source = await migrationSource(
-          data,
-          '/api/v1/invoices/' + encodeURIComponent(data.invoiceId),
-        )
+      if (finalize || data.operation === 'verifyInvoiceDraftCopy') {
+        const path = '/api/v1/invoices/' + encodeURIComponent(data.invoiceId)
+        const source = await migrationSource(data, path)
         if (JSON.stringify((await source.json()).data) !== JSON.stringify(manifest.invoice))
           throw new Error('Draft changed since copy')
-        if (data.backup !== undefined) {
-          if (!/^"[a-f0-9]{64}"$/.test(source.headers.get('ETag')))
+        const version = source.headers.get('ETag')
+        if (finalize || data.backup !== undefined) {
+          if (!data.backup || !/^"[a-f0-9]{64}"$/.test(version))
             throw new Error('Missing legacy draft version')
           await localOperation({ ...data, operation: 'verifyKeyBackup' })
+        }
+        if (finalize) {
+          const { workspace, record, revision } = data.context
+          const response = await fetch(path + '/private-migration', {
+            method: 'POST',
+            cache: 'no-store',
+            redirect: 'error',
+            headers: {
+              'Content-Type': 'application/json',
+              'If-Match': version,
+              'X-CSRF-Token': data.csrfToken,
+              'X-Helvetly-Workspace': workspace,
+              'X-Helvetly-User': data.user,
+            },
+            body: JSON.stringify({ record, revision, digest: opened.digest }),
+          })
+          if (
+            response.status !== 204 ||
+            response.headers.get('X-Helvetly-Workspace') !== workspace ||
+            response.headers.get('X-Helvetly-User') !== data.user
+          )
+            throw new Error('Draft migration not confirmed')
         }
         result = true
         break

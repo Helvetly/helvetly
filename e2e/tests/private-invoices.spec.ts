@@ -335,7 +335,13 @@ test('retrying a copied draft after lost acknowledgements keeps its original pri
   await recoveryInput.setInputFiles(backupFile)
   await picker.setInputFiles(key)
   await expect(recoveryStatus).toHaveText('Encrypted snapshot and recovery backup verified.')
+  await page.getByRole('button', { name: 'Finish private migration' }).click()
   await api.save('/invoices/' + draft.id, { reference: 'Edited after private copy' }, 'PATCH')
+  await page.getByRole('button', { name: 'Delete the original draft' }).click()
+  await expect(recoveryStatus).toHaveText(
+    'Could not confirm migration. Check the original draft and encrypted snapshot before trying again.',
+  )
+  expect((await api.request.get('/api/v1/invoices/' + draft.id)).status()).toBe(200)
   await picker.setInputFiles(key)
   await expect(recoveryStatus).toHaveText('Could not create or verify the encrypted snapshot.')
   expect(addresses).toHaveLength(3)
@@ -359,6 +365,87 @@ test('retrying a copied draft after lost acknowledgements keeps its original pri
     await card.getByRole('button', { name: 'Restore' }).click()
     await expect(card.getByRole('status')).toHaveText('Draft revisions verified: 1.')
     await restored.goto('/invoices/snapshot/#' + draft.id)
+    await restored.getByLabel('Open encrypted snapshot', { exact: true }).setInputFiles(key)
+    await restored
+      .locator('summary')
+      .filter({ hasText: /^Details$/ })
+      .click()
+    await expect(restored.locator('pre')).toBeVisible()
+    expect(JSON.parse(await restored.locator('pre').innerText()).id).toBe(draft.id)
+  } finally {
+    await fresh.close()
+  }
+})
+
+test('finish private draft migration after recovery verification and explicit confirmation', async ({
+  api,
+  page,
+  browser,
+  baseURL,
+}) => {
+  test.skip(
+    process.env.NEXT_PUBLIC_PRIVATE_FILE_UPLOADS !== '1',
+    'Requires private workspace build',
+  )
+  await api.settings()
+  const draft = await api.draft(await api.client())
+  const key = { name: 'unlock.key', mimeType: 'application/octet-stream', buffer: randomBytes(32) }
+  const legacyPath = '/api/v1/invoices/' + draft.id
+  await page.goto('/invoices?id=' + draft.id)
+  const unlock = page.getByLabel(/Select your unlock file/)
+  await unlock.setInputFiles(key)
+  await expect(page.getByText('Encrypted snapshot verified.')).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Finish private migration' })).toHaveCount(0)
+  await page.getByRole('link', { name: 'Open encrypted snapshot' }).click()
+  const backupCard = (profile: typeof page) =>
+    profile.locator('details').filter({
+      has: profile.locator('summary', { hasText: /^Encrypted key backup$/ }),
+    })
+  const card = backupCard(page)
+  await card.locator('summary').click()
+  await card.getByLabel('Unlock file').setInputFiles(key)
+  const downloading = page.waitForEvent('download')
+  await card.getByRole('button', { name: 'Download' }).click()
+  const downloaded = await downloading
+  const backup = {
+    ...key,
+    name: downloaded.suggestedFilename(),
+    buffer: await readFile((await downloaded.path())!),
+  }
+  await page.goto('/invoices?id=' + draft.id)
+  await page.getByLabel('Encrypted key backup to verify (optional)').setInputFiles(backup)
+  await unlock.setInputFiles(key)
+  const finish = page.getByRole('button', { name: 'Finish private migration' })
+  await finish.click()
+  await page.getByRole('button', { name: 'Keep it' }).click()
+  expect((await api.request.get(legacyPath)).status()).toBe(200)
+  await finish.click()
+  const migration = page.waitForResponse((response) =>
+    response.url().endsWith('/private-migration'),
+  )
+  await page.getByRole('button', { name: 'Delete the original draft' }).click()
+  const response = await migration
+  expect(response.status()).toBe(204)
+  expect(Object.keys(response.request().postDataJSON()).toSorted()).toEqual([
+    'digest',
+    'record',
+    'revision',
+  ])
+  await expect(page).toHaveURL(/\/invoices\/snapshot\/?#/)
+  expect((await api.request.get(legacyPath)).status()).toBe(404)
+  const fresh = await browser.newContext({
+    baseURL,
+    storageState: { cookies: await page.context().cookies(), origins: [] },
+  })
+  try {
+    const restored = await fresh.newPage()
+    await restored.goto('/invoices/snapshot/#' + draft.id)
+    const restore = backupCard(restored)
+    await restore.locator('summary').click()
+    await restore.getByLabel('Unlock file').setInputFiles(key)
+    await restore.getByLabel('Encrypted key backup', { exact: true }).setInputFiles(backup)
+    await restore.getByRole('button', { name: 'Restore' }).click()
+    await expect(restore.getByRole('status')).toHaveText('Draft revisions verified: 1.')
     await restored.getByLabel('Open encrypted snapshot', { exact: true }).setInputFiles(key)
     await restored
       .locator('summary')
