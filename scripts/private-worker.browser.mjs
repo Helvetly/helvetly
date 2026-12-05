@@ -33,6 +33,9 @@ const server = createServer(async (request, response) => {
     const bytes = Buffer.from(await new Response(request).arrayBuffer())
     assert.ok(bytes.length && bytes.length <= 3200 && bytes.length % 32 === 0)
     for (let i = 0; i < bytes.length; i += 32) reservedNumbers.push(bytes.subarray(i, i + 32).toString('hex'))
+    if (inventoryMode === 'changeOnWrite') inventoryMode = 'changed'
+    response.setHeader('X-Helvetly-Workspace', 'firm')
+    response.setHeader('X-Helvetly-User', inventoryMode === 'wrongUser' ? 'member-b' : 'member-a')
     response.writeHead(204).end()
     return
   }
@@ -662,6 +665,10 @@ try {
     assert.deepEqual(await owner('reserveLegacyInvoiceNumbers', { context: numbering }), { count: 101, digest: legacyDigest })
     assert.equal(new Set(reservedNumbers).size, 101)
     assert.deepEqual(reservedNumbers, [...reservedNumbers].sort())
+    for (inventoryMode of ['changeOnWrite', 'wrongUser']) {
+      inventoryPages = 0
+      assert.ok((await owner('reserveLegacyInvoiceNumbers', { context: numbering })).error)
+    }
     const recoveredPage = await browser.newPage()
     try {
       await recoveredPage.goto(page.url())

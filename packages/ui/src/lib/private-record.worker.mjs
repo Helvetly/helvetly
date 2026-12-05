@@ -1609,8 +1609,11 @@ async function runOperation(data) {
           const response = await fetch(path, { method: 'PUT', redirect: 'error', cache: 'no-store',
             headers: { 'Content-Type': 'application/octet-stream', 'X-Helvetly-User': data.user,
               'X-Helvetly-Workspace': workspace, 'X-CSRF-Token': data.csrfToken }, body: new Blob(tags.slice(i, i + 100)) })
-          if (!response.ok) throw new Error('Historical number reservation failed')
+          if (response.status !== 204 || response.headers.get('X-Helvetly-Workspace') !== workspace ||
+              response.headers.get('X-Helvetly-User') !== data.user) throw new Error('Historical number reservation failed')
         }
+        if (tags.length && (await read('?digest=1')).digest !== snapshot)
+          throw new Error('Invoice number inventory changed during reservation')
         result = { count, digest: snapshot }
         break
       }
