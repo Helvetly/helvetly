@@ -40,6 +40,10 @@ export async function downloadPrivateFile(
     clientId,
     context: { workspace, record: match?.[1], revision: match?.[2] },
   })
+  savePrivateFile(file)
+}
+
+export function savePrivateFile(file: unknown) {
   if (!(file instanceof File)) throw new Error('Invalid private file')
   const url = URL.createObjectURL(file)
   const link = document.createElement('a')

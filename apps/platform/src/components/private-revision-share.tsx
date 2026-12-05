@@ -10,12 +10,12 @@ import { translate } from '@/lib/i18n'
 type Address = { workspace: string; record: string; revision: string }
 
 export function PrivateRevisionShare({ workspace, user, ...source }: { workspace: string; user: string } & (
-  { invoiceId: string } | { expense: Address } | { settings: Address }
+  { documentId: string } | { invoiceId: string } | { expense: Address } | { settings: Address }
 )) {
   const [busy, setBusy] = useState(false)
   const [failed, setFailed] = useState(false)
   const [revoked, setRevoked] = useState(false)
-  const [grant, setGrant] = useState<{ url: string; fingerprint: string }>()
+  const [grant, setGrant] = useState<{ url?: string; fingerprint: string }>()
   async function share(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     if (busy) return
@@ -33,29 +33,36 @@ export function PrivateRevisionShare({ workspace, user, ...source }: { workspace
           typeof recipient.member !== 'string' || !/^[a-z0-9_-]+$/i.test(recipient.member) ||
           (!revoke && (typeof recipient.publicKey !== 'string' || recipient.publicKey.length !== 1608 || !/^[a-f0-9]{64}$/i.test(fingerprint)))) throw new Error()
       const resource = 'settings' in source ? 'invoice-settings' : 'expense' in source ? 'expense' : 'invoice'
-      const context = 'settings' in source ? source.settings : 'expense' in source ? source.expense : await privateFileRequest(file, {
+      const context = 'documentId' in source ? undefined : 'settings' in source ? source.settings : 'expense' in source ? source.expense : await privateFileRequest(file, {
         operation: 'draftSnapshotAddress', user, invoiceId: source.invoiceId, context: { workspace },
       }) as { workspace: string; record: string; revision: string }
       if (revoke) {
-        const response = await fetch(`/api/v1/private-records/${workspace}/${context.record}/${context.revision}/${resource}-grants/${recipient.member}`, {
-          method: 'DELETE', redirect: 'error', headers: { 'X-CSRF-Token': getCsrfToken(), 'X-Helvetly-User': user },
+        const endpoint = 'documentId' in source
+          ? '/api/v1/documents/' + encodeURIComponent(source.documentId) + '/member-grant?recipient=' + encodeURIComponent(recipient.member)
+          : `/api/v1/private-records/${workspace}/${context!.record}/${context!.revision}/${resource}-grants/${recipient.member}`
+        const response = await fetch(endpoint, {
+          method: 'DELETE', redirect: 'error', headers: { 'X-CSRF-Token': getCsrfToken(), 'X-Helvetly-User': user, 'X-Helvetly-Workspace': workspace },
         })
         if (!response.ok) throw new Error()
         setRevoked(true)
         return
       }
       const result = await privateFileRequest(file, {
-        operation: resource === 'invoice-settings' ? 'grantSettingsRevision' : resource === 'expense' ? 'grantExpenseRevision' : 'grantInvoiceRevision', context, user, member: recipient.member,
+        operation: 'documentId' in source ? 'grantDocumentMember' : resource === 'invoice-settings' ? 'grantSettingsRevision' : resource === 'expense' ? 'grantExpenseRevision' : 'grantInvoiceRevision', context: context ?? { workspace }, ...('documentId' in source && { documentId: source.documentId }), user, member: recipient.member,
         expectedFingerprint: Uint8Array.from(fingerprint.match(/../g)!, byte => parseInt(byte, 16)),
         publicKey: Uint8Array.from(atob(recipient.publicKey), ch => ch.charCodeAt(0)), csrfToken: getCsrfToken(),
       }) as { senderFingerprint: ArrayBuffer }
-      const fragment = new URLSearchParams({ workspace, record: context.record, revision: context.revision, author: user })
-      setGrant({ url: location.origin + (resource === 'invoice-settings' ? '/settings/documents/?privateTexts=shared#' : '/' + resource + 's/snapshot/#') + fragment,
+      let url: string | undefined
+      if (context) {
+        const fragment = new URLSearchParams({ workspace, record: context.record, revision: context.revision, author: user })
+        url = location.origin + (resource === 'invoice-settings' ? '/settings/documents/?privateTexts=shared#' : '/' + resource + 's/snapshot/#') + fragment
+      }
+      setGrant({ url,
         fingerprint: Array.from(new Uint8Array(result.senderFingerprint), byte => byte.toString(16).padStart(2, '0')).join('') })
     } catch { setFailed(true) } finally { setBusy(false) }
   }
   return <details>
-    <summary>{translate('settings' in source ? 'shareInvoiceSettings' : 'share')}</summary>
+    <summary>{translate('documentId' in source ? 'member' : 'settings' in source ? 'shareInvoiceSettings' : 'share')}</summary>
     <form onSubmit={share} onChange={() => { setGrant(undefined); setRevoked(false) }}>
       <fieldset disabled={busy}>
         <label>{translate('privateRecipientPublicKey')}<Input required name="recipient" /></label>
@@ -68,7 +75,7 @@ export function PrivateRevisionShare({ workspace, user, ...source }: { workspace
     {revoked && <p role="status">{translate('privateGrantRevoked')}</p>}
     {failed && <p role="alert">{translate('privateRecipientCredentials')}</p>}
     {grant && <>
-      <label>{translate('settings' in source ? 'sharedSettingsLink' : 'expense' in source ? 'sharedExpenseLink' : 'sharedInvoiceLink')}<Input readOnly value={grant.url} /></label>
+      {grant.url && <label>{translate('settings' in source ? 'sharedSettingsLink' : 'expense' in source ? 'sharedExpenseLink' : 'sharedInvoiceLink')}<Input readOnly value={grant.url} /></label>}
       <label>{translate('privateSenderFingerprint')}<Input readOnly value={grant.fingerprint} /></label>
     </>}
   </details>
