@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "next dev --port 8000",
-    "build": "next build",
+    "build": "next build && node scripts/build-private-preview.mjs",
     "start": "next start --port 8000",
     "typecheck": "next typegen && tsc",
     "test": "vitest run",
