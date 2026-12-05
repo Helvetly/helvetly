@@ -15,6 +15,8 @@ function requestResult(request) {
   })
 }
 
+class RevisionConflict extends Error {}
+
 let storage
 async function openStorage() {
   const request = indexedDB.open('helvetly-private-record-experiment', 1)
@@ -128,7 +130,7 @@ async function localOperation(data) {
       tx.objectStore('records').add(signed, ['conflicts', pendingId, crypto.randomUUID()])
     tx.objectStore('records').delete(pendingId)
     await done
-    if (response.status === 409) throw new Error('Revision already exists')
+    if (response.status === 409) throw new RevisionConflict()
   }
   if (data.operation === 'resumePush') {
     const signed = await read('records', pendingId)
@@ -399,7 +401,12 @@ async function localOperation(data) {
       if (!response.ok) throw new Error('Private upload failed')
       return (await response.json()).data.id
     }
-    await storeOnce(db, 'records', pendingId, signed)
+    try {
+      await storeOnce(db, 'records', pendingId, signed)
+    } catch (error) {
+      if (error?.name === 'ConstraintError') throw new RevisionConflict()
+      throw error
+    }
     await sendPending(signed)
     return
   }
@@ -601,8 +608,11 @@ self.onmessage = async ({ data, ports }) => {
         throw new Error('Unknown private record operation')
     }
     reply.postMessage({ result })
-  } catch {
-    reply.postMessage({ error: 'Private record operation failed' })
+  } catch (error) {
+    reply.postMessage({
+      error:
+        error instanceof RevisionConflict ? 'revision_conflict' : 'Private record operation failed',
+    })
   } finally {
     reply.close()
   }
