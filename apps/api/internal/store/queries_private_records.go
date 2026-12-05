@@ -457,3 +457,11 @@ func (q Q) PrivateInvoiceNumberUsed(ctx context.Context, workspace, user string,
 		workspace, user, tag).Scan(&used)
 	return used, err
 }
+
+// PinPrivateReviewer accepts the first owner-confirmed fingerprint for this membership.
+func (q Q) PinPrivateReviewer(ctx context.Context, workspace, member string, fingerprint []byte) (bool, error) {
+	tag, err := q.db.Exec(ctx, `UPDATE workspace_members SET private_review_fingerprint=$3
+		WHERE workspace_id=$1 AND user_id=$2 AND (private_review_fingerprint IS NULL OR private_review_fingerprint=$3)`,
+		workspace, member, fingerprint)
+	return tag.RowsAffected() == 1, err
+}

@@ -60,6 +60,43 @@ func memberRead[T any](ctx context.Context, db *store.Store, s store.Session, re
 }
 
 func Register(mux *http.ServeMux, db *store.Store, authentication *auth.Service) {
+	mux.Handle("PUT /api/v1/private-records/{workspace}/reviewers/{member}/fingerprint", authentication.SignedIn(func(w http.ResponseWriter, r *http.Request, s store.Session) {
+		if r.PathValue("workspace") != s.Workspace.ID || r.Header.Get("X-Helvetly-User") != s.User.ID {
+			w.WriteHeader(http.StatusForbidden)
+			return
+		}
+		if r.Header.Get("Content-Type") != "application/octet-stream" {
+			w.WriteHeader(http.StatusUnsupportedMediaType)
+			return
+		}
+		fingerprint, err := io.ReadAll(http.MaxBytesReader(w, r.Body, 32))
+		if err != nil || len(fingerprint) != 32 {
+			w.WriteHeader(http.StatusBadRequest)
+			return
+		}
+		var pinned bool
+		err = db.Tx(r.Context(), func(q store.Q) error {
+			role, _, err := q.LockMemberAccess(r.Context(), s.Workspace.ID, s.User.ID)
+			if err != nil {
+				return err
+			}
+			if role != "owner" {
+				return errReadDenied
+			}
+			pinned, err = q.PinPrivateReviewer(r.Context(), s.Workspace.ID, r.PathValue("member"), fingerprint)
+			return err
+		})
+		switch {
+		case errors.Is(err, errReadDenied), errors.Is(err, store.ErrNotFound):
+			w.WriteHeader(http.StatusForbidden)
+		case err != nil:
+			w.WriteHeader(http.StatusInternalServerError)
+		case !pinned:
+			w.WriteHeader(http.StatusConflict)
+		default:
+			w.WriteHeader(http.StatusNoContent)
+		}
+	}))
 	mux.Handle("PUT /api/v1/private-records/{workspace}/document-upload-policy", authentication.SignedIn(func(w http.ResponseWriter, r *http.Request, s store.Session) {
 		if r.PathValue("workspace") != s.Workspace.ID || r.Header.Get("X-Helvetly-User") != s.User.ID {
 			w.WriteHeader(http.StatusForbidden)

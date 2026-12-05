@@ -98,6 +98,14 @@ func TestPrivateRecordHTTP(t *testing.T) {
 		return out
 	}
 	recordPath := path
+	path = srv.URL + "/api/v1/private-records/" + ws + "/reviewers/" + member.userID + "/fingerprint"
+	fingerprint := bytes.Repeat([]byte{3}, 32)
+	call(member, "PUT", member.csrf, 403, fingerprint)
+	call(owner, "PUT", "", 403, fingerprint)
+	call(owner, "PUT", owner.csrf, 400, fingerprint[:31])
+	call(owner, "PUT", owner.csrf, 204, fingerprint)
+	call(owner, "PUT", owner.csrf, 204, fingerprint)
+	call(owner, "PUT", owner.csrf, 409, bytes.Repeat([]byte{4}, 32))
 	path = srv.URL + "/api/v1/private-migration/" + ws + "/invoice-numbers"
 	call(owner, "GET", "", 200, nil)
 	call(member, "GET", "", 403, nil)

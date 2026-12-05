@@ -181,6 +181,11 @@ test('two profiles with restored keys initialize one private settings revision',
       const readerKey = { ...key, buffer: randomBytes(32) }
       await recipient.getByLabel('Unlock file').setInputFiles(readerKey)
       const readerReviewFingerprint = await recipient.getByLabel(/Review signing key fingerprint/).inputValue()
+      const pinReviewKey = await api.request.put('/api/v1/private-records/' + workspace + '/reviewers/' + reader.id + '/fingerprint', {
+        headers: { 'Content-Type': 'application/octet-stream', 'X-CSRF-Token': api.csrf, 'X-Helvetly-User': ownerSession.user.id },
+        data: Buffer.from(readerReviewFingerprint, 'hex'),
+      })
+      expect(pinReviewKey.status()).toBe(204)
       const share = page.locator('details').filter({ has: page.locator('summary', { hasText: 'Share invoice settings' }) })
       await share.locator('summary').click()
       await share.getByLabel('Recipient public key').fill(await recipient.getByLabel('Recipient public key', { exact: true }).inputValue())
