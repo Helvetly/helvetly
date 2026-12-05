@@ -40,3 +40,91 @@ export async function openRecord(privateKey, context, { encapsulation, iv, ciphe
   )
   return crypto.subtle.decrypt({ name: 'AES-GCM', iv, additionalData }, sharedKey, ciphertext)
 }
+
+// The owner supplies an authenticated recipient key. Only this revision's AES key is wrapped.
+export async function grantFileRevision(
+  ownerPrivateKey,
+  recipientPublicKey,
+  signer,
+  context,
+  envelope,
+) {
+  const dataKey = await crypto.subtle.decapsulateKey(
+    'ML-KEM-768',
+    ownerPrivateKey,
+    envelope.encapsulation,
+    { name: 'AES-GCM', length: 256 },
+    true,
+    ['decrypt'],
+  )
+  const { sharedKey, ciphertext: encapsulation } = await crypto.subtle.encapsulateKey(
+    'ML-KEM-768',
+    recipientPublicKey,
+    { name: 'AES-GCM', length: 256 },
+    false,
+    ['wrapKey'],
+  )
+  const iv = crypto.getRandomValues(new Uint8Array(12))
+  const additionalData = contextBytes(context)
+  const wrapped = await crypto.subtle.wrapKey('raw', dataKey, sharedKey, {
+    name: 'AES-GCM',
+    iv,
+    additionalData,
+  })
+  const payload = await new Blob([encapsulation, iv, wrapped]).arrayBuffer()
+  const signed = await fileGrantMessage(additionalData, payload)
+  return new Blob([await crypto.subtle.sign('ML-DSA-65', signer, signed), payload]).arrayBuffer()
+}
+
+async function fileGrantMessage(context, payload) {
+  return new Blob([
+    'helvetly/file-grant/v1',
+    await crypto.subtle.digest('SHA-256', context),
+    payload,
+  ]).arrayBuffer()
+}
+
+// signer must be pinned independently of the API serving the grant and encrypted file.
+export async function openGrantedFileRevision(
+  recipientPrivateKey,
+  signer,
+  context,
+  grant,
+  envelope,
+) {
+  const bytes = new Uint8Array(grant)
+  if (bytes.length !== 3309 + 1088 + 12 + 48) throw new Error('Invalid file grant')
+  const additionalData = contextBytes(context)
+  const payload = bytes.subarray(3309)
+  if (
+    !(await crypto.subtle.verify(
+      'ML-DSA-65',
+      signer,
+      bytes.subarray(0, 3309),
+      await fileGrantMessage(additionalData, payload),
+    ))
+  )
+    throw new Error('Invalid file grant signature')
+  const wrappingKey = await crypto.subtle.decapsulateKey(
+    'ML-KEM-768',
+    recipientPrivateKey,
+    payload.subarray(0, 1088),
+    { name: 'AES-GCM', length: 256 },
+    false,
+    ['unwrapKey'],
+  )
+  const dataKey = await crypto.subtle.unwrapKey(
+    'raw',
+    payload.subarray(1100),
+    wrappingKey,
+    { name: 'AES-GCM', iv: payload.subarray(1088, 1100), additionalData },
+    'AES-GCM',
+    false,
+    ['decrypt'],
+  )
+  return crypto.subtle.decrypt(
+    { name: 'AES-GCM', iv: envelope.iv, additionalData },
+    dataKey,
+    envelope.ciphertext,
+  )
+}

@@ -1,4 +1,9 @@
-import { openRecord, sealRecord } from './private-envelope.mjs'
+import {
+  openRecord,
+  sealRecord,
+  grantFileRevision,
+  openGrantedFileRevision,
+} from './private-envelope.mjs'
 
 // This experiment keeps the device key for the lifetime of this dedicated worker.
 const device = crypto.subtle.generateKey('ML-KEM-768', false, ['encapsulateKey', 'decapsulateKey'])
@@ -30,6 +35,14 @@ async function storeOnce(db, store, id, value) {
   await done
 }
 
+async function pinnedKey(spki, expectedFingerprint, algorithm, usage) {
+  const actual = new Uint8Array(await crypto.subtle.digest('SHA-256', spki))
+  const expected = new Uint8Array(expectedFingerprint)
+  if (actual.length !== expected.length || !actual.every((byte, i) => byte === expected[i]))
+    throw new Error('Unverified public key')
+  return crypto.subtle.importKey('spki', spki, algorithm, false, [usage])
+}
+
 async function localOperation(data) {
   const db = await (storage ??= openStorage())
   const { workspace, record, revision } = data.context
@@ -46,7 +59,9 @@ async function localOperation(data) {
   data.unlockSecret.fill(0)
   const id = [identity, workspace, record, revision]
   const upload = data.operation === 'uploadFile'
-  const download = data.operation === 'downloadFile'
+  const grantFile = data.operation === 'grantFile'
+  const openGrant = data.operation === 'openGrantedFile'
+  const download = data.operation === 'downloadFile' || grantFile || openGrant
   let encryptionContext =
     upload || download ? { ...data.context, record: 'file:' + record } : data.context
   const remote = data.operation === 'push' || data.operation === 'pull'
@@ -162,24 +177,27 @@ async function localOperation(data) {
     ['push', 'save', 'recipient', 'uploadFile'].includes(data.operation),
   )
   const signingKeys =
-    remote || upload || download
+    remote || upload || (download && !openGrant)
       ? await devicePair('ML-DSA-65', 'verify', 'sign', data.operation === 'push' || upload)
       : undefined
   if (data.operation === 'pull' || download) {
-    if (download) {
+    if (download && !openGrant) {
       if (typeof data.documentId !== 'string' || !/^[a-zA-Z0-9_-]+$/.test(data.documentId))
         throw new Error('Invalid document ID')
       url = '/api/v1/documents/' + data.documentId + '/content'
     }
-    const response = await fetch(url, {
-      redirect: 'error',
-      cache: 'no-store',
-      headers: download ? { 'X-Helvetly-Workspace': workspace } : {},
-    })
-    if (!response.ok) throw new Error('Private record read failed')
+    let response
+    if (!openGrant) {
+      response = await fetch(url, {
+        redirect: 'error',
+        cache: 'no-store',
+        headers: download ? { 'X-Helvetly-Workspace': workspace } : {},
+      })
+      if (!response.ok) throw new Error('Private record read failed')
+    }
     let bytes
     if (download) {
-      const file = await response.json()
+      const file = openGrant ? data.encryptedFile : await response.json()
       // Old envelopes carry their address in the upload name. New ones survive document renames.
       const fileRecord = file.record ?? record
       const fileRevision = file.revision ?? revision
@@ -202,20 +220,43 @@ async function localOperation(data) {
     )
       throw new Error('Invalid envelope')
     const payload = bytes.subarray(3310)
-    if (
-      !(await crypto.subtle.verify(
-        'ML-DSA-65',
-        signingKeys.publicKey,
-        bytes.subarray(1, 3310),
-        payload,
-      ))
-    )
+    const verifier = openGrant
+      ? await pinnedKey(data.senderPublicKey, data.expectedFingerprint, 'ML-DSA-65', 'verify')
+      : signingKeys.publicKey
+    if (!(await crypto.subtle.verify('ML-DSA-65', verifier, bytes.subarray(1, 3310), payload)))
       throw new Error('Invalid record signature')
-    const plaintext = await openRecord(keys.privateKey, encryptionContext, {
+    const envelope = {
       encapsulation: payload.subarray(0, 1088),
       iv: payload.subarray(1088, 1100),
       ciphertext: payload.subarray(1100),
-    })
+    }
+    if (grantFile) {
+      const recipient = await pinnedKey(
+        data.publicKey,
+        data.expectedFingerprint,
+        'ML-KEM-768',
+        'encapsulateKey',
+      )
+      return {
+        grant: await grantFileRevision(
+          keys.privateKey,
+          recipient,
+          signingKeys.privateKey,
+          encryptionContext,
+          envelope,
+        ),
+        senderPublicKey: await crypto.subtle.exportKey('spki', signingKeys.publicKey),
+      }
+    }
+    const plaintext = openGrant
+      ? await openGrantedFileRevision(
+          keys.privateKey,
+          verifier,
+          encryptionContext,
+          data.grant,
+          envelope,
+        )
+      : await openRecord(keys.privateKey, encryptionContext, envelope)
     if (!download) return plaintext
     const view = new DataView(plaintext)
     const offset = 4 + view.getUint32(0)
@@ -296,6 +337,8 @@ self.onmessage = async ({ data, ports }) => {
     const keys = await device
     let result
     switch (data.operation) {
+      case 'grantFile':
+      case 'openGrantedFile':
       case 'uploadFile':
       case 'downloadFile':
       case 'backup':
@@ -309,16 +352,12 @@ self.onmessage = async ({ data, ports }) => {
         result = await localOperation(data)
         break
       case 'share': {
-        // The sender obtains this fingerprint directly from the recipient through a trusted channel.
-        const publicKey = new Uint8Array(data.publicKey)
-        const actual = new Uint8Array(await crypto.subtle.digest('SHA-256', publicKey))
-        const expected = new Uint8Array(data.expectedFingerprint)
-        if (expected.length !== actual.length || !actual.every((byte, i) => byte === expected[i])) {
-          throw new Error('Recipient key mismatch')
-        }
-        const recipient = await crypto.subtle.importKey('spki', publicKey, 'ML-KEM-768', false, [
+        const recipient = await pinnedKey(
+          data.publicKey,
+          data.expectedFingerprint,
+          'ML-KEM-768',
           'encapsulateKey',
-        ])
+        )
         result = await sealRecord(recipient, data.context, data.plaintext)
         break
       }

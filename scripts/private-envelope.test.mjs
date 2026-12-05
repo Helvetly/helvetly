@@ -1,7 +1,12 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 
-import { openRecord, sealRecord } from '../apps/platform/src/lib/private-envelope.mjs'
+import {
+  openRecord,
+  sealRecord,
+  grantFileRevision,
+  openGrantedFileRevision,
+} from '../apps/platform/src/lib/private-envelope.mjs'
 
 test('private record round trip binds recipient, workspace, record and revision', async () => {
   const generate = () =>
@@ -23,4 +28,42 @@ test('private record round trip binds recipient, workspace, record and revision'
   }
   new Uint8Array(envelope.ciphertext)[0] ^= 1
   await assert.rejects(openRecord(recipient.privateKey, context, envelope))
+})
+
+test('portal grant opens only the selected ciphertext for the intended recipient and trusted issuer', async () => {
+  const kem = () =>
+    crypto.subtle.generateKey('ML-KEM-768', false, ['encapsulateKey', 'decapsulateKey'])
+  const signing = () => crypto.subtle.generateKey('ML-DSA-65', false, ['sign', 'verify'])
+  const [owner, recipient, other, issuer, unknown] = await Promise.all([
+    kem(),
+    kem(),
+    kem(),
+    signing(),
+    signing(),
+  ])
+  const context = { workspace: 'workspace', record: 'file:contract', revision: '1' }
+  const original = Uint8Array.of(0, 37, 255)
+  const file = await sealRecord(owner.publicKey, context, original)
+  const sibling = await sealRecord(owner.publicKey, context, original)
+  const grant = await grantFileRevision(
+    owner.privateKey,
+    recipient.publicKey,
+    issuer.privateKey,
+    context,
+    file,
+  )
+  const open = (
+    key = recipient.privateKey,
+    signer = issuer.publicKey,
+    ctx = context,
+    bytes = grant,
+    env = file,
+  ) => openGrantedFileRevision(key, signer, ctx, bytes, env)
+  assert.deepEqual(new Uint8Array(await open()), original)
+  await assert.rejects(open(other.privateKey))
+  await assert.rejects(open(recipient.privateKey, unknown.publicKey))
+  await assert.rejects(open(recipient.privateKey, issuer.publicKey, { ...context, revision: '2' }))
+  await assert.rejects(open(recipient.privateKey, issuer.publicKey, context, grant, sibling))
+  new Uint8Array(grant)[grant.byteLength - 1] ^= 1
+  await assert.rejects(open())
 })

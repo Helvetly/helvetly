@@ -130,6 +130,49 @@ try {
         const contents = new Uint8Array(await downloaded.arrayBuffer())
         if (contents.length !== sample.length || !contents.every((byte) => byte === 71))
           throw new Error('Private file mismatch')
+        const portalSecret = crypto.getRandomValues(new Uint8Array(32))
+        const portalIdentity = (
+          await call(other, {
+            operation: 'recipient',
+            context: remoteContext,
+            unlockSecret: portalSecret,
+          })
+        ).result
+        const grant = (
+          await call(worker, {
+            operation: 'grantFile',
+            context: remoteContext,
+            documentId: storedFile.result,
+            publicKey: portalIdentity.publicKey,
+            expectedFingerprint: portalIdentity.fingerprint,
+          })
+        ).result
+        const encryptedFile = await (
+          await fetch('/api/v1/documents/doc_test/content', {
+            headers: { 'X-Helvetly-Workspace': 'firm' },
+          })
+        ).json()
+        const openGrant = {
+          operation: 'openGrantedFile',
+          context: remoteContext,
+          unlockSecret: portalSecret,
+          encryptedFile,
+          ...grant,
+          expectedFingerprint: await crypto.subtle.digest('SHA-256', grant.senderPublicKey),
+        }
+        const fromPortal = (await call(other, openGrant)).result
+        if (
+          !(fromPortal instanceof File) ||
+          fromPortal.name !== file.name ||
+          fromPortal.size !== sample.length ||
+          !new Uint8Array(await fromPortal.arrayBuffer()).every((byte) => byte === 71)
+        )
+          throw new Error('Portal file mismatch')
+        if (
+          !(await call(worker, { ...openGrant, unlockSecret: Uint8Array.from(unlock) })).error ||
+          !(await call(other, { ...openGrant, expectedFingerprint: new Uint8Array(32) })).error
+        )
+          throw new Error('Accepted an unauthorized portal read')
         const pulled = await call(other, { operation: 'pull', context: remoteContext })
         if (new TextDecoder().decode(pulled.result) !== 'private-invoice-description')
           throw new Error('Remote round trip failed')
