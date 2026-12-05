@@ -79,19 +79,23 @@ for (const mode of ['gross', 'net']) {
     const rate = '8.1'
     const reference = await api.save('/expenses/preview', {
       amount_mode: mode, currency: 'CHF', supplier_country: 'CH',
-      lines: [{ amount, vat_rate: rate }],
+      lines: [{ amount, vat_rate: rate }, { amount: '53.27', vat_rate: '2.6' }],
     })
     await page.goto('/expenses/snapshot/')
     await page.locator('input[name=supplier]').fill('Private test supplier')
     await page.locator('select[name=amountMode]').selectOption(mode)
     await page.locator('input[name=amount]').fill(amount)
     await page.locator('input[name=rate]').fill(rate)
+    await page.getByRole('button', { name: 'Add line', exact: true }).click()
+    await page.locator('input[name=amount]').nth(1).fill('53.27')
+    await page.locator('input[name=rate]').nth(1).fill('2.6')
     await page.locator('input[name=key]').setInputFiles({
       name: 'unlock.key', mimeType: 'application/octet-stream', buffer: randomBytes(32),
     })
     await page.locator('form button[type=submit]').click()
     await expect(page.locator('pre')).toBeVisible()
     const draft = JSON.parse(await page.locator('pre').innerText())
+    expect(draft.lines.map((line: { vat_rate: string }) => line.vat_rate)).toEqual([rate, '2.6'])
     expect(draft.amount_mode).toBe(mode)
     for (const field of ['net_total', 'vat_total', 'total']) expect(draft[field]).toBe(reference[field])
   })

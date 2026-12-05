@@ -21,6 +21,7 @@ export default function Page() {
 function Draft({ workspace, user }: { workspace: string; user: string }) {
   const canWrite = useCan('write:expenses')
   const [supported, setSupported] = useState<boolean>()
+  const [lineIds, setLineIds] = useState(() => [crypto.randomUUID()])
   const [draftAddress] = useState(() => ({ record: crypto.randomUUID(), revision: crypto.randomUUID() }))
   const [busy, setBusy] = useState(false)
   const [failed, setFailed] = useState(false)
@@ -49,19 +50,21 @@ function Draft({ workspace, user }: { workspace: string; user: string }) {
         if (!canWrite) throw new Error()
         const receipts = values.getAll('receipt').filter((file): file is File => file instanceof File && file.name !== '')
         const mode = values.get('amountMode') === 'net' ? 'net' : 'gross'
-        const amount = String(values.get('amount'))
-        const rate = String(values.get('rate'))
-        const description = String(values.get('description'))
+        const descriptions = values.getAll('description')
+        const rates = values.getAll('rate')
+        const lines = values.getAll('amount').map((amount, index) => ({
+          amount: String(amount), description: String(descriptions[index]), vat_rate: String(rates[index]),
+        }))
         const currency = String(values.get('currency'))
         const totals = await privateInvoicePreview({
           currency, vat_mode: mode === 'net' ? 'exclusive' : 'inclusive', discount_percent: '0',
-          lines: [{ description, quantity: '1', unit_price: amount, unit: null, discount_percent: '0',
+          lines: lines.map(({ description, amount, vat_rate: rate }) => ({ description, quantity: '1', unit_price: amount, unit: null, discount_percent: '0',
             vat_category: Number(rate) > 0 ? 'S' : 'O', vat_rate: rate,
-            vat_exemption_code: null, vat_exemption_reason: null }],
+            vat_exemption_code: null, vat_exemption_reason: null })),
         }, new AbortController().signal)
         const expense = {
           id: record, status: 'draft', supplier_name: values.get('supplier'), currency,
-          amount_mode: mode, lines: [{ description, amount, vat_rate: rate }],
+          amount_mode: mode, lines,
           net_total: totals.net_total, vat_total: totals.vat_total, total: totals.total,
           receipts_count: receipts.length,
         }
@@ -99,13 +102,21 @@ function Draft({ workspace, user }: { workspace: string; user: string }) {
       {!existing && <>
         <label>{translate('receipt')} (Σ ≤ 750 kB)<Input name="receipt" type="file" multiple /></label>
         <label>{translate('supplier')}<Input name="supplier" required /></label>
-        <label>{translate('description')}<Input name="description" /></label>
         <label>{translate('amount')}<select name="amountMode" defaultValue="gross">
           <option value="gross">{translate('gross')}</option>
           <option value="net">{translate('net2')}</option>
         </select></label>
-        <label>{translate('amount')}<Input name="amount" required inputMode="decimal" pattern="[0-9]+([.][0-9]{1,2})?" /></label>
-        <label>{translate('vatRate')} (%)<Input name="rate" defaultValue="0" type="number" min="0" max="100" step="0.01" required /></label>
+        {lineIds.map((id, index) => <div key={id}>
+          <label>{translate('description')}<Input name="description" /></label>
+          <label>{translate('amount')}<Input name="amount" required inputMode="decimal" pattern="[0-9]+([.][0-9]{1,2})?" /></label>
+          <label>{translate('vatRate')} (%)<Input name="rate" defaultValue="0" type="number" min="0" max="100" step="0.01" required /></label>
+          <Button type="button" disabled={lineIds.length === 1} onClick={() => setLineIds(ids => ids.filter(value => value !== id))}>
+            {translate('removeLine', { value1: String(index + 1) })}
+          </Button>
+        </div>)}
+        <Button type="button" disabled={lineIds.length >= 20} onClick={() => setLineIds(ids => [...ids, crypto.randomUUID()])}>
+          {translate('addLine')}
+        </Button>
         <label>{translate('currency')}<Input name="currency" required pattern="[A-Z]{3}" defaultValue="CHF" /></label>
       </>}
       <label>{translate('draftCopyUnlock')}<Input name="key" type="file" required /></label>
