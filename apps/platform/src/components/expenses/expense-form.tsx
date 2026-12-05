@@ -189,7 +189,7 @@ function ExpenseFormBody({
   onSaved,
 }: ExpenseFormProps) {
   const settings = useInvoiceSettings().data
-  const session = useSession().data
+  const { data: session, refetch: refreshSession } = useSession()
   const categories = useExpenseCategories()
   const baseCurrency = expense?.base.currency ?? settings?.currency ?? 'CHF'
   const registered = settings?.vat_registered ?? true
@@ -289,7 +289,7 @@ function ExpenseFormBody({
     setStep('form')
   }
   const recognize = async (files: File[]) => {
-    if (reader.current || expense || !files.length) return // recognition fills a new expense only
+    if (!session || aiBlock || reader.current || expense || !files.length) return // recognition fills a new expense only
     const controller = new AbortController()
     const startedIn = workspaceId
     reader.current = controller
@@ -314,15 +314,21 @@ function ExpenseFormBody({
         return
       }
       if (stale()) return
+      const read = async () => {
+        const current = (await refreshSession({ throwOnError: true })).data
+        if (!current || current.user.id !== session?.user.id || current.workspace.id !== startedIn ||
+          current.workspace.require_private_document_uploads || stale()) throw new Error(translate('receiptAIUnavailable'))
+        return recognizeReceipt(files, crypto.randomUUID(), controller.signal)
+      }
       let suggestions
       try {
-        suggestions = await recognizeReceipt(files, crypto.randomUUID(), controller.signal)
+        suggestions = await read()
       } catch (error) {
         // The server still wanted approval (withdrawn elsewhere, a new notice since): ask once and retry once.
         if (!isAIConsentRequired(error) || stale()) throw error
         await queryClient.invalidateQueries({ queryKey: usageKey })
         if (!(await ensure()) || stale()) throw error
-        suggestions = await recognizeReceipt(files, crypto.randomUUID(), controller.signal)
+        suggestions = await read()
       }
       if (stale()) return
       const result = applyRecognition(latest.current, initial, touched.current, suggestions, {

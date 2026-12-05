@@ -22,6 +22,7 @@ import (
 	"helvetly.com/api/internal/auth"
 	"helvetly.com/api/internal/permissions"
 	"helvetly.com/api/internal/store"
+	"helvetly.com/api/internal/uploads"
 )
 
 // Receipt autofill: the expense form sends up to five files, the pages of one receipt or supplier invoice, and gets
@@ -85,6 +86,9 @@ func (s *Service) readerAdmitted(r *http.Request, sess store.Session) error {
 		return auth.Error(http.StatusTooManyRequests, "rate_limited", "Wait a minute before reading another document.", nil)
 	}
 	if err := need(sess, "write:expenses"); err != nil {
+		return err
+	}
+	if err := uploads.AllowPlainDocumentUpload(r.Context(), s.db, sess.Workspace.ID); err != nil {
 		return err
 	}
 	return s.previewGate(r.Context(), s.db.Q, sess, "")

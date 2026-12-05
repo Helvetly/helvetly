@@ -519,3 +519,21 @@ func TestPreviewCategoryKeyIsThePreset(t *testing.T) {
 		t.Errorf("instructions: %s", e.model.seen[0].Instructions)
 	}
 }
+
+func TestPrivateReceiptPolicyRefusesAIRead(t *testing.T) {
+	e := previewEnv(t)
+	if _, err := e.raw.Exec(t.Context(), "UPDATE workspaces SET require_private_document_uploads=true WHERE id=$1", e.sess.Workspace.ID); err != nil {
+		t.Fatal(err)
+	}
+	for _, response := range []*httptest.ResponseRecorder{
+		e.preview("request-0001", pngBytes(t), nil),
+		e.reread("expense_1", "request-0002"),
+	} {
+		if response.Code != http.StatusConflict || code(response) != "private_upload_required" {
+			t.Fatalf("private receipt read: %d %s", response.Code, response.Body)
+		}
+	}
+	if calls := e.model.calls.Load(); calls != 0 {
+		t.Fatalf("provider received %d requests", calls)
+	}
+}

@@ -9,6 +9,7 @@ import { Briefcase, Camera, UserRound } from 'lucide-react'
 import { useState } from 'react'
 
 import { useFeatureLock } from '@/components/billing/feature-lock'
+import { useSession } from '@/lib/queries'
 import { useAI } from '@/lib/ai'
 import { canRecognize, type ExpenseKind } from '@/lib/expenses'
 import { translate } from '@/lib/i18n'
@@ -25,7 +26,8 @@ export const READ_MAX_PAGES = 5
 export function useReceiptAIBlock(): string | null {
   const lock = useFeatureLock('ai_import')
   const ai = useAI()
-  if (!ai.available) return translate('receiptAIUnavailable')
+  const session = useSession().data
+  if (!session || session.workspace.require_private_document_uploads || !ai.available) return translate('receiptAIUnavailable')
   if (lock) return lock.hint
   if (ai.usedUp) return translate('receiptAIPoolUsedUp')
   return null

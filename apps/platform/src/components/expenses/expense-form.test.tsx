@@ -16,6 +16,7 @@ const json = (body: unknown, status = 200) => Response.json(body, { status })
 function stubApi(
   onWrite: (url: string, body: unknown) => Response | Promise<Response>,
   usage: () => Response = () => json({ provider_available: true }),
+  getSession = () => session('ws_a'),
 ) {
   const fetch = vi.fn<typeof globalThis.fetch>(async (input, init) => {
     const url = String(input)
@@ -34,7 +35,8 @@ function stubApi(
       })
     if (url.endsWith('/expenses/preview'))
       return json({ error: { code: 'http_404', message: 'x' } }, 404)
-    if (url.includes('/session') || url.includes('/invoice-settings')) return json({}, 404)
+    if (url.includes('/session')) return json(getSession())
+    if (url.includes('/invoice-settings')) return json({}, 404)
     if (url.includes('/billing')) return json({}, 404)
     if (url.endsWith('/heidi/usage')) return usage()
     return onWrite(url, body)
@@ -514,4 +516,17 @@ test('switching workspace while the approval question is open sends nothing', as
   await waitFor(() => expect(recognizeButton()).toBeEnabled())
   expect(state).toMatchObject({ puts: 0, previews: 0 })
   expect(supplier()).toHaveValue('')
+})
+
+test('enabling private uploads in another tab prevents sending staged receipts for AI reading', async () => {
+  let privateUploads = false
+  const fetch = stubApi(() => answer({}), undefined, () => ({
+    ...session('ws_a'), workspace: { id: 'ws_a', require_private_document_uploads: privateUploads },
+  }))
+  await renderForm([photo()], session('ws_a'))
+  await waitFor(() => expect(recognizeButton()).toBeEnabled())
+  privateUploads = true
+  await userEvent.click(recognizeButton())
+  await waitFor(() => expect(recognizeButton()).toBeDisabled())
+  expect(fetch.mock.calls.filter(isPreview)).toHaveLength(0)
 })
