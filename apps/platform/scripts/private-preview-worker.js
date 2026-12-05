@@ -1,4 +1,4 @@
-/* global Go, importScripts, helvetlyInvoicePreview, helvetlyDraftPDF */
+/* global Go, importScripts, helvetlyInvoiceNumber, helvetlyInvoicePreview, helvetlyDraftPDF */
 importScripts('./wasm_exec.js')
 const pdf = self.location.search === '?pdf'
 const ready = (async () => {
@@ -14,6 +14,10 @@ self.onmessage = async ({ data, ports: [reply] }) => {
     if (pdf) {
       const bytes = helvetlyDraftPDF(JSON.stringify(data))
       reply.postMessage(bytes ? new File([bytes], 'draft.pdf', { type: 'application/pdf' }) : null)
+      return
+    }
+    if (data.operation === 'invoiceNumber') {
+      reply.postMessage(helvetlyInvoiceNumber(JSON.stringify(data)))
       return
     }
     const result = helvetlyInvoicePreview(JSON.stringify(data))

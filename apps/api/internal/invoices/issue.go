@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"helvetly.com/api/internal/invoicenumber"
 	"net/http"
 	"slices"
 	"strings"
@@ -199,7 +200,7 @@ func (s *Service) issueDraft(ctx context.Context, q store.Q, sess store.Session,
 		return err
 	}
 	// the counter's year also goes into the payment reference, so a yearless series never repeats a yearly one's
-	year := counterYear(set.NumberFormat, inv.IssueDate)
+	year := invoicenumber.CounterYear(set.NumberFormat, inv.IssueDate)
 	seq, number, err := nextNumber(ctx, q, sess.Workspace.ID, set, inv, credited, true)
 	if err != nil {
 		return err
@@ -338,7 +339,7 @@ func reference(iban, body string) (string, string) {
 // draws them from the counter (its row then stays locked until commit); otherwise it only peeks, for a preview.
 func nextNumber(ctx context.Context, q store.Q, workspaceID string, set Settings, inv store.Invoice,
 	credited *store.Invoice, take bool) (int64, string, error) {
-	year := counterYear(set.NumberFormat, inv.IssueDate)
+	year := invoicenumber.CounterYear(set.NumberFormat, inv.IssueDate)
 	series, prefix := seriesOf(inv, credited)
 	var seq int64
 	for {
@@ -353,7 +354,7 @@ func nextNumber(ctx context.Context, q store.Q, workspaceID string, set Settings
 		if err != nil {
 			return 0, "", err
 		}
-		number := documentNumber(set.NumberFormat, set.TypeCodes, prefix, inv.Kind, inv.IssueDate, seq)
+		number := invoicenumber.Document(set.NumberFormat, set.TypeCodes, prefix, inv.Kind, inv.IssueDate, seq)
 		used, err := q.InvoiceNumberUsed(ctx, workspaceID, number)
 		if err != nil || !used {
 			return seq, number, err
@@ -368,7 +369,7 @@ func draftReference(ctx context.Context, q store.Q, workspaceID, format string, 
 	if inv.Payment.ReferenceType != "QRR" || inv.Payment.IBAN == nil {
 		return nil, nil
 	}
-	year := counterYear(format, inv.IssueDate)
+	year := invoicenumber.CounterYear(format, inv.IssueDate)
 	series, _ := Series(inv.Kind)
 	seq, err := q.PeekInvoiceSeq(ctx, workspaceID, series, year)
 	if err != nil {

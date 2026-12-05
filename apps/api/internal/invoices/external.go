@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"helvetly.com/api/internal/invoicenumber"
 	"net/http"
 	"slices"
 	"strings"
@@ -138,10 +139,10 @@ func (s *Service) QuoteNumber(ctx context.Context, q store.Q, workspaceID, issue
 		return "", err
 	}
 	format := "{TYPE}-{YYYY}-{NNN}"
-	if strings.Contains(set.NumberFormat, "{TYPE}") && counterYear(set.NumberFormat, issueDate) != 0 {
+	if strings.Contains(set.NumberFormat, "{TYPE}") && invoicenumber.CounterYear(set.NumberFormat, issueDate) != 0 {
 		format = set.NumberFormat
 	}
-	return formatNumber(format, set.TypeCodes, "quote", issueDate, seq), nil
+	return invoicenumber.Format(format, set.TypeCodes, "quote", issueDate, seq), nil
 }
 
 // ContractNumber: a contract's number (templates, a contract made from a quote), as QuoteNumber with the type C:
@@ -152,10 +153,10 @@ func (s *Service) ContractNumber(ctx context.Context, q store.Q, workspaceID, da
 		return "", err
 	}
 	format := "{TYPE}-{YYYY}-{NNN}"
-	if strings.Contains(set.NumberFormat, "{TYPE}") && counterYear(set.NumberFormat, date) != 0 {
+	if strings.Contains(set.NumberFormat, "{TYPE}") && invoicenumber.CounterYear(set.NumberFormat, date) != 0 {
 		format = set.NumberFormat
 	}
-	return formatNumber(format, set.TypeCodes, "contract", date, seq), nil
+	return invoicenumber.Format(format, set.TypeCodes, "contract", date, seq), nil
 }
 
 // QuotePDF renders a quote (kind "quote", valid-until in DueDate) with the current seller settings, logo and client;

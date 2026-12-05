@@ -1,6 +1,7 @@
 package invoices
 
 import (
+	"helvetly.com/api/internal/invoicenumber"
 	"maps"
 	"testing"
 	"time"
@@ -38,7 +39,7 @@ func TestParseNumberFormat(t *testing.T) {
 		{"ÄÖ-{YYYY}-{NNN}", false},                           // letters outside ASCII
 		{"VERY-LONG-PREFIX-{YYYY}-{NNN}-ABCDEFGHIJK", false}, // 41 characters
 	} {
-		if _, msg := parseNumberFormat(tc.format); (msg == "") != tc.ok {
+		if _, msg := invoicenumber.Parse(tc.format); (msg == "") != tc.ok {
 			t.Errorf("%q: message %q, want ok = %v", tc.format, msg, tc.ok)
 		}
 	}
@@ -47,7 +48,7 @@ func TestParseNumberFormat(t *testing.T) {
 func TestCounterYear(t *testing.T) {
 	t.Parallel()
 	for format, want := range map[string]int{"{YYYY}-{NNN}": 2026, "{YY}{NNNN}": 2026, "INV-{NNNN}": 0, "{MM}/{NNN}": 0} {
-		if got := counterYear(format, "2026-03-05"); got != want {
+		if got := invoicenumber.CounterYear(format, "2026-03-05"); got != want {
 			t.Errorf("%q = %d, want %d", format, got, want)
 		}
 	}
@@ -75,7 +76,7 @@ func TestDocumentNumber(t *testing.T) {
 		{"{TYPE}-{YYYY}-{NNN}", "", "debit_note", map[string]string{"invoice": "IN"}, 5, "DN-2026-005"},
 		{"{YYYY}-{NNN}", "CN-", "credit_note", map[string]string{"credit_note": "GS"}, 2, "CN-2026-002"}, // no {TYPE}: the prefix
 	} {
-		if got := documentNumber(tc.format, tc.codes, tc.prefix, tc.kind, "2026-03-05", tc.seq); got != tc.want {
+		if got := invoicenumber.Document(tc.format, tc.codes, tc.prefix, tc.kind, "2026-03-05", tc.seq); got != tc.want {
 			t.Errorf("%q %s %d = %q, want %q", tc.format, tc.kind, tc.seq, got, tc.want)
 		}
 	}

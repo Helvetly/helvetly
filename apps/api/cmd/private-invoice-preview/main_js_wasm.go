@@ -3,8 +3,11 @@ package main
 
 import (
 	"encoding/json"
+	"helvetly.com/api/internal/invoicenumber"
 	"slices"
+	"strconv"
 	"syscall/js"
+	"time"
 
 	"helvetly.com/api/internal/invoicecalc"
 )
@@ -92,7 +95,32 @@ func preview(_ js.Value, args []js.Value) any {
 	return string(b)
 }
 
+func number(_ js.Value, args []js.Value) any {
+	var input struct {
+		Format, Kind, Date, Sequence, CreditedKind string
+		Codes                                      map[string]string
+	}
+	if len(args) != 1 || args[0].Type() != js.TypeString || json.Unmarshal([]byte(args[0].String()), &input) != nil {
+		return nil
+	}
+	format, why := invoicenumber.Parse(input.Format)
+	seq, err := strconv.ParseInt(input.Sequence, 10, 64)
+	if why != "" || err != nil || seq < 1 || invoicenumber.TypeCode(nil, input.Kind) == "" {
+		return nil
+	}
+	if _, err := time.Parse(time.DateOnly, input.Date); err != nil {
+		return nil
+	}
+	seriesKind := input.Kind
+	if seriesKind == "credit_note" && input.CreditedKind == "self_billed" {
+		seriesKind = "self_billed"
+	}
+	series, prefix := invoicenumber.Series(seriesKind)
+	return map[string]any{"number": invoicenumber.Document(format, input.Codes, prefix, input.Kind, input.Date, seq), "series": series, "year": invoicenumber.CounterYear(format, input.Date)}
+}
+
 func main() {
+	js.Global().Set("helvetlyInvoiceNumber", js.FuncOf(number))
 	js.Global().Set("helvetlyInvoicePreview", js.FuncOf(preview))
 	select {}
 }

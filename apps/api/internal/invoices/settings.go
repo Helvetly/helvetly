@@ -3,6 +3,7 @@ package invoices
 import (
 	"context"
 	"encoding/json"
+	"helvetly.com/api/internal/invoicenumber"
 	"maps"
 	"net/http"
 	"reflect"
@@ -287,7 +288,7 @@ func (s *Service) putSettings(w http.ResponseWriter, r *http.Request, sess store
 					p.fail(k, "Enter a number of days from 0 to 365.")
 				}
 			case "number_format":
-				set.NumberFormat = p.required(k, v, maxFormatLen, parseNumberFormat, "Enter a number format, such as {YYYY}-{NNN}.")
+				set.NumberFormat = p.required(k, v, maxFormatLen, invoicenumber.Parse, "Enter a number format, such as {YYYY}-{NNN}.")
 			case "type_codes":
 				parseTypeCodes(p, v, set.TypeCodes)
 			case "intro":
@@ -327,7 +328,7 @@ func (s *Service) putSettings(w http.ResponseWriter, r *http.Request, sess store
 			p.fail("default_vat_mode", "Use no VAT exactly when the seller is not VAT-registered.")
 		}
 		for kind, other := range duplicateTypeCodes(set.TypeCodes) {
-			p.fail("type_codes."+kind, "Each document type needs its own code: "+typeCode(set.TypeCodes, kind)+" is already the code of "+strings.ReplaceAll(other, "_", " ")+".")
+			p.fail("type_codes."+kind, "Each document type needs its own code: "+invoicenumber.TypeCode(set.TypeCodes, kind)+" is already the code of "+strings.ReplaceAll(other, "_", " ")+".")
 		}
 		if set.RevolutEnabled && set.RevolutUsername == nil {
 			p.fail("revolut_username", "Enter your revolut.me username to offer Revolut.")

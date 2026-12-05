@@ -1,6 +1,7 @@
 package invoices
 
 import (
+	"helvetly.com/api/internal/invoicenumber"
 	"slices"
 
 	"helvetly.com/api/internal/store"
@@ -31,19 +32,7 @@ func needsPreceding(kind string) bool {
 	return kind == "credit_note" || kind == "debit_note" || kind == "corrected"
 }
 
-// Series: the counter series of a kind and its number prefix; partial, prepayment, debit and corrected
-// invoices share the invoice numbers.
-func Series(kind string) (series, prefix string) {
-	switch kind {
-	case "credit_note":
-		return "credit_note", "CN-"
-	case "proforma":
-		return "proforma", "PF-"
-	case "self_billed":
-		return "self_billed", "SB-"
-	}
-	return "invoice", ""
-}
+func Series(kind string) (string, string) { return invoicenumber.Series(kind) }
 
 // seriesOf: Series of the document, except that a credit note against a self-billed invoice shares the SB series.
 func seriesOf(inv store.Invoice, credited *store.Invoice) (series, prefix string) {
