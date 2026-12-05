@@ -29,7 +29,7 @@ func memberRead[T any](ctx context.Context, db *store.Store, s store.Session, re
 			return err
 		}
 		var allowed []string
-		if role == "owner" {
+		if role == "owner" || (resource == "invoice-numbering" && permissions.Allows(role, scopes, "write:invoices")) {
 			allowed = append(allowed, "invoice-numbering")
 		}
 		for _, candidate := range []string{"invoices", "expenses", "invoice-settings"} {
@@ -277,13 +277,23 @@ func Register(mux *http.ServeMux, db *store.Store, authentication *auth.Service)
 		w.Write(b)
 	})
 	registerGrants := func(resource, put, revoke, get string) {
+		recipientPermission := "read:" + resource
+		if resource == "invoice-numbering" {
+			recipientPermission = "write:invoices"
+		}
+		canManage := func(role string, scopes []string) bool {
+			if resource == "invoice-numbering" {
+				return role == "owner"
+			}
+			return permissions.Allows(role, scopes, "write:"+resource)
+		}
 		grantHandler := authentication.SignedIn(func(w http.ResponseWriter, r *http.Request, s store.Session) {
 			w.Header().Set("Cache-Control", "no-store")
 			if r.PathValue("workspace") != s.Workspace.ID || !uuid.MatchString(r.PathValue("record")) || !uuid.MatchString(r.PathValue("revision")) {
 				w.WriteHeader(404)
 				return
 			}
-			if r.Header.Get("X-Helvetly-User") != s.User.ID || !permissions.Allows(s.Role, s.Scopes, "write:"+resource) {
+			if r.Header.Get("X-Helvetly-User") != s.User.ID || !canManage(s.Role, s.Scopes) {
 				w.WriteHeader(403)
 				return
 			}
@@ -331,7 +341,7 @@ func Register(mux *http.ServeMux, db *store.Store, authentication *auth.Service)
 				if err != nil {
 					return err
 				}
-				if !permissions.Allows(role, scopes, "write:"+resource) {
+				if !canManage(role, scopes) {
 					return nil
 				}
 				if r.Method == http.MethodDelete {
@@ -346,7 +356,7 @@ func Register(mux *http.ServeMux, db *store.Store, authentication *auth.Service)
 				if err != nil {
 					return err
 				}
-				if !permissions.Allows(role, scopes, "read:"+resource) {
+				if !permissions.Allows(role, scopes, recipientPermission) {
 					return nil
 				}
 				ok, err := q.GrantPrivateRevision(r.Context(), s.Workspace.ID, s.User.ID, r.PathValue("record"), r.PathValue("revision"), recipient, resource, grant)
@@ -379,7 +389,7 @@ func Register(mux *http.ServeMux, db *store.Store, authentication *auth.Service)
 				w.WriteHeader(404)
 				return
 			}
-			if r.Header.Get("X-Helvetly-User") != s.User.ID || !permissions.Allows(s.Role, s.Scopes, "read:"+resource) {
+			if r.Header.Get("X-Helvetly-User") != s.User.ID || !permissions.Allows(s.Role, s.Scopes, recipientPermission) {
 				w.WriteHeader(403)
 				return
 			}
@@ -402,6 +412,11 @@ func Register(mux *http.ServeMux, db *store.Store, authentication *auth.Service)
 			w.Write(bundle)
 		}))
 	}
+	registerGrants("invoice-numbering",
+		"PUT /api/v1/private-records/{workspace}/{record}/{revision}/invoice-numbering-grants/{recipient}",
+		"DELETE /api/v1/private-records/{workspace}/{record}/{revision}/invoice-numbering-grants/{recipient}",
+		"GET /api/v1/private-records/{workspace}/{record}/{revision}/invoice-numbering-grant",
+	)
 	registerGrants("invoices",
 		"PUT /api/v1/private-records/{workspace}/{record}/{revision}/invoice-grants/{recipient}",
 		"DELETE /api/v1/private-records/{workspace}/{record}/{revision}/invoice-grants/{recipient}",

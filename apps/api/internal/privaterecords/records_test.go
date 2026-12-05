@@ -219,6 +219,21 @@ func TestPrivateRecordHTTP(t *testing.T) {
 	path = numbering
 	call(owner, "GET", "", 200, nil)
 	call(member, "GET", "", 404, nil)
+	path = numbering + "/invoice-numbering-grants/" + member.userID
+	call(owner, "PUT", owner.csrf, 409, grant)
+	setScopes([]string{"write:invoices"})
+	call(owner, "PUT", owner.csrf, 204, grant)
+	path = numbering + "/invoice-numbering-grant"
+	if got := call(member, "GET", "", 200, nil); !bytes.Equal(got, append(bytes.Clone(grant), body...)) {
+		t.Fatal("incorrect numbering grant bundle")
+	}
+	setScopes([]string{"read:invoices"})
+	call(member, "GET", "", 403, nil)
+	path = numbering + "/invoice-numbering-grants/" + member.userID
+	call(owner, "DELETE", owner.csrf, 204, nil)
+	setScopes([]string{"write:invoices"})
+	path = numbering + "/invoice-numbering-grant"
+	call(member, "GET", "", 404, nil)
 	settingsPath := base + "/651f3ea4-4158-4f8e-9130-5e13102010d1/" + address.Revision
 	path = settingsPath
 	scopeHeader = "invoice-settings"

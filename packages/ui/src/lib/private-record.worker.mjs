@@ -2,6 +2,7 @@ import { privateFileLimit, readPrivateBytes, readPrivateFile } from './private-r
 import {
   initialSettingsAddress,
   privateCopyAddress,
+  privateInvoiceNumberTag,
   openRecord,
   sealRecord,
   grantFileRevision,
@@ -104,6 +105,7 @@ async function localOperation(data, verifiedReceipt, expenseParent) {
   const openGrant = portalGrant || openDocument
   const recoverConflict = data.operation === 'recoverInvoiceEdit'
   const grantResource = ({
+    grantNumberingRevision: 'invoice-numbering', openGrantedNumberTag: 'invoice-numbering',
     grantInvoiceRevision: 'invoice', openGrantedInvoiceRevision: 'invoice',
     grantExpenseRevision: 'expense', openGrantedExpenseRevision: 'expense',
     grantSettingsRevision: 'invoice-settings', openGrantedSettingsRevision: 'invoice-settings',
@@ -115,6 +117,7 @@ async function localOperation(data, verifiedReceipt, expenseParent) {
     : openMember
       ? { author: data.author, member: data.user }
       : data.documentId
+  if (grantResource === 'invoice-numbering') audience.purpose = 'invoice-numbering'
   const fileAudience = grantDocument || openDocument
     ? { document: data.documentId, author: grantDocument ? data.user : data.author, member: grantDocument ? data.member : data.user }
     : audience
@@ -633,6 +636,9 @@ async function localOperation(data, verifiedReceipt, expenseParent) {
             envelope,
           )
         : await openRecord(keys.privateKey, encryptionContext, envelope)
+    if (data.operation === 'openGrantedNumberTag') {
+      return privateInvoiceNumberTag(new Uint8Array(plaintext), workspace, data.number)
+    }
     if (recoverConflict) {
       const manifest = JSON.parse(new TextDecoder().decode(plaintext))
       if (
@@ -1543,6 +1549,8 @@ async function runOperation(data) {
       case 'openGrantedSettingsRevision':
       case 'grantExpenseRevision':
       case 'openGrantedExpenseRevision':
+      case 'grantNumberingRevision':
+      case 'openGrantedNumberTag':
       case 'grantInvoiceRevision':
       case 'openGrantedInvoiceRevision':
       case 'grantDocumentMember':
