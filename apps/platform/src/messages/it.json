@@ -1,4 +1,6 @@
 {
+  "reserveHistoricalNumbers": "Riserva i numeri delle fatture precedenti",
+  "historicalNumbersProcessed": "Fatture precedenti elaborate: {count}.",
   "sharePrivateNumbering": "Condividi la numerazione privata",
   "openPrivateNumbering": "Configura o sblocca la numerazione privata",
   "privateNumberingReady": "La numerazione privata è pronta",

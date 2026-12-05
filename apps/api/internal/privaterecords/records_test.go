@@ -78,6 +78,7 @@ func TestPrivateRecordHTTP(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
+		req.Header.Set("X-Helvetly-Workspace", ws)
 		req.Header.Set("X-Helvetly-Revision-Scope", scopeHeader)
 		req.Header.Set("Content-Type", "application/octet-stream")
 		if len(contentType) > 0 {

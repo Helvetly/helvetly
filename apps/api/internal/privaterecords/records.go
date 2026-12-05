@@ -91,6 +91,9 @@ func Register(mux *http.ServeMux, db *store.Store, authentication *auth.Service)
 			w.WriteHeader(http.StatusForbidden)
 			return
 		}
+		if !auth.PrivateReadScope(w, r, s) {
+			return
+		}
 		var tags [][]byte
 		if r.Method == http.MethodPut {
 			if r.Header.Get("Content-Type") != "application/octet-stream" {

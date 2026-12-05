@@ -1,4 +1,6 @@
 {
+  "reserveHistoricalNumbers": "Bisherige Rechnungsnummern reservieren",
+  "historicalNumbersProcessed": "Verarbeitete bisherige Rechnungen: {count}.",
   "sharePrivateNumbering": "Private Nummerierung freigeben",
   "openPrivateNumbering": "Private Nummerierung einrichten oder entsperren",
   "privateNumberingReady": "Die private Nummerierung ist bereit",

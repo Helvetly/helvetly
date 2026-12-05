@@ -100,6 +100,22 @@ function Editor({ workspace, user, canWrite, owner }: { workspace: string; user:
   const scan = useRef<AbortController | null>(null)
   useEffect(() => () => scan.current?.abort(), [])
   const [numberingAddress, setNumberingAddress] = useState<Address>()
+  const [reservedCount, setReservedCount] = useState<number>()
+  async function reserveNumbers() {
+    if (!key || !numberingAddress || busy) return
+    setBusy(true)
+    setError(false)
+    setReservedCount(undefined)
+    try {
+      const result = await privateFileRequest(key, { operation: 'reserveLegacyInvoiceNumbers',
+        context: numberingAddress, user, csrfToken: getCsrfToken() }) as { count: number }
+      setReservedCount(result.count)
+    } catch {
+      setError(true)
+    } finally {
+      setBusy(false)
+    }
+  }
   async function openNumbering() {
     if (!key || busy) return
     setBusy(true)
@@ -178,6 +194,7 @@ function Editor({ workspace, user, canWrite, owner }: { workspace: string; user:
     setDraft(undefined)
     setConflict(false)
     setError(false)
+    setReservedCount(undefined)
     setNumberingAddress(undefined)
     setKey(file)
     if (!file) return
@@ -325,6 +342,10 @@ function Editor({ workspace, user, canWrite, owner }: { workspace: string; user:
           </Button>
           {numberingAddress && <>
             <p role="status">{translate('privateNumberingReady')}</p>
+            <Button type="button" variant="outline" disabled={busy} onClick={() => void reserveNumbers()}>
+              {translate('reserveHistoricalNumbers')}
+            </Button>
+            {reservedCount !== undefined && <p role="status">{translate('historicalNumbersProcessed', { count: reservedCount })}</p>}
             <PrivateRevisionShare workspace={workspace} user={user} numbering={numberingAddress} />
           </>}
         </div>

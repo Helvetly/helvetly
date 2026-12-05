@@ -1,4 +1,6 @@
 {
+  "reserveHistoricalNumbers": "Rezervovat dosavadní čísla faktur",
+  "historicalNumbersProcessed": "Počet zpracovaných starších faktur: {count}.",
   "sharePrivateNumbering": "Sdílet soukromé číslování",
   "openPrivateNumbering": "Nastavit nebo odemknout soukromé číslování",
   "privateNumberingReady": "Soukromé číslování je připraveno",

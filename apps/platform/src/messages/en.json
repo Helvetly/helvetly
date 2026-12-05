@@ -1,4 +1,6 @@
 {
+  "reserveHistoricalNumbers": "Reserve historical invoice numbers",
+  "historicalNumbersProcessed": "Historical invoices processed: {count}.",
   "sharePrivateNumbering": "Share private numbering",
   "openPrivateNumbering": "Set up or unlock private numbering",
   "privateNumberingReady": "Private numbering is ready",

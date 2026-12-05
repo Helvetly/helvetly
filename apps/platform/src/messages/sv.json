@@ -1,4 +1,6 @@
 {
+  "reserveHistoricalNumbers": "Reservera tidigare fakturanummer",
+  "historicalNumbersProcessed": "Tidigare fakturor behandlade: {count}.",
   "sharePrivateNumbering": "Dela privat numrering",
   "openPrivateNumbering": "Konfigurera eller lås upp privat numrering",
   "privateNumberingReady": "Privat numrering är klar att använda",

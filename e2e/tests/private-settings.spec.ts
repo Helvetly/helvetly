@@ -1,6 +1,6 @@
 import { randomBytes } from 'node:crypto'
 import { readFile } from 'node:fs/promises'
-import { expect, join, signIn, test } from './fixtures'
+import { expect, join, signIn, test, text } from './fixtures'
 
 test('two profiles with restored keys initialize one private settings revision', async ({ api, page, browser, baseURL }) => {
   test.skip(process.env.NEXT_PUBLIC_PRIVATE_FILE_UPLOADS !== '1', 'Requires private workspace build')
@@ -63,6 +63,17 @@ test('two profiles with restored keys initialize one private settings revision',
       await expect(profile.getByText('Private numbering is ready')).toBeVisible()
     }
     expect(writes.filter(url => url.endsWith('/invoice-numbering'))).toHaveLength(1)
+    const legacyDraft = await api.draft(await api.client())
+    await api.save('/invoices/' + text(legacyDraft.id) + '/issue')
+    for (const profile of profiles) {
+      const reserved = profile.waitForResponse(response =>
+        response.request().method() === 'PUT' && response.url().endsWith('/invoice-numbers'))
+      await profile.getByRole('button', { name: 'Reserve historical invoice numbers' }).click()
+      const response = await reserved
+      expect(response.status()).toBe(204)
+      expect(response.request().postDataBuffer()).toHaveLength(32)
+      await expect(profile.getByText('Historical invoices processed: 1.')).toBeVisible()
+    }
     const footer = 'Private footer ' + randomBytes(8).toString('hex')
     await page.getByRole('textbox', { name: 'Footer', exact: true }).fill(footer)
     const saved = page.waitForResponse(response => response.request().method() === 'PUT' && response.url().includes('/private-records/'))

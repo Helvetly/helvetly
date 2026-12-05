@@ -1,4 +1,6 @@
 {
+  "reserveHistoricalNumbers": "Réserver les anciens numéros de facture",
+  "historicalNumbersProcessed": "Factures historiques traitées : {count}.",
   "sharePrivateNumbering": "Partager la numérotation privée",
   "openPrivateNumbering": "Configurer ou déverrouiller la numérotation privée",
   "privateNumberingReady": "La numérotation privée est prête",

@@ -1,4 +1,6 @@
 {
+  "reserveHistoricalNumbers": "Bestaande factuurnummers reserveren",
+  "historicalNumbersProcessed": "Verwerkte bestaande facturen: {count}.",
   "sharePrivateNumbering": "Privénummering delen",
   "openPrivateNumbering": "Privénummering instellen of ontgrendelen",
   "privateNumberingReady": "Privénummering is klaar voor gebruik",

@@ -1608,7 +1608,7 @@ async function runOperation(data) {
         for (let i = 0; i < tags.length; i += 100) {
           const response = await fetch(path, { method: 'PUT', redirect: 'error', cache: 'no-store',
             headers: { 'Content-Type': 'application/octet-stream', 'X-Helvetly-User': data.user,
-              'X-CSRF-Token': data.csrfToken }, body: new Blob(tags.slice(i, i + 100)) })
+              'X-Helvetly-Workspace': workspace, 'X-CSRF-Token': data.csrfToken }, body: new Blob(tags.slice(i, i + 100)) })
           if (!response.ok) throw new Error('Historical number reservation failed')
         }
         result = { count, digest: snapshot }
