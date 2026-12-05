@@ -272,7 +272,7 @@ func (e *env) join(ws, role string) *browser {
 	return b
 }
 
-func (e *env) send(b *browser, method, path string, body any, contentType string) (*http.Response, []byte) {
+func (e *env) send(b *browser, method, path string, body any, contentType string, headers ...http.Header) (*http.Response, []byte) {
 	e.t.Helper()
 	var rd io.Reader
 	switch v := body.(type) {
@@ -292,6 +292,11 @@ func (e *env) send(b *browser, method, path string, body any, contentType string
 	}
 	if contentType != "" {
 		req.Header.Set("Content-Type", contentType)
+	}
+	for _, fields := range headers {
+		for key, values := range fields {
+			req.Header[key] = values
+		}
 	}
 	req.AddCookie(&http.Cookie{Name: "helvetly_session", Value: b.token})
 	req.Header.Set("X-CSRF-Token", b.csrf)

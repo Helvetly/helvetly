@@ -104,10 +104,17 @@ type upload struct {
 	header   *multipart.FileHeader
 	receipt  store.Receipt
 	docID    string // the linked copy in Documents
-	linkOnly bool   // a Document with these bytes existed: no copy is stored
+	private  bool
+	linkOnly bool // a Document with these bytes existed: no copy is stored
 }
 
-func (u upload) docKey(workspaceID string) string { return workspaceID + "/documents/" + u.docID }
+func (u upload) docKey(workspaceID string) string {
+	key := workspaceID + "/documents/" + u.docID
+	if u.private {
+		return key + "/" + u.receipt.Name
+	}
+	return key
+}
 
 func (s *Service) uploadReceipts(w http.ResponseWriter, r *http.Request, sess store.Session) error {
 	e, err := s.expense(r, sess)
@@ -117,8 +124,14 @@ func (s *Service) uploadReceipts(w http.ResponseWriter, r *http.Request, sess st
 	if e.Status == "void" {
 		return invalidState("A voided expense takes no more receipts.")
 	}
-	if err := fileuploads.AllowPlainDocumentUpload(r.Context(), s.db, sess.Workspace.ID); err != nil {
-		return err
+	if !auth.PrivateReadScope(w, r, sess) {
+		return nil
+	}
+	private := r.Header.Get("X-Helvetly-User") != ""
+	if !private {
+		if err := fileuploads.AllowPlainDocumentUpload(r.Context(), s.db, sess.Workspace.ID); err != nil {
+			return err
+		}
 	}
 	r.Body = http.MaxBytesReader(w, r.Body, fileuploads.MaxRequestBytes)
 	if err := r.ParseMultipartForm(8 << 20); err != nil {
@@ -144,7 +157,7 @@ func (s *Service) uploadReceipts(w http.ResponseWriter, r *http.Request, sess st
 	seen := map[string]string{}
 	for i, h := range headers { // check every file before storing any
 		name := displayName(h.Filename)
-		if h.Size > maxFileSize {
+		if !private && h.Size > maxFileSize {
 			return validationFailed(map[string]string{"files": name + " is larger than 25 MB."})
 		}
 		head, err := readHead(h)
@@ -152,6 +165,12 @@ func (s *Service) uploadReceipts(w http.ResponseWriter, r *http.Request, sess st
 			return err
 		}
 		ct := receiptType(name, head)
+		if private {
+			if err := fileuploads.CheckPrivateUpload(h); err != nil {
+				return err
+			}
+			ct = "application/json"
+		}
 		if ct == "" {
 			return validationFailed(map[string]string{"files": name + " is not a receipt we can keep: use PDF, JPEG, PNG, WebP or HEIC."})
 		}
@@ -165,7 +184,7 @@ func (s *Service) uploadReceipts(w http.ResponseWriter, r *http.Request, sess st
 		}
 		sums[i] = sum
 		sizes[i] = h.Size
-		uploads[i] = upload{header: h, docID: auth.NewID("doc"), receipt: store.Receipt{ID: id, Name: name, Size: h.Size, ContentType: ct, CreatedAt: now,
+		uploads[i] = upload{header: h, private: private, docID: auth.NewID("doc"), receipt: store.Receipt{ID: id, Name: name, Size: h.Size, ContentType: ct, CreatedAt: now,
 			SHA256:     sum,
 			UploadedBy: &store.Uploader{ID: sess.User.ID, Name: sess.User.Name},
 			ObjectKey:  "workspaces/" + sess.Workspace.ID + "/expenses/" + e.ID + "/" + id + "/" + keyName(name)}}
@@ -392,7 +411,16 @@ func (s *Service) downloadReceipt(w http.ResponseWriter, r *http.Request, sess s
 	if err != nil {
 		return err
 	}
-	if r.Header.Get("X-Helvetly-Workspace") != "" {
+	if r.URL.Query().Get("file_format") == "1" {
+		private, err := fileuploads.HasPrivateFileEnvelope(r.Context(), s.files.Open, f.ObjectKey)
+		if err != nil {
+			return err
+		}
+		w.Header().Set("Cache-Control", "no-store")
+		auth.WriteJSON(w, http.StatusOK, map[string]bool{"private_envelope": private})
+		return nil
+	}
+	if r.Header.Get("X-Helvetly-Workspace") != "" || sess.Workspace.RequirePrivateDocumentUploads {
 		w.Header().Set("X-Helvetly-Receipt-SHA256", f.SHA256)
 		return storage.ServeDirect(w, r, s.files, f.ObjectKey, f.Name, f.ContentType)
 	}

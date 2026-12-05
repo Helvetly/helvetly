@@ -3,6 +3,8 @@ package expenses
 import (
 	"bytes"
 	"context"
+	"encoding/base64"
+	"helvetly.com/api/internal/uploads"
 	"io"
 	"mime/multipart"
 	"net/http"
@@ -129,5 +131,56 @@ func TestReceiptRequestLimit(t *testing.T) {
 	if response.StatusCode != http.StatusRequestEntityTooLarge || !strings.Contains(string(raw), "payload_too_large") ||
 		!strings.Contains(string(raw), "95 MB") || e.files.count() != 0 {
 		t.Fatalf("over the request limit: %d %s, objects %d", response.StatusCode, raw, e.files.count())
+	}
+}
+
+func TestPrivateReceiptAndDocumentCopyKeepEnvelope(t *testing.T) {
+	e := newEnv(t)
+	b := e.workspace()
+	x := e.create(b, complete(e.categories(b)["6640"].ID))
+	if _, err := e.raw.Exec(t.Context(), "UPDATE workspaces SET require_private_document_uploads=true WHERE id=$1", b.workspace); err != nil {
+		t.Fatal(err)
+	}
+	name := "6e52c184-7c9b-42c0-a5cf-87c0a0a5e54a.23243122-7cb3-4b1d-b2b5-236543fdc74f.json"
+	signed := make([]byte, 4426)
+	signed[0] = 2
+	envelope := uploads.PrivateFilePrefix(name) + base64.StdEncoding.EncodeToString(signed) + `"}`
+	var body bytes.Buffer
+	form := multipart.NewWriter(&body)
+	part, err := form.CreateFormFile("files[]", name)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := io.WriteString(part, envelope); err != nil {
+		t.Fatal(err)
+	}
+	if err := form.Close(); err != nil {
+		t.Fatal(err)
+	}
+	headers := http.Header{}
+	headers.Set("X-Helvetly-User", b.user)
+	headers.Set("X-Helvetly-Workspace", b.workspace)
+	path := "/api/v1/expenses/" + x.ID + "/receipts"
+	res, data := e.send(b, "POST", path, &body, form.FormDataContentType(), headers)
+	if res.StatusCode != http.StatusCreated {
+		t.Fatalf("upload = %d: %s", res.StatusCode, data)
+	}
+	files, err := e.st.Receipts(t.Context(), x.ID)
+	if err != nil || len(files) != 1 {
+		t.Fatalf("receipts: %v, %v", files, err)
+	}
+	docs := e.docs(b.workspace)
+	if len(docs) != 1 {
+		t.Fatalf("document copies: %d", len(docs))
+	}
+	doc, err := e.st.Document(t.Context(), b.workspace, docs[0].ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, key := range []string{files[0].ObjectKey, doc.ObjectKey} {
+		private, err := uploads.HasPrivateFileEnvelope(t.Context(), e.files.Open, key)
+		if err != nil || !private {
+			t.Fatalf("encrypted object %q: %v, %v", key, private, err)
+		}
 	}
 }
