@@ -44,9 +44,21 @@ try {
         const { result: envelope } = await call(worker, { operation: "seal", context, plaintext: Uint8Array.of(42) });
         const saved = await call(worker, { operation: "save", context, plaintext: Uint8Array.of(73) });
         if (saved.error) throw new Error(saved.error);
+        const receiverContext = { ...context, workspace: "recipient-workspace" };
+        const receiver = (await call(other, { operation: "recipient", context: receiverContext })).result;
+        const sender = (await call(worker, { operation: "recipient", context })).result;
+        const share = { operation: "share", context: receiverContext, publicKey: receiver.publicKey,
+          expectedFingerprint: receiver.fingerprint, plaintext: Uint8Array.of(7, 0, 255) };
+        const shared = (await call(worker, share)).result;
+        const sharedRequest = { operation: "openShared", context: receiverContext, envelope: shared };
+        const received = await call(other, sharedRequest);
         const request = { operation: "open", context, envelope };
         const opened = await call(worker, request);
         return {
+          received: Array.from(new Uint8Array(received.result)),
+          wrongRecipient: await call(worker, { operation: "open", context: receiverContext, envelope: shared }),
+          substituted: await call(worker, { ...share, publicKey: sender.publicKey }),
+          overwrite: await call(worker, { operation: "save", context, plaintext: Uint8Array.of(9) }),
           bytes: Array.from(new Uint8Array(opened.result)),
           fields: Object.keys(envelope).sort(),
           other: await call(other, request),
@@ -57,6 +69,10 @@ try {
         other.terminate();
       }
     });
+    assert.deepEqual(results.received, [7, 0, 255]);
+    assert.ok(results.wrongRecipient.error);
+    assert.ok(results.substituted.error);
+    assert.ok(results.overwrite.error);
     assert.deepEqual(results.bytes, [42]);
     assert.deepEqual(results.fields, ["ciphertext", "encapsulation", "iv"]);
     assert.ok(results.other.error);

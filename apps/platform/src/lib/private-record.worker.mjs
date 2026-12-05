@@ -20,17 +20,17 @@ async function openStorage() {
   return requestResult(request);
 }
 
-async function put(db, store, id, value) {
+async function storeOnce(db, store, id, value) {
   const tx = db.transaction(store, "readwrite");
   const done = new Promise((resolve, reject) => {
     tx.oncomplete = resolve;
     tx.onabort = () => reject(tx.error);
   });
-  tx.objectStore(store).put(value, id);
+  tx.objectStore(store).add(value, id);
   await done;
 }
 
-async function localRecord(data) {
+async function localOperation(data) {
   const db = await (storage ??= openStorage());
   const { workspace, record, revision } = data.context;
   const id = [workspace, record, revision];
@@ -39,16 +39,24 @@ async function localRecord(data) {
   const keys = await navigator.locks.request("helvetly-private-record-key:" + workspace, async () => {
     const existing = await read("keys", workspace);
     if (existing) return existing;
-    if (data.operation === "load") throw new Error("Missing device key");
+    if (data.operation === "load" || data.operation === "openShared") throw new Error("Missing device key");
     const pair = await crypto.subtle.generateKey("ML-KEM-768", false, ["encapsulateKey", "decapsulateKey"]);
-    await put(db, "keys", workspace, pair);
+    await storeOnce(db, "keys", workspace, pair);
     return pair;
   });
+  if (data.operation === "recipient") {
+    const publicKey = await crypto.subtle.exportKey("spki", keys.publicKey);
+    const fingerprint = await crypto.subtle.digest("SHA-256", publicKey);
+    return { publicKey, fingerprint };
+  }
+  if (data.operation === "openShared") {
+    return openRecord(keys.privateKey, data.context, data.envelope);
+  }
   if (data.operation === "load") {
     return openRecord(keys.privateKey, data.context, await read("records", id));
   }
   const envelope = await sealRecord(keys.publicKey, data.context, data.plaintext);
-  await put(db, "records", id, envelope);
+  await storeOnce(db, "records", id, envelope);
 }
 
 self.onmessage = async ({ data, ports }) => {
@@ -58,10 +66,24 @@ self.onmessage = async ({ data, ports }) => {
     const keys = await device;
     let result;
     switch (data.operation) {
+      case "recipient":
+      case "openShared":
       case "save":
       case "load":
-        result = await localRecord(data);
+        result = await localOperation(data);
         break;
+      case "share": {
+        // The sender obtains this fingerprint directly from the recipient through a trusted channel.
+        const publicKey = new Uint8Array(data.publicKey);
+        const actual = new Uint8Array(await crypto.subtle.digest("SHA-256", publicKey));
+        const expected = new Uint8Array(data.expectedFingerprint);
+        if (expected.length !== actual.length || !actual.every((byte, i) => byte === expected[i])) {
+          throw new Error("Recipient key mismatch");
+        }
+        const recipient = await crypto.subtle.importKey("spki", publicKey, "ML-KEM-768", false, ["encapsulateKey"]);
+        result = await sealRecord(recipient, data.context, data.plaintext);
+        break;
+      }
       case "seal":
         result = await sealRecord(keys.publicKey, data.context, data.plaintext);
         break;
