@@ -664,7 +664,7 @@ async function localOperation(data, verifiedReceipt, expenseParent) {
           return { ...initial, counters: rows }
         }
         const response = await migrationSource(data, '/api/v1/private-numbering/' + workspace + '/counter?snapshot=1')
-        const { revision: counterRevision, envelope, closedMonths, annual } = JSON.parse(
+        const { revision: counterRevision, envelope, closedMonths, annual, formatDigest } = JSON.parse(
           new TextDecoder().decode(await readPrivateBytes(response, 4 * 1024 * 1024)),
         )
         const counterEnvelope = Uint8Array.fromBase64(envelope)
@@ -726,14 +726,14 @@ async function localOperation(data, verifiedReceipt, expenseParent) {
                 formatter.postMessage({ operation: 'invoiceNumber', format: settings.number_format, codes: settings.type_codes,
                   kind: invoice.kind, date: issueDate, sequence, creditedKind: series === 'self_billed' ? 'self_billed' : '' }, [channel.port2])
               })
-              if (!formatted || formatted.series !== series || formatted.year !== year || !formatted.number)
+              if (!formatted || !/^[0-9a-f]{64}$/.test(formatDigest) || formatted.formatDigest !== formatDigest || formatted.series !== series || formatted.year !== year || !formatted.number)
                 throw new Error('Invoice numbering settings changed')
               number = formatted.number
               tag = await privateInvoiceNumberTag(secret, workspace, number)
               return await privateNumberUsed(data, tag)
             } finally { channel.port1.close() }
           })
-          return { ...next, series, closedMonths, annual, number, tag, counterParent: counterRevision }
+          return { ...next, series, closedMonths, annual, formatDigest, number, tag, counterParent: counterRevision }
         } finally { formatter.terminate() }
       } finally { secret.fill(0) }
     }

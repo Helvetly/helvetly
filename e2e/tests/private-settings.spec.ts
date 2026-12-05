@@ -277,6 +277,8 @@ test('two profiles with restored keys initialize one private settings revision',
       await expect(advance()).rejects.toThrow()
       await api.save('/periods/2025-01/reopen', { reason: 'Verify restored numbering access' })
       expect(await advance()).toMatchObject({ sequence: '2', revision: '2', series: 'invoice', annual: true, closedMonths: [] })
+      await api.save('/invoice-settings', { number_format: 'CH-{YYYY}-{NNN}' }, 'PUT')
+      await expect(prepare()).rejects.toThrow()
       await api.save('/invoice-settings', { number_format: 'INV-{NNNN}' }, 'PUT')
       expect(await advance()).toMatchObject({ sequence: '1', revision: '2', series: 'invoice', annual: false })
       const revokeDraft = await api.request.delete('/api/v1/private-records/' + workspace + '/' + draft.record + '/' +

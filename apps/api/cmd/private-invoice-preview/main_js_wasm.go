@@ -116,7 +116,7 @@ func number(_ js.Value, args []js.Value) any {
 		seriesKind = "self_billed"
 	}
 	series, prefix := invoicenumber.Series(seriesKind)
-	return map[string]any{"number": invoicenumber.Document(format, input.Codes, prefix, input.Kind, input.Date, seq), "series": series, "year": invoicenumber.CounterYear(format, input.Date)}
+	return map[string]any{"formatDigest": invoicenumber.FormatDigest(format, input.Codes), "number": invoicenumber.Document(format, input.Codes, prefix, input.Kind, input.Date, seq), "series": series, "year": invoicenumber.CounterYear(format, input.Date)}
 }
 
 func main() {

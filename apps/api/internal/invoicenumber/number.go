@@ -1,6 +1,9 @@
 package invoicenumber
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
 	"fmt"
 	"maps"
 	"regexp"
@@ -33,6 +36,19 @@ func TypeCode(codes map[string]string, kind string) string {
 		return c
 	}
 	return defaultTypeCodes[kind]
+}
+
+// FormatDigest binds an issue to the effective numbering settings used by both Go and WebAssembly.
+func FormatDigest(format string, codes map[string]string) string {
+	fields := []string{format}
+	if strings.Contains(format, "{TYPE}") {
+		for _, kind := range []string{"invoice", "prepayment", "debit_note", "corrected", "credit_note", "proforma", "self_billed"} {
+			fields = append(fields, TypeCode(codes, kind))
+		}
+	}
+	raw, _ := json.Marshal(fields)
+	sum := sha256.Sum256(raw)
+	return hex.EncodeToString(sum[:])
 }
 
 // Parse checks a format; the message says what is wrong with it.

@@ -268,7 +268,7 @@ func (q Q) AdvancePrivateCounter(ctx context.Context, workspace string, parent i
 
 // CommitPrivateInvoiceNumber binds one issued revision to one counter transition.
 // A durable receipt recognizes retries even after another issuer advanced the counter.
-func (s *Store) CommitPrivateInvoiceNumber(ctx context.Context, workspace, user, record, parent, revision string, envelope, numberTag []byte, counterParent int64, counterEnvelope []byte, closedMonths []string, annual bool) (bool, error) {
+func (s *Store) CommitPrivateInvoiceNumber(ctx context.Context, workspace, user, record, parent, revision string, envelope, numberTag []byte, counterParent int64, counterEnvelope []byte, closedMonths []string, formatDigest string) (bool, error) {
 	if len(numberTag) != 32 || counterParent < 1 {
 		return false, nil
 	}
@@ -322,11 +322,11 @@ func (s *Store) CommitPrivateInvoiceNumber(ctx context.Context, workspace, user,
 		if replay {
 			return nil
 		}
-		var format string
-		if err := q.db.QueryRow(ctx, "SELECT COALESCE("+privateStoredNumberFormat+", $2::text)", workspace, invoicenumber.DefaultFormat).Scan(&format); err != nil {
+		format, codes, err := q.privateInvoiceNumberFormat(ctx, workspace)
+		if err != nil {
 			return err
 		}
-		if annual != invoicenumber.Annual(format) {
+		if formatDigest != invoicenumber.FormatDigest(format, codes) {
 			return conflict
 		}
 		var periodsMatch bool
@@ -363,9 +363,17 @@ func (s *Store) CommitPrivateInvoiceNumber(ctx context.Context, workspace, user,
 	return err == nil, err
 }
 
-const privateStoredNumberFormat = `(SELECT settings->>'number_format' FROM invoice_settings WHERE workspace_id=$1)`
+func (q Q) privateInvoiceNumberFormat(ctx context.Context, workspace string) (string, map[string]string, error) {
+	settings := struct {
+		Format string            `json:"number_format"`
+		Codes  map[string]string `json:"type_codes"`
+	}{Format: invoicenumber.DefaultFormat}
+	_, err := q.InvoiceSettings(ctx, workspace, &settings)
+	return settings.Format, settings.Codes, err
+}
 
 type PrivateInvoiceCounter struct {
+	FormatDigest string   `json:"formatDigest"`
 	Annual       bool     `json:"annual"`
 	Revision     string   `json:"revision"`
 	Envelope     []byte   `json:"envelope"`
@@ -383,10 +391,14 @@ const privateNumberingFrom = ` FROM workspaces w JOIN private_record_revisions r
 // The role is locked by memberRead. Hold the grant lock through the read as well.
 func (q Q) PrivateInvoiceCounter(ctx context.Context, workspace, user string) (PrivateInvoiceCounter, error) {
 	var state PrivateInvoiceCounter
-	var format string
-	err := q.db.QueryRow(ctx, `SELECT COALESCE(`+privateStoredNumberFormat+`, $3::text), w.private_counter_revision::text,w.private_counter_envelope,
-		ARRAY(SELECT month FROM closed_periods WHERE workspace_id=w.id ORDER BY month DESC)`+privateNumberingFrom, workspace, user, invoicenumber.DefaultFormat).Scan(&format, &state.Revision, &state.Envelope, &state.ClosedMonths)
+	err := q.db.QueryRow(ctx, `SELECT w.private_counter_revision::text,w.private_counter_envelope,
+		ARRAY(SELECT month FROM closed_periods WHERE workspace_id=w.id ORDER BY month DESC)`+privateNumberingFrom, workspace, user).Scan(&state.Revision, &state.Envelope, &state.ClosedMonths)
+	if err != nil {
+		return state, err
+	}
+	format, codes, err := q.privateInvoiceNumberFormat(ctx, workspace)
 	state.Annual = invoicenumber.Annual(format)
+	state.FormatDigest = invoicenumber.FormatDigest(format, codes)
 	return state, err
 }
 
