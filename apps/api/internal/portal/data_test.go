@@ -441,7 +441,7 @@ func TestPortalPrivateFileGrantExpiresAndRevokes(t *testing.T) {
 	e := newEnv(t)
 	e.document("doc_grant", false)
 	e.files.objects["obj/doc_grant"] = []byte("sealed test bytes")
-	grant := bytes.Repeat([]byte{1}, 6432)
+	grant := bytes.Repeat([]byte{2}, 6432)
 	e.exec(`INSERT INTO document_shares (document_id,client_id,workspace_id,created_at,private_grant) VALUES ('doc_grant','cli_1','wsp_a',now(),$1)`, grant)
 	c, _ := e.signIn("ana@acme.ch")
 	content := "/documents/doc_grant/download?private_content=1"

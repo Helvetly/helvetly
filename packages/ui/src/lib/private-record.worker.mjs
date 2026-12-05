@@ -230,7 +230,7 @@ async function localOperation(data) {
       if (typeof data.privateGrant !== 'string' || data.privateGrant.length !== 8576)
         throw new Error('Invalid private grant')
       packedGrant = Uint8Array.fromBase64(data.privateGrant)
-      if (packedGrant.length !== 6432 || packedGrant[0] !== 1)
+      if (packedGrant.length !== 6432 || packedGrant[0] !== 2)
         throw new Error('Invalid private grant')
     }
     const verifier = openGrant
@@ -260,13 +260,14 @@ async function localOperation(data) {
         keys.privateKey,
         recipient,
         signingKeys.privateKey,
+        data.documentId,
         encryptionContext,
         envelope,
       )
       if (sender.byteLength !== 1974 || grant.byteLength !== 4457)
         throw new Error('Invalid private grant')
       const packed = new Uint8Array(6432)
-      packed[0] = 1
+      packed[0] = 2
       packed.set(new Uint8Array(sender), 1)
       packed.set(new Uint8Array(grant), 1975)
       return {
@@ -278,6 +279,7 @@ async function localOperation(data) {
       ? await openGrantedFileRevision(
           keys.privateKey,
           verifier,
+          data.documentId,
           encryptionContext,
           packedGrant.subarray(1975),
           envelope,

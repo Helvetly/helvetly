@@ -156,6 +156,7 @@ try {
         ).json()
         const openGrant = {
           operation: 'openGrantedFile',
+          documentId: storedFile.result,
           context: remoteContext,
           keyFile: new File([portalSecret], 'unlock'),
           encryptedFile,
@@ -164,11 +165,13 @@ try {
         }
         if (grant.privateGrant.length !== 8576) throw new Error('Wrong private grant size')
         const wrongVersion = Uint8Array.fromBase64(grant.privateGrant)
-        wrongVersion[0] = 2
+        wrongVersion[0] = 1
         for (const invalid of [grant.privateGrant.slice(4), wrongVersion.toBase64()]) {
           if (!(await call(other, { ...openGrant, privateGrant: invalid })).error)
             throw new Error('Accepted malformed portal grant')
         }
+        if (!(await call(other, { ...openGrant, documentId: 'doc_other' })).error)
+          throw new Error('Accepted grant under another document ID')
         const fromPortal = (await call(other, openGrant)).result
         if (
           !(fromPortal instanceof File) ||

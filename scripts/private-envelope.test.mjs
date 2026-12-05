@@ -49,6 +49,7 @@ test('portal grant opens only the selected ciphertext for the intended recipient
     owner.privateKey,
     recipient.publicKey,
     issuer.privateKey,
+    'doc_a',
     context,
     file,
   )
@@ -58,7 +59,7 @@ test('portal grant opens only the selected ciphertext for the intended recipient
     ctx = context,
     bytes = grant,
     env = file,
-  ) => openGrantedFileRevision(key, signer, ctx, bytes, env)
+  ) => openGrantedFileRevision(key, signer, 'doc_a', ctx, bytes, env)
   assert.deepEqual(new Uint8Array(await open()), original)
   await assert.rejects(open(other.privateKey))
   await assert.rejects(open(recipient.privateKey, unknown.publicKey))

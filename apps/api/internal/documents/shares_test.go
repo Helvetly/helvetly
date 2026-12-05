@@ -95,7 +95,7 @@ func TestEncryptedDocumentGrant(t *testing.T) {
 	cli := e.client(b, "Acme")
 	path := "/api/v1/documents/" + d.ID + "/shares"
 	grant := make([]byte, 6432)
-	grant[0] = 1
+	grant[0] = 2
 	e.fails(b, "POST", path, map[string]any{"client_id": cli, "private_grant": grant[:15]}, 400, "invalid_request")
 	e.do(b, "POST", path, map[string]any{"client_id": cli, "private_grant": grant}, 204, nil)
 	read := func(client, participant string) ([]byte, error) {

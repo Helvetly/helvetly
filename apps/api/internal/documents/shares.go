@@ -88,7 +88,7 @@ func (s *Service) share(w http.ResponseWriter, r *http.Request, sess store.Sessi
 	if body.ClientID == "" {
 		return validationFailed(map[string]string{"client_id": "Choose a client."})
 	}
-	if body.PrivateGrant != nil && (len(body.PrivateGrant) != 6432 || body.PrivateGrant[0] != 1) {
+	if body.PrivateGrant != nil && (len(body.PrivateGrant) != 6432 || body.PrivateGrant[0] != 2) {
 		return auth.Error(http.StatusBadRequest, "invalid_request", "Invalid encrypted file grant.", nil)
 	}
 	now := s.now()
