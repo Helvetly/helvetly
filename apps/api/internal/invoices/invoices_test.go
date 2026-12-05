@@ -140,7 +140,7 @@ func newEnv(t *testing.T) *env {
 	return e
 }
 
-type browser struct{ token, csrf, workspace string }
+type browser struct{ token, csrf, workspace, user string }
 
 // zone is the test workspaces' time zone.
 var zone = store.Workspace{Timezone: "Europe/Zurich"}.Location()
@@ -158,7 +158,7 @@ func (e *env) join(ws, role string) *browser {
 	e.t.Helper()
 	ctx, now := context.Background(), time.Now()
 	u := store.User{ID: auth.NewID("usr"), Email: strings.ToLower(rand.Text()) + "@example.com", Name: "Anna " + role}
-	b := &browser{token: rand.Text(), csrf: rand.Text(), workspace: ws}
+	b := &browser{token: rand.Text(), csrf: rand.Text(), workspace: ws, user: u.ID}
 	sum := sha256.Sum256([]byte(b.token))
 	for _, err := range []error{
 		e.st.CreateUser(ctx, u, now),

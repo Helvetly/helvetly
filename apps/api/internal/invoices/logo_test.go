@@ -149,3 +149,54 @@ func TestLogoLifecycle(t *testing.T) {
 		t.Fatal("logo_file_id was writable through PUT /invoice-settings")
 	}
 }
+
+func TestPrivateSettingsCopyAfterLogoReplacement(t *testing.T) {
+	e := newEnv(t)
+	owner := e.workspace()
+	admin := e.join(owner.workspace, "admin")
+	upload := func(b *browser, width int) string {
+		t.Helper()
+		resp, raw := e.upload(b, "logo.png", pngOf(width, 100))
+		if resp.StatusCode != http.StatusOK {
+			t.Fatalf("upload: %d %s", resp.StatusCode, raw)
+		}
+		var got struct{ Data Settings }
+		e.do(owner, "GET", "/api/v1/invoice-settings", nil, http.StatusOK, &got)
+		if got.Data.LogoFileID == nil {
+			t.Fatal("missing logo id")
+		}
+		return *got.Data.LogoFileID
+	}
+	first := upload(owner, 200)
+	current := upload(admin, 300)
+	for _, tc := range []struct {
+		id     string
+		status int
+	}{{first, http.StatusConflict}, {current, http.StatusOK}} {
+		req, err := http.NewRequestWithContext(t.Context(), "GET", e.srv.URL+"/api/v1/invoice-settings/logo?file_id="+tc.id, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		req.AddCookie(&http.Cookie{Name: "helvetly_session", Value: owner.token})
+		req.Header.Set("X-Helvetly-Workspace", owner.workspace)
+		req.Header.Set("X-Helvetly-User", owner.user)
+		resp, err := http.DefaultClient.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		data, err := io.ReadAll(resp.Body)
+		resp.Body.Close()
+		if err != nil || resp.StatusCode != tc.status || resp.Header.Get("X-Helvetly-User") != owner.user {
+			t.Fatalf("logo read: %d %v", resp.StatusCode, err)
+		}
+		if tc.status == http.StatusConflict && len(data) != 0 {
+			t.Fatal("replaced logo returned content")
+		}
+		if tc.status == http.StatusOK {
+			img, err := png.Decode(bytes.NewReader(data))
+			if err != nil || img.Bounds().Dx() != 300 {
+				t.Fatalf("unexpected current logo: %v", err)
+			}
+		}
+	}
+}
