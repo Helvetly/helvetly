@@ -1,4 +1,4 @@
-import { randomBytes } from 'node:crypto'
+import { createHash, randomBytes } from 'node:crypto'
 
 import { expect, join, test } from './fixtures'
 
@@ -84,6 +84,17 @@ test('workspace invoice permissions control the private navigation and creation 
     await navigation.click()
     await expect(page.getByLabel('Open encrypted snapshot', { exact: true })).toBeVisible()
     await expect(creation).toHaveCount(0)
+    const recipient = page.locator('details').filter({ has: page.locator('summary', { hasText: 'Recipient public key' }) })
+    await recipient.locator('summary').click()
+    await recipient.getByLabel('Unlock file', { exact: true }).setInputFiles({
+      name: 'member.key', mimeType: 'application/octet-stream', buffer: randomBytes(32),
+    })
+    const encoded = recipient.getByLabel('Recipient public key', { exact: true })
+    await expect(encoded).toBeVisible()
+    const identity = JSON.parse(await encoded.inputValue())
+    expect(identity.member).toBe(member.id)
+    const key = Buffer.from(identity.publicKey, 'base64')
+    await expect(recipient.getByLabel(/Recipient fingerprint/)).toHaveValue(createHash('sha256').update(key).digest('hex'))
     await setScope('write:invoices')
     await navigation.click()
     await expect(creation).toBeVisible()
