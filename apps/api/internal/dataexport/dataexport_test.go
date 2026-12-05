@@ -263,6 +263,48 @@ func TestWorkspaceExportPreservesPrivateRevisionsAndGrants(t *testing.T) {
 
 }
 
+func TestRestoreDropsGrantsForDisabledRecipient(t *testing.T) {
+	e := newEnv(t, fakeFiles{})
+	ctx, now := t.Context(), time.Now()
+	const workspace = "ws_a"
+	const record = "c05c93f1-f4d1-47db-b4db-b256a563df18"
+	const revision = "9ad82ea0-0cb2-48ca-8de5-4a96912bf1b8"
+	recipient := store.User{ID: "usr_disabled", Email: "reader@example.test", Name: "Reader"}
+	if err := e.st.CreateUser(ctx, recipient, now); err != nil {
+		t.Fatal(err)
+	}
+	if err := e.st.AddMember(ctx, workspace, recipient.ID, "member", now); err != nil {
+		t.Fatal(err)
+	}
+	if added, err := e.st.AddPrivateRevision(ctx, workspace, "usr_a", record, revision, bytes.Repeat([]byte{2}, 4427), "expenses"); err != nil || !added {
+		t.Fatalf("creating revision: %v, %v", added, err)
+	}
+	if added, err := e.st.GrantPrivateRevision(ctx, workspace, "usr_a", record, revision, recipient.ID, "expenses", bytes.Repeat([]byte{2}, 6432)); err != nil || !added {
+		t.Fatalf("granting revision: %v, %v", added, err)
+	}
+	if err := e.st.DeleteWorkspace(ctx, workspace, "wdl_private", "usr_a", now); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := e.raw.Exec(ctx, "UPDATE users SET deleted_at=now() WHERE id=$1", recipient.ID); err != nil {
+		t.Fatal(err)
+	}
+	if err := e.st.Tx(ctx, func(q store.Q) error {
+		_, err := q.RestoreWorkspace(ctx, "wdl_private", "usr_a", func() time.Time { return now })
+		return err
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := e.raw.Exec(ctx, "UPDATE users SET deleted_at=NULL WHERE id=$1", recipient.ID); err != nil {
+		t.Fatal(err)
+	}
+	if err := e.st.AddMember(ctx, workspace, recipient.ID, "member", now); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := e.st.GrantedPrivateRevision(ctx, workspace, recipient.ID, record, revision, "expenses"); !errors.Is(err, store.ErrNotFound) {
+		t.Fatalf("rejoined member retained pre-deletion grant: %v", err)
+	}
+}
+
 func TestAccountExport(t *testing.T) {
 	e := newEnv(t, fakeFiles{})
 	e.sess.Role = "member" // anyone may export their own data
