@@ -98,18 +98,20 @@ function Editor({ workspace, user }: { workspace: string; user: string }) {
           checkpoint: saved ? JSON.parse(saved) : undefined,
           user,
         })) as Address | null
-        const context = existing ?? {
-          workspace,
-          record: crypto.randomUUID(),
-          revision: crypto.randomUUID(),
+        const context = existing ?? await privateFileRequest(file, {
+          operation: 'initialSettingsAddress', context: { workspace }, user,
+        }) as Address
+        if (!existing) {
+          try {
+            await privateFileRequest(file, {
+              operation: 'copyInvoiceSettings', context, user, csrfToken: getCsrfToken(),
+            })
+          } catch (error) {
+            if (!(error instanceof PrivateRevisionConflict) ||
+                error.address.workspace !== workspace || error.address.record !== context.record ||
+                error.address.revision !== context.revision) throw error
+          }
         }
-        if (!existing)
-          await privateFileRequest(file, {
-            operation: 'copyInvoiceSettings',
-            context,
-            user,
-            csrfToken: getCsrfToken(),
-          })
         const values = await read(file, context)
         localStorage.setItem(storageKey, JSON.stringify(context))
         setAddress(context)

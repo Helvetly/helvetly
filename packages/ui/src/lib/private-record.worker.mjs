@@ -1,5 +1,6 @@
 import { readPrivateBytes, readPrivateFile } from './private-response.mjs'
 import {
+  initialSettingsAddress,
   openRecord,
   sealRecord,
   grantFileRevision,
@@ -1328,6 +1329,9 @@ self.onmessage = async ({ data, ports }) => {
         result = true
         break
       }
+      case 'initialSettingsAddress':
+        result = await initialSettingsAddress(data.keyFile, data.context.workspace, data.user)
+        break
       case 'copyInvoiceSettings': {
         const workspace = data.context.workspace
         const source = async () => (await (await migrationSource(data, '/api/v1/invoice-settings')).json()).data

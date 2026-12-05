@@ -4,6 +4,7 @@ import test from 'node:test'
 import { readPrivateBytes, readPrivateFile, readPrivateGrant } from '../packages/ui/src/lib/private-response.mjs'
 
 import {
+  initialSettingsAddress,
   openRecord,
   sealRecord,
   grantFileRevision,
@@ -123,4 +124,16 @@ test('private document responses accept the stored JSON and bound grants before 
   const chunk = new Uint8Array(1024 * 1024)
   const oversized = new ReadableStream({ pull(controller) { controller.enqueue(chunk) } })
   await assert.rejects(readPrivateFile(new Response(oversized)), /size limit/)
+})
+
+test('recovering the same unlock file reproduces only its own workspace and user settings address', async () => {
+  const secret = crypto.getRandomValues(new Uint8Array(32))
+  const file = () => new File([secret], 'unlock')
+  const first = await initialSettingsAddress(file(), 'workspace-a', 'member-a')
+  assert.deepEqual(await initialSettingsAddress(file(), 'workspace-a', 'member-a'), first)
+  for (const [workspace, user] of [['workspace-b', 'member-a'], ['workspace-a', 'member-b']]) {
+    assert.notEqual((await initialSettingsAddress(file(), workspace, user)).record, first.record)
+  }
+  assert.notEqual((await initialSettingsAddress(new File([new Uint8Array(32)], 'other'), 'workspace-a', 'member-a')).record, first.record)
+  assert.match(first.revision, /^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/)
 })
