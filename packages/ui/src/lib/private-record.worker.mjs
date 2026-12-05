@@ -289,7 +289,7 @@ async function localOperation(data, verifiedReceipt, expenseParent) {
     const backupContext = version => new TextEncoder().encode(JSON.stringify(
       version === 1
         ? ['helvetly/key-backup/v1', identity, workspace]
-        : ['helvetly/key-backup/v2', identity, workspace, data.user],
+        : [`helvetly/key-backup/v${version}`, identity, workspace, data.user],
     ))
     if (data.operation === 'backup') {
       // A local-only workspace already has an encryption key; include the signer it will use on first sync.
@@ -300,28 +300,36 @@ async function localOperation(data, verifiedReceipt, expenseParent) {
       const encoded = rows.map((row) =>
         [row.spki, row.iv, row.wrapped].map((bytes) => new Uint8Array(bytes).toBase64()),
       )
+      const checkpoint = data.settingsCheckpoint
+      if (checkpoint && (data.portalAccount !== undefined || checkpoint.workspace !== workspace ||
+          !uuid.test(checkpoint.record) || !uuid.test(checkpoint.revision))) throw new Error('Invalid settings checkpoint')
+      const version = checkpoint ? 3 : 2
       const iv = crypto.getRandomValues(new Uint8Array(12))
       const ciphertext = await crypto.subtle.encrypt(
-        { name: 'AES-GCM', iv, additionalData: backupContext(2) },
+        { name: 'AES-GCM', iv, additionalData: backupContext(version) },
         wrappingKey,
-        new TextEncoder().encode(JSON.stringify(encoded)),
+        new TextEncoder().encode(JSON.stringify(checkpoint ? { keys: encoded, checkpoint } : encoded)),
       )
-      return new Blob([Uint8Array.of(2), iv, ciphertext]).arrayBuffer()
+      return new Blob([Uint8Array.of(version), iv, ciphertext]).arrayBuffer()
     }
     const bytes = new Uint8Array(data.backup)
-    if (bytes.length < 29 || bytes.length > 65536 || ![1, 2].includes(bytes[0]))
+    if (bytes.length < 29 || bytes.length > 65536 || ![1, 2, 3].includes(bytes[0]))
       throw new Error('Invalid backup')
     const plaintext = await crypto.subtle.decrypt(
       { name: 'AES-GCM', iv: bytes.subarray(1, 13), additionalData: backupContext(bytes[0]) },
       wrappingKey,
       bytes.subarray(13),
     )
-    const rows = JSON.parse(new TextDecoder().decode(plaintext)).map((fields) => {
+    const payload = JSON.parse(new TextDecoder().decode(plaintext))
+    const checkpoint = bytes[0] === 3 ? payload.checkpoint : null
+    if (bytes[0] === 3 && (!checkpoint || data.portalAccount !== undefined || checkpoint.workspace !== workspace ||
+        !uuid.test(checkpoint.record) || !uuid.test(checkpoint.revision))) throw new Error('Invalid settings checkpoint')
+    const rows = (bytes[0] === 3 ? payload.keys : payload).map((fields) => {
       const [spki, iv, wrapped] = fields.map((field) => Uint8Array.fromBase64(field))
       return { spki: spki.buffer, iv, wrapped: wrapped.buffer }
     })
     if (rows.length !== addresses.length) throw new Error('Incomplete backup')
-    const bindLegacy = bytes[0] === 2 && keyIdentity === identity && data.portalAccount === undefined
+    const bindLegacy = bytes[0] >= 2 && keyIdentity === identity && data.portalAccount === undefined
     const targetIdentity = bindLegacy ? JSON.stringify(['member', identity, data.user]) : keyIdentity
     for (const [i, row] of rows.entries()) {
       const fingerprint = new Uint8Array(await crypto.subtle.digest('SHA-256', row.spki)).toHex()
@@ -380,7 +388,7 @@ async function localOperation(data, verifiedReceipt, expenseParent) {
       }
     })
     await done
-    return
+    return checkpoint
   }
   async function devicePair(algorithm, publicUsage, privateUsage, allowCreate) {
     const address = [keyIdentity, workspace, algorithm]
@@ -1057,7 +1065,7 @@ async function runOperation(data) {
           if (next && next <= cursor) throw new Error('Invalid revision cursor')
           cursor = next
         } while (cursor)
-        if (checkpoint && !history.has(checkpoint.record + '/' + checkpoint.revision))
+        if ([checkpoint, data.otherCheckpoint].some(anchor => anchor && (anchor.workspace !== workspace || !history.has(anchor.record + '/' + anchor.revision))))
           throw new Error('Missing previously verified settings revision')
         const tips = [...history.keys()].filter((address) => !parents.has(address))
         if (history.size && tips.length !== 1) throw new Error('Ambiguous private settings history')

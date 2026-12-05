@@ -18,11 +18,23 @@ export function PrivateKeyBackup({ workspace, user, scanInvoices }: { workspace:
     setBusy(true)
     setStatus('')
     const request = { context: { workspace }, user }
+    const storageKey = JSON.stringify(['helvetly.private-invoice-text', workspace, user])
     try {
       if (restore) {
         if (!backup || backup.size > 65536) throw new Error()
         if (!restored) {
-          await privateFileRequest(key, { ...request, operation: 'restore', backup: await backup.arrayBuffer() })
+          const checkpoint = await privateFileRequest(key, { ...request, operation: 'restore', backup: await backup.arrayBuffer() }) as {
+            workspace: string; record: string; revision: string
+          } | null
+          if (checkpoint) await navigator.locks.request(storageKey, async () => {
+            const saved = localStorage.getItem(storageKey)
+            if (saved && saved !== JSON.stringify(checkpoint)) {
+              const existing = JSON.parse(saved)
+              // Both known revisions must belong to the verified history before replacing either anchor.
+              const latest = await privateFileRequest(key, { ...request, operation: 'findInvoiceSettings', checkpoint, otherCheckpoint: existing })
+              localStorage.setItem(storageKey, JSON.stringify(latest))
+            } else localStorage.setItem(storageKey, JSON.stringify(checkpoint))
+          })
           setRestored(true)
         }
         if (!scanInvoices) {
@@ -42,7 +54,8 @@ export function PrivateKeyBackup({ workspace, user, scanInvoices }: { workspace:
         } while (after)
         setStatus(translate('draftScanDone', { count }))
       } else {
-        const bytes = await privateFileRequest(key, { ...request, operation: 'backup' }) as ArrayBuffer
+        const saved = localStorage.getItem(storageKey)
+        const bytes = await privateFileRequest(key, { ...request, operation: 'backup', settingsCheckpoint: saved ? JSON.parse(saved) : undefined }) as ArrayBuffer
         const link = document.createElement('a')
         const url = URL.createObjectURL(new Blob([bytes], { type: 'application/octet-stream' }))
         link.href = url
