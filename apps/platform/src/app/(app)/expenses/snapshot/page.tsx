@@ -6,6 +6,7 @@ import { privateFileRequest, supportsPrivateInvoices } from '@helvetly/ui/lib/pr
 import { useEffect, useState, type FormEvent } from 'react'
 import { PrivateRevisionShare } from '@/components/private-revision-share'
 import { PrivateWorkspaceRecipient } from '@/components/private-workspace-recipient'
+import { todayIn } from '@/lib/timezone'
 import { RATE_SOURCES } from '@/lib/expenses'
 import { getCsrfToken } from '@/lib/api'
 import { translate } from '@/lib/i18n'
@@ -64,7 +65,8 @@ function Draft({ workspace, user }: { workspace: string; user: string }) {
         const baseCurrency = String(values.get('baseCurrency'))
         const paid = currency === baseCurrency ? undefined : String(values.get('paidBaseTotal') || '') || undefined
         const documentDate = values.get('documentDate') || null
-        const rateDate = values.get('rateDate') || (paid ? documentDate : null)
+        const paidOn = values.get('paidOn') || null
+        const rateDate = values.get('rateDate') || (paid ? paidOn || documentDate : null)
         const exchangeRate = currency === baseCurrency ? '1' : String(values.get('exchangeRate'))
         const percent = String(values.get('deductible'))
         const totals = await privateInvoicePreview({
@@ -75,7 +77,7 @@ function Draft({ workspace, user }: { workspace: string; user: string }) {
         }, new AbortController().signal, percent, exchangeRate, paid)
         const expense = {
           id: record, status: 'draft', supplier_name: values.get('supplier'), currency,
-          document_date: documentDate,
+          document_date: documentDate, paid_on: paidOn, payment_status: paidOn ? 'paid' : 'unpaid',
           exchange_rate_source: currency === baseCurrency ? null : paid ? 'paid_amount' : values.get('rateSource'),
           exchange_rate_date: currency === baseCurrency ? null : rateDate,
           exchange_rate: totals.exchange_rate, paid_base_total: paid ?? null, base: { ...totals.base, currency: baseCurrency },
@@ -130,6 +132,7 @@ function Draft({ workspace, user }: { workspace: string; user: string }) {
     <fieldset disabled={busy}>
       {!existing && <>
         <label>{translate('receipt')} (Σ ≤ 750 kB)<Input name="receipt" type="file" multiple /></label>
+        <label>{translate('paidOn')}<Input name="paidOn" type="date" max={todayIn()} /></label>
         <label>{translate('receiptDate')}<Input name="documentDate" type="date" /></label>
         <label>{translate('supplier')}<Input name="supplier" required /></label>
         <label>{translate('amount')}<select name="amountMode" defaultValue="gross">

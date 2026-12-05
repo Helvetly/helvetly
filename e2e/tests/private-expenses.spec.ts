@@ -79,7 +79,7 @@ for (const mode of ['gross', 'net']) {
     const rate = '8.1'
     const paid = mode === 'gross' ? '145.63' : undefined
     const reference = await api.save('/expenses/preview', {
-      paid_base_total: paid, document_date: '2026-12-01',
+      paid_base_total: paid, document_date: '2026-12-01', paid_on: paid ? '2026-12-03' : undefined,
       exchange_rate_date: paid ? undefined : '2026-11-30', exchange_rate_source: paid ? undefined : 'bank',
       amount_mode: mode, deductible_percent: '37.5', currency: 'EUR', exchange_rate: '0.9412', supplier_country: 'CH',
       lines: [{ amount, vat_rate: rate }, { amount: '53.27', vat_rate: '2.6' }],
@@ -89,8 +89,10 @@ for (const mode of ['gross', 'net']) {
     await page.locator('input[name=currency]').fill('EUR')
     await page.locator('input[name=exchangeRate]').fill('0.9412')
     await page.locator('input[name=documentDate]').fill('2026-12-01')
-    if (paid) await page.locator('input[name=paidBaseTotal]').fill(paid)
-    else {
+    if (paid) {
+      await page.locator('input[name=paidBaseTotal]').fill(paid)
+      await page.locator('input[name=paidOn]').fill('2026-12-03')
+    } else {
       await page.locator('input[name=rateDate]').fill('2026-11-30')
       await page.locator('select[name=rateSource]').selectOption('bank')
     }
@@ -113,7 +115,7 @@ for (const mode of ['gross', 'net']) {
     expect(draft.vat_breakdown).toEqual(breakdown)
     expect(draft.deductible_vat).toBe(reference.deductible_vat)
     expect(draft.input_tax).toBe(reference.input_tax)
-    for (const field of ['document_date', 'exchange_rate_source', 'exchange_rate_date', 'exchange_rate'])
+    for (const field of ['document_date', 'paid_on', 'payment_status', 'exchange_rate_source', 'exchange_rate_date', 'exchange_rate'])
       expect(draft[field]).toBe(reference[field])
     expect(draft.paid_base_total).toBe(reference.paid_base_total)
     expect(draft.base).toEqual(reference.base)
