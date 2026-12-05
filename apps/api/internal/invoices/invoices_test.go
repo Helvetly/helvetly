@@ -544,14 +544,16 @@ func TestIssue(t *testing.T) {
 func TestConcurrentIssueIsGapless(t *testing.T) {
 	e := newEnv(t)
 	b, clientID := e.ready()
+	issuers := []*browser{b, e.join(b.workspace, "admin")}
 	ids := make([]string, 6)
 	for i := range ids {
 		ids[i] = e.draft(b, clientID, nil).ID
 	}
 	var wg sync.WaitGroup
-	for _, id := range ids {
+	for i, id := range ids {
+		issuer := issuers[i%len(issuers)]
 		wg.Go(func() {
-			resp, body := e.send(b, "POST", "/api/v1/invoices/"+id+"/issue", nil)
+			resp, body := e.send(issuer, "POST", "/api/v1/invoices/"+id+"/issue", nil)
 			if resp.StatusCode != 200 {
 				t.Errorf("issue: %d %s", resp.StatusCode, body)
 			}
@@ -561,6 +563,9 @@ func TestConcurrentIssueIsGapless(t *testing.T) {
 	var list struct{ Data []struct{ Number string } }
 	e.do(b, "GET", "/api/v1/invoices?sort=number", nil, http.StatusOK, &list)
 	year := time.Now().In(zone).Format("2006")
+	if len(list.Data) != len(ids) {
+		t.Fatalf("listed %d invoices, want %d", len(list.Data), len(ids))
+	}
 	for i, inv := range list.Data {
 		if want := fmt.Sprintf("%s-%03d", year, i+1); inv.Number != want {
 			t.Fatalf("number %d = %s, want %s", i, inv.Number, want)
