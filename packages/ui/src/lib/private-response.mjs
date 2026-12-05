@@ -1,8 +1,8 @@
 // The upload envelope contains two UUIDs and up to 32 MiB encoded as Base64.
-const fileLimit = 4 * Math.ceil(32 * 1024 * 1024 / 3) + 256
+export const privateFileLimit = 4 * Math.ceil(32 * 1024 * 1024 / 3) + 256
 
 export async function readPrivateFile(response) {
-  return JSON.parse(new TextDecoder().decode(await readPrivateBytes(response, fileLimit)))
+  return JSON.parse(new TextDecoder().decode(await readPrivateBytes(response, privateFileLimit)))
 }
 
 export async function readPrivateGrant(response) {

@@ -1,4 +1,4 @@
-import { readPrivateBytes, readPrivateFile } from './private-response.mjs'
+import { privateFileLimit, readPrivateBytes, readPrivateFile } from './private-response.mjs'
 import {
   initialSettingsAddress,
   privateCopyAddress,
@@ -53,7 +53,7 @@ async function pinnedKey(spki, expectedFingerprint, algorithm, usage) {
   return crypto.subtle.importKey('spki', spki, algorithm, false, [usage])
 }
 
-async function localOperation(data) {
+async function localOperation(data, verifiedReceipt) {
   const db = await (storage ??= openStorage())
   const { workspace, record, revision } = data.context
   // The secret must come from user-controlled unlock material outside this origin's persistent storage.
@@ -451,7 +451,7 @@ async function localOperation(data) {
           : '/api/v1/documents/' + data.documentId + '/content'
     }
     let response
-    if (!portalGrant && !recoverConflict) {
+    if (!verifiedReceipt && !portalGrant && !recoverConflict) {
       response = await fetch(openMember ? url + '/' + grantResource + '-grant' : url, {
         redirect: 'error',
         cache: 'no-store',
@@ -466,7 +466,7 @@ async function localOperation(data) {
     }
     let bytes, packedGrant, conflictParent
     if (download) {
-      const file = portalGrant ? data.encryptedFile : await readPrivateFile(response)
+      const file = verifiedReceipt ?? (portalGrant ? data.encryptedFile : await readPrivateFile(response))
       // Old envelopes carry their address in the upload name. New ones survive document renames.
       const fileRecord = file.record ?? record
       const fileRevision = file.revision ?? revision
@@ -1419,16 +1419,28 @@ self.onmessage = async ({ data, ports }) => {
         for (const file of files) {
           if (typeof file.id !== 'string' || !/^[a-zA-Z0-9_-]+$/.test(file.id))
             throw new Error('Invalid receipt')
-          const response = await source('/receipts/' + file.id)
-          if (!Number.isSafeInteger(file.size) || file.size < 0 || file.size > 25 * 1024 * 1024)
+          const encrypted = file.content_type === 'application/json'
+          const limit = encrypted ? privateFileLimit : 25 * 1024 * 1024
+          if (!Number.isSafeInteger(file.size) || file.size < 1 || file.size > limit)
             throw new Error('Invalid receipt size')
-          const bytes = await readPrivateBytes(response, file.size)
-          const sha256 = new Uint8Array(await crypto.subtle.digest('SHA-256', bytes)).toHex()
+          const response = await source('/receipts/' + file.id)
+          let bytes = await readPrivateBytes(response, file.size)
+          let sha256 = new Uint8Array(await crypto.subtle.digest('SHA-256', bytes)).toHex()
           const expected = response.headers.get('X-Helvetly-Receipt-SHA256')
           if (bytes.length !== file.size || (expected && expected !== sha256))
             throw new Error('Receipt verification failed')
+          let original = file
+          if (encrypted) {
+            const opened = await localOperation({
+              ...data, operation: 'downloadFile', documentId: file.id, receiptExpense: data.expenseId,
+            }, JSON.parse(new TextDecoder().decode(bytes)))
+            if (!opened.size || opened.size > 25 * 1024 * 1024) throw new Error('Invalid receipt size')
+            original = { ...file, name: opened.name, content_type: opened.type, size: opened.size }
+            bytes = new Uint8Array(await opened.arrayBuffer())
+            sha256 = new Uint8Array(await crypto.subtle.digest('SHA-256', bytes)).toHex()
+          }
           const parts = await copyPrivateFileParts(data, bytes)
-          receipts.push({ file, sha256, parts, sourceDigestVerified: Boolean(expected) })
+          receipts.push({ file: original, sha256, parts, sourceDigestVerified: Boolean(expected) })
         }
         if (
           JSON.stringify(await list()) !== JSON.stringify(files) ||

@@ -189,5 +189,15 @@ for (const format of ['pdf', 'png']) {
     expect(await page.evaluate(async url => {
       try { await fetch(url!); return false } catch { return true }
     }, local)).toBe(true)
+    const copy = drawer.locator('details').filter({ hasText: 'Create encrypted copy of this expense' })
+    await copy.locator('summary').click()
+    await copy.getByLabel('Unlock file').setInputFiles(key)
+    await copy.getByRole('link', { name: 'Open encrypted snapshot' }).click()
+    await page.locator('input[name=key]').setInputFiles(key)
+    await page.locator('form button[type=submit]').click()
+    const restored = page.getByRole('link', { name: file.name, exact: true })
+    expect(await restored.evaluate(async a => Array.from(new Uint8Array(
+      await (await fetch((a as HTMLAnchorElement).href)).arrayBuffer(),
+    )))).toEqual(Array.from(file.buffer))
   })
 }
