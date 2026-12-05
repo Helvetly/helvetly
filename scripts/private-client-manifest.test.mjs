@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
 import { generateKeyPairSync, sign } from 'node:crypto'
 import {
+  link,
   mkdir,
   mkdtemp,
   readFile,
@@ -71,6 +72,12 @@ test('verify both exports against an independently supplied inventory', async (t
   await unlink(portal)
   await rename(external, portal)
   const portalIndex = join(installed, 'apps/portal/out/index.html')
+  const shared = join(cwd, 'shared-portal.html')
+  await rename(portalIndex, shared)
+  await link(shared, portalIndex)
+  assert.equal(verifyInstalled(), 1)
+  await unlink(portalIndex)
+  await rename(shared, portalIndex)
   await writeFile(portalIndex, 'modified after staging')
   assert.equal(verifyInstalled(), 1)
   await writeFile(portalIndex, 'portal')

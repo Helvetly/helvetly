@@ -111,6 +111,8 @@ node "$PUBLISHER_VERIFIER" --verify-signed "$SIGNED_MANIFEST" "$SIGNATURE" "$TRU
 
 The publisher controls the browser-facing origin and the static files it serves, including HTML,
 JavaScript, workers and WebAssembly. Verification covers the bytes on disk at the time of the check.
+Serve the verified files from publisher-controlled storage. Verification rejects files with
+multiple hard links and paths that pass through symbolic links inside the export.
 
 The verifier checks the local export files against the ML-DSA-65 signed manifest. Protecting a live session
 against client replacement requires a trusted delivery path for the platform and portal that the API

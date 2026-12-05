@@ -1,8 +1,8 @@
 // Run from the repository root after building both experimental static exports.
 // Compare against a manifest obtained through the independent publisher.
 import { createHash, createPublicKey, verify } from 'node:crypto'
-import { createReadStream } from 'node:fs'
-import { lstat, readFile, readdir } from 'node:fs/promises'
+import { constants } from 'node:fs'
+import { lstat, open, readFile, readdir } from 'node:fs/promises'
 import { join } from 'node:path'
 
 async function inventory(root, relative = '') {
@@ -12,9 +12,20 @@ async function inventory(root, relative = '') {
     if (entry.isDirectory()) {
       files.push(...(await inventory(root, path)))
     } else if (entry.isFile()) {
-      const hash = createHash('sha256')
-      for await (const chunk of createReadStream(join(root, path))) hash.update(chunk)
-      files.push([path, hash.digest('hex')])
+      const file = await open(
+        join(root, path),
+        constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK,
+      )
+      try {
+        const stat = await file.stat()
+        if (!stat.isFile() || stat.nlink !== 1)
+          throw new Error('Export entry must be an unshared regular file: ' + path)
+        const hash = createHash('sha256')
+        for await (const chunk of file.createReadStream({ autoClose: false })) hash.update(chunk)
+        files.push([path, hash.digest('hex')])
+      } finally {
+        await file.close()
+      }
     } else {
       throw new Error('Unexpected non-regular export entry: ' + path)
     }
@@ -47,7 +58,7 @@ async function main() {
     }
     const files = new Map(await inventory(root))
     if (!files.has('index.html')) throw new Error('Missing index.html in ' + root)
-    exports[app] = [...files.keys()].sort().map((path) => [path, files.get(path)])
+    exports[app] = [...files.keys()].toSorted().map((path) => [path, files.get(path)])
   }
   const manifest = JSON.stringify({ version: 1, sha256: exports }) + '\n'
   if (!args.length) process.stdout.write(manifest)
