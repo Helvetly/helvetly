@@ -1,6 +1,7 @@
 package expenses
 
 import (
+	"context"
 	"crypto/sha256"
 	"encoding/json"
 	"errors"
@@ -12,8 +13,24 @@ import (
 	"helvetly.com/api/internal/store"
 )
 
-func expenseDraftETag(expense store.Expense) (string, error) {
-	encoded, err := json.Marshal(data(expense))
+func expenseDraftETag(ctx context.Context, q store.Q, expense store.Expense) (string, error) {
+	receipts, err := q.Receipts(ctx, expense.ID)
+	if err != nil {
+		return "", err
+	}
+	type receiptVersion struct {
+		store.Receipt
+		Digest string
+		Key    string
+	}
+	versions := make([]receiptVersion, 0, len(receipts))
+	for _, file := range receipts {
+		versions = append(versions, receiptVersion{Receipt: file, Digest: file.SHA256, Key: file.ObjectKey})
+	}
+	encoded, err := json.Marshal(struct {
+		Expense  store.Expense
+		Receipts []receiptVersion
+	}{expense, versions})
 	if err != nil {
 		return "", err
 	}
@@ -69,7 +86,7 @@ func (s *Service) migrateDraft(w http.ResponseWriter, r *http.Request, sess stor
 			return err
 		}
 		localize(language(r), expense.Category)
-		version, err := expenseDraftETag(expense)
+		version, err := expenseDraftETag(ctx, q, expense)
 		if err != nil {
 			return err
 		}

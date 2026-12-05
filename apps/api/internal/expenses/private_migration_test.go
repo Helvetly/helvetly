@@ -75,3 +75,28 @@ func TestPrivateExpenseDraftMigration(t *testing.T) {
 		t.Fatal("migration changed the receipt object")
 	}
 }
+
+func TestExpenseDraftVersionBindsReceiptDigest(t *testing.T) {
+	e := newEnv(t)
+	owner := e.workspace()
+	draft := e.create(owner, map[string]any{})
+	if response := e.upload(owner, draft.ID, "original.pdf", pdf); response.StatusCode != http.StatusCreated {
+		t.Fatalf("add receipt: %d", response.StatusCode)
+	}
+	route := "/api/v1/expenses/" + draft.ID
+	before, original := e.send(owner, "GET", route, nil, "")
+	beforeTag := before.Header.Get("ETag")
+	if before.StatusCode != http.StatusOK || beforeTag == "" {
+		t.Fatalf("draft version missing: %d %s", before.StatusCode, original)
+	}
+	if _, err := e.raw.Exec(t.Context(), "UPDATE expense_receipts SET sha256=repeat('a',64) WHERE expense_id=$1", draft.ID); err != nil {
+		t.Fatal(err)
+	}
+	after, edited := e.send(owner, "GET", route, nil, "")
+	if after.StatusCode != http.StatusOK || !bytes.Equal(original, edited) {
+		t.Fatalf("expense representation changed with receipt digest: %d %s", after.StatusCode, edited)
+	}
+	if got := after.Header.Get("ETag"); got == "" || got == beforeTag {
+		t.Fatalf("draft version did not change with the receipt digest: %s", got)
+	}
+}
