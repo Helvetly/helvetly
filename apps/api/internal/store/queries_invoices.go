@@ -744,6 +744,20 @@ func (q Q) LegacyInvoiceNumberDigest(ctx context.Context, workspace string) (str
 	return hex.EncodeToString(digest[:]), rows.Err()
 }
 
+// Called inside the cutover transaction after the client's reservations are verified.
+func (q Q) CloseLegacyNumbering(ctx context.Context, workspace, expectedDigest string) (bool, error) {
+	var id string
+	if err := q.db.QueryRow(ctx, `SELECT id FROM workspaces WHERE id=$1 FOR UPDATE`, workspace).Scan(&id); err != nil {
+		return false, err
+	}
+	actual, err := q.LegacyInvoiceNumberDigest(ctx, workspace)
+	if err != nil || actual != expectedDigest {
+		return false, err
+	}
+	_, err = q.db.Exec(ctx, `UPDATE workspaces SET private_numbering_only=true WHERE id=$1`, workspace)
+	return err == nil, err
+}
+
 // InvoiceNumberUsed: a document of the workspace, of any kind, already carries the number (one imported as issued
 // elsewhere keeps its own, which the workspace's series may reach later).
 func (q Q) InvoiceNumberUsed(ctx context.Context, workspaceID, number string) (bool, error) {

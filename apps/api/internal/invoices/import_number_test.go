@@ -3,7 +3,10 @@ package invoices
 import (
 	"crypto/sha256"
 	"encoding/hex"
+	"errors"
 	"fmt"
+	"github.com/jackc/pgx/v5/pgconn"
+	"helvetly.com/api/internal/store"
 	"net/http"
 	"testing"
 )
@@ -61,6 +64,41 @@ func TestIssueSkipsNumberTakenByImportedInvoice(t *testing.T) {
 	}
 	if after != hex.EncodeToString(expected[:]) {
 		t.Fatal("migration pages and snapshot disagree")
+	}
+
+	writer, err := e.raw.Begin(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer writer.Rollback(t.Context())
+	if _, err := writer.Exec(t.Context(), "UPDATE invoices SET number=number || '-pending' WHERE id=$1", first.ID); err != nil {
+		t.Fatal(err)
+	}
+	var busy *pgconn.PgError
+	if _, err := e.raw.Exec(t.Context(), "SELECT id FROM workspaces WHERE id=$1 FOR UPDATE NOWAIT", b.workspace); !errors.As(err, &busy) || busy.Code != "55P03" {
+		t.Fatalf("uncommitted legacy write did not exclude cutover: %v", err)
+	}
+	if err := writer.Rollback(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	for _, tc := range []struct {
+		digest string
+		ok     bool
+	}{{before, false}, {after, true}} {
+		if err := e.st.Tx(t.Context(), func(q store.Q) error {
+			ok, err := q.CloseLegacyNumbering(t.Context(), b.workspace, tc.digest)
+			if ok != tc.ok {
+				t.Errorf("cutover with digest %s: %t", tc.digest, ok)
+			}
+			return err
+		}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	_, err = e.raw.Exec(t.Context(), "UPDATE invoices SET number=number || '-changed' WHERE id=$1", first.ID)
+	var constraint *pgconn.PgError
+	if !errors.As(err, &constraint) || constraint.Code != "23514" {
+		t.Fatalf("legacy number after cutover: %v", err)
 	}
 
 }
