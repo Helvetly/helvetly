@@ -31,7 +31,7 @@ export function PrivateDraftCopy({ invoiceId }: { invoiceId: string }) {
         })
         if (context.workspace !== workspace) throw new Error()
         await privateFileRequest(file, {
-          ...request, context, operation: stored || legacy ? 'readInvoiceDraft' : 'copyInvoiceDraft',
+          ...request, context, operation: stored || legacy ? 'verifyInvoiceDraftCopy' : 'copyInvoiceDraft',
           csrfToken: getCsrfToken(),
         })
         if (!stored) {

@@ -1196,6 +1196,7 @@ self.onmessage = async ({ data, ports }) => {
         result = context
         break
       }
+      case 'verifyInvoiceDraftCopy':
       case 'readInvoiceDraft': {
         const bytes = await localOperation({ ...data, operation: 'pull' })
         const manifest = JSON.parse(new TextDecoder().decode(bytes))
@@ -1207,6 +1208,13 @@ self.onmessage = async ({ data, ports }) => {
           manifest.invoice.status !== 'draft'
         )
           throw new Error('Invalid draft invoice')
+        if (data.operation === 'verifyInvoiceDraftCopy') {
+          const source = await migrationSource(data, '/api/v1/invoices/' + encodeURIComponent(data.invoiceId))
+          if (JSON.stringify((await source.json()).data) !== JSON.stringify(manifest.invoice))
+            throw new Error('Draft changed since copy')
+          result = true
+          break
+        }
         result = manifest.invoice
         break
       }

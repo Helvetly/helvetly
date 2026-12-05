@@ -217,6 +217,11 @@ test('retrying a copied draft after lost acknowledgements keeps its original pri
   await expect(page.getByText('Encrypted snapshot verified.')).toBeVisible()
   expect(addresses).toHaveLength(3)
   expect(new Set(addresses).size).toBe(1)
+  await api.save('/invoices/' + draft.id, { reference: 'Edited after private copy' }, 'PATCH')
+  await picker.setInputFiles(key)
+  await expect(page.getByText('Could not create or verify the encrypted snapshot.')).toBeVisible()
+  expect(addresses).toHaveLength(3)
+
   await page.getByRole('link', { name: 'Open encrypted snapshot' }).click()
   const backupCard = page.locator('details').filter({ has: page.locator('summary', { hasText: /^Encrypted key backup$/ }) })
   await backupCard.locator('summary').click()
