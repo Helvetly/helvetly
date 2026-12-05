@@ -1,5 +1,7 @@
 import { createHash, randomBytes } from 'node:crypto'
 
+import type { Request } from '@playwright/test'
+
 import { expect, join, test } from './fixtures'
 
 test('create and unlock a private invoice without sending clear invoice requests or buyer details', async ({ page, api, browser, baseURL }) => {
@@ -9,13 +11,20 @@ test('create and unlock a private invoice without sending clear invoice requests
   const description = 'Private service ' + randomBytes(8).toString('hex')
   const key = { name: 'unlock.key', mimeType: 'application/octet-stream', buffer: randomBytes(32) }
   const leaks: string[] = []
-  page.context().on('request', (request) => {
+  const readerKey = { ...key, buffer: randomBytes(32) }
+  const origin = new URL(baseURL!).origin
+  function checkRequest(request: Request) {
     const url = new URL(request.url())
-    if (request.postDataBuffer()?.includes(key.buffer) || /^\/api\/v1\/invoices(?:\/|$)/.test(url.pathname) ||
-        [buyer, description].some((text) => decodeURI(url.href).includes(text) || request.postDataBuffer()?.includes(Buffer.from(text)))) {
-      leaks.push(url.pathname)
+    const body = request.postDataBuffer()
+    const headers = JSON.stringify(request.headers())
+    if ((['http:', 'https:'].includes(url.protocol) && url.origin !== origin) ||
+        /^\/api\/v1\/invoices(?:\/|$)/.test(url.pathname) ||
+        [key.buffer, readerKey.buffer].some(secret => body?.includes(secret)) ||
+        [buyer, description].some(text => decodeURI(url.href).includes(text) || headers.includes(text) || body?.includes(Buffer.from(text)))) {
+      leaks.push(url.origin + url.pathname)
     }
-  })
+  }
+  page.context().on('request', checkRequest)
   await page.goto('/account/')
   await page.getByRole('link', { name: 'Private invoices', exact: true }).click()
   await page.getByText('New invoice', { exact: true }).click()
@@ -52,11 +61,11 @@ test('create and unlock a private invoice without sending clear invoice requests
   expect(invoice.total).toBe('1081.00')
   const member = await join(api, browser, baseURL, 'Private invoice reader')
   try {
+    member.context.on('request', checkRequest)
     const reader = member.page
     await reader.goto('/invoices/snapshot/')
     const recipient = reader.locator('details').filter({ has: reader.locator('summary', { hasText: 'Recipient public key' }) })
     await recipient.locator('summary').click()
-    const readerKey = { ...key, buffer: randomBytes(32) }
     await recipient.getByLabel('Unlock file', { exact: true }).setInputFiles(readerKey)
     const publicKey = recipient.getByLabel('Recipient public key', { exact: true })
     await expect(publicKey).toBeVisible()
