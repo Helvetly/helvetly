@@ -419,6 +419,17 @@ async function localOperation(data) {
   await storeOnce(db, 'records', id, envelope)
 }
 
+async function migrationSource(data, path) {
+  const { workspace } = data.context
+  const response = await fetch(path, {
+    cache: 'no-store',
+    redirect: 'error',
+    headers: { 'X-Helvetly-Workspace': workspace, 'X-Helvetly-User': data.user },
+  })
+  if (!response.ok || response.headers.get('X-Helvetly-Workspace') !== workspace)
+    throw new Error('Migration source unavailable')
+  return response
+}
 async function copyPrivateRevision(data, context, plaintext) {
   if (plaintext.byteLength + 4426 > 1048576) throw new Error('Record exceeds revision limit')
   await localOperation({ ...data, context, operation: 'push', plaintext })
@@ -591,6 +602,38 @@ self.onmessage = async ({ data, ports }) => {
         result = { settings: { ...settings, logo_url: null }, logo }
         break
       }
+      case 'copyInvoiceDraft': {
+        if (typeof data.invoiceId !== 'string' || !/^[a-zA-Z0-9_-]+$/.test(data.invoiceId))
+          throw new Error('Invalid invoice ID')
+        const response = await migrationSource(data, '/api/v1/invoices/' + data.invoiceId)
+        const invoice = (await response.json()).data
+        if (
+          invoice?.id !== data.invoiceId ||
+          invoice.status !== 'draft' ||
+          !Array.isArray(invoice.lines)
+        )
+          throw new Error('Invalid draft invoice')
+        const plaintext = new TextEncoder().encode(
+          JSON.stringify({ type: 'invoice-draft', version: 1, invoice }),
+        )
+        await copyPrivateRevision(data, data.context, plaintext)
+        result = true
+        break
+      }
+      case 'readInvoiceDraft': {
+        const bytes = await localOperation({ ...data, operation: 'pull' })
+        const manifest = JSON.parse(new TextDecoder().decode(bytes))
+        if (
+          manifest.type !== 'invoice-draft' ||
+          manifest.version !== 1 ||
+          typeof data.invoiceId !== 'string' ||
+          manifest.invoice?.id !== data.invoiceId ||
+          manifest.invoice.status !== 'draft'
+        )
+          throw new Error('Invalid draft invoice')
+        result = manifest.invoice
+        break
+      }
       case 'readExpense':
       case 'readExpenseReceipt': {
         const pull = (context) => localOperation({ ...data, operation: 'pull', context })
@@ -644,16 +687,7 @@ self.onmessage = async ({ data, ports }) => {
         if (typeof data.expenseId !== 'string' || !/^[a-zA-Z0-9_-]+$/.test(data.expenseId))
           throw new Error('Invalid expense ID')
         const base = '/api/v1/expenses/' + data.expenseId
-        async function source(suffix = '') {
-          const response = await fetch(base + suffix, {
-            cache: 'no-store',
-            redirect: 'error',
-            headers: { 'X-Helvetly-Workspace': workspace, 'X-Helvetly-User': data.user },
-          })
-          if (!response.ok || response.headers.get('X-Helvetly-Workspace') !== workspace)
-            throw new Error('Expense unavailable')
-          return response
-        }
+        const source = (suffix = '') => migrationSource(data, base + suffix)
         const expense = (await (await source()).json()).data
         const list = async () => (await (await source('/receipts')).json()).data
         const files = await list()
