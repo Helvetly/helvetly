@@ -83,7 +83,10 @@ async function grantMessage(audience, context, payload) {
   if (validId(audience)) {
     scope = ['helvetly/file-grant/v2', audience]
   } else if (validId(audience?.author) && validId(audience?.member)) {
-    if (audience.document !== undefined) {
+    if (audience.purpose !== undefined) {
+      if (audience.purpose !== 'invoice-numbering' || audience.document !== undefined) throw new Error('Invalid grant purpose')
+      scope = ['helvetly/invoice-numbering-grant/v1', audience.author, audience.member]
+    } else if (audience.document !== undefined) {
       if (!validId(audience.document)) throw new Error('Invalid grant document')
       scope = ['helvetly/member-document-grant/v1', audience.author, audience.member, audience.document]
     } else scope = ['helvetly/member-revision-grant/v1', audience.author, audience.member]
@@ -158,4 +161,15 @@ export async function privateCopyAddress(file, domain, workspace, user, ...parts
     return [hex.slice(0, 8), hex.slice(8, 12), hex.slice(12, 16), hex.slice(16, 20), hex.slice(20)].join('-')
   }
   return { workspace, record: uuid(digest.subarray(0, 16)), revision: uuid(digest.subarray(16)) }
+}
+
+// The secret is shared by authorized issuers. All devices tag the exact final document number.
+export async function privateInvoiceNumberTag(secret, workspace, number) {
+  if (!(secret instanceof Uint8Array) || secret.length !== 32 ||
+      typeof workspace !== 'string' || !workspace || typeof number !== 'string' || !number) {
+    throw new TypeError('Invalid private invoice numbering context')
+  }
+  const key = await crypto.subtle.importKey('raw', secret, { name: 'HMAC', hash: 'SHA-256' }, false, ['sign'])
+  const message = new TextEncoder().encode(JSON.stringify(['helvetly/invoice-number/v1', workspace, number]))
+  return new Uint8Array(await crypto.subtle.sign('HMAC', key, message))
 }

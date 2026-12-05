@@ -5,6 +5,7 @@ import { readPrivateBytes, readPrivateFile, readPrivateGrant } from '../packages
 
 import {
   initialSettingsAddress,
+  privateInvoiceNumberTag,
   openRecord,
   sealRecord,
   grantFileRevision,
@@ -148,4 +149,24 @@ test('recovering the same unlock file reproduces only its own workspace and user
   }
   assert.notEqual((await initialSettingsAddress(new File([new Uint8Array(32)], 'other'), 'workspace-a', 'member-a')).record, first.record)
   assert.match(first.revision, /^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/)
+})
+
+test('issuers with separate device keys derive identical number claims from a signed numbering grant', async () => {
+  const kem = () => crypto.subtle.generateKey('ML-KEM-768', false, ['encapsulateKey', 'decapsulateKey'])
+  const [owner, member, signer] = await Promise.all([
+    kem(), kem(), crypto.subtle.generateKey('ML-DSA-65', false, ['sign', 'verify']),
+  ])
+  const secret = crypto.getRandomValues(new Uint8Array(32))
+  const context = { workspace: 'w', record: 'numbering', revision: '1' }
+  const audience = { author: 'owner', member: 'member', purpose: 'invoice-numbering' }
+  const envelope = await sealRecord(owner.publicKey, context, secret)
+  const grant = await grantFileRevision(owner.privateKey, member.publicKey, signer.privateKey, audience, context, envelope)
+  const open = target => openGrantedFileRevision(member.privateKey, signer.publicKey, target, context, grant, envelope)
+  const memberSecret = new Uint8Array(await open(audience))
+  const tag = await privateInvoiceNumberTag(secret, 'w', '2026/001')
+  assert.equal(tag.length, 32)
+  assert.deepEqual(await privateInvoiceNumberTag(memberSecret, 'w', '2026/001'), tag)
+  assert.notDeepEqual(await privateInvoiceNumberTag(memberSecret, 'other', '2026/001'), tag)
+  assert.notDeepEqual(await privateInvoiceNumberTag(memberSecret, 'w', '2026/002'), tag)
+  await assert.rejects(open({ author: 'owner', member: 'member' }))
 })
