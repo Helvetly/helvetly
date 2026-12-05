@@ -579,6 +579,23 @@ func (q Q) RecordPrivateReviewDecision(ctx context.Context, workspace, reviewer,
 	return ok, err
 }
 
+func (q Q) PrivateDraftMigrationReplayed(ctx context.Context, workspace, owner, record, revision string, receipt []byte) (bool, error) {
+	var replay bool
+	err := q.db.QueryRow(ctx, `SELECT EXISTS(SELECT FROM private_record_revisions
+		WHERE workspace_id=$1 AND created_by=$2 AND record_id=$3 AND revision_id=$4 AND draft_migration_receipt=$5)`,
+		workspace, owner, record, revision, receipt).Scan(&replay)
+	return replay, err
+}
+
+func (q Q) SavePrivateDraftMigrationReceipt(ctx context.Context, workspace, record, revision string, receipt []byte) error {
+	tag, err := q.db.Exec(ctx, `UPDATE private_record_revisions SET draft_migration_receipt=$4
+		WHERE workspace_id=$1 AND record_id=$2 AND revision_id=$3 AND draft_migration_receipt IS NULL`, workspace, record, revision, receipt)
+	if err == nil && tag.RowsAffected() != 1 {
+		return ErrNotFound
+	}
+	return err
+}
+
 // PrivateDraftSourceRemovable checks the encrypted head and the legacy relationships under the caller's draft lock.
 func (q Q) PrivateDraftSourceRemovable(ctx context.Context, workspace, owner, invoice, record, revision string, digest []byte) (bool, error) {
 	if err := q.lockPrivateRecord(ctx, workspace, record); err != nil {
@@ -592,6 +609,8 @@ func (q Q) PrivateDraftSourceRemovable(ctx context.Context, workspace, owner, in
 		AND NOT EXISTS (SELECT FROM private_record_revisions c WHERE c.workspace_id=r.workspace_id
 			AND c.record_id=r.record_id AND c.parent_revision_id=r.revision_id)
 		FOR SHARE OF r)
+		AND NOT EXISTS (SELECT FROM private_record_revisions migrated
+			WHERE migrated.workspace_id=$1 AND migrated.record_id=$4 AND migrated.draft_migration_receipt IS NOT NULL)
 		AND NOT EXISTS (SELECT FROM approval_requests WHERE workspace_id=$1 AND doc_id=$3)
 		AND NOT EXISTS (SELECT FROM approval_authors WHERE workspace_id=$1 AND doc_id=$3 AND user_id<>$2)
 		AND NOT EXISTS (SELECT FROM document_links WHERE workspace_id=$1 AND target_type='invoice' AND target_id=$3)

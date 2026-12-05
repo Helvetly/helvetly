@@ -2364,19 +2364,21 @@ async function runOperation(data) {
         }
         if (finalize) {
           const { workspace, record, revision } = data.context
-          const response = await fetch(path + '/private-migration', {
-            method: 'POST',
-            cache: 'no-store',
-            redirect: 'error',
-            headers: {
-              'Content-Type': 'application/json',
-              'If-Match': version,
-              'X-CSRF-Token': data.csrfToken,
-              'X-Helvetly-Workspace': workspace,
-              'X-Helvetly-User': data.user,
-            },
-            body: JSON.stringify({ record, revision, digest: opened.digest }),
-          })
+          const submit = () =>
+            fetch(path + '/private-migration', {
+              method: 'POST',
+              cache: 'no-store',
+              redirect: 'error',
+              headers: {
+                'Content-Type': 'application/json',
+                'If-Match': version,
+                'X-CSRF-Token': data.csrfToken,
+                'X-Helvetly-Workspace': workspace,
+                'X-Helvetly-User': data.user,
+              },
+              body: JSON.stringify({ record, revision, digest: opened.digest }),
+            })
+          const response = await submit().catch(submit)
           if (
             response.status !== 204 ||
             response.headers.get('X-Helvetly-Workspace') !== workspace ||

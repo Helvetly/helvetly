@@ -420,12 +420,25 @@ test('finish private draft migration after recovery verification and explicit co
   await page.getByRole('button', { name: 'Keep it' }).click()
   expect((await api.request.get(legacyPath)).status()).toBe(200)
   await finish.click()
+  let firstSubmission: string | null = null
+  await page.route(
+    '**/private-migration',
+    async (route) => {
+      firstSubmission = route.request().postData()
+      const response = await route.fetch()
+      expect(response.status()).toBe(204)
+      await route.abort('internetdisconnected')
+    },
+    { times: 1 },
+  )
   const migration = page.waitForResponse((response) =>
     response.url().endsWith('/private-migration'),
   )
   await page.getByRole('button', { name: 'Delete the original draft' }).click()
   const response = await migration
   expect(response.status()).toBe(204)
+  expect(firstSubmission).not.toBeNull()
+  expect(response.request().postData()).toBe(firstSubmission)
   expect(Object.keys(response.request().postDataJSON()).toSorted()).toEqual([
     'digest',
     'record',

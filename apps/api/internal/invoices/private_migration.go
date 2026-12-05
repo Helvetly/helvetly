@@ -24,23 +24,24 @@ func (s *Service) migrateDraft(w http.ResponseWriter, r *http.Request, sess stor
 	if !auth.PrivateReadScope(w, r, sess) {
 		return nil
 	}
-	var copy struct {
+	var snapshot struct {
 		Record   string `json:"record"`
 		Revision string `json:"revision"`
 		Digest   string `json:"digest"`
 	}
 	r.Body = http.MaxBytesReader(w, r.Body, 1024)
-	if !s.auth.Decode(w, r, &copy) {
+	if !s.auth.Decode(w, r, &snapshot) {
 		return nil
 	}
 	expected := r.Header.Get("If-Match")
-	digest, err := hex.DecodeString(copy.Digest)
-	if expected == "" || !privateDraftID.MatchString(copy.Record) ||
-		!privateDraftID.MatchString(copy.Revision) || err != nil || len(digest) != sha256.Size {
+	digest, err := hex.DecodeString(snapshot.Digest)
+	if expected == "" || !privateDraftID.MatchString(snapshot.Record) ||
+		!privateDraftID.MatchString(snapshot.Revision) || err != nil || len(digest) != sha256.Size {
 		w.WriteHeader(http.StatusBadRequest)
 		return nil
 	}
 	ctx, id := r.Context(), r.PathValue("id")
+	receipt := sha256.Sum256([]byte("helvetly/draft-migration/v1\x00" + id + "\x00" + expected + "\x00" + hex.EncodeToString(digest)))
 	status := http.StatusConflict
 	err = s.db.Tx(ctx, func(q store.Q) error {
 		if err := q.LockInvoiceSettings(ctx, sess.Workspace.ID); err != nil {
@@ -52,6 +53,14 @@ func (s *Service) migrateDraft(w http.ResponseWriter, r *http.Request, sess stor
 		}
 		if role != "owner" {
 			status = http.StatusForbidden
+			return nil
+		}
+		replayed, err := q.PrivateDraftMigrationReplayed(ctx, sess.Workspace.ID, sess.User.ID, snapshot.Record, snapshot.Revision, receipt[:])
+		if err != nil {
+			return err
+		}
+		if replayed {
+			status = http.StatusNoContent
 			return nil
 		}
 		inv, err := s.load(ctx, q, sess, id, true)
@@ -71,7 +80,7 @@ func (s *Service) migrateDraft(w http.ResponseWriter, r *http.Request, sess stor
 			status = http.StatusPreconditionFailed
 			return nil
 		}
-		ready, err := q.PrivateDraftSourceRemovable(ctx, sess.Workspace.ID, sess.User.ID, id, copy.Record, copy.Revision, digest)
+		ready, err := q.PrivateDraftSourceRemovable(ctx, sess.Workspace.ID, sess.User.ID, id, snapshot.Record, snapshot.Revision, digest)
 		if err != nil || !ready {
 			return err
 		}
@@ -80,6 +89,9 @@ func (s *Service) migrateDraft(w http.ResponseWriter, r *http.Request, sess stor
 			return err
 		}
 		if err := s.approvals.Forget(ctx, q, sess.Workspace.ID, id); err != nil {
+			return err
+		}
+		if err := q.SavePrivateDraftMigrationReceipt(ctx, sess.Workspace.ID, snapshot.Record, snapshot.Revision, receipt[:]); err != nil {
 			return err
 		}
 		status = http.StatusNoContent

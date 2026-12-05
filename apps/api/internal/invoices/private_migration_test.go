@@ -83,7 +83,10 @@ func TestPrivateDraftMigration(t *testing.T) {
 	if err := e.st.RemoveDocumentLink(t.Context(), owner.workspace, doc, "invoice", draft.ID, time.Now()); err != nil {
 		t.Fatal(err)
 	}
-	finalize(owner, version(), proof, http.StatusNoContent)
+	completed := version()
+	finalize(owner, completed, proof, http.StatusNoContent)
+	finalize(owner, completed, proof, http.StatusNoContent)
+	finalize(owner, before, proof, http.StatusNotFound)
 	e.do(owner, http.MethodGet, route, nil, http.StatusNotFound, nil)
 	if err := e.st.AddDocumentLink(t.Context(), owner.workspace, doc, "invoice", draft.ID, owner.user, time.Now()); !errors.Is(err, store.ErrNotFound) {
 		t.Fatalf("link to migrated source: %v", err)
@@ -92,4 +95,8 @@ func TestPrivateDraftMigration(t *testing.T) {
 	if err != nil || !bytes.Equal(retained, ciphertext) {
 		t.Fatalf("migration lost encrypted copy: %v", err)
 	}
+	another := e.draft(owner, client, nil)
+	route = path(another.ID)
+	finalize(owner, version(), proof, http.StatusConflict)
+	e.do(owner, http.MethodGet, route, nil, http.StatusOK, nil)
 }
