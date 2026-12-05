@@ -60,14 +60,10 @@ function Draft({ workspace, user }: { workspace: string; user: string }) {
       } else if (await privateFileRequest(key, { operation: 'pendingExpenseDraft', user, context })) {
         await privateFileRequest(key, { operation: 'resumePush', user, context, csrfToken: getCsrfToken() })
       }
-      const result = await privateFileRequest(key, { operation: 'readExpense', user, context, expenseId: record }) as { expense: unknown; receipts: { id: string }[] }
-      const files = []
-      for (const receipt of result.receipts) {
-        const file = await privateFileRequest(key, { operation: 'readExpenseReceipt', user, context, expenseId: record, receiptId: receipt.id })
-        if (!(file instanceof File)) throw new Error()
-        files.push(file)
-      }
-      setAttachments(files.map(file => ({ url: URL.createObjectURL(file), name: file.name })))
+      const result = await privateFileRequest(key, {
+        operation: 'readExpense', user, context, expenseId: record, includeFiles: true,
+      }) as { expense: unknown; files: File[] }
+      setAttachments(result.files.map(file => ({ url: URL.createObjectURL(file), name: file.name })))
       setSaved(JSON.stringify(result.expense, null, 2))
       form.reset()
     } catch {

@@ -55,5 +55,14 @@ test('resume an encrypted expense after reloading a failed save', async ({ page,
     expect(Buffer.from(content)).toEqual(original.buffer)
   }
   expect(bytes.includes(key.buffer)).toBe(false)
+  await page.reload()
+  let revisionReads = 0
+  context.on('request', request => {
+    if (request.method() === 'GET' && new URL(request.url()).pathname === revision) revisionReads++
+  })
+  await page.locator('input[name=key]').setInputFiles(key)
+  await page.locator('form button[type=submit]').click()
+  await expect(links).toHaveCount(receipts.length)
+  expect(revisionReads).toBe(1)
   expect(clearRequests).toEqual([])
 })

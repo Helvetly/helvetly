@@ -1212,17 +1212,23 @@ self.onmessage = async ({ data, ports }) => {
         const receipts = manifest.version === 1 ? [] : manifest.receipts
         if (!Array.isArray(receipts) || receipts.length !== manifest.expense.receipts_count)
           throw new Error('Incomplete expense')
+        const readReceipt = async selected => {
+          if (manifest.version !== 3) return readPrivateFileParts(data, selected)
+          const bytes = Uint8Array.fromBase64(selected.content)
+          if (bytes.length !== selected.file.size) throw new Error('Invalid receipt size')
+          return new File([bytes], selected.file.name, { type: selected.file.type })
+        }
         if (data.operation === 'readExpense') {
           result = { expense: manifest.expense, receipts: receipts.map(({ file }) => file) }
+          if (data.includeFiles) {
+            result.files = []
+            for (const receipt of receipts) result.files.push(await readReceipt(receipt))
+          }
           break
         }
         const selected = receipts.find(({ file }) => file.id === data.receiptId)
         if (!selected) throw new Error('Receipt unavailable')
-        if (manifest.version === 3) {
-          const bytes = Uint8Array.fromBase64(selected.content)
-          if (bytes.length !== selected.file.size) throw new Error('Invalid receipt size')
-          result = new File([bytes], selected.file.name, { type: selected.file.type })
-        } else result = await readPrivateFileParts(data, selected)
+        result = await readReceipt(selected)
         break
       }
       case 'createExpenseDraft': {
