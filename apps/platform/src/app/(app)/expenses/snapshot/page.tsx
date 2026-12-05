@@ -168,7 +168,7 @@ function Draft({ workspace, user }: { workspace: string; user: string }) {
       }) as { expense: unknown; files: File[]; approvalTrail?: unknown[] }
       if (!form.isConnected) return
       setAttachments(result.files.map(file => ({ url: URL.createObjectURL(file), name: file.name })))
-      if (!author && (result.expense as { id: string }).id === record) setOwnRevision(context)
+      if (!author) setOwnRevision(context)
       if (result.approvalTrail?.length) setApprovalTrail(JSON.stringify(result.approvalTrail, null, 2))
       setSaved(JSON.stringify(result.expense, null, 2))
       form.reset()

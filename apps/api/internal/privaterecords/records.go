@@ -3,11 +3,13 @@ package privaterecords
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"io"
 	"net/http"
 	"regexp"
 	"slices"
+	"strings"
 
 	"helvetly.com/api/internal/auth"
 	"helvetly.com/api/internal/permissions"
@@ -275,13 +277,34 @@ func Register(mux *http.ServeMux, db *store.Store, authentication *auth.Service)
 				return
 			}
 			var grant []byte
+			var parts map[string][]byte
 			var err error
 			if r.Method == http.MethodPut {
-				if r.Header.Get("Content-Type") != "application/octet-stream" {
+				switch {
+				case r.Header.Get("Content-Type") == "application/octet-stream":
+					grant, err = io.ReadAll(http.MaxBytesReader(w, r.Body, 6432))
+				case resource == "expenses" && r.Header.Get("Content-Type") == "application/json":
+					var body struct {
+						Grant []byte            `json:"grant"`
+						Parts map[string][]byte `json:"parts"`
+					}
+					var raw []byte
+					raw, err = io.ReadAll(http.MaxBytesReader(w, r.Body, 16<<20))
+					if err == nil {
+						err = json.Unmarshal(raw, &body)
+					}
+					grant, parts = body.Grant, body.Parts
+					for address, part := range parts {
+						record, revision, _ := strings.Cut(address, "/")
+						if !uuid.MatchString(record) || !uuid.MatchString(revision) || len(part) != 6432 || part[0] != 2 {
+							w.WriteHeader(400)
+							return
+						}
+					}
+				default:
 					w.WriteHeader(415)
 					return
 				}
-				grant, err = io.ReadAll(http.MaxBytesReader(w, r.Body, 6432))
 				if err != nil || len(grant) != 6432 || grant[0] != 2 {
 					w.WriteHeader(400)
 					return
@@ -316,11 +339,21 @@ func Register(mux *http.ServeMux, db *store.Store, authentication *auth.Service)
 					return nil
 				}
 				ok, err := q.GrantPrivateRevision(r.Context(), s.Workspace.ID, s.User.ID, r.PathValue("record"), r.PathValue("revision"), recipient, resource, grant)
+				if ok && err == nil && len(parts) > 0 {
+					ok, err = q.SetPrivateExpenseGrantParts(r.Context(), s.Workspace.ID, s.User.ID, recipient, r.PathValue("record"), r.PathValue("revision"), parts)
+					if err == nil && !ok {
+						return store.ErrNotFound // rollback the parent grant as well
+					}
+				}
 				if ok {
 					status = http.StatusNoContent
 				}
 				return err
 			})
+			if errors.Is(err, store.ErrNotFound) {
+				w.WriteHeader(http.StatusConflict)
+				return
+			}
 			if err != nil {
 				w.WriteHeader(500)
 				return
@@ -340,6 +373,13 @@ func Register(mux *http.ServeMux, db *store.Store, authentication *auth.Service)
 				return
 			}
 			bundle, status := memberRead(r.Context(), db, s, resource, func(q store.Q, _ []string) ([]byte, error) {
+				if resource == "expenses" && r.URL.Query().Has("part") {
+					record, revision, _ := strings.Cut(r.URL.Query().Get("part"), "/")
+					if !uuid.MatchString(record) || !uuid.MatchString(revision) {
+						return nil, store.ErrNotFound
+					}
+					return q.GrantedPrivateExpensePart(r.Context(), s.Workspace.ID, s.User.ID, r.PathValue("record"), r.PathValue("revision"), record, revision)
+				}
 				return q.GrantedPrivateRevision(r.Context(), s.Workspace.ID, s.User.ID, r.PathValue("record"), r.PathValue("revision"), resource)
 			})
 			if status != http.StatusOK {

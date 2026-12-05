@@ -53,7 +53,7 @@ async function pinnedKey(spki, expectedFingerprint, algorithm, usage) {
   return crypto.subtle.importKey('spki', spki, algorithm, false, [usage])
 }
 
-async function localOperation(data, verifiedReceipt) {
+async function localOperation(data, verifiedReceipt, expenseParent) {
   const db = await (storage ??= openStorage())
   const { workspace, record, revision } = data.context
   // The secret must come from user-controlled unlock material outside this origin's persistent storage.
@@ -452,7 +452,10 @@ async function localOperation(data, verifiedReceipt) {
     }
     let response
     if (!verifiedReceipt && !portalGrant && !recoverConflict) {
-      response = await fetch(openMember ? url + '/' + grantResource + '-grant' : url, {
+      let readURL = openMember ? url + '/' + grantResource + '-grant' : url
+      if (openMember && expenseParent)
+        readURL = `/api/v1/private-records/${workspace}/${expenseParent.record}/${expenseParent.revision}/expense-grant?part=${record}/${revision}`
+      response = await fetch(readURL, {
         redirect: 'error',
         cache: 'no-store',
         headers:
@@ -571,16 +574,36 @@ async function localOperation(data, verifiedReceipt) {
         return { senderFingerprint: await crypto.subtle.digest('SHA-256', sender) }
       }
       if (grantMember) {
+        if (expenseParent) return packed.toBase64()
+        let body = packed
+        let contentType = 'application/octet-stream'
+        if (grantResource === 'expense') {
+          const manifest = JSON.parse(new TextDecoder().decode(await openRecord(keys.privateKey, encryptionContext, envelope)))
+          if (manifest.type !== 'expense' || ![1, 2, 3].includes(manifest.version)) throw new Error('Invalid expense')
+          const parts = {}
+          for (const receipt of manifest.version === 2 ? manifest.receipts : []) {
+            for (const part of receipt.parts) {
+              const address = part.record + '/' + part.revision
+              if (!Object.hasOwn(parts, address)) parts[address] = await localOperation({
+                ...data, context: { workspace, record: part.record, revision: part.revision },
+              }, undefined, data.context)
+            }
+          }
+          if (Object.keys(parts).length) {
+            body = JSON.stringify({ grant: packed.toBase64(), parts })
+            contentType = 'application/json'
+          }
+        }
         const put = () =>
           fetch(url + '/' + grantResource + '-grants/' + encodeURIComponent(data.member), {
             method: 'PUT',
             redirect: 'error',
             headers: {
-              'Content-Type': 'application/octet-stream',
+              'Content-Type': contentType,
               'X-CSRF-Token': data.csrfToken,
               'X-Helvetly-User': data.user,
             },
-            body: packed,
+            body,
           })
         const response = await put().catch(put)
         if (!response.ok) throw new Error('Member grant refused')
@@ -833,9 +856,9 @@ async function readPrivateFileParts(data, selected) {
     const chunk = new Uint8Array(
       await localOperation({
         ...data,
-        operation: 'pull',
+        operation: data.operation === 'readGrantedExpense' ? 'openGrantedExpenseRevision' : 'pull',
         context: { workspace: data.context.workspace, record, revision },
-      }),
+      }, undefined, data.operation === 'readGrantedExpense' ? data.context : undefined),
     )
     const offset = i * chunkSize
     if (chunk.length !== Math.min(chunkSize, file.size - offset))
@@ -1347,7 +1370,7 @@ self.onmessage = async ({ data, ports }) => {
           ![1, 2, 3].includes(manifest.version) ||
           typeof manifest.expense?.id !== 'string' ||
           !/^[a-zA-Z0-9_-]+$/.test(manifest.expense.id) ||
-          (data.operation !== 'readExpenseSnapshot' && manifest.expense.id !== data.expenseId)
+          (!shared && data.operation !== 'readExpenseSnapshot' && manifest.expense.id !== data.expenseId)
         )
           throw new Error('Invalid expense revision')
         const receipts = manifest.version === 1 ? [] : manifest.receipts
@@ -1359,7 +1382,6 @@ self.onmessage = async ({ data, ports }) => {
           if (bytes.length !== selected.file.size) throw new Error('Invalid receipt size')
           return new File([bytes], selected.file.name, { type: selected.file.type })
         }
-        if (shared && manifest.version !== 3 && receipts.length) throw new Error('Receipt requires a separate grant')
         if (data.operation !== 'readExpenseReceipt') {
           result = { expense: manifest.expense, receipts: receipts.map(({ file }) => file), approvalTrail: manifest.approvalTrail }
           if (data.includeFiles) {

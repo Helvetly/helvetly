@@ -116,6 +116,29 @@ func (q Q) GrantedPrivateRevision(ctx context.Context, workspace, recipient, rec
 	return bundle, err
 }
 
+// Only the author's expense revisions can be attached. Revoking the parent removes every part grant.
+func (q Q) SetPrivateExpenseGrantParts(ctx context.Context, workspace, author, recipient, record, revision string, parts map[string][]byte) (bool, error) {
+	tag, err := q.db.Exec(ctx, `UPDATE private_revision_grants g SET part_grants=$6::jsonb
+		WHERE workspace_id=$1 AND recipient_id=$3 AND record_id=$4 AND revision_id=$5
+		AND (part_grants='{}' OR part_grants=$6::jsonb)
+		AND NOT EXISTS (SELECT FROM jsonb_object_keys($6::jsonb) AS p(address) WHERE NOT EXISTS (
+			SELECT FROM private_record_revisions r WHERE r.workspace_id=$1 AND r.created_by=$2 AND r.read_resource='expenses'
+			AND r.record_id=split_part(p.address,'/',1)::uuid AND r.revision_id=split_part(p.address,'/',2)::uuid))`,
+		workspace, author, recipient, record, revision, parts)
+	return tag.RowsAffected() == 1, err
+}
+
+func (q Q) GrantedPrivateExpensePart(ctx context.Context, workspace, recipient, record, revision, partRecord, partRevision string) ([]byte, error) {
+	var bundle []byte
+	err := q.db.QueryRow(ctx, `SELECT decode(g.part_grants->>($5::text||'/'||$6::text),'base64') || p.envelope
+		FROM private_revision_grants g JOIN private_record_revisions r USING (workspace_id,record_id,revision_id)
+		JOIN private_record_revisions p ON p.workspace_id=r.workspace_id AND p.created_by=r.created_by
+		WHERE g.workspace_id=$1 AND g.recipient_id=$2 AND g.record_id=$3 AND g.revision_id=$4
+		AND r.read_resource='expenses' AND p.read_resource='expenses' AND p.record_id=$5::text::uuid AND p.revision_id=$6::text::uuid
+		AND g.part_grants ? ($5::text||'/'||$6::text)`, workspace, recipient, record, revision, partRecord, partRevision).Scan(&bundle)
+	return bundle, err
+}
+
 func (q Q) RevokePrivateRevisionGrant(ctx context.Context, workspace, author, record, revision, recipient, resource string) error {
 	_, err := q.db.Exec(ctx, `DELETE FROM private_revision_grants g USING private_record_revisions r
  WHERE (r.workspace_id,r.record_id,r.revision_id)=(g.workspace_id,g.record_id,g.revision_id)

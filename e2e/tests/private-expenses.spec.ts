@@ -499,6 +499,43 @@ test('copy a booked expense with a multipart receipt and reopen the verified sna
   } finally {
     await fresh.close()
   }
+  const recipient = await join(api, browser, baseURL, 'Receipt reader')
+  try {
+    await expect(await api.write('/members/' + recipient.id, { role: 'member', scopes: ['read:expenses'] }, 'PATCH')).toBeOK()
+    const readerKey = { ...key, buffer: randomBytes(32) }
+    const reader = recipient.page
+    await reader.goto('/expenses/snapshot/')
+    const card = reader.locator('details').filter({ has: reader.locator('summary', { hasText: 'Recipient public key' }) })
+    await card.locator('summary').click()
+    await card.getByLabel('Unlock file').setInputFiles(readerKey)
+    const share = page.locator('details').filter({ has: page.locator('summary', { hasText: /^Share$/ }) })
+    await share.locator('summary').click()
+    await share.getByLabel('Recipient public key').fill(await card.getByLabel('Recipient public key', { exact: true }).inputValue())
+    await share.getByLabel(/Recipient fingerprint/).fill(await card.getByLabel(/Confirm this fingerprint/).inputValue())
+    await share.getByLabel('Unlock file').setInputFiles(key)
+    await share.getByRole('button', { name: 'Share', exact: true }).click()
+    const sharedURL = await share.getByLabel(/Shared expense link/).inputValue()
+    const pin = await share.getByLabel(/Give this fingerprint/).inputValue()
+    await reader.goto(sharedURL)
+    await reader.locator('input[name=fingerprint]').fill(pin)
+    await reader.locator('input[name=key]').setInputFiles(readerKey)
+    await reader.locator('form button[type=submit]').click()
+    const decrypted = await reader.getByRole('link', { name: receipt.name }).evaluate(async link => {
+      const bytes = await (await fetch((link as HTMLAnchorElement).href)).arrayBuffer()
+      return Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', bytes)))
+    })
+    expect(decrypted).toEqual(digest)
+    await share.getByRole('button', { name: 'Revoke' }).click()
+    await expect(share.getByRole('status')).toBeVisible()
+    await reader.reload()
+    await reader.locator('input[name=fingerprint]').fill(pin)
+    await reader.locator('input[name=key]').setInputFiles(readerKey)
+    await reader.locator('form button[type=submit]').click()
+    await expect(reader.locator('form [role=alert]')).toBeVisible()
+    await expect(reader.getByRole('link', { name: receipt.name })).toHaveCount(0)
+  } finally {
+    await recipient.context.close()
+  }
 })
 
 test('leaving a private expense while its save is acknowledged preserves the new page address', async ({ page, api }) => {

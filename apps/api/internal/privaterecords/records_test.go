@@ -72,7 +72,7 @@ func TestPrivateRecordHTTP(t *testing.T) {
 	}
 	body[0] = 2
 	scopeHeader := ""
-	call := func(b *browser, method, csrf string, want int, payload []byte) []byte {
+	call := func(b *browser, method, csrf string, want int, payload []byte, contentType ...string) []byte {
 		t.Helper()
 		req, err := http.NewRequest(method, path, bytes.NewReader(payload))
 		if err != nil {
@@ -80,6 +80,9 @@ func TestPrivateRecordHTTP(t *testing.T) {
 		}
 		req.Header.Set("X-Helvetly-Revision-Scope", scopeHeader)
 		req.Header.Set("Content-Type", "application/octet-stream")
+		if len(contentType) > 0 {
+			req.Header.Set("Content-Type", contentType[0])
+		}
 		req.Header.Set("X-CSRF-Token", csrf)
 		req.Header.Set("X-Helvetly-User", b.userID)
 		res, err := b.c.Do(req)
@@ -319,6 +322,29 @@ func TestPrivateRecordHTTP(t *testing.T) {
 	path = base + "/" + expenseID + "/" + address.Revision + "/expense-grants/" + owner.userID
 	call(member, "PUT", member.csrf, 403, grant)
 	setScopes([]string{"write:expenses"})
+	partID := "eef0e860-a4a2-445e-b405-c4cdc7713796"
+	partAddress := partID + "/" + address.Revision
+	partGrant := bytes.Clone(grant)
+	partGrant[1] ^= 1
+	encoded, err := json.Marshal(map[string]any{"grant": grant, "parts": map[string][]byte{partAddress: partGrant}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	call(member, "PUT", member.csrf, 409, encoded, "application/json")
+	getGrant := base + "/" + expenseID + "/" + address.Revision + "/expense-grant"
+	path = getGrant
+	call(owner, "GET", "", 404, nil)
+	if ok, err := db.AddPrivateRevision(t.Context(), ws, member.userID, partID, address.Revision, body, "expenses"); err != nil || !ok {
+		t.Fatal("part insert", err)
+	}
+	path += "s/" + owner.userID
+	call(member, "PUT", member.csrf, 204, encoded, "application/json")
+	path = getGrant + "?part=" + partAddress
+	if got := call(owner, "GET", "", 200, nil); !bytes.Equal(got, append(bytes.Clone(partGrant), body...)) {
+		t.Fatal("wrong receipt part")
+	}
+	call(member, "GET", "", 404, nil)
+	path = getGrant + "s/" + owner.userID
 	call(member, "PUT", member.csrf, 204, grant)
 	path = base + "/" + expenseID + "/" + address.Revision + "/expense-grant"
 	if got := call(owner, "GET", "", 200, nil); !bytes.Equal(got, append(bytes.Clone(grant), body...)) {
@@ -339,6 +365,8 @@ func TestPrivateRecordHTTP(t *testing.T) {
 	path = base + "/" + expenseID + "/" + address.Revision + "/expense-grants/" + owner.userID
 	call(member, "DELETE", member.csrf, 204, nil)
 	path = base + "/" + expenseID + "/" + address.Revision + "/expense-grant"
+	call(owner, "GET", "", 404, nil)
+	path = getGrant + "?part=" + partAddress
 	call(owner, "GET", "", 404, nil)
 	setScopes([]string{"read:expenses"})
 	path = itemPath + "/invoice-grants/" + member.userID
@@ -373,7 +401,7 @@ func TestPrivateRecordHTTP(t *testing.T) {
 	path = strings.Split(child, "/invoice-parent/")[0]
 	call(member, "GET", "", 404, nil)
 	path = base
-	if err := json.Unmarshal(call(member, "GET", "", 200, nil), &listing); err != nil || len(listing.Data) != 1 || listing.Data[0].Record != expenseID {
+	if err := json.Unmarshal(call(member, "GET", "", 200, nil), &listing); err != nil || len(listing.Data) != 2 || listing.Data[0].Record != expenseID || listing.Data[1].Record != partID {
 		t.Fatal("invoice revision listed without scope", err)
 	}
 	path = itemPath + "/invoice-grant"
