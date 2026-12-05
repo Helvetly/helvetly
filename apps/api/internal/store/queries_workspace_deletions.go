@@ -54,6 +54,11 @@ func (q Q) RestoreWorkspace(ctx context.Context, id, userID string, clock func()
 		INSERT INTO workspace_members SELECT m.* FROM jsonb_populate_recordset(NULL::workspace_members, $4) m
 			JOIN users u ON u.id = m.user_id AND u.deleted_at IS NULL
 		ON CONFLICT DO NOTHING`, workspaceID, id, now, members)
+	if err == nil {
+		// A disabled account skipped by the membership restore must not regain an old grant on rejoining.
+		_, err = q.db.Exec(ctx, `DELETE FROM private_revision_grants g WHERE workspace_id=$1 AND NOT EXISTS
+			(SELECT FROM workspace_members m WHERE m.workspace_id=g.workspace_id AND m.user_id=g.recipient_id)`, workspaceID)
+	}
 	return workspaceID, err
 }
 

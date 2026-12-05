@@ -190,7 +190,8 @@ func TestWorkspaceExport(t *testing.T) {
 }
 
 func TestWorkspaceExportPreservesPrivateRevisionsAndGrants(t *testing.T) {
-	e := newEnv(t, fakeFiles{"k/doc_a": "%PDF", "k/quo_a": "%PDF quote", "k/quo_a_r1": "%PDF revision"})
+	files := fakeFiles{"k/doc_a": "%PDF", "k/quo_a": "%PDF quote", "k/quo_a_r1": "%PDF revision"}
+	e := newEnv(t, files)
 	const record = "c05c93f1-f4d1-47db-b4db-b256a563df18"
 	const revision = "9ad82ea0-0cb2-48ca-8de5-4a96912bf1b8"
 	envelopes := map[string][]byte{}
@@ -236,6 +237,30 @@ func TestWorkspaceExportPreservesPrivateRevisionsAndGrants(t *testing.T) {
 			t.Fatalf("%s: lost access metadata", table)
 		}
 	}
+	now := time.Now()
+	if err := e.st.DeleteWorkspace(t.Context(), "ws_a", "wdl_private", "usr_a", now); err != nil {
+		t.Fatal(err)
+	}
+	e.svc.BackupDeleted(t.Context())
+	archive := zipEntries(t, files[BackupKey(store.PendingBackup{ID: "wdl_private", WorkspaceID: "ws_a"})])
+	for table := range envelopes {
+		path := "data/" + table + ".json"
+		if archive[path] != entries[path] {
+			t.Fatalf("deletion backup changed %s", path)
+		}
+	}
+	if err := e.st.Tx(t.Context(), func(q store.Q) error {
+		_, err := q.RestoreWorkspace(t.Context(), "wdl_private", "usr_a", func() time.Time { return now })
+		return err
+	}); err != nil {
+		t.Fatal(err)
+	}
+	got, err := e.st.GrantedPrivateRevision(t.Context(), "ws_a", "usr_a", record, revision, "expenses")
+	want := bytes.Join([][]byte{envelopes["private_revision_grants"], envelopes["private_record_revisions"]}, nil)
+	if err != nil || !bytes.Equal(got, want) {
+		t.Fatalf("restored private grant and revision: %v", err)
+	}
+
 }
 
 func TestAccountExport(t *testing.T) {
