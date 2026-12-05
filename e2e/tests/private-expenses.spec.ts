@@ -1,6 +1,6 @@
 import { execFileSync } from 'node:child_process'
 import type { Page } from '@playwright/test'
-import { readFile } from 'node:fs/promises'
+import { readFile, writeFile } from 'node:fs/promises'
 import { createHash, randomBytes } from 'node:crypto'
 import { expect, join, test } from './fixtures'
 
@@ -602,13 +602,13 @@ test('leaving a private expense while its save is acknowledged preserves the new
   expect(new URL(page.url()).hash).toBe('')
 })
 
-test('an encrypted copy preserves a tax deduction without its source API', async ({ api, page }) => {
+test('an encrypted copy preserves a tax deduction without its source API', async ({ api, page }, testInfo) => {
   test.skip(process.env.NEXT_PUBLIC_PRIVATE_FILE_UPLOADS !== '1', 'Requires private workspace build')
   await api.settings()
   const supplier = 'Training provider ' + randomBytes(8).toString('hex')
   const expense = await api.save('/expenses', {
     kind: 'private', deduction_category: 'training', document_date: '2026-12-05',
-    currency: 'CHF', supplier_name: supplier, lines: [{ amount: '179.35' }],
+    currency: 'CHF', supplier_name: supplier, description: 'Course, "advanced"', note: '=confidential', lines: [{ amount: '179.35' }],
   })
   const path = '/api/v1/expenses/' + expense.id
   const receipt = { name: 'course-receipt.pdf', mimeType: 'application/pdf',
@@ -618,6 +618,10 @@ test('an encrypted copy preserves a tax deduction without its source API', async
   })).toBeOK()
   const source = await api.request.get(path)
   await expect(source).toBeOK()
+  const ordinary = await api.request.get('/api/v1/expenses/private-deductions/export?year=2026')
+  await expect(ordinary).toBeOK()
+  const ordinaryPath = testInfo.outputPath('ordinary.zip')
+  await writeFile(ordinaryPath, await ordinary.body())
   const expected = (await source.json()).data
   expect(expected).toMatchObject({ kind: 'private', deduction_category: 'training', supplier_name: supplier })
   const key = { name: 'unlock.key', mimeType: 'application/octet-stream', buffer: randomBytes(32) }
@@ -637,6 +641,19 @@ test('an encrypted copy preserves a tax deduction without its source API', async
   const file = page.getByRole('link', { name: receipt.name })
   const content = await file.evaluate(async a => Array.from(new Uint8Array(await (await fetch((a as HTMLAnchorElement).href)).arrayBuffer())))
   expect(Buffer.from(content)).toEqual(receipt.buffer)
+  const directory = page.locator('details').filter({ has: page.getByText('Find private expense snapshots', { exact: true }) })
+  await directory.locator('summary').click()
+  await directory.getByLabel('Unlock file').setInputFiles(key)
+  await directory.getByRole('spinbutton').fill('2026')
+  const downloading = page.waitForEvent('download')
+  await directory.getByRole('button', { name: 'Export ZIP' }).click()
+  const exported = (await (await downloading).path())!
+  const names = (archive: string) => execFileSync('unzip', ['-Z1', archive], { encoding: 'utf8' }).trim().split('\n').sort()
+  const entries = names(ordinaryPath)
+  expect(names(exported)).toEqual(entries)
+  expect(entries).toHaveLength(2)
+  for (const entry of entries)
+    expect(execFileSync('unzip', ['-p', exported, entry])).toEqual(execFileSync('unzip', ['-p', ordinaryPath, entry]))
 })
 
 test('create a tax deduction directly in encrypted storage', async ({ page, api }) => {
