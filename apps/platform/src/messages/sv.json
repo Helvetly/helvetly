@@ -1,4 +1,7 @@
 {
+  "privateKeyBackupFailed": "Åtgärden för nyckelbackup misslyckades.",
+  "encryptedKeyBackup": "Krypterad säkerhetskopia av nycklar",
+  "unlockFile": "Upplåsningsfil",
   "openDraftSnapshot": "Öppna krypterad ögonblicksbild",
   "draftCopyUnlock": "Välj din upplåsningsfil för att skapa eller verifiera en krypterad kopia av utkastet",
   "draftCopyVerified": "Krypterad kopia verifierad.",

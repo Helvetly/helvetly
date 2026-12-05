@@ -1,4 +1,7 @@
 {
+  "privateKeyBackupFailed": "Échec de l’opération de sauvegarde des clés.",
+  "encryptedKeyBackup": "Sauvegarde chiffrée des clés",
+  "unlockFile": "Fichier de déverrouillage",
   "openDraftSnapshot": "Ouvrir la copie chiffrée",
   "draftCopyUnlock": "Sélectionnez votre fichier de déverrouillage pour créer ou vérifier une copie chiffrée du brouillon",
   "draftCopyVerified": "Copie chiffrée vérifiée.",

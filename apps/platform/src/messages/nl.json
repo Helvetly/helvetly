@@ -1,4 +1,7 @@
 {
+  "privateKeyBackupFailed": "Bewerking voor sleutelback-up mislukt.",
+  "encryptedKeyBackup": "Versleutelde sleutelback-up",
+  "unlockFile": "Ontgrendelbestand",
   "openDraftSnapshot": "Versleutelde momentopname openen",
   "draftCopyUnlock": "Selecteer je ontgrendelbestand om een versleutelde kopie van dit concept te maken of te controleren",
   "draftCopyVerified": "Versleutelde kopie gecontroleerd.",

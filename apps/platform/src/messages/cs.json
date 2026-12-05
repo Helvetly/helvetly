@@ -1,4 +1,7 @@
 {
+  "privateKeyBackupFailed": "Operace se zálohou klíčů se nezdařila.",
+  "encryptedKeyBackup": "Šifrovaná záloha klíčů",
+  "unlockFile": "Odemykací soubor",
   "openDraftSnapshot": "Otevřít zašifrovaný snímek",
   "draftCopyUnlock": "Vyberte odemykací soubor pro vytvoření nebo ověření šifrované kopie konceptu",
   "draftCopyVerified": "Šifrovaná kopie ověřena.",

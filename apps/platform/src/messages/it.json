@@ -1,4 +1,7 @@
 {
+  "privateKeyBackupFailed": "Operazione di backup delle chiavi non riuscita.",
+  "encryptedKeyBackup": "Backup cifrato delle chiavi",
+  "unlockFile": "File di sblocco",
   "openDraftSnapshot": "Apri la copia cifrata",
   "draftCopyUnlock": "Seleziona il file di sblocco per creare o verificare una copia cifrata della bozza",
   "draftCopyVerified": "Copia cifrata verificata.",

@@ -1,4 +1,7 @@
 {
+  "privateKeyBackupFailed": "Schlüsselsicherung fehlgeschlagen.",
+  "encryptedKeyBackup": "Verschlüsselte Schlüsselsicherung",
+  "unlockFile": "Entsperrdatei",
   "openDraftSnapshot": "Verschlüsselte Momentaufnahme öffnen",
   "draftCopyUnlock": "Entsperrdatei zum Erstellen oder Prüfen einer verschlüsselten Kopie dieses Entwurfs auswählen",
   "draftCopyVerified": "Verschlüsselte Kopie geprüft.",

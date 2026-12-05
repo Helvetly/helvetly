@@ -4,6 +4,7 @@ import { Input } from '@helvetly/ui/components/input'
 import { privateFileRequest } from '@helvetly/ui/lib/private-file-request'
 import { useState } from 'react'
 
+import { PrivateKeyBackup } from '@/components/invoices/private-key-backup'
 import { PrivateNewDraft } from '@/components/invoices/private-new-draft'
 import { InvoiceLineSummary } from '@/components/invoices/invoice-detail'
 import type { Invoice } from '@/lib/invoices'
@@ -54,6 +55,7 @@ function Snapshot({ workspace, user }: { workspace: string; user: string }) {
 
   return (
     <section>
+      <PrivateKeyBackup workspace={workspace} user={user} />
       {canWrite && <PrivateNewDraft key={created} workspace={workspace} user={user} onCreated={(id) => {
         window.history.replaceState(null, '', '#' + id)
         setCreated(id)
