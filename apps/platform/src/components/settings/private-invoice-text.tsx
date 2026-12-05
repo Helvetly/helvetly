@@ -4,7 +4,7 @@ import { Button } from '@helvetly/ui/components/button'
 import { Input } from '@helvetly/ui/components/input'
 import { Textarea } from '@helvetly/ui/components/textarea'
 import { privateFileRequest, PrivateRevisionConflict } from '@helvetly/ui/lib/private-file-request'
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 
 import { PrivateRevisionShare } from '@/components/private-revision-share'
 import { PrivateWorkspaceRecipient } from '@/components/private-workspace-recipient'
@@ -30,19 +30,25 @@ export function PrivateInvoiceText({ shared = false }: { shared?: boolean }) {
 function SharedSettings({ workspace, user }: { workspace: string; user: string }) {
   const [settings, setSettings] = useState<string>()
   const [failed, setFailed] = useState(false)
+  const attempt = useRef(0)
+  const reset = useCallback(() => {
+    attempt.current++
+    setSettings(undefined)
+    setFailed(false)
+  }, [])
   useEffect(() => {
-    const reset = () => { setSettings(undefined); setFailed(false) }
     window.addEventListener('hashchange', reset)
     return () => window.removeEventListener('hashchange', reset)
-  }, [])
-  return <form onSubmit={async event => {
+  }, [reset])
+  return <form onChange={reset} onSubmit={async event => {
     event.preventDefault()
     const form = event.currentTarget
     const fields = new FormData(form)
     const fragment = location.hash
     const grant = new URLSearchParams(fragment.slice(1))
-    setSettings(undefined)
-    setFailed(false)
+    reset()
+    const current = attempt.current
+    const active = () => current === attempt.current && form.isConnected && fragment === location.hash
     try {
       const key = fields.get('key')
       const fingerprint = String(fields.get('fingerprint')).trim()
@@ -54,8 +60,8 @@ function SharedSettings({ workspace, user }: { workspace: string; user: string }
       }) as ArrayBuffer
       const manifest = JSON.parse(new TextDecoder().decode(bytes))
       if (manifest.type !== 'invoice-settings' || ![1, 2].includes(manifest.version) || !manifest.settings || typeof manifest.settings !== 'object') throw new Error()
-      if (form.isConnected && fragment === location.hash) setSettings(JSON.stringify(manifest.settings, null, 2))
-    } catch { setFailed(true) }
+      if (active()) setSettings(JSON.stringify(manifest.settings, null, 2))
+    } catch { if (active()) setFailed(true) }
   }}>
     <label>{translate('verifiedSenderFingerprint')}<Input required name="fingerprint" pattern="[A-Fa-f0-9]{64}" /></label>
     <label>{translate('unlockFile')}<Input required type="file" name="key" /></label>
