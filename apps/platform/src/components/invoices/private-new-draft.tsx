@@ -6,11 +6,13 @@ import { privateFileRequest } from '@helvetly/ui/lib/private-file-request'
 import { useState, type FormEvent } from 'react'
 
 import { getCsrfToken } from '@/lib/api'
+import { useCan } from '@/lib/permissions'
 import { translate } from '@/lib/i18n'
 import type { LineInput, Party } from '@/lib/invoices'
 import { privateInvoicePreview } from '@/lib/private-invoice-preview'
 
 export function PrivateNewDraft({ workspace, user, onCreated }: { workspace: string; user: string; onCreated: (id: string) => void }) {
+  const canReadSettings = useCan('read:invoice-settings')
   const [lineIds, setLineIds] = useState(() => [crypto.randomUUID()])
   const [busy, setBusy] = useState(false)
   const [failed, setFailed] = useState(false)
@@ -48,7 +50,8 @@ export function PrivateNewDraft({ workspace, user, onCreated }: { workspace: str
         ...totals, buyer: Object.values(buyer).some(Boolean) ? buyer : null, currency, id: context.record, kind: 'invoice', status: 'draft', vat_mode: 'exclusive',
         lines: lines.map((line, i) => ({ ...line, ...totals.lines[i], id: lineIds[i] })), prepayments: [], discount_percent: '0',
       }
-      await privateFileRequest(file, { operation: 'createInvoiceDraft', context, invoiceId: context.record, user, invoice, csrfToken: getCsrfToken() })
+      const saved = canReadSettings ? localStorage.getItem(JSON.stringify(['helvetly.private-invoice-text', workspace, user])) : null
+      await privateFileRequest(file, { operation: 'createInvoiceDraft', applyPrivateText: canReadSettings, checkpoint: saved ? JSON.parse(saved) : null, context, invoiceId: context.record, user, invoice, csrfToken: getCsrfToken() })
       onCreated(context.record)
     } catch {
       setFailed(true)

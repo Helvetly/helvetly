@@ -1293,6 +1293,13 @@ async function runOperation(data) {
           // Verify or establish the local directory key before queuing a remote write.
           await localOperation({ ...data, operation: 'initializeDraftDirectory' })
           invoice = data.invoice
+          if (data.applyPrivateText) {
+            const context = await runOperation({ ...data, operation: 'findInvoiceSettings' })
+            if (context) {
+              const texts = await runOperation({ ...data, operation: 'readInvoiceText', context })
+              invoice = { ...invoice, ...texts }
+            }
+          }
         } else {
           const response = await migrationSource(data, '/api/v1/invoices/' + data.invoiceId)
           invoice = (await response.json()).data

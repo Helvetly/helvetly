@@ -141,6 +141,7 @@ function Snapshot({ workspace, user }: { workspace: string; user: string }) {
       </label>
       {failed && <p role="alert">{translate('draftCopyFailed')}</p>}
       {invoice && <>
+        {invoice.intro && <p className="whitespace-pre-wrap">{invoice.intro}</p>}
         {invoice.buyer && <section>
           <h2>{translate('billedTo')}</h2>
           <p>{invoice.buyer.name}</p>
@@ -173,6 +174,7 @@ function Snapshot({ workspace, user }: { workspace: string; user: string }) {
             </label>))}
         </>}
         <InvoiceLineSummary invoice={invoice} />
+        {invoice.footer && <p className="whitespace-pre-wrap">{invoice.footer}</p>}
         <details>
           <summary>{translate('details')}</summary>
           <pre className="whitespace-pre-wrap break-words">{JSON.stringify(invoice, null, 2)}</pre>
