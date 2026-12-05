@@ -97,6 +97,11 @@ func TestPrivateRecordHTTP(t *testing.T) {
 	call(owner, "PUT", owner.csrf, 400, body[:12])
 	call(owner, "PUT", owner.csrf, 201, body)
 	call(owner, "PUT", owner.csrf, 204, body)
+	switched := *owner
+	switched.userID = member.userID
+	if got := call(&switched, "GET", "", 403, nil); len(got) != 0 {
+		t.Fatal("returned a revision after the browser user changed")
+	}
 	// Two authors race to create distinct revisions under one previously unused record.
 	start := make(chan struct{})
 	results := make(chan bool, 2)

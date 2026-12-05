@@ -223,6 +223,10 @@ func Register(mux *http.ServeMux, db *store.Store, authentication *auth.Service)
 			w.WriteHeader(status)
 			return
 		}
+		if expected := r.Header.Get("X-Helvetly-User"); expected != "" && expected != s.User.ID {
+			w.WriteHeader(http.StatusForbidden)
+			return
+		}
 		b, status := memberRead(r.Context(), db, s, "", func(q store.Q, resources []string) ([]byte, error) {
 			return q.PrivateRevision(r.Context(), s.Workspace.ID, s.User.ID, record, revision, resources)
 		})

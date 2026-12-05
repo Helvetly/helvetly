@@ -441,7 +441,7 @@ async function localOperation(data) {
         redirect: 'error',
         cache: 'no-store',
         headers:
-          grantMember || openMember || classifyDraft
+          grantMember || openMember || classifyDraft || (data.operation === 'pull' && data.user)
             ? { 'X-Helvetly-User': data.user }
             : download
               ? { 'X-Helvetly-Workspace': workspace, 'X-Helvetly-User': data.user }
