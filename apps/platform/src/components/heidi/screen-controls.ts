@@ -181,7 +181,8 @@ export function captureScreen(paths: readonly string[]) {
     for (const type of ['click', 'input', 'change']) document.addEventListener(type, edit, true)
   }
   const url = location.href
-  const root = surface()
+  const privateSnapshot = /^\/(invoices|expenses)\/snapshot\/?$/.test(location.pathname)
+  const root = privateSnapshot ? null : surface()
   const controls = new Map<string, Target[]>()
   const navigation = paths.filter((path) => pages.includes(path)).map((path) => 'open.' + path)
   if (root && neutralPage(location.pathname)) {
@@ -197,6 +198,7 @@ export function captureScreen(paths: readonly string[]) {
   }
   return {
     url,
+    search: privateSnapshot ? '' : location.search,
     edits: screenEdits,
     selected: selectedRows(root),
     root: root ? new WeakRef(root) : null,

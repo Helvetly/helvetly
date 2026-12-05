@@ -75,3 +75,22 @@ test('a portalled row menu binds to the record that opened it', () => {
   main.querySelector('td')!.textContent = 'Ben'
   expect(bound?.apply()).toBe(false)
 })
+
+test.each(['/expenses/snapshot', '/invoices/snapshot/'])('keeps %s controls and query out of Heidi requests', path => {
+  const main = document.createElement('main')
+  document.body.append(main)
+  addButton(main, 'Save')
+  const original = location.href
+  try {
+    history.replaceState({}, '', path + '?id=private#revision')
+    const snapshot = captureScreen(['/clients'])
+    expect(snapshot.controls.size).toBe(0)
+    expect(snapshot.root).toBeNull()
+    expect(snapshot.search).toBe('')
+    expect(snapshot.navigation).toContain('open./clients')
+    history.replaceState({}, '', '/clients?id=ordinary')
+    expect(captureScreen([]).search).toBe('?id=ordinary')
+  } finally {
+    history.replaceState({}, '', original)
+  }
+})
