@@ -454,7 +454,8 @@ for (const recipient of ['client', 'participant']) test(`a portal ${recipient} r
         fingerprint = await identity.locator('code').innerText()
         await owner.getByText(document!.name, { exact: true }).first().click({ button: 'right' })
         await owner.getByRole('menuitem', { name: /Share/ }).click()
-        const share = owner.getByRole('dialog')
+        const dialog = owner.getByRole('dialog')
+        const share = dialog.locator('form').filter({ has: owner.getByRole('button', { name: /^Client/ }) })
         await share.getByRole('button', { name: /^Client/ }).click()
         await owner.getByRole('option', { name: new RegExp(text(client.name)) }).click()
         if (participant) {
@@ -465,8 +466,8 @@ for (const recipient of ['client', 'participant']) test(`a portal ${recipient} r
         await share.getByLabel('Recipient public key').fill(await identity.getByRole('textbox').inputValue())
         await share.getByLabel(/Recipient fingerprint/).fill(fingerprint)
         await share.getByRole('button', { name: 'Share', exact: true }).click()
-        await expect(share.locator('code')).toHaveText(/^[0-9a-f]{64}$/)
-        sender = await share.locator('code').innerText()
+        await expect(dialog.locator('code')).toHaveText(/^[0-9a-f]{64}$/)
+        sender = await dialog.locator('code').innerText()
 
         const downloading = page.waitForEvent('download')
         await card.getByRole('button', { name: 'Download' }).click()

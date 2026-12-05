@@ -300,7 +300,7 @@ test('a workspace reader cannot open another member’s personal expense by its 
     const switched = await reader.api.write('/session/workspace', { workspace_id: originalWorkspace })
     await expect(switched).toBeOK()
     reader.api.csrf = (await switched.json()).csrf_token
-    await reader.page.goto(sharedURL)
+    await reader.page.reload()
     await unlock('0'.repeat(64))
     await expect(reader.page.locator('form [role=alert]')).toBeVisible()
     await expect(reader.page.locator('pre')).toHaveCount(0)
