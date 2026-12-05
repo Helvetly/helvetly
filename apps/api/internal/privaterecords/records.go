@@ -85,13 +85,33 @@ func Register(mux *http.ServeMux, db *store.Store, authentication *auth.Service)
 		}
 		w.WriteHeader(http.StatusNoContent)
 	}))
-	mux.Handle("GET /api/v1/private-numbering/{workspace}/counter", authentication.SignedIn(func(w http.ResponseWriter, r *http.Request, s store.Session) {
+	numbering := authentication.SignedIn(func(w http.ResponseWriter, r *http.Request, s store.Session) {
 		w.Header().Set("Cache-Control", "no-store")
 		if r.PathValue("workspace") != s.Workspace.ID || r.Header.Get("X-Helvetly-User") != s.User.ID {
 			w.WriteHeader(http.StatusForbidden)
 			return
 		}
 		if !auth.PrivateReadScope(w, r, s) {
+			return
+		}
+		if r.Method == http.MethodPost {
+			if r.Header.Get("Content-Type") != "application/octet-stream" {
+				w.WriteHeader(http.StatusUnsupportedMediaType)
+				return
+			}
+			tag, err := io.ReadAll(http.MaxBytesReader(w, r.Body, 32))
+			if err != nil || len(tag) != 32 {
+				w.WriteHeader(http.StatusBadRequest)
+				return
+			}
+			used, status := memberRead(r.Context(), db, s, "invoice-numbering", func(q store.Q, _ []string) (bool, error) {
+				return q.PrivateInvoiceNumberUsed(r.Context(), s.Workspace.ID, s.User.ID, tag)
+			})
+			if status != http.StatusOK {
+				w.WriteHeader(status)
+				return
+			}
+			auth.WriteJSON(w, status, map[string]bool{"used": used})
 			return
 		}
 		counter, status := memberRead(r.Context(), db, s, "invoice-numbering", func(q store.Q, _ []string) (store.PrivateInvoiceCounter, error) {
@@ -108,7 +128,9 @@ func Register(mux *http.ServeMux, db *store.Store, authentication *auth.Service)
 		w.Header().Set("Content-Type", "application/octet-stream")
 		w.Header().Set("X-Helvetly-Counter-Revision", counter.Revision)
 		w.Write(counter.Envelope)
-	}))
+	})
+	mux.Handle("GET /api/v1/private-numbering/{workspace}/counter", numbering)
+	mux.Handle("POST /api/v1/private-numbering/{workspace}/number-used", numbering)
 	migrationNumbers := authentication.SignedIn(func(w http.ResponseWriter, r *http.Request, s store.Session) {
 		w.Header().Set("Cache-Control", "no-store")
 		if r.PathValue("workspace") != s.Workspace.ID || r.Header.Get("X-Helvetly-User") != s.User.ID {

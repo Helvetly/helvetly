@@ -1621,6 +1621,21 @@ async function runOperation(data) {
         result = true
         break
       }
+      case 'checkPrivateInvoiceNumber': {
+        const { workspace } = data.context
+        const tag = await localOperation({ ...data, operation: data.author ? 'openGrantedNumberTag' : 'ownerInvoiceNumberTag' })
+        const response = await fetch('/api/v1/private-numbering/' + workspace + '/number-used', {
+          method: 'POST', cache: 'no-store', redirect: 'error',
+          headers: { 'Content-Type': 'application/octet-stream', 'X-Helvetly-User': data.user,
+            'X-Helvetly-Workspace': workspace, 'X-CSRF-Token': data.csrfToken }, body: tag,
+        })
+        if (response.status !== 200 || response.headers.get('X-Helvetly-Workspace') !== workspace ||
+          response.headers.get('X-Helvetly-User') !== data.user) throw new Error('Number check unavailable')
+        const { used } = JSON.parse(new TextDecoder().decode(await readPrivateBytes(response, 128)))
+        if (typeof used !== 'boolean') throw new Error('Invalid number check')
+        result = used
+        break
+      }
       case 'cutoverInvoiceNumbers':
       case 'reserveLegacyInvoiceNumbers':
       case 'verifyLegacyInvoiceNumbers': {

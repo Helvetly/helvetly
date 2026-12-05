@@ -58,6 +58,15 @@ const server = createServer(async (request, response) => {
     response.writeHead(204).end()
     return
   }
+  if (request.url === '/api/v1/private-numbering/firm/number-used') {
+    const body = Buffer.from(await new Response(request).arrayBuffer())
+    assert.equal(request.method, 'POST')
+    assert.equal(body.length, 32)
+    response.setHeader('X-Helvetly-Workspace', 'firm')
+    response.setHeader('X-Helvetly-User', request.headers['x-helvetly-user'])
+    response.end(JSON.stringify({ used: reservedNumbers.includes(body.toString('hex')) }))
+    return
+  }
   if (request.url === '/api/v1/private-numbering/firm/counter?snapshot=1') {
     response.setHeader('X-Helvetly-Workspace', 'firm')
     response.setHeader('X-Helvetly-User', request.headers['x-helvetly-user'])
@@ -757,6 +766,10 @@ try {
     const memberTagInput = { ...tagInput, issueDate: '2026-02-01', closedMonths: [], author: 'member-a', expectedFingerprint: sharedNumbering.senderFingerprint }
     assert.deepEqual(await member('openGrantedNumberTag', memberTagInput), tag)
     assert.ok((await member('openGrantedNumberTag', { ...memberTagInput, expectedFingerprint: Array(32).fill(0) })).error)
+    for (const [number, used] of [['FÄ/0', true], ['unused', false]]) {
+      assert.equal(await owner('checkPrivateInvoiceNumber', { ...tagInput, number }), used)
+      assert.equal(await member('checkPrivateInvoiceNumber', { ...memberTagInput, number }), used)
+    }
     const counters = await owner('initializeCounterState', { context: numbering })
     assert.equal(counters.revision, '1')
     currentCounter = counters

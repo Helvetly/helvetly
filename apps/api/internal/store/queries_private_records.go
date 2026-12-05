@@ -377,14 +377,24 @@ const privateNumberingAccess = `(
 			OR EXISTS (SELECT FROM private_revision_grants g WHERE (g.workspace_id,g.record_id,g.revision_id)=(r.workspace_id,r.record_id,r.revision_id)
 				AND g.recipient_id=$2 FOR SHARE OF g))`
 
+const privateNumberingFrom = ` FROM workspaces w JOIN private_record_revisions r ON r.workspace_id=w.id AND r.read_resource='invoice-numbering'
+		WHERE w.id=$1 AND w.private_numbering_only AND w.private_counter_revision>0 AND ` + privateNumberingAccess
+
 // The role is locked by memberRead. Hold the grant lock through the read as well.
 func (q Q) PrivateInvoiceCounter(ctx context.Context, workspace, user string) (PrivateInvoiceCounter, error) {
 	var state PrivateInvoiceCounter
 	var format string
 	err := q.db.QueryRow(ctx, `SELECT COALESCE(`+privateStoredNumberFormat+`, $3::text), w.private_counter_revision::text,w.private_counter_envelope,
-		ARRAY(SELECT month FROM closed_periods WHERE workspace_id=w.id ORDER BY month DESC)
-		FROM workspaces w JOIN private_record_revisions r ON r.workspace_id=w.id AND r.read_resource='invoice-numbering'
-		WHERE w.id=$1 AND w.private_numbering_only AND w.private_counter_revision>0 AND `+privateNumberingAccess, workspace, user, invoicenumber.DefaultFormat).Scan(&format, &state.Revision, &state.Envelope, &state.ClosedMonths)
+		ARRAY(SELECT month FROM closed_periods WHERE workspace_id=w.id ORDER BY month DESC)`+privateNumberingFrom, workspace, user, invoicenumber.DefaultFormat).Scan(&format, &state.Revision, &state.Envelope, &state.ClosedMonths)
 	state.Annual = invoicenumber.Annual(format)
 	return state, err
+}
+
+// The final claim repeats this check under the number lock.
+func (q Q) PrivateInvoiceNumberUsed(ctx context.Context, workspace, user string, tag []byte) (bool, error) {
+	var used bool
+	err := q.db.QueryRow(ctx, `SELECT EXISTS(SELECT FROM private_legacy_invoice_numbers WHERE workspace_id=$1 AND number_tag=$3)
+		OR EXISTS(SELECT FROM private_record_revisions WHERE workspace_id=$1 AND invoice_number_tag=$3)`+privateNumberingFrom,
+		workspace, user, tag).Scan(&used)
+	return used, err
 }

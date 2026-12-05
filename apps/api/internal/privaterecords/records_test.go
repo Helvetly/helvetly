@@ -283,6 +283,26 @@ func TestPrivateRecordHTTP(t *testing.T) {
 	if err := json.Unmarshal(bodyJSON, &snapshot); err != nil || len(snapshot.ClosedMonths) != 1 || snapshot.ClosedMonths[0] != "2026-01" || bytes.Contains(bodyJSON, []byte(owner.userID)) {
 		t.Fatalf("unexpected private period snapshot: months=%v err=%v", snapshot.ClosedMonths, err)
 	}
+	usedPath := srv.URL + "/api/v1/private-numbering/" + ws + "/number-used"
+	path = usedPath
+	tag := bytes.Repeat([]byte{1}, 32)
+	call(member, "POST", member.csrf, 400, tag[:31])
+	call(member, "POST", member.csrf, 400, append(bytes.Clone(tag), 1))
+	checkUsed := func(want bool) {
+		t.Helper()
+		var result map[string]bool
+		if err := json.Unmarshal(call(member, "POST", member.csrf, 200, tag), &result); err != nil || result["used"] != want || len(result) != 1 {
+			t.Fatalf("private number check: %v %v", result, err)
+		}
+	}
+	checkUsed(false)
+	if ok, err := db.ReserveLegacyInvoiceNumber(t.Context(), ws, tag); err != nil || !ok {
+		t.Fatalf("reserve historical number: %t %v", ok, err)
+	}
+	checkUsed(true)
+	setScopes([]string{"read:invoices"})
+	call(member, "POST", member.csrf, 403, tag)
+	path = counterPath
 	setScopes([]string{"read:invoices"})
 	call(member, "GET", "", 403, nil)
 	path = numbering + "/invoice-numbering-grant"
@@ -295,6 +315,8 @@ func TestPrivateRecordHTTP(t *testing.T) {
 	call(member, "GET", "", 404, nil)
 	path = counterPath
 	call(member, "GET", "", 404, nil)
+	path = usedPath
+	call(member, "POST", member.csrf, 404, tag)
 	settingsPath := base + "/651f3ea4-4158-4f8e-9130-5e13102010d1/" + address.Revision
 	path = settingsPath
 	scopeHeader = "invoice-settings"
