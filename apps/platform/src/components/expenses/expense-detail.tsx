@@ -67,6 +67,7 @@ import { folderLabel } from '@/lib/system-folders'
 
 import { privateFileUploads } from '@/lib/private-file'
 import { PrivateExpenseCopy } from './private-expense-copy'
+import { ExpenseKindToggle } from './expense-kind-toggle'
 import { postingPreview } from './expense-postings'
 import { ExpenseReceipts, RECEIPT_INPUT_ID } from './expense-receipts'
 import { ExpenseReread } from './expense-reread'
@@ -339,6 +340,11 @@ function Detail({
             {bookable && <ApprovalBadge state={expense.approval_state} />}
             {expense.paid_by_member && !expense.reimbursed_on && settles && (
               <Badge tone="blue">{translate('toReimburse')}</Badge>
+            )}
+            {expense.status !== 'void' && (
+              <span className="ml-auto">
+                <ExpenseKindToggle expense={expense} />
+              </span>
             )}
           </div>
           <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-1">

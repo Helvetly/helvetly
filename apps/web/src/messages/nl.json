@@ -1035,7 +1035,7 @@
   "cmpUsImport": "Elk bestand, eerst nagekeken",
   "cmpUsTeam": "Eigenaar, beheerders, leden",
   "cmpUsTeamNote": "Eigenaar, beheerders en leden met rechten per onderdeel, in elk abonnement.",
-  "cmpUsSignIn": "Passkeys, e-mailcodes, Google",
+  "cmpUsSignIn": "Passkeys, codes, Google",
   "cmpUsPayroll": "Personeel en loonregister",
   "cmpUsPayrollNote": "Personeelsdossiers, HR-documenten en een loonregister; in {plans}.",
   "cmpUsExport": "Hele werkruimte",

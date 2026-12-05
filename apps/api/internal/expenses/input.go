@@ -277,7 +277,7 @@ func checkInput(e *store.Expense, body map[string]json.RawMessage, d store.Works
 		case "kind":
 			e.Kind = p.required(k, raw, 8, oneOf("business", "private"), "Choose business or private.")
 		case "deduction_category":
-			e.DeductionCategory = p.text(k, raw, 40, oneOf(deductionIDs()...))
+			e.DeductionCategory = p.text(k, raw, 40, oneOf(DeductionIDs()...))
 		}
 	}
 	if raw, ok := body["lines"]; ok {

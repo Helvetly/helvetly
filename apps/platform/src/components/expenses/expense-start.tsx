@@ -78,8 +78,8 @@ export function ExpenseStart({
   onImport,
   onCancel,
 }: {
-  /** Read these files with AI as one receipt. */
-  onRead: (files: File[], kind: ExpenseKind) => void
+  /** Read these files with AI as one receipt; `chosen` when the person picked the kind (else the AI decides it). */
+  onRead: (files: File[], kind: ExpenseKind, chosen: boolean) => void
   /** Open the form, with these files staged (none: no receipt yet). */
   onContinue: (files: File[], kind: ExpenseKind) => void
   /** One draft per file, through the AI import. */
@@ -89,6 +89,7 @@ export function ExpenseStart({
   const blocked = useReceiptAIBlock()
   const { available } = useAI()
   const [kind, setKind] = useState<ExpenseKind>('business')
+  const [kindChosen, setKindChosen] = useState(false)
   const [files, setFiles] = useState<File[]>([])
   const [ai, setAI] = useState(true)
   const [split, setSplit] = useState<Split>('one')
@@ -108,7 +109,7 @@ export function ExpenseStart({
   const add = (picked: File[]) => setFiles((current) => addStaged(current, picked))
   const next = () => {
     if (each) onImport(files)
-    else if (reads && files.length) onRead(readable.slice(0, READ_MAX_PAGES), kind)
+    else if (reads && files.length) onRead(readable.slice(0, READ_MAX_PAGES), kind, kindChosen)
     else onContinue(files, kind)
   }
 
@@ -120,7 +121,13 @@ export function ExpenseStart({
       </div>
 
       <div className="grid min-h-0 flex-1 content-start gap-4 overflow-y-auto px-5 py-6 md:px-8">
-        <KindChoice value={kind} onChange={setKind} />
+        <KindChoice
+          value={kind}
+          onChange={(choice) => {
+            setKind(choice)
+            setKindChosen(true)
+          }}
+        />
         <ReceiptDrop onFiles={add} />
         <Button asChild variant="outline" size="xl" className="cursor-pointer sm:hidden">
           <label>

@@ -60,7 +60,7 @@ var nextSteps = map[string]map[string]string{
 		"invoice":     "Die Zahlungsangaben stehen im PDF. Bei Fragen zur Rechnung antworten Sie einfach auf diese E-Mail.",
 		"credit_note": "Im PDF sehen Sie, was gutgeschrieben wurde. Bei Fragen zur Verrechnung antworten Sie auf diese E-Mail.",
 		"proforma":    "Prüfen Sie die Positionen und Beträge im PDF. Teilen Sie uns Änderungen mit, bevor wir die endgültige Rechnung erstellen.",
-		"quote":       "Im PDF sehen Sie, welche Leistungen enthalten sind. Antworten Sie bei Fragen, Änderungswünschen oder wenn Sie das Angebot annehmen möchten.",
+		"quote":       "Im PDF sehen Sie, welche Leistungen enthalten sind. Antworten Sie bei Fragen, Änderungswünschen oder wenn Sie die Offerte annehmen möchten.",
 	},
 	"fr": {
 		"invoice":     "Les coordonnées de paiement figurent dans le PDF. Pour toute question sur la facture, répondez à cet e-mail.",

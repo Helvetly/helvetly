@@ -9,12 +9,12 @@ type labels struct {
 }
 
 var languages = map[string]labels{
-	"de": {Title: "Vertrag", Number: "Vertragsnummer", Date: "Datum", Quote: "Angebot", Draft: "Entwurf", Between: "zwischen",
+	"de": {Title: "Vertrag", Number: "Vertragsnummer", Date: "Datum", Quote: "Offerte", Draft: "Entwurf", Between: "zwischen",
 		And: "und", Seller: "Auftragnehmer", Client: "Auftraggeber", From: "Absender", To: "Empfänger", Services: "Leistungen und Preise", Description: "Beschreibung",
 		Quantity: "Menge", UnitPrice: "Preis", Amount: "Betrag", Subtotal: "Zwischensumme", Discount: "Rabatt", Net: "Netto",
 		VAT: "MWST", Total: "Total", Schedule: "Zahlungsplan", Due: "Fällig am", Signatures: "Unterschriften",
 		Place: "Ort, Datum", Page: "Seite %d von {nb}"},
-	"fr": {Title: "Contrat", Number: "Numéro de contrat", Date: "Date", Quote: "Devis", Draft: "Brouillon", Between: "entre",
+	"fr": {Title: "Contrat", Number: "Numéro de contrat", Date: "Date", Quote: "Offre", Draft: "Brouillon", Between: "entre",
 		And: "et", Seller: "Mandataire", Client: "Mandant", From: "Expéditeur", To: "Destinataire", Services: "Prestations et prix", Description: "Description",
 		Quantity: "Quantité", UnitPrice: "Prix", Amount: "Montant", Subtotal: "Sous-total", Discount: "Rabais", Net: "Net",
 		VAT: "TVA", Total: "Total", Schedule: "Échéancier", Due: "Échéance", Signatures: "Signatures",

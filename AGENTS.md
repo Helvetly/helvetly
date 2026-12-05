@@ -233,7 +233,9 @@ are the reference.
   sets folder, tags and kind; audited `documents.upload_filed`); closing deletes the batch (`…/cancel`). Without AI the
   upload goes straight into the folder as before. An import's uploads are staged too (purpose `import`, never a
   Document): a record promotes its file to a Document only when it is the record's original (an invoice issued
-  elsewhere, an expense's own receipt); the rest is deleted once every record is created or skipped, or the import is
+  elsewhere, an expense's own receipt, a ZIP entry's too, filed in the expense's `Expenses/<year>/<category>`; imported
+  expenses whose receipt was kept without a Document before get one at start, `FileImportedReceipts`, audited as
+  `documents.folder_repaired`); the rest is deleted once every record is created or skipped, or the import is
   discarded or expires. A job deletes staged files left for 24 hours (an open import's sources wait for the import's
   own expiry), and storage releases their bytes once it confirms the delete. Earlier imports' ZIP or CSV sources still
   in Documents that nobody placed, tagged, linked or shared and that are no record's are moved into the staging area at
@@ -381,7 +383,14 @@ are the reference.
   when and how), its "Why no receipt?" reason and, in another currency, its exchange rate and base amounts as a business
   expense does (the form's same conversion card; incomplete without its rate); it stays `draft`
   forever (the database refuses booking it, `expenses_private_never_booked`), so booking, bulk payment actions and
-  approvals refuse or skip it, and kind changes only on a draft. Every business reader leaves it out: the list and CSV
+  approvals refuse or skip it, and kind changes only on a draft: the drawer's Business | Private switch
+  (`expense-kind-toggle.tsx`) asks only for the other kind's category and saves the form's conversion; that PATCH moves
+  the receipts still in the old kind's folder to the new one (`refile`, the person's own folders untouched), retags
+  them, resets an open approval and logs `expense.kind_changed`, all in its transaction. A booked expense's switch is
+  locked (void it and record it again). The model decides the kind wherever it reads a receipt, never a word list:
+  receipt reading v2 (form and re-read) answers `kind` and a private one's `deduction_category`, the AI import's record
+  `private_deduction` and `deduction_category`; the form takes it unless the person chose the kind, and without AI an
+  expense stays business. Every business reader leaves it out: the list and CSV
   export without `kind=private`, the summary, dashboard, period activity, the workspace audit, import duplicates and
   the approval inbox filter `kind = 'business'`, and the ledger, VAT return, cash flow, QuickBooks and 1099 read only
   booked expenses. Its receipts go to the typed system folder `Tax Documents/<year>/Private Deductions`
@@ -428,6 +437,12 @@ are the reference.
   bookings re-check the slot under a per-host advisory lock (409 `slot_taken`); staff may double-book (conflicts are
   a warning), but a one-off on (or a move onto) a day off needs `allow_day_off` (409 `day_off` naming it; series skip per `skip_holidays`), and the calendar shows days off.
   Holiday suggestions use the Swiss canton of the company address until a canton or federal-only choice is saved.
+  Once a canton or federal only is chosen (or a Swiss company keeps any holiday), the public holidays of the current
+  year through the horizon's are added to the holidays by themselves when they are read, each year once
+  (`scheduling_settings.holidays_filled_through`; a first fill skips a year that already has one of its public holidays,
+  a new choice adds its days to every year), so a day the owner removed stays removed. The calendar tints the days off
+  and, as "Not available", the whole days off in the exceptions of the viewer (or of the one host picked); only days
+  off need `allow_day_off`.
   In the portal a client cancels one session, a whole series or a period's sessions in one request
   (`POST /api/v1/public/portal/scheduling/occurrences/cancel`, `scheduling/cancel_many.go`): all or nothing, a reason
   required, each session asked about as a single cancel (on time and auto-approved cancels, else a request; started

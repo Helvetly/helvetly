@@ -171,6 +171,39 @@ func TestExpensesKindCreate(t *testing.T) {
 		}
 	})
 
+	t.Run("a private deduction the model recognised", func(t *testing.T) {
+		id, err := create(rec(map[string]string{"supplier_name": `"Zahnarzt Meier"`, "amount": `"240.00"`, "vat_rate": `"8.1"`,
+			"category": `"Travel"`, "private_deduction": `true`, "deduction_category": `"health-costs"`}))
+		if err != nil {
+			t.Fatal(err)
+		}
+		e, err := st.Expense(ctx, sess.Workspace.ID, id, today, false)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if e.Kind != "private" || value(e.DeductionCategory) != "health-costs" || e.CategoryID != nil || e.VATTotal != 0 || e.Total.String() != "240.00" {
+			t.Fatalf("expense %+v", e)
+		}
+	})
+
+	t.Run("a private deduction without its deduction category is refused", func(t *testing.T) {
+		_, err := create(rec(map[string]string{"supplier_name": `"Spende"`, "amount": `"50.00"`, "private_deduction": `true`}))
+		if err == nil || !strings.HasPrefix(err.Error(), "validation_failed:") {
+			t.Fatalf("err %v", err)
+		}
+	})
+
+	t.Run("a business record ignores a deduction category", func(t *testing.T) {
+		id, err := create(rec(map[string]string{"supplier_name": `"Swisscom"`, "amount": `"80.00"`, "private_deduction": `false`,
+			"deduction_category": `"commute"`}))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if e, _ := st.Expense(ctx, sess.Workspace.ID, id, today, false); e.Kind != "business" || e.DeductionCategory != nil {
+			t.Fatalf("expense %+v", e)
+		}
+	})
+
 	t.Run("an invalid record is refused with its fields", func(t *testing.T) {
 		_, err := create(rec(map[string]string{"amount": `"-1"`, "currency": `"XYZ"`}))
 		if err == nil || !strings.HasPrefix(err.Error(), "validation_failed:") {
@@ -293,7 +326,7 @@ func TestExpensesKindLinksTheReceiptDocument(t *testing.T) {
 		}
 	})
 
-	t.Run("a ZIP entry has no Document: the draft has no link", func(t *testing.T) {
+	t.Run("an entry no Document is made for has no link", func(t *testing.T) {
 		id, err := createFrom(ctx, st, sess, receipt, Source{Name: "receipts.zip › migros.jpg"})
 		if err != nil {
 			t.Fatal(err)
@@ -396,6 +429,18 @@ func TestExpenseImportKeepsTheFileAsTheReceipt(t *testing.T) {
 				t.Fatalf("receipt %+v", r)
 			}
 			receipts[r.Name] = stored
+		}
+		// Each receipt, the ZIP entry's too, is also a Document in the expense's folder (Expenses/<year>/Uncategorised).
+		docs, err := e.db.ExpenseDocuments(ctx, "ws_a", *res.EntityID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		folder, err := e.db.ExistingExpenseYearFolder(ctx, "ws_a", nil, time.Now().UTC().Year())
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(docs) != len(list) || len(docs) == 1 && (docs[0].FolderID == nil || *docs[0].FolderID != folder) {
+			t.Fatalf("expense %s: %d receipts, documents %+v, want them in %q", *res.EntityID, len(list), docs, folder)
 		}
 	}
 	// The photo and the ZIP entry are receipts with their own bytes; the CSV lists expenses and is no receipt.

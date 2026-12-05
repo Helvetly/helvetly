@@ -142,7 +142,7 @@
   "planHintReminders": "Livelli di sollecito con spese, inviati puntualmente per ogni fattura scaduta.",
   "planRowInstalments": "Piani rateali",
   "planHintInstalments": "Dividi una fattura in rate emesse e sollecitate ciascuna per conto proprio.",
-  "planRowCorrections": "Note di accredito, note di addebito e correzioni",
+  "planRowCorrections": "Note di credito, note di addebito e correzioni",
   "planHintCorrections": "Correggi o annulla una fattura emessa come si aspettano i revisori.",
   "planRowEInvoice": "Fatture elettroniche (XML)",
   "planHintEInvoice": "File XRechnung (UBL e CII), Peppol BIS Billing 3.0, Factur-X / ZUGFeRD, CIUS-RO e KSeF FA(3) da scaricare e caricare tu stesso; nessun invio tramite rete.",
