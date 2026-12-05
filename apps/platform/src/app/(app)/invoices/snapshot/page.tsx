@@ -4,6 +4,8 @@ import { Input } from '@helvetly/ui/components/input'
 import { privateFileRequest } from '@helvetly/ui/lib/private-file-request'
 import { useState } from 'react'
 
+import { InvoiceLineSummary } from '@/components/invoices/invoice-detail'
+import type { Invoice } from '@/lib/invoices'
 import { translate } from '@/lib/i18n'
 import { privateFileUploads } from '@/lib/private-file'
 import { useLoadedSession } from '@/lib/queries'
@@ -15,12 +17,12 @@ export default function Page() {
 }
 
 function Snapshot({ workspace, user }: { workspace: string; user: string }) {
-  const [invoice, setInvoice] = useState('')
+  const [invoice, setInvoice] = useState<Invoice | null>(null)
   const [failed, setFailed] = useState(false)
   const [busy, setBusy] = useState(false)
 
   async function open(file: File) {
-    setInvoice('')
+    setInvoice(null)
     setFailed(false)
     setBusy(true)
     try {
@@ -29,7 +31,7 @@ function Snapshot({ workspace, user }: { workspace: string; user: string }) {
       const context = await privateFileRequest(file, { ...request, operation: 'draftSnapshotAddress' })
       if (!context) throw new Error()
       const draft = await privateFileRequest(file, { ...request, context, operation: 'readInvoiceDraft' })
-      setInvoice(JSON.stringify(draft, null, 2))
+      setInvoice(draft as Invoice)
     } catch {
       setFailed(true)
     } finally {
@@ -48,7 +50,13 @@ function Snapshot({ workspace, user }: { workspace: string; user: string }) {
         }} />
       </label>
       {failed && <p role="alert">{translate('draftCopyFailed')}</p>}
-      {invoice && <pre className="whitespace-pre-wrap break-words">{invoice}</pre>}
+      {invoice && <>
+        <InvoiceLineSummary invoice={invoice} />
+        <details>
+          <summary>{translate('details')}</summary>
+          <pre className="whitespace-pre-wrap break-words">{JSON.stringify(invoice, null, 2)}</pre>
+        </details>
+      </>}
     </section>
   )
 }
