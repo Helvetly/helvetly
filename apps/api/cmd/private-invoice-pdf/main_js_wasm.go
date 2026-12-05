@@ -21,6 +21,11 @@ func render(_ js.Value, args []js.Value) any {
 	if doc.Invoice.Language == "" {
 		doc.Invoice.Language = "en"
 	}
+	// A locally created draft can have a buyer without a numbered client record.
+	if doc.Invoice.Client.ID == "" && doc.Invoice.Client.Number == 0 && doc.Invoice.ClientNumberDisplay == nil {
+		empty := ""
+		doc.Invoice.ClientNumberDisplay = &empty
+	}
 	if doc.Invoice.Seller != nil {
 		doc.Seller = *doc.Invoice.Seller
 	}
