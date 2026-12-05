@@ -112,7 +112,16 @@ func Register(mux *http.ServeMux, db *store.Store, authentication *auth.Service)
 				w.WriteHeader(204)
 				return
 			}
-			ok, err := db.AddPrivateRevision(r.Context(), s.Workspace.ID, s.User.ID, record, revision, b)
+			scope := r.Header.Get("X-Helvetly-Revision-Scope")
+			if scope != "" && scope != "invoices" {
+				w.WriteHeader(400)
+				return
+			}
+			if scope == "invoices" && !permissions.Allows(s.Role, s.Scopes, "read:invoices") {
+				w.WriteHeader(403)
+				return
+			}
+			ok, err := db.AddPrivateRevision(r.Context(), s.Workspace.ID, s.User.ID, record, revision, b, scope == "invoices")
 			if err != nil {
 				w.WriteHeader(500)
 				return

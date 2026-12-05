@@ -133,16 +133,22 @@ async function localOperation(data) {
   async function sendPending(entry) {
     // Older queue entries are personal writes stored as a bare Blob.
     const personal = entry instanceof Blob
-    if (!personal && (!uuid.test(entry?.parent) || !(entry.signed instanceof Blob)))
+    if (
+      !personal &&
+      ((entry?.scope !== 'invoices' && !uuid.test(entry?.parent)) ||
+        !(entry.signed instanceof Blob))
+    )
       throw new Error('Invalid pending revision')
     const signed = personal ? entry : entry.signed
-    const destination = personal ? url : url + '/invoice-parent/' + entry.parent
+    const destination = !personal && entry.parent ? url + '/invoice-parent/' + entry.parent : url
     const put = () =>
       fetch(destination, {
         method: 'PUT',
         redirect: 'error',
         headers: {
           'Content-Type': 'application/octet-stream',
+          ...(!personal &&
+            entry.scope === 'invoices' && { 'X-Helvetly-Revision-Scope': 'invoices' }),
           'X-CSRF-Token': data.csrfToken,
           'X-Helvetly-User': data.user,
         },
@@ -490,7 +496,9 @@ async function localOperation(data) {
     }
     const entry =
       data.parentRevision === undefined
-        ? signed
+        ? data.invoiceCopy
+          ? { signed, scope: 'invoices' }
+          : signed
         : { parent: data.parentRevision, signed, resolves: data.conflictRevision }
     try {
       await storeOnce(db, 'records', pendingId, entry)
@@ -518,7 +526,13 @@ async function migrationSource(data, path) {
 }
 async function copyPrivateRevision(data, context, plaintext) {
   if (plaintext.byteLength + 4426 > 1048576) throw new Error('Record exceeds revision limit')
-  await localOperation({ ...data, context, operation: 'push', plaintext })
+  await localOperation({
+    ...data,
+    context,
+    operation: 'push',
+    invoiceCopy: ['copyIssuedInvoice', 'copyInvoiceDraft'].includes(data.operation),
+    plaintext,
+  })
   const restored = new Uint8Array(await localOperation({ ...data, context, operation: 'pull' }))
   if (restored.length !== plaintext.length || !restored.every((byte, i) => byte === plaintext[i]))
     throw new Error('Record verification failed')

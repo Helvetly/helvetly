@@ -4,16 +4,16 @@ import "context"
 
 // Personal writes may start a record or extend the author's own history. Serialize
 // the first revision so concurrent creators cannot claim the same record ID.
-func (s *Store) AddPrivateRevision(ctx context.Context, workspace, user, record, revision string, envelope []byte) (bool, error) {
+func (s *Store) AddPrivateRevision(ctx context.Context, workspace, user, record, revision string, envelope []byte, invoice bool) (bool, error) {
 	var added bool
 	err := s.Tx(ctx, func(q Q) error {
 		if _, err := q.db.Exec(ctx, `SELECT pg_advisory_xact_lock(hashtextextended($1,0))`, "private-record/"+workspace+"/"+record); err != nil {
 			return err
 		}
-		tag, err := q.db.Exec(ctx, `INSERT INTO private_record_revisions (workspace_id,created_by,record_id,revision_id,envelope)
- SELECT $1,$2,$3,$4,$5 WHERE NOT EXISTS (
+		tag, err := q.db.Exec(ctx, `INSERT INTO private_record_revisions (workspace_id,created_by,record_id,revision_id,envelope,requires_invoice_read)
+ SELECT $1,$2,$3,$4,$5,$6 WHERE NOT EXISTS (
  SELECT 1 FROM private_record_revisions WHERE workspace_id=$1 AND record_id=$3 AND created_by IS DISTINCT FROM $2)
- ON CONFLICT DO NOTHING`, workspace, user, record, revision, envelope)
+ ON CONFLICT DO NOTHING`, workspace, user, record, revision, envelope, invoice)
 		added = tag.RowsAffected() == 1
 		return err
 	})

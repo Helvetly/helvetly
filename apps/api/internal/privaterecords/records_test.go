@@ -100,7 +100,7 @@ func TestPrivateRecordHTTP(t *testing.T) {
 	for revision, author := range map[string]string{"651f3ea4-4158-4f8e-9130-5e13102010d1": owner.userID, "6fe031a0-deab-4b07-b4c5-cd5cd4ee505a": member.userID} {
 		go func() {
 			<-start
-			ok, err := db.AddPrivateRevision(t.Context(), ws, author, "880d1d38-6795-4533-9d32-2834c8e51750", revision, body)
+			ok, err := db.AddPrivateRevision(t.Context(), ws, author, "880d1d38-6795-4533-9d32-2834c8e51750", revision, body, false)
 			if err != nil {
 				t.Error(err)
 			}
