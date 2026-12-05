@@ -248,13 +248,15 @@ test('two profiles with restored keys initialize one private settings revision',
       const advance = (draftFingerprint = sender) => reader.page.evaluate(runNumberingWorker, { workerURL,
         bytes: Array.from(readerKey.buffer), message: { operation: 'openGrantedCounterAdvance', draft, draftGrant: { author: ownerSession.user.id, expectedFingerprint: Array.from(Buffer.from(draftFingerprint, 'hex')) }, invoiceId: draft.record, issueDate: '2099-12-01',
           context: { workspace, record, revision }, user: reader.id, author: ownerSession.user.id,
-          expectedFingerprint: Array.from(Buffer.from(sender, 'hex')), series: 'self_billed', year: series.year } })
+          expectedFingerprint: Array.from(Buffer.from(sender, 'hex')), series: 'self_billed', year: 0 } })
       await expect(advance('00'.repeat(32))).rejects.toThrow()
-      expect(await advance()).toMatchObject({ sequence: '2', revision: '2', series: 'invoice', closedMonths: [] })
+      expect(await advance()).toMatchObject({ sequence: '2', revision: '2', series: 'invoice', annual: true, closedMonths: [] })
       await api.save('/periods', { month: text(legacyDraft.issue_date).slice(0, 7) })
       await expect(advance()).rejects.toThrow()
       await api.save('/periods/2025-01/reopen', { reason: 'Verify restored numbering access' })
-      expect(await advance()).toMatchObject({ sequence: '2', revision: '2', series: 'invoice', closedMonths: [] })
+      expect(await advance()).toMatchObject({ sequence: '2', revision: '2', series: 'invoice', annual: true, closedMonths: [] })
+      await api.save('/invoice-settings', { number_format: 'INV-{NNNN}' }, 'PUT')
+      expect(await advance()).toMatchObject({ sequence: '1', revision: '2', series: 'invoice', annual: false })
       const revokeDraft = await api.request.delete('/api/v1/private-records/' + workspace + '/' + draft.record + '/' +
         draft.revision + '/invoice-grants/' + reader.id, { headers: { 'X-Helvetly-Workspace': workspace,
           'X-Helvetly-User': ownerSession.user.id, 'X-CSRF-Token': api.csrf } })

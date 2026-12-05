@@ -62,7 +62,7 @@ const server = createServer(async (request, response) => {
     response.setHeader('X-Helvetly-Workspace', 'firm')
     response.setHeader('X-Helvetly-User', request.headers['x-helvetly-user'])
     response.setHeader('X-Helvetly-Counter-Revision', currentCounter.revision)
-    response.end(JSON.stringify({ revision: currentCounter.revision, envelope: Buffer.from(currentCounter.envelope).toString('base64'), closedMonths: ['2026-01'] }))
+    response.end(JSON.stringify({ revision: currentCounter.revision, envelope: Buffer.from(currentCounter.envelope).toString('base64'), closedMonths: ['2026-01'], annual: currentCounter.annual ?? false }))
     return
   }
   if (request.url === '/api/v1/private-migration/firm/invoice-numbers?counters=1') {
@@ -794,11 +794,11 @@ try {
     }
 
     assert.ok((await member('openGrantedCounterAdvance', { ...memberTagInput, ...openDraft, series: 'invoice', year: 0, ...closedDraft, issueDate: '2026-02-01' })).error)
-    assert.ok((await member('openGrantedCounterAdvance', { ...memberTagInput, ...openDraft, series: 'invoice', year: 2025 })).error)
+    assert.equal((await member('openGrantedCounterAdvance', { ...memberTagInput, ...openDraft, year: 2025 })).sequence, fromAPI.sequence)
     assert.equal(fromAPI.sequence, '9007199254740994')
     currentCounter = { ...counters, revision: '2' }
     assert.ok((await member('openGrantedCounterAdvance', { ...memberTagInput, ...openDraft, series: 'invoice', year: 0 })).error)
-    currentCounter = fromAPI
+    currentCounter = { ...fromAPI, annual: true }
     const nextCounter = await owner('advanceCounterState', { ...tagInput, ...await numberingDraft(owner, '2026-02-01'), series: 'invoice', year: 2026 })
     assert.equal(nextCounter.sequence, '1')
     const third = await browser.newPage()

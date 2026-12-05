@@ -8,6 +8,8 @@ import (
 	"encoding/hex"
 	"errors"
 	"time"
+
+	"helvetly.com/api/internal/invoicenumber"
 )
 
 // Personal writes may start a record or extend the author's own history. Serialize
@@ -266,7 +268,7 @@ func (q Q) AdvancePrivateCounter(ctx context.Context, workspace string, parent i
 
 // CommitPrivateInvoiceNumber binds one issued revision to one counter transition.
 // A durable receipt recognizes retries even after another issuer advanced the counter.
-func (s *Store) CommitPrivateInvoiceNumber(ctx context.Context, workspace, user, record, parent, revision string, envelope, numberTag []byte, counterParent int64, counterEnvelope []byte, closedMonths []string) (bool, error) {
+func (s *Store) CommitPrivateInvoiceNumber(ctx context.Context, workspace, user, record, parent, revision string, envelope, numberTag []byte, counterParent int64, counterEnvelope []byte, closedMonths []string, annual bool) (bool, error) {
 	if len(numberTag) != 32 || counterParent < 1 {
 		return false, nil
 	}
@@ -276,6 +278,9 @@ func (s *Store) CommitPrivateInvoiceNumber(ctx context.Context, workspace, user,
 	receipt := h.Sum(nil)
 	conflict := errors.New("private invoice numbering conflict")
 	err := s.Tx(ctx, func(q Q) error {
+		if err := q.LockInvoiceSettings(ctx, workspace); err != nil {
+			return err
+		}
 		if _, err := q.db.Exec(ctx, `SELECT pg_advisory_xact_lock_shared(`+periodsLock+`)`, workspace); err != nil {
 			return err
 		}
@@ -317,6 +322,13 @@ func (s *Store) CommitPrivateInvoiceNumber(ctx context.Context, workspace, user,
 		if replay {
 			return nil
 		}
+		var format string
+		if err := q.db.QueryRow(ctx, "SELECT COALESCE("+privateStoredNumberFormat+", $2::text)", workspace, invoicenumber.DefaultFormat).Scan(&format); err != nil {
+			return err
+		}
+		if annual != invoicenumber.Annual(format) {
+			return conflict
+		}
 		var periodsMatch bool
 		if err := q.db.QueryRow(ctx, `SELECT ARRAY(SELECT month FROM closed_periods WHERE workspace_id=$1 ORDER BY month DESC)
 			IS NOT DISTINCT FROM $2::text[]`, workspace, closedMonths).Scan(&periodsMatch); err != nil {
@@ -351,7 +363,10 @@ func (s *Store) CommitPrivateInvoiceNumber(ctx context.Context, workspace, user,
 	return err == nil, err
 }
 
+const privateStoredNumberFormat = `(SELECT settings->>'number_format' FROM invoice_settings WHERE workspace_id=$1)`
+
 type PrivateInvoiceCounter struct {
+	Annual       bool     `json:"annual"`
 	Revision     string   `json:"revision"`
 	Envelope     []byte   `json:"envelope"`
 	ClosedMonths []string `json:"closedMonths"`
@@ -365,9 +380,11 @@ const privateNumberingAccess = `(
 // The role is locked by memberRead. Hold the grant lock through the read as well.
 func (q Q) PrivateInvoiceCounter(ctx context.Context, workspace, user string) (PrivateInvoiceCounter, error) {
 	var state PrivateInvoiceCounter
-	err := q.db.QueryRow(ctx, `SELECT w.private_counter_revision::text,w.private_counter_envelope,
+	var format string
+	err := q.db.QueryRow(ctx, `SELECT COALESCE(`+privateStoredNumberFormat+`, $3::text), w.private_counter_revision::text,w.private_counter_envelope,
 		ARRAY(SELECT month FROM closed_periods WHERE workspace_id=w.id ORDER BY month DESC)
 		FROM workspaces w JOIN private_record_revisions r ON r.workspace_id=w.id AND r.read_resource='invoice-numbering'
-		WHERE w.id=$1 AND w.private_numbering_only AND w.private_counter_revision>0 AND `+privateNumberingAccess, workspace, user).Scan(&state.Revision, &state.Envelope, &state.ClosedMonths)
+		WHERE w.id=$1 AND w.private_numbering_only AND w.private_counter_revision>0 AND `+privateNumberingAccess, workspace, user, invoicenumber.DefaultFormat).Scan(&format, &state.Revision, &state.Envelope, &state.ClosedMonths)
+	state.Annual = invoicenumber.Annual(format)
 	return state, err
 }

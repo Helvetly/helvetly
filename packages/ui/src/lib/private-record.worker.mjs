@@ -664,7 +664,7 @@ async function localOperation(data, verifiedReceipt, expenseParent) {
           return { ...initial, counters: rows }
         }
         const response = await migrationSource(data, '/api/v1/private-numbering/' + workspace + '/counter?snapshot=1')
-        const { revision: counterRevision, envelope, closedMonths } = JSON.parse(
+        const { revision: counterRevision, envelope, closedMonths, annual } = JSON.parse(
           new TextDecoder().decode(await readPrivateBytes(response, 4 * 1024 * 1024)),
         )
         const counterEnvelope = Uint8Array.fromBase64(envelope)
@@ -678,7 +678,7 @@ async function localOperation(data, verifiedReceipt, expenseParent) {
         const issueDate = invoice.issue_date
         if (typeof issueDate !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(issueDate) ||
           new Date(issueDate).toISOString().slice(0, 10) !== issueDate ||
-          (data.year !== 0 && data.year !== Number(issueDate.slice(0, 4))) || !Array.isArray(closedMonths) ||
+          typeof annual !== 'boolean' || !Array.isArray(closedMonths) ||
           closedMonths.some(month => typeof month !== 'string' || !/^\d{4}-(0[1-9]|1[0-2])$/.test(month)) ||
           closedMonths.includes(issueDate.slice(0, 7))) throw new Error('Invalid or closed issue period')
         if (counterRevision === '0') throw new Error('Counter not initialized')
@@ -703,8 +703,8 @@ async function localOperation(data, verifiedReceipt, expenseParent) {
           }
           default: throw new Error('Unknown invoice kind')
         }
-        const next = await prepareInvoiceCounter(secret, workspace, counterRevision, undefined, counterEnvelope, series, data.year)
-        return { ...next, series, closedMonths }
+        const next = await prepareInvoiceCounter(secret, workspace, counterRevision, undefined, counterEnvelope, series, annual ? Number(issueDate.slice(0, 4)) : 0)
+        return { ...next, series, closedMonths, annual }
       } finally { secret.fill(0) }
     }
     if (data.operation === 'legacyNumberTags') {

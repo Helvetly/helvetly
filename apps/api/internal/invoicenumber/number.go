@@ -9,6 +9,7 @@ import (
 )
 
 const MaxLength = 40
+const DefaultFormat = "{YYYY}-{NNN}"
 
 var (
 	formatToken = regexp.MustCompile(`\{[A-Z]+\}`)
@@ -59,10 +60,14 @@ func Parse(v string) (string, string) {
 	return v, ""
 }
 
+func Annual(format string) bool {
+	return strings.Contains(format, "{YYYY}") || strings.Contains(format, "{YY}")
+}
+
 // CounterYear is the year whose counter numbers a document issued on date: without a year in the format the
 // running number never restarts, so every year shares counter 0.
 func CounterYear(format, date string) int {
-	if !strings.Contains(format, "{YYYY}") && !strings.Contains(format, "{YY}") {
+	if !Annual(format) {
 		return 0
 	}
 	year, _ := strconv.Atoi(date[:4])
