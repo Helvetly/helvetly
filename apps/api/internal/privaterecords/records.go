@@ -139,8 +139,15 @@ func Register(mux *http.ServeMux, db *store.Store, authentication *auth.Service)
 			if scope == "invoice-settings" {
 				action = "write:"
 			}
-			if r.Pattern == "PUT /api/v1/private-records/{workspace}/{record}/{revision}/invoice-draft" {
-				if scope != "invoices" {
+			draftScope := ""
+			switch r.Pattern {
+			case "PUT /api/v1/private-records/{workspace}/{record}/{revision}/invoice-draft":
+				draftScope = "invoices"
+			case "PUT /api/v1/private-records/{workspace}/{record}/{revision}/expense-draft":
+				draftScope = "expenses"
+			}
+			if draftScope != "" {
+				if scope != draftScope {
 					w.WriteHeader(http.StatusBadRequest)
 					return
 				}
@@ -287,5 +294,6 @@ func Register(mux *http.ServeMux, db *store.Store, authentication *auth.Service)
 	mux.Handle("GET /api/v1/private-records/{workspace}/{record}/{revision}", handle)
 	mux.Handle("PUT /api/v1/private-records/{workspace}/{record}/{revision}", handle)
 	mux.Handle("PUT /api/v1/private-records/{workspace}/{record}/{revision}/invoice-draft", handle)
+	mux.Handle("PUT /api/v1/private-records/{workspace}/{record}/{revision}/expense-draft", handle)
 	mux.Handle("PUT /api/v1/private-records/{workspace}/{record}/{revision}/invoice-parent/{parent}", handle)
 }

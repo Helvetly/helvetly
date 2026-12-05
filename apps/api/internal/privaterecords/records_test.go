@@ -347,6 +347,17 @@ func TestPrivateRecordHTTP(t *testing.T) {
 	path = itemPath + "/invoice-grant"
 	call(member, "GET", "", 200, nil)
 	path = itemPath
+	path = base + "/79c53a59-334f-489c-bbae-589947392dd4/" + address.Revision + "/expense-draft"
+	setScopes([]string{"read:expenses"})
+	scopeHeader = "expenses"
+	call(member, "PUT", member.csrf, 403, body)
+	setScopes([]string{"write:expenses"})
+	scopeHeader = "invoices"
+	call(member, "PUT", member.csrf, 400, body)
+	scopeHeader = "expenses"
+	call(member, "PUT", member.csrf, 201, body)
+	call(member, "PUT", member.csrf, 204, body)
+	path = itemPath
 	var stored []byte
 	if err := raw.QueryRow(t.Context(), "SELECT envelope FROM private_record_revisions WHERE created_by=$1", owner.userID).Scan(&stored); err != nil || !bytes.Equal(stored, body) {
 		t.Fatal("database envelope mismatch", err)
