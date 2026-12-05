@@ -378,6 +378,14 @@ test('copy a booked expense with a multipart receipt and reopen the verified sna
     headers: { 'X-CSRF-Token': api.csrf }, multipart: { 'files[]': receipt },
   })
   await expect(uploaded).toBeOK()
+  const approver = await join(api, browser, baseURL, 'Expense approver')
+  try {
+    const group = await api.save('/approvals/groups', { name: 'Management', member_ids: [approver.id] })
+    await api.save('/approvals/policies/expense', { enabled: true, min_total: null, rules: [{ group_id: group.id, min: 1 }] }, 'PUT')
+    const submitted = await api.save(path + '/approval')
+    await approver.api.save(path + '/approval/approve', { request_id: submitted.request_id, comment: 'Confirmed original receipt' })
+  } finally { await approver.context.close() }
+  const sourceTrail = (await api.read(path + '/approval')).trail
   await api.save(path + '/book')
   const source = await api.request.get('/api/v1' + path)
   await expect(source).toBeOK()
@@ -478,6 +486,10 @@ test('copy a booked expense with a multipart receipt and reopen the verified sna
     await recovered.locator('form button[type=submit]').click()
     await expect(recovered.locator('pre')).toContainText('Source supplier')
     expect(JSON.parse(await recovered.locator('pre').innerText())).toEqual((await source.json()).data)
+    const history = recovered.locator('details').filter({ has: recovered.locator('summary', { hasText: /^History$/ }) })
+    await history.locator('summary').click()
+    expect(JSON.parse(await history.locator('code').innerText())).toEqual(sourceTrail)
+    await expect(history).toContainText('Confirmed original receipt')
     const restoredDigest = await recovered.getByRole('link', { name: receipt.name }).evaluate(async link => {
       const bytes = await (await fetch((link as HTMLAnchorElement).href)).arrayBuffer()
       return Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', bytes)))

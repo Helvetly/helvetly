@@ -1361,7 +1361,7 @@ self.onmessage = async ({ data, ports }) => {
         }
         if (shared && manifest.version !== 3 && receipts.length) throw new Error('Receipt requires a separate grant')
         if (data.operation !== 'readExpenseReceipt') {
-          result = { expense: manifest.expense, receipts: receipts.map(({ file }) => file) }
+          result = { expense: manifest.expense, receipts: receipts.map(({ file }) => file), approvalTrail: manifest.approvalTrail }
           if (data.includeFiles) {
             result.files = []
             for (const receipt of receipts) result.files.push(await readReceipt(receipt))
@@ -1415,6 +1415,13 @@ self.onmessage = async ({ data, ports }) => {
           files.length !== expense.receipts_count
         )
           throw new Error('Expense receipts changed')
+        const readTrail = async () => {
+          if (expense.kind === 'private') return []
+          const trail = (await (await source('/approval')).json()).data?.trail
+          if (!Array.isArray(trail)) throw new Error('Invalid expense approval history')
+          return trail
+        }
+        const approvalTrail = await readTrail()
         const receipts = []
         for (const file of files) {
           if (typeof file.id !== 'string' || !/^[a-zA-Z0-9_-]+$/.test(file.id))
@@ -1443,12 +1450,13 @@ self.onmessage = async ({ data, ports }) => {
           receipts.push({ file: original, sha256, parts, sourceDigestVerified: Boolean(expected) })
         }
         if (
+          JSON.stringify(await readTrail()) !== JSON.stringify(approvalTrail) ||
           JSON.stringify(await list()) !== JSON.stringify(files) ||
           JSON.stringify((await (await source()).json()).data) !== JSON.stringify(expense)
         )
           throw new Error('Expense changed during copy')
         result = await copySnapshotBytes(data, 'manifest', new TextEncoder().encode(
-          JSON.stringify({ type: 'expense', version: 2, expense, receipts }),
+          JSON.stringify({ type: 'expense', version: 2, expense, receipts, approvalTrail }),
         ))
         break
       }

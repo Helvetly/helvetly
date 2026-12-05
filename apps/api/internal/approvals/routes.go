@@ -6,6 +6,7 @@ import (
 	"strings"
 	"unicode/utf8"
 
+	"helvetly.com/api/internal/auth"
 	"helvetly.com/api/internal/store"
 )
 
@@ -18,6 +19,9 @@ type Load func(ctx context.Context, q store.Q, sess store.Session, id string, lo
 // and answers the approval as it then is. handle is the document package's signed-in route helper.
 func (s *Service) Routes(handle func(pattern string, h func(http.ResponseWriter, *http.Request, store.Session) error), base string, load Load) {
 	view := func(w http.ResponseWriter, r *http.Request, sess store.Session) error {
+		if !auth.PrivateReadScope(w, r, sess) {
+			return nil
+		}
 		doc, err := load(r.Context(), s.db.Q, sess, r.PathValue("id"), false)
 		if err != nil {
 			return err

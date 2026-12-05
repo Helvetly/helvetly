@@ -81,6 +81,7 @@ function Draft({ workspace, user }: { workspace: string; user: string }) {
   useEffect(() => () => { for (const file of attachments) URL.revokeObjectURL(file.url) }, [attachments])
   const [ownRevision, setOwnRevision] = useState<{ workspace: string; record: string; revision: string }>()
   const [saved, setSaved] = useState('')
+  const [approvalTrail, setApprovalTrail] = useState('')
   useEffect(() => { void supportsPrivateInvoices().then(setSupported) }, [])
 
   async function submit(event: FormEvent<HTMLFormElement>) {
@@ -94,6 +95,7 @@ function Draft({ workspace, user }: { workspace: string; user: string }) {
     setFailed(false)
     setOwnRevision(undefined)
     setSaved('')
+    setApprovalTrail('')
     setAttachments([])
     try {
       const address = new URLSearchParams(window.location.hash.slice(1))
@@ -163,10 +165,11 @@ function Draft({ workspace, user }: { workspace: string; user: string }) {
       const result = await privateFileRequest(key, {
         operation: author ? 'readGrantedExpense' : 'readExpenseSnapshot', user, context, expenseId: record, includeFiles: true,
         author, expectedFingerprint: author ? Uint8Array.from(fingerprint.match(/../g)!, pair => parseInt(pair, 16)) : undefined,
-      }) as { expense: unknown; files: File[] }
+      }) as { expense: unknown; files: File[]; approvalTrail?: unknown[] }
       if (!form.isConnected) return
       setAttachments(result.files.map(file => ({ url: URL.createObjectURL(file), name: file.name })))
       if (!author && (result.expense as { id: string }).id === record) setOwnRevision(context)
+      if (result.approvalTrail?.length) setApprovalTrail(JSON.stringify(result.approvalTrail, null, 2))
       setSaved(JSON.stringify(result.expense, null, 2))
       form.reset()
     } catch {
@@ -238,6 +241,7 @@ function Draft({ workspace, user }: { workspace: string; user: string }) {
     {failed && <p role="alert">{translate('draftCopyFailed')}</p>}
     {attachments.map(file => <a key={file.url} href={file.url} download={file.name}>{file.name}</a>)}
     {saved && <pre>{saved}</pre>}
+      {approvalTrail && <details><summary>{translate('approvalTrail')}</summary><code className="whitespace-pre-wrap">{approvalTrail}</code></details>}
   </form>
   {ownRevision && canWrite && <PrivateRevisionShare workspace={workspace} user={user} expense={ownRevision} />}
   {recipient}
