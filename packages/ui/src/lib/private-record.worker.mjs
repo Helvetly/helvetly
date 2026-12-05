@@ -504,7 +504,9 @@ self.onmessage = async ({ data, ports }) => {
           parents = new Set()
         let cursor = ''
         do {
-          const response = await fetch('/api/v1/private-records/' + workspace + cursor, {
+          const query = new URLSearchParams(cursor)
+          if (checkpoint) query.set('record', checkpoint.record)
+          const response = await fetch('/api/v1/private-records/' + workspace + '?' + query, {
             cache: 'no-store',
             redirect: 'error',
             headers: { 'X-Helvetly-User': data.user },

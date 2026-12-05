@@ -18,10 +18,16 @@ type PrivateRevisionAddress struct {
 	Revision string `json:"revision"`
 }
 
-func (q Q) PrivateRevisionAddresses(ctx context.Context, workspace, user, afterRecord, afterRevision string) ([]PrivateRevisionAddress, error) {
-	rows, err := q.db.Query(ctx, `SELECT record_id::text, revision_id::text FROM private_record_revisions
+func (q Q) PrivateRevisionAddresses(ctx context.Context, workspace, user, afterRecord, afterRevision, selectedRecord string) ([]PrivateRevisionAddress, error) {
+	query := `SELECT record_id::text, revision_id::text FROM private_record_revisions
  WHERE workspace_id=$1 AND created_by=$2 AND (record_id,revision_id)>($3::uuid,$4::uuid)
- ORDER BY record_id,revision_id LIMIT 100`, workspace, user, afterRecord, afterRevision)
+ `
+	args := []any{workspace, user, afterRecord, afterRevision}
+	if selectedRecord != "" {
+		query += " AND record_id=$5::uuid"
+		args = append(args, selectedRecord)
+	}
+	rows, err := q.db.Query(ctx, query+" ORDER BY record_id,revision_id LIMIT 100", args...)
 	if err != nil {
 		return nil, err
 	}

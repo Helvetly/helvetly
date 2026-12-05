@@ -113,6 +113,18 @@ func TestPrivateRecordHTTP(t *testing.T) {
 	if err := json.Unmarshal(call(member, "GET", "", 200, nil), &listing); err != nil || len(listing.Data) != 0 {
 		t.Fatal("another member could list record addresses")
 	}
+	base := path
+	path = base + "?record=" + address.Record
+	if json.Unmarshal(call(owner, "GET", "", 200, nil), &listing) != nil || len(listing.Data) != 1 {
+		t.Fatal("missing selected record")
+	}
+	path = base + "?record=ffffffff-ffff-4fff-bfff-ffffffffffff"
+	if json.Unmarshal(call(owner, "GET", "", 200, nil), &listing) != nil || len(listing.Data) != 0 {
+		t.Fatal("unrelated record in filtered list")
+	}
+	path = base + "?record=invalid"
+	call(owner, "GET", "", 400, nil)
+	path = base
 	path += "?after_record=" + address.Record
 	call(owner, "GET", "", 400, nil)
 	path += "&after_revision=" + address.Revision

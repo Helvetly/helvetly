@@ -33,7 +33,12 @@ func Register(mux *http.ServeMux, db *store.Store, authentication *auth.Service)
 			w.WriteHeader(400)
 			return
 		}
-		addresses, err := db.PrivateRevisionAddresses(r.Context(), s.Workspace.ID, s.User.ID, record, revision)
+		selected := r.URL.Query().Get("record")
+		if selected != "" && !uuid.MatchString(selected) {
+			w.WriteHeader(400)
+			return
+		}
+		addresses, err := db.PrivateRevisionAddresses(r.Context(), s.Workspace.ID, s.User.ID, record, revision, selected)
 		if err != nil {
 			w.WriteHeader(500)
 			return
