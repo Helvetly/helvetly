@@ -59,6 +59,11 @@ func (q Q) RestoreWorkspace(ctx context.Context, id, userID string, clock func()
 		_, err = q.db.Exec(ctx, `DELETE FROM private_revision_grants g WHERE workspace_id=$1 AND NOT EXISTS
 			(SELECT FROM workspace_members m WHERE m.workspace_id=g.workspace_id AND m.user_id=g.recipient_id)`, workspaceID)
 	}
+	if err == nil {
+		_, err = q.db.Exec(ctx, `DELETE FROM private_document_member_grants g USING documents d
+			WHERE d.id=g.document_id AND d.workspace_id=$1 AND NOT EXISTS
+			(SELECT FROM workspace_members m WHERE m.workspace_id=d.workspace_id AND m.user_id=g.recipient_id)`, workspaceID)
+	}
 	return workspaceID, err
 }
 

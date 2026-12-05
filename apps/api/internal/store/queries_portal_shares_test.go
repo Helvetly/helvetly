@@ -169,3 +169,22 @@ func TestUpsertChangeRequestConcurrent(t *testing.T) {
 		t.Fatalf("last decided across workspaces = %v", err)
 	}
 }
+
+func TestPrivateDocumentMemberGrantFollowsWorkspaceMembership(t *testing.T) {
+	_, pool := sharesDB(t)
+	exec(t, pool, `INSERT INTO users (id,email,name,created_at,updated_at) VALUES ('u','u@x.ch','U',now(),now())`)
+	exec(t, pool, `INSERT INTO workspace_members(workspace_id,user_id,role,created_at) VALUES
+		('wsp_a','u','member',now()), ('wsp_b','u','member',now())`)
+	exec(t, pool, `INSERT INTO private_document_member_grants VALUES ('doc_1','u',decode('02'||repeat('00',6431),'hex'))`)
+	check := func(want int) {
+		t.Helper()
+		var count int
+		if err := pool.QueryRow(t.Context(), "SELECT count(*) FROM private_document_member_grants").Scan(&count); err != nil || count != want {
+			t.Fatalf("grants = %d, want %d: %v", count, want, err)
+		}
+	}
+	exec(t, pool, `DELETE FROM workspace_members WHERE workspace_id='wsp_b' AND user_id='u'`)
+	check(1)
+	exec(t, pool, `DELETE FROM workspace_members WHERE workspace_id='wsp_a' AND user_id='u'`)
+	check(0)
+}
