@@ -27,6 +27,7 @@ function Draft({ workspace, user }: { workspace: string; user: string }) {
   const canWrite = useCan('write:expenses')
   const [supported, setSupported] = useState<boolean>()
   const [lineIds, setLineIds] = useState(() => [crypto.randomUUID()])
+  const [receiptDate, setReceiptDate] = useState('')
   const [hasPaymentDate, setHasPaymentDate] = useState(false)
   const [draftAddress] = useState(() => ({ record: crypto.randomUUID(), revision: crypto.randomUUID() }))
   const [busy, setBusy] = useState(false)
@@ -79,6 +80,9 @@ function Draft({ workspace, user }: { workspace: string; user: string }) {
         }, new AbortController().signal, percent, exchangeRate, paid)
         const expense = {
           id: record, status: 'draft', supplier_name: values.get('supplier'), currency,
+          reference: String(values.get('reference') ?? '').trim() || null,
+          note: String(values.get('note') ?? '').trim() || null,
+          due_date: values.get('dueDate') || null,
           document_date: documentDate, paid_on: paidOn, payment_status: paidOn ? 'paid' : 'unpaid',
           payment_method: paidOn ? values.get('paymentMethod') || null : null,
           exchange_rate_source: currency === baseCurrency ? null : paid ? 'paid_amount' : values.get('rateSource'),
@@ -140,7 +144,10 @@ function Draft({ workspace, user }: { workspace: string; user: string }) {
           <option value="">—</option>
           {PAYMENT_METHODS.map(method => <option key={method.value} value={method.value}>{method.label}</option>)}
         </select></label>
-        <label>{translate('receiptDate')}<Input name="documentDate" type="date" /></label>
+        <label>{translate('receiptDate')}<Input name="documentDate" type="date" onChange={event => setReceiptDate(event.target.value)} /></label>
+        <label>{translate('dueDate')}<Input name="dueDate" type="date" min={receiptDate || undefined} /></label>
+        <label>{translate('reference')}<Input name="reference" maxLength={100} /></label>
+        <label>{translate('note')}<textarea name="note" maxLength={1000} /></label>
         <label>{translate('supplier')}<Input name="supplier" required /></label>
         <label>{translate('amount')}<select name="amountMode" defaultValue="gross">
           <option value="gross">{translate('gross')}</option>

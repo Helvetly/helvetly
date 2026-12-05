@@ -79,6 +79,7 @@ for (const mode of ['gross', 'net']) {
     const rate = '8.1'
     const paid = mode === 'gross' ? '145.63' : undefined
     const reference = await api.save('/expenses/preview', {
+      due_date: '2026-12-31', reference: '  AB-703  ', note: '  Approved\nby finance  ',
       payment_method: 'card', paid_base_total: paid, document_date: '2026-12-01', paid_on: paid ? '2026-12-03' : undefined,
       exchange_rate_date: paid ? undefined : '2026-11-30', exchange_rate_source: paid ? undefined : 'bank',
       amount_mode: mode, deductible_percent: '37.5', currency: 'EUR', exchange_rate: '0.9412', supplier_country: 'CH',
@@ -89,6 +90,12 @@ for (const mode of ['gross', 'net']) {
     await page.locator('input[name=currency]').fill('EUR')
     await page.locator('input[name=exchangeRate]').fill('0.9412')
     await page.locator('input[name=documentDate]').fill('2026-12-01')
+    const dueDate = page.locator('input[name=dueDate]')
+    await dueDate.fill('2026-11-30')
+    expect(await dueDate.evaluate(input => (input as HTMLInputElement).validity.rangeUnderflow)).toBe(true)
+    await dueDate.fill('2026-12-31')
+    await page.locator('input[name=reference]').fill('  AB-703  ')
+    await page.locator('textarea[name=note]').fill('  Approved\nby finance  ')
     if (paid) {
       await page.locator('input[name=paidBaseTotal]').fill(paid)
       await page.locator('input[name=paidOn]').fill('2026-12-03')
@@ -117,7 +124,7 @@ for (const mode of ['gross', 'net']) {
     expect(draft.vat_breakdown).toEqual(breakdown)
     expect(draft.deductible_vat).toBe(reference.deductible_vat)
     expect(draft.input_tax).toBe(reference.input_tax)
-    for (const field of ['document_date', 'paid_on', 'payment_status', 'payment_method', 'exchange_rate_source', 'exchange_rate_date', 'exchange_rate'])
+    for (const field of ['reference', 'note', 'due_date', 'document_date', 'paid_on', 'payment_status', 'payment_method', 'exchange_rate_source', 'exchange_rate_date', 'exchange_rate'])
       expect(draft[field]).toBe(reference[field])
     expect(draft.paid_base_total).toBe(reference.paid_base_total)
     expect(draft.base).toEqual(reference.base)
