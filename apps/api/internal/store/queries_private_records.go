@@ -266,7 +266,7 @@ func (q Q) AdvancePrivateCounter(ctx context.Context, workspace string, parent i
 
 // CommitPrivateInvoiceNumber binds one issued revision to one counter transition.
 // A durable receipt recognizes retries even after another issuer advanced the counter.
-func (s *Store) CommitPrivateInvoiceNumber(ctx context.Context, workspace, user, record, parent, revision string, envelope, numberTag []byte, counterParent int64, counterEnvelope []byte) (bool, error) {
+func (s *Store) CommitPrivateInvoiceNumber(ctx context.Context, workspace, user, record, parent, revision string, envelope, numberTag []byte, counterParent int64, counterEnvelope []byte, closedMonths []string) (bool, error) {
 	if len(numberTag) != 32 || counterParent < 1 {
 		return false, nil
 	}
@@ -276,6 +276,9 @@ func (s *Store) CommitPrivateInvoiceNumber(ctx context.Context, workspace, user,
 	receipt := h.Sum(nil)
 	conflict := errors.New("private invoice numbering conflict")
 	err := s.Tx(ctx, func(q Q) error {
+		if _, err := q.db.Exec(ctx, `SELECT pg_advisory_xact_lock_shared(`+periodsLock+`)`, workspace); err != nil {
+			return err
+		}
 		if err := q.LockAdmission(ctx, workspace, "invoices_per_month"); err != nil {
 			return err
 		}
@@ -313,6 +316,14 @@ func (s *Store) CommitPrivateInvoiceNumber(ctx context.Context, workspace, user,
 		}
 		if replay {
 			return nil
+		}
+		var periodsMatch bool
+		if err := q.db.QueryRow(ctx, `SELECT ARRAY(SELECT month FROM closed_periods WHERE workspace_id=$1 ORDER BY month DESC)
+			IS NOT DISTINCT FROM $2::text[]`, workspace, closedMonths).Scan(&periodsMatch); err != nil {
+			return err
+		}
+		if !periodsMatch {
+			return conflict
 		}
 		// The revision receipt handles retries. Billing needs no reference to the private record.
 		if err := q.countInvoiceIssue(ctx, workspace, "private:"+rand.Text(), time.Now().UTC()); err != nil {
