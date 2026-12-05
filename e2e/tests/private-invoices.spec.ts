@@ -1,6 +1,6 @@
 import { randomBytes } from 'node:crypto'
 
-import { expect, test } from './fixtures'
+import { expect, join, test } from './fixtures'
 
 test('create and unlock a private invoice without sending clear invoice requests or buyer details', async ({ page, api }) => {
   test.skip(process.env.NEXT_PUBLIC_PRIVATE_FILE_UPLOADS !== '1', 'Requires the private workspace build')
@@ -66,4 +66,34 @@ test('create and unlock a private invoice without sending clear invoice requests
   await expect(page).not.toHaveURL(new RegExp(recordId + '$'))
   expect(extraWrites).toBe(1)
   expect(leaks).toEqual([])
+})
+
+test('workspace invoice permissions control the private navigation and creation form', async ({ api, browser, baseURL }) => {
+  test.skip(process.env.NEXT_PUBLIC_PRIVATE_FILE_UPLOADS !== '1', 'Requires the private workspace build')
+  const member = await join(api, browser, baseURL, 'Invoice collaborator')
+  try {
+    const { page } = member
+    const navigation = page.getByRole('link', { name: 'Private invoices', exact: true })
+    const creation = page.getByText('New invoice', { exact: true })
+    async function setScope(scope: string) {
+      await expect(await api.write('/members/' + member.id, { role: 'member', scopes: [scope] }, 'PATCH')).toBeOK()
+      await page.goto('/account/')
+      await expect(page.getByRole('link', { name: 'Private invoices', exact: true })).toHaveCount(scope === 'read:expenses' ? 0 : 1)
+    }
+    await setScope('read:invoices')
+    await navigation.click()
+    await expect(page.getByLabel('Open encrypted snapshot', { exact: true })).toBeVisible()
+    await expect(creation).toHaveCount(0)
+    await setScope('write:invoices')
+    await navigation.click()
+    await expect(creation).toBeVisible()
+    await setScope('read:expenses')
+    await page.goto('/invoices/snapshot/')
+    await expect(page.getByRole('link', { name: 'Expenses', exact: true })).toBeVisible()
+    await expect(navigation).toHaveCount(0)
+    await expect(creation).toHaveCount(0)
+    await expect(page.getByLabel('Open encrypted snapshot', { exact: true })).toHaveCount(0)
+  } finally {
+    await member.context.close()
+  }
 })
