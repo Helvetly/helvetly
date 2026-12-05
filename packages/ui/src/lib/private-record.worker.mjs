@@ -670,6 +670,31 @@ self.onmessage = async ({ data, ports }) => {
           sha256: new Uint8Array(await crypto.subtle.digest('SHA-256', bytes)).toHex(),
           parts: await copyPrivateFileParts(data, bytes),
         }
+        const attachments = new Map()
+        for (const payment of [...(invoice.payments ?? []), ...(invoice.refunds ?? [])]) {
+          for (const doc of payment.documents ?? []) {
+            if (attachments.has(doc.id)) continue
+            if (
+              typeof doc.id !== 'string' ||
+              !/^[a-zA-Z0-9_-]+$/.test(doc.id) ||
+              !Number.isSafeInteger(doc.size) ||
+              doc.size < 1 ||
+              doc.size > 25 * 1024 * 1024
+            )
+              throw new Error('Invalid payment document')
+            const response = await migrationSource(data, '/api/v1/documents/' + doc.id + '/content')
+            const bytes = new Uint8Array(await response.arrayBuffer())
+            const sha256 = new Uint8Array(await crypto.subtle.digest('SHA-256', bytes)).toHex()
+            const etag = response.headers.get('ETag')
+            if (bytes.length !== doc.size || (etag && etag !== '"' + sha256 + '"'))
+              throw new Error('Payment document changed')
+            attachments.set(doc.id, {
+              file: { ...doc, created_at: payment.created_at },
+              sha256,
+              parts: await copyPrivateFileParts(data, bytes),
+            })
+          }
+        }
         if (
           JSON.stringify((await (await migrationSource(data, base)).json()).data) !==
           JSON.stringify(invoice)
@@ -679,12 +704,19 @@ self.onmessage = async ({ data, ports }) => {
           data,
           data.context,
           new TextEncoder().encode(
-            JSON.stringify({ type: 'issued-invoice', version: 1, invoice, original }),
+            JSON.stringify({
+              type: 'issued-invoice',
+              version: 2,
+              invoice,
+              original,
+              attachments: [...attachments.values()],
+            }),
           ),
         )
         result = true
         break
       }
+      case 'readInvoicePaymentDocument':
       case 'readIssuedInvoice':
       case 'readIssuedInvoiceOriginal': {
         const manifest = JSON.parse(
@@ -692,11 +724,17 @@ self.onmessage = async ({ data, ports }) => {
         )
         if (
           manifest.type !== 'issued-invoice' ||
-          manifest.version !== 1 ||
+          ![1, 2].includes(manifest.version) ||
           typeof data.invoiceId !== 'string' ||
           manifest.invoice?.id !== data.invoiceId
         )
           throw new Error('Invalid issued invoice')
+        if (data.operation === 'readInvoicePaymentDocument') {
+          const attached = manifest.attachments?.find((item) => item.file.id === data.documentId)
+          if (!attached) throw new Error('Payment document unavailable')
+          result = await readPrivateFileParts(data, attached)
+          break
+        }
         result =
           data.operation === 'readIssuedInvoice'
             ? manifest.invoice

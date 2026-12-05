@@ -736,6 +736,11 @@ func (s *Service) download(w http.ResponseWriter, r *http.Request, sess store.Se
 // content serves the bytes through the API (same origin, so pdf.js and thumbnails need no bucket CORS); PDF and
 // images inline, anything else as a download, never sniffed or run by the browser.
 func (s *Service) content(w http.ResponseWriter, r *http.Request, sess store.Session) error {
+	privateCopy := r.Header.Get("X-Helvetly-User") != ""
+	if privateCopy && !auth.PrivateReadScope(w, r, sess) {
+		return nil
+	}
+
 	d, err := s.db.Document(r.Context(), sess.Workspace.ID, r.PathValue("id"))
 	if err != nil {
 		return err
@@ -754,7 +759,9 @@ func (s *Service) content(w http.ResponseWriter, r *http.Request, sess store.Ses
 	h.Set("Content-Disposition", contentDisposition(disposition, d.Name))
 	h.Set("X-Content-Type-Options", "nosniff")
 	h.Set("Content-Security-Policy", "default-src 'none'; sandbox")
-	h.Set("Cache-Control", "private, max-age=300")
+	if !privateCopy {
+		h.Set("Cache-Control", "private, max-age=300")
+	}
 	if d.SHA256 != nil {
 		h.Set("ETag", `"`+*d.SHA256+`"`)
 	}
