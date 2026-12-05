@@ -135,7 +135,8 @@ async function localOperation(data) {
     const personal = entry instanceof Blob
     if (
       !personal &&
-      ((!['expenses', 'invoices'].includes(entry?.scope) && !uuid.test(entry?.parent)) ||
+      ((!['expenses', 'invoices', 'invoice-settings'].includes(entry?.scope) &&
+        !uuid.test(entry?.parent)) ||
         !(entry.signed instanceof Blob))
     )
       throw new Error('Invalid pending revision')
@@ -533,6 +534,7 @@ async function copyPrivateRevision(data, context, plaintext) {
       copyIssuedInvoice: 'invoices',
       copyInvoiceDraft: 'invoices',
       copyExpense: 'expenses',
+      copyInvoiceSettings: 'invoice-settings',
     }[data.operation],
     plaintext,
   })
@@ -747,7 +749,13 @@ self.onmessage = async ({ data, ports }) => {
           )
           if (plaintext.byteLength + 4426 > 1048576)
             throw new Error('Settings exceed revision limit')
-          await localOperation({ ...data, operation: 'push', context, plaintext })
+          await localOperation({
+            ...data,
+            operation: 'push',
+            context,
+            plaintext,
+            copyScope: 'invoice-settings',
+          })
           result = context
           break
         }

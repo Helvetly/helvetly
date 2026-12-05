@@ -12,7 +12,7 @@ func (s *Store) AddPrivateRevision(ctx context.Context, workspace, user, record,
 		}
 		tag, err := q.db.Exec(ctx, `INSERT INTO private_record_revisions (workspace_id,created_by,record_id,revision_id,envelope,read_resource)
  SELECT $1,$2,$3,$4,$5,$6 WHERE NOT EXISTS (
- SELECT 1 FROM private_record_revisions WHERE workspace_id=$1 AND record_id=$3 AND created_by IS DISTINCT FROM $2)
+ SELECT 1 FROM private_record_revisions WHERE workspace_id=$1 AND record_id=$3 AND (created_by IS DISTINCT FROM $2 OR (read_resource <> '' AND read_resource <> $6)))
  ON CONFLICT DO NOTHING`, workspace, user, record, revision, envelope, resource)
 		added = tag.RowsAffected() == 1
 		return err

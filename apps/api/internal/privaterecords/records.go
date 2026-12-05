@@ -17,7 +17,7 @@ var uuid = regexp.MustCompile("^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a
 
 func readableResources(s store.Session) []string {
 	var allowed []string
-	for _, resource := range []string{"invoices", "expenses"} {
+	for _, resource := range []string{"invoices", "expenses", "invoice-settings"} {
 		if permissions.Allows(s.Role, s.Scopes, "read:"+resource) {
 			allowed = append(allowed, resource)
 		}
@@ -123,11 +123,15 @@ func Register(mux *http.ServeMux, db *store.Store, authentication *auth.Service)
 				return
 			}
 			scope := r.Header.Get("X-Helvetly-Revision-Scope")
-			if scope != "" && scope != "invoices" && scope != "expenses" {
+			if scope != "" && scope != "invoices" && scope != "expenses" && scope != "invoice-settings" {
 				w.WriteHeader(400)
 				return
 			}
-			if scope != "" && !permissions.Allows(s.Role, s.Scopes, "read:"+scope) {
+			action := "read:"
+			if scope == "invoice-settings" {
+				action = "write:"
+			}
+			if scope != "" && !permissions.Allows(s.Role, s.Scopes, action+scope) {
 				w.WriteHeader(403)
 				return
 			}

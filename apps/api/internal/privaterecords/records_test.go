@@ -70,12 +70,14 @@ func TestPrivateRecordHTTP(t *testing.T) {
 		t.Fatal(err)
 	}
 	body[0] = 2
+	scopeHeader := ""
 	call := func(b *browser, method, csrf string, want int, payload []byte) []byte {
 		t.Helper()
 		req, err := http.NewRequest(method, path, bytes.NewReader(payload))
 		if err != nil {
 			t.Fatal(err)
 		}
+		req.Header.Set("X-Helvetly-Revision-Scope", scopeHeader)
 		req.Header.Set("Content-Type", "application/octet-stream")
 		req.Header.Set("X-CSRF-Token", csrf)
 		req.Header.Set("X-Helvetly-User", b.userID)
@@ -161,6 +163,21 @@ func TestPrivateRecordHTTP(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
+	settingsPath := base + "/651f3ea4-4158-4f8e-9130-5e13102010d1/" + address.Revision
+	path = settingsPath
+	scopeHeader = "invoice-settings"
+	setScopes([]string{"read:invoice-settings"})
+	call(member, "PUT", member.csrf, 403, body)
+	setScopes([]string{"write:invoice-settings"})
+	call(member, "PUT", member.csrf, 201, body)
+	scopeHeader = ""
+	setScopes([]string{"read:invoice-settings"})
+	call(member, "GET", "", 200, nil)
+	path = strings.TrimSuffix(settingsPath, address.Revision) + "168d2730-7fa3-4b97-b888-8730c1412c8c"
+	call(member, "PUT", member.csrf, 409, body)
+	setScopes([]string{"read:invoices"})
+	path = settingsPath
+	call(member, "GET", "", 404, nil)
 	expenseID := "168d2730-7fa3-4b97-b888-8730c1412c8c"
 	if ok, err := db.AddPrivateRevision(t.Context(), ws, member.userID, expenseID, address.Revision, body, "expenses"); err != nil || !ok {
 		t.Fatal("expense insert", err)
@@ -188,7 +205,7 @@ func TestPrivateRecordHTTP(t *testing.T) {
 	// A read grant must not authorize a fresh revision through the personal-write route.
 	path = strings.TrimSuffix(itemPath, address.Revision) + "2d1680ea-d9ed-45fa-bbaa-ea202261d3aa"
 	call(member, "PUT", member.csrf, 409, body)
-	call(owner, "PUT", owner.csrf, 201, body)
+	call(owner, "PUT", owner.csrf, 409, body) // A generic write cannot drop the invoice scope.
 	path = itemPath + "/invoice-grant"
 	child := strings.TrimSuffix(itemPath, address.Revision) + "6d0caef4-4bf0-4851-a7b4-6f4cc728a43b/invoice-parent/" + address.Revision
 	path = child
