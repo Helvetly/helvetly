@@ -6,6 +6,7 @@ import (
 	"crypto/rand"
 	"crypto/sha256"
 	"encoding/hex"
+	"encoding/json"
 	"helvetly.com/api/internal/auth"
 	"helvetly.com/api/internal/config"
 	"helvetly.com/api/internal/store"
@@ -92,11 +93,41 @@ func TestPrivateRecordHTTP(t *testing.T) {
 	call(owner, "PUT", owner.csrf, 201, body)
 	call(owner, "PUT", owner.csrf, 409, body)
 	call(member, "GET", "", 404, nil)
+	call(member, "PUT", member.csrf, 409, body)
 	if !bytes.Equal(call(owner, "GET", "", 200, nil), body) {
 		t.Fatal("changed envelope")
 	}
 	var stored []byte
-	if err := raw.QueryRow(t.Context(), "SELECT envelope FROM private_record_revisions WHERE user_id=$1", owner.userID).Scan(&stored); err != nil || !bytes.Equal(stored, body) {
+	if err := raw.QueryRow(t.Context(), "SELECT envelope FROM private_record_revisions WHERE created_by=$1", owner.userID).Scan(&stored); err != nil || !bytes.Equal(stored, body) {
 		t.Fatal("database envelope mismatch", err)
+	}
+
+	if _, err := raw.Exec(t.Context(), "DELETE FROM users WHERE id=$1", owner.userID); err != nil {
+		t.Fatal(err)
+	}
+	var exportQuery string
+	for _, table := range store.WorkspaceExportTables {
+		if table.Name == "private_record_revisions" {
+			exportQuery = table.Query
+			break
+		}
+	}
+	var data []byte
+	if err := raw.QueryRow(t.Context(), exportQuery, ws).Scan(&data); err != nil {
+		t.Fatal(err)
+	}
+	var row struct {
+		Workspace string  `json:"workspace_id"`
+		Author    *string `json:"created_by"`
+		Envelope  string  `json:"envelope"`
+	}
+	if err := json.Unmarshal(data, &row); err != nil {
+		t.Fatal(err)
+	}
+	if row.Workspace != ws || row.Author != nil || row.Envelope != `\x`+hex.EncodeToString(body) {
+		t.Fatal("export lost workspace, attribution or ciphertext")
+	}
+	if err := raw.QueryRow(t.Context(), exportQuery, "other").Scan(&data); err != store.ErrNotFound {
+		t.Fatalf("unexpected other workspace export: %v", err)
 	}
 }
