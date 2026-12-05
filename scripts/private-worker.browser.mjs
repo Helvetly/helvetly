@@ -7,8 +7,25 @@ import { createRequire } from 'node:module'
 
 const require = createRequire(new URL('../e2e/package.json', import.meta.url))
 const { chromium } = require('@playwright/test')
+let uploaded
 let remoteEnvelope
 const server = createServer(async (request, response) => {
+  if (request.url === '/api/v1/documents' && request.method === 'POST') {
+    assert.equal(request.headers['x-helvetly-workspace'], 'firm')
+    const form = await new Response(request, {
+      headers: { 'content-type': request.headers['content-type'] },
+    }).formData()
+    const file = form.get('file')
+    assert.match(file.name, /^[0-9a-f-]+\.json$/)
+    uploaded = await file.text()
+    response.end(JSON.stringify({ data: { id: 'doc_test' } }))
+    return
+  }
+  if (request.url === '/api/v1/documents/doc_test/content') {
+    assert.equal(request.headers['x-helvetly-workspace'], 'firm')
+    response.end(uploaded)
+    return
+  }
   if (request.url.startsWith('/api/v1/private-records/')) {
     if (request.method === 'PUT' && request.headers['x-csrf-token'] === 'test') {
       const chunks = []
@@ -85,6 +102,34 @@ try {
           plaintext: new TextEncoder().encode('private-invoice-description'),
         })
         if (pushed.error) throw new Error(pushed.error)
+        const sample = new Uint8Array(1_200_000).fill(71)
+        const file = new File([sample], 'private-receipt.pdf', {
+          type: 'application/pdf',
+          lastModified: 123456,
+        })
+        const storedFile = await call(worker, {
+          operation: 'uploadFile',
+          context: remoteContext,
+          csrfToken: 'test',
+          file,
+        })
+        const downloaded = (
+          await call(other, {
+            operation: 'downloadFile',
+            context: remoteContext,
+            documentId: storedFile.result,
+          })
+        ).result
+        if (
+          !(downloaded instanceof File) ||
+          downloaded.name !== file.name ||
+          downloaded.type !== file.type ||
+          downloaded.lastModified !== file.lastModified
+        )
+          throw new Error('Private file metadata mismatch')
+        const contents = new Uint8Array(await downloaded.arrayBuffer())
+        if (contents.length !== sample.length || !contents.every((byte) => byte === 71))
+          throw new Error('Private file mismatch')
         const pulled = await call(other, { operation: 'pull', context: remoteContext })
         if (new TextDecoder().decode(pulled.result) !== 'private-invoice-description')
           throw new Error('Remote round trip failed')
@@ -145,6 +190,8 @@ try {
         other.terminate()
       }
     }, unlock)
+    assert.deepEqual(Object.keys(JSON.parse(uploaded)), ['envelope'])
+    assert.ok(!uploaded.includes('private-receipt.pdf') && !uploaded.includes('application/pdf'))
     assert.ok(results.locked.error)
     assert.ok(results.otherIdentity.error)
     assert.equal(remoteEnvelope.length, 4426 + Buffer.byteLength('private-invoice-description'))

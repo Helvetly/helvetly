@@ -45,9 +45,13 @@ async function localOperation(data) {
   ])
   data.unlockSecret.fill(0)
   const id = [identity, workspace, record, revision]
+  const upload = data.operation === 'uploadFile'
+  const download = data.operation === 'downloadFile'
+  const encryptionContext =
+    upload || download ? { ...data.context, record: 'file:' + record } : data.context
   const remote = data.operation === 'push' || data.operation === 'pull'
   let url
-  if (remote) {
+  if (remote || upload || download) {
     const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/
     if (!/^[A-Za-z0-9_-]+$/.test(workspace) || !uuid.test(record) || !uuid.test(revision)) {
       throw new Error('Invalid remote record address')
@@ -151,16 +155,32 @@ async function localOperation(data) {
     'ML-KEM-768',
     'encapsulateKey',
     'decapsulateKey',
-    ['push', 'save', 'recipient'].includes(data.operation),
+    ['push', 'save', 'recipient', 'uploadFile'].includes(data.operation),
   )
-  const signingKeys = remote
-    ? await devicePair('ML-DSA-65', 'verify', 'sign', data.operation === 'push')
-    : undefined
-  if (data.operation === 'pull') {
-    const response = await fetch(url, { redirect: 'error', cache: 'no-store' })
+  const signingKeys =
+    remote || upload || download
+      ? await devicePair('ML-DSA-65', 'verify', 'sign', data.operation === 'push' || upload)
+      : undefined
+  if (data.operation === 'pull' || download) {
+    if (download) {
+      if (typeof data.documentId !== 'string' || !/^[a-zA-Z0-9_-]+$/.test(data.documentId))
+        throw new Error('Invalid document ID')
+      url = '/api/v1/documents/' + data.documentId + '/content'
+    }
+    const response = await fetch(url, {
+      redirect: 'error',
+      cache: 'no-store',
+      headers: download ? { 'X-Helvetly-Workspace': workspace } : {},
+    })
     if (!response.ok) throw new Error('Private record read failed')
-    const bytes = new Uint8Array(await response.arrayBuffer())
-    if (bytes.length < 4426 || bytes.length > 1048576 || bytes[0] !== 2)
+    const bytes = download
+      ? Uint8Array.fromBase64((await response.json()).envelope)
+      : new Uint8Array(await response.arrayBuffer())
+    if (
+      bytes.length < 4426 ||
+      bytes.length > (download ? 32 * 1024 * 1024 : 1048576) ||
+      bytes[0] !== 2
+    )
       throw new Error('Invalid envelope')
     const payload = bytes.subarray(3310)
     if (
@@ -172,10 +192,19 @@ async function localOperation(data) {
       ))
     )
       throw new Error('Invalid record signature')
-    return openRecord(keys.privateKey, data.context, {
+    const plaintext = await openRecord(keys.privateKey, encryptionContext, {
       encapsulation: payload.subarray(0, 1088),
       iv: payload.subarray(1088, 1100),
       ciphertext: payload.subarray(1100),
+    })
+    if (!download) return plaintext
+    const view = new DataView(plaintext)
+    const offset = 4 + view.getUint32(0)
+    if (offset > plaintext.byteLength) throw new Error('Invalid private file')
+    const meta = JSON.parse(new TextDecoder().decode(new Uint8Array(plaintext, 4, offset - 4)))
+    return new File([new Uint8Array(plaintext, offset)], meta.name, {
+      type: meta.type,
+      lastModified: meta.lastModified,
     })
   }
   if (data.operation === 'recipient') {
@@ -189,19 +218,50 @@ async function localOperation(data) {
   if (data.operation === 'load') {
     return openRecord(keys.privateKey, data.context, await read('records', id))
   }
-  const envelope = await sealRecord(keys.publicKey, data.context, data.plaintext)
-  if (data.operation === 'push') {
+  let plaintext = data.plaintext
+  if (upload) {
+    const file = data.file
+    if (!(file instanceof File)) throw new Error('Missing private file')
+    const meta = new TextEncoder().encode(
+      JSON.stringify({ name: file.name, type: file.type, lastModified: file.lastModified }),
+    )
+    if (4 + meta.length + file.size + 4426 > 32 * 1024 * 1024)
+      throw new Error('Private file too large')
+    const size = new DataView(new ArrayBuffer(4))
+    size.setUint32(0, meta.length)
+    plaintext = await new Blob([size, meta, file]).arrayBuffer()
+  }
+  const envelope = await sealRecord(keys.publicKey, encryptionContext, plaintext)
+  if (data.operation === 'push' || upload) {
     const payload = await new Blob([
       envelope.encapsulation,
       envelope.iv,
       envelope.ciphertext,
     ]).arrayBuffer()
     const signature = await crypto.subtle.sign('ML-DSA-65', signingKeys.privateKey, payload)
+    const signed = new Blob([Uint8Array.of(2), signature, payload])
+    if (upload) {
+      const form = new FormData()
+      const envelope = new Uint8Array(await signed.arrayBuffer()).toBase64()
+      form.append(
+        'file',
+        new Blob([JSON.stringify({ envelope })], { type: 'application/json' }),
+        record + '.json',
+      )
+      const response = await fetch('/api/v1/documents', {
+        method: 'POST',
+        redirect: 'error',
+        headers: { 'X-CSRF-Token': data.csrfToken, 'X-Helvetly-Workspace': workspace },
+        body: form,
+      })
+      if (!response.ok) throw new Error('Private upload failed')
+      return (await response.json()).data.id
+    }
     const response = await fetch(url, {
       method: 'PUT',
       redirect: 'error',
       headers: { 'Content-Type': 'application/octet-stream', 'X-CSRF-Token': data.csrfToken },
-      body: new Blob([Uint8Array.of(2), signature, payload]),
+      body: signed,
     })
     if (!response.ok) throw new Error('Private record write failed')
     return
@@ -216,6 +276,8 @@ self.onmessage = async ({ data, ports }) => {
     const keys = await device
     let result
     switch (data.operation) {
+      case 'uploadFile':
+      case 'downloadFile':
       case 'backup':
       case 'restore':
       case 'push':

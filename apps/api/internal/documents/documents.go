@@ -68,6 +68,10 @@ type handler func(http.ResponseWriter, *http.Request, store.Session) error
 func (s *Service) Register(mux *http.ServeMux) {
 	handle := func(pattern string, h handler) {
 		mux.HandleFunc(pattern, s.auth.SignedIn(func(w http.ResponseWriter, r *http.Request, sess store.Session) {
+			if expected := r.Header.Get("X-Helvetly-Workspace"); expected != "" && expected != sess.Workspace.ID {
+				s.auth.WriteError(w, r, auth.ErrNotFound)
+				return
+			}
 			r = r.WithContext(permissions.DocumentContext(r.Context(), r, sess))
 			if err := h(w, r, sess); err != nil {
 				if errors.Is(err, store.ErrNotFound) {
