@@ -304,12 +304,14 @@ test('retrying a copied draft after lost acknowledgements keeps its original pri
     draft.id,
   ])
   const [record, revision] = new URL(addresses[0]!).pathname.split('/').slice(-2)
-  await page.evaluate(([key, value]) => localStorage.setItem(key, value), [
+  await page.evaluate(([requestKey, value]) => localStorage.setItem(requestKey, value), [
     pointer,
     JSON.stringify({ workspace: session.workspace.id, record, revision }),
   ] as const)
   await picker.setInputFiles(key)
-  await expect.poll(() => page.evaluate((key) => localStorage.getItem(key), pointer)).toBeNull()
+  await expect
+    .poll(() => page.evaluate((requestKey) => localStorage.getItem(requestKey), pointer))
+    .toBeNull()
   expect(addresses).toHaveLength(3)
   await api.save('/invoices/' + draft.id, { reference: 'Edited after private copy' }, 'PATCH')
   await picker.setInputFiles(key)

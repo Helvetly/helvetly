@@ -200,7 +200,7 @@ export function ClientFiles({ clientId }: { clientId: string }) {
         return batch
       }
       return uploadClientFiles(clientId, batch, (progress) =>
-        setUpload((current) => current && { ...current, progress }),
+        setUpload((pendingUpload) => pendingUpload && { ...pendingUpload, progress }),
       )
     }
     sendBatch()

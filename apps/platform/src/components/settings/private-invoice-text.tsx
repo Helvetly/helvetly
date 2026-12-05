@@ -187,8 +187,8 @@ function Editor({
             user,
             csrfToken: getCsrfToken(),
           })
-        } catch (error) {
-          if (!(error instanceof PrivateRevisionConflict)) throw error
+        } catch (numberingError) {
+          if (!(numberingError instanceof PrivateRevisionConflict)) throw numberingError
         }
         root = (await find()) as Address | null
         if (!root) throw new Error('Private numbering unavailable')
@@ -285,14 +285,14 @@ function Editor({
               startEmpty,
               csrfToken: getCsrfToken(),
             })
-          } catch (error) {
+          } catch (copyError) {
             if (
-              !(error instanceof PrivateRevisionConflict) ||
-              error.address.workspace !== workspace ||
-              error.address.record !== context.record ||
-              error.address.revision !== context.revision
+              !(copyError instanceof PrivateRevisionConflict) ||
+              copyError.address.workspace !== workspace ||
+              copyError.address.record !== context.record ||
+              copyError.address.revision !== context.revision
             )
-              throw error
+              throw copyError
           }
         }
         const values = await read(file, context)

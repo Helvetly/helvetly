@@ -296,20 +296,24 @@ try {
     page.setDefaultTimeout(10000)
     await page.goto('http://127.0.0.1:' + server.address().port)
     const unlock = Array.from(crypto.getRandomValues(new Uint8Array(32)))
-    const results = await page.evaluate(async (unlock) => {
+    const results = await page.evaluate(async (openUnlock) => {
       const worker = new Worker('/private-record.worker.mjs', { type: 'module' })
       const other = new Worker('/private-record.worker.mjs', { type: 'module' })
       function call(target, data) {
         const channel = new MessageChannel()
         return new Promise((resolve, reject) => {
           const timer = setTimeout(() => reject(new Error('Worker timed out')), 10000)
-          channel.port1.onmessage = ({ data }) => {
+          channel.port1.onmessage = ({ data: workerResult }) => {
             clearTimeout(timer)
             channel.port1.close()
-            resolve(data)
+            resolve(workerResult)
           }
           target.postMessage(
-            { user: 'member-a', keyFile: new File([Uint8Array.from(unlock)], 'unlock'), ...data },
+            {
+              user: 'member-a',
+              keyFile: new File([Uint8Array.from(openUnlock)], 'unlock'),
+              ...data,
+            },
             [channel.port2],
           )
         })
@@ -482,7 +486,7 @@ try {
           !(
             await call(worker, {
               ...openGrant,
-              keyFile: new File([Uint8Array.from(unlock)], 'unlock'),
+              keyFile: new File([Uint8Array.from(openUnlock)], 'unlock'),
             })
           ).error ||
           !(await call(other, { ...openGrant, expectedFingerprint: new Uint8Array(32) })).error
@@ -590,7 +594,7 @@ try {
       const recovery = await restoredProfile.newPage()
       await recovery.goto(page.url())
       const recovered = await recovery.evaluate(
-        async ({ unlock, backup, context, portal }) => {
+        async ({ unlock: backupUnlock, backup, context, portal }) => {
           const worker = new Worker('/private-record.worker.mjs', { type: 'module' })
           async function call(data) {
             const channel = new MessageChannel()
@@ -605,7 +609,7 @@ try {
                   {
                     context,
                     user: 'member-a',
-                    keyFile: new File([Uint8Array.from(unlock)], 'unlock'),
+                    keyFile: new File([Uint8Array.from(backupUnlock)], 'unlock'),
                     ...data,
                   },
                   [channel.port2],
@@ -714,7 +718,7 @@ try {
     }
     await page.reload()
     const persisted = await page.evaluate(
-      (unlock) =>
+      (restoreUnlock) =>
         new Promise((resolve, reject) => {
           const worker = new Worker('/private-record.worker.mjs', { type: 'module' })
           const channel = new MessageChannel()
@@ -729,7 +733,7 @@ try {
             {
               operation: 'load',
               user: 'member-a',
-              keyFile: new File([Uint8Array.from(unlock)], 'unlock'),
+              keyFile: new File([Uint8Array.from(restoreUnlock)], 'unlock'),
               context: { workspace: 'firm', record: 'invoice', revision: '1' },
             },
             [channel.port2],
@@ -747,7 +751,13 @@ try {
     }
     async function invoke(profile, user, secret, operation, input = {}) {
       return profile.evaluate(
-        async ({ user, secret, operation, input, context }) => {
+        async ({
+          user: reviewMember,
+          secret: reviewUnlock,
+          operation: reviewOperation,
+          input: reviewInput,
+          context: reviewContext,
+        }) => {
           const worker = new Worker('/private-record.worker.mjs', { type: 'module' })
           const channel = new MessageChannel()
           try {
@@ -765,16 +775,17 @@ try {
               'rootFingerprint',
               'recipientFingerprint',
             ]) {
-              if (input[field]) input[field] = Uint8Array.from(input[field]).buffer
+              if (reviewInput[field])
+                reviewInput[field] = Uint8Array.from(reviewInput[field]).buffer
             }
             worker.postMessage(
               {
-                operation,
-                context,
-                user,
-                keyFile: new File([Uint8Array.from(secret)], 'unlock'),
+                operation: reviewOperation,
+                context: reviewContext,
+                user: reviewMember,
+                keyFile: new File([Uint8Array.from(reviewUnlock)], 'unlock'),
                 csrfToken: 'test',
-                ...input,
+                ...reviewInput,
               },
               [channel.port2],
             )

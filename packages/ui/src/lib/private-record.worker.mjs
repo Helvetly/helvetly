@@ -232,18 +232,18 @@ async function localOperation(data, verifiedReceipt, expenseParent) {
         )
       : []
     if (data.operation === 'listInvoiceSnapshots')
-      return entries.map(([id, address, number]) =>
+      return entries.map(([invoiceId, address, number]) =>
         number === undefined
-          ? { value: id, label: id }
+          ? { value: invoiceId, label: invoiceId }
           : {
-              value: new URLSearchParams({ issued: id, ...address }).toString(),
+              value: new URLSearchParams({ issued: invoiceId, ...address }).toString(),
               label: number + ' · ' + address.revision,
             },
       )
     const issued = data.operation === 'rememberIssuedSnapshot'
     const existing = entries.find(
-      ([id, address, number]) =>
-        id === data.invoiceId &&
+      ([invoiceId, address, number]) =>
+        invoiceId === data.invoiceId &&
         (issued
           ? number !== undefined && address.record === record && address.revision === revision
           : number === undefined),
@@ -298,14 +298,21 @@ async function localOperation(data, verifiedReceipt, expenseParent) {
     const range = IDBKeyRange.bound(lower, ['conflicts', [...prefix, []]])
     const store = db.transaction('records').objectStore('records')
     const keys = await requestResult(store.getAllKeys(range, 100))
-    return keys.map(([, [, , revision]]) => ({ workspace, record, revision }))
+    return keys.map(([, [, , conflictRevision]]) => ({
+      workspace,
+      record,
+      revision: conflictRevision,
+    }))
   }
   if (data.operation === 'pendingPushes') {
     const range = IDBKeyRange.bound([pendingScope], [pendingScope, []])
     const keys = await requestResult(
       db.transaction('records').objectStore('records').getAllKeys(range, 100),
     )
-    return keys.map(([, record, revision]) => ({ record, revision }))
+    return keys.map(([, pendingRecord, pendingRevision]) => ({
+      record: pendingRecord,
+      revision: pendingRevision,
+    }))
   }
   async function sendPending(entry) {
     // Older queue entries are personal writes stored as a bare Blob.
@@ -933,7 +940,7 @@ async function localOperation(data, verifiedReceipt, expenseParent) {
       packed.set(new Uint8Array(sender), 1)
       packed.set(new Uint8Array(grant), 1975)
       if (grantDocument) {
-        const response = await fetch(
+        const grantResponse = await fetch(
           documentGrantURL + '?recipient=' + encodeURIComponent(data.member),
           {
             method: 'PUT',
@@ -947,7 +954,7 @@ async function localOperation(data, verifiedReceipt, expenseParent) {
             body: packed,
           },
         )
-        if (!response.ok) throw new Error('Document grant refused')
+        if (!grantResponse.ok) throw new Error('Document grant refused')
         return { senderFingerprint: await crypto.subtle.digest('SHA-256', sender) }
       }
       if (grantMember || forwarding) {
@@ -993,8 +1000,8 @@ async function localOperation(data, verifiedReceipt, expenseParent) {
             },
             body,
           })
-        const response = await put().catch(put)
-        if (!response.ok) throw new Error('Member grant refused')
+        const settingsResponse = await put().catch(put)
+        if (!settingsResponse.ok) throw new Error('Member grant refused')
         if (grantResource === 'invoice-numbering') {
           return {
             rootPublicKey: forwarding
@@ -1029,29 +1036,31 @@ async function localOperation(data, verifiedReceipt, expenseParent) {
       const secret = new Uint8Array(plaintext)
       try {
         if (data.operation === 'initializeCounterState') {
-          const response = await migrationSource(
+          const uploadResponse = await migrationSource(
             data,
             '/api/v1/private-migration/' + workspace + '/invoice-numbers?counters=1',
           )
           const { data: rows } = JSON.parse(
-            new TextDecoder().decode(await readPrivateBytes(response, 1048576)),
+            new TextDecoder().decode(await readPrivateBytes(uploadResponse, 1048576)),
           )
           const initial = await prepareInvoiceCounter(secret, workspace, '0', rows)
           return { ...initial, counters: rows }
         }
-        const response = await migrationSource(
+        const counterResponse = await migrationSource(
           data,
           '/api/v1/private-numbering/' + workspace + '/counter?snapshot=1',
         )
         const {
           revision: counterRevision,
-          envelope,
+          envelope: encodedCounter,
           closedMonths,
           annual,
           formatDigest,
           approvalMinimums,
-        } = JSON.parse(new TextDecoder().decode(await readPrivateBytes(response, 4 * 1024 * 1024)))
-        const counterEnvelope = Uint8Array.fromBase64(envelope)
+        } = JSON.parse(
+          new TextDecoder().decode(await readPrivateBytes(counterResponse, 4 * 1024 * 1024)),
+        )
+        const counterEnvelope = Uint8Array.fromBase64(encodedCounter)
         const draft = data.draft
         if (
           !draft ||
@@ -1436,11 +1445,13 @@ async function localOperation(data, verifiedReceipt, expenseParent) {
     const signed = new Blob([Uint8Array.of(2), signature, payload])
     if (upload) {
       const form = new FormData()
-      const envelope = new Uint8Array(await signed.arrayBuffer()).toBase64()
+      const encodedFile = new Uint8Array(await signed.arrayBuffer()).toBase64()
       if (data.folderId) form.append('folder_id', data.folderId)
       form.append(
         client || receiptExpense ? 'files[]' : 'file',
-        new Blob([JSON.stringify({ record, revision, envelope })], { type: 'application/json' }),
+        new Blob([JSON.stringify({ record, revision, envelope: encodedFile })], {
+          type: 'application/json',
+        }),
         record + '.' + revision + '.json',
       )
       const endpoint = receiptExpense
@@ -2035,16 +2046,21 @@ async function runOperation(data) {
             doc.size > 25 * 1024 * 1024
           )
             throw new Error('Invalid payment document')
-          const response = await migrationSource(data, '/api/v1/documents/' + doc.id + '/content')
-          const bytes = await readPrivateBytes(response, doc.size)
-          const sha256 = new Uint8Array(await crypto.subtle.digest('SHA-256', bytes)).toHex()
-          const etag = response.headers.get('ETag')
-          if (bytes.length !== doc.size || (etag && etag !== '"' + sha256 + '"'))
+          const attachmentResponse = await migrationSource(
+            data,
+            '/api/v1/documents/' + doc.id + '/content',
+          )
+          const attachmentBytes = await readPrivateBytes(attachmentResponse, doc.size)
+          const sha256 = new Uint8Array(
+            await crypto.subtle.digest('SHA-256', attachmentBytes),
+          ).toHex()
+          const etag = attachmentResponse.headers.get('ETag')
+          if (attachmentBytes.length !== doc.size || (etag && etag !== '"' + sha256 + '"'))
             throw new Error('Payment document changed')
           attachments.set(doc.id, {
             file: { ...doc, created_at: payment.created_at },
             sha256,
-            parts: await copyPrivateFileParts(data, bytes),
+            parts: await copyPrivateFileParts(data, attachmentBytes),
           })
         }
       }

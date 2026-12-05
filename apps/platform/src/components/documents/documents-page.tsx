@@ -648,16 +648,16 @@ export function DocumentsPage() {
     if (!canWrite || !session || picked.length === 0) return
     try {
       // A different tab can switch accounts or enable encrypted uploads while the picker is open.
-      const current = (await refreshSession({ throwOnError: true })).data
+      const activeSession = (await refreshSession({ throwOnError: true })).data
       if (
-        !current ||
-        current.workspace.id !== session.workspace.id ||
-        current.user.id !== session.user.id
+        !activeSession ||
+        activeSession.workspace.id !== session.workspace.id ||
+        activeSession.user.id !== session.user.id
       ) {
         window.location.reload()
         return
       }
-      if (privateDocuments || current.workspace.require_private_document_uploads) {
+      if (privateDocuments || activeSession.workspace.require_private_document_uploads) {
         const key = unlockPicker.current?.files?.[0]
         if (!privateFileUploads || !key || key.size !== 32 || !session?.workspace.id) {
           toast.error(translate('privateUnlockFile'))
