@@ -27,10 +27,11 @@ test('private Documents upload requires an unlock file and downloads the origina
     'Requires the private Documents build',
   )
   await api.settings()
-  await requirePrivateUploads(api)
   await page.goto('/documents')
   const key = page.getByLabel('Select your 32-byte unlock file for private uploads')
-  await expect(key).toBeVisible()
+  await expect(page.locator('input[type=file][multiple]').first()).toBeAttached()
+  await expect(key).toHaveCount(0)
+  await requirePrivateUploads(api)
   const file = {
     name: 'private-receipt.pdf',
     mimeType: 'application/pdf',
@@ -39,7 +40,7 @@ test('private Documents upload requires an unlock file and downloads the origina
   const picker = page.locator('input[type=file][multiple]').first()
   let writes = 0
   page.context().on('request', (r) => {
-    if (r.method() === 'POST' && new URL(r.url()).pathname === '/api/v1/documents') writes++
+    if (r.method() === 'POST' && ['/api/v1/documents', '/api/v1/documents/staged'].includes(new URL(r.url()).pathname)) writes++
   })
   await picker.setInputFiles(file)
   await expect(
@@ -134,6 +135,16 @@ test('private Documents upload requires an unlock file and downloads the origina
   const standardWorkspace = (await (await api.request.get('/api/v1/session')).json()).workspace
   expect(standardWorkspace.id).not.toBe(scoped['X-Helvetly-Workspace'])
   expect(standardWorkspace.require_private_document_uploads).toBe(false)
+  await api.settings()
+  await api.finishOnboarding()
+  const beforeSwitch = writes
+  await Promise.all([
+    page.waitForEvent('domcontentloaded'),
+    picker.setInputFiles(file),
+  ])
+  await expect(picker).toBeAttached()
+  await expect(key).toHaveCount(0)
+  expect(writes).toBe(beforeSwitch)
   await expect(await plainUpload('')).toBeOK()
 })
 

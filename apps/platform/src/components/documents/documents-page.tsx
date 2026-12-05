@@ -281,7 +281,7 @@ export function DocumentsPage() {
   const view = parseView(query)
   const queryClient = useQueryClient()
   const pinned = usePinnedTabs()
-  const session = useSession().data
+  const { data: session, refetch: refreshSession } = useSession()
   const privateDocuments = session?.workspace.require_private_document_uploads ?? privateFileUploads
   const canDelete = canDeleteForever(session?.role)
   const canWrite = useCan('write:documents')
@@ -638,7 +638,13 @@ export function DocumentsPage() {
   const upload = async (picked: File[], target: string | null) => {
     if (!canWrite || !session || picked.length === 0) return
     try {
-      if (privateDocuments) {
+      // A different tab can switch accounts or enable encrypted uploads while the picker is open.
+      const current = (await refreshSession({ throwOnError: true })).data
+      if (!current || current.workspace.id !== session.workspace.id || current.user.id !== session.user.id) {
+        window.location.reload()
+        return
+      }
+      if (privateDocuments || current.workspace.require_private_document_uploads) {
         const key = unlockPicker.current?.files?.[0]
         if (!privateFileUploads || !key || key.size !== 32 || !session?.workspace.id) {
           toast.error(translate('privateUnlockFile'))
