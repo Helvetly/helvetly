@@ -233,7 +233,9 @@ are the reference.
   sets folder, tags and kind; audited `documents.upload_filed`); closing deletes the batch (`…/cancel`). Without AI the
   upload goes straight into the folder as before. An import's uploads are staged too (purpose `import`, never a
   Document): a record promotes its file to a Document only when it is the record's original (an invoice issued
-  elsewhere, an expense's own receipt); the rest is deleted once every record is created or skipped, or the import is
+  elsewhere, an expense's own receipt, a ZIP entry's too, filed in the expense's `Expenses/<year>/<category>`; imported
+  expenses whose receipt was kept without a Document before get one at start, `FileImportedReceipts`, audited as
+  `documents.folder_repaired`); the rest is deleted once every record is created or skipped, or the import is
   discarded or expires. A job deletes staged files left for 24 hours (an open import's sources wait for the import's
   own expiry), and storage releases their bytes once it confirms the delete. Earlier imports' ZIP or CSV sources still
   in Documents that nobody placed, tagged, linked or shared and that are no record's are moved into the staging area at

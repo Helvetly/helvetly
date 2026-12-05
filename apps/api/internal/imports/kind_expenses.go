@@ -121,9 +121,10 @@ var expensesKind = Kind{
 			}
 		}
 		// The link keeps the uploaded Document with its expense: a business record once the expense is booked. A staged
-		// upload becomes one only when it is this expense's receipt; a list of expenses is no record's and goes away.
+		// upload or a ZIP entry becomes one only when it is this expense's receipt; a list of expenses is no record's and
+		// goes away.
 		docID := src.DocumentID
-		if _, receipt := receiptExt[src.ContentType]; docID == nil && src.Staged && receipt && src.Document != nil {
+		if _, receipt := receiptExt[src.ContentType]; docID == nil && receipt && src.Document != nil {
 			id, err := src.Document(ctx)
 			if err != nil {
 				return "", err

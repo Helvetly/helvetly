@@ -868,6 +868,35 @@ func (q Q) Receipt(ctx context.Context, expenseID, id string) (Receipt, error) {
 		LEFT JOIN users u ON u.id = f.uploaded_by WHERE f.expense_id = $1 AND f.id = $2`, expenseID, id))
 }
 
+// UnfiledReceipt: an imported expense's receipt that has no Document in Documents.
+type UnfiledReceipt struct {
+	WorkspaceID, ExpenseID string
+	Receipt                Receipt
+}
+
+// UnfiledImportedReceipts: up to limit receipts after the receipt id after, of live imported expenses that no
+// Document is linked to (imports before the fix kept a ZIP entry's receipt only as the expense's copy).
+func (q Q) UnfiledImportedReceipts(ctx context.Context, after string, limit int) ([]UnfiledReceipt, error) {
+	rows, err := q.db.Query(ctx, `SELECT `+clientFileColumns+`, e.workspace_id, e.id FROM expense_receipts f
+		JOIN expenses e ON e.id = f.expense_id LEFT JOIN users u ON u.id = f.uploaded_by
+		WHERE f.id > $1 AND e.deleted_at IS NULL AND e.source = 'import'
+			AND NOT EXISTS (SELECT 1 FROM document_links l WHERE l.workspace_id = e.workspace_id AND l.target_type = 'expense' AND l.target_id = e.id)
+		ORDER BY f.id LIMIT $2`, after, limit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []UnfiledReceipt
+	for rows.Next() {
+		var u UnfiledReceipt
+		if u.Receipt, err = scanClientFile(rows, &u.WorkspaceID, &u.ExpenseID); err != nil {
+			return nil, err
+		}
+		out = append(out, u)
+	}
+	return out, rows.Err()
+}
+
 func (q Q) DeleteReceipt(ctx context.Context, expenseID, id string) error {
 	_, err := q.db.Exec(ctx, `DELETE FROM expense_receipts WHERE expense_id = $1 AND id = $2`, expenseID, id)
 	return err
