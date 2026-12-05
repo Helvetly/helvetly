@@ -40,6 +40,8 @@ async function localOperation(data) {
   const wrappingKey = await crypto.subtle.importKey('raw', data.unlockSecret, 'AES-GCM', false, [
     'wrapKey',
     'unwrapKey',
+    'encrypt',
+    'decrypt',
   ])
   data.unlockSecret.fill(0)
   const id = [identity, workspace, record, revision]
@@ -53,6 +55,52 @@ async function localOperation(data) {
     url = `/api/v1/private-records/${workspace}/${record}/${revision}`
   }
   const read = (store, key) => requestResult(db.transaction(store).objectStore(store).get(key))
+  if (data.operation === 'backup' || data.operation === 'restore') {
+    const addresses = ['ML-KEM-768', 'ML-DSA-65'].map((algorithm) => [
+      identity,
+      workspace,
+      algorithm,
+    ])
+    const additionalData = new TextEncoder().encode(
+      JSON.stringify(['helvetly/key-backup/v1', identity, workspace]),
+    )
+    if (data.operation === 'backup') {
+      const rows = await Promise.all(addresses.map((address) => read('keys', address)))
+      if (rows.some((row) => !row)) throw new Error('Incomplete device identity')
+      const encoded = rows.map((row) =>
+        [row.spki, row.iv, row.wrapped].map((bytes) => new Uint8Array(bytes).toBase64()),
+      )
+      const iv = crypto.getRandomValues(new Uint8Array(12))
+      const ciphertext = await crypto.subtle.encrypt(
+        { name: 'AES-GCM', iv, additionalData },
+        wrappingKey,
+        new TextEncoder().encode(JSON.stringify(encoded)),
+      )
+      return new Blob([Uint8Array.of(1), iv, ciphertext]).arrayBuffer()
+    }
+    const bytes = new Uint8Array(data.backup)
+    if (bytes.length < 29 || bytes.length > 65536 || bytes[0] !== 1)
+      throw new Error('Invalid backup')
+    const plaintext = await crypto.subtle.decrypt(
+      { name: 'AES-GCM', iv: bytes.subarray(1, 13), additionalData },
+      wrappingKey,
+      bytes.subarray(13),
+    )
+    const rows = JSON.parse(new TextDecoder().decode(plaintext)).map((fields) => {
+      const [spki, iv, wrapped] = fields.map((field) => Uint8Array.fromBase64(field))
+      return { spki: spki.buffer, iv, wrapped: wrapped.buffer }
+    })
+    if (rows.length !== addresses.length) throw new Error('Incomplete backup')
+    // Both rows are inserted in one transaction. A conflict preserves the existing identity.
+    const tx = db.transaction('keys', 'readwrite')
+    const done = new Promise((resolve, reject) => {
+      tx.oncomplete = resolve
+      tx.onabort = () => reject(tx.error)
+    })
+    addresses.forEach((address, i) => tx.objectStore('keys').add(rows[i], address))
+    await done
+    return
+  }
   async function devicePair(algorithm, publicUsage, privateUsage, allowCreate) {
     const address = [identity, workspace, algorithm]
     return navigator.locks.request(JSON.stringify(address), async () => {
@@ -165,6 +213,8 @@ self.onmessage = async ({ data, ports }) => {
     const keys = await device
     let result
     switch (data.operation) {
+      case 'backup':
+      case 'restore':
       case 'push':
       case 'pull':
       case 'recipient':

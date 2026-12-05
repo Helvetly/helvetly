@@ -112,6 +112,12 @@ try {
         const request = { operation: 'open', context, envelope }
         const opened = await call(worker, request)
         return {
+          backup: Array.from(
+            new Uint8Array(
+              (await call(worker, { operation: 'backup', context: remoteContext })).result,
+            ),
+          ),
+          remoteContext,
           received: Array.from(new Uint8Array(received.result)),
           wrongRecipient: await call(worker, {
             operation: 'open',
@@ -152,6 +158,64 @@ try {
     assert.deepEqual(results.fields, ['ciphertext', 'encapsulation', 'iv'])
     assert.ok(results.other.error)
     assert.ok(results.export.error)
+    const restoredProfile = await browser.newContext()
+    try {
+      const recovery = await restoredProfile.newPage()
+      await recovery.goto(page.url())
+      const recovered = await recovery.evaluate(
+        async ({ unlock, backup, context }) => {
+          const worker = new Worker('/private-record.worker.mjs', { type: 'module' })
+          async function call(data) {
+            const channel = new MessageChannel()
+            try {
+              return await new Promise((resolve, reject) => {
+                const timer = setTimeout(() => reject(new Error('Recovery timed out')), 10000)
+                channel.port1.onmessage = (event) => {
+                  clearTimeout(timer)
+                  resolve(event.data)
+                }
+                worker.postMessage({ context, unlockSecret: Uint8Array.from(unlock), ...data }, [
+                  channel.port2,
+                ])
+              })
+            } finally {
+              channel.port1.close()
+            }
+          }
+          try {
+            const bytes = Uint8Array.from(backup)
+            const damaged = bytes.slice()
+            damaged[damaged.length - 1] ^= 1
+            for (const request of [
+              { operation: 'pull' },
+              { operation: 'restore', backup: damaged },
+              {
+                operation: 'restore',
+                backup: bytes,
+                unlockSecret: crypto.getRandomValues(new Uint8Array(32)),
+              },
+              {
+                operation: 'restore',
+                backup: bytes,
+                context: { ...context, workspace: 'elsewhere' },
+              },
+            ])
+              if (!(await call(request)).error) throw new Error('Unexpected recovery success')
+            if ((await call({ operation: 'restore', backup: bytes })).error)
+              throw new Error('Recovery failed')
+            if (!(await call({ operation: 'restore', backup: bytes })).error)
+              throw new Error('Overwrote existing keys')
+            return new TextDecoder().decode((await call({ operation: 'pull' })).result)
+          } finally {
+            worker.terminate()
+          }
+        },
+        { unlock, backup: results.backup, context: results.remoteContext },
+      )
+      assert.equal(recovered, 'private-invoice-description')
+    } finally {
+      await restoredProfile.close()
+    }
     await page.reload()
     const persisted = await page.evaluate(
       (unlock) =>
