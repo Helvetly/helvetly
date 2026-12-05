@@ -1,6 +1,7 @@
 'use client'
 
 import { Button } from '@helvetly/ui/components/button'
+import { LanguageSelect } from '@helvetly/ui/components/language-select'
 import { Input } from '@helvetly/ui/components/input'
 import { privateFileRequest } from '@helvetly/ui/lib/private-file-request'
 import { useState, type FormEvent } from 'react'
@@ -8,12 +9,13 @@ import { useState, type FormEvent } from 'react'
 import { getCsrfToken } from '@/lib/api'
 import { useCan } from '@/lib/permissions'
 import { translate } from '@/lib/i18n'
-import type { LineInput, Party } from '@/lib/invoices'
+import { DOC_LANGUAGES, type DocLanguage, type LineInput, type Party } from '@/lib/invoices'
 import { privateInvoicePreview } from '@/lib/private-invoice-preview'
 
 export function PrivateNewDraft({ workspace, user, onCreated }: { workspace: string; user: string; onCreated: (id: string) => void }) {
   const canReadSettings = useCan('read:invoice-settings')
   const [lineIds, setLineIds] = useState(() => [crypto.randomUUID()])
+  const [language, setLanguage] = useState<DocLanguage>('en')
   const [issueDate, setIssueDate] = useState('')
   const [busy, setBusy] = useState(false)
   const [failed, setFailed] = useState(false)
@@ -52,7 +54,7 @@ export function PrivateNewDraft({ workspace, user, onCreated }: { workspace: str
       }
       const invoice = {
         ...totals, seller: party('seller'), buyer: party('buyer'),
-        issue_date: issueDate, due_date: String(values.get('due_date') ?? ''), currency, id: context.record, kind: 'invoice', status: 'draft', vat_mode: 'exclusive',
+        language, issue_date: issueDate, due_date: String(values.get('due_date') ?? ''), currency, id: context.record, kind: 'invoice', status: 'draft', vat_mode: 'exclusive',
         lines: lines.map((line, i) => ({ ...line, ...totals.lines[i], id: lineIds[i] })), prepayments: [], discount_percent: '0',
       }
       const saved = canReadSettings ? localStorage.getItem(JSON.stringify(['helvetly.private-invoice-text', workspace, user])) : null
@@ -80,6 +82,8 @@ export function PrivateNewDraft({ workspace, user, onCreated }: { workspace: str
           <label>{translate('vatNumber')}<Input name={side + '-vat_number'} /></label>
           <label>{translate('email')}<Input name={side + '-email'} type="email" /></label>
         </fieldset>)}
+        <LanguageSelect value={language} languages={DOC_LANGUAGES} label={translate('documentLanguage')}
+          placeholder={translate('documentLanguage')} onChange={setLanguage} />
         <label>{translate('issueDate')}<Input name="issue_date" type="date" value={issueDate} onChange={event => setIssueDate(event.target.value)} /></label>
         <label>{translate('dueDate')}<Input name="due_date" type="date" min={issueDate || undefined} /></label>
         <label>{translate('currency')}<Input required name="currency" pattern="[A-Z]{3}" defaultValue="CHF" /></label>
