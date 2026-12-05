@@ -65,6 +65,9 @@ async function localOperation(data) {
       JSON.stringify(['helvetly/key-backup/v1', identity, workspace]),
     )
     if (data.operation === 'backup') {
+      // A local-only workspace already has an encryption key; include the signer it will use on first sync.
+      await devicePair('ML-KEM-768', 'encapsulateKey', 'decapsulateKey', false)
+      await devicePair('ML-DSA-65', 'verify', 'sign', true)
       const rows = await Promise.all(addresses.map((address) => read('keys', address)))
       if (rows.some((row) => !row)) throw new Error('Incomplete device identity')
       const encoded = rows.map((row) =>

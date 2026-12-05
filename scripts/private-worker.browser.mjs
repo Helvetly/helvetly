@@ -70,6 +70,9 @@ try {
           plaintext: Uint8Array.of(73),
         })
         if (saved.error) throw new Error(saved.error)
+        const firstBackup = await call(worker, { operation: 'backup', context })
+        if (firstBackup.error || !firstBackup.result.byteLength)
+          throw new Error('Missing backup before first sync')
         const remoteContext = {
           workspace: 'firm',
           record: crypto.randomUUID(),
@@ -112,11 +115,7 @@ try {
         const request = { operation: 'open', context, envelope }
         const opened = await call(worker, request)
         return {
-          backup: Array.from(
-            new Uint8Array(
-              (await call(worker, { operation: 'backup', context: remoteContext })).result,
-            ),
-          ),
+          backup: Array.from(new Uint8Array(firstBackup.result)),
           remoteContext,
           received: Array.from(new Uint8Array(received.result)),
           wrongRecipient: await call(worker, {
