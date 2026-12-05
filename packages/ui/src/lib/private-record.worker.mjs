@@ -1500,7 +1500,7 @@ async function runOperation(data) {
         break
       case 'copyInvoiceSettings': {
         const source = async () => (await (await migrationSource(data, '/api/v1/invoice-settings')).json()).data
-        const settings = await source()
+        const settings = data.startEmpty === true ? { intro: '', footer: '', logo_file_id: null } : await source()
         if (!settings || typeof settings !== 'object' || Array.isArray(settings))
           throw new Error('Invalid settings')
         const logo = []
@@ -1518,7 +1518,7 @@ async function runOperation(data) {
             logo.push(address)
           }
         }
-        if (JSON.stringify(await source()) !== JSON.stringify(settings))
+        if (data.startEmpty !== true && JSON.stringify(await source()) !== JSON.stringify(settings))
           throw new Error('Invoice settings changed during copy')
         await copyPrivateRevision(
           data,

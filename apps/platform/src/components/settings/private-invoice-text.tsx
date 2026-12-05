@@ -73,6 +73,7 @@ function SharedSettings({ workspace, user }: { workspace: string; user: string }
 
 function Editor({ workspace, user, canWrite }: { workspace: string; user: string; canWrite: boolean }) {
   const storageKey = JSON.stringify(['helvetly.private-invoice-text', workspace, user])
+  const [startEmpty, setStartEmpty] = useState(false)
   const [key, setKey] = useState<File>()
   const [address, setAddress] = useState<Address>()
   const [logo, setLogo] = useState<Blob | null>(null)
@@ -164,7 +165,7 @@ function Editor({ workspace, user, canWrite }: { workspace: string; user: string
         if (!existing) {
           try {
             await privateFileRequest(file, {
-              operation: 'copyInvoiceSettings', context, user, csrfToken: getCsrfToken(),
+              operation: 'copyInvoiceSettings', context, user, startEmpty, csrfToken: getCsrfToken(),
             })
           } catch (error) {
             if (!(error instanceof PrivateRevisionConflict) ||
@@ -234,6 +235,10 @@ function Editor({ workspace, user, canWrite }: { workspace: string; user: string
   }
   return (
     <section className="grid max-w-xl gap-4 p-4">
+      {canWrite && !address && <label>
+        <input type="checkbox" checked={startEmpty} disabled={busy} onChange={e => setStartEmpty(e.target.checked)} />
+        {translate('startEmptyPrivateInvoiceSettings')}
+      </label>}
       <label>
         {translate('privateInvoiceTextUnlock')}
         <Input type="file" disabled={busy} onChange={(e) => void unlock(e.target.files?.[0])} />

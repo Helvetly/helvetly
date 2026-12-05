@@ -193,6 +193,12 @@ test('a delayed settings save preserves the newer revision verified in another t
   const key = { name: 'unlock.key', mimeType: 'application/octet-stream', buffer: randomBytes(32) }
   const url = '/settings/documents/?privateTexts=1'
   await page.goto(url)
+  const standardReads: string[] = []
+  await page.context().route('**/api/v1/invoice-settings**', route => {
+    standardReads.push(route.request().url())
+    return route.abort()
+  })
+  await page.getByLabel('Start with blank settings if no private copy exists').check()
   await page.getByLabel(/Select your unlock file/).setInputFiles(key)
   const footer = page.getByRole('textbox', { name: 'Footer', exact: true })
   await footer.fill('First edit')
@@ -224,6 +230,7 @@ test('a delayed settings save preserves the newer revision verified in another t
     release.resolve()
     await expect(footer).toBeEnabled()
     expect(await page.evaluate(k => localStorage.getItem(k), snapshotKey)).toBe(latest)
+    expect(standardReads).toEqual([])
   } finally {
     release.resolve()
     await tab.close()
