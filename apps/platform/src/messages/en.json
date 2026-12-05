@@ -1,4 +1,5 @@
 {
+  "privateGrantRevoked": "Access to this revision has been revoked.",
   "verifiedSenderFingerprint": "Sender fingerprint confirmed through a separate channel",
   "sharedInvoiceLink": "Shared invoice link",
   "privateInvoices": "Private invoices",

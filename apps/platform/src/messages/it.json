@@ -1,4 +1,5 @@
 {
+  "privateGrantRevoked": "L’accesso a questa versione è stato revocato.",
   "verifiedSenderFingerprint": "Impronta del mittente confermata separatamente",
   "sharedInvoiceLink": "Link alla fattura condivisa",
   "privateInvoices": "Fatture private",

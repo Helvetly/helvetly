@@ -10,12 +10,15 @@ import { translate } from '@/lib/i18n'
 export function PrivateInvoiceShare({ workspace, user, invoiceId }: { workspace: string; user: string; invoiceId: string }) {
   const [busy, setBusy] = useState(false)
   const [failed, setFailed] = useState(false)
+  const [revoked, setRevoked] = useState(false)
   const [grant, setGrant] = useState<{ url: string; fingerprint: string }>()
   async function share(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     if (busy) return
     const fields = new FormData(event.currentTarget)
+    const revoke = ((event.nativeEvent as SubmitEvent).submitter as HTMLButtonElement | null)?.value === 'revoke'
     setBusy(true)
+    setRevoked(false)
     setFailed(false)
     setGrant(undefined)
     try {
@@ -23,11 +26,19 @@ export function PrivateInvoiceShare({ workspace, user, invoiceId }: { workspace:
       const recipient = JSON.parse(String(fields.get('recipient')))
       const fingerprint = String(fields.get('fingerprint')).trim()
       if (!(file instanceof File) || recipient.workspace !== workspace ||
-          typeof recipient.member !== 'string' || typeof recipient.publicKey !== 'string' ||
-          recipient.publicKey.length !== 1608 || !/^[a-f0-9]{64}$/i.test(fingerprint)) throw new Error()
+          typeof recipient.member !== 'string' || !/^[a-z0-9_-]+$/i.test(recipient.member) ||
+          (!revoke && (typeof recipient.publicKey !== 'string' || recipient.publicKey.length !== 1608 || !/^[a-f0-9]{64}$/i.test(fingerprint)))) throw new Error()
       const context = await privateFileRequest(file, {
         operation: 'draftSnapshotAddress', user, invoiceId, context: { workspace },
       }) as { workspace: string; record: string; revision: string }
+      if (revoke) {
+        const response = await fetch(`/api/v1/private-records/${workspace}/${context.record}/${context.revision}/invoice-grants/${recipient.member}`, {
+          method: 'DELETE', redirect: 'error', headers: { 'X-CSRF-Token': getCsrfToken(), 'X-Helvetly-User': user },
+        })
+        if (!response.ok) throw new Error()
+        setRevoked(true)
+        return
+      }
       const result = await privateFileRequest(file, {
         operation: 'grantInvoiceRevision', context, user, member: recipient.member,
         expectedFingerprint: Uint8Array.from(fingerprint.match(/../g)!, byte => parseInt(byte, 16)),
@@ -40,14 +51,16 @@ export function PrivateInvoiceShare({ workspace, user, invoiceId }: { workspace:
   }
   return <details>
     <summary>{translate('share')}</summary>
-    <form onSubmit={share} onChange={() => setGrant(undefined)}>
+    <form onSubmit={share} onChange={() => { setGrant(undefined); setRevoked(false) }}>
       <fieldset disabled={busy}>
         <label>{translate('privateRecipientPublicKey')}<Input required name="recipient" /></label>
         <label>{translate('privateRecipientFingerprint')}<Input required name="fingerprint" pattern="[A-Fa-f0-9]{64}" /></label>
         <label>{translate('unlockFile')}<Input required type="file" name="key" /></label>
         <Button type="submit">{translate('share')}</Button>
+        <Button type="submit" value="revoke" formNoValidate variant="outline">{translate('revoke')}</Button>
       </fieldset>
     </form>
+    {revoked && <p role="status">{translate('privateGrantRevoked')}</p>}
     {failed && <p role="alert">{translate('privateRecipientCredentials')}</p>}
     {grant && <>
       <label>{translate('sharedInvoiceLink')}<Input readOnly value={grant.url} /></label>

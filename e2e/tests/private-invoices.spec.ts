@@ -83,6 +83,11 @@ test('create and unlock a private invoice without sending clear invoice requests
     await expect(reader.getByText(description, { exact: true })).toBeVisible()
     await expect(reader.getByText(buyer, { exact: true })).toBeVisible()
     expect(grants).toBe(1)
+    await share.getByRole('button', { name: 'Revoke', exact: true }).click()
+    await expect(share.getByRole('status')).toHaveText('Access to this revision has been revoked.')
+    await reader.getByLabel('Open encrypted snapshot', { exact: true }).setInputFiles(readerKey)
+    await expect(reader.getByRole('alert')).toBeVisible()
+    await expect(reader.getByText(buyer, { exact: true })).toHaveCount(0)
   } finally {
     await member.context.close()
   }

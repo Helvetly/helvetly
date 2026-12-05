@@ -1,4 +1,5 @@
 {
+  "privateGrantRevoked": "Åtkomsten till den här versionen har återkallats.",
   "verifiedSenderFingerprint": "Avsändarens separat bekräftade fingeravtryck",
   "sharedInvoiceLink": "Länk till delad faktura",
   "privateInvoices": "Privata fakturor",

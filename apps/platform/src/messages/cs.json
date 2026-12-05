@@ -1,4 +1,5 @@
 {
+  "privateGrantRevoked": "Přístup k této verzi byl odebrán.",
   "verifiedSenderFingerprint": "Otisk odesílatele potvrzený jiným kanálem",
   "sharedInvoiceLink": "Odkaz na sdílenou fakturu",
   "privateInvoices": "Soukromé faktury",

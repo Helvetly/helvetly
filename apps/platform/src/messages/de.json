@@ -1,4 +1,5 @@
 {
+  "privateGrantRevoked": "Der Zugriff auf diese Version wurde entzogen.",
   "verifiedSenderFingerprint": "Separat bestätigter Fingerabdruck des Absenders",
   "sharedInvoiceLink": "Link zur geteilten Rechnung",
   "privateInvoices": "Private Rechnungen",
