@@ -281,6 +281,18 @@ func (s *Service) downloadDocument(w http.ResponseWriter, r *http.Request, sess 
 	if err != nil {
 		return err
 	}
+	if r.URL.Query().Get("private_grant") == "1" {
+		if sess.PreviewBy != "" {
+			return store.ErrNotFound
+		}
+		grant, err := s.db.Q.PortalPrivateGrant(r.Context(), sess.Workspace.ID, d.ID, sess.ClientID, sess.ParticipantID, s.now())
+		if err != nil {
+			return err
+		}
+		w.Header().Set("Cache-Control", "no-store")
+		auth.WriteJSON(w, http.StatusOK, data(grant))
+		return nil
+	}
 	err = s.db.Tx(r.Context(), func(q store.Q) error {
 		if sess.PreviewBy != "" {
 			return nil // a member's preview tells nobody the client opened it

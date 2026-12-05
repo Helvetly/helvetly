@@ -51,7 +51,7 @@ func (q Q) ShareDocument(ctx context.Context, workspaceID, documentID, clientID,
 		WHERE d.workspace_id = $1 AND d.id = $2 AND d.deleted_at IS NULL AND NOT d.hr_private
 		  AND c.workspace_id = $1 AND c.id = $3 AND c.deleted_at IS NULL
 		ON CONFLICT (document_id, client_id) DO UPDATE
-		SET expires_at = EXCLUDED.expires_at, created_at = EXCLUDED.created_at, shared_by = EXCLUDED.shared_by, auto = false
+		SET expires_at = EXCLUDED.expires_at, created_at = EXCLUDED.created_at, shared_by = EXCLUDED.shared_by, auto = false, private_grant = NULL
 		WHERE document_shares.expires_at <= EXCLUDED.created_at`, workspaceID, documentID, clientID, userID, now, expiry)
 	if err != nil || tag.RowsAffected() > 0 {
 		return err
@@ -370,4 +370,31 @@ func (q Q) ParticipantSharedDocument(ctx context.Context, workspaceID, clientID,
 				OR EXISTS (SELECT 1 FROM folder_files WHERE id = $4))`+documentAccessSQL(ctx, workspaceID), workspaceID, clientID, contactID, documentID).
 		Scan(&d.ID, &d.ObjectKey, &d.Name, &d.ContentType)
 	return d, err
+}
+
+// PortalPrivateGrant only returns the envelope of an active direct share for this exact recipient.
+func (q Q) PortalPrivateGrant(ctx context.Context, workspace, document, client, participant string, now time.Time) ([]byte, error) {
+	var grant []byte
+	query := `SELECT private_grant FROM document_shares WHERE workspace_id=$1 AND document_id=$2 AND client_id=$3 AND private_grant IS NOT NULL AND (expires_at IS NULL OR expires_at>$4)`
+	args := []any{workspace, document, client, now}
+	if participant != "" {
+		query = `SELECT private_grant FROM document_participant_shares WHERE workspace_id=$1 AND document_id=$2 AND client_id=$3 AND contact_id=$4 AND private_grant IS NOT NULL`
+		args[3] = participant
+	}
+	err := q.db.QueryRow(ctx, query, args...).Scan(&grant)
+	return grant, err
+}
+
+func (q Q) SetPrivateDocumentGrant(ctx context.Context, workspace, document, client, participant string, grant []byte) error {
+	query := `UPDATE document_shares SET private_grant=$4 WHERE workspace_id=$1 AND document_id=$2 AND client_id=$3`
+	args := []any{workspace, document, client, grant}
+	if participant != "" {
+		query = `UPDATE document_participant_shares SET private_grant=$4 WHERE workspace_id=$1 AND document_id=$2 AND client_id=$3 AND contact_id=$5`
+		args = append(args, participant)
+	}
+	tag, err := q.db.Exec(ctx, query, args...)
+	if err == nil && tag.RowsAffected() != 1 {
+		return ErrNotFound
+	}
+	return err
 }

@@ -1,6 +1,12 @@
 package documents
 
-import "testing"
+import (
+	"bytes"
+	"errors"
+	"helvetly.com/api/internal/store"
+	"testing"
+	"time"
+)
 
 type sharesOut struct {
 	Data []struct {
@@ -80,4 +86,32 @@ func TestChangeShareExpiry(t *testing.T) {
 	e.fails(b, "PUT", path, map[string]any{}, 400, "invalid_request")
 	e.fails(b, "PUT", path+"?client_id="+cli, map[string]any{"expires_in_seconds": 0}, 422, "validation_failed")
 	e.fails(other, "PUT", path+"?client_id="+cli, map[string]any{}, 404, "not_found")
+}
+
+func TestEncryptedDocumentGrant(t *testing.T) {
+	e := newEnv(t)
+	b := e.workspace()
+	d := e.uploaded(b, "a.pdf", pdf)
+	cli := e.client(b, "Acme")
+	path := "/api/v1/documents/" + d.ID + "/shares"
+	grant := make([]byte, 6432)
+	grant[0] = 1
+	e.fails(b, "POST", path, map[string]any{"client_id": cli, "private_grant": grant[:15]}, 400, "invalid_request")
+	e.do(b, "POST", path, map[string]any{"client_id": cli, "private_grant": grant}, 204, nil)
+	read := func(client, participant string) ([]byte, error) {
+		return e.st.PortalPrivateGrant(t.Context(), b.workspace, d.ID, client, participant, time.Now())
+	}
+	if got, err := read(cli, ""); err != nil || !bytes.Equal(got, grant) {
+		t.Fatal("missing owner grant", err)
+	}
+	for _, recipient := range [][2]string{{"other", ""}, {cli, "participant"}} {
+		if _, err := read(recipient[0], recipient[1]); !errors.Is(err, store.ErrNotFound) {
+			t.Fatal("unexpected grant", err)
+		}
+	}
+	e.do(b, "DELETE", path+"?client_id="+cli, nil, 204, nil)
+	e.do(b, "POST", path, map[string]any{"client_id": cli}, 204, nil)
+	if _, err := read(cli, ""); !errors.Is(err, store.ErrNotFound) {
+		t.Fatal("revoked grant restored", err)
+	}
 }

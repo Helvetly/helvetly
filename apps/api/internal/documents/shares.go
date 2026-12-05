@@ -3,6 +3,7 @@ package documents
 import (
 	"errors"
 	"net/http"
+	"time"
 
 	"helvetly.com/api/internal/auth"
 	"helvetly.com/api/internal/store"
@@ -79,6 +80,7 @@ func (s *Service) share(w http.ResponseWriter, r *http.Request, sess store.Sessi
 		ExpiresInSeconds *int64 `json:"expires_in_seconds"`
 		// ParticipantID shares with one participant of the client only (their portal session sees it), never expiring.
 		ParticipantID string `json:"participant_id"`
+		PrivateGrant  []byte `json:"private_grant"`
 	}
 	if !s.auth.Decode(w, r, &body) {
 		return nil
@@ -86,23 +88,42 @@ func (s *Service) share(w http.ResponseWriter, r *http.Request, sess store.Sessi
 	if body.ClientID == "" {
 		return validationFailed(map[string]string{"client_id": "Choose a client."})
 	}
+	if body.PrivateGrant != nil && (len(body.PrivateGrant) != 6432 || body.PrivateGrant[0] != 1) {
+		return auth.Error(http.StatusBadRequest, "invalid_request", "Invalid encrypted file grant.", nil)
+	}
 	now := s.now()
-	if body.ParticipantID != "" {
-		err := s.db.ShareDocumentWithParticipant(r.Context(), sess.Workspace.ID, r.PathValue("id"), body.ClientID, body.ParticipantID, sess.User.ID, now)
-		if errors.Is(err, store.ErrNotFound) {
-			return validationFailed(map[string]string{"participant_id": "Choose a participant of this client."})
-		}
+	id := r.PathValue("id")
+	var expiry *time.Time
+	var err error
+	if body.ParticipantID == "" {
+		expiry, err = shareExpiry(now, body.ExpiresInSeconds)
 		if err != nil {
 			return err
 		}
-		return s.listShares(w, r, sess)
 	}
-	expiry, err := shareExpiry(now, body.ExpiresInSeconds)
+	err = s.db.Tx(r.Context(), func(q store.Q) error {
+		ctx := r.Context()
+		if body.ParticipantID != "" {
+			err := q.ShareDocumentWithParticipant(ctx, sess.Workspace.ID, id, body.ClientID, body.ParticipantID, sess.User.ID, now)
+			if errors.Is(err, store.ErrNotFound) {
+				return validationFailed(map[string]string{"participant_id": "Choose a participant of this client."})
+			}
+			if err != nil {
+				return err
+			}
+		} else if err := q.ShareDocument(ctx, sess.Workspace.ID, id, body.ClientID, sess.User.ID, now, expiry); err != nil {
+			return err
+		}
+		if body.PrivateGrant != nil {
+			return q.SetPrivateDocumentGrant(ctx, sess.Workspace.ID, id, body.ClientID, body.ParticipantID, body.PrivateGrant)
+		}
+		return nil
+	})
 	if err != nil {
 		return err
 	}
-	if err := s.db.ShareDocument(r.Context(), sess.Workspace.ID, r.PathValue("id"), body.ClientID, sess.User.ID, now, expiry); err != nil {
-		return err
+	if body.ParticipantID != "" {
+		return s.listShares(w, r, sess)
 	}
 	w.WriteHeader(http.StatusNoContent)
 	return nil

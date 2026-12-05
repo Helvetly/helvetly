@@ -436,3 +436,25 @@ func TestImportedInvoiceServesItsOriginal(t *testing.T) {
 		t.Fatalf("original: %d %q %v", res.StatusCode, body, res.Header)
 	}
 }
+
+func TestPortalPrivateFileGrantExpiresAndRevokes(t *testing.T) {
+	e := newEnv(t)
+	e.document("doc_grant", false)
+	grant := bytes.Repeat([]byte{1}, 6432)
+	e.exec(`INSERT INTO document_shares (document_id,client_id,workspace_id,created_at,private_grant) VALUES ('doc_grant','cli_1','wsp_a',now(),$1)`, grant)
+	c, _ := e.signIn("ana@acme.ch")
+	path := "/documents/doc_grant/download?private_grant=1"
+	res, body := e.get(c, path)
+	var result struct{ Data []byte }
+	if res.StatusCode != 200 || res.Header.Get("Cache-Control") != "no-store" || json.Unmarshal([]byte(body), &result) != nil || !bytes.Equal(result.Data, grant) {
+		t.Fatalf("unexpected portal grant response: %d", res.StatusCode)
+	}
+	e.exec(`UPDATE document_shares SET expires_at=now()-interval '1 minute' WHERE document_id='doc_grant'`)
+	if res, _ := e.get(c, path); res.StatusCode != 404 {
+		t.Fatalf("expired grant: %d", res.StatusCode)
+	}
+	e.exec(`DELETE FROM document_shares WHERE document_id='doc_grant'`)
+	if res, _ := e.get(c, path); res.StatusCode != 404 {
+		t.Fatalf("revoked grant: %d", res.StatusCode)
+	}
+}
