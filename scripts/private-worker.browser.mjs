@@ -1,0 +1,67 @@
+// Run with the e2e workspace dependencies installed and Chrome available.
+import assert from "node:assert/strict";
+import { createServer } from "node:http";
+import { readFile } from "node:fs/promises";
+import { createRequire } from "node:module";
+import { once } from "node:events";
+
+const require = createRequire(new URL("../e2e/package.json", import.meta.url));
+const { chromium } = require("@playwright/test");
+const server = createServer(async (request, response) => {
+  if (request.url === "/") return response.end("<html></html>");
+  if (!["/private-record.worker.mjs", "/private-envelope.mjs"].includes(request.url)) {
+    response.writeHead(404).end();
+    return;
+  }
+  const source = await readFile(new URL("../apps/platform/src/lib" + request.url, import.meta.url));
+  response.writeHead(200, { "Content-Type": "text/javascript" }).end(source);
+});
+server.listen(0, "127.0.0.1");
+await once(server, "listening");
+try {
+  const browser = await chromium.launch({ channel: "chrome" });
+  try {
+    const page = await browser.newPage();
+    page.setDefaultTimeout(10000);
+    await page.goto("http://127.0.0.1:" + server.address().port);
+    const results = await page.evaluate(async () => {
+      const worker = new Worker("/private-record.worker.mjs", { type: "module" });
+      const other = new Worker("/private-record.worker.mjs", { type: "module" });
+      function call(target, data) {
+        const channel = new MessageChannel();
+        return new Promise((resolve, reject) => {
+          const timer = setTimeout(() => reject(new Error("Worker timed out")), 10000);
+          channel.port1.onmessage = ({ data }) => {
+            clearTimeout(timer);
+            channel.port1.close();
+            resolve(data);
+          };
+          target.postMessage(data, [channel.port2]);
+        });
+      }
+      try {
+        const context = { workspace: "firm", record: "invoice", revision: "1" };
+        const { result: envelope } = await call(worker, { operation: "seal", context, plaintext: Uint8Array.of(42) });
+        const request = { operation: "open", context, envelope };
+        const opened = await call(worker, request);
+        return {
+          bytes: Array.from(new Uint8Array(opened.result)),
+          fields: Object.keys(envelope).sort(),
+          other: await call(other, request),
+          export: await call(worker, { operation: "export" }),
+        };
+      } finally {
+        worker.terminate();
+        other.terminate();
+      }
+    });
+    assert.deepEqual(results.bytes, [42]);
+    assert.deepEqual(results.fields, ["ciphertext", "encapsulation", "iv"]);
+    assert.ok(results.other.error);
+    assert.ok(results.export.error);
+  } finally {
+    await browser.close();
+  }
+} finally {
+  server.close();
+}
