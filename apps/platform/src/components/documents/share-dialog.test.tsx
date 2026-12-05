@@ -3,11 +3,17 @@ import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 import { setupServer } from 'msw/node'
-import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest'
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 
 import type { DocFile } from '@/lib/documents'
 
 import { ShareDialog } from './share-dialog'
+
+const privateMode = vi.hoisted(() => ({ enabled: false }))
+vi.mock('@/lib/private-file', async importOriginal => ({
+  ...await importOriginal<typeof import('@/lib/private-file')>(),
+  get privateFileUploads() { return privateMode.enabled },
+}))
 
 let shares: { client_id: string; client_name: string; shared_at: string }[] = []
 let owners: { client_id: string; client_name: string }[] = []
@@ -43,6 +49,7 @@ const server = setupServer(
 )
 beforeAll(() => server.listen({ onUnhandledFrame: 'error' }))
 afterEach(() => {
+  privateMode.enabled = false
   server.resetHandlers()
   shares = []
   owners = []
@@ -105,6 +112,24 @@ describe('ShareDialog', () => {
     expect(confirm).toHaveTextContent('This file belongs to Keller AG.')
     await userEvent.click(within(confirm).getByRole('button', { name: 'Share' }))
     await waitFor(() => expect(posted).toEqual([{ client_id: 'cli_2' }]))
+  })
+
+  it('requires the new client’s recipient key and verified fingerprint after switching clients', async () => {
+    privateMode.enabled = true
+    owners = [{ client_id: 'cli_1', client_name: 'Keller AG' }]
+    open(file())
+    const picker = screen.getByRole('button', { name: /^Client/ })
+    await waitFor(() => expect(picker).toHaveTextContent('Keller AG'))
+    const key = screen.getByLabelText('Recipient public key')
+    const fingerprint = screen.getByLabelText(/Recipient fingerprint/)
+    await userEvent.type(key, 'first recipient key')
+    await userEvent.type(fingerprint, 'abcd')
+    await userEvent.click(picker)
+    await userEvent.click(await screen.findByRole('option', { name: /Meier GmbH/ }))
+    expect(key).toHaveValue('')
+    expect(fingerprint).toHaveValue('')
+    expect(key).toBeRequired()
+    expect(fingerprint).toBeRequired()
   })
 
   it('stops sharing at once, without a confirmation', async () => {

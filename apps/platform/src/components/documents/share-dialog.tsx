@@ -289,6 +289,7 @@ function ClientMode({ subject, onClose }: { subject: Subject; onClose: () => voi
   const submit = (clientId: string) =>
     add.mutate(clientId, {
       onSuccess: () => {
+        resetRecipient()
         setChosen(null)
         setParticipant('')
       },
@@ -353,6 +354,7 @@ function ClientMode({ subject, onClose }: { subject: Subject; onClose: () => voi
               options.length === 0 ? translate('noClientsToShareWith') : translate('chooseAClient')
             }
             onChange={(next) => {
+              resetRecipient()
               setChosen(next)
               setParticipant('')
             }}
