@@ -103,7 +103,7 @@ test('a portal recipient restores their keys and downloads the shared original i
   expect(response.status()).toBe(201)
   const listing = await api.request.get('/api/v1/documents')
   await expect(listing).toBeOK()
-  const [document] = (await listing.json()).data as { name: string }[]
+  const [document] = (await listing.json()).data as { id: string; name: string }[]
   expect(document).toBeDefined()
   let sender = ''
   let fingerprint = ''
@@ -140,6 +140,18 @@ test('a portal recipient restores their keys and downloads the shared original i
         const downloaded = await downloading
         expect(downloaded.suggestedFilename()).toBe(original.name)
         expect(await readFile((await downloaded.path())!)).toEqual(original.buffer)
+        const stop = owner.getByRole('button', { name: 'Stop sharing with ' + text(client.name) })
+        await stop.click()
+        await expect(stop).toHaveCount(0)
+        const downloadPath = path + 'api/v1/public/portal/documents/' + document!.id + '/download'
+        for (const query of ['?private_grant=1', '?private_content=1', '']) {
+          expect((await context.request.get(downloadPath + query, { maxRedirects: 0 })).status()).toBe(404)
+        }
+        await decrypt.getByRole('button', { name: 'Download' }).click()
+        await expect(decrypt.getByRole('alert')).toBeVisible()
+        await page.reload()
+        await expect(page.getByRole('heading', { name: 'Documents', exact: true })).toBeVisible()
+        await expect(decrypt).toHaveCount(0)
 
       } else {
         fingerprint = await identity.locator('code').innerText()
