@@ -1,4 +1,4 @@
-import { randomBytes } from 'node:crypto'
+import { createHash, randomBytes } from 'node:crypto'
 import { expect, join, test } from './fixtures'
 
 test('resume an encrypted expense after reloading a failed save', async ({ page, api }) => {
@@ -119,7 +119,20 @@ test('expense permissions control the private draft page for workspace members',
       await page.goto('/account/')
       await expect(navigation).toHaveCount(scope === 'read:invoices' ? 0 : 1)
       await page.goto('/expenses/snapshot/')
-      if (scope === 'read:expenses') await expect(page.getByText(/Open the saved link/)).toBeVisible()
+      if (scope === 'read:expenses') {
+        await expect(page.getByText(/Open the saved link/)).toBeVisible()
+        const card = page.locator('details').filter({ has: page.locator('summary', { hasText: 'Recipient public key' }) })
+        await card.locator('summary').click()
+        await card.getByLabel('Unlock file', { exact: true }).setInputFiles({
+          name: 'reader.key', mimeType: 'application/octet-stream', buffer: randomBytes(32),
+        })
+        const encoded = card.getByLabel('Recipient public key', { exact: true })
+        await expect(encoded).toBeVisible()
+        const identity = JSON.parse(await encoded.inputValue())
+        expect(identity.member).toBe(member.id)
+        const fingerprint = createHash('sha256').update(Buffer.from(identity.publicKey, 'base64')).digest('hex')
+        await expect(card.getByLabel(/Recipient fingerprint/)).toHaveValue(fingerprint)
+      }
       if (scope === 'write:expenses') await expect(supplier).toBeVisible()
       else await expect(supplier).toHaveCount(0)
       if (scope === 'read:invoices') await expect(page.getByRole('heading', { name: 'Private expense drafts' })).toHaveCount(0)

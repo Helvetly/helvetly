@@ -5,7 +5,7 @@ import { privateFileRequest } from '@helvetly/ui/lib/private-file-request'
 import { useState } from 'react'
 import { translate } from '@/lib/i18n'
 
-export function PrivateInvoiceRecipient({ workspace, user }: { workspace: string; user: string }) {
+export function PrivateWorkspaceRecipient({ workspace, user }: { workspace: string; user: string }) {
   const [busy, setBusy] = useState(false)
   const [failed, setFailed] = useState(false)
   const [identity, setIdentity] = useState<{ recipient: string; fingerprint: string }>()

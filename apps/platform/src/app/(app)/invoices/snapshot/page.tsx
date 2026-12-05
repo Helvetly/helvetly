@@ -5,7 +5,7 @@ import { privateFileRequest, supportsPrivateInvoices } from '@helvetly/ui/lib/pr
 import { useEffect, useState } from 'react'
 
 import { PrivateInvoiceShare } from '@/components/invoices/private-invoice-share'
-import { PrivateInvoiceRecipient } from '@/components/invoices/private-invoice-recipient'
+import { PrivateWorkspaceRecipient } from '@/components/private-workspace-recipient'
 import { PrivateKeyBackup } from '@/components/invoices/private-key-backup'
 import { PrivateNewDraft } from '@/components/invoices/private-new-draft'
 import { InvoiceLineSummary } from '@/components/invoices/invoice-detail'
@@ -87,7 +87,7 @@ function Snapshot({ workspace, user }: { workspace: string; user: string }) {
 
   return (
     <section>
-      <PrivateInvoiceRecipient workspace={workspace} user={user} />
+      <PrivateWorkspaceRecipient workspace={workspace} user={user} />
       <PrivateKeyBackup workspace={workspace} user={user} />
       {canWrite && <PrivateNewDraft key={created} workspace={workspace} user={user} onCreated={(id) => {
         window.history.replaceState(null, '', '#' + id)

@@ -4,6 +4,7 @@ import { Button } from '@helvetly/ui/components/button'
 import { Input } from '@helvetly/ui/components/input'
 import { privateFileRequest, supportsPrivateInvoices } from '@helvetly/ui/lib/private-file-request'
 import { useEffect, useState, type FormEvent } from 'react'
+import { PrivateWorkspaceRecipient } from '@/components/private-workspace-recipient'
 import { getCsrfToken } from '@/lib/api'
 import { translate } from '@/lib/i18n'
 import { useCan } from '@/lib/permissions'
@@ -99,11 +100,14 @@ function Draft({ workspace, user }: { workspace: string; user: string }) {
   if (supported === undefined) return null
   if (!supported) return <p role="alert">{translate('privateInvoiceCryptoUnavailable')}</p>
   const existing = new URLSearchParams(window.location.hash.slice(1)).has('record')
+  const recipient = <PrivateWorkspaceRecipient workspace={workspace} user={user} />
   if (!existing && !canWrite) return <section>
     <h1>{translate('privateExpenses')}</h1>
     <p>{translate('openPrivateExpenseLink')}</p>
+    {recipient}
   </section>
-  return <form onSubmit={submit}>
+  return <>
+  <form onSubmit={submit}>
     <h1>{translate('privateExpenses')}</h1>
     <fieldset disabled={busy}>
       {!existing && <>
@@ -134,4 +138,6 @@ function Draft({ workspace, user }: { workspace: string; user: string }) {
     {attachments.map(file => <a key={file.url} href={file.url} download={file.name}>{file.name}</a>)}
     {saved && <pre>{saved}</pre>}
   </form>
+  {recipient}
+  </>
 }
