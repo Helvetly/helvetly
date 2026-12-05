@@ -23,6 +23,8 @@ function Draft({ workspace, user }: { workspace: string; user: string }) {
   const [draftAddress] = useState(() => ({ record: crypto.randomUUID(), revision: crypto.randomUUID() }))
   const [busy, setBusy] = useState(false)
   const [failed, setFailed] = useState(false)
+  const [attachment, setAttachment] = useState<{ url: string; name: string }>()
+  useEffect(() => () => { if (attachment) URL.revokeObjectURL(attachment.url) }, [attachment])
   const [saved, setSaved] = useState('')
   useEffect(() => { void supportsPrivateInvoices().then(setSupported) }, [])
 
@@ -36,6 +38,7 @@ function Draft({ workspace, user }: { workspace: string; user: string }) {
     setBusy(true)
     setFailed(false)
     setSaved('')
+    setAttachment(undefined)
     try {
       const address = new URLSearchParams(window.location.hash.slice(1))
       const record = address.get('record') ?? draftAddress.record
@@ -43,11 +46,13 @@ function Draft({ workspace, user }: { workspace: string; user: string }) {
       const context = { workspace, record, revision }
       if (!address.has('record')) {
         if (!canWrite) throw new Error()
+        const upload = values.get('receipt')
+        const receipt = upload instanceof File && upload.name ? upload : null
         const expense = { id: record, status: 'draft', supplier_name: values.get('supplier'),
-          currency: values.get('currency'), lines: [{ description: values.get('description'), amount: values.get('amount') }], receipts_count: 0 }
+          currency: values.get('currency'), lines: [{ description: values.get('description'), amount: values.get('amount') }], receipts_count: receipt ? 1 : 0 }
         const remember = () => window.history.replaceState(null, '', '#' + new URLSearchParams({ record, revision }))
         try {
-          await privateFileRequest(key, { operation: 'createExpenseDraft', user, context, expense, csrfToken: getCsrfToken() })
+          await privateFileRequest(key, { operation: 'createExpenseDraft', user, context, expense, receipt, csrfToken: getCsrfToken() })
         } catch (error) {
           if (await privateFileRequest(key, { operation: 'pendingExpenseDraft', user, context })) remember()
           throw error
@@ -56,7 +61,12 @@ function Draft({ workspace, user }: { workspace: string; user: string }) {
       } else if (await privateFileRequest(key, { operation: 'pendingExpenseDraft', user, context })) {
         await privateFileRequest(key, { operation: 'resumePush', user, context, csrfToken: getCsrfToken() })
       }
-      const result = await privateFileRequest(key, { operation: 'readExpense', user, context, expenseId: record }) as { expense: unknown }
+      const result = await privateFileRequest(key, { operation: 'readExpense', user, context, expenseId: record }) as { expense: unknown; receipts: { id: string }[] }
+      if (result.receipts[0]) {
+        const file = await privateFileRequest(key, { operation: 'readExpenseReceipt', user, context, expenseId: record, receiptId: result.receipts[0].id })
+        if (!(file instanceof File)) throw new Error()
+        setAttachment({ url: URL.createObjectURL(file), name: file.name })
+      }
       setSaved(JSON.stringify(result.expense, null, 2))
       form.reset()
     } catch {
@@ -74,6 +84,7 @@ function Draft({ workspace, user }: { workspace: string; user: string }) {
     <h1>{translate('privateExpenses')}</h1>
     <fieldset disabled={busy}>
       {!existing && <>
+        <label>{translate('receipt')} (750 kB max)<Input name="receipt" type="file" /></label>
         <label>{translate('supplier')}<Input name="supplier" required /></label>
         <label>{translate('description')}<Input name="description" /></label>
         <label>{translate('amount')}<Input name="amount" required inputMode="decimal" pattern="[0-9]+([.][0-9]{1,2})?" /></label>
@@ -83,6 +94,7 @@ function Draft({ workspace, user }: { workspace: string; user: string }) {
       <Button type="submit">{translate(existing ? 'details' : 'saveDraft')}</Button>
     </fieldset>
     {failed && <p role="alert">{translate('draftCopyFailed')}</p>}
+    {attachment && <a href={attachment.url} download={attachment.name}>{attachment.name}</a>}
     {saved && <pre>{saved}</pre>}
   </form>
 }

@@ -15,9 +15,11 @@ test('resume an encrypted expense after reloading a failed save', async ({ page,
   })
 
   await page.goto('/expenses/snapshot/')
+  const receipt = { name: 'receipt-' + randomBytes(8).toString('hex') + '.txt', mimeType: 'text/plain', buffer: randomBytes(160) }
+  await page.locator('input[name=receipt]').setInputFiles(receipt)
   await page.locator('input[name=supplier]').fill(supplier)
   await page.locator('input[name=amount]').fill('108.10')
-  await page.locator('input[type=file]').setInputFiles(key)
+  await page.locator('input[name=key]').setInputFiles(key)
   await context.route('**/expense-draft', route => route.abort('internetdisconnected'))
   await page.locator('form button[type=submit]').click()
   await expect(page.locator('form [role=alert]')).toBeVisible()
@@ -27,7 +29,7 @@ test('resume an encrypted expense after reloading a failed save', async ({ page,
 
   await context.unroute('**/expense-draft')
   await page.reload()
-  await page.locator('input[type=file]').setInputFiles(key)
+  await page.locator('input[name=key]').setInputFiles(key)
   const written = context.waitForEvent('response', response =>
     response.request().method() === 'PUT' && response.url().endsWith('/expense-draft'))
   await page.locator('form button[type=submit]').click()
@@ -43,6 +45,11 @@ test('resume an encrypted expense after reloading a failed save', async ({ page,
   const bytes = await stored.body()
   expect(bytes[0]).toBe(2)
   expect(bytes.includes(supplier)).toBe(false)
+  expect(bytes.includes(receipt.name)).toBe(false)
+  expect(bytes.includes(receipt.buffer.toString('base64'))).toBe(false)
+  const link = page.getByRole('link', { name: receipt.name })
+  const content = await link.evaluate(async a => Array.from(new Uint8Array(await (await fetch((a as HTMLAnchorElement).href)).arrayBuffer())))
+  expect(Buffer.from(content)).toEqual(receipt.buffer)
   expect(bytes.includes(key.buffer)).toBe(false)
   expect(clearRequests).toEqual([])
 })

@@ -1204,7 +1204,7 @@ self.onmessage = async ({ data, ports }) => {
         const manifest = JSON.parse(new TextDecoder().decode(await pull(data.context)))
         if (
           manifest.type !== 'expense' ||
-          ![1, 2].includes(manifest.version) ||
+          ![1, 2, 3].includes(manifest.version) ||
           typeof data.expenseId !== 'string' ||
           manifest.expense?.id !== data.expenseId
         )
@@ -1218,23 +1218,34 @@ self.onmessage = async ({ data, ports }) => {
         }
         const selected = receipts.find(({ file }) => file.id === data.receiptId)
         if (!selected) throw new Error('Receipt unavailable')
-        result = await readPrivateFileParts(data, selected)
+        if (manifest.version === 3) {
+          const bytes = Uint8Array.fromBase64(selected.content)
+          if (bytes.length !== selected.file.size) throw new Error('Invalid receipt size')
+          result = new File([bytes], selected.file.name, { type: selected.file.type })
+        } else result = await readPrivateFileParts(data, selected)
         break
       }
       case 'createExpenseDraft': {
         const expense = data.expense
+        const receipt = data.receipt
+        if (receipt != null && (!(receipt instanceof File) || receipt.size > 750000))
+          throw new Error('Invalid expense receipt')
         if (
           expense?.id !== data.context.record ||
           expense.status !== 'draft' ||
           !Array.isArray(expense.lines) ||
-          expense.receipts_count !== 0
+          expense.receipts_count !== (receipt ? 1 : 0)
         )
           throw new Error('Invalid draft expense')
+        const receipts = receipt ? [{
+          file: { id: crypto.randomUUID(), name: receipt.name, type: receipt.type, size: receipt.size },
+          content: new Uint8Array(await receipt.arrayBuffer()).toBase64(),
+        }] : []
         await copyPrivateRevision(
           data,
           data.context,
           new TextEncoder().encode(
-            JSON.stringify({ type: 'expense', version: 2, expense, receipts: [] }),
+            JSON.stringify({ type: 'expense', version: receipt ? 3 : 2, expense, receipts }),
           ),
         )
         result = true
