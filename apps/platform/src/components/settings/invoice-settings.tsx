@@ -43,8 +43,8 @@ import {
   ReceiptText,
 } from 'lucide-react'
 import Link from 'next/link'
-import { useRouter } from 'next/navigation'
-import { useEffect, useEffectEvent, useState, type ReactNode } from 'react'
+import { useRouter, useSearchParams } from 'next/navigation'
+import { Suspense, useEffect, useEffectEvent, useState, type ReactNode } from 'react'
 
 import { formatUid, TERM_PRESETS } from '@/components/clients/client-form-model'
 import {
@@ -569,14 +569,28 @@ export function CompanySettingsPage() {
 }
 
 export function DocumentDefaultsPage({ signature }: { signature: ReactNode }) {
-  const [editing, setEditing] = useState(false)
+  if (!privateFileUploads) return <SettingsPageFor page="documents" signature={signature} />
+  return (
+    <Suspense fallback={<Loader size="page" />}>
+      <PrivateDocumentDefaults signature={signature} />
+    </Suspense>
+  )
+}
+
+function PrivateDocumentDefaults({ signature }: { signature: ReactNode }) {
+  const params = useSearchParams()
+  const editing = params.get('privateTexts') === '1'
+  function switchMode() {
+    const url = new URL(window.location.href)
+    if (editing) url.searchParams.delete('privateTexts')
+    else url.searchParams.set('privateTexts', '1')
+    window.location.assign(url)
+  }
   return (
     <>
-      {privateFileUploads && (
-        <Button variant="outline" onClick={() => setEditing(!editing)}>
-          {translate(editing ? 'back' : 'privateInvoiceTextTitle')}
-        </Button>
-      )}
+      <Button variant="outline" onClick={switchMode}>
+        {translate(editing ? 'back' : 'privateInvoiceTextTitle')}
+      </Button>
       {editing ? (
         <PrivateInvoiceText />
       ) : (
