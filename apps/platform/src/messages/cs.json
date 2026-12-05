@@ -22,6 +22,7 @@
   "privateInvoiceTextConflict": "Byla uložena jiná změna. Porovnejte níže uložené texty se svým návrhem.",
   "privateInvoiceTextError": "Soukromé texty se nepodařilo otevřít nebo uložit.",
   "privateRecipientPublicKey": "Veřejný klíč příjemce",
+  "confirmPrivateKeyFingerprint": "Potvrďte tento otisk s odesílatelem jiným komunikačním kanálem.",
   "privateRecipientFingerprint": "Otisk příjemce potvrzený jiným kanálem",
   "privateSenderFingerprint": "Předejte tento otisk příjemci jiným komunikačním kanálem.",
   "privateRecipientCredentials": "Zkontrolujte odemykací soubor, veřejný klíč a otisk.",

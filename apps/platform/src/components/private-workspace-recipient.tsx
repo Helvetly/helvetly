@@ -37,7 +37,7 @@ export function PrivateWorkspaceRecipient({ workspace, user }: { workspace: stri
     {failed && <p role="alert">{translate('privateRecipientCredentials')}</p>}
     {identity && <>
       <label>{translate('privateRecipientPublicKey')}<Input readOnly value={identity.recipient} /></label>
-      <label>{translate('privateRecipientFingerprint')}<Input readOnly value={identity.fingerprint} /></label>
+      <label>{translate('confirmPrivateKeyFingerprint')}<Input readOnly value={identity.fingerprint} /></label>
     </>}
   </details>
 }

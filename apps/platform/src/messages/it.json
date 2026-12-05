@@ -22,6 +22,7 @@
   "privateInvoiceTextConflict": "È stata salvata un’altra modifica. Confronta i testi salvati qui sotto con la tua bozza.",
   "privateInvoiceTextError": "Impossibile aprire o salvare i testi privati.",
   "privateRecipientPublicKey": "Chiave pubblica del destinatario",
+  "confirmPrivateKeyFingerprint": "Conferma questa impronta con il mittente tramite un canale separato.",
   "privateRecipientFingerprint": "Impronta del destinatario confermata separatamente",
   "privateSenderFingerprint": "Comunica questa impronta al destinatario tramite un canale separato.",
   "privateRecipientCredentials": "Verifica il file di sblocco, la chiave pubblica e l’impronta.",

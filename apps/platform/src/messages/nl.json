@@ -22,6 +22,7 @@
   "privateInvoiceTextConflict": "Een andere wijziging is opgeslagen. Vergelijk de opgeslagen teksten hieronder met je concept.",
   "privateInvoiceTextError": "De privéteksten kunnen niet worden geopend of opgeslagen.",
   "privateRecipientPublicKey": "Openbare sleutel van de ontvanger",
+  "confirmPrivateKeyFingerprint": "Bevestig deze vingerafdruk bij de afzender via een apart kanaal.",
   "privateRecipientFingerprint": "Apart bevestigde vingerafdruk van de ontvanger",
   "privateSenderFingerprint": "Geef deze vingerafdruk via een apart kanaal aan de ontvanger.",
   "privateRecipientCredentials": "Controleer het ontgrendelbestand, de openbare sleutel en de vingerafdruk.",

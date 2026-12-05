@@ -22,6 +22,7 @@
   "privateInvoiceTextConflict": "Eine andere Änderung wurde gespeichert. Vergleichen Sie die gespeicherten Texte unten mit Ihrem Entwurf.",
   "privateInvoiceTextError": "Private Rechnungstexte konnten nicht geöffnet oder gespeichert werden.",
   "privateRecipientPublicKey": "Öffentlicher Empfängerschlüssel",
+  "confirmPrivateKeyFingerprint": "Bestätigen Sie diesen Fingerabdruck mit dem Absender über einen separaten Kanal.",
   "privateRecipientFingerprint": "Separat bestätigter Empfänger-Fingerabdruck",
   "privateSenderFingerprint": "Teilen Sie dem Empfänger diesen Fingerabdruck über einen separaten Kanal mit.",
   "privateRecipientCredentials": "Prüfen Sie Schlüsseldatei, Empfängerschlüssel und Fingerabdruck.",

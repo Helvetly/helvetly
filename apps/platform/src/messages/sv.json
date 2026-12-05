@@ -22,6 +22,7 @@
   "privateInvoiceTextConflict": "En annan ändring har sparats. Jämför texterna nedan med ditt utkast.",
   "privateInvoiceTextError": "Det gick inte att öppna eller spara de privata texterna.",
   "privateRecipientPublicKey": "Mottagarens publika nyckel",
+  "confirmPrivateKeyFingerprint": "Bekräfta fingeravtrycket med avsändaren via en separat kanal.",
   "privateRecipientFingerprint": "Mottagarens separat bekräftade fingeravtryck",
   "privateSenderFingerprint": "Ge mottagaren detta fingeravtryck via en separat kanal.",
   "privateRecipientCredentials": "Kontrollera upplåsningsfilen, den publika nyckeln och fingeravtrycket.",

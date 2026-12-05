@@ -28,6 +28,7 @@
   "privateInvoiceTextConflict": "Another edit was saved. Compare the saved texts below with your draft before saving again.",
   "privateInvoiceTextError": "Could not open or save the private invoice texts.",
   "privateRecipientPublicKey": "Recipient public key",
+  "confirmPrivateKeyFingerprint": "Confirm this fingerprint with the sender through a separate channel.",
   "privateRecipientFingerprint": "Recipient fingerprint confirmed through a separate channel",
   "privateSenderFingerprint": "Give this fingerprint to the recipient through a separate channel.",
   "privateRecipientCredentials": "Check the unlock file, recipient public key and fingerprint.",
