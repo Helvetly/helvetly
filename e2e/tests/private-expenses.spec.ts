@@ -247,3 +247,43 @@ test('a workspace reader cannot open another member’s personal expense by its 
     await reader.context.close()
   }
 })
+
+test('copy a booked expense with a multipart receipt and reopen the verified snapshot', async ({ page, api }) => {
+  test.skip(process.env.NEXT_PUBLIC_PRIVATE_FILE_UPLOADS !== '1', 'Requires private workspace build')
+  await api.settings()
+  const categories = await api.request.get('/api/v1/expense-categories')
+  await expect(categories).toBeOK()
+  const expense = await api.save('/expenses', {
+    supplier_name: 'Source supplier', supplier_country: 'CH', document_date: '2026-12-05',
+    category_id: (await categories.json()).data[0].id, input_tax: 'full',
+    lines: [{ amount: '108.10', vat_rate: '8.1' }],
+  })
+  const path = '/expenses/' + expense.id
+  const receipt = { name: 'source-receipt.pdf', mimeType: 'application/pdf',
+    buffer: Buffer.concat([Buffer.from('%PDF-1.4\n'), randomBytes(600000)]) }
+  const uploaded = await api.request.post('/api/v1' + path + '/receipts', {
+    headers: { 'X-CSRF-Token': api.csrf }, multipart: { 'files[]': receipt },
+  })
+  await expect(uploaded).toBeOK()
+  await api.save(path + '/book')
+  const source = await api.request.get('/api/v1' + path)
+  await expect(source).toBeOK()
+  const key = { name: 'unlock.key', mimeType: 'application/octet-stream', buffer: randomBytes(32) }
+  await page.goto('/expenses/?id=' + expense.id)
+  const copy = page.locator('details').filter({ hasText: 'Create encrypted copy of this expense' })
+  await copy.locator('summary').click()
+  await copy.getByLabel('Unlock file').setInputFiles(key)
+  const snapshot = copy.getByRole('link', { name: 'Open encrypted snapshot' })
+  await expect(snapshot).toBeVisible()
+  await snapshot.click()
+  await page.locator('input[name=key]').setInputFiles(key)
+  await page.locator('form button[type=submit]').click()
+  await expect(page.locator('pre')).toContainText('Source supplier')
+  expect(JSON.parse(await page.locator('pre').innerText())).toEqual((await source.json()).data)
+  const download = page.getByRole('link', { name: receipt.name })
+  const digest = await download.evaluate(async link => {
+    const bytes = await (await fetch((link as HTMLAnchorElement).href)).arrayBuffer()
+    return Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', bytes)))
+  })
+  expect(Buffer.from(digest)).toEqual(createHash('sha256').update(receipt.buffer).digest())
+})
