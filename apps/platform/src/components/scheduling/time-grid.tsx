@@ -607,7 +607,6 @@ function DayColumn({
                     height >= 34 ? 'leading-tight' : 'justify-center',
                     canMove ? 'cursor-grab active:cursor-grabbing' : 'cursor-pointer',
                     occurrence.status === 'requested' && 'border border-l-[3px] border-dashed',
-                    closed && 'opacity-60',
                   )}
                   style={{
                     backgroundColor: hostTint(occurrence.host?.id, closed ? 12 : 22),
@@ -635,7 +634,7 @@ function DayColumn({
                     )}
                   </span>
                   {height >= 34 && (
-                    <span className="w-full truncate text-muted-foreground">
+                    <span className="w-full truncate">
                       {timeLabel(occurrence.starts_at, zone)} · {withWhom(occurrence)}
                     </span>
                   )}

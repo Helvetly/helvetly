@@ -355,7 +355,7 @@ function Timeline({
               {skippable && (
                 <>
                   {' '}
-                  <span className="whitespace-nowrap text-muted-foreground/80">
+                  <span className="whitespace-nowrap text-muted-foreground">
                     · {translate('optionalStep')}
                   </span>
                 </>

@@ -15,6 +15,7 @@ const bucket = schema.replaceAll('_', '-')
 const binary = join(tmpdir(), `helvetly-e2e-${process.pid}`)
 // The disposable services of compose.e2e.yml, never the development database or bucket.
 const database = new URL('postgres://helvetly:helvetly@localhost:5434/helvetly?sslmode=disable')
+database.port = process.env.HELVETLY_E2E_DB_PORT || database.port
 database.searchParams.set('search_path', schema)
 const offset = Number(process.env.HELVETLY_E2E_PORT_OFFSET ?? 0) // as in playwright.config.ts
 const apiPort = String(3338 + offset)
@@ -41,7 +42,7 @@ const env = {
   // ...nor the public Photon instance.
   ADDRESS_SUGGEST_URL: 'off',
   STRIPE_WEBHOOK_SECRET: '',
-  S3_ENDPOINT: 'http://localhost:9310',
+  S3_ENDPOINT: `http://localhost:${process.env.HELVETLY_E2E_S3_PORT || 9310}`,
   S3_REGION: 'us-east-1',
   S3_BUCKET: bucket,
   S3_ACCESS_KEY: 'helvetly',

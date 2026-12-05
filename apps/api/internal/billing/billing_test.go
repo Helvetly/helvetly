@@ -87,6 +87,8 @@ type fakeStripe struct {
 	currency  map[string]string // the currency Stripe fixed for a customer id; none until set
 	noOptions bool              // the prices have no currency options (a catalogue from before them)
 	fail      bool
+	failNext  string                    // one matching request fails before the provider applies it
+	loseReply string                    // one matching subscription response is lost after the change
 	catalog   map[string]map[string]any // prices by lookup key
 	perSeat   bool                      // the catalogue's prices are per seat (setPerSeat)
 	promos    map[string]map[string]any // promotion codes by code
@@ -135,7 +137,8 @@ func (f *fakeStripe) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	f.calls = append(f.calls, key)
 	f.forms[key] = r.Form
 	f.keys[key] = r.Header.Get("Idempotency-Key")
-	if f.fail {
+	if f.fail || f.failNext == key {
+		f.failNext = ""
 		w.WriteHeader(http.StatusBadRequest)
 		_, _ = io.WriteString(w, `{"error":{"type":"invalid_request_error","code":"resource_missing","message":"No such thing"}}`)
 		return
@@ -313,10 +316,15 @@ func (f *fakeStripe) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			}
 			if r.Form.Get("trial_end") == "now" {
 				s["status"] = "active"
-				delete(s, "trial_end")
+				s["trial_end"] = time.Now().Unix() // Stripe retains the actual end timestamp
 			}
 		case http.MethodDelete:
 			s["status"] = "canceled"
+		}
+		if f.loseReply == key {
+			f.loseReply = ""
+			_, _ = io.WriteString(w, "{") // truncated success response
+			return
 		}
 		reply(s)
 	default:
@@ -368,6 +376,7 @@ func (f *fakeStripe) put(id, ws, customer, status, price string) {
 		"cancel_at_period_end": false, "metadata": map[string]string{"workspace_id": ws}, "items": items(price, f.perSeat, 1)}
 	if status == "trialing" {
 		f.subs[id]["trial_end"] = periodEnd
+		f.subs[id]["trial_start"] = time.Now().Unix()
 	}
 }
 

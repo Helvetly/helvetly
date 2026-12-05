@@ -25,7 +25,7 @@ describe('PlanBadge', () => {
       </PlanBadge>,
     )
     expect(screen.getByText('Pro')).toHaveAttribute('data-size', 'sm')
-    expect(screen.getByText('Pro')).toHaveClass('h-4', 'text-micro')
+    expect(screen.getByText('Pro')).toHaveClass('h-4', 'text-micro', 'text-(color:--plan-ink)')
   })
   it('falls back to the neutral tone for an unknown plan', () => {
     render(<PlanBadge plan="gold">Upgrade</PlanBadge>)

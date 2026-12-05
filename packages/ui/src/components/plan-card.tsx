@@ -43,8 +43,7 @@ export function PlanHeadPrice({
 }
 
 /**
- * How a paid plan's people and billing read, under its price, each on one line: "1 person incl. · +CHF 10 / person"
- * (the extra person at its monthly price), then, muted, "CHF 470 / year · save CHF 118" or "Billed monthly".
+ * The extra-person rate uses the same monthly equivalent as the heading, followed by the bill for the base plan.
  * `people` false leaves "1 person incl." out.
  */
 export function PlanPriceTerms({
@@ -62,9 +61,13 @@ export function PlanPriceTerms({
 }) {
   const translate = useTranslate()
   const price = (amount: number): Price => ({ amount, currency })
+  const extra =
+    interval === 'year'
+      ? monthOf(price(prices.extra_person_year))
+      : price(prices.extra_person_month)
   const terms = [
     people && translate('planPeopleIncluded', { count: prices.included_people }),
-    translate('planExtraPerson', { extra: formatPrice(price(prices.extra_person_month)) }),
+    translate('planMonthlyExtraPerson', { extra: formatPrice(extra) }),
   ]
   const billing =
     interval === 'year'

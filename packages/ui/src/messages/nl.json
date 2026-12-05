@@ -86,6 +86,7 @@
   "planFreeForever": "{count, plural, one {# persoon} other {# personen}} · altijd gratis",
   "planPeopleIncluded": "{count, plural, one {# persoon incl.} other {# personen incl.}}",
   "planExtraPerson": "+{extra} / persoon",
+  "planMonthlyExtraPerson": "+{extra} / persoon / mnd",
   "planNoCard": "Geen creditcard nodig",
   "planFreeSummary": "{price} voor altijd · {count, plural, one {# persoon} other {# personen}} · geen creditcard nodig",
   "planFreeFactInvoicesQuotes": "{invoices, plural, one {# factuur} other {# facturen}} & {quotes, plural, one {# offerte} other {# offertes}} / maand",

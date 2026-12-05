@@ -33,10 +33,10 @@ export const planTone = (plan: PlanId) => {
 
 const PUBLISHED = projectPlans().plans
 
-/** A plan's prices as the API publishes them; the figures are the same in every currency. */
-export function publishedPrices(plan: PlanId) {
-  const prices = PUBLISHED.find((p) => p.id === plan)?.prices.CHF
-  if (!prices) throw new Error(`no published price for ${plan}`)
+/** A plan's prices in the currency shown to the visitor. */
+export function publishedPrices(plan: PlanId, currency: string) {
+  const prices = PUBLISHED.find((p) => p.id === plan)?.prices[currency.toUpperCase()]
+  if (!prices) throw new Error(`no published ${currency} price for ${plan}`)
   return prices
 }
 
@@ -97,15 +97,15 @@ export function PricingCards() {
   const catalogue = planCatalogue(language, translate)
   // Free is the small row under the paid plans, not a fourth card.
   const cards = planCards(catalogue, language).filter((card) => card.plan !== 'free')
-  const free = publishedPrices('free')
   const [interval, setInterval] = useBillingInterval()
   const currency = usePricingCurrency()
+  const free = publishedPrices('free', currency)
   const offer = useOfferStatus()
   const unavailable = offer.status === 'unavailable'
   // What yearly gives as free months of Pro, from the published prices.
   const freeMonths = yearlyFreeMonths(
     PUBLISHED.map((plan) => ({
-      ...publishedPrices(plan.id),
+      ...publishedPrices(plan.id, currency),
       id: plan.id,
       name: planById(plan.id).name,
     })),
@@ -174,7 +174,7 @@ export function PricingCards() {
                 <Unavailable />
               ) : (
                 <PlanPrice
-                  prices={publishedPrices(card.plan)}
+                  prices={publishedPrices(card.plan, currency)}
                   interval={interval}
                   currency={currency}
                 />

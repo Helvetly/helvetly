@@ -138,11 +138,12 @@ test('the toggle starts on yearly with what yearly saves, a subscription on its 
   expect(screen.getByRole('radio', { name: 'Yearly' })).toBeChecked()
   expect(screen.getByText('Pay yearly: over 2 months of Pro free')).toBeVisible()
   expect(card('Basic')).toHaveTextContent('15.25')
+  expect(card('Basic')).toHaveTextContent('1 person incl. · +CHF 8 / person / mo')
   expect(card('Basic')).toHaveTextContent('CHF 183 / year · save CHF 45')
   expect(total('Basic')).toHaveTextContent('For 3 peopleCHF 375 / year')
   await monthly()
   expect(screen.getByRole('radio', { name: 'Monthly' })).toBeChecked()
-  expect(card('Basic')).toHaveTextContent('1 person incl. · +CHF 10 / person')
+  expect(card('Basic')).toHaveTextContent('1 person incl. · +CHF 10 / person / mo')
   unmount()
   renderCards(billing({ plan: 'pro', status: 'active', interval: 'month' }))
   expect(screen.getByRole('radio', { name: 'Monthly' })).toBeChecked()
@@ -172,8 +173,12 @@ test('only Pro offers the trial, with its line; the others are charged today', a
 })
 
 test('the picker shows the workspace currency and what its prices include', async () => {
-  const { unmount } = renderCards(billing({ currency: 'eur' }))
-  expect(card('Pro')).toHaveTextContent('EUR')
+  const euro = billing({ currency: 'eur' })
+  const annual = euro.plans.find((p) => p.id === 'pro')?.prices.year
+  if (!annual) throw new Error('expected an annual Pro price')
+  annual.extra_person = 11100
+  const { unmount } = renderCards(euro)
+  expect(card('Pro')).toHaveTextContent('+EUR 9.25 / person / mo')
   expect(screen.getByText(/Prices incl. VAT/)).toBeVisible()
   expect(screen.queryByText(/CHF|Swiss VAT/)).toBeNull()
   unmount()

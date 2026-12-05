@@ -62,7 +62,9 @@ export const Page: Story = {
     )
     await expect(mcp.getByText('hvt_YOUR_TOKEN')).toBeVisible()
     await userEvent.click(mcp.getByRole('tab', { name: 'Claude Desktop' }))
-    await expect(mcp.getByLabelText('Claude Desktop setup')).toHaveTextContent('mcp-remote')
+    await expect(mcp.getByLabelText('Claude Desktop setup')).toHaveTextContent(
+      'Authorization:${AUTH_HEADER}',
+    )
     const writeText = spyOn(navigator.clipboard, 'writeText').mockResolvedValue()
     await userEvent.click(mcp.getByRole('button', { name: 'Copy Claude Desktop setup' }))
     await expect(writeText).toHaveBeenCalledWith(expect.stringContaining('"AUTH_HEADER": "Bearer'))

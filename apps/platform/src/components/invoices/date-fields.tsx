@@ -110,6 +110,12 @@ export function DueDateField({
   const [open, setOpen] = useState(false)
   const [custom, setCustom] = useState('')
   const days = daysBetween(issueDate, value)
+  const termLabel =
+    days < 0
+      ? translate('beforeTheIssueDate')
+      : days === 0
+        ? translate('onReceipt2')
+        : translate('inDays2', { days })
   const choose = (date: string) => {
     onChange(date)
     setOpen(false)
@@ -120,19 +126,15 @@ export function DueDateField({
         <button
           id={id}
           type="button"
-          aria-label={translate('dueDate2', { value1: formatDay(value) })}
+          aria-label={translate('dueDate2', { value1: `${formatDay(value)} ${termLabel}` })}
           data-invalid={invalid || undefined}
           className={quietValue}
         >
-          {formatDay(value)}
+          {formatDay(value)}{' '}
           <span
             className={cn('text-[12.5px]', days < 0 ? 'text-destructive' : 'text-muted-foreground')}
           >
-            {days < 0
-              ? translate('beforeTheIssueDate')
-              : days === 0
-                ? translate('onReceipt2')
-                : translate('inDays2', { days: days })}
+            {termLabel}
           </span>
         </button>
       </PopoverTrigger>
@@ -214,9 +216,9 @@ export function ServiceField({
         <button
           id={id}
           type="button"
-          aria-label={translate('serviceDate', { value1: label ?? translate('none') })}
+          aria-label={translate('serviceDate', { value1: label ?? translate('addDateOrPeriod') })}
           data-invalid={invalid || undefined}
-          className={cn(quietValue, !label && 'text-muted-foreground/70')}
+          className={cn(quietValue, !label && 'text-muted-foreground')}
         >
           {label ?? translate('addDateOrPeriod')}
         </button>

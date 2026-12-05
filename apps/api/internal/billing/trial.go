@@ -135,16 +135,21 @@ func (s *Service) claimTrial(ctx context.Context, q store.Q, workspaceID string,
 
 // endTrial ends a trial a recognised customer started again: Stripe bills the chosen plan now, as agreed for the end
 // of the trial.
-func (s *Service) endTrial(ctx context.Context, sub subscription) error {
+func (s *Service) endTrial(ctx context.Context, sub subscription) (subscription, error) {
 	s.log.WarnContext(ctx, "ending a second trial of a recognised customer", "subscription", sub.ID, "workspace", sub.Metadata["workspace_id"])
 	form := url.Values{"trial_end": {"now"}, "proration_behavior": {"none"}, "expand[]": subscriptionExpand}
-	if err := s.stripe.Call(ctx, http.MethodPost, "/v1/subscriptions/"+url.PathEscape(sub.ID), form, "", &sub); err != nil {
-		return err
+	key := "helvetly-end-trial-" + sub.ID
+	if sub.TrialEnd != nil {
+		key += fmt.Sprintf("-%d", *sub.TrialEnd)
 	}
-	if sub.Status == "trialing" { // never loop: the next delivery tries again
-		return fmt.Errorf("billing: subscription %s still trialing after ending its trial", sub.ID)
+	var ended subscription
+	if err := s.stripe.Call(ctx, http.MethodPost, "/v1/subscriptions/"+url.PathEscape(sub.ID), form, key, &ended); err != nil {
+		return subscription{}, err
 	}
-	return s.apply(ctx, sub, event{})
+	if ended.Status == "trialing" { // never loop: the next delivery tries again
+		return subscription{}, fmt.Errorf("billing: subscription %s still trialing after ending its trial", sub.ID)
+	}
+	return ended, nil
 }
 
 // trialAI is a trialing workspace's model allowance of one pool for the month (an aimodel.Allowance counts the

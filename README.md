@@ -130,7 +130,9 @@ pnpm check          # the full gate: format, lint, typecheck, tests, builds, Sto
 
 `pnpm check` also needs Chromium for Playwright (`pnpm --filter @helvetly/e2e exec playwright install chromium`)
 and Docker: E2E starts its own PostgreSQL and S3, and the e-invoice validation runs the official KoSIT validator in
-a container.
+a container. To run E2E alongside another checkout, set a distinct `COMPOSE_PROJECT_NAME` and choose unused ports
+with `HELVETLY_E2E_PORT_OFFSET` (application), `HELVETLY_E2E_DB_PORT` (PostgreSQL) and `HELVETLY_E2E_S3_PORT` (S3).
+Use the same environment for `pnpm e2e:down`.
 
 ## Self-hosting
 

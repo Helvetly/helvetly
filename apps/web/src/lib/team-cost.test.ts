@@ -17,7 +17,7 @@ describe('team cost', () => {
     expect(teamCost(planById('pro'), 3, 'year', 'en')).toEqual({
       fits: true,
       total: 'CHF 615',
-      extraPerson: 'CHF 15',
+      extraPerson: 'CHF 144',
       saving: 'CHF 153',
     })
   })
@@ -42,7 +42,7 @@ describe('team cost', () => {
   it('formats in the page language', () => {
     expect(teamCost(planById('business'), 10, 'year', 'de')).toMatchObject({
       total: "CHF 1'911",
-      extraPerson: 'CHF 20',
+      extraPerson: 'CHF 192',
     })
     expect(teamCost(planById('pro'), 1, 'year', 'nl')).toMatchObject({ total: 'CHF 471' })
   })

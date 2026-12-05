@@ -79,13 +79,13 @@ export function BusyBlock({
               </span>
             )}
             {height >= 34 && (
-              <span aria-hidden className="w-full truncate tabular-nums opacity-80">
+              <span aria-hidden className="w-full truncate tabular-nums">
                 {details?.all_day ? translate('schedAllDay') : `${clock(start)}–${clock(end)}`}
                 {details?.location && height < 50 ? ` · ${details.location}` : ''}
               </span>
             )}
             {height >= 50 && details?.location && (
-              <span aria-hidden className="w-full truncate opacity-80">
+              <span aria-hidden className="w-full truncate">
                 {details.location}
               </span>
             )}

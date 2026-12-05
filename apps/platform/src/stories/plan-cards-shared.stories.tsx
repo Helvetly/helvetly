@@ -165,7 +165,7 @@ export const Cards: Story = {
     const free = canvas.getByRole('region', { name: 'Free' })
     await expect(within(free).getByText('CHF 0 forever · 1 person · no card needed')).toBeVisible()
     await expect(within(free).getByText('3 invoices & 3 quotes / month')).toBeVisible()
-    await expect(pro).toHaveTextContent('2 people incl. · +CHF 15 / person')
+    await expect(pro).toHaveTextContent('2 people incl. · +CHF 12 / person / mo')
     await expect(within(basic).getByText('Up to 5 people')).toBeVisible()
     await expect(within(pro).getByText('Everything in Basic')).toBeVisible()
     await expect(within(pro).getByText('39.25')).toBeVisible()
@@ -179,7 +179,7 @@ export const Cards: Story = {
 
     await userEvent.click(canvas.getByRole('radio', { name: 'Monthly' }))
     await expect(within(pro).getByText('49')).toBeVisible()
-    await expect(pro).toHaveTextContent('2 people incl. · +CHF 15 / person')
+    await expect(pro).toHaveTextContent('2 people incl. · +CHF 15 / person / mo')
     await expect(pro).toHaveTextContent('Billed monthly')
   },
 }

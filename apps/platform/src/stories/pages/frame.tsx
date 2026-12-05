@@ -30,9 +30,6 @@ export const pageParameters = (
   layout: 'fullscreen',
   ownMain: true,
   bare: true,
-  // shortcut: the shell's sidebar labels fail colour contrast today (audit phase 1, tokens); turn
-  // this rule back on here once the colour sweep has fixed them. Every other a11y rule still fails.
-  a11y: { config: { rules: [{ id: 'color-contrast', enabled: false }] } },
   nextjs: { navigation: { pathname, query } },
   msw: { handlers: [...handlers, ...shellHandlers] },
   viewport: {
