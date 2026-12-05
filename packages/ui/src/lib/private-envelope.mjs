@@ -190,7 +190,7 @@ export async function privateInvoiceNumberTag(secret, workspace, number) {
   return new Uint8Array(await crypto.subtle.sign('HMAC', key, message))
 }
 
-export async function prepareInvoiceCounter(secret, workspace, revision, rows, previous, series, year) {
+export async function prepareInvoiceCounter(secret, workspace, revision, rows, previous, series, year, isUsed) {
   if (typeof revision !== 'string' || !/^(0|[1-9][0-9]{0,18})$/.test(revision) ||
       BigInt(revision) >= 9223372036854775807n || secret.byteLength !== 32) throw new Error('Invalid counter revision')
   const encode = value => new TextEncoder().encode(JSON.stringify(value))
@@ -221,8 +221,12 @@ export async function prepareInvoiceCounter(secret, workspace, revision, rows, p
   if (revision !== '0') {
     let row = rows.find(value => value.series === series && value.year === year)
     if (!row) { row = { series, year, sequence: '0' }; rows.push(row) }
-    if (row.sequence === '9223372036854775807') throw new Error('Invoice sequence exhausted')
-    sequence = row.sequence = String(BigInt(row.sequence) + 1n)
+    let candidate = BigInt(row.sequence)
+    do {
+      if (candidate === 9223372036854775807n) throw new Error('Invoice sequence exhausted')
+      sequence = String(++candidate)
+    } while (isUsed && await isUsed(sequence))
+    row.sequence = sequence
   }
   const next = String(BigInt(revision) + 1n)
   const iv = crypto.getRandomValues(new Uint8Array(12))

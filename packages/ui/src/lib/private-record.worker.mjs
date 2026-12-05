@@ -703,8 +703,38 @@ async function localOperation(data, verifiedReceipt, expenseParent) {
           }
           default: throw new Error('Unknown invoice kind')
         }
-        const next = await prepareInvoiceCounter(secret, workspace, counterRevision, undefined, counterEnvelope, series, annual ? Number(issueDate.slice(0, 4)) : 0)
-        return { ...next, series, closedMonths, annual }
+        const year = annual ? Number(issueDate.slice(0, 4)) : 0
+        if (!data.prepareNumber) {
+          const next = await prepareInvoiceCounter(secret, workspace, counterRevision, undefined, counterEnvelope, series, year)
+          return { ...next, series, closedMonths, annual }
+        }
+        const context = data.settingsRevision
+        if (context?.workspace !== workspace || !uuid.test(context.record) || !uuid.test(context.revision))
+          throw new Error('Missing invoice settings revision')
+        const settings = await runOperation({ context, operation: 'readInvoiceNumberFormat',
+          user: data.user, keyFile: data.keyFile, settingsGrant: data.settingsGrant })
+        const formatter = new Worker('/private-invoice-preview/worker.js')
+        let number, tag
+        try {
+          const next = await prepareInvoiceCounter(secret, workspace, counterRevision, undefined, counterEnvelope, series, year, async sequence => {
+            const channel = new MessageChannel()
+            try {
+              const formatted = await new Promise((resolve, reject) => {
+                formatter.onerror = () => reject(new Error('Invoice formatter unavailable'))
+                channel.port1.onmessageerror = () => reject(new Error('Invalid invoice format response'))
+                channel.port1.onmessage = event => resolve(event.data)
+                formatter.postMessage({ operation: 'invoiceNumber', format: settings.number_format, codes: settings.type_codes,
+                  kind: invoice.kind, date: issueDate, sequence, creditedKind: series === 'self_billed' ? 'self_billed' : '' }, [channel.port2])
+              })
+              if (!formatted || formatted.series !== series || formatted.year !== year || !formatted.number)
+                throw new Error('Invoice numbering settings changed')
+              number = formatted.number
+              tag = await privateInvoiceNumberTag(secret, workspace, number)
+              return await privateNumberUsed(data, tag)
+            } finally { channel.port1.close() }
+          })
+          return { ...next, series, closedMonths, annual, number, tag, counterParent: counterRevision }
+        } finally { formatter.terminate() }
       } finally { secret.fill(0) }
     }
     if (data.operation === 'legacyNumberTags') {
@@ -971,6 +1001,18 @@ async function copyPrivateFileParts(data, bytes) {
   }
   return parts
 }
+async function privateNumberUsed(data, tag) {
+  const response = await fetch('/api/v1/private-numbering/' + data.context.workspace + '/number-used', {
+    method: 'POST', cache: 'no-store', redirect: 'error',
+    headers: { 'Content-Type': 'application/octet-stream', 'X-Helvetly-User': data.user,
+      'X-Helvetly-Workspace': data.context.workspace, 'X-CSRF-Token': data.csrfToken }, body: tag,
+  })
+  if (response.status !== 200 || response.headers.get('X-Helvetly-Workspace') !== data.context.workspace ||
+    response.headers.get('X-Helvetly-User') !== data.user) throw new Error('Number check unavailable')
+  const { used } = JSON.parse(new TextDecoder().decode(await readPrivateBytes(response, 128)))
+  if (typeof used !== 'boolean') throw new Error('Invalid number check')
+  return used
+}
 async function runOperation(data) {
     const keys = await (device ??= crypto.subtle.generateKey('ML-KEM-768', false, ['encapsulateKey', 'decapsulateKey']))
     let result
@@ -1163,10 +1205,12 @@ async function runOperation(data) {
         if (history.size) throw new Error('Disconnected settings history')
         break
       }
+      case 'readInvoiceNumberFormat':
       case 'readInvoiceText':
       case 'updateInvoiceText':
       case 'readInvoiceSettings': {
-        const pull = (context) => localOperation({ ...data, context, operation: 'pull' })
+        const pull = (context) => localOperation({ ...data, context, operation: data.operation === 'readInvoiceNumberFormat' && data.settingsGrant ? 'openGrantedSettingsRevision' : 'pull',
+          author: data.settingsGrant?.author, expectedFingerprint: data.settingsGrant?.expectedFingerprint })
         const manifest = JSON.parse(new TextDecoder().decode(await pull(data.context)))
         const { settings } = manifest
         if (
@@ -1179,6 +1223,10 @@ async function runOperation(data) {
           Array.isArray(settings)
         )
           throw new Error('Invalid settings revision')
+        if (data.operation === 'readInvoiceNumberFormat') {
+          result = { number_format: settings.number_format, type_codes: settings.type_codes }
+          break
+        }
         if (![settings.intro, settings.footer].every(value => value == null || typeof value === 'string'))
           throw new Error('Invalid invoice text')
         if (data.operation === 'readInvoiceText') {
@@ -1622,18 +1670,8 @@ async function runOperation(data) {
         break
       }
       case 'checkPrivateInvoiceNumber': {
-        const { workspace } = data.context
         const tag = await localOperation({ ...data, operation: data.author ? 'openGrantedNumberTag' : 'ownerInvoiceNumberTag' })
-        const response = await fetch('/api/v1/private-numbering/' + workspace + '/number-used', {
-          method: 'POST', cache: 'no-store', redirect: 'error',
-          headers: { 'Content-Type': 'application/octet-stream', 'X-Helvetly-User': data.user,
-            'X-Helvetly-Workspace': workspace, 'X-CSRF-Token': data.csrfToken }, body: tag,
-        })
-        if (response.status !== 200 || response.headers.get('X-Helvetly-Workspace') !== workspace ||
-          response.headers.get('X-Helvetly-User') !== data.user) throw new Error('Number check unavailable')
-        const { used } = JSON.parse(new TextDecoder().decode(await readPrivateBytes(response, 128)))
-        if (typeof used !== 'boolean') throw new Error('Invalid number check')
-        result = used
+        result = await privateNumberUsed(data, tag)
         break
       }
       case 'cutoverInvoiceNumbers':

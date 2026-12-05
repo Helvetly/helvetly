@@ -239,6 +239,19 @@ test('two profiles with restored keys initialize one private settings revision',
         operation: 'createInvoiceDraft', context: draft, user: ownerSession.user.id, csrfToken: api.csrf, invoiceId: draft.record,
         invoice: { ...legacyDraft, id: draft.record },
       } })
+      const settingsAddress = new URL((await saved).url()).pathname.split('/').slice(-2)
+      const prepare = () => page.evaluate(runNumberingWorker, { workerURL: ownerWorkerURL, bytes: Array.from(key.buffer),
+        message: { operation: 'advanceCounterState', prepareNumber: true, context: { workspace, record, revision },
+          user: ownerSession.user.id, csrfToken: api.csrf, draft, invoiceId: draft.record,
+          settingsRevision: { workspace, record: settingsAddress[0], revision: settingsAddress[1] } } })
+      const firstNumber = await prepare() as { number: string; tag: Uint8Array }
+      expect(firstNumber.number).toBe('2025-002')
+      const reserveTag = await api.request.put('/api/v1/private-migration/' + workspace + '/invoice-numbers', {
+        headers: { 'Content-Type': 'application/octet-stream', 'X-CSRF-Token': api.csrf,
+          'X-Helvetly-User': ownerSession.user.id, 'X-Helvetly-Workspace': workspace }, data: Buffer.from(firstNumber.tag),
+      })
+      expect(reserveTag.status()).toBe(204)
+      expect(await prepare()).toMatchObject({ number: '2025-003', sequence: '3', revision: '2', counterParent: '1' })
       const recipientKey = JSON.parse(await numberingShare.getByLabel('Recipient public key').inputValue())
       await page.evaluate(runNumberingWorker, { workerURL: ownerWorkerURL, bytes: Array.from(key.buffer), message: {
         operation: 'grantInvoiceRevision', context: draft, user: ownerSession.user.id, csrfToken: api.csrf, member: reader.id,
@@ -249,6 +262,15 @@ test('two profiles with restored keys initialize one private settings revision',
         bytes: Array.from(readerKey.buffer), message: { operation: 'openGrantedCounterAdvance', draft, draftGrant: { author: ownerSession.user.id, expectedFingerprint: Array.from(Buffer.from(draftFingerprint, 'hex')) }, invoiceId: draft.record, issueDate: '2099-12-01',
           context: { workspace, record, revision }, user: reader.id, author: ownerSession.user.id,
           expectedFingerprint: Array.from(Buffer.from(sender, 'hex')), series: 'self_billed', year: 0 } })
+      const sharedSettings = new URLSearchParams(new URL(sharedUrl).hash.slice(1))
+      const fingerprintBytes = Array.from(Buffer.from(sender, 'hex'))
+      const prepared = await reader.page.evaluate(runNumberingWorker, { workerURL, bytes: Array.from(readerKey.buffer),
+        message: { operation: 'openGrantedCounterAdvance', prepareNumber: true, context: { workspace, record, revision },
+          settingsRevision: { workspace, record: sharedSettings.get('record'), revision: sharedSettings.get('revision') },
+          settingsGrant: { author: ownerSession.user.id, expectedFingerprint: fingerprintBytes },
+          draftGrant: { author: ownerSession.user.id, expectedFingerprint: fingerprintBytes }, draft, invoiceId: draft.record,
+          author: ownerSession.user.id, expectedFingerprint: fingerprintBytes, user: reader.id, csrfToken: reader.api.csrf } })
+      expect(prepared).toMatchObject({ number: '2025-003', sequence: '3', revision: '2' })
       await expect(advance('00'.repeat(32))).rejects.toThrow()
       expect(await advance()).toMatchObject({ sequence: '2', revision: '2', series: 'invoice', annual: true, closedMonths: [] })
       await api.save('/periods', { month: text(legacyDraft.issue_date).slice(0, 7) })

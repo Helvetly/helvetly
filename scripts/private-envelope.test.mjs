@@ -187,3 +187,20 @@ test('counter state rejects another workspace and exhausted sequences', async ()
   await assert.rejects(prepareInvoiceCounter(secret, 'b', '1', undefined, state.envelope, 'proforma', 2026))
   await assert.rejects(prepareInvoiceCounter(secret, 'a', '1', undefined, state.envelope, 'invoice', 0))
 })
+
+test('occupied sequences advance once and a failed lookup leaves the encrypted parent reusable', async () => {
+  const secret = crypto.getRandomValues(new Uint8Array(32))
+  const initial = await prepareInvoiceCounter(secret, 'ws', '0', [{ series: 'invoice', year: 0, sequence: '9007199254740992' }])
+  const advance = check => prepareInvoiceCounter(secret, 'ws', '1', undefined, initial.envelope, 'invoice', 0, check)
+  await assert.rejects(advance(async () => { throw new Error('lookup unavailable') }), /lookup unavailable/)
+  const checked = []
+  const next = await advance(async sequence => {
+    checked.push(sequence)
+    return checked.length < 3
+  })
+  assert.deepEqual(checked, ['9007199254740993', '9007199254740994', '9007199254740995'])
+  assert.equal(next.sequence, checked[2])
+  assert.equal(next.revision, '2')
+  const following = await prepareInvoiceCounter(secret, 'ws', '2', undefined, next.envelope, 'invoice', 0)
+  assert.equal(following.sequence, '9007199254740996')
+})
