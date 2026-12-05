@@ -15,11 +15,78 @@ export function PrivateRecipientKey() {
   if (session.preview) return null
   const account = JSON.stringify([session.client.id, session.email, session.participant?.id])
   return (
-    <RecipientKey
-      key={JSON.stringify([session.workspace.id, account])}
-      workspace={session.workspace.id}
-      account={account}
-    />
+    <div key={JSON.stringify([session.workspace.id, account])}>
+      <RecipientKey workspace={session.workspace.id} account={account} />
+      <RecipientBackup workspace={session.workspace.id} account={account} />
+    </div>
+  )
+}
+
+function RecipientBackup({ workspace, account }: { workspace: string; account: string }) {
+  const [key, setKey] = useState<File>()
+  const [backup, setBackup] = useState<File>()
+  const [busy, setBusy] = useState(false)
+  const [status, setStatus] = useState('')
+  const mounted = useRef(false)
+  useLayoutEffect(() => {
+    mounted.current = true
+    return () => {
+      mounted.current = false
+    }
+  }, [])
+  async function run(restore: boolean) {
+    if (!key || busy) return
+    setBusy(true)
+    setStatus('')
+    const request = { portalAccount: account, user: account, context: { workspace } }
+    try {
+      if (restore) {
+        if (!backup || backup.size > 65536) throw new Error()
+        await privateFileRequest(key, {
+          ...request,
+          operation: 'restore',
+          backup: await backup.arrayBuffer(),
+        })
+      } else {
+        const bytes = (await privateFileRequest(key, {
+          ...request,
+          operation: 'backup',
+        })) as ArrayBuffer
+        if (!mounted.current) return
+        const link = document.createElement('a')
+        link.href = URL.createObjectURL(new Blob([bytes], { type: 'application/octet-stream' }))
+        link.download = 'helvetly-portal-keys.backup'
+        link.click()
+        setTimeout(() => URL.revokeObjectURL(link.href), 60000)
+      }
+      setStatus(translate('done'))
+    } catch {
+      setStatus(translate('privateKeyUnavailable'))
+    } finally {
+      setBusy(false)
+    }
+  }
+  return (
+    <details>
+      <summary>{translate('encryptedKeyBackup')}</summary>
+      <fieldset disabled={busy} onChange={() => setStatus('')}>
+        <label>
+          {translate('selectPrivateUnlockFile')}
+          <Input type="file" onChange={(e) => setKey(e.target.files?.[0])} />
+        </label>
+        <Button type="button" disabled={!key} onClick={() => void run(false)}>
+          {translate('download')}
+        </Button>
+        <label>
+          {translate('encryptedKeyBackup')}
+          <Input type="file" onChange={(e) => setBackup(e.target.files?.[0])} />
+        </label>
+        <Button type="button" disabled={!key || !backup} onClick={() => void run(true)}>
+          {translate('restore')}
+        </Button>
+      </fieldset>
+      <p role="status">{status}</p>
+    </details>
   )
 }
 

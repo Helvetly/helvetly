@@ -1,4 +1,7 @@
 {
+  "encryptedKeyBackup": "Encrypted key backup",
+  "restore": "Restore",
+  "done": "Done",
   "decryptFile": "Decrypt file",
   "verifiedSenderFingerprint": "Sender fingerprint confirmed through a separate channel",
   "privateDownloadFailed": "Could not decrypt this file. Check your access, unlock file and sender fingerprint.",

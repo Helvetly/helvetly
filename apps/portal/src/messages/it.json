@@ -1,4 +1,7 @@
 {
+  "encryptedKeyBackup": "Backup cifrato delle chiavi",
+  "restore": "Ripristina",
+  "done": "Fatto",
   "decryptFile": "Decifra file",
   "verifiedSenderFingerprint": "Impronta del mittente confermata separatamente",
   "privateDownloadFailed": "Decifratura non riuscita. Verifica accesso, file di sblocco e impronta.",

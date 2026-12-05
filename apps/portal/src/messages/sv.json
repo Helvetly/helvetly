@@ -1,4 +1,7 @@
 {
+  "encryptedKeyBackup": "Krypterad säkerhetskopia av nycklar",
+  "restore": "Återställ",
+  "done": "Klar",
   "decryptFile": "Dekryptera fil",
   "verifiedSenderFingerprint": "Avsändarens separat bekräftade fingeravtryck",
   "privateDownloadFailed": "Filen kunde inte dekrypteras. Kontrollera åtkomsten, upplåsningsfilen och fingeravtrycket.",

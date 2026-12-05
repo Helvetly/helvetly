@@ -1,4 +1,7 @@
 {
+  "encryptedKeyBackup": "Šifrovaná záloha klíčů",
+  "restore": "Obnovit",
+  "done": "Hotovo",
   "decryptFile": "Dešifrovat soubor",
   "verifiedSenderFingerprint": "Otisk odesílatele potvrzený jiným kanálem",
   "privateDownloadFailed": "Soubor nelze dešifrovat. Zkontrolujte přístup, odemykací soubor a otisk.",

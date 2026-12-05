@@ -1,4 +1,7 @@
 {
+  "encryptedKeyBackup": "Verschlüsselte Schlüsselsicherung",
+  "restore": "Wiederherstellen",
+  "done": "Fertig",
   "decryptFile": "Datei entschlüsseln",
   "verifiedSenderFingerprint": "Separat bestätigter Fingerabdruck des Absenders",
   "privateDownloadFailed": "Datei konnte nicht entschlüsselt werden. Prüfen Sie Zugriff, Schlüsseldatei und Fingerabdruck.",

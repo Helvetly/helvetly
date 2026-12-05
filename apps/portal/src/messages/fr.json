@@ -1,4 +1,7 @@
 {
+  "encryptedKeyBackup": "Sauvegarde chiffrée des clés",
+  "restore": "Restaurer",
+  "done": "Terminé",
   "decryptFile": "Déchiffrer le fichier",
   "verifiedSenderFingerprint": "Empreinte de l’expéditeur confirmée séparément",
   "privateDownloadFailed": "Échec du déchiffrement. Vérifiez votre accès, le fichier de déverrouillage et l’empreinte.",

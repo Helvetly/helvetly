@@ -303,7 +303,15 @@ try {
         const request = { operation: 'open', context, envelope }
         const opened = await call(worker, request)
         return {
-          backup: Array.from(new Uint8Array(firstBackup.result)),
+          portal: {
+          secret: Array.from(portalSecret),
+          fingerprint: Array.from(new Uint8Array(portalIdentity.fingerprint)),
+          backup: Array.from(new Uint8Array((await call(other, {
+            operation: 'backup', context: remoteContext, portalAccount: 'recipient-a', user: 'recipient-a',
+            keyFile: new File([portalSecret], 'unlock'),
+          })).result)),
+        },
+        backup: Array.from(new Uint8Array(firstBackup.result)),
           remoteContext,
           received: Array.from(new Uint8Array(received.result)),
           wrongRecipient: await call(worker, {
@@ -352,7 +360,7 @@ try {
       const recovery = await restoredProfile.newPage()
       await recovery.goto(page.url())
       const recovered = await recovery.evaluate(
-        async ({ unlock, backup, context }) => {
+        async ({ unlock, backup, context, portal }) => {
           const worker = new Worker('/private-record.worker.mjs', { type: 'module' })
           async function call(data) {
             const channel = new MessageChannel()
@@ -364,7 +372,7 @@ try {
                   resolve(event.data)
                 }
                 worker.postMessage(
-                  { context, keyFile: new File([Uint8Array.from(unlock)], 'unlock'), ...data },
+                  { context, user: 'member-a', keyFile: new File([Uint8Array.from(unlock)], 'unlock'), ...data },
                   [channel.port2],
                 )
               })
@@ -373,6 +381,15 @@ try {
             }
           }
           try {
+            const portalRequest = { operation: 'restore', backup: Uint8Array.from(portal.backup),
+              keyFile: new File([Uint8Array.from(portal.secret)], 'unlock') }
+            if (!(await call({ ...portalRequest, portalAccount: 'recipient-b', user: 'recipient-b' })).error)
+              throw new Error('Restored another portal identity')
+            const account = { portalAccount: 'recipient-a', user: 'recipient-a' }
+            if ((await call({ ...portalRequest, ...account })).error) throw new Error('Portal restore failed')
+            const identity = await call({ ...account, operation: 'recipient', keyFile: portalRequest.keyFile })
+            if (new Uint8Array(identity.result.fingerprint).toString() !== portal.fingerprint.toString())
+              throw new Error('Portal recipient changed after restore')
             const bytes = Uint8Array.from(backup)
             const damaged = bytes.slice()
             damaged[damaged.length - 1] ^= 1
@@ -393,14 +410,14 @@ try {
               if (!(await call(request)).error) throw new Error('Unexpected recovery success')
             if ((await call({ operation: 'restore', backup: bytes })).error)
               throw new Error('Recovery failed')
-            if (!(await call({ operation: 'restore', backup: bytes })).error)
-              throw new Error('Overwrote existing keys')
+            if ((await call({ operation: 'restore', backup: bytes })).error)
+              throw new Error('Repeated recovery failed')
             return new TextDecoder().decode((await call({ operation: 'pull' })).result)
           } finally {
             worker.terminate()
           }
         },
-        { unlock, backup: results.backup, context: results.remoteContext },
+        { unlock, backup: results.backup, context: results.remoteContext, portal: results.portal },
       )
       assert.equal(recovered, 'private-invoice-description')
     } finally {
@@ -422,6 +439,7 @@ try {
           worker.postMessage(
             {
               operation: 'load',
+              user: 'member-a',
               keyFile: new File([Uint8Array.from(unlock)], 'unlock'),
               context: { workspace: 'firm', record: 'invoice', revision: '1' },
             },
