@@ -4,6 +4,7 @@ package invoices
 
 import (
 	"context"
+	"crypto/sha256"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -209,10 +210,26 @@ func (s *Service) load(ctx context.Context, q store.Q, sess store.Session, id st
 	return inv, nil
 }
 
+func draftETag(inv store.Invoice) (string, error) {
+	encoded, err := json.Marshal(data(withCode(inv)))
+	if err != nil {
+		return "", err
+	}
+	return fmt.Sprintf(`"%x"`, sha256.Sum256(encoded)), nil
+}
+
 func (s *Service) respond(w http.ResponseWriter, r *http.Request, sess store.Session, status int, id string) error {
 	inv, err := s.load(r.Context(), s.db.Q, sess, id, false)
 	if err != nil {
 		return err
+	}
+	if inv.Status == "draft" && r.Method == http.MethodGet {
+		version, err := draftETag(inv)
+		if err != nil {
+			return err
+		}
+		w.Header().Set("ETag", version)
+		w.Header().Set("Cache-Control", "private, no-store")
 	}
 	auth.WriteJSON(w, status, data(withCode(inv)))
 	return nil

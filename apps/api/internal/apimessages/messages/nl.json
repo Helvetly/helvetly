@@ -747,6 +747,7 @@
   "The end date cannot be before the start date.": "De einddatum kan niet vóór de begindatum liggen.",
   "The end of the service period needs a start on or before it.": "Als je een einddatum voor de prestatieperiode invult, moet de begindatum op of vóór die datum liggen.",
   "The engagement is no longer active.": "De opdracht is niet meer actief.",
+  "The draft changed. Verify the current version before deleting it.": "Het concept is gewijzigd. Controleer de huidige versie voordat je het verwijdert.",
   "The engagement unit changed. Cancel and prepare a new entry.": "De eenheid van de opdracht is gewijzigd. Annuleer en maak een nieuwe boeking klaar.",
   "The entry changed meanwhile.": "De boeking is intussen gewijzigd.",
   "The event is not valid JSON.": "Het event is geen geldige JSON.",

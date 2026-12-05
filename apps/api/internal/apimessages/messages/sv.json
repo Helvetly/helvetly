@@ -747,6 +747,7 @@
   "The end date cannot be before the start date.": "Slutdatumet kan inte ligga före startdatumet.",
   "The end of the service period needs a start on or before it.": "Tjänsteperiodens slut kräver ett startdatum samma dag eller tidigare.",
   "The engagement is no longer active.": "Uppdraget är inte längre aktivt.",
+  "The draft changed. Verify the current version before deleting it.": "Utkastet har ändrats. Verifiera den aktuella versionen innan du tar bort det.",
   "The engagement unit changed. Cancel and prepare a new entry.": "Uppdragets enhet har ändrats. Avbryt och förbered en ny post.",
   "The entry changed meanwhile.": "Posten har ändrats under tiden.",
   "The event is not valid JSON.": "Händelsen är ogiltig JSON.",

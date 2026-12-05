@@ -342,11 +342,18 @@ func daysBetween(from, to string) int {
 
 func (s *Service) delete(w http.ResponseWriter, r *http.Request, sess store.Session) error {
 	ctx, id := r.Context(), r.PathValue("id")
+	expected := r.Header.Get("If-Match")
 	err := s.db.Tx(ctx, func(q store.Q) error {
 		if err := q.LockInvoiceSettings(ctx, sess.Workspace.ID); err != nil {
 			return err
 		}
-		inv, err := q.Invoice(ctx, sess.Workspace.ID, id, s.today(sess.Workspace), true)
+		var inv store.Invoice
+		var err error
+		if expected == "" {
+			inv, err = q.Invoice(ctx, sess.Workspace.ID, id, s.today(sess.Workspace), true)
+		} else {
+			inv, err = s.load(ctx, q, sess, id, true)
+		}
 		if err != nil {
 			return err
 		}
@@ -357,6 +364,15 @@ func (s *Service) delete(w http.ResponseWriter, r *http.Request, sess store.Sess
 			return err
 		} else if planned {
 			return errPlanned
+		}
+		if expected != "" {
+			current, err := draftETag(inv)
+			if err != nil {
+				return err
+			}
+			if current != expected {
+				return auth.Error(http.StatusPreconditionFailed, "draft_changed", "The draft changed. Verify the current version before deleting it.", nil)
+			}
 		}
 		deleted, err := q.DeleteDraft(ctx, sess.Workspace.ID, id)
 		if err != nil {

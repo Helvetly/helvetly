@@ -747,6 +747,7 @@
   "The end date cannot be before the start date.": "Das Enddatum darf nicht vor dem Startdatum liegen.",
   "The end of the service period needs a start on or before it.": "Der Beginn der Leistungsperiode muss spätestens auf deren Enddatum fallen.",
   "The engagement is no longer active.": "Das Mandat ist nicht mehr aktiv.",
+  "The draft changed. Verify the current version before deleting it.": "Der Entwurf wurde geändert. Prüfen Sie vor dem Löschen die aktuelle Version.",
   "The engagement unit changed. Cancel and prepare a new entry.": "Die Einheit des Mandats hat sich geändert. Brechen Sie ab und bereiten Sie einen neuen Eintrag vor.",
   "The entry changed meanwhile.": "Der Eintrag wurde zwischenzeitlich geändert.",
   "The event is not valid JSON.": "Das Ereignis ist kein gültiges JSON.",

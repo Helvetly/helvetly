@@ -747,6 +747,7 @@
   "The end date cannot be before the start date.": "Datum konce nesmí předcházet datu začátku.",
   "The end of the service period needs a start on or before it.": "Konec období poskytování služby musí připadat na stejný nebo pozdější den než jeho začátek.",
   "The engagement is no longer active.": "Zakázka už není aktivní.",
+  "The draft changed. Verify the current version before deleting it.": "Koncept se změnil. Před smazáním ověřte aktuální verzi.",
   "The engagement unit changed. Cancel and prepare a new entry.": "Jednotka zakázky se změnila. Zrušte akci a připravte nový záznam.",
   "The entry changed meanwhile.": "Záznam se mezitím změnil.",
   "The event is not valid JSON.": "Událost není platný JSON.",
