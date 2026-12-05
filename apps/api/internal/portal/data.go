@@ -330,7 +330,7 @@ func (s *Service) downloadDocument(w http.ResponseWriter, r *http.Request, sess 
 	if d.ExpiresAt != nil && !d.ExpiresAt.After(s.now()) {
 		return store.ErrNotFound
 	}
-	if privateContent || d.ExpiresAt != nil {
+	if privateContent || d.ExpiresAt != nil || sess.Workspace.RequirePrivateDocumentUploads {
 		return storage.ServeDirect(w, r, s.files, d.ObjectKey, d.Name, d.ContentType)
 	}
 	return storage.Serve(w, r, s.files, sess.Workspace.ID, d.ObjectKey, d.Name, d.ContentType)
@@ -376,6 +376,9 @@ func (s *Service) downloadSignature(w http.ResponseWriter, r *http.Request, sess
 	d, err := s.db.Q.Document(r.Context(), sess.Workspace.ID, list[0].SignedDocumentID)
 	if err != nil {
 		return err
+	}
+	if sess.Workspace.RequirePrivateDocumentUploads {
+		return storage.ServeDirect(w, r, s.files, d.ObjectKey, d.Name, d.ContentType)
 	}
 	return storage.Serve(w, r, s.files, sess.Workspace.ID, d.ObjectKey, d.Name, d.ContentType)
 }

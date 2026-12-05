@@ -790,6 +790,9 @@ func (s *Service) download(w http.ResponseWriter, r *http.Request, sess store.Se
 	if err != nil {
 		return err
 	}
+	if sess.Workspace.RequirePrivateDocumentUploads {
+		return storage.ServeDirect(w, r, s.files, d.ObjectKey, d.Name, d.ContentType)
+	}
 	return storage.Serve(w, r, s.files, sess.Workspace.ID, d.ObjectKey, d.Name, d.ContentType)
 }
 
@@ -819,7 +822,9 @@ func (s *Service) content(w http.ResponseWriter, r *http.Request, sess store.Ses
 	h.Set("Content-Disposition", contentDisposition(disposition, d.Name))
 	h.Set("X-Content-Type-Options", "nosniff")
 	h.Set("Content-Security-Policy", "default-src 'none'; sandbox")
-	if !privateCopy {
+	if sess.Workspace.RequirePrivateDocumentUploads {
+		h.Set("Cache-Control", "private, no-store")
+	} else if !privateCopy {
 		h.Set("Cache-Control", "private, max-age=300")
 	}
 	if d.SHA256 != nil {
