@@ -1,0 +1,73 @@
+import { randomBytes } from 'node:crypto'
+
+import { expect, test } from './fixtures'
+
+test('private Documents upload requires an unlock file and downloads the original bytes', async ({
+  page,
+  api,
+}) => {
+  test.skip(
+    process.env.NEXT_PUBLIC_PRIVATE_FILE_UPLOADS !== '1',
+    'Requires the private Documents build',
+  )
+  await api.settings()
+  await page.goto('/documents')
+  const key = page.getByLabel('Select your 32-byte unlock file for private uploads')
+  await expect(key).toBeVisible()
+  const file = {
+    name: 'private-receipt.pdf',
+    mimeType: 'application/pdf',
+    buffer: Buffer.from('%PDF-1.4\nprivate-content-742\n%%EOF'),
+  }
+  const picker = page.locator('input[type=file][multiple]').first()
+  let writes = 0
+  page.context().on('request', (r) => {
+    if (r.method() === 'POST' && new URL(r.url()).pathname === '/api/v1/documents') writes++
+  })
+  await picker.setInputFiles(file)
+  await expect(
+    page
+      .locator('[data-sonner-toast]')
+      .getByText('Select your 32-byte unlock file for private uploads', { exact: true }),
+  ).toBeVisible()
+  expect(writes).toBe(0)
+  await key.setInputFiles({
+    name: 'unlock.key',
+    mimeType: 'application/octet-stream',
+    buffer: randomBytes(32),
+  })
+  const uploaded = page
+    .context()
+    .waitForEvent(
+      'response',
+      (r) => r.request().method() === 'POST' && new URL(r.url()).pathname === '/api/v1/documents',
+    )
+  await picker.setInputFiles(file)
+  const response = await uploaded
+  expect(response.status()).toBe(201)
+  expect(writes).toBe(1)
+  const listing = await api.request.get('/api/v1/documents')
+  await expect(listing).toBeOK()
+  const records = (await listing.json()).data as { id: string; name: string }[]
+  const entries = records.filter((entry) => /^[0-9a-f-]{36}\.[0-9a-f-]{36}\.json$/.test(entry.name))
+  expect(entries).toHaveLength(1)
+  const id = entries[0]!.id
+  const stored = await api.request.get('/api/v1/documents/' + id + '/content')
+  await expect(stored).toBeOK()
+  const encoded = await stored.json()
+  expect(Object.keys(encoded)).toEqual(['envelope'])
+  const ciphertext = Buffer.from(encoded.envelope, 'base64')
+  expect(ciphertext.length).toBeGreaterThan(file.buffer.length)
+  expect(ciphertext.includes(file.name)).toBe(false)
+  expect(ciphertext.includes(file.buffer)).toBe(false)
+  const row = page.getByText(/^[0-9a-f-]{36}\.[0-9a-f-]{36}\.json$/).first()
+  await row.click({ button: 'right' })
+  const download = page.waitForEvent('download')
+  await page.getByRole('menuitem', { name: /Download/ }).click()
+  const item = await download
+  expect(item.suggestedFilename()).toBe(file.name)
+  const stream = await item.createReadStream()
+  const chunks: Buffer[] = []
+  for await (const chunk of stream!) chunks.push(Buffer.from(chunk))
+  expect(Buffer.concat(chunks)).toEqual(file.buffer)
+})
