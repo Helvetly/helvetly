@@ -466,3 +466,36 @@ func TestPortalPrivateFileGrantExpiresAndRevokes(t *testing.T) {
 		t.Fatalf("revoked grant: %d", res.StatusCode)
 	}
 }
+
+func TestPrivateGrantIsScopedToParticipant(t *testing.T) {
+	e := newEnv(t)
+	e.participants()
+	grant := bytes.Repeat([]byte{2}, 6432)
+	e.exec(`UPDATE document_participant_shares SET private_grant=$1 WHERE document_id='doc_lorenzo' AND contact_id='con_lorenzo'`, grant)
+	e.files.objects["obj/doc_lorenzo"] = []byte("participant ciphertext")
+	for _, email := range []string{"lorenzo@eurochem.ch", "liam@eurochem.ch", "ana@acme.ch"} {
+		c, _ := e.signIn(email)
+		for _, query := range []string{"private_grant=1", "private_content=1"} {
+			res, body := e.get(c, "/documents/doc_lorenzo/download?"+query)
+			if email != "lorenzo@eurochem.ch" {
+				if res.StatusCode != 404 {
+					t.Fatalf("%s %s: %d", email, query, res.StatusCode)
+				}
+				continue
+			}
+			if res.StatusCode != 200 {
+				t.Fatalf("%s: %d", query, res.StatusCode)
+			}
+			if query == "private_content=1" {
+				if body != "participant ciphertext" {
+					t.Fatal("wrong content")
+				}
+			} else {
+				var out struct{ Data []byte }
+				if err := json.Unmarshal([]byte(body), &out); err != nil || !bytes.Equal(out.Data, grant) {
+					t.Fatal("wrong recipient grant", err)
+				}
+			}
+		}
+	}
+}

@@ -301,7 +301,7 @@ func (s *Service) downloadDocument(w http.ResponseWriter, r *http.Request, sess 
 		if sess.PreviewBy != "" {
 			return nil // a member's preview tells nobody the client opened it
 		}
-		sharer, err := q.DocumentSharer(r.Context(), d.ID, sess.ClientID)
+		sharer, err := q.DocumentSharer(r.Context(), sess.Workspace.ID, d.ID, sess.ClientID, sess.ParticipantID)
 		if err != nil {
 			return err
 		}

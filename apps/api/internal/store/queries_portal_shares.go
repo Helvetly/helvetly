@@ -216,10 +216,14 @@ func (q Q) SharedDocument(ctx context.Context, workspaceID, clientID, documentID
 
 // DocumentSharer: who shared the document with the client, "" when unknown (they left, it predates the column, or
 // it is a sent quote's PDF, which nobody shared).
-func (q Q) DocumentSharer(ctx context.Context, documentID, clientID string) (string, error) {
+func (q Q) DocumentSharer(ctx context.Context, workspace, documentID, clientID, participant string) (string, error) {
 	var by *string
-	err := q.db.QueryRow(ctx, `SELECT (SELECT shared_by FROM document_shares WHERE document_id = $1 AND client_id = $2)`,
-		documentID, clientID).Scan(&by)
+	var err error
+	if participant == "" {
+		err = q.db.QueryRow(ctx, `SELECT (SELECT shared_by FROM document_shares WHERE workspace_id=$1 AND document_id=$2 AND client_id=$3)`, workspace, documentID, clientID).Scan(&by)
+	} else {
+		err = q.db.QueryRow(ctx, `SELECT (SELECT shared_by FROM document_participant_shares WHERE workspace_id=$1 AND document_id=$2 AND client_id=$3 AND contact_id=$4)`, workspace, documentID, clientID, participant).Scan(&by)
+	}
 	if by == nil {
 		return "", err
 	}
