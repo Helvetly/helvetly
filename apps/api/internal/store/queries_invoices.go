@@ -765,9 +765,16 @@ func (q Q) CloseLegacyNumbering(ctx context.Context, workspace, expectedDigest s
 	if len(initialEnvelope) < 29 || len(initialEnvelope) > 1048576 || initialEnvelope[0] != 1 {
 		return false, nil
 	}
-	var id string
-	if err := q.db.QueryRow(ctx, `SELECT id FROM workspaces WHERE id=$1 FOR UPDATE`, workspace).Scan(&id); err != nil {
+	var alreadyPrivate bool
+	if err := q.db.QueryRow(ctx, `SELECT private_numbering_only FROM workspaces WHERE id=$1 FOR UPDATE`, workspace).Scan(&alreadyPrivate); err != nil {
 		return false, err
+	}
+	if !alreadyPrivate {
+		// Private claims cannot yet satisfy an active invoice approval policy.
+		minimums, err := q.privateInvoiceApprovalMinimums(ctx, workspace)
+		if err != nil || len(minimums) != 0 {
+			return false, err
+		}
 	}
 	actual, err := q.LegacyInvoiceNumberDigest(ctx, workspace)
 	if err != nil || actual != expectedDigest {

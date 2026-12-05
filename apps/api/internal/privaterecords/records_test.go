@@ -305,7 +305,24 @@ func TestPrivateRecordHTTP(t *testing.T) {
 	path = counterPath
 	call(owner, "GET", "", 404, nil)
 	path = srv.URL + "/api/v1/private-migration/" + ws + "/invoice-numbers/cutover"
+	minimum := store.Money(10810)
+	policy := store.ApprovalPolicy{DocType: "invoice", Enabled: true, MinTotal: &minimum, Rules: []store.ApprovalRule{{Min: 1}}}
+	if err := db.SaveApprovalPolicy(t.Context(), ws, policy, owner.userID, time.Now()); err != nil {
+		t.Fatal(err)
+	}
+	call(owner, "POST", owner.csrf, 409, payload, "application/json")
+	path = counterPath
+	call(owner, "GET", "", 404, nil)
+	policy.Enabled = false
+	if err := db.SaveApprovalPolicy(t.Context(), ws, policy, owner.userID, time.Now()); err != nil {
+		t.Fatal(err)
+	}
+	path = srv.URL + "/api/v1/private-migration/" + ws + "/invoice-numbers/cutover"
 	call(owner, "POST", owner.csrf, 204, payload, "application/json")
+	policy.Enabled = true
+	if err := db.SaveApprovalPolicy(t.Context(), ws, policy, owner.userID, time.Now()); err != nil {
+		t.Fatal(err)
+	}
 	call(owner, "POST", owner.csrf, 204, payload, "application/json")
 	path = counterPath
 	if got := call(member, "GET", "", 200, nil); !bytes.Equal(got, initialCounter) {
@@ -315,10 +332,6 @@ func TestPrivateRecordHTTP(t *testing.T) {
 		t.Fatal(err)
 	}
 	path = counterPath + "?snapshot=1"
-	minimum := store.Money(10810)
-	if err := db.SaveApprovalPolicy(t.Context(), ws, store.ApprovalPolicy{DocType: "invoice", Enabled: true, MinTotal: &minimum, Rules: []store.ApprovalRule{{Min: 1}}}, owner.userID, time.Now()); err != nil {
-		t.Fatal(err)
-	}
 	var snapshot store.PrivateInvoiceCounter
 	bodyJSON := call(member, "GET", "", 200, nil)
 	if err := json.Unmarshal(bodyJSON, &snapshot); err != nil || snapshot.ApprovalMinimums["invoice"] != minimum || len(snapshot.ClosedMonths) != 1 || snapshot.ClosedMonths[0] != "2026-01" || bytes.Contains(bodyJSON, []byte(owner.userID)) {
