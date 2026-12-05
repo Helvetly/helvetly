@@ -62,7 +62,7 @@ func TestRender(t *testing.T) {
 		want       []string
 	}{
 		{"short German contract", "de", 3, "2026/C/001", 1, []string{"Dienstleistungsvertrag", "Vertrag 2026/C/001",
-			"Datum: 23.11.2026", "Angebot: 2026/Q/001", "CHF 5'405.00", "CHF 2'702.50", "01.12.2026", "1.", "Gegenstand A",
+			"Datum: 23.11.2026", "Offerte: 2026/Q/001", "CHF 5'405.00", "CHF 2'702.50", "01.12.2026", "1.", "Gegenstand A",
 			"Auftraggeber", "Unterschriften", "CHE-123.456.789 MWST", "Seite 1 von", "info@muster.ch", "Ort, Datum: "}},
 		{"preview without a number", "en", 1, "", 1, []string{"Contract Draft", "Payment schedule"}},
 		{"long contract paginates", "fr", 40, "2026/C/002", 3, []string{"40.", "Gegenstand N", "Page 3 sur", "Échéancier"}},
