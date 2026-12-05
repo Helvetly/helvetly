@@ -32,8 +32,14 @@ const server = createServer(async (request, response) => {
     assert.equal(request.method, 'PUT')
     assert.equal(request.headers['x-helvetly-user'], 'member-a')
     assert.equal(request.headers['x-csrf-token'], 'test')
-    invoiceGrant = Buffer.from(await new Response(request).arrayBuffer())
-    assert.equal(invoiceGrant.length, 6432)
+    const received = Buffer.from(await new Response(request).arrayBuffer())
+    assert.equal(received.length, 6432)
+    if (!invoiceGrant) {
+      invoiceGrant = received
+      response.destroy()
+      return
+    }
+    assert.deepEqual(received, invoiceGrant)
     response.writeHead(204).end()
     return
   }

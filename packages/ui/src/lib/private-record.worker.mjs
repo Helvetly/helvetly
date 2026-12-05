@@ -348,16 +348,18 @@ async function localOperation(data) {
       packed.set(new Uint8Array(sender), 1)
       packed.set(new Uint8Array(grant), 1975)
       if (grantMember) {
-        const response = await fetch(url + '/invoice-grants/' + encodeURIComponent(data.member), {
-          method: 'PUT',
-          redirect: 'error',
-          headers: {
-            'Content-Type': 'application/octet-stream',
-            'X-CSRF-Token': data.csrfToken,
-            'X-Helvetly-User': data.user,
-          },
-          body: packed,
-        })
+        const put = () =>
+          fetch(url + '/invoice-grants/' + encodeURIComponent(data.member), {
+            method: 'PUT',
+            redirect: 'error',
+            headers: {
+              'Content-Type': 'application/octet-stream',
+              'X-CSRF-Token': data.csrfToken,
+              'X-Helvetly-User': data.user,
+            },
+            body: packed,
+          })
+        const response = await put().catch(put)
         if (!response.ok) throw new Error('Member grant refused')
         return { senderFingerprint: await crypto.subtle.digest('SHA-256', sender) }
       }
