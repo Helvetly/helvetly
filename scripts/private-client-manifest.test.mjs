@@ -1,13 +1,23 @@
-import { generateKeyPairSync, sign } from 'node:crypto'
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
-import { mkdir, mkdtemp, readFile, readdir, rename, rm, symlink, unlink, writeFile } from 'node:fs/promises'
+import { generateKeyPairSync, sign } from 'node:crypto'
+import {
+  mkdir,
+  mkdtemp,
+  readFile,
+  readdir,
+  rename,
+  rm,
+  symlink,
+  unlink,
+  writeFile,
+} from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'node:test'
 import { fileURLToPath } from 'node:url'
 
-test('verify both exports against an independently supplied inventory', async t => {
+test('verify both exports against an independently supplied inventory', async (t) => {
   const temp = join(tmpdir(), 'helvetly')
   await mkdir(temp, { recursive: true })
   const cwd = await mkdtemp(join(temp, 'manifest-'))
@@ -23,20 +33,35 @@ test('verify both exports against an independently supplied inventory', async t 
   assert.equal(manifest.status, 0)
   await writeFile(join(cwd, 'trusted.json'), manifest.stdout)
   const publisher = generateKeyPairSync('ml-dsa-65')
-  const pem = key => key.export({ type: 'spki', format: 'pem' })
+  const pem = (key) => key.export({ type: 'spki', format: 'pem' })
   await writeFile(join(cwd, 'publisher.pem'), pem(publisher.publicKey))
-  await writeFile(join(cwd, 'signature'), sign(null, Buffer.from(manifest.stdout), publisher.privateKey))
+  await writeFile(
+    join(cwd, 'signature'),
+    sign(null, Buffer.from(manifest.stdout), publisher.privateKey),
+  )
   const signed = () => run('--verify-signed', 'trusted.json', 'signature', 'publisher.pem').status
   const staging = join(cwd, 'staging')
   await mkdir(staging)
   const stageScript = fileURLToPath(new URL('./stage-private-client.mjs', import.meta.url))
-  const stage = () => spawnSync(process.execPath, [stageScript, 'trusted.json', 'signature', 'publisher.pem', staging], { cwd, encoding: 'utf8' })
+  const stage = () =>
+    spawnSync(
+      process.execPath,
+      [stageScript, 'trusted.json', 'signature', 'publisher.pem', staging],
+      { cwd, encoding: 'utf8' },
+    )
   const release = stage()
   assert.equal(release.status, 0, release.stderr)
   const installed = release.stdout.trim()
-  const verifyInstalled = () => spawnSync(process.execPath, [script, '--verify-signed',
-    ...['trusted.json', 'signature', 'publisher.pem'].map(name => join(cwd, name)),
-  ], { cwd: installed }).status
+  const verifyInstalled = () =>
+    spawnSync(
+      process.execPath,
+      [
+        script,
+        '--verify-signed',
+        ...['trusted.json', 'signature', 'publisher.pem'].map((name) => join(cwd, name)),
+      ],
+      { cwd: installed },
+    ).status
   assert.equal(verifyInstalled(), 0)
   const portal = join(installed, 'apps/portal')
   const external = join(cwd, 'external-portal')
@@ -60,7 +85,10 @@ test('verify both exports against an independently supplied inventory', async t 
   assert.equal(signed(), 1)
   assert.equal(stage().status, 1)
   assert.equal((await readdir(staging)).length, 1)
-  assert.equal(await readFile(join(release.stdout.trim(), 'apps/platform/out/index.html'), 'utf8'), 'platform')
+  assert.equal(
+    await readFile(join(release.stdout.trim(), 'apps/platform/out/index.html'), 'utf8'),
+    'platform',
+  )
   assert.equal(verify(), 1)
   await writeFile(join(cwd, 'apps/platform/out/index.html'), 'platform')
   await writeFile(join(cwd, 'apps/portal/out/extra.js'), 'extra')

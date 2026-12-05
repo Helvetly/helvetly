@@ -22,20 +22,37 @@ const expenseRows = new Map()
 const tamperedReads = []
 let remoteEnvelope
 const legacyNumbers = Array.from({ length: 101 }, (_, index) => ({
-  id: 'inv_' + String(index).padStart(3, '0'), number: 'FÄ/' + index,
+  id: 'inv_' + String(index).padStart(3, '0'),
+  number: 'FÄ/' + index,
 }))
-const legacyDigest = legacyNumbers.reduce((previous, row) =>
-  createHash('sha256').update(previous).update(row.id + '\0' + row.number + '\0').digest(), Buffer.alloc(32)).toString('hex')
+const legacyDigest = legacyNumbers
+  .reduce(
+    (previous, row) =>
+      createHash('sha256')
+        .update(previous)
+        .update(row.id + '\0' + row.number + '\0')
+        .digest(),
+    Buffer.alloc(32),
+  )
+  .toString('hex')
 const reservedNumbers = []
 let inventoryMode = 'stable'
 let inventoryPages = 0
 let committedCutover
 const server = createServer(async (request, response) => {
-  if (request.method === 'POST' && request.url === '/api/v1/private-migration/firm/invoice-numbers/cutover') {
+  if (
+    request.method === 'POST' &&
+    request.url === '/api/v1/private-migration/firm/invoice-numbers/cutover'
+  ) {
     const payload = await new Response(request).json()
-    assert.deepEqual(payload.counters, [{ series: 'invoice', year: 0, sequence: '9007199254740993' }])
+    assert.deepEqual(payload.counters, [
+      { series: 'invoice', year: 0, sequence: '9007199254740993' },
+    ])
     assert.equal(payload.digest, legacyDigest)
-    assert.deepEqual(payload.tags.map(tag => Buffer.from(tag, 'base64').toString('hex')), reservedNumbers.slice(-101))
+    assert.deepEqual(
+      payload.tags.map((tag) => Buffer.from(tag, 'base64').toString('hex')),
+      reservedNumbers.slice(-101),
+    )
     assert.equal(Buffer.from(payload.envelope, 'base64')[0], 1)
     if (!committedCutover) {
       committedCutover = payload
@@ -48,10 +65,14 @@ const server = createServer(async (request, response) => {
     response.writeHead(204).end()
     return
   }
-  if (request.method === 'PUT' && request.url === '/api/v1/private-migration/firm/invoice-numbers') {
+  if (
+    request.method === 'PUT' &&
+    request.url === '/api/v1/private-migration/firm/invoice-numbers'
+  ) {
     const bytes = Buffer.from(await new Response(request).arrayBuffer())
     assert.ok(bytes.length && bytes.length <= 3200 && bytes.length % 32 === 0)
-    for (let i = 0; i < bytes.length; i += 32) reservedNumbers.push(bytes.subarray(i, i + 32).toString('hex'))
+    for (let i = 0; i < bytes.length; i += 32)
+      reservedNumbers.push(bytes.subarray(i, i + 32).toString('hex'))
     if (inventoryMode === 'changeOnWrite') inventoryMode = 'changed'
     response.setHeader('X-Helvetly-Workspace', 'firm')
     response.setHeader('X-Helvetly-User', inventoryMode === 'wrongUser' ? 'member-b' : 'member-a')
@@ -71,13 +92,22 @@ const server = createServer(async (request, response) => {
     response.setHeader('X-Helvetly-Workspace', 'firm')
     response.setHeader('X-Helvetly-User', request.headers['x-helvetly-user'])
     response.setHeader('X-Helvetly-Counter-Revision', currentCounter.revision)
-    response.end(JSON.stringify({ revision: currentCounter.revision, envelope: Buffer.from(currentCounter.envelope).toString('base64'), closedMonths: ['2026-01'], annual: currentCounter.annual ?? false }))
+    response.end(
+      JSON.stringify({
+        revision: currentCounter.revision,
+        envelope: Buffer.from(currentCounter.envelope).toString('base64'),
+        closedMonths: ['2026-01'],
+        annual: currentCounter.annual ?? false,
+      }),
+    )
     return
   }
   if (request.url === '/api/v1/private-migration/firm/invoice-numbers?counters=1') {
     response.setHeader('X-Helvetly-Workspace', 'firm')
     response.setHeader('X-Helvetly-User', 'member-a')
-    response.end(JSON.stringify({ data: [{ series: 'invoice', year: 0, sequence: '9007199254740993' }] }))
+    response.end(
+      JSON.stringify({ data: [{ series: 'invoice', year: 0, sequence: '9007199254740993' }] }),
+    )
     return
   }
   if (request.url.startsWith('/api/v1/private-migration/firm/invoice-numbers?')) {
@@ -85,11 +115,19 @@ const server = createServer(async (request, response) => {
     response.setHeader('X-Helvetly-User', 'member-a')
     const query = new URL(request.url, 'http://localhost').searchParams
     if (query.has('digest')) {
-      response.end(JSON.stringify({ digest: inventoryMode === 'changed' && inventoryPages ? '0'.repeat(64) : legacyDigest }))
+      response.end(
+        JSON.stringify({
+          digest: inventoryMode === 'changed' && inventoryPages ? '0'.repeat(64) : legacyDigest,
+        }),
+      )
     } else {
       inventoryPages++
-      const rows = legacyNumbers.filter(row => row.id > query.get('after'))
-      response.end(JSON.stringify({ data: (inventoryMode === 'omitted' ? rows.slice(1) : rows).slice(0, 100) }))
+      const rows = legacyNumbers.filter((row) => row.id > query.get('after'))
+      response.end(
+        JSON.stringify({
+          data: (inventoryMode === 'omitted' ? rows.slice(1) : rows).slice(0, 100),
+        }),
+      )
     }
     return
   }
@@ -117,13 +155,18 @@ const server = createServer(async (request, response) => {
   if (numberingPath && request.url.startsWith(numberingPath + '/invoice-numbering-grants/')) {
     assert.equal(request.method, 'PUT')
     const member = request.url.split('/').at(-1)
-    assert.equal(request.headers['x-helvetly-user'], member === 'member-b' ? 'member-a' : 'member-b')
+    assert.equal(
+      request.headers['x-helvetly-user'],
+      member === 'member-b' ? 'member-a' : 'member-b',
+    )
     numberingGrants.set(member, Buffer.from(await new Response(request).arrayBuffer()))
     response.writeHead(204).end()
     return
   }
   if (numberingPath && request.url === numberingPath + '/invoice-numbering-grant') {
-    response.end(Buffer.concat([numberingGrants.get(request.headers['x-helvetly-user']), numberingEnvelope]))
+    response.end(
+      Buffer.concat([numberingGrants.get(request.headers['x-helvetly-user']), numberingEnvelope]),
+    )
     return
   }
   if (request.url.endsWith('/invoice-settings-grants/member-b')) {
@@ -160,7 +203,9 @@ const server = createServer(async (request, response) => {
   if (request.url.startsWith('/api/v1/private-records/firm?resource=expenses')) {
     const query = new URL(request.url, 'http://localhost').searchParams
     const cursor = query.get('after_revision') ?? ''
-    const rows = [...expenseRows.values()].map(row => row.context).filter(row => row.revision > cursor)
+    const rows = [...expenseRows.values()]
+      .map((row) => row.context)
+      .filter((row) => row.revision > cursor)
     response.end(JSON.stringify({ data: rows.slice(0, 100) }))
     return
   }
@@ -169,7 +214,7 @@ const server = createServer(async (request, response) => {
     return
   }
   if (request.url === '/api/v1/private-records/firm?resource=invoice-settings') {
-    response.end(JSON.stringify({ data: [...settingsRoots.values()].map(row => row.context) }))
+    response.end(JSON.stringify({ data: [...settingsRoots.values()].map((row) => row.context) }))
     return
   }
   if (request.method === 'GET' && settingsRoots.has(request.url)) {
@@ -231,7 +276,11 @@ const server = createServer(async (request, response) => {
     return
   }
   if (request.url === '/') return response.end('<html></html>')
-  if (!['/private-record.worker.mjs', '/private-envelope.mjs', '/private-response.mjs'].includes(request.url)) {
+  if (
+    !['/private-record.worker.mjs', '/private-envelope.mjs', '/private-response.mjs'].includes(
+      request.url,
+    )
+  ) {
     response.writeHead(404).end()
     return
   }
@@ -280,7 +329,12 @@ try {
         if (saved.error) throw new Error(saved.error)
         if (!(await call(other, { operation: 'load', context, user: 'member-b' })).error)
           throw new Error('Another member read the first local revision')
-        const second = await call(other, { operation: 'save', context, user: 'member-b', plaintext: Uint8Array.of(19) })
+        const second = await call(other, {
+          operation: 'save',
+          context,
+          user: 'member-b',
+          plaintext: Uint8Array.of(19),
+        })
         if (second.error) throw new Error(second.error)
         const loaded = await call(other, { operation: 'load', context, user: 'member-b' })
         if (new Uint8Array(loaded.result)[0] !== 19) throw new Error('Wrong member-local revision')
@@ -465,20 +519,29 @@ try {
         const opened = await call(worker, request)
         return {
           portal: {
-          documentId: storedFile.result,
-          privateGrant: grant.privateGrant,
-          senderFingerprint: Array.from(new Uint8Array(grant.senderFingerprint)),
-          name: file.name,
-          size: file.size,
-          sha256: new Uint8Array(await crypto.subtle.digest('SHA-256', sample)).toHex(),
-          secret: Array.from(portalSecret),
-          fingerprint: Array.from(new Uint8Array(portalIdentity.fingerprint)),
-          backup: Array.from(new Uint8Array((await call(other, {
-            operation: 'backup', context: remoteContext, portalAccount: 'recipient-a', user: 'recipient-a',
-            keyFile: new File([portalSecret], 'unlock'),
-          })).result)),
-        },
-        backup: Array.from(new Uint8Array(firstBackup.result)),
+            documentId: storedFile.result,
+            privateGrant: grant.privateGrant,
+            senderFingerprint: Array.from(new Uint8Array(grant.senderFingerprint)),
+            name: file.name,
+            size: file.size,
+            sha256: new Uint8Array(await crypto.subtle.digest('SHA-256', sample)).toHex(),
+            secret: Array.from(portalSecret),
+            fingerprint: Array.from(new Uint8Array(portalIdentity.fingerprint)),
+            backup: Array.from(
+              new Uint8Array(
+                (
+                  await call(other, {
+                    operation: 'backup',
+                    context: remoteContext,
+                    portalAccount: 'recipient-a',
+                    user: 'recipient-a',
+                    keyFile: new File([portalSecret], 'unlock'),
+                  })
+                ).result,
+              ),
+            ),
+          },
+          backup: Array.from(new Uint8Array(firstBackup.result)),
           remoteContext,
           received: Array.from(new Uint8Array(received.result)),
           wrongRecipient: await call(worker, {
@@ -539,7 +602,12 @@ try {
                   resolve(event.data)
                 }
                 worker.postMessage(
-                  { context, user: 'member-a', keyFile: new File([Uint8Array.from(unlock)], 'unlock'), ...data },
+                  {
+                    context,
+                    user: 'member-a',
+                    keyFile: new File([Uint8Array.from(unlock)], 'unlock'),
+                    ...data,
+                  },
                   [channel.port2],
                 )
               })
@@ -548,42 +616,68 @@ try {
             }
           }
           try {
-            const portalRequest = { operation: 'restore', backup: Uint8Array.from(portal.backup),
-              keyFile: new File([Uint8Array.from(portal.secret)], 'unlock') }
-            if (!(await call({ ...portalRequest, portalAccount: 'recipient-b', user: 'recipient-b' })).error)
+            const portalRequest = {
+              operation: 'restore',
+              backup: Uint8Array.from(portal.backup),
+              keyFile: new File([Uint8Array.from(portal.secret)], 'unlock'),
+            }
+            if (
+              !(await call({ ...portalRequest, portalAccount: 'recipient-b', user: 'recipient-b' }))
+                .error
+            )
               throw new Error('Restored another portal identity')
             const account = { portalAccount: 'recipient-a', user: 'recipient-a' }
-            if ((await call({ ...portalRequest, ...account })).error) throw new Error('Portal restore failed')
-            const identity = await call({ ...account, operation: 'recipient', keyFile: portalRequest.keyFile })
-            if (new Uint8Array(identity.result.fingerprint).toString() !== portal.fingerprint.toString())
+            if ((await call({ ...portalRequest, ...account })).error)
+              throw new Error('Portal restore failed')
+            const identity = await call({
+              ...account,
+              operation: 'recipient',
+              keyFile: portalRequest.keyFile,
+            })
+            if (
+              new Uint8Array(identity.result.fingerprint).toString() !==
+              portal.fingerprint.toString()
+            )
               throw new Error('Portal recipient changed after restore')
             const response = await fetch('/api/v1/documents/' + portal.documentId + '/content', {
               headers: { 'X-Helvetly-Workspace': context.workspace },
             })
             if (!response.ok) throw new Error('Encrypted portal document unavailable')
             const opened = await call({
-              ...account, operation: 'openGrantedFile', keyFile: portalRequest.keyFile,
-              documentId: portal.documentId, encryptedFile: await response.json(),
-              privateGrant: portal.privateGrant, expectedFingerprint: Uint8Array.from(portal.senderFingerprint),
+              ...account,
+              operation: 'openGrantedFile',
+              keyFile: portalRequest.keyFile,
+              documentId: portal.documentId,
+              encryptedFile: await response.json(),
+              privateGrant: portal.privateGrant,
+              expectedFingerprint: Uint8Array.from(portal.senderFingerprint),
             })
             const file = opened.result
-            if (!(file instanceof File) || file.name !== portal.name || file.size !== portal.size ||
-                new Uint8Array(await crypto.subtle.digest('SHA-256', await file.arrayBuffer())).toHex() !== portal.sha256)
+            if (
+              !(file instanceof File) ||
+              file.name !== portal.name ||
+              file.size !== portal.size ||
+              new Uint8Array(
+                await crypto.subtle.digest('SHA-256', await file.arrayBuffer()),
+              ).toHex() !== portal.sha256
+            )
               throw new Error('Restored portal identity failed to recover original document')
             const bytes = Uint8Array.from(backup)
             const damaged = bytes.slice()
             damaged[damaged.length - 1] ^= 1
-            if (!(await call({ operation: 'pull' })).error) throw new Error('Opened a revision before key recovery')
+            if (!(await call({ operation: 'pull' })).error)
+              throw new Error('Opened a revision before key recovery')
             const db = await new Promise((resolve, reject) => {
               const open = indexedDB.open('helvetly-private-record-experiment')
               open.onsuccess = () => resolve(open.result)
               open.onerror = () => reject(open.error)
             })
-            const keyCount = () => new Promise((resolve, reject) => {
-              const count = db.transaction('keys').objectStore('keys').count()
-              count.onsuccess = () => resolve(count.result)
-              count.onerror = () => reject(count.error)
-            })
+            const keyCount = () =>
+              new Promise((resolve, reject) => {
+                const count = db.transaction('keys').objectStore('keys').count()
+                count.onsuccess = () => resolve(count.result)
+                count.onerror = () => reject(count.error)
+              })
             const before = await keyCount()
             for (const request of [
               { operation: 'restore', user: 'member-b', backup: bytes },
@@ -600,7 +694,8 @@ try {
               },
             ])
               if (!(await call(request)).error) throw new Error('Unexpected recovery success')
-            if (await keyCount() !== before) throw new Error('Rejected restore left keys in IndexedDB')
+            if ((await keyCount()) !== before)
+              throw new Error('Rejected restore left keys in IndexedDB')
             db.close()
             if ((await call({ operation: 'restore', backup: bytes })).error)
               throw new Error('Recovery failed')
@@ -661,7 +756,15 @@ try {
               channel.port1.onmessage = ({ data }) => resolve(data)
               channel.port1.onmessageerror = reject
             })
-            for (const field of ['publicKey', 'expectedFingerprint', 'plaintext', 'backup', 'rootPublicKey', 'rootFingerprint', 'recipientFingerprint']) {
+            for (const field of [
+              'publicKey',
+              'expectedFingerprint',
+              'plaintext',
+              'backup',
+              'rootPublicKey',
+              'rootFingerprint',
+              'recipientFingerprint',
+            ]) {
               if (input[field]) input[field] = Uint8Array.from(input[field]).buffer
             }
             worker.postMessage(
@@ -680,7 +783,10 @@ try {
             if (result instanceof ArrayBuffer) return Array.from(new Uint8Array(result))
             if (result && typeof result === 'object')
               return Object.fromEntries(
-                Object.entries(result).map(([k, v]) => [k, v instanceof ArrayBuffer ? Array.from(new Uint8Array(v)) : v]),
+                Object.entries(result).map(([k, v]) => [
+                  k,
+                  v instanceof ArrayBuffer ? Array.from(new Uint8Array(v)) : v,
+                ]),
               )
             return result
           } finally {
@@ -694,19 +800,32 @@ try {
     const memberSecret = Array.from(crypto.getRandomValues(new Uint8Array(32)))
     const owner = (op, input) => invoke(page, 'member-a', unlock, op, input)
     const member = (op, input) => invoke(recipientPage, 'member-b', memberSecret, op, input)
-    assert.deepEqual(await owner('verifyLegacyInvoiceNumbers'), { count: 101, digest: legacyDigest })
+    assert.deepEqual(await owner('verifyLegacyInvoiceNumbers'), {
+      count: 101,
+      digest: legacyDigest,
+    })
     assert.equal(inventoryPages, 2)
     for (inventoryMode of ['omitted', 'changed']) {
       inventoryPages = 0
       assert.ok((await owner('verifyLegacyInvoiceNumbers')).error)
     }
-    const numbering = { workspace: 'firm', record: crypto.randomUUID(), revision: crypto.randomUUID() }
+    const numbering = {
+      workspace: 'firm',
+      record: crypto.randomUUID(),
+      revision: crypto.randomUUID(),
+    }
     assert.equal(await owner('initializeInvoiceNumbering', { context: numbering }), true)
     inventoryMode = 'stable'
-    assert.deepEqual(await owner('reserveLegacyInvoiceNumbers', { context: numbering }), { count: 101, digest: legacyDigest })
+    assert.deepEqual(await owner('reserveLegacyInvoiceNumbers', { context: numbering }), {
+      count: 101,
+      digest: legacyDigest,
+    })
     assert.equal(new Set(reservedNumbers).size, 101)
     assert.deepEqual(reservedNumbers, [...reservedNumbers].sort())
-    assert.deepEqual(await owner('cutoverInvoiceNumbers', { context: numbering }), { count: 101, digest: legacyDigest })
+    assert.deepEqual(await owner('cutoverInvoiceNumbers', { context: numbering }), {
+      count: 101,
+      digest: legacyDigest,
+    })
     for (inventoryMode of ['changeOnWrite', 'wrongUser']) {
       inventoryPages = 0
       assert.ok((await owner('reserveLegacyInvoiceNumbers', { context: numbering })).error)
@@ -714,10 +833,14 @@ try {
     const recoveredPage = await browser.newPage()
     try {
       await recoveredPage.goto(page.url())
-      const restore = (operation, input) => invoke(recoveredPage, 'member-a', unlock, operation, input)
+      const restore = (operation, input) =>
+        invoke(recoveredPage, 'member-a', unlock, operation, input)
       assert.ok((await restore('findInvoiceNumbering', { context: numbering })).error)
       assert.ok(!(await restore('restore', { context: numbering, backup: results.backup }))?.error)
-      assert.deepEqual(await restore('findInvoiceNumbering', { context: { workspace: 'firm' } }), numbering)
+      assert.deepEqual(
+        await restore('findInvoiceNumbering', { context: { workspace: 'firm' } }),
+        numbering,
+      )
     } finally {
       await recoveredPage.close()
     }
@@ -726,13 +849,29 @@ try {
     assert.equal(Object.keys(tag).length, 32)
     assert.deepEqual(await owner('ownerInvoiceNumberTag', tagInput), tag)
     assert.ok((await owner('pull', { context: numbering })).error)
-    const checkpoint = { workspace: 'firm', record: crypto.randomUUID(), revision: crypto.randomUUID() }
+    const checkpoint = {
+      workspace: 'firm',
+      record: crypto.randomUUID(),
+      revision: crypto.randomUUID(),
+    }
     for (const root of [checkpoint, { ...checkpoint, record: crypto.randomUUID() }]) {
-      await owner('push', { context: root, plaintext: Array.from(new TextEncoder().encode(JSON.stringify({
-        type: 'invoice-settings', version: 2, settings: {}, logo: [],
-      }))) })
-      settingsRoots.set('/api/v1/private-records/firm/' + root.record + '/' + root.revision,
-        { context: root, bytes: remoteEnvelope })
+      await owner('push', {
+        context: root,
+        plaintext: Array.from(
+          new TextEncoder().encode(
+            JSON.stringify({
+              type: 'invoice-settings',
+              version: 2,
+              settings: {},
+              logo: [],
+            }),
+          ),
+        ),
+      })
+      settingsRoots.set('/api/v1/private-records/firm/' + root.record + '/' + root.revision, {
+        context: root,
+        bytes: remoteEnvelope,
+      })
       const found = await owner('findInvoiceSettings', { checkpoint })
       if (root === checkpoint) assert.ok(found && !found.error)
       else assert.ok(found.error)
@@ -741,16 +880,29 @@ try {
       const revision = '00000000-0000-4000-8000-' + String(i).padStart(12, '0')
       const address = { ...context, revision }
       const expense = { id: 'expense-' + i, supplier_name: 'Supplier ' + i }
-      assert.equal(await owner('push', { context: address, copyScope: 'expenses',
-        plaintext: Array.from(new TextEncoder().encode(JSON.stringify({ type: 'expense', version: 2, expense }))),
-      }), undefined)
-      expenseRows.set('/api/v1/private-records/firm/' + address.record + '/' + revision, { context: address, bytes: remoteEnvelope })
+      assert.equal(
+        await owner('push', {
+          context: address,
+          copyScope: 'expenses',
+          plaintext: Array.from(
+            new TextEncoder().encode(JSON.stringify({ type: 'expense', version: 2, expense })),
+          ),
+        }),
+        undefined,
+      )
+      expenseRows.set('/api/v1/private-records/firm/' + address.record + '/' + revision, {
+        context: address,
+        bytes: remoteEnvelope,
+      })
     }
     const firstExpenses = await owner('listExpenseSnapshotPage')
     assert.equal(firstExpenses.items.length, 100)
     assert.equal(firstExpenses.items.at(-1).label, 'Supplier 100')
     const lastExpenses = await owner('listExpenseSnapshotPage', { after: firstExpenses.after })
-    assert.deepEqual(lastExpenses.items.map(row => row.label), ['Supplier 101'])
+    assert.deepEqual(
+      lastExpenses.items.map((row) => row.label),
+      ['Supplier 101'],
+    )
     assert.equal(lastExpenses.after, null)
     const beforeSettingsCopy = remoteEnvelope
     assert.ok((await owner('copyInvoiceSettings', {})).error)
@@ -760,13 +912,32 @@ try {
     assert.equal(await owner('push', { plaintext }), undefined)
     const recipient = await member('recipient')
     const sharedNumbering = await owner('grantNumberingRevision', {
-      context: numbering, member: 'member-b', publicKey: recipient.publicKey, expectedFingerprint: recipient.fingerprint,
+      context: numbering,
+      member: 'member-b',
+      publicKey: recipient.publicKey,
+      expectedFingerprint: recipient.fingerprint,
     })
     assert.equal(sharedNumbering.senderFingerprint.length, 32)
-    const memberTagInput = { ...tagInput, issueDate: '2026-02-01', closedMonths: [], author: 'member-a', expectedFingerprint: sharedNumbering.senderFingerprint }
+    const memberTagInput = {
+      ...tagInput,
+      issueDate: '2026-02-01',
+      closedMonths: [],
+      author: 'member-a',
+      expectedFingerprint: sharedNumbering.senderFingerprint,
+    }
     assert.deepEqual(await member('openGrantedNumberTag', memberTagInput), tag)
-    assert.ok((await member('openGrantedNumberTag', { ...memberTagInput, expectedFingerprint: Array(32).fill(0) })).error)
-    for (const [number, used] of [['FÄ/0', true], ['unused', false]]) {
+    assert.ok(
+      (
+        await member('openGrantedNumberTag', {
+          ...memberTagInput,
+          expectedFingerprint: Array(32).fill(0),
+        })
+      ).error,
+    )
+    for (const [number, used] of [
+      ['FÄ/0', true],
+      ['unused', false],
+    ]) {
       assert.equal(await owner('checkPrivateInvoiceNumber', { ...tagInput, number }), used)
       assert.equal(await member('checkPrivateInvoiceNumber', { ...memberTagInput, number }), used)
     }
@@ -774,45 +945,136 @@ try {
     assert.equal(counters.revision, '1')
     currentCounter = counters
     async function numberingDraft(profile, issue_date, kind = 'invoice', credited_invoice) {
-      const draft = { workspace: 'firm', record: crypto.randomUUID(), revision: crypto.randomUUID() }
-      const invoice = { id: draft.record, status: 'draft', lines: [], issue_date, kind, credited_invoice }
+      const draft = {
+        workspace: 'firm',
+        record: crypto.randomUUID(),
+        revision: crypto.randomUUID(),
+      }
+      const invoice = {
+        id: draft.record,
+        status: 'draft',
+        lines: [],
+        issue_date,
+        kind,
+        credited_invoice,
+      }
       const prior = remoteEnvelope
-      assert.equal(await profile('push', { context: draft, plaintext: Array.from(new TextEncoder().encode(
-        JSON.stringify({ type: 'invoice-draft', version: 1, invoice }))) }), undefined)
-      settingsRoots.set('/api/v1/private-records/firm/' + draft.record + '/' + draft.revision, { bytes: remoteEnvelope })
+      assert.equal(
+        await profile('push', {
+          context: draft,
+          plaintext: Array.from(
+            new TextEncoder().encode(
+              JSON.stringify({ type: 'invoice-draft', version: 1, invoice }),
+            ),
+          ),
+        }),
+        undefined,
+      )
+      settingsRoots.set('/api/v1/private-records/firm/' + draft.record + '/' + draft.revision, {
+        bytes: remoteEnvelope,
+      })
       remoteEnvelope = prior
       return { draft, invoiceId: invoice.id }
     }
     const openDraft = await numberingDraft(member, '2026-02-01')
     const closedDraft = await numberingDraft(member, '2026-01-31')
-    const fromAPI = await member('openGrantedCounterAdvance', { ...memberTagInput, ...openDraft, series: 'invoice', year: 0 })
+    const fromAPI = await member('openGrantedCounterAdvance', {
+      ...memberTagInput,
+      ...openDraft,
+      series: 'invoice',
+      year: 0,
+    })
     assert.deepEqual(fromAPI.closedMonths, ['2026-01'])
-    for (const [kind, series] of [['prepayment', 'invoice'], ['corrected', 'invoice'], ['proforma', 'proforma'], ['self_billed', 'self_billed']]) {
+    for (const [kind, series] of [
+      ['prepayment', 'invoice'],
+      ['corrected', 'invoice'],
+      ['proforma', 'proforma'],
+      ['self_billed', 'self_billed'],
+    ]) {
       const input = await numberingDraft(member, '2026-02-01', kind)
-      const result = await member('openGrantedCounterAdvance', { ...memberTagInput, ...input, series: 'credit_note', year: 0 })
+      const result = await member('openGrantedCounterAdvance', {
+        ...memberTagInput,
+        ...input,
+        series: 'credit_note',
+        year: 0,
+      })
       assert.equal(result.series, series)
     }
-    for (const [kind, expectedSeries] of [['invoice', 'credit_note'], ['self_billed', 'self_billed']]) {
-      const creditedSnapshot = { workspace: 'firm', record: crypto.randomUUID(), revision: crypto.randomUUID() }
+    for (const [kind, expectedSeries] of [
+      ['invoice', 'credit_note'],
+      ['self_billed', 'self_billed'],
+    ]) {
+      const creditedSnapshot = {
+        workspace: 'firm',
+        record: crypto.randomUUID(),
+        revision: crypto.randomUUID(),
+      }
       const previous = remoteEnvelope
       const original = { id: creditedSnapshot.record, number: 'original-1', status: 'open', kind }
-      assert.equal(await member('push', { context: creditedSnapshot, plaintext: Array.from(new TextEncoder().encode(
-        JSON.stringify({ type: 'issued-invoice', version: 2, invoice: original }))) }), undefined)
-      settingsRoots.set('/api/v1/private-records/firm/' + creditedSnapshot.record + '/' + creditedSnapshot.revision, { bytes: remoteEnvelope })
+      assert.equal(
+        await member('push', {
+          context: creditedSnapshot,
+          plaintext: Array.from(
+            new TextEncoder().encode(
+              JSON.stringify({ type: 'issued-invoice', version: 2, invoice: original }),
+            ),
+          ),
+        }),
+        undefined,
+      )
+      settingsRoots.set(
+        '/api/v1/private-records/firm/' + creditedSnapshot.record + '/' + creditedSnapshot.revision,
+        { bytes: remoteEnvelope },
+      )
       remoteEnvelope = previous
-      const credit = await numberingDraft(member, '2026-02-01', 'credit_note', { id: original.id, number: original.number })
+      const credit = await numberingDraft(member, '2026-02-01', 'credit_note', {
+        id: original.id,
+        number: original.number,
+      })
       const creditInput = { ...memberTagInput, ...credit, year: 0 }
       assert.ok((await member('openGrantedCounterAdvance', creditInput)).error)
-      assert.equal((await member('openGrantedCounterAdvance', { ...creditInput, creditedSnapshot })).series, expectedSeries)
+      assert.equal(
+        (await member('openGrantedCounterAdvance', { ...creditInput, creditedSnapshot })).series,
+        expectedSeries,
+      )
     }
 
-    assert.ok((await member('openGrantedCounterAdvance', { ...memberTagInput, ...openDraft, series: 'invoice', year: 0, ...closedDraft, issueDate: '2026-02-01' })).error)
-    assert.equal((await member('openGrantedCounterAdvance', { ...memberTagInput, ...openDraft, year: 2025 })).sequence, fromAPI.sequence)
+    assert.ok(
+      (
+        await member('openGrantedCounterAdvance', {
+          ...memberTagInput,
+          ...openDraft,
+          series: 'invoice',
+          year: 0,
+          ...closedDraft,
+          issueDate: '2026-02-01',
+        })
+      ).error,
+    )
+    assert.equal(
+      (await member('openGrantedCounterAdvance', { ...memberTagInput, ...openDraft, year: 2025 }))
+        .sequence,
+      fromAPI.sequence,
+    )
     assert.equal(fromAPI.sequence, '9007199254740994')
     currentCounter = { ...counters, revision: '2' }
-    assert.ok((await member('openGrantedCounterAdvance', { ...memberTagInput, ...openDraft, series: 'invoice', year: 0 })).error)
+    assert.ok(
+      (
+        await member('openGrantedCounterAdvance', {
+          ...memberTagInput,
+          ...openDraft,
+          series: 'invoice',
+          year: 0,
+        })
+      ).error,
+    )
     currentCounter = { ...fromAPI, annual: true }
-    const nextCounter = await owner('advanceCounterState', { ...tagInput, ...await numberingDraft(owner, '2026-02-01'), series: 'invoice', year: 2026 })
+    const nextCounter = await owner('advanceCounterState', {
+      ...tagInput,
+      ...(await numberingDraft(owner, '2026-02-01')),
+      series: 'invoice',
+      year: 2026,
+    })
     assert.equal(nextCounter.sequence, '1')
     const third = await browser.newPage()
     try {
@@ -820,13 +1082,25 @@ try {
       const thirdSecret = Array.from(crypto.getRandomValues(new Uint8Array(32)))
       const next = (op, input) => invoke(third, 'member-c', thirdSecret, op, input)
       const nextIdentity = await next('recipient')
-      const forwarded = await member('forwardInvoiceNumbering', { ...memberTagInput, member: 'member-c',
-        publicKey: nextIdentity.publicKey, recipientFingerprint: nextIdentity.fingerprint })
+      const forwarded = await member('forwardInvoiceNumbering', {
+        ...memberTagInput,
+        member: 'member-c',
+        publicKey: nextIdentity.publicKey,
+        recipientFingerprint: nextIdentity.fingerprint,
+      })
       assert.equal(forwarded.senderFingerprint?.length, 32, JSON.stringify(forwarded))
-      const nextInput = { ...tagInput, author: 'member-b', expectedFingerprint: forwarded.senderFingerprint,
-        rootPublicKey: sharedNumbering.rootPublicKey, rootFingerprint: sharedNumbering.senderFingerprint }
+      const nextInput = {
+        ...tagInput,
+        author: 'member-b',
+        expectedFingerprint: forwarded.senderFingerprint,
+        rootPublicKey: sharedNumbering.rootPublicKey,
+        rootFingerprint: sharedNumbering.senderFingerprint,
+      }
       assert.deepEqual(await next('openGrantedNumberTag', nextInput), tag)
-      assert.ok((await next('openGrantedNumberTag', { ...nextInput, rootFingerprint: Array(32).fill(0) })).error)
+      assert.ok(
+        (await next('openGrantedNumberTag', { ...nextInput, rootFingerprint: Array(32).fill(0) }))
+          .error,
+      )
     } finally {
       await third.close()
     }
@@ -860,15 +1134,29 @@ try {
         })
       ).error,
     )
-    const settingsText = Array.from(new TextEncoder().encode(JSON.stringify({ footer: 'Shared footer' })))
+    const settingsText = Array.from(
+      new TextEncoder().encode(JSON.stringify({ footer: 'Shared footer' })),
+    )
     const settingsContext = { ...context, record: crypto.randomUUID() }
-    await owner('push', { context: settingsContext, plaintext: settingsText, copyScope: 'invoice-settings' })
-    const sharedSettings = await owner('grantSettingsRevision', {
-      context: settingsContext, member: 'member-b', publicKey: recipient.publicKey, expectedFingerprint: recipient.fingerprint,
+    await owner('push', {
+      context: settingsContext,
+      plaintext: settingsText,
+      copyScope: 'invoice-settings',
     })
-    assert.deepEqual(await member('openGrantedSettingsRevision', {
-      context: settingsContext, author: 'member-a', expectedFingerprint: sharedSettings.senderFingerprint,
-    }), settingsText)
+    const sharedSettings = await owner('grantSettingsRevision', {
+      context: settingsContext,
+      member: 'member-b',
+      publicKey: recipient.publicKey,
+      expectedFingerprint: recipient.fingerprint,
+    })
+    assert.deepEqual(
+      await member('openGrantedSettingsRevision', {
+        context: settingsContext,
+        author: 'member-a',
+        expectedFingerprint: sharedSettings.senderFingerprint,
+      }),
+      settingsText,
+    )
     await recipientPage.close()
     const keyShapes = await page.evaluate(async () => {
       function result(request) {

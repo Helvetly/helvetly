@@ -1,8 +1,18 @@
 import { randomBytes } from 'node:crypto'
-
 import { readFile } from 'node:fs/promises'
+
 import type { Request } from '@playwright/test'
-import { type FinancialAPI, expect, join, portalPath, portalURL, signInToPortal, test, text } from './fixtures'
+
+import {
+  type FinancialAPI,
+  expect,
+  join,
+  portalPath,
+  portalURL,
+  signInToPortal,
+  test,
+  text,
+} from './fixtures'
 
 async function requirePrivateUploads(api: FinancialAPI) {
   const session = async () => {
@@ -12,30 +22,52 @@ async function requirePrivateUploads(api: FinancialAPI) {
   }
   const before = await session()
   expect(before.workspace.require_private_document_uploads).toBe(false)
-  await expect(await api.request.put('/api/v1/private-records/' + before.workspace.id + '/document-upload-policy', {
-    headers: { 'X-CSRF-Token': api.csrf, 'X-Helvetly-User': before.user.id },
-  })).toBeOK()
+  await expect(
+    await api.request.put(
+      '/api/v1/private-records/' + before.workspace.id + '/document-upload-policy',
+      {
+        headers: { 'X-CSRF-Token': api.csrf, 'X-Helvetly-User': before.user.id },
+      },
+    ),
+  ).toBeOK()
   expect((await session()).workspace.require_private_document_uploads).toBe(true)
 }
 
-test('private client attachment is stored encrypted and linked to the selected client', async ({ api, browser, baseURL, page: ownerPage }) => {
-  test.skip(process.env.NEXT_PUBLIC_PRIVATE_FILE_UPLOADS !== '1', 'Requires the private Documents build')
+test('private client attachment is stored encrypted and linked to the selected client', async ({
+  api,
+  browser,
+  baseURL,
+  page: ownerPage,
+}) => {
+  test.skip(
+    process.env.NEXT_PUBLIC_PRIVATE_FILE_UPLOADS !== '1',
+    'Requires the private Documents build',
+  )
   await requirePrivateUploads(api)
   const client = await api.client()
   const member = await join(api, browser, baseURL, 'Client attachment author')
-  const role = (scopes: string[]) => api.write('/members/' + member.id, { role: 'member', scopes }, 'PATCH')
+  const role = (scopes: string[]) =>
+    api.write('/members/' + member.id, { role: 'member', scopes }, 'PATCH')
   const { page } = member
   try {
     await expect(await role(['read:clients', 'write:clients'])).toBeOK()
     await page.goto('/clients?id=' + client.id)
     await page.getByRole('tab', { name: /^Files/ }).click()
-    const file = { name: 'private-engagement.txt', mimeType: 'text/plain', buffer: Buffer.alloc(25 * 1024 * 1024, 'private client attachment content') }
+    const file = {
+      name: 'private-engagement.txt',
+      mimeType: 'text/plain',
+      buffer: Buffer.alloc(25 * 1024 * 1024, 'private client attachment content'),
+    }
     const key = {
-      name: 'unlock.key', mimeType: 'application/octet-stream', buffer: randomBytes(32),
+      name: 'unlock.key',
+      mimeType: 'application/octet-stream',
+      buffer: randomBytes(32),
     }
     await page.getByLabel('Select your 32-byte unlock file for private uploads').setInputFiles(key)
     const path = '/api/v1/clients/' + client.id + '/files'
-    const upload = page.waitForResponse(r => r.url().endsWith(path) && r.request().method() === 'POST')
+    const upload = page.waitForResponse(
+      (r) => r.url().endsWith(path) && r.request().method() === 'POST',
+    )
     await page.getByLabel('Upload files', { exact: true }).setInputFiles(file)
     const response = await upload
     expect(response.status()).toBe(201)
@@ -51,14 +83,24 @@ test('private client attachment is stored encrypted and linked to the selected c
     expect(stored.name).toMatch(/^[0-9a-f-]{36}\.[0-9a-f-]{36}\.json$/)
     await expect(page.getByText(stored.name, { exact: true }).first()).toBeVisible()
     await expect(await role(['read:clients'])).toBeOK()
-    expect((await member.api.request.get('/api/v1/documents/' + stored.id + '/content')).status()).toBe(403)
+    expect(
+      (await member.api.request.get('/api/v1/documents/' + stored.id + '/content')).status(),
+    ).toBe(403)
     const attachment = path + '/' + stored.id
-    expect((await member.api.request.delete(attachment, {
-      headers: { 'X-CSRF-Token': member.api.csrf },
-    })).status()).toBe(403)
-    expect((await member.api.request.get(attachment, {
-      headers: { 'X-Helvetly-User': member.id, 'X-Helvetly-Workspace': 'different-workspace' },
-    })).status()).toBe(403)
+    expect(
+      (
+        await member.api.request.delete(attachment, {
+          headers: { 'X-CSRF-Token': member.api.csrf },
+        })
+      ).status(),
+    ).toBe(403)
+    expect(
+      (
+        await member.api.request.get(attachment, {
+          headers: { 'X-Helvetly-User': member.id, 'X-Helvetly-Workspace': 'different-workspace' },
+        })
+      ).status(),
+    ).toBe(403)
     await page.reload()
     await page.getByRole('tab', { name: /^Files/ }).click()
     await expect(page.getByLabel('Upload files', { exact: true })).toHaveCount(0)
@@ -71,27 +113,46 @@ test('private client attachment is stored encrypted and linked to the selected c
 
     await ownerPage.goto('/clients?id=' + client.id)
     await ownerPage.getByRole('tab', { name: /^Files/ }).click()
-    await ownerPage.getByLabel('Select your 32-byte unlock file for private uploads').setInputFiles({
-      ...key, buffer: randomBytes(32),
-    })
+    await ownerPage
+      .getByLabel('Select your 32-byte unlock file for private uploads')
+      .setInputFiles({
+        ...key,
+        buffer: randomBytes(32),
+      })
     const ownerDownloads: string[] = []
-    ownerPage.on('download', item => ownerDownloads.push(item.suggestedFilename()))
+    ownerPage.on('download', (item) => ownerDownloads.push(item.suggestedFilename()))
     await ownerPage.getByRole('button', { name: stored.name, exact: true }).click()
-    await expect(ownerPage.getByText('Private file operation failed', { exact: true })).toBeVisible()
+    await expect(
+      ownerPage.getByText('Private file operation failed', { exact: true }),
+    ).toBeVisible()
     expect(ownerDownloads).toEqual([])
     const owner = await (await api.request.get('/api/v1/session')).json()
     const endpoint = '/api/v1/documents/' + stored.id + '/member-grant'
-    const headers = { 'X-Helvetly-User': member.id, 'X-Helvetly-Workspace': owner.workspace.id,
-      'X-CSRF-Token': member.api.csrf, 'Content-Type': 'application/octet-stream' }
+    const headers = {
+      'X-Helvetly-User': member.id,
+      'X-Helvetly-Workspace': owner.workspace.id,
+      'X-CSRF-Token': member.api.csrf,
+      'Content-Type': 'application/octet-stream',
+    }
     const ownerHeaders = { ...headers, 'X-Helvetly-User': owner.user.id, 'X-CSRF-Token': api.csrf }
     const grant = randomBytes(6432)
     grant[0] = 2
     const target = endpoint + '?recipient=' + owner.user.id
     expect((await member.api.request.put(target, { headers, data: grant })).status()).toBe(403)
     await expect(await role(['read:clients', 'read:documents', 'write:documents'])).toBeOK()
-    expect((await api.request.put(endpoint + '?recipient=' + member.id, { headers: ownerHeaders, data: grant })).status()).toBe(403)
+    expect(
+      (
+        await api.request.put(endpoint + '?recipient=' + member.id, {
+          headers: ownerHeaders,
+          data: grant,
+        })
+      ).status(),
+    ).toBe(403)
     await ownerPage.getByRole('button', { name: 'Share ' + stored.name, exact: true }).click()
-    const receiver = ownerPage.getByRole('dialog').locator('details').filter({ has: ownerPage.locator('summary', { hasText: /^Member$/ }) })
+    const receiver = ownerPage
+      .getByRole('dialog')
+      .locator('details')
+      .filter({ has: ownerPage.locator('summary', { hasText: /^Member$/ }) })
     await receiver.locator('summary').first().click()
     await receiver.getByText('Recipient public key', { exact: true }).first().click()
     const receiverKey = { ...key, buffer: randomBytes(32) }
@@ -101,7 +162,10 @@ test('private client attachment is stored encrypted and linked to the selected c
     await page.reload()
     await page.getByRole('tab', { name: /^Files/ }).click()
     await page.getByRole('button', { name: 'Share ' + stored.name, exact: true }).click()
-    const sender = page.getByRole('dialog').locator('details').filter({ has: page.locator('summary', { hasText: /^Member$/ }) })
+    const sender = page
+      .getByRole('dialog')
+      .locator('details')
+      .filter({ has: page.locator('summary', { hasText: /^Member$/ }) })
     await sender.locator('summary').click()
     await sender.locator('[name=recipient]').fill(await identity.nth(0).inputValue())
     await sender.locator('[name=fingerprint]').fill(await identity.nth(1).inputValue())
@@ -129,8 +193,15 @@ test('private client attachment is stored encrypted and linked to the selected c
   }
 })
 
-test('a read-only member sees the workspace upload policy and cannot enable it', async ({ api, browser, baseURL }) => {
-  test.skip(process.env.NEXT_PUBLIC_PRIVATE_FILE_UPLOADS !== '1', 'Requires the private Documents build')
+test('a read-only member sees the workspace upload policy and cannot enable it', async ({
+  api,
+  browser,
+  baseURL,
+}) => {
+  test.skip(
+    process.env.NEXT_PUBLIC_PRIVATE_FILE_UPLOADS !== '1',
+    'Requires the private Documents build',
+  )
   const reader = await join(api, browser, baseURL, 'Document reader')
   try {
     const session = await (await reader.api.request.get('/api/v1/session')).json()
@@ -141,23 +212,39 @@ test('a read-only member sees the workspace upload policy and cannot enable it',
     expect(refused.status()).toBe(403)
     await reader.page.goto('/documents')
     await expect(reader.page.getByRole('button', { name: 'All files', exact: true })).toBeVisible()
-    await expect(reader.page.getByRole('button', { name: 'Require encrypted document uploads' })).toHaveCount(0)
+    await expect(
+      reader.page.getByRole('button', { name: 'Require encrypted document uploads' }),
+    ).toHaveCount(0)
     await requirePrivateUploads(api)
     const after = await reader.api.request.get('/api/v1/session')
     expect((await after.json()).workspace.require_private_document_uploads).toBe(true)
-    const role = (scopes: string[]) => api.write('/members/' + reader.id, { role: 'member', scopes }, 'PATCH')
+    const role = (scopes: string[]) =>
+      api.write('/members/' + reader.id, { role: 'member', scopes }, 'PATCH')
     await expect(await role(['read:documents', 'write:documents'])).toBeOK()
     await reader.page.reload()
-    const key = { name: 'unlock.key', mimeType: 'application/octet-stream', buffer: randomBytes(32) }
+    const key = {
+      name: 'unlock.key',
+      mimeType: 'application/octet-stream',
+      buffer: randomBytes(32),
+    }
     const file = { name: 'notes.txt', mimeType: 'text/plain', buffer: randomBytes(64) }
-    await reader.page.getByLabel('Select your 32-byte unlock file for private uploads').setInputFiles(key)
+    await reader.page
+      .getByLabel('Select your 32-byte unlock file for private uploads')
+      .setInputFiles(key)
     await reader.page.locator('input[type=file][multiple]').first().setInputFiles(file)
-    const uploaded = reader.page.waitForResponse(r => r.url().endsWith('/api/v1/documents') && r.request().method() === 'POST')
-    await reader.page.getByRole('dialog').getByRole('button', { name: 'Upload', exact: true }).click()
+    const uploaded = reader.page.waitForResponse(
+      (r) => r.url().endsWith('/api/v1/documents') && r.request().method() === 'POST',
+    )
+    await reader.page
+      .getByRole('dialog')
+      .getByRole('button', { name: 'Upload', exact: true })
+      .click()
     expect((await uploaded).status()).toBe(201)
     await expect(await role(['read:documents'])).toBeOK()
     await reader.page.reload()
-    const backup = reader.page.locator('details').filter({ has: reader.page.locator('summary', { hasText: 'Encrypted key backup' }) })
+    const backup = reader.page
+      .locator('details')
+      .filter({ has: reader.page.locator('summary', { hasText: 'Encrypted key backup' }) })
     await backup.locator('summary').click()
     await backup.getByLabel('Unlock file', { exact: true }).setInputFiles(key)
     const exported = reader.page.waitForEvent('download')
@@ -173,14 +260,21 @@ test('a read-only member sees the workspace upload policy and cannot enable it',
     const item = await downloaded
     expect(item.suggestedFilename()).toBe(file.name)
     expect(await readFile((await item.path())!)).toEqual(file.buffer)
-    const fresh = await browser.newContext({ baseURL, storageState: { cookies: await reader.context.cookies(), origins: [] } })
+    const fresh = await browser.newContext({
+      baseURL,
+      storageState: { cookies: await reader.context.cookies(), origins: [] },
+    })
     try {
       const restoredPage = await fresh.newPage()
       await restoredPage.goto('/documents')
-      const restore = restoredPage.locator('details').filter({ has: restoredPage.locator('summary', { hasText: 'Encrypted key backup' }) })
+      const restore = restoredPage
+        .locator('details')
+        .filter({ has: restoredPage.locator('summary', { hasText: 'Encrypted key backup' }) })
       await restore.locator('summary').click()
       await restore.getByLabel('Unlock file', { exact: true }).setInputFiles(key)
-      await restore.getByLabel('Encrypted key backup', { exact: true }).setInputFiles({ ...key, buffer: keyBackup })
+      await restore
+        .getByLabel('Encrypted key backup', { exact: true })
+        .setInputFiles({ ...key, buffer: keyBackup })
       await restore.getByRole('button', { name: 'Restore' }).click()
       await expect(restore.getByRole('status')).toHaveText('Done')
       await restoredPage.getByLabel('Unlock file', { exact: true }).first().setInputFiles(key)
@@ -188,7 +282,9 @@ test('a read-only member sees the workspace upload policy and cannot enable it',
       const recovered = restoredPage.waitForEvent('download')
       await restoredPage.getByRole('menuitem', { name: /Download/ }).click()
       expect(await readFile((await (await recovered).path())!)).toEqual(file.buffer)
-    } finally { await fresh.close() }
+    } finally {
+      await fresh.close()
+    }
     const document = '/api/v1/documents/' + saved.id
     for (const path of [document + '/download', document + '/content']) {
       const allowed = await reader.api.request.get(path, { maxRedirects: 0 })
@@ -197,13 +293,19 @@ test('a read-only member sees the workspace upload policy and cannot enable it',
       expect(allowed.headers().location).toBeUndefined()
     }
     await expect(await role(['read:clients'])).toBeOK()
-    for (const path of [document + '?file_format=1', document + '/download', document + '/content']) {
+    for (const path of [
+      document + '?file_format=1',
+      document + '/download',
+      document + '/content',
+    ]) {
       const denied = await reader.api.request.get(path, { maxRedirects: 0 })
       expect(denied.status()).toBe(403)
       expect(denied.headers().location).toBeUndefined()
     }
     await reader.page.getByText(saved.name, { exact: true }).first().click({ button: 'right' })
-    const deniedRead = reader.page.waitForResponse(r => r.url().includes(saved.id + '?file_format=1'))
+    const deniedRead = reader.page.waitForResponse((r) =>
+      r.url().includes(saved.id + '?file_format=1'),
+    )
     await reader.page.getByRole('menuitem', { name: /Download/ }).click()
     expect((await deniedRead).status()).toBe(403)
   } finally {
@@ -220,10 +322,17 @@ test('private Documents upload requires an unlock file and downloads the origina
     'Requires the private Documents build',
   )
   await api.settings()
-  const legacy = { name: 'existing.txt', mimeType: 'text/plain', buffer: Buffer.from('existing document') }
-  await expect(await api.request.post('/api/v1/documents', {
-    headers: { 'X-CSRF-Token': api.csrf }, multipart: { file: legacy },
-  })).toBeOK()
+  const legacy = {
+    name: 'existing.txt',
+    mimeType: 'text/plain',
+    buffer: Buffer.from('existing document'),
+  }
+  await expect(
+    await api.request.post('/api/v1/documents', {
+      headers: { 'X-CSRF-Token': api.csrf },
+      multipart: { file: legacy },
+    }),
+  ).toBeOK()
   await page.goto('/documents')
   const key = page.getByLabel('Select your 32-byte unlock file for private uploads')
   await expect(page.locator('input[type=file][multiple]').first()).toBeAttached()
@@ -235,7 +344,9 @@ test('private Documents upload requires an unlock file and downloads the origina
   await ownerTab.getByRole('dialog').getByRole('button', { name: 'Cancel' }).click()
   await ownerTab.getByRole('button', { name: action }).click()
   await ownerTab.getByRole('dialog').getByRole('button', { name: action }).click()
-  await expect(ownerTab.getByLabel('Select your 32-byte unlock file for private uploads')).toBeVisible()
+  await expect(
+    ownerTab.getByLabel('Select your 32-byte unlock file for private uploads'),
+  ).toBeVisible()
   await ownerTab.close()
   const file = {
     name: 'private-receipt.pdf',
@@ -245,7 +356,11 @@ test('private Documents upload requires an unlock file and downloads the origina
   const picker = page.locator('input[type=file][multiple]').first()
   let writes = 0
   page.context().on('request', (r) => {
-    if (r.method() === 'POST' && ['/api/v1/documents', '/api/v1/documents/staged'].includes(new URL(r.url()).pathname)) writes++
+    if (
+      r.method() === 'POST' &&
+      ['/api/v1/documents', '/api/v1/documents/staged'].includes(new URL(r.url()).pathname)
+    )
+      writes++
   })
   await picker.setInputFiles(file)
   await expect(
@@ -271,7 +386,11 @@ test('private Documents upload requires an unlock file and downloads the origina
   await expect(review.getByText(file.name, { exact: true })).toBeVisible()
   await review.getByRole('button', { name: 'Cancel' }).click()
   expect(writes).toBe(0)
-  expect((await (await api.request.get('/api/v1/documents')).json()).data.map((d: { name: string }) => d.name)).toEqual([legacy.name])
+  expect(
+    (await (await api.request.get('/api/v1/documents')).json()).data.map(
+      (d: { name: string }) => d.name,
+    ),
+  ).toEqual([legacy.name])
   const uploaded = page
     .context()
     .waitForEvent(
@@ -289,13 +408,26 @@ test('private Documents upload requires an unlock file and downloads the origina
     'X-Helvetly-Workspace': uploadHeaders['x-helvetly-workspace']!,
     'X-Helvetly-User': 'another-member',
   }
-  expect((await api.request.post('/api/v1/documents', { headers: wrongAccount, multipart: {
-    file: { name: 'wrong-account.txt', mimeType: 'text/plain', buffer: Buffer.from('different account') },
-  } })).status()).toBe(403)
+  expect(
+    (
+      await api.request.post('/api/v1/documents', {
+        headers: wrongAccount,
+        multipart: {
+          file: {
+            name: 'wrong-account.txt',
+            mimeType: 'text/plain',
+            buffer: Buffer.from('different account'),
+          },
+        },
+      })
+    ).status(),
+  ).toBe(403)
   const scoped = { ...wrongAccount, 'X-Helvetly-User': uploadHeaders['x-helvetly-user']! }
   const invalid = await api.request.post('/api/v1/documents', {
     headers: scoped,
-    multipart: { file: { name: 'plain.txt', mimeType: 'text/plain', buffer: Buffer.from('ordinary content') } },
+    multipart: {
+      file: { name: 'plain.txt', mimeType: 'text/plain', buffer: Buffer.from('ordinary content') },
+    },
   })
   expect(invalid.status()).toBe(400)
   expect(writes).toBe(1)
@@ -305,7 +437,11 @@ test('private Documents upload requires an unlock file and downloads the origina
   const entries = records.filter((entry) => /^[0-9a-f-]{36}\.[0-9a-f-]{36}\.json$/.test(entry.name))
   expect(entries).toHaveLength(1)
   const id = entries[0]!.id
-  expect((await api.request.get('/api/v1/documents/' + id + '/content', { headers: wrongAccount })).status()).toBe(403)
+  expect(
+    (
+      await api.request.get('/api/v1/documents/' + id + '/content', { headers: wrongAccount })
+    ).status(),
+  ).toBe(403)
   const stored = await api.request.get('/api/v1/documents/' + id + '/content')
   await expect(stored).toBeOK()
   const encoded = await stored.json()
@@ -315,7 +451,9 @@ test('private Documents upload requires an unlock file and downloads the origina
   expect(ciphertext.includes(file.name)).toBe(false)
   expect(ciphertext.includes(file.buffer)).toBe(false)
   // Plaintext metadata updates cannot disclose the private filename.
-  expect((await api.write('/documents/' + id, { name: 'renamed.json' }, 'PATCH')).status()).toBe(409)
+  expect((await api.write('/documents/' + id, { name: 'renamed.json' }, 'PATCH')).status()).toBe(
+    409,
+  )
   let source = id
   for (let generation = 0; generation < 2; generation++) {
     const copied = await api.write('/documents/' + source + '/copy')
@@ -335,12 +473,17 @@ test('private Documents upload requires an unlock file and downloads the origina
   const chunks: Buffer[] = []
   for await (const chunk of stream!) chunks.push(Buffer.from(chunk))
   expect(Buffer.concat(chunks)).toEqual(file.buffer)
-  const plainUpload = (path: string) => api.request.post('/api/v1/documents' + path, {
-    headers: { 'X-CSRF-Token': api.csrf }, multipart: { file },
-  })
+  const plainUpload = (path: string) =>
+    api.request.post('/api/v1/documents' + path, {
+      headers: { 'X-CSRF-Token': api.csrf },
+      multipart: { file },
+    })
   expect((await plainUpload('')).status()).toBe(409)
   expect((await plainUpload('/staged')).status()).toBe(409)
-  const created = await api.write('/workspaces', { name: 'Standard uploads', timezone: 'Europe/Zurich' })
+  const created = await api.write('/workspaces', {
+    name: 'Standard uploads',
+    timezone: 'Europe/Zurich',
+  })
   await expect(created).toBeOK()
   api.csrf = (await created.json()).csrf_token
   const standardWorkspace = (await (await api.request.get('/api/v1/session')).json()).workspace
@@ -349,133 +492,190 @@ test('private Documents upload requires an unlock file and downloads the origina
   await api.settings()
   await api.finishOnboarding()
   const beforeSwitch = writes
-  await Promise.all([
-    page.waitForEvent('domcontentloaded'),
-    picker.setInputFiles(file),
-  ])
+  await Promise.all([page.waitForEvent('domcontentloaded'), picker.setInputFiles(file)])
   await expect(picker).toBeAttached()
   await expect(key).toHaveCount(0)
   expect(writes).toBe(beforeSwitch)
   await expect(await plainUpload('')).toBeOK()
 })
 
-for (const recipient of ['client', 'participant']) test(`a portal ${recipient} restores their keys and downloads the shared original in a fresh profile`, async ({ api, browser, page: owner }) => {
-  test.skip(process.env.NEXT_PUBLIC_PRIVATE_FILE_UPLOADS !== '1', 'Requires the experimental private records API')
-  await api.settings()
-  await requirePrivateUploads(api)
-  const client = await api.client()
-  const email = 'recovery-' + randomBytes(8).toString('hex') + '@example.test'
-  const participant = recipient === 'participant'
-  const person = 'Portal participant'
-  await api.save('/clients/' + text(client.id), {
-    email: participant ? 'office-' + email : email, is_company: participant, portal_enabled: true,
-  }, 'PATCH')
-  if (participant) await api.save('/clients/' + text(client.id) + '/contacts', {
-    name: person, email, roles: ['participant'], portal_enabled: true,
-  })
-  const path = await portalPath(api.request)
-  const key = { name: 'unlock.key', mimeType: 'application/octet-stream', buffer: randomBytes(32) }
-  const original = { name: 'private-original.txt', mimeType: 'text/plain', buffer: randomBytes(1024) }
-  const ownerKey = { ...key, buffer: randomBytes(32) }
-  const secrets = [Buffer.from(original.name), original.buffer, ownerKey.buffer, key.buffer].flatMap(
-    bytes => [bytes, Buffer.from(bytes.toString('base64')), Buffer.from(bytes.toString('hex'))],
-  )
-  const leaked: string[] = []
-  function checkRequest(request: Request) {
-    const url = new URL(request.url())
-    if (url.protocol !== 'http:' && url.protocol !== 'https:') return
-    const metadata = Buffer.from(decodeURI(url.href) + JSON.stringify(request.headers()))
-    const body = request.postDataBuffer()
-    if (secrets.some(secret => metadata.includes(secret) || body?.includes(secret)))
-      leaked.push(request.method())
-  }
-  owner.context().on('request', checkRequest)
-  await owner.goto('/documents')
-  await owner.getByLabel('Select your 32-byte unlock file for private uploads').setInputFiles(ownerKey)
-  const uploaded = owner.waitForResponse(r => r.request().method() === 'POST' && new URL(r.url()).pathname === '/api/v1/documents')
-  await owner.locator('input[type=file][multiple]').first().setInputFiles(original)
-  await owner.getByRole('dialog', { name: 'Upload files' }).getByRole('button', { name: 'Upload', exact: true }).click()
-  const response = await uploaded
-  expect(response.status()).toBe(201)
-  const listing = await api.request.get('/api/v1/documents')
-  await expect(listing).toBeOK()
-  const [document] = (await listing.json()).data as { id: string; name: string }[]
-  expect(document).toBeDefined()
-  let sender = ''
-  let fingerprint = ''
-  let backup: Buffer | undefined
-  let cookies: Awaited<ReturnType<import('@playwright/test').BrowserContext['cookies']>> = []
-  for (const restore of [false, true]) {
-    const context = await browser.newContext({ baseURL: portalURL, storageState: { cookies, origins: [] } })
-    context.on('request', checkRequest)
-    try {
-      const page = restore ? await context.newPage() : await signInToPortal(context, path, email)
-      cookies = await context.cookies()
-      await page.goto(path + 'documents')
-      const card = page.locator('details').filter({ has: page.locator('summary', { hasText: /^Encrypted key backup$/ }) })
-      await card.locator('summary').click()
-      await card.getByLabel('Select your 32-byte unlock file').setInputFiles(key)
-      if (restore) {
-        await card.getByLabel('Encrypted key backup', { exact: true }).setInputFiles({
-          name: 'portal.backup', mimeType: 'application/octet-stream', buffer: backup!,
-        })
-        await card.getByRole('button', { name: 'Restore' }).click()
-        await expect(card.getByRole('status')).toHaveText('Done')
-      }
-      const identity = page.locator('details').filter({ has: page.locator('summary', { hasText: /^Recipient public key$/ }) })
-      await identity.locator('summary').click()
-      await identity.getByLabel('Select your 32-byte unlock file').setInputFiles(key)
-      await expect(identity.locator('code')).toHaveText(/^[0-9a-f]{64}$/)
-      if (restore) {
-        await expect(identity.locator('code')).toHaveText(fingerprint)
-        const decrypt = page.locator('details').filter({ has: page.locator('summary', { hasText: /^Decrypt file$/ }) })
-        await decrypt.locator('summary').click()
-        await decrypt.getByLabel('Select your 32-byte unlock file').setInputFiles(key)
-        await decrypt.getByLabel(/Sender fingerprint confirmed/).fill(sender)
-        const downloading = page.waitForEvent('download')
-        await decrypt.getByRole('button', { name: 'Download' }).click()
-        const downloaded = await downloading
-        expect(downloaded.suggestedFilename()).toBe(original.name)
-        expect(await readFile((await downloaded.path())!)).toEqual(original.buffer)
-        const stop = owner.getByRole('button', { name: 'Stop sharing with ' + (participant ? person + ' · ' : '') + text(client.name) })
-        await stop.click()
-        await expect(stop).toHaveCount(0)
-        const downloadPath = path + 'api/v1/public/portal/documents/' + document!.id + '/download'
-        for (const query of ['?private_grant=1', '?private_content=1', '']) {
-          expect((await context.request.get(downloadPath + query, { maxRedirects: 0 })).status()).toBe(404)
-        }
-        await decrypt.getByRole('button', { name: 'Download' }).click()
-        await expect(decrypt.getByRole('alert')).toBeVisible()
-        await page.reload()
-        await expect(page.getByRole('heading', { name: 'Documents', exact: true })).toBeVisible()
-        await expect(decrypt).toHaveCount(0)
-
-      } else {
-        fingerprint = await identity.locator('code').innerText()
-        await owner.getByText(document!.name, { exact: true }).first().click({ button: 'right' })
-        await owner.getByRole('menuitem', { name: /Share/ }).click()
-        const dialog = owner.getByRole('dialog')
-        const share = dialog.locator('form').filter({ has: owner.getByRole('button', { name: /^Client/ }) })
-        await share.getByRole('button', { name: /^Client/ }).click()
-        await owner.getByRole('option', { name: new RegExp(text(client.name)) }).click()
-        if (participant) {
-          await share.getByRole('button', { name: /^Participant/ }).click()
-          await owner.getByRole('option', { name: person }).click()
-        }
-        await share.getByLabel('Select your 32-byte unlock file for private uploads').setInputFiles(ownerKey)
-        await share.getByLabel('Recipient public key').fill(await identity.getByRole('textbox').inputValue())
-        await share.getByLabel(/Recipient fingerprint/).fill(fingerprint)
-        await share.getByRole('button', { name: 'Share', exact: true }).click()
-        await expect(dialog.locator('code')).toHaveText(/^[0-9a-f]{64}$/)
-        sender = await dialog.locator('code').innerText()
-
-        const downloading = page.waitForEvent('download')
-        await card.getByRole('button', { name: 'Download' }).click()
-        backup = await readFile((await (await downloading).path())!)
-      }
-    } finally {
-      await context.close()
+for (const recipient of ['client', 'participant'])
+  test(`a portal ${recipient} restores their keys and downloads the shared original in a fresh profile`, async ({
+    api,
+    browser,
+    page: owner,
+  }) => {
+    test.skip(
+      process.env.NEXT_PUBLIC_PRIVATE_FILE_UPLOADS !== '1',
+      'Requires the experimental private records API',
+    )
+    await api.settings()
+    await requirePrivateUploads(api)
+    const client = await api.client()
+    const email = 'recovery-' + randomBytes(8).toString('hex') + '@example.test'
+    const participant = recipient === 'participant'
+    const person = 'Portal participant'
+    await api.save(
+      '/clients/' + text(client.id),
+      {
+        email: participant ? 'office-' + email : email,
+        is_company: participant,
+        portal_enabled: true,
+      },
+      'PATCH',
+    )
+    if (participant)
+      await api.save('/clients/' + text(client.id) + '/contacts', {
+        name: person,
+        email,
+        roles: ['participant'],
+        portal_enabled: true,
+      })
+    const path = await portalPath(api.request)
+    const key = {
+      name: 'unlock.key',
+      mimeType: 'application/octet-stream',
+      buffer: randomBytes(32),
     }
-  }
-  expect(leaked).toEqual([])
-})
+    const original = {
+      name: 'private-original.txt',
+      mimeType: 'text/plain',
+      buffer: randomBytes(1024),
+    }
+    const ownerKey = { ...key, buffer: randomBytes(32) }
+    const secrets = [
+      Buffer.from(original.name),
+      original.buffer,
+      ownerKey.buffer,
+      key.buffer,
+    ].flatMap((bytes) => [
+      bytes,
+      Buffer.from(bytes.toString('base64')),
+      Buffer.from(bytes.toString('hex')),
+    ])
+    const leaked: string[] = []
+    function checkRequest(request: Request) {
+      const url = new URL(request.url())
+      if (url.protocol !== 'http:' && url.protocol !== 'https:') return
+      const metadata = Buffer.from(decodeURI(url.href) + JSON.stringify(request.headers()))
+      const body = request.postDataBuffer()
+      if (secrets.some((secret) => metadata.includes(secret) || body?.includes(secret)))
+        leaked.push(request.method())
+    }
+    owner.context().on('request', checkRequest)
+    await owner.goto('/documents')
+    await owner
+      .getByLabel('Select your 32-byte unlock file for private uploads')
+      .setInputFiles(ownerKey)
+    const uploaded = owner.waitForResponse(
+      (r) => r.request().method() === 'POST' && new URL(r.url()).pathname === '/api/v1/documents',
+    )
+    await owner.locator('input[type=file][multiple]').first().setInputFiles(original)
+    await owner
+      .getByRole('dialog', { name: 'Upload files' })
+      .getByRole('button', { name: 'Upload', exact: true })
+      .click()
+    const response = await uploaded
+    expect(response.status()).toBe(201)
+    const listing = await api.request.get('/api/v1/documents')
+    await expect(listing).toBeOK()
+    const [document] = (await listing.json()).data as { id: string; name: string }[]
+    expect(document).toBeDefined()
+    let sender = ''
+    let fingerprint = ''
+    let backup: Buffer | undefined
+    let cookies: Awaited<ReturnType<import('@playwright/test').BrowserContext['cookies']>> = []
+    for (const restore of [false, true]) {
+      const context = await browser.newContext({
+        baseURL: portalURL,
+        storageState: { cookies, origins: [] },
+      })
+      context.on('request', checkRequest)
+      try {
+        const page = restore ? await context.newPage() : await signInToPortal(context, path, email)
+        cookies = await context.cookies()
+        await page.goto(path + 'documents')
+        const card = page
+          .locator('details')
+          .filter({ has: page.locator('summary', { hasText: /^Encrypted key backup$/ }) })
+        await card.locator('summary').click()
+        await card.getByLabel('Select your 32-byte unlock file').setInputFiles(key)
+        if (restore) {
+          await card.getByLabel('Encrypted key backup', { exact: true }).setInputFiles({
+            name: 'portal.backup',
+            mimeType: 'application/octet-stream',
+            buffer: backup!,
+          })
+          await card.getByRole('button', { name: 'Restore' }).click()
+          await expect(card.getByRole('status')).toHaveText('Done')
+        }
+        const identity = page
+          .locator('details')
+          .filter({ has: page.locator('summary', { hasText: /^Recipient public key$/ }) })
+        await identity.locator('summary').click()
+        await identity.getByLabel('Select your 32-byte unlock file').setInputFiles(key)
+        await expect(identity.locator('code')).toHaveText(/^[0-9a-f]{64}$/)
+        if (restore) {
+          await expect(identity.locator('code')).toHaveText(fingerprint)
+          const decrypt = page
+            .locator('details')
+            .filter({ has: page.locator('summary', { hasText: /^Decrypt file$/ }) })
+          await decrypt.locator('summary').click()
+          await decrypt.getByLabel('Select your 32-byte unlock file').setInputFiles(key)
+          await decrypt.getByLabel(/Sender fingerprint confirmed/).fill(sender)
+          const downloading = page.waitForEvent('download')
+          await decrypt.getByRole('button', { name: 'Download' }).click()
+          const downloaded = await downloading
+          expect(downloaded.suggestedFilename()).toBe(original.name)
+          expect(await readFile((await downloaded.path())!)).toEqual(original.buffer)
+          const stop = owner.getByRole('button', {
+            name: 'Stop sharing with ' + (participant ? person + ' · ' : '') + text(client.name),
+          })
+          await stop.click()
+          await expect(stop).toHaveCount(0)
+          const downloadPath = path + 'api/v1/public/portal/documents/' + document!.id + '/download'
+          for (const query of ['?private_grant=1', '?private_content=1', '']) {
+            expect(
+              (await context.request.get(downloadPath + query, { maxRedirects: 0 })).status(),
+            ).toBe(404)
+          }
+          await decrypt.getByRole('button', { name: 'Download' }).click()
+          await expect(decrypt.getByRole('alert')).toBeVisible()
+          await page.reload()
+          await expect(page.getByRole('heading', { name: 'Documents', exact: true })).toBeVisible()
+          await expect(decrypt).toHaveCount(0)
+        } else {
+          fingerprint = await identity.locator('code').innerText()
+          await owner.getByText(document!.name, { exact: true }).first().click({ button: 'right' })
+          await owner.getByRole('menuitem', { name: /Share/ }).click()
+          const dialog = owner.getByRole('dialog')
+          const share = dialog
+            .locator('form')
+            .filter({ has: owner.getByRole('button', { name: /^Client/ }) })
+          await share.getByRole('button', { name: /^Client/ }).click()
+          await owner.getByRole('option', { name: new RegExp(text(client.name)) }).click()
+          if (participant) {
+            await share.getByRole('button', { name: /^Participant/ }).click()
+            await owner.getByRole('option', { name: person }).click()
+          }
+          await share
+            .getByLabel('Select your 32-byte unlock file for private uploads')
+            .setInputFiles(ownerKey)
+          await share
+            .getByLabel('Recipient public key')
+            .fill(await identity.getByRole('textbox').inputValue())
+          await share.getByLabel(/Recipient fingerprint/).fill(fingerprint)
+          await share.getByRole('button', { name: 'Share', exact: true }).click()
+          await expect(dialog.locator('code')).toHaveText(/^[0-9a-f]{64}$/)
+          sender = await dialog.locator('code').innerText()
+
+          const downloading = page.waitForEvent('download')
+          await card.getByRole('button', { name: 'Download' }).click()
+          backup = await readFile((await (await downloading).path())!)
+        }
+      } finally {
+        await context.close()
+      }
+    }
+    expect(leaked).toEqual([])
+  })

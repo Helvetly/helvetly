@@ -520,9 +520,14 @@ test('switching workspace while the approval question is open sends nothing', as
 
 test('enabling private uploads in another tab prevents sending staged receipts for AI reading', async () => {
   let privateUploads = false
-  const fetch = stubApi(() => answer({}), undefined, () => ({
-    ...session('ws_a'), workspace: { id: 'ws_a', require_private_document_uploads: privateUploads },
-  }))
+  const fetch = stubApi(
+    () => answer({}),
+    undefined,
+    () => ({
+      ...session('ws_a'),
+      workspace: { id: 'ws_a', require_private_document_uploads: privateUploads },
+    }),
+  )
   await renderForm([photo()], session('ws_a'))
   await waitFor(() => expect(recognizeButton()).toBeEnabled())
   privateUploads = true

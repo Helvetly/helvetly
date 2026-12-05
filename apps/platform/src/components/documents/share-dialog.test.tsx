@@ -10,9 +10,11 @@ import type { DocFile } from '@/lib/documents'
 import { ShareDialog } from './share-dialog'
 
 const privateMode = vi.hoisted(() => ({ enabled: false }))
-vi.mock('@/lib/private-file', async importOriginal => ({
-  ...await importOriginal<typeof import('@/lib/private-file')>(),
-  get privateFileUploads() { return privateMode.enabled },
+vi.mock('@/lib/private-file', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/lib/private-file')>()),
+  get privateFileUploads() {
+    return privateMode.enabled
+  },
 }))
 
 let shares: { client_id: string; client_name: string; shared_at: string }[] = []

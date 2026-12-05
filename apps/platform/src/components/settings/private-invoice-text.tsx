@@ -8,9 +8,9 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 
 import { PrivateRevisionShare } from '@/components/private-revision-share'
 import { PrivateWorkspaceRecipient } from '@/components/private-workspace-recipient'
-import { useCan } from '@/lib/permissions'
 import { getCsrfToken } from '@/lib/api'
 import { translate } from '@/lib/i18n'
+import { useCan } from '@/lib/permissions'
 import { useLoadedSession } from '@/lib/queries'
 
 type Address = { workspace: string; record: string; revision: string }
@@ -21,11 +21,21 @@ export function PrivateInvoiceText({ shared = false }: { shared?: boolean }) {
   if (!session) return null
   const { workspace, user } = session
   const identity = JSON.stringify([workspace.id, user.id])
-  return <div key={identity}>
-    <PrivateWorkspaceRecipient workspace={workspace.id} user={user.id} includeReviewFingerprint />
-    {shared ? <SharedSettings workspace={workspace.id} user={user.id} /> :
-      <Editor workspace={workspace.id} user={user.id} canWrite={canWrite} owner={session.role === "owner"} />}
-  </div>
+  return (
+    <div key={identity}>
+      <PrivateWorkspaceRecipient workspace={workspace.id} user={user.id} includeReviewFingerprint />
+      {shared ? (
+        <SharedSettings workspace={workspace.id} user={user.id} />
+      ) : (
+        <Editor
+          workspace={workspace.id}
+          user={user.id}
+          canWrite={canWrite}
+          owner={session.role === 'owner'}
+        />
+      )}
+    </div>
+  )
 }
 function SharedSettings({ workspace, user }: { workspace: string; user: string }) {
   const [settings, setSettings] = useState<string>()
@@ -40,45 +50,85 @@ function SharedSettings({ workspace, user }: { workspace: string; user: string }
     window.addEventListener('hashchange', reset)
     return () => window.removeEventListener('hashchange', reset)
   }, [reset])
-  return <form onChange={reset} onSubmit={async event => {
-    event.preventDefault()
-    const form = event.currentTarget
-    const fields = new FormData(form)
-    const fragment = location.hash
-    const grant = new URLSearchParams(fragment.slice(1))
-    reset()
-    const current = attempt.current
-    const active = () => current === attempt.current && form.isConnected && fragment === location.hash
-    try {
-      const key = fields.get('key')
-      const fingerprint = String(fields.get('fingerprint')).trim()
-      if (!(key instanceof File) || !/^[a-f0-9]{64}$/i.test(fingerprint) || grant.get('workspace') !== workspace) throw new Error()
-      const numbering = grant.get('purpose') === 'invoice-numbering'
-      const bytes = await privateFileRequest(key, {
-        operation: numbering ? 'openGrantedNumberTag' : 'openGrantedSettingsRevision', number: 'key verification', user, author: grant.get('author'),
-        context: { workspace, record: grant.get('record'), revision: grant.get('revision') },
-        expectedFingerprint: Uint8Array.from(fingerprint.match(/../g)!, byte => parseInt(byte, 16)),
-      })
-      if (numbering) {
-        if (!(bytes instanceof Uint8Array) || bytes.length !== 32) throw new Error()
-        if (active()) setSettings(translate('privateNumberingReady'))
-        return
-      }
-      if (!(bytes instanceof ArrayBuffer)) throw new Error()
-      const manifest = JSON.parse(new TextDecoder().decode(bytes))
-      if (manifest.type !== 'invoice-settings' || ![1, 2].includes(manifest.version) || !manifest.settings || typeof manifest.settings !== 'object') throw new Error()
-      if (active()) setSettings(JSON.stringify(manifest.settings, null, 2))
-    } catch { if (active()) setFailed(true) }
-  }}>
-    <label>{translate('verifiedSenderFingerprint')}<Input required name="fingerprint" pattern="[A-Fa-f0-9]{64}" /></label>
-    <label>{translate('unlockFile')}<Input required type="file" name="key" /></label>
-    <Button type="submit">{translate('open')}</Button>
-    {failed && <p role="alert">{translate('privateInvoiceTextError')}</p>}
-    {settings && <pre>{settings}</pre>}
-  </form>
+  return (
+    <form
+      onChange={reset}
+      onSubmit={async (event) => {
+        event.preventDefault()
+        const form = event.currentTarget
+        const fields = new FormData(form)
+        const fragment = location.hash
+        const grant = new URLSearchParams(fragment.slice(1))
+        reset()
+        const current = attempt.current
+        const active = () =>
+          current === attempt.current && form.isConnected && fragment === location.hash
+        try {
+          const key = fields.get('key')
+          const fingerprint = String(fields.get('fingerprint')).trim()
+          if (
+            !(key instanceof File) ||
+            !/^[a-f0-9]{64}$/i.test(fingerprint) ||
+            grant.get('workspace') !== workspace
+          )
+            throw new Error()
+          const numbering = grant.get('purpose') === 'invoice-numbering'
+          const bytes = await privateFileRequest(key, {
+            operation: numbering ? 'openGrantedNumberTag' : 'openGrantedSettingsRevision',
+            number: 'key verification',
+            user,
+            author: grant.get('author'),
+            context: { workspace, record: grant.get('record'), revision: grant.get('revision') },
+            expectedFingerprint: Uint8Array.from(fingerprint.match(/../g)!, (byte) =>
+              parseInt(byte, 16),
+            ),
+          })
+          if (numbering) {
+            if (!(bytes instanceof Uint8Array) || bytes.length !== 32) throw new Error()
+            if (active()) setSettings(translate('privateNumberingReady'))
+            return
+          }
+          if (!(bytes instanceof ArrayBuffer)) throw new Error()
+          const manifest = JSON.parse(new TextDecoder().decode(bytes))
+          if (
+            manifest.type !== 'invoice-settings' ||
+            ![1, 2].includes(manifest.version) ||
+            !manifest.settings ||
+            typeof manifest.settings !== 'object'
+          )
+            throw new Error()
+          if (active()) setSettings(JSON.stringify(manifest.settings, null, 2))
+        } catch {
+          if (active()) setFailed(true)
+        }
+      }}
+    >
+      <label>
+        {translate('verifiedSenderFingerprint')}
+        <Input required name="fingerprint" pattern="[A-Fa-f0-9]{64}" />
+      </label>
+      <label>
+        {translate('unlockFile')}
+        <Input required type="file" name="key" />
+      </label>
+      <Button type="submit">{translate('open')}</Button>
+      {failed && <p role="alert">{translate('privateInvoiceTextError')}</p>}
+      {settings && <pre>{settings}</pre>}
+    </form>
+  )
 }
 
-function Editor({ workspace, user, canWrite, owner }: { workspace: string; user: string; canWrite: boolean; owner: boolean }) {
+function Editor({
+  workspace,
+  user,
+  canWrite,
+  owner,
+}: {
+  workspace: string
+  user: string
+  canWrite: boolean
+  owner: boolean
+}) {
   const storageKey = JSON.stringify(['helvetly.private-invoice-text', workspace, user])
   const [startEmpty, setStartEmpty] = useState(false)
   const [key, setKey] = useState<File>()
@@ -107,8 +157,12 @@ function Editor({ workspace, user, canWrite, owner }: { workspace: string; user:
     setError(false)
     setReservedCount(undefined)
     try {
-      const result = await privateFileRequest(key, { operation: 'reserveLegacyInvoiceNumbers',
-        context: numberingAddress, user, csrfToken: getCsrfToken() }) as { count: number }
+      const result = (await privateFileRequest(key, {
+        operation: 'reserveLegacyInvoiceNumbers',
+        context: numberingAddress,
+        user,
+        csrfToken: getCsrfToken(),
+      })) as { count: number }
       setReservedCount(result.count)
     } catch {
       setError(true)
@@ -120,17 +174,23 @@ function Editor({ workspace, user, canWrite, owner }: { workspace: string; user:
     if (!key || busy) return
     setBusy(true)
     setError(false)
-    const find = () => privateFileRequest(key, { operation: 'findInvoiceNumbering', context: { workspace }, user })
+    const find = () =>
+      privateFileRequest(key, { operation: 'findInvoiceNumbering', context: { workspace }, user })
     try {
-      let root = await find() as Address | null
+      let root = (await find()) as Address | null
       if (!root) {
         const context = { workspace, record: crypto.randomUUID(), revision: crypto.randomUUID() }
         try {
-          await privateFileRequest(key, { operation: 'initializeInvoiceNumbering', context, user, csrfToken: getCsrfToken() })
+          await privateFileRequest(key, {
+            operation: 'initializeInvoiceNumbering',
+            context,
+            user,
+            csrfToken: getCsrfToken(),
+          })
         } catch (error) {
           if (!(error instanceof PrivateRevisionConflict)) throw error
         }
-        root = await find() as Address | null
+        root = (await find()) as Address | null
         if (!root) throw new Error('Private numbering unavailable')
       }
       setNumberingAddress(root)
@@ -209,18 +269,30 @@ function Editor({ workspace, user, canWrite, owner }: { workspace: string; user:
           user,
         })) as Address | null
         if (!existing && !canWrite) throw new Error()
-        const context = existing ?? await privateFileRequest(file, {
-          operation: 'initialSettingsAddress', context: { workspace }, user,
-        }) as Address
+        const context =
+          existing ??
+          ((await privateFileRequest(file, {
+            operation: 'initialSettingsAddress',
+            context: { workspace },
+            user,
+          })) as Address)
         if (!existing) {
           try {
             await privateFileRequest(file, {
-              operation: 'copyInvoiceSettings', context, user, startEmpty, csrfToken: getCsrfToken(),
+              operation: 'copyInvoiceSettings',
+              context,
+              user,
+              startEmpty,
+              csrfToken: getCsrfToken(),
             })
           } catch (error) {
-            if (!(error instanceof PrivateRevisionConflict) ||
-                error.address.workspace !== workspace || error.address.record !== context.record ||
-                error.address.revision !== context.revision) throw error
+            if (
+              !(error instanceof PrivateRevisionConflict) ||
+              error.address.workspace !== workspace ||
+              error.address.record !== context.record ||
+              error.address.revision !== context.revision
+            )
+              throw error
           }
         }
         const values = await read(file, context)
@@ -246,8 +318,13 @@ function Editor({ workspace, user, canWrite, owner }: { workspace: string; user:
       await navigator.locks.request(storageKey, () => {
         const saved = localStorage.getItem(storageKey)
         const checkpoint: Address | null = saved ? JSON.parse(saved) : null
-        if (!checkpoint || (checkpoint.workspace === workspace && checkpoint.record === parent.record &&
-            checkpoint.revision === parent.revision)) localStorage.setItem(storageKey, JSON.stringify(next))
+        if (
+          !checkpoint ||
+          (checkpoint.workspace === workspace &&
+            checkpoint.record === parent.record &&
+            checkpoint.revision === parent.revision)
+        )
+          localStorage.setItem(storageKey, JSON.stringify(next))
       })
     }
     setBusy(true)
@@ -285,15 +362,28 @@ function Editor({ workspace, user, canWrite, owner }: { workspace: string; user:
   }
   return (
     <section className="grid max-w-xl gap-4 p-4">
-      {canWrite && !address && <label>
-        <input type="checkbox" checked={startEmpty} disabled={busy} onChange={e => setStartEmpty(e.target.checked)} />
-        {translate('startEmptyPrivateInvoiceSettings')}
-      </label>}
+      {canWrite && !address && (
+        <label>
+          <input
+            type="checkbox"
+            checked={startEmpty}
+            disabled={busy}
+            onChange={(e) => setStartEmpty(e.target.checked)}
+          />
+          {translate('startEmptyPrivateInvoiceSettings')}
+        </label>
+      )}
       <label>
         {translate('privateInvoiceTextUnlock')}
         <Input type="file" disabled={busy} onChange={(e) => void unlock(e.target.files?.[0])} />
       </label>
-      {logo && <img ref={logoImage} alt={translate('documentLogo')} className="max-h-24 max-w-full object-contain" />}
+      {logo && (
+        <img
+          ref={logoImage}
+          alt={translate('documentLogo')}
+          className="max-h-24 max-w-full object-contain"
+        />
+      )}
       {draft && (
         <form
           className="grid gap-3"
@@ -329,7 +419,9 @@ function Editor({ workspace, user, canWrite, owner }: { workspace: string; user:
           )}
           <Button
             type="submit"
-            disabled={!canWrite || busy || (base?.intro === draft.intro && base?.footer === draft.footer)}
+            disabled={
+              !canWrite || busy || (base?.intro === draft.intro && base?.footer === draft.footer)
+            }
           >
             {translate('save')}
           </Button>
@@ -337,17 +429,37 @@ function Editor({ workspace, user, canWrite, owner }: { workspace: string; user:
       )}
       {owner && key && draft && (
         <div>
-          <Button type="button" variant="outline" disabled={busy || !!numberingAddress} onClick={() => void openNumbering()}>
+          <Button
+            type="button"
+            variant="outline"
+            disabled={busy || !!numberingAddress}
+            onClick={() => void openNumbering()}
+          >
             {translate('openPrivateNumbering')}
           </Button>
-          {numberingAddress && <>
-            <p role="status">{translate('privateNumberingReady')}</p>
-            <Button type="button" variant="outline" disabled={busy} onClick={() => void reserveNumbers()}>
-              {translate('reserveHistoricalNumbers')}
-            </Button>
-            {reservedCount !== undefined && <p role="status">{translate('historicalNumbersProcessed', { count: reservedCount })}</p>}
-            <PrivateRevisionShare workspace={workspace} user={user} numbering={numberingAddress} />
-          </>}
+          {numberingAddress && (
+            <>
+              <p role="status">{translate('privateNumberingReady')}</p>
+              <Button
+                type="button"
+                variant="outline"
+                disabled={busy}
+                onClick={() => void reserveNumbers()}
+              >
+                {translate('reserveHistoricalNumbers')}
+              </Button>
+              {reservedCount !== undefined && (
+                <p role="status">
+                  {translate('historicalNumbersProcessed', { count: reservedCount })}
+                </p>
+              )}
+              <PrivateRevisionShare
+                workspace={workspace}
+                user={user}
+                numbering={numberingAddress}
+              />
+            </>
+          )}
         </div>
       )}
       {key && (
@@ -361,7 +473,14 @@ function Editor({ workspace, user, canWrite, owner }: { workspace: string; user:
         </Button>
       )}
       <div role="status">{scanStatus}</div>
-      {canWrite && address && draft && <PrivateRevisionShare key={address.revision} workspace={workspace} user={user} settings={address} />}
+      {canWrite && address && draft && (
+        <PrivateRevisionShare
+          key={address.revision}
+          workspace={workspace}
+          user={user}
+          settings={address}
+        />
+      )}
       {error && <p role="alert">{translate('privateInvoiceTextError')}</p>}
     </section>
   )

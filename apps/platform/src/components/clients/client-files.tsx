@@ -29,9 +29,9 @@ import {
   type ClientFile,
 } from '@/lib/clients'
 import { translate } from '@/lib/i18n'
-import { useSession } from '@/lib/queries'
-import { downloadPrivateFile, privateFileUploads, uploadPrivateFile } from '@/lib/private-file'
 import { useCan } from '@/lib/permissions'
+import { downloadPrivateFile, privateFileUploads, uploadPrivateFile } from '@/lib/private-file'
+import { useSession } from '@/lib/queries'
 
 const ACCEPT = '.pdf,.png,.jpg,.jpeg,.webp,.xlsx,.xls,.csv,.doc,.docx,.txt'
 const MAX_FILES = 10
@@ -139,7 +139,10 @@ export function ClientFiles({ clientId }: { clientId: string }) {
   const download = async (file: ClientFile) => {
     if (!session) return
     const href = fileUrl(clientId, file.id)
-    const headers = { 'X-Helvetly-Workspace': session.workspace.id, 'X-Helvetly-User': session.user.id }
+    const headers = {
+      'X-Helvetly-Workspace': session.workspace.id,
+      'X-Helvetly-User': session.user.id,
+    }
     try {
       const options = { headers, cache: 'no-store', redirect: 'error' } as const
       const format = await fetch(href + '?file_format=1', options)
@@ -157,8 +160,16 @@ export function ClientFiles({ clientId }: { clientId: string }) {
         return
       }
       const key = unlock.current?.files?.[0]
-      if (private_envelope !== true || key?.size !== 32) throw new Error(translate('privateUnlockFile'))
-      await downloadPrivateFile(file.id, file.name, session.workspace.id, session.user.id, key, clientId)
+      if (private_envelope !== true || key?.size !== 32)
+        throw new Error(translate('privateUnlockFile'))
+      await downloadPrivateFile(
+        file.id,
+        file.name,
+        session.workspace.id,
+        session.user.id,
+        key,
+        clientId,
+      )
     } catch (error) {
       toast.error(errorMessage(error))
     }
@@ -172,14 +183,25 @@ export function ClientFiles({ clientId }: { clientId: string }) {
     // Sizes and same-batch duplicates are checked first; the server checks types and says what it refused.
     const sendBatch = async () => {
       const current = (await refreshSession({ throwOnError: true })).data
-      if (!current || current.workspace.id !== session?.workspace.id || current.user.id !== session.user.id) throw new Error(translate('privateUnlockFile'))
-      if (current.workspace.require_private_document_uploads || session.workspace.require_private_document_uploads) {
+      if (
+        !current ||
+        current.workspace.id !== session?.workspace.id ||
+        current.user.id !== session.user.id
+      )
+        throw new Error(translate('privateUnlockFile'))
+      if (
+        current.workspace.require_private_document_uploads ||
+        session.workspace.require_private_document_uploads
+      ) {
         const key = unlock.current?.files?.[0]
         if (!privateFileUploads || key?.size !== 32) throw new Error(translate('privateUnlockFile'))
-        for (const file of batch) await uploadPrivateFile(file, current.workspace.id, current.user.id, null, key, clientId)
+        for (const file of batch)
+          await uploadPrivateFile(file, current.workspace.id, current.user.id, null, key, clientId)
         return batch
       }
-      return uploadClientFiles(clientId, batch, progress => setUpload(current => current && { ...current, progress }))
+      return uploadClientFiles(clientId, batch, (progress) =>
+        setUpload((current) => current && { ...current, progress }),
+      )
     }
     sendBatch()
       .then((added) => {
@@ -242,38 +264,47 @@ export function ClientFiles({ clientId }: { clientId: string }) {
         }
         action={
           <div className="flex items-center gap-2">
-              {privateFileUploads && session?.workspace.require_private_document_uploads && (
-                <label>{translate('privateUnlockFile')}<input key={session.workspace.id + ":" + session.user.id} ref={unlock} type="file" /></label>
-              )}
-              {canWrite && <>
-              <span className="text-caption text-muted-foreground max-sm:hidden">
-                {translate('orDropFilesHere')}
-              </span>
-              <Tip label={TYPES_HINT}>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  disabled={upload !== null}
-                  onClick={() => picker.current?.click()}
-                >
-                  <Upload />
-                  {translate('upload')}
-                </Button>
-              </Tip>
-              <input
-                ref={picker}
-                type="file"
-                multiple
-                hidden
-                accept={ACCEPT}
-                aria-label={translate('uploadFiles')}
-                onChange={(event) => {
-                  send([...(event.target.files ?? [])])
-                  event.target.value = ''
-                }}
-              />
-              </>}
-            </div>
+            {privateFileUploads && session?.workspace.require_private_document_uploads && (
+              <label>
+                {translate('privateUnlockFile')}
+                <input
+                  key={session.workspace.id + ':' + session.user.id}
+                  ref={unlock}
+                  type="file"
+                />
+              </label>
+            )}
+            {canWrite && (
+              <>
+                <span className="text-caption text-muted-foreground max-sm:hidden">
+                  {translate('orDropFilesHere')}
+                </span>
+                <Tip label={TYPES_HINT}>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    disabled={upload !== null}
+                    onClick={() => picker.current?.click()}
+                  >
+                    <Upload />
+                    {translate('upload')}
+                  </Button>
+                </Tip>
+                <input
+                  ref={picker}
+                  type="file"
+                  multiple
+                  hidden
+                  accept={ACCEPT}
+                  aria-label={translate('uploadFiles')}
+                  onChange={(event) => {
+                    send([...(event.target.files ?? [])])
+                    event.target.value = ''
+                  }}
+                />
+              </>
+            )}
+          </div>
         }
       >
         {upload && (
@@ -327,7 +358,11 @@ export function ClientFiles({ clientId }: { clientId: string }) {
                 key={file.id}
                 clientId={clientId}
                 file={file}
-                onDownload={session?.workspace.require_private_document_uploads ? () => void download(file) : undefined}
+                onDownload={
+                  session?.workspace.require_private_document_uploads
+                    ? () => void download(file)
+                    : undefined
+                }
                 onDelete={canWrite ? () => setDeleting(file) : undefined}
               />
             )}
@@ -408,8 +443,10 @@ function FileRow({
   onDownload?: () => void
   onDelete?: () => void
 }) {
-  const downloadProps = onDownload ? { onClick: onDownload, type: "button" as const } : { href: localizedHref(fileUrl(clientId, file.id)) }
-  const DownloadLink = onDownload ? "button" : "a"
+  const downloadProps = onDownload
+    ? { onClick: onDownload, type: 'button' as const }
+    : { href: localizedHref(fileUrl(clientId, file.id)) }
+  const DownloadLink = onDownload ? 'button' : 'a'
   const kind = kindOfType(file.content_type)
   const [sharing, setSharing] = useState(false)
   return (

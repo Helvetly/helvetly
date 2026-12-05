@@ -52,7 +52,11 @@ test('the private build keeps analytics out of the document before and after ope
     nav.pathname = '/account'
     const { initialize, send, view, client } = renderWith('G-TEST123')
     nav.pathname = '/invoices/snapshot'
-    view.rerender(<QueryClientProvider client={client}><Analytics /></QueryClientProvider>)
+    view.rerender(
+      <QueryClientProvider client={client}>
+        <Analytics />
+      </QueryClientProvider>,
+    )
     await act(async () => {})
     expect(client.getQueryCache().getAll()).toHaveLength(0)
     expect(initialize).not.toHaveBeenCalled()

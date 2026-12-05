@@ -255,7 +255,9 @@ export const test = base.extend<{ api: FinancialAPI; email: string; runtimeError
           ({ path, status }) =>
             status === 404 &&
             path.startsWith('/api/v1/') &&
-            !testInfo.annotations.some(a => a.type === 'expected-api-404' && a.description === path) &&
+            !testInfo.annotations.some(
+              (a) => a.type === 'expected-api-404' && a.description === path,
+            ) &&
             !/^\/api\/v1\/heidi\/conversations\/[A-Za-z0-9_-]+$/.test(path),
         ),
         'Unexpected missing application API routes',

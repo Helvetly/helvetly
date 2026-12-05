@@ -5,7 +5,10 @@ const ready = (async () => {
   const runtime = new Go()
   const response = await fetch(pdf ? './pdf.wasm' : './calculator.wasm')
   if (!response.ok) throw new Error('Calculator unavailable')
-  const { instance } = await WebAssembly.instantiate(await response.arrayBuffer(), runtime.importObject)
+  const { instance } = await WebAssembly.instantiate(
+    await response.arrayBuffer(),
+    runtime.importObject,
+  )
   void runtime.run(instance)
 })()
 self.onmessage = async ({ data, ports: [reply] }) => {

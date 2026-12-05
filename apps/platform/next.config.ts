@@ -19,7 +19,9 @@ export default function config(phase: string): NextConfig {
     ...browserLanguageNextConfig,
   }
   if (phase === PHASE_DEVELOPMENT_SERVER) {
-    execFileSync(process.execPath, ['scripts/build-private-preview.mjs', '--dev'], { stdio: 'inherit' })
+    execFileSync(process.execPath, ['scripts/build-private-preview.mjs', '--dev'], {
+      stdio: 'inherit',
+    })
     return {
       ...base,
       ...(process.env.HELVETLY_E2E_NEXT_DIST ? { distDir: '.next-e2e' } : {}),

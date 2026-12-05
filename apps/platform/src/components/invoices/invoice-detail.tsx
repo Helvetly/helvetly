@@ -884,7 +884,11 @@ function SalesTaxRows({ invoice }: { invoice: Invoice }) {
   return <TaxJurisdictions tax={tax} currency={invoice.currency} estimate={draft} />
 }
 
-function TaxJurisdictions({ tax, currency, estimate = false }: {
+function TaxJurisdictions({
+  tax,
+  currency,
+  estimate = false,
+}: {
   tax: NonNullable<Invoice['sales_tax']>
   currency: string
   estimate?: boolean
@@ -1255,7 +1259,13 @@ function PaymentProgress({
   )
 }
 
-export function InvoiceLineSummary({ invoice, salesTax }: { invoice: Invoice; salesTax?: ReactNode }) {
+export function InvoiceLineSummary({
+  invoice,
+  salesTax,
+}: {
+  invoice: Invoice
+  salesTax?: ReactNode
+}) {
   return (
     <Panel title={invoice.kind === 'credit_note' ? translate('creditedLines') : translate('lines')}>
       <ul className="divide-y divide-border/60">
@@ -1274,8 +1284,7 @@ export function InvoiceLineSummary({ invoice, salesTax }: { invoice: Invoice; sa
                   {!isZero(line.discount_percent) && ` · −${line.discount_percent}%`}
                   {invoice.vat_mode !== 'none' &&
                     translate('vat3', {
-                      value1:
-                        line.vat_category === 'S' ? `${line.vat_rate}%` : line.vat_category,
+                      value1: line.vat_category === 'S' ? `${line.vat_rate}%` : line.vat_category,
                     })}
                 </span>
               )}
@@ -1307,7 +1316,10 @@ export function InvoiceLineSummary({ invoice, salesTax }: { invoice: Invoice; sa
               value={formatMoney(group.vat_amount, invoice.currency)}
             />
           ))}
-        {salesTax ?? (invoice.sales_tax && <TaxJurisdictions tax={invoice.sales_tax} currency={invoice.currency} />)}
+        {salesTax ??
+          (invoice.sales_tax && (
+            <TaxJurisdictions tax={invoice.sales_tax} currency={invoice.currency} />
+          ))}
         {!isZero(invoice.rounding_amount) && (
           <TotalRow
             muted

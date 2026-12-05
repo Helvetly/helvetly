@@ -87,7 +87,6 @@ and the owner's ID in `X-Helvetly-User`. The platform and portal read
 to use the standard uploader. On upgrade, the migration also enables the setting for workspaces
 with an existing document storage key matching the experimental worker's two-UUID filename.
 
-
 The Go server delivers the page that asks for the unlock file and the worker that uses it. An operator
 who controls that server can replace either before the user selects the file. For release inspection,
 run this from the repository root after building both static exports, using a publisher public key
@@ -112,7 +111,6 @@ node "$PUBLISHER_VERIFIER" --verify-signed "$SIGNED_MANIFEST" "$SIGNATURE" "$TRU
 
 The publisher controls the browser-facing origin and the static files it serves, including HTML,
 JavaScript, workers and WebAssembly. Verification covers the bytes on disk at the time of the check.
-
 
 The verifier checks the local export files against the ML-DSA-65 signed manifest. Protecting a live session
 against client replacement requires a trusted delivery path for the platform and portal that the API

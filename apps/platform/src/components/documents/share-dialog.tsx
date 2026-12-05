@@ -42,6 +42,8 @@ import { toast } from 'sonner'
 
 import { toastError } from '@/components/billing/upgrade-prompt'
 import { Initials } from '@/components/initials'
+import { PrivateRevisionShare } from '@/components/private-revision-share'
+import { PrivateWorkspaceRecipient } from '@/components/private-workspace-recipient'
 import { RecordLink } from '@/components/record-link'
 import { ApiError, errorMessage } from '@/lib/api'
 import { peopleWith, useStartPortalPreview } from '@/lib/clients'
@@ -63,8 +65,6 @@ import {
   type Folder,
 } from '@/lib/documents'
 import { translate } from '@/lib/i18n'
-import { PrivateRevisionShare } from '@/components/private-revision-share'
-import { PrivateWorkspaceRecipient } from '@/components/private-workspace-recipient'
 import { privateFileUploads, savePrivateFile } from '@/lib/private-file'
 import { useLoadedSession } from '@/lib/queries'
 import { folderLabel } from '@/lib/system-folders'
@@ -82,7 +82,10 @@ import {
 
 const linkDate = new Intl.DateTimeFormat(dateLocale, { dateStyle: 'medium', timeStyle: 'short' })
 
-type ShareFile = Pick<DocFile, 'id' | 'name' | 'kind' | 'links'> & { size?: number; uploaded_by?: { id: string } | null }
+type ShareFile = Pick<DocFile, 'id' | 'name' | 'kind' | 'links'> & {
+  size?: number
+  uploaded_by?: { id: string } | null
+}
 type ShareFolder = Pick<Folder, 'id' | 'name' | 'system_kind'>
 
 /** The same share dialog serves cards, menus, previews and client files, and whole folders (every file in them and
@@ -92,7 +95,9 @@ export function ShareDialog(
 ) {
   const { onClose } = props
   const session = useLoadedSession()
-  const privateShare = !('folder' in props) && (session?.workspace.require_private_document_uploads ?? privateFileUploads)
+  const privateShare =
+    !('folder' in props) &&
+    (session?.workspace.require_private_document_uploads ?? privateFileUploads)
   const folder = 'folder' in props ? props.folder : null
   const file = 'file' in props ? props.file : null
   const subject: Subject = folder
@@ -149,11 +154,25 @@ export function ShareDialog(
             </DialogDescription>
           </DialogHeader>
           {privateShare && session && file?.uploaded_by?.id === session.user.id && (
-            <PrivateRevisionShare key={file.id + session.user.id} workspace={session.workspace.id} user={session.user.id} documentId={file.id} />
+            <PrivateRevisionShare
+              key={file.id + session.user.id}
+              workspace={session.workspace.id}
+              user={session.user.id}
+              documentId={file.id}
+            />
           )}
-          {privateShare && session && file?.uploaded_by && file.uploaded_by.id !== session.user.id && (
-            <MemberDownload key={file.id + session.user.id} workspace={session.workspace.id} user={session.user.id} documentId={file.id} author={file.uploaded_by.id} />
-          )}
+          {privateShare &&
+            session &&
+            file?.uploaded_by &&
+            file.uploaded_by.id !== session.user.id && (
+              <MemberDownload
+                key={file.id + session.user.id}
+                workspace={session.workspace.id}
+                user={session.user.id}
+                documentId={file.id}
+                author={file.uploaded_by.id}
+              />
+            )}
           {!privateShare && (
             <Segmented
               label={translate('documentShareTitle')}
@@ -191,39 +210,79 @@ function Unshareable() {
 /** What is shared: a file, or a whole folder (`folderShareId`). */
 type Subject = { id: string; folder: boolean; links: DocFile['links'] }
 
-function MemberDownload({ workspace, user, documentId, author }: { workspace: string; user: string; documentId: string; author: string }) {
+function MemberDownload({
+  workspace,
+  user,
+  documentId,
+  author,
+}: {
+  workspace: string
+  user: string
+  documentId: string
+  author: string
+}) {
   const [busy, setBusy] = useState(false)
   const [failed, setFailed] = useState(false)
-  return <details>
-    <summary>{translate('member')}</summary>
-    <PrivateWorkspaceRecipient workspace={workspace} user={user} />
-    <form onSubmit={async event => {
-      event.preventDefault()
-      if (busy) return
-      const fields = new FormData(event.currentTarget)
-      const key = fields.get('key')
-      const pin = String(fields.get('fingerprint')).trim()
-      setFailed(false)
-      setBusy(true)
-      try {
-        if (!(key instanceof File) || !/^[a-f0-9]{64}$/i.test(pin)) throw new Error()
-        savePrivateFile(await privateFileRequest(key, {
-          operation: 'openGrantedMemberDocument', context: { workspace }, documentId, author, user,
-          expectedFingerprint: Uint8Array.from(pin.match(/../g)!, byte => parseInt(byte, 16)),
-        }))
-      } catch { setFailed(true) } finally { setBusy(false) }
-    }}>
-      <fieldset disabled={busy}>
-        <label>{translate('verifiedSenderFingerprint')}<Input name="fingerprint" required pattern="[a-fA-F0-9]{64}" /></label>
-        <label>{translate('unlockFile')}<Input type="file" name="key" required /></label>
-        <Button type="submit">{translate('download')}</Button>
-      </fieldset>
-    </form>
-    {failed && <p role="alert">{translate('privateRecipientCredentials')}</p>}
-  </details>
+  return (
+    <details>
+      <summary>{translate('member')}</summary>
+      <PrivateWorkspaceRecipient workspace={workspace} user={user} />
+      <form
+        onSubmit={async (event) => {
+          event.preventDefault()
+          if (busy) return
+          const fields = new FormData(event.currentTarget)
+          const key = fields.get('key')
+          const pin = String(fields.get('fingerprint')).trim()
+          setFailed(false)
+          setBusy(true)
+          try {
+            if (!(key instanceof File) || !/^[a-f0-9]{64}$/i.test(pin)) throw new Error()
+            savePrivateFile(
+              await privateFileRequest(key, {
+                operation: 'openGrantedMemberDocument',
+                context: { workspace },
+                documentId,
+                author,
+                user,
+                expectedFingerprint: Uint8Array.from(pin.match(/../g)!, (byte) =>
+                  parseInt(byte, 16),
+                ),
+              }),
+            )
+          } catch {
+            setFailed(true)
+          } finally {
+            setBusy(false)
+          }
+        }}
+      >
+        <fieldset disabled={busy}>
+          <label>
+            {translate('verifiedSenderFingerprint')}
+            <Input name="fingerprint" required pattern="[a-fA-F0-9]{64}" />
+          </label>
+          <label>
+            {translate('unlockFile')}
+            <Input type="file" name="key" required />
+          </label>
+          <Button type="submit">{translate('download')}</Button>
+        </fieldset>
+      </form>
+      {failed && <p role="alert">{translate('privateRecipientCredentials')}</p>}
+    </details>
+  )
 }
 
-function ClientMode({ subject, onClose, privateShare }: { subject: Subject; onClose: () => void; privateShare: boolean }) {
+function ClientMode({
+  subject,
+  onClose,
+  privateShare,
+}: {
+  subject: Subject
+  onClose: () => void
+  privateShare: boolean
+}) {
   const shares = useShares(subject.id)
   const participantShares = useParticipantShares(subject.id)
   const owners = useShareOwners(subject.id).data ?? []
@@ -250,7 +309,8 @@ function ClientMode({ subject, onClose, privateShare }: { subject: Subject; onCl
     let signer = ''
     if (privateShare) {
       if (
-        !session || !workspace ||
+        !session ||
+        !workspace ||
         !unlock ||
         !/^[0-9a-f]{64}$/i.test(fingerprint) ||
         publicKey.length !== 1608

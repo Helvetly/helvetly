@@ -16,7 +16,7 @@ export async function privateFileRequest(
 
 export async function supportsPrivateInvoices(): Promise<boolean> {
   try {
-    return await requestWorker({ operation: 'checkInvoiceCrypto' }) === true
+    return (await requestWorker({ operation: 'checkInvoiceCrypto' })) === true
   } catch {
     return false
   }

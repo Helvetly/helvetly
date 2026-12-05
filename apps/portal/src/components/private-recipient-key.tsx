@@ -2,7 +2,11 @@
 
 import { Button } from '@helvetly/ui/components/button'
 import { Input } from '@helvetly/ui/components/input'
-import { privateFileRequest, readPrivateFile, readPrivateGrant } from '@helvetly/ui/lib/private-file-request'
+import {
+  privateFileRequest,
+  readPrivateFile,
+  readPrivateGrant,
+} from '@helvetly/ui/lib/private-file-request'
 import { useLayoutEffect, useRef, useState } from 'react'
 
 import { translate } from '@/lib/i18n'

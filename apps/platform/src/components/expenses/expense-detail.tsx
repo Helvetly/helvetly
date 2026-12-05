@@ -63,15 +63,15 @@ import {
 } from '@/lib/expenses'
 import { translate } from '@/lib/i18n'
 import { formatDay, formatMoney, PAYMENT_METHODS } from '@/lib/invoices'
+import { privateFileUploads } from '@/lib/private-file'
 import { folderLabel } from '@/lib/system-folders'
 
-import { privateFileUploads } from '@/lib/private-file'
-import { PrivateExpenseCopy } from './private-expense-copy'
 import { ExpenseKindToggle } from './expense-kind-toggle'
 import { postingPreview } from './expense-postings'
 import { ExpenseReceipts, RECEIPT_INPUT_ID } from './expense-receipts'
 import { ExpenseReread } from './expense-reread'
 import { useReceiptAIBlock } from './expense-start'
+import { PrivateExpenseCopy } from './private-expense-copy'
 
 export type ExpenseCommand =
   | 'edit'

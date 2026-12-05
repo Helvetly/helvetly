@@ -87,6 +87,7 @@ import { BulkBar, LoadingRows, State } from '@/components/data/table-page'
 import { useImportAction, useImportDrawer } from '@/components/import/import-button'
 import { ImportDrawer } from '@/components/import/import-drawer'
 import { useFileDrop } from '@/components/import/page-drop'
+import { PrivateKeyBackup } from '@/components/invoices/private-key-backup'
 import { PageHeader } from '@/components/shell/page-header'
 import { CreateSignatureDrawer } from '@/components/signatures/create-drawer'
 import { RequestDrawer } from '@/components/signatures/request-drawer'
@@ -95,7 +96,6 @@ import { FillTemplateDrawer } from '@/components/templates/fill-drawer'
 import { TemplateEditor } from '@/components/templates/template-editor'
 import { TemplatesView } from '@/components/templates/templates-view'
 import { useAI } from '@/lib/ai'
-import { PrivateKeyBackup } from '@/components/invoices/private-key-backup'
 import { ApiError, errorMessage, getCsrfToken } from '@/lib/api'
 import {
   ACCEPT,
@@ -356,9 +356,15 @@ export function DocumentsPage() {
   const unlockPicker = useRef<HTMLInputElement>(null)
   const [policyWorkspace, setPolicyWorkspace] = useState<string>()
   const [privateBatch, setPrivateBatch] = useState<{
-    files: File[]; target: string | null; key: File; workspace: string; user: string
+    files: File[]
+    target: string | null
+    key: File
+    workspace: string
+    user: string
   } | null>(null)
-  useEffect(() => { setPrivateBatch(null) }, [session?.workspace.id, session?.user.id])
+  useEffect(() => {
+    setPrivateBatch(null)
+  }, [session?.workspace.id, session?.user.id])
 
   const picker$ = useRef<HTMLInputElement>(null)
   const surface = useRef<HTMLDivElement>(null)
@@ -643,7 +649,11 @@ export function DocumentsPage() {
     try {
       // A different tab can switch accounts or enable encrypted uploads while the picker is open.
       const current = (await refreshSession({ throwOnError: true })).data
-      if (!current || current.workspace.id !== session.workspace.id || current.user.id !== session.user.id) {
+      if (
+        !current ||
+        current.workspace.id !== session.workspace.id ||
+        current.user.id !== session.user.id
+      ) {
         window.location.reload()
         return
       }
@@ -653,7 +663,13 @@ export function DocumentsPage() {
           toast.error(translate('privateUnlockFile'))
           return
         }
-        setPrivateBatch({ files: picked, target, key, workspace: session.workspace.id, user: session.user.id })
+        setPrivateBatch({
+          files: picked,
+          target,
+          key,
+          workspace: session.workspace.id,
+          user: session.user.id,
+        })
         return
       }
       // The first upload also needs the person’s choice when Heidi has never been opened.
@@ -1196,11 +1212,14 @@ export function DocumentsPage() {
           event.target.value = ''
         }}
       />
-      {privateFileUploads && session?.role === 'owner' && session.workspace.require_private_document_uploads === false && listing && (
-        <Button variant="outline" onClick={() => setPolicyWorkspace(session.workspace.id)}>
-          {translate('requireEncryptedUploads')}
-        </Button>
-      )}
+      {privateFileUploads &&
+        session?.role === 'owner' &&
+        session.workspace.require_private_document_uploads === false &&
+        listing && (
+          <Button variant="outline" onClick={() => setPolicyWorkspace(session.workspace.id)}>
+            {translate('requireEncryptedUploads')}
+          </Button>
+        )}
       {policyWorkspace && policyWorkspace === session?.workspace.id && session.role === 'owner' && (
         <ConfirmDialog
           title={translate('requireEncryptedUploads')}
@@ -1208,17 +1227,23 @@ export function DocumentsPage() {
           confirmLabel={translate('requireEncryptedUploads')}
           cancelLabel={translate('cancel')}
           tone="default"
-          onDecide={async approved => {
+          onDecide={async (approved) => {
             setPolicyWorkspace(undefined)
             if (!approved) return
             try {
-              const response = await fetch(`/api/v1/private-records/${policyWorkspace}/document-upload-policy`, {
-                method: 'PUT', redirect: 'error',
-                headers: { 'X-CSRF-Token': getCsrfToken(), 'X-Helvetly-User': session.user.id },
-              })
+              const response = await fetch(
+                `/api/v1/private-records/${policyWorkspace}/document-upload-policy`,
+                {
+                  method: 'PUT',
+                  redirect: 'error',
+                  headers: { 'X-CSRF-Token': getCsrfToken(), 'X-Helvetly-User': session.user.id },
+                },
+              )
               if (!response.ok) throw new Error(response.statusText)
               await refreshSession({ throwOnError: true })
-            } catch (error) { docError(error) }
+            } catch (error) {
+              docError(error)
+            }
           }}
         />
       )}
@@ -1240,8 +1265,12 @@ export function DocumentsPage() {
         </label>
       )}
       {privateFileUploads && privateDocuments && session && (canRead || canWrite) && listing && (
-        <PrivateKeyBackup key={JSON.stringify([session.workspace.id, session.user.id])}
-          workspace={session.workspace.id} user={session.user.id} scanInvoices={false} />
+        <PrivateKeyBackup
+          key={JSON.stringify([session.workspace.id, session.user.id])}
+          workspace={session.workspace.id}
+          user={session.user.id}
+          scanInvoices={false}
+        />
       )}
       <PageHeader
         tabs={[translate('allFiles'), ...headerTabs.map(tabLabel)]}
@@ -1824,27 +1853,35 @@ export function DocumentsPage() {
           }}
         />
       )}
-      {privateBatch && privateBatch.workspace === session?.workspace.id && privateBatch.user === session.user.id && (
-        <ConfirmDialog
-          title={translate('uploadFiles')}
-          body={privateBatch.files.map(file => file.name).join(', ')}
-          confirmLabel={translate('upload')}
-          cancelLabel={translate('cancel')}
-          tone="default"
-          onDecide={async approved => {
-            setPrivateBatch(null)
-            if (!approved || !canWrite) return
-            try {
-              for (const file of privateBatch.files)
-                await uploadPrivateFile(file, privateBatch.workspace, privateBatch.user, privateBatch.target, privateBatch.key)
-            } catch (error) {
-              docError(error)
-            } finally {
-              await refreshDocuments(queryClient)
-            }
-          }}
-        />
-      )}
+      {privateBatch &&
+        privateBatch.workspace === session?.workspace.id &&
+        privateBatch.user === session.user.id && (
+          <ConfirmDialog
+            title={translate('uploadFiles')}
+            body={privateBatch.files.map((file) => file.name).join(', ')}
+            confirmLabel={translate('upload')}
+            cancelLabel={translate('cancel')}
+            tone="default"
+            onDecide={async (approved) => {
+              setPrivateBatch(null)
+              if (!approved || !canWrite) return
+              try {
+                for (const file of privateBatch.files)
+                  await uploadPrivateFile(
+                    file,
+                    privateBatch.workspace,
+                    privateBatch.user,
+                    privateBatch.target,
+                    privateBatch.key,
+                  )
+              } catch (error) {
+                docError(error)
+              } finally {
+                await refreshDocuments(queryClient)
+              }
+            }}
+          />
+        )}
       {confirm && (
         <ConfirmDialog
           key={confirm.kind}

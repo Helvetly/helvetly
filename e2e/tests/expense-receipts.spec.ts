@@ -1,5 +1,5 @@
-import { readFile } from 'node:fs/promises'
 import { randomBytes, randomUUID } from 'node:crypto'
+import { readFile } from 'node:fs/promises'
 
 import { expect, object, openPage, test, text, today, uniqueName } from './fixtures'
 
@@ -145,59 +145,109 @@ test('a receipt is filed in Expenses/<year>/<category> and follows the draft’s
 })
 
 for (const format of ['pdf', 'png']) {
-  test('private receipt round trips through the expense drawer as ' + format, async ({ api, page }) => {
-    test.skip(process.env.NEXT_PUBLIC_PRIVATE_FILE_UPLOADS !== '1', 'Requires private file uploads')
-    const session = await (await api.request.get('/api/v1/session')).json()
-    await expect(await api.request.put('/api/v1/private-records/' + session.workspace.id + '/document-upload-policy', {
-      headers: { 'X-CSRF-Token': api.csrf, 'X-Helvetly-User': session.user.id },
-    })).toBeOK()
-    const expense = await api.save('/expenses', { supplier_name: uniqueName('Private receipt supplier') })
-    await openPage(page, '/expenses?id=' + text(expense.id), 'Expenses')
-    const drawer = page.getByRole('dialog')
-    const key = { name: 'unlock.key', mimeType: 'application/octet-stream', buffer: randomBytes(32) }
-    const file = { name: 'original-receipt.' + format, mimeType: 'application/octet-stream', buffer: format === 'pdf' ? await page.pdf()
-      : Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64') }
-    const unlock = drawer.getByLabel('Select your 32-byte unlock file for private uploads')
-    await unlock.setInputFiles(key)
-    const path = '/api/v1/expenses/' + text(expense.id) + '/receipts'
-    const uploaded = page.waitForResponse(r => r.url().endsWith(path) && r.request().method() === 'POST')
-    await drawer.getByLabel('Upload receipts').setInputFiles(file)
-    expect((await uploaded).status()).toBe(201)
-    const [stored] = (await (await api.request.get(path)).json()).data
-    expect(stored.content_type).toBe('application/json')
-    expect(stored.name).toMatch(/^[0-9a-f-]{36}\.[0-9a-f-]{36}\.json$/)
-    const content = await api.request.get(path + '/' + stored.id)
-    await expect(content).toBeOK()
-    const ciphertext = Buffer.from((await content.json()).envelope, 'base64')
-    expect(ciphertext.includes(file.name)).toBe(false)
-    expect(ciphertext.includes(file.buffer)).toBe(false)
-    await expect(drawer.getByTestId('receipt-card')).toBeVisible()
-    await unlock.setInputFiles(key)
-    const downloaded = page.waitForEvent('download')
-    await drawer.getByRole('button', { name: 'Download ' + stored.name, exact: true }).click()
-    const result = await downloaded
-    expect(result.suggestedFilename()).toBe(file.name)
-    expect((await readFile((await result.path())!)).equals(file.buffer)).toBe(true)
-    await drawer.getByRole('button', { name: 'View full size' }).click()
-    const viewer = page.getByRole('dialog', { name: file.name, exact: true })
-    if (format === 'pdf') await expect(viewer.locator('canvas').first()).toBeVisible()
-    else await expect.poll(() => viewer.getByRole('img', { name: file.name }).evaluate(img => (img as HTMLImageElement).naturalWidth)).toBe(1)
-    const local = await viewer.getByRole('link', { name: 'Download ' + file.name }).getAttribute('href')
-    expect(local).toMatch(/^blob:/)
-    await viewer.getByRole('button', { name: 'Close', exact: true }).click()
-    await expect(viewer).toHaveCount(0)
-    expect(await page.evaluate(async url => {
-      try { await fetch(url!); return false } catch { return true }
-    }, local)).toBe(true)
-    const copy = drawer.locator('details').filter({ hasText: 'Create encrypted copy of this expense' })
-    await copy.locator('summary').click()
-    await copy.getByLabel('Unlock file').setInputFiles(key)
-    await copy.getByRole('link', { name: 'Open encrypted snapshot' }).click()
-    await page.locator('input[name=key]').setInputFiles(key)
-    await page.locator('form button[type=submit]').click()
-    const restored = page.getByRole('link', { name: file.name, exact: true })
-    expect(await restored.evaluate(async a => Array.from(new Uint8Array(
-      await (await fetch((a as HTMLAnchorElement).href)).arrayBuffer(),
-    )))).toEqual(Array.from(file.buffer))
-  })
+  test(
+    'private receipt round trips through the expense drawer as ' + format,
+    async ({ api, page }) => {
+      test.skip(
+        process.env.NEXT_PUBLIC_PRIVATE_FILE_UPLOADS !== '1',
+        'Requires private file uploads',
+      )
+      const session = await (await api.request.get('/api/v1/session')).json()
+      await expect(
+        await api.request.put(
+          '/api/v1/private-records/' + session.workspace.id + '/document-upload-policy',
+          {
+            headers: { 'X-CSRF-Token': api.csrf, 'X-Helvetly-User': session.user.id },
+          },
+        ),
+      ).toBeOK()
+      const expense = await api.save('/expenses', {
+        supplier_name: uniqueName('Private receipt supplier'),
+      })
+      await openPage(page, '/expenses?id=' + text(expense.id), 'Expenses')
+      const drawer = page.getByRole('dialog')
+      const key = {
+        name: 'unlock.key',
+        mimeType: 'application/octet-stream',
+        buffer: randomBytes(32),
+      }
+      const file = {
+        name: 'original-receipt.' + format,
+        mimeType: 'application/octet-stream',
+        buffer:
+          format === 'pdf'
+            ? await page.pdf()
+            : Buffer.from(
+                'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==',
+                'base64',
+              ),
+      }
+      const unlock = drawer.getByLabel('Select your 32-byte unlock file for private uploads')
+      await unlock.setInputFiles(key)
+      const path = '/api/v1/expenses/' + text(expense.id) + '/receipts'
+      const uploaded = page.waitForResponse(
+        (r) => r.url().endsWith(path) && r.request().method() === 'POST',
+      )
+      await drawer.getByLabel('Upload receipts').setInputFiles(file)
+      expect((await uploaded).status()).toBe(201)
+      const [stored] = (await (await api.request.get(path)).json()).data
+      expect(stored.content_type).toBe('application/json')
+      expect(stored.name).toMatch(/^[0-9a-f-]{36}\.[0-9a-f-]{36}\.json$/)
+      const content = await api.request.get(path + '/' + stored.id)
+      await expect(content).toBeOK()
+      const ciphertext = Buffer.from((await content.json()).envelope, 'base64')
+      expect(ciphertext.includes(file.name)).toBe(false)
+      expect(ciphertext.includes(file.buffer)).toBe(false)
+      await expect(drawer.getByTestId('receipt-card')).toBeVisible()
+      await unlock.setInputFiles(key)
+      const downloaded = page.waitForEvent('download')
+      await drawer.getByRole('button', { name: 'Download ' + stored.name, exact: true }).click()
+      const result = await downloaded
+      expect(result.suggestedFilename()).toBe(file.name)
+      expect((await readFile((await result.path())!)).equals(file.buffer)).toBe(true)
+      await drawer.getByRole('button', { name: 'View full size' }).click()
+      const viewer = page.getByRole('dialog', { name: file.name, exact: true })
+      if (format === 'pdf') await expect(viewer.locator('canvas').first()).toBeVisible()
+      else
+        await expect
+          .poll(() =>
+            viewer
+              .getByRole('img', { name: file.name })
+              .evaluate((img) => (img as HTMLImageElement).naturalWidth),
+          )
+          .toBe(1)
+      const local = await viewer
+        .getByRole('link', { name: 'Download ' + file.name })
+        .getAttribute('href')
+      expect(local).toMatch(/^blob:/)
+      await viewer.getByRole('button', { name: 'Close', exact: true }).click()
+      await expect(viewer).toHaveCount(0)
+      expect(
+        await page.evaluate(async (url) => {
+          try {
+            await fetch(url!)
+            return false
+          } catch {
+            return true
+          }
+        }, local),
+      ).toBe(true)
+      const copy = drawer
+        .locator('details')
+        .filter({ hasText: 'Create encrypted copy of this expense' })
+      await copy.locator('summary').click()
+      await copy.getByLabel('Unlock file').setInputFiles(key)
+      await copy.getByRole('link', { name: 'Open encrypted snapshot' }).click()
+      await page.locator('input[name=key]').setInputFiles(key)
+      await page.locator('form button[type=submit]').click()
+      const restored = page.getByRole('link', { name: file.name, exact: true })
+      expect(
+        await restored.evaluate(async (a) =>
+          Array.from(
+            new Uint8Array(await (await fetch((a as HTMLAnchorElement).href)).arrayBuffer()),
+          ),
+        ),
+      ).toEqual(Array.from(file.buffer))
+    },
+  )
 }

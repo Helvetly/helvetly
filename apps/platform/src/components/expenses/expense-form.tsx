@@ -105,7 +105,13 @@ import {
 } from './expense-form-model'
 import { applyRecognition, type Applied } from './expense-form-recognition'
 import { readFailure, ReadFailureAlert, type ReadFailure } from './expense-read-failure'
-import { useReceiptUploads, AddReceiptFiles, addStaged, ReceiptDrop, StagedReceipts } from './expense-receipts'
+import {
+  useReceiptUploads,
+  AddReceiptFiles,
+  addStaged,
+  ReceiptDrop,
+  StagedReceipts,
+} from './expense-receipts'
 import { recognizedLabel } from './expense-reread-model'
 import {
   ExpenseReading,
@@ -316,8 +322,14 @@ function ExpenseFormBody({
       if (stale()) return
       const read = async () => {
         const current = (await refreshSession({ throwOnError: true })).data
-        if (!current || current.user.id !== session?.user.id || current.workspace.id !== startedIn ||
-          current.workspace.require_private_document_uploads || stale()) throw new Error(translate('receiptAIUnavailable'))
+        if (
+          !current ||
+          current.user.id !== session?.user.id ||
+          current.workspace.id !== startedIn ||
+          current.workspace.require_private_document_uploads ||
+          stale()
+        )
+          throw new Error(translate('receiptAIUnavailable'))
         return recognizeReceipt(files, crypto.randomUUID(), controller.signal)
       }
       let suggestions
@@ -995,7 +1007,7 @@ function ExpenseFormBody({
                 description={translate('attachItNowOrLaterBookingNeedsOne')}
               >
                 {unlock}
-      {staged.length ? (
+                {staged.length ? (
                   <>
                     <StagedReceipts
                       files={staged}
