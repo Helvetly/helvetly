@@ -22,17 +22,26 @@ export async function privateInvoicePreview(
   exchangeRate = '1',
   paidBaseTotal?: string,
 ) {
+  signal.throwIfAborted()
   const worker = new Worker('/private-invoice-preview/worker.js')
   const channel = new MessageChannel()
+  const listeners = new AbortController()
+  const options = { once: true, signal: listeners.signal }
   const result = new Promise<Calculation>((resolve, reject) => {
-    signal.addEventListener('abort', () => reject(signal.reason), { once: true })
-    worker.onerror = reject
-    channel.port1.onmessageerror = reject
-    channel.port1.onmessage = ({ data }) =>
-      data ? resolve(data) : reject(new Error('Invalid invoice calculation'))
+    signal.addEventListener('abort', () => reject(signal.reason), options)
+    worker.addEventListener('error', reject, options)
+    channel.port1.addEventListener('messageerror', reject, options)
+    channel.port1.addEventListener(
+      'message',
+      ({ data }) => {
+        if (data) resolve(data)
+        else reject(new Error('Invalid invoice calculation'))
+      },
+      options,
+    )
+    channel.port1.start()
   })
   try {
-    signal.throwIfAborted()
     worker.postMessage(
       {
         deductible_percent: deductiblePercent,
@@ -70,6 +79,7 @@ export async function privateInvoicePreview(
       lines: t.Amounts.map((amount, i) => ({ amount, position: i + 1 })),
     }
   } finally {
+    listeners.abort()
     channel.port1.close()
     worker.terminate()
   }
@@ -80,10 +90,17 @@ export async function privateDraftPDF(invoice: Invoice) {
   const channel = new MessageChannel()
   try {
     return await new Promise<File>((resolve, reject) => {
-      worker.onerror = reject
-      channel.port1.onmessageerror = reject
-      channel.port1.onmessage = ({ data }) =>
-        data instanceof File ? resolve(data) : reject(new Error('Invalid draft PDF'))
+      worker.addEventListener('error', reject, { once: true })
+      channel.port1.addEventListener('messageerror', reject, { once: true })
+      channel.port1.addEventListener(
+        'message',
+        ({ data }) => {
+          if (data instanceof File) resolve(data)
+          else reject(new Error('Invalid draft PDF'))
+        },
+        { once: true },
+      )
+      channel.port1.start()
       worker.postMessage(invoice, [channel.port2])
     })
   } finally {

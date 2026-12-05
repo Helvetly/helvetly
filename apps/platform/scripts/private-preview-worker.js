@@ -11,7 +11,8 @@ const ready = (async () => {
   )
   void runtime.run(instance)
 })()
-self.onmessage = async ({ data, ports: [reply] }) => {
+self.addEventListener('message', async ({ data, ports: [reply] }) => {
+  if (!reply) return
   try {
     await ready
     if (pdf) {
@@ -30,4 +31,4 @@ self.onmessage = async ({ data, ports: [reply] }) => {
   } finally {
     reply.close()
   }
-}
+})

@@ -29,14 +29,25 @@ async function requestWorker(message: Record<string, unknown>): Promise<unknown>
   const channel = new MessageChannel()
   try {
     return await new Promise((resolve, reject) => {
-      worker.onerror = () => reject(new Error('Private file operation failed'))
-      channel.port1.onmessageerror = () => reject(new Error('Invalid private file response'))
-      channel.port1.onmessage = ({ data }) => {
-        if (data?.error === 'revision_conflict') reject(new PrivateRevisionConflict(data.address))
-        else if (data?.error || !data || !Object.hasOwn(data, 'result'))
-          reject(new Error('Private file operation failed'))
-        else resolve(data.result)
-      }
+      worker.addEventListener('error', () => reject(new Error('Private file operation failed')), {
+        once: true,
+      })
+      channel.port1.addEventListener(
+        'messageerror',
+        () => reject(new Error('Invalid private file response')),
+        { once: true },
+      )
+      channel.port1.addEventListener(
+        'message',
+        ({ data }) => {
+          if (data?.error === 'revision_conflict') reject(new PrivateRevisionConflict(data.address))
+          else if (data?.error || !data || !Object.hasOwn(data, 'result'))
+            reject(new Error('Private file operation failed'))
+          else resolve(data.result)
+        },
+        { once: true },
+      )
+      channel.port1.start()
       worker.postMessage(message, [channel.port2])
     })
   } finally {

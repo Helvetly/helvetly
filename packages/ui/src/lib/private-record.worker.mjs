@@ -1186,12 +1186,22 @@ async function localOperation(data, verifiedReceipt, expenseParent) {
             year,
             async (sequence) => {
               const channel = new MessageChannel()
+              const listeners = new AbortController()
+              const options = { once: true, signal: listeners.signal }
               try {
                 const formatted = await new Promise((resolve, reject) => {
-                  formatter.onerror = () => reject(new Error('Invoice formatter unavailable'))
-                  channel.port1.onmessageerror = () =>
-                    reject(new Error('Invalid invoice format response'))
-                  channel.port1.onmessage = (event) => resolve(event.data)
+                  formatter.addEventListener(
+                    'error',
+                    () => reject(new Error('Invoice formatter unavailable')),
+                    options,
+                  )
+                  channel.port1.addEventListener(
+                    'messageerror',
+                    () => reject(new Error('Invalid invoice format response')),
+                    options,
+                  )
+                  channel.port1.addEventListener('message', (event) => resolve(event.data), options)
+                  channel.port1.start()
                   formatter.postMessage(
                     {
                       operation: 'invoiceNumber',
@@ -1218,6 +1228,7 @@ async function localOperation(data, verifiedReceipt, expenseParent) {
                 tag = await privateInvoiceNumberTag(secret, workspace, number)
                 return await privateNumberUsed(data, tag)
               } finally {
+                listeners.abort()
                 channel.port1.close()
               }
             },
@@ -2732,7 +2743,7 @@ async function runOperation(data) {
   return result
 }
 
-self.onmessage = async ({ data, ports }) => {
+self.addEventListener('message', async ({ data, ports }) => {
   const [reply] = ports
   if (!reply) return
   try {
@@ -2747,4 +2758,4 @@ self.onmessage = async ({ data, ports }) => {
   } finally {
     reply.close()
   }
-}
+})
