@@ -87,10 +87,8 @@ func (s *Service) workspace(w http.ResponseWriter, r *http.Request, sess store.S
 			return
 		}
 	}
-	out := &sent{ResponseWriter: w, header: func(h http.Header) {
-		h.Set("Content-Type", "application/zip")
-		h.Set("Content-Disposition", `attachment; filename="helvetly-workspace-`+s.now().Format(time.DateOnly)+`.zip"`)
-		h.Set("Cache-Control", "private, no-store")
+	out := &sent{ResponseWriter: w, contentType: "application/zip", filename: func() string {
+		return "helvetly-workspace-" + s.now().Format(time.DateOnly) + ".zip"
 	}}
 	defer func() { settle(out.n) }()
 	z := zip.NewWriter(out)
@@ -230,7 +228,8 @@ func readme(z *zip.Writer, ws store.Workspace, now time.Time, files int, missing
 		"Sign-in and processing data, software subscription records and each person's Heidi conversations are excluded.\n"+
 		"%d stored files listed.\n", ws.Name, ws.ID, now.UTC().Format(time.DateTime), files)
 	text += "\nFor workspaces using private records, data/private_record_revisions.json contains encrypted revisions " +
-		"and data/private_revision_grants.json contains encrypted keys for their recipients. Private document files " +
+		"and data/private_revision_grants.json contains encrypted keys for their recipients. " +
+		"data/private_invoice_review_decisions.json contains signed commitments and encrypted review replies. Private document files " +
 		"under files/ keep their encrypted contents. Other records and files can contain readable business data.\n" +
 		"Before clearing browser storage or moving to a new browser profile, each person should download their " +
 		"encrypted key backup for this workspace and keep their original unlock file separately. " +
@@ -255,10 +254,8 @@ func (s *Service) account(w http.ResponseWriter, r *http.Request, sess store.Ses
 		s.auth.WriteError(w, r, errRate)
 		return
 	}
-	out := &sent{ResponseWriter: w, header: func(h http.Header) {
-		h.Set("Content-Type", "application/json")
-		h.Set("Content-Disposition", `attachment; filename="helvetly-account-`+s.now().Format(time.DateOnly)+`.json"`)
-		h.Set("Cache-Control", "private, no-store")
+	out := &sent{ResponseWriter: w, contentType: "application/json", filename: func() string {
+		return "helvetly-account-" + s.now().Format(time.DateOnly) + ".json"
 	}}
 	doc := &jsonTables{w: out}
 	_, err := s.db.Export(r.Context(), sess.User.ID, store.UserExportTables, doc, false)
@@ -287,15 +284,20 @@ func (s *Service) finish(w http.ResponseWriter, r *http.Request, out *sent, err 
 // sent sets the download's headers on the first byte, so an error before it can still be a JSON error.
 type sent struct {
 	http.ResponseWriter
-	header  func(http.Header)
-	started bool
-	n       int64 // body bytes written
+	contentType string
+	filename    func() string
+	started     bool
+	n           int64 // body bytes written
 }
 
 func (s *sent) Write(p []byte) (int, error) {
 	if !s.started {
 		s.started = true
-		s.header(s.Header())
+		h := s.ResponseWriter.Header()
+		h.Set("Content-Type", s.contentType)
+		h.Set("X-Content-Type-Options", "nosniff")
+		h.Set("Content-Disposition", `attachment; filename="`+s.filename()+`"`)
+		h.Set("Cache-Control", "private, no-store")
 	}
 	n, err := s.ResponseWriter.Write(p)
 	s.n += int64(n)

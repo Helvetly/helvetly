@@ -131,7 +131,9 @@ func (e *env) get(path string) *httptest.ResponseRecorder {
 func TestWorkspaceExport(t *testing.T) {
 	e := newEnv(t, fakeFiles{"k/doc_a": "%PDF", "k/doc_b": "%PDF other", "k/quo_a": "%PDF quote", "k/quo_a_r1": "%PDF revision 1"})
 	w := e.get("/api/v1/workspace/export")
-	if w.Code != http.StatusOK || w.Header().Get("Content-Type") != "application/zip" {
+	if w.Code != http.StatusOK || w.Header().Get("Content-Type") != "application/zip" ||
+		w.Header().Get("X-Content-Type-Options") != "nosniff" ||
+		!strings.HasPrefix(w.Header().Get("Content-Disposition"), "attachment;") {
 		t.Fatalf("export: %d %s", w.Code, w.Header())
 	}
 	z, err := zip.NewReader(bytes.NewReader(w.Body.Bytes()), int64(w.Body.Len()))
@@ -189,24 +191,32 @@ func TestWorkspaceExport(t *testing.T) {
 	}
 }
 
-func TestWorkspaceExportPreservesPrivateRevisionsAndGrants(t *testing.T) {
+func TestWorkspaceExportPreservesPrivateRecords(t *testing.T) {
 	files := fakeFiles{"k/doc_a": "%PDF", "k/quo_a": "%PDF quote", "k/quo_a_r1": "%PDF revision"}
 	e := newEnv(t, files)
 	const record = "c05c93f1-f4d1-47db-b4db-b256a563df18"
 	const revision = "9ad82ea0-0cb2-48ca-8de5-4a96912bf1b8"
 	envelopes := map[string][]byte{}
 	for i, ws := range []string{"ws_a", "ws_b"} {
-		for _, table := range []string{"private_record_revisions", "private_revision_grants"} {
+		for _, table := range []string{"private_record_revisions", "private_revision_grants", "private_invoice_review_decisions"} {
 			var query string
 			var payload []byte
 			switch table {
 			case "private_record_revisions":
 				payload = bytes.Repeat([]byte{byte(i + 1)}, 1117)
-				query = `INSERT INTO private_record_revisions(workspace_id,record_id,revision_id,created_by,envelope,read_resource) VALUES ($1,$2,$3,'usr_a',$4,'expenses')`
+				query = `INSERT INTO private_record_revisions(workspace_id,record_id,revision_id,created_by,envelope,read_resource,review_request_id)
+					VALUES ($1,$2,$3,'usr_a',$4,'invoices','bbc8cd71-ef09-440d-85a5-b464c07c5622')`
 			case "private_revision_grants":
 				payload = bytes.Repeat([]byte{byte(i + 1)}, 6432)
 				payload[0] = 2
 				query = `INSERT INTO private_revision_grants(workspace_id,record_id,revision_id,recipient_id,envelope) VALUES ($1,$2,$3,'usr_a',$4)`
+			case "private_invoice_review_decisions":
+				payload = bytes.Repeat([]byte{byte(i + 1)}, 1150)
+				payload[0] = 1
+				query = `INSERT INTO private_invoice_review_decisions
+				(workspace_id,record_id,revision_id,request_id,reviewer_id,commitment,public_key,signature,opening_envelope)
+				SELECT $1,$2,$3,review_request_id,'usr_b',decode(repeat('00',32),'hex'),'key','signature',$4
+				FROM private_record_revisions WHERE workspace_id=$1 AND record_id=$2 AND revision_id=$3`
 			}
 			if _, err := e.raw.Exec(t.Context(), query, ws, record, revision, payload); err != nil {
 				t.Fatal(err)
@@ -221,7 +231,7 @@ func TestWorkspaceExportPreservesPrivateRevisionsAndGrants(t *testing.T) {
 		t.Fatal(w.Code)
 	}
 	entries := zipEntries(t, w.Body.String())
-	for _, detail := range []string{"data/private_record_revisions.json", "data/private_revision_grants.json", "encrypted key backup", "original unlock file"} {
+	for _, detail := range []string{"data/private_record_revisions.json", "data/private_revision_grants.json", "data/private_invoice_review_decisions.json", "encrypted key backup", "original unlock file"} {
 		if !strings.Contains(entries["README.txt"], detail) {
 			t.Fatalf("missing private recovery guidance for %q", detail)
 		}
@@ -235,10 +245,14 @@ func TestWorkspaceExportPreservesPrivateRevisionsAndGrants(t *testing.T) {
 			t.Fatalf("%s: %d rows", table, len(rows))
 		}
 		r := rows[0]
-		if r["workspace_id"] != "ws_a" || r["record_id"] != record || r["revision_id"] != revision || r["envelope"] != `\x`+hex.EncodeToString(payload) {
+		field := "envelope"
+		if table == "private_invoice_review_decisions" {
+			field = "opening_envelope"
+		}
+		if r["workspace_id"] != "ws_a" || r["record_id"] != record || r["revision_id"] != revision || r[field] != `\x`+hex.EncodeToString(payload) {
 			t.Fatalf("%s: wrong workspace, address or envelope", table)
 		}
-		if table == "private_revision_grants" && r["recipient_id"] != "usr_a" || table == "private_record_revisions" && (r["created_by"] != "usr_a" || r["read_resource"] != "expenses") {
+		if table == "private_revision_grants" && r["recipient_id"] != "usr_a" || table == "private_record_revisions" && (r["created_by"] != "usr_a" || r["read_resource"] != "invoices") {
 			t.Fatalf("%s: lost access metadata", table)
 		}
 	}
@@ -260,10 +274,14 @@ func TestWorkspaceExportPreservesPrivateRevisionsAndGrants(t *testing.T) {
 	}); err != nil {
 		t.Fatal(err)
 	}
-	got, err := e.st.GrantedPrivateRevision(t.Context(), "ws_a", "usr_a", record, revision, "expenses")
+	got, err := e.st.GrantedPrivateRevision(t.Context(), "ws_a", "usr_a", record, revision, "invoices")
 	want := bytes.Join([][]byte{envelopes["private_revision_grants"], envelopes["private_record_revisions"]}, nil)
 	if err != nil || !bytes.Equal(got, want) {
 		t.Fatalf("restored private grant and revision: %v", err)
+	}
+	decision, err := e.st.PrivateReviewDecision(t.Context(), "ws_a", "usr_a", record, revision, "usr_b")
+	if err != nil || !bytes.Equal(decision.OpeningEnvelope, envelopes["private_invoice_review_decisions"]) {
+		t.Fatalf("restored private review decision: %v", err)
 	}
 
 }
@@ -318,7 +336,10 @@ func TestAccountExport(t *testing.T) {
 	}
 	w := e.get("/api/v1/account/export")
 	var doc map[string]json.RawMessage
-	if w.Code != http.StatusOK || json.Unmarshal(w.Body.Bytes(), &doc) != nil {
+	if w.Code != http.StatusOK || json.Unmarshal(w.Body.Bytes(), &doc) != nil ||
+		w.Header().Get("Content-Type") != "application/json" ||
+		w.Header().Get("X-Content-Type-Options") != "nosniff" ||
+		!strings.HasPrefix(w.Header().Get("Content-Disposition"), "attachment;") {
 		t.Fatalf("account export: %d %s", w.Code, w.Body)
 	}
 	for _, key := range []string{"user", "sign_in_identities", "passkeys", "two_factor", "sessions", "api_tokens", "memberships", "heidi_messages", "heidi_memory", "exported_at"} {
