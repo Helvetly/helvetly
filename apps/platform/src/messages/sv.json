@@ -1,4 +1,5 @@
 {
+  "privateExpenseDirectory": "Hitta privata kopior av utgifter",
   "copyIssuedInvoiceSnapshot": "Skapa en privat kopia av den utfärdade fakturan och originalet",
   "shareInvoiceSettings": "Dela fakturainställningar",
   "sharedSettingsLink": "Länk till delade inställningar",

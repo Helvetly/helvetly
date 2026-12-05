@@ -20,8 +20,52 @@ import { useLoadedSession } from '@/lib/queries'
 export default function Page() {
   const session = useLoadedSession()
   const canRead = useCan('read:expenses')
+  const [fragment, setFragment] = useState('')
+  useEffect(() => {
+    const changed = () => setFragment(location.hash)
+    changed()
+    window.addEventListener('hashchange', changed)
+    return () => window.removeEventListener('hashchange', changed)
+  }, [])
   if (!privateFileUploads || !session || !canRead) return null
-  return <Draft key={JSON.stringify([session.workspace.id, session.user.id])} workspace={session.workspace.id} user={session.user.id} />
+  return <Draft key={JSON.stringify([session.workspace.id, session.user.id, fragment])} workspace={session.workspace.id} user={session.user.id} />
+}
+
+type Revision = { record: string; revision: string }
+type ExpenseEntry = Revision & { label: string }
+
+function ExpenseDirectory({ workspace, user }: { workspace: string; user: string }) {
+  const [items, setItems] = useState<ExpenseEntry[]>()
+  const [after, setAfter] = useState<Revision | null>(null)
+  const [key, setKey] = useState<File>()
+  const [busy, setBusy] = useState(false)
+  const [failed, setFailed] = useState(false)
+  async function load(file: File, cursor: Revision | null) {
+    setBusy(true)
+    setFailed(false)
+    if (!cursor) { setItems(undefined); setAfter(null) }
+    try {
+      const result = await privateFileRequest(file, {
+        operation: 'listExpenseSnapshotPage', user, context: { workspace }, after: cursor,
+      }) as { items: ExpenseEntry[]; after: Revision | null }
+      setItems(current => [...(cursor && current ? current : []), ...result.items])
+      setAfter(result.after)
+    } catch { setFailed(true) } finally { setBusy(false) }
+  }
+  return <details>
+    <summary>{translate('privateExpenseDirectory')}</summary>
+    <label>{translate('unlockFile')}<Input type="file" disabled={busy} onChange={event => {
+      const file = event.currentTarget.files?.[0]
+      setKey(file)
+      if (file) void load(file, null)
+    }} /></label>
+    {items?.length === 0 && !after && <p>{translate('noExpensesYet')}</p>}
+    {items && <ul>{items.map(({ record, revision, label }) => <li key={record + revision}>
+      <a href={'#' + new URLSearchParams({ record, revision })}>{label} · {revision}</a>
+    </li>)}</ul>}
+    {after && key && <Button disabled={busy} onClick={() => void load(key, after)}>{translate('next')}</Button>}
+    {failed && <p role="alert">{translate('draftCopyFailed')}</p>}
+  </details>
 }
 
 function Draft({ workspace, user }: { workspace: string; user: string }) {
@@ -136,6 +180,7 @@ function Draft({ workspace, user }: { workspace: string; user: string }) {
   if (!supported) return <p role="alert">{translate('privateInvoiceCryptoUnavailable')}</p>
   const existing = new URLSearchParams(window.location.hash.slice(1)).has('record')
   const recipient = <>
+    <ExpenseDirectory workspace={workspace} user={user} />
     <PrivateWorkspaceRecipient workspace={workspace} user={user} />
     <PrivateKeyBackup workspace={workspace} user={user} scanInvoices={false} />
   </>

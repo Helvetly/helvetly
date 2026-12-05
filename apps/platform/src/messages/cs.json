@@ -1,4 +1,5 @@
 {
+  "privateExpenseDirectory": "Vyhledat soukromé kopie výdajů",
   "copyIssuedInvoiceSnapshot": "Vytvořit soukromou kopii vystavené faktury a originálu",
   "shareInvoiceSettings": "Sdílet nastavení faktur",
   "sharedSettingsLink": "Odkaz na sdílená nastavení",

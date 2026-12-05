@@ -2,7 +2,7 @@ import { readFile } from 'node:fs/promises'
 import { createHash, randomBytes } from 'node:crypto'
 import { expect, join, test } from './fixtures'
 
-test('resume an encrypted expense after reloading a failed save', async ({ page, api }) => {
+test('resume an encrypted expense after reloading a failed save', async ({ page, api, browser, baseURL }) => {
   test.skip(process.env.NEXT_PUBLIC_PRIVATE_FILE_UPLOADS !== '1', 'Requires private workspace build')
   await api.settings()
   const supplier = 'Private supplier ' + randomBytes(8).toString('hex')
@@ -69,6 +69,33 @@ test('resume an encrypted expense after reloading a failed save', async ({ page,
   await page.locator('form button[type=submit]').click()
   await expect(links).toHaveCount(receipts.length)
   expect(revisionReads).toBe(1)
+  const backup = page.locator('details').filter({ has: page.locator('summary', { hasText: 'Encrypted key backup' }) })
+  await backup.locator('summary').click()
+  await backup.getByLabel('Unlock file').setInputFiles(key)
+  const exported = page.waitForEvent('download')
+  await backup.getByRole('button', { name: 'Download' }).click()
+  const backupBytes = await readFile((await (await exported).path())!)
+  const fresh = await browser.newContext({ baseURL, storageState: { cookies: await context.cookies(), origins: [] } })
+  try {
+    const recovered = await fresh.newPage()
+    await fresh.route('**/api/v1/expenses**', route => { clearRequests.push(route.request().url()); return route.abort() })
+    await recovered.goto('/expenses/snapshot/')
+    const restore = recovered.locator('details').filter({ has: recovered.locator('summary', { hasText: 'Encrypted key backup' }) })
+    await restore.locator('summary').click()
+    await restore.getByLabel('Unlock file').setInputFiles(key)
+    await restore.getByLabel('Encrypted key backup', { exact: true }).setInputFiles({ ...key, buffer: backupBytes })
+    await restore.getByRole('button', { name: 'Restore' }).click()
+    await expect(restore.getByRole('status')).toHaveText('Done')
+    const directory = recovered.locator('details').filter({ has: recovered.getByText('Find private expense snapshots') })
+    await directory.locator('summary').click()
+    await directory.getByLabel('Unlock file').setInputFiles(key)
+    await directory.getByRole('link', { name: new RegExp(supplier) }).click()
+    await expect(recovered.locator('input[name=supplier]')).toHaveCount(0)
+    await recovered.locator('input[name=key]').setInputFiles(key)
+    await recovered.locator('form button[type=submit]').click()
+    await expect(recovered.locator('pre')).toContainText(supplier)
+    await expect(recovered.getByRole('link', { name: receipt.name })).toHaveCount(receipts.length)
+  } finally { await fresh.close() }
   expect(clearRequests).toEqual([])
 })
 

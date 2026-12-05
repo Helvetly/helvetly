@@ -1,4 +1,5 @@
 {
+  "privateExpenseDirectory": "Rechercher les copies privées de dépenses",
   "copyIssuedInvoiceSnapshot": "Créer une copie privée de la facture émise et de son original",
   "shareInvoiceSettings": "Partager les paramètres de facturation",
   "sharedSettingsLink": "Lien vers les paramètres partagés",

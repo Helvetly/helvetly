@@ -874,6 +874,36 @@ self.onmessage = async ({ data, ports }) => {
         }
         break
       }
+      case 'listExpenseSnapshotPage': {
+        const { workspace } = data.context
+        if (!/^[A-Za-z0-9_-]+$/.test(workspace) || !data.user) throw new Error('Missing scope')
+        const query = new URLSearchParams({ resource: 'expenses' })
+        if (data.after) {
+          query.set('after_record', data.after.record)
+          query.set('after_revision', data.after.revision)
+        }
+        const response = await fetch('/api/v1/private-records/' + workspace + '?' + query, {
+          cache: 'no-store', redirect: 'error', headers: { 'X-Helvetly-User': data.user },
+        })
+        if (!response.ok) throw new Error('Expense listing failed')
+        const { data: rows } = JSON.parse(new TextDecoder().decode(await readPrivateBytes(response, 32768)))
+        if (!Array.isArray(rows) || rows.length > 100) throw new Error('Invalid expense listing')
+        const items = []
+        let previous = data.after
+        for (const { record, revision } of rows) {
+          if (previous && (record < previous.record || (record === previous.record && revision <= previous.revision)))
+            throw new Error('Invalid revision order')
+          const bytes = await localOperation({ ...data, operation: 'pull', context: { workspace, record, revision } })
+          previous = { record, revision }
+          let manifest
+          try { manifest = JSON.parse(new TextDecoder().decode(bytes)) } catch { continue }
+          if (manifest?.type !== 'expense') continue
+          if (![1, 2, 3].includes(manifest.version) || typeof manifest.expense?.id !== 'string') throw new Error('Invalid expense')
+          items.push({ record, revision, label: manifest.expense.supplier_name || manifest.expense.id })
+        }
+        result = { items, after: rows.length === 100 ? previous : null }
+        break
+      }
       case 'findInvoiceSettings': {
         const { workspace } = data.context
         if (typeof workspace !== 'string' || !/^[A-Za-z0-9_-]+$/.test(workspace))
