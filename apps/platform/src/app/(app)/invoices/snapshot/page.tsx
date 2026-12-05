@@ -7,27 +7,37 @@ import { useState } from 'react'
 import { InvoiceLineSummary } from '@/components/invoices/invoice-detail'
 import type { Invoice } from '@/lib/invoices'
 import { translate } from '@/lib/i18n'
+import { useCan } from '@/lib/permissions'
 import { privateFileUploads } from '@/lib/private-file'
 import { useLoadedSession } from '@/lib/queries'
 
 export default function Page() {
   const session = useLoadedSession()
-  if (!session || !privateFileUploads) return null
+  const canRead = useCan('read:invoices')
+  if (!session || !privateFileUploads || !canRead) return null
   return <Snapshot key={JSON.stringify([session.workspace.id, session.user.id])} workspace={session.workspace.id} user={session.user.id} />
 }
 
 function Snapshot({ workspace, user }: { workspace: string; user: string }) {
   const [invoice, setInvoice] = useState<Invoice | null>(null)
+  const [ids, setIds] = useState<string[] | null>(null)
+  const [selected, setSelected] = useState('')
   const [failed, setFailed] = useState(false)
   const [busy, setBusy] = useState(false)
 
   async function open(file: File) {
     setInvoice(null)
+    setIds(null)
     setFailed(false)
     setBusy(true)
     try {
-      const invoiceId = decodeURIComponent(window.location.hash.slice(1))
+      const invoiceId = selected || decodeURIComponent(window.location.hash.slice(1))
       const request = { user, invoiceId, context: { workspace } }
+      if (!invoiceId) {
+        const available = await privateFileRequest(file, { ...request, operation: 'listDraftSnapshots' })
+        setIds(available as string[])
+        return
+      }
       const context = await privateFileRequest(file, { ...request, operation: 'draftSnapshotAddress' })
       if (!context) throw new Error()
       const draft = await privateFileRequest(file, { ...request, context, operation: 'readInvoiceDraft' })
@@ -41,6 +51,11 @@ function Snapshot({ workspace, user }: { workspace: string; user: string }) {
 
   return (
     <section>
+      {ids && (ids.length ? <select aria-label={translate('invoices')} value={selected}
+        onChange={(event) => setSelected(event.target.value)}>
+        <option value="">{translate('invoices')}</option>
+        {ids.map((id) => <option key={id} value={id}>{id}</option>)}
+      </select> : <p>{translate('noInvoicesYet')}</p>)}
       <label>
         {translate('openDraftSnapshot')}
         <Input type="file" disabled={busy} onChange={(event) => {

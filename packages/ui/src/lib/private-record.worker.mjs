@@ -106,8 +106,8 @@ async function localOperation(data) {
     url = `/api/v1/private-records/${workspace}/${record}/${revision}`
   }
   const read = (store, key) => requestResult(db.transaction(store).objectStore(store).get(key))
-  if (data.operation === 'draftSnapshotAddress' || data.operation === 'rememberDraftSnapshot') {
-    if (!data.user || !data.invoiceId) throw new Error('Missing draft identity')
+  if (['listDraftSnapshots', 'draftSnapshotAddress', 'rememberDraftSnapshot'].includes(data.operation)) {
+    if (!data.user || (!data.invoiceId && data.operation !== 'listDraftSnapshots')) throw new Error('Missing draft identity')
     const scope = JSON.stringify(['draft snapshots', workspace, data.user])
     const additionalData = new TextEncoder().encode(scope)
     const directory = await read('records', scope)
@@ -116,6 +116,7 @@ async function localOperation(data) {
           { name: 'AES-GCM', iv: directory.iv, additionalData }, wrappingKey, directory.bytes,
         )))
       : []
+    if (data.operation === 'listDraftSnapshots') return entries.map(([id]) => id)
     const existing = entries.find(([id]) => id === data.invoiceId)
     if (data.operation === 'draftSnapshotAddress') return existing?.[1] ?? null
     if (!uuid.test(record) || !uuid.test(revision)) throw new Error('Invalid draft address')
@@ -1215,6 +1216,7 @@ self.onmessage = async ({ data, ports }) => {
       case 'downloadFile':
       case 'backup':
       case 'restore':
+      case 'listDraftSnapshots':
       case 'draftSnapshotAddress':
       case 'rememberDraftSnapshot':
       case 'pendingPushes':
