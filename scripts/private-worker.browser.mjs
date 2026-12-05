@@ -14,6 +14,7 @@ let invoiceGrant
 let settingsReads = 0
 const settingsRoots = new Map()
 const expenseRows = new Map()
+const tamperedReads = []
 let remoteEnvelope
 const server = createServer(async (request, response) => {
   if (request.url === '/api/v1/documents' && request.method === 'POST') {
@@ -101,6 +102,9 @@ const server = createServer(async (request, response) => {
       response.writeHead(201).end()
     } else if (request.method === 'GET' && remoteEnvelope) {
       const copy = Buffer.from(remoteEnvelope)
+      if (request.headers.cookie?.includes('tamper=')) {
+        tamperedReads.push(request.headers['x-helvetly-user'])
+      }
       if (request.headers.cookie?.includes('tamper=signature')) copy[1] ^= 1
       if (request.headers.cookie?.includes('tamper=version')) copy[0] = 1
       response.end(copy)
@@ -649,6 +653,7 @@ try {
         db.close()
       }
     })
+    assert.deepEqual(tamperedReads, ['member-a', 'member-a'])
     assert.ok(keyShapes.length >= 2)
     for (const row of keyShapes)
       assert.deepEqual(row, { fields: ['iv', 'spki', 'wrapped'], encryptedBytes: true })
