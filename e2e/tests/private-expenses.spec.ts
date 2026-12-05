@@ -128,3 +128,34 @@ test('expense permissions control the private draft page for workspace members',
     await member.context.close()
   }
 })
+
+test('a workspace reader cannot open another member’s personal expense by its address', async ({ page, api, browser, baseURL }) => {
+  test.skip(process.env.NEXT_PUBLIC_PRIVATE_FILE_UPLOADS !== '1', 'Requires private workspace build')
+  await api.settings()
+  const reader = await join(api, browser, baseURL, 'Expense reader')
+  try {
+    await expect(await api.write('/members/' + reader.id, { role: 'member', scopes: ['read:expenses'] }, 'PATCH')).toBeOK()
+    await page.goto('/expenses/snapshot/')
+    await page.locator('input[name=supplier]').fill('Confidential supplier')
+    await page.locator('input[name=amount]').fill('10.00')
+    await page.locator('input[name=key]').setInputFiles({
+      name: 'owner.key', mimeType: 'application/octet-stream', buffer: randomBytes(32),
+    })
+    const write = page.context().waitForEvent('response', r => r.url().endsWith('/expense-draft'))
+    await page.locator('form button[type=submit]').click()
+    const revision = new URL((await write).url()).pathname.replace(/\/expense-draft$/, '')
+    await expect(page.locator('pre')).toContainText('Confidential supplier')
+    await expect(await api.request.get(revision)).toBeOK()
+    expect((await reader.api.request.get(revision)).status()).toBe(404)
+
+    await reader.page.goto(page.url())
+    await reader.page.locator('input[name=key]').setInputFiles({
+      name: 'reader.key', mimeType: 'application/octet-stream', buffer: randomBytes(32),
+    })
+    await reader.page.locator('form button[type=submit]').click()
+    await expect(reader.page.locator('form [role=alert]')).toBeVisible()
+    await expect(reader.page.locator('pre')).toHaveCount(0)
+  } finally {
+    await reader.context.close()
+  }
+})
