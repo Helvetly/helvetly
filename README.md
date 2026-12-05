@@ -114,9 +114,18 @@ JavaScript, workers and WebAssembly. Verification covers the bytes on disk at th
 Serve the verified files from publisher-controlled storage. Verification rejects files with
 multiple hard links and paths that pass through symbolic links inside the export.
 
-The verifier checks the local export files against the ML-DSA-65 signed manifest. Protecting a live session
-against client replacement requires a trusted delivery path for the platform and portal that the API
-operator cannot modify. The experimental build currently relies on the operator for that delivery.
+The publisher can run the API with `PRIVATE_CLIENT_EXTERNAL=true` to disable embedded platform and
+portal routes. Point `PUBLIC_URL` and `PORTAL_URL` at the publisher's browser-facing origins so login,
+passkeys and portal links still use those origins. Serve the signed files there and forward API requests
+under `/api/` and portal requests under `/w/<slug>/api/`, preserving the browser-facing Host for scope
+resolution. Keep other paths on the publisher and avoid fallbacks to the API for missing assets.
+
+The publisher must also prevent API responses from executing as documents or scripts on either client
+origin. Apply a restrictive sandbox policy on proxied API responses, set `X-Content-Type-Options: nosniff`,
+and prevent upstream responses from being served as executable resources. This includes HTML, scripts
+and service workers. Google sign-in redirects still need to reach their normal destinations.
+The signed manifest verifies files on disk. The publisher must control both browser-facing origins,
+response handling, and the verified files for the entire session.
 
 ## Languages
 

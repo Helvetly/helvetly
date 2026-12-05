@@ -439,7 +439,11 @@ func run() error {
 		calendarSvc.Register(mux)
 	}
 
-	guarded := permissions.Guard(authSvc, billingSvc.Guard(server.New(platform.Handler(cfg.PortalURL, strings.HasPrefix(cfg.PublicURL, "https://"), portalscope.OnDomain), api))) // scopes, then plan limits, before the handlers
+	frontend := http.NotFoundHandler()
+	if !cfg.PrivateClientExternal {
+		frontend = platform.Handler(cfg.PortalURL, strings.HasPrefix(cfg.PublicURL, "https://"), portalscope.OnDomain)
+	}
+	guarded := permissions.Guard(authSvc, billingSvc.Guard(server.New(frontend, api))) // scopes, then plan limits, before the handlers
 	heidiSvc.SetAPI(guarded)
 	mcpSvc.SetAPI(guarded)                  // tool calls pass the same guards as REST
 	guarded = portalScopes.Handler(guarded) // /w/<slug>/… on the portal's host: resolved and unprefixed first

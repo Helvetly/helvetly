@@ -28,6 +28,8 @@ type Config struct {
 	PublicURL string
 	// PortalURL is the client portal's origin (no trailing slash): its own host, served by the same binary.
 	PortalURL string
+	// PrivateClientExternal disables serving the embedded browser applications.
+	PrivateClientExternal bool
 	// DocsURL is the developer docs' origin (DOCS_URL): its API playground may call the public catalogue with a
 	// bearer token (CORS, no credentials). Empty = no cross-origin access.
 	DocsURL string
@@ -246,13 +248,14 @@ func Load() (Config, error) {
 	}
 
 	c := Config{
-		Addr:               env("HTTP_ADDR", ":3333"),
-		ShutdownTimeout:    15 * time.Second,
-		DatabaseURL:        env("DATABASE_URL", "postgres://helvetly:helvetly@localhost:5433/helvetly?sslmode=disable"),
-		PublicURL:          env("PUBLIC_URL", "http://localhost:8000"),
-		PortalURL:          env("PORTAL_URL", "http://localhost:8002"),
-		GoogleClientID:     env("GOOGLE_CLIENT_ID", ""),
-		GoogleClientSecret: env("GOOGLE_CLIENT_SECRET", ""),
+		Addr:                  env("HTTP_ADDR", ":3333"),
+		ShutdownTimeout:       15 * time.Second,
+		DatabaseURL:           env("DATABASE_URL", "postgres://helvetly:helvetly@localhost:5433/helvetly?sslmode=disable"),
+		PublicURL:             env("PUBLIC_URL", "http://localhost:8000"),
+		PortalURL:             env("PORTAL_URL", "http://localhost:8002"),
+		PrivateClientExternal: boolean("PRIVATE_CLIENT_EXTERNAL", false),
+		GoogleClientID:        env("GOOGLE_CLIENT_ID", ""),
+		GoogleClientSecret:    env("GOOGLE_CLIENT_SECRET", ""),
 		SMTP: SMTP{
 			Host:       env("SMTP_HOST", ""),
 			Username:   env("SMTP_USERNAME", ""),

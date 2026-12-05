@@ -16,9 +16,12 @@ func TestLoad(t *testing.T) {
 		check func(Config) bool
 	}{
 		{"dev defaults", map[string]string{"AUTH_DEV_SIGNIN": "true"}, "", func(c Config) bool {
-			return c.DevSecretKey && len(c.SecretKey) == 32 && c.PublicURL == "http://localhost:8000" && c.PortalURL == "http://localhost:8002" && !c.CookieSecure &&
+			return !c.PrivateClientExternal && c.DevSecretKey && len(c.SecretKey) == 32 && c.PublicURL == "http://localhost:8000" && c.PortalURL == "http://localhost:8002" && !c.CookieSecure &&
 				c.SessionTTL == 720*time.Hour && c.SMTP.Port == 1025 && c.SMTP.TLS == "none" && c.S3.Endpoint == "http://localhost:9300" && c.S3.Region == "us-east-1" && c.S3.Bucket == "helvetly" && c.DocumentsMaxUpload == 25<<20 && c.S3.ObjectLockDays == 0 && c.S3.ObjectLockMode == "COMPLIANCE" && c.EmailSignIn() && !c.MailConfigured() && !c.GoogleSignIn()
 		}},
+		{"external private client", map[string]string{"AUTH_DEV_SIGNIN": "true", "PRIVATE_CLIENT_EXTERNAL": "true"}, "",
+			func(c Config) bool { return c.PrivateClientExternal }},
+		{"invalid external private client", map[string]string{"AUTH_DEV_SIGNIN": "true", "PRIVATE_CLIENT_EXTERNAL": "external"}, "PRIVATE_CLIENT_EXTERNAL", nil},
 		{"production", map[string]string{"SECRET_KEY": key, "PUBLIC_URL": "https://app.helvetly.com/", "PORTAL_URL": "https://portal.helvetly.com/", "SMTP_HOST": "smtp.example.com",
 			"GOOGLE_CLIENT_ID": "id", "GOOGLE_CLIENT_SECRET": "secret"}, "", func(c Config) bool {
 			return !c.DevSecretKey && c.PublicURL == "https://app.helvetly.com" && c.PortalURL == "https://portal.helvetly.com" && c.CookieSecure && c.MailConfigured() && c.GoogleSignIn() && !c.DevSignIn
@@ -225,7 +228,7 @@ func TestLoad(t *testing.T) {
 			"MAIL_FROM": "not an address"}, "AUTH_DEV_SIGNIN", nil},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			for _, k := range []string{"HTTP_ADDR", "DATABASE_URL", "PUBLIC_URL", "PORTAL_URL", "DOCS_URL", "MEDIA_URL", "NEXT_PUBLIC_WEB_URL", "SECRET_KEY", "GOOGLE_CLIENT_ID", "GOOGLE_CLIENT_SECRET",
+			for _, k := range []string{"HTTP_ADDR", "DATABASE_URL", "PUBLIC_URL", "PORTAL_URL", "PRIVATE_CLIENT_EXTERNAL", "DOCS_URL", "MEDIA_URL", "NEXT_PUBLIC_WEB_URL", "SECRET_KEY", "GOOGLE_CLIENT_ID", "GOOGLE_CLIENT_SECRET",
 				"SMTP_HOST", "SMTP_PORT", "SMTP_USERNAME", "SMTP_PASSWORD", "SMTP_TLS", "MAIL_FROM", "CLIENT_MAIL_FROM", "SESSION_TTL", "COOKIE_SECURE", "AUTH_DEV_SIGNIN", "S3_ENDPOINT", "S3_REGION", "S3_BUCKET", "DOCUMENTS_MAX_UPLOAD_MB", "S3_OBJECT_LOCK_DAYS", "S3_OBJECT_LOCK_MODE", "S3_PROXY_DOWNLOADS", "S3_ADDRESSING",
 				"STRIPE_SECRET_KEY", "STRIPE_WEBHOOK_SECRET", "STRIPE_AUTOMATIC_TAX", "STRIPE_API_BASE", "STRIPE_CONNECT_WEBHOOK_SECRET", "STRIPE_PUBLISHABLE_KEY", "OPENAI_API_KEY", "OPENAI_BASE_URL", "OPENAI_MODEL", "OPENAI_FALLBACK_MODEL", "HEIDI_OPENAI_API_KEY", "HEIDI_OPENAI_MODEL", "HEIDI_MONTHLY_TOKENS", "TRUSTED_PROXY_CIDRS", "KSEF_API_URL", "UID_REGISTER_URL", "ADDRESS_SUGGEST_URL", "AI_FAKE_PROVIDER", "HELVETLY_E2E_FAKE_AI", "FEEDBACK_EMAIL", "TELEGRAM_BOT_TOKEN", "TELEGRAM_ADMIN_CHAT_ID", "GOOGLE_ANALYTICS_ID", "PUBLIC_API_URL", "CLOUDFLARE_API_TOKEN", "CLOUDFLARE_ZONE_ID", "CUSTOM_DOMAIN_TARGET", "CLOUDFLARE_API_URL", "HELVETLY_E2E_FAKE_DOMAINS",
 				"GOOGLE_CALENDAR_CLIENT_ID", "GOOGLE_CALENDAR_CLIENT_SECRET", "MICROSOFT_CLIENT_ID", "MICROSOFT_CLIENT_SECRET", "MICROSOFT_TENANT",
