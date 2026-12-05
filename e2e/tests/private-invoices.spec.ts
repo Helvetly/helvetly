@@ -7,15 +7,15 @@ test('create and unlock a private invoice without sending clear invoice requests
   await api.settings()
   const buyer = 'Private buyer ' + randomBytes(8).toString('hex')
   const description = 'Private service ' + randomBytes(8).toString('hex')
+  const key = { name: 'unlock.key', mimeType: 'application/octet-stream', buffer: randomBytes(32) }
   const leaks: string[] = []
   page.context().on('request', (request) => {
     const url = new URL(request.url())
-    if (/^\/api\/v1\/invoices(?:\/|$)/.test(url.pathname) ||
+    if (request.postDataBuffer()?.includes(key.buffer) || /^\/api\/v1\/invoices(?:\/|$)/.test(url.pathname) ||
         [buyer, description].some((text) => decodeURI(url.href).includes(text) || request.postDataBuffer()?.includes(Buffer.from(text)))) {
       leaks.push(url.pathname)
     }
   })
-  const key = { name: 'unlock.key', mimeType: 'application/octet-stream', buffer: randomBytes(32) }
   await page.goto('/invoices/snapshot/')
   await page.getByText('New invoice', { exact: true }).click()
   await page.getByRole('group', { name: 'Bill to' }).getByLabel('Name', { exact: true }).fill(buyer)
@@ -24,8 +24,24 @@ test('create and unlock a private invoice without sending clear invoice requests
   await page.getByLabel('Unit price', { exact: true }).fill('100')
   await page.getByLabel('VAT rate', { exact: true }).fill('8.1')
   await page.locator('form input[type=file]').setInputFiles(key)
+  const writeResponse = page.context().waitForEvent('response', (response) =>
+    response.request().method() === 'PUT' && new URL(response.url()).pathname.endsWith('/invoice-draft'))
   await page.getByRole('button', { name: 'Save draft' }).click()
   await expect(page).toHaveURL(/\/invoices\/snapshot\/?#.+/)
+  const write = await writeResponse
+  expect(write.status()).toBe(201)
+  const revisionPath = new URL(write.url()).pathname.replace(/\/invoice-draft$/, '')
+  const recordId = new URL(page.url()).hash.slice(1)
+  expect(revisionPath.split('/').at(-2)).toBe(recordId)
+  const stored = await api.request.get(revisionPath)
+  await expect(stored).toBeOK()
+  const envelope = await stored.body()
+  expect(envelope.length).toBeGreaterThan(1 + 3309 + 1088 + 12 + 16)
+  expect(envelope[0]).toBe(2)
+  for (const secret of [Buffer.from(buyer), Buffer.from(description), key.buffer]) {
+    expect(envelope.includes(secret)).toBe(false)
+  }
+  expect((await api.request.get('/api/v1/invoices/' + recordId)).status()).toBe(404)
   await page.reload()
   await page.getByLabel('Open encrypted snapshot', { exact: true }).setInputFiles(key)
   await expect(page.getByText(buyer, { exact: true })).toBeVisible()
