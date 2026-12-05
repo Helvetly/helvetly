@@ -459,8 +459,13 @@ async function localOperation(data, verifiedReceipt, expenseParent) {
       includeDraftDigest: true,
     })
     if (digest !== reviewedDigest) throw new Error('Reviewed invoice changed')
+    const opening = verifying ? data.opening : crypto.getRandomValues(new Uint8Array(32)).toHex()
+    if (typeof opening !== 'string' || !/^[0-9a-f]{64}$/.test(opening)) throw new Error('Invalid review opening')
+    const commitment = new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(
+      JSON.stringify(['helvetly/invoice-review-opening/v1', opening, decision]),
+    ))).toHex()
     const message = new TextEncoder().encode(JSON.stringify([
-      'helvetly/invoice-review/v1', workspace, record, revision, digest, requestId, reviewer, decision,
+      'helvetly/invoice-review/v2', workspace, record, revision, digest, requestId, reviewer, commitment,
     ]))
     if (verifying) {
       const key = await pinnedKey(data.publicKey, data.reviewerFingerprint, 'ML-DSA-65', 'verify')
@@ -469,6 +474,7 @@ async function localOperation(data, verifiedReceipt, expenseParent) {
     }
     const signer = await devicePair('ML-DSA-65', 'verify', 'sign', true)
     return {
+      opening, commitment,
       signature: await crypto.subtle.sign('ML-DSA-65', signer.privateKey, message),
       publicKey: await crypto.subtle.exportKey('spki', signer.publicKey),
     }

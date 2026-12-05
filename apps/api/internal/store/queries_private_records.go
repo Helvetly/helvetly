@@ -2,10 +2,13 @@ package store
 
 import (
 	"context"
+	"crypto/mldsa"
 	"crypto/rand"
 	"crypto/sha256"
+	"crypto/x509"
 	"encoding/binary"
 	"encoding/hex"
+	"encoding/json"
 	"errors"
 	"time"
 
@@ -492,4 +495,60 @@ func (q Q) OpenPrivateInvoiceReview(ctx context.Context, workspace, user, record
 			AND child.record_id=r.record_id AND child.parent_revision_id=r.revision_id)
 		RETURNING review_request_id::text`, workspace, user, record, revision, digest).Scan(&request)
 	return request, err
+}
+
+type PrivateReviewDecision struct {
+	Request    string `json:"requestId"`
+	Commitment []byte `json:"commitment"`
+	PublicKey  []byte `json:"publicKey"`
+	Signature  []byte `json:"signature"`
+}
+
+// Record a signed statement; policy eligibility and quorum are evaluated separately.
+func (q Q) RecordPrivateReviewDecision(ctx context.Context, workspace, reviewer, record, revision string, d PrivateReviewDecision) (bool, error) {
+	if len(d.Commitment) != sha256.Size {
+		return false, nil
+	}
+	parsed, err := x509.ParsePKIXPublicKey(d.PublicKey)
+	key, ok := parsed.(*mldsa.PublicKey)
+	if err != nil || !ok || key.Parameters() != mldsa.MLDSA65() {
+		return false, nil
+	}
+	if err := q.lockPrivateRecord(ctx, workspace, record); err != nil {
+		return false, err
+	}
+	fingerprint := sha256.Sum256(d.PublicKey)
+	var digest string
+	err = q.db.QueryRow(ctx, `SELECT encode(sha256(r.envelope),'hex') FROM private_record_revisions r
+		JOIN private_revision_grants g USING (workspace_id,record_id,revision_id)
+		JOIN workspace_members m ON m.workspace_id=g.workspace_id AND m.user_id=g.recipient_id
+		WHERE r.workspace_id=$1 AND r.record_id=$2 AND r.revision_id=$3 AND r.review_request_id=$4
+		AND g.recipient_id=$5 AND r.created_by<>$5 AND m.private_review_fingerprint=$6
+		AND r.read_resource='invoices' AND r.invoice_number_tag IS NULL
+		AND NOT EXISTS (SELECT FROM private_record_revisions c WHERE c.workspace_id=r.workspace_id
+			AND c.record_id=r.record_id AND c.parent_revision_id=r.revision_id) FOR SHARE OF r,g,m`,
+		workspace, record, revision, d.Request, reviewer, fingerprint[:]).Scan(&digest)
+	if errors.Is(err, ErrNotFound) {
+		return false, nil
+	}
+	if err != nil {
+		return false, err
+	}
+	message, err := json.Marshal([]string{"helvetly/invoice-review/v2", workspace, record, revision, digest, d.Request, reviewer, hex.EncodeToString(d.Commitment)})
+	if err != nil {
+		return false, err
+	}
+	if mldsa.Verify(key, message, d.Signature, nil) != nil {
+		return false, nil
+	}
+	tag, err := q.db.Exec(ctx, `INSERT INTO private_invoice_review_decisions
+		(workspace_id,record_id,revision_id,request_id,reviewer_id,commitment,public_key,signature)
+		VALUES ($1,$2,$3,$4,$5,$6,$7,$8) ON CONFLICT DO NOTHING`, workspace, record, revision, d.Request, reviewer, d.Commitment, d.PublicKey, d.Signature)
+	if err != nil || tag.RowsAffected() == 1 {
+		return err == nil, err
+	}
+	err = q.db.QueryRow(ctx, `SELECT commitment=$6 AND public_key=$7 FROM private_invoice_review_decisions
+		WHERE workspace_id=$1 AND record_id=$2 AND revision_id=$3 AND request_id=$4 AND reviewer_id=$5`,
+		workspace, record, revision, d.Request, reviewer, d.Commitment, d.PublicKey).Scan(&ok)
+	return ok, err
 }

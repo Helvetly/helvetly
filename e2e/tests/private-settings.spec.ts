@@ -12,7 +12,7 @@ async function runNumberingWorker({ workerURL, message, bytes }: { workerURL: st
         if (event.data.error) return reject(new Error(event.data.error))
         const result = event.data.result
         if (message.operation === 'signInvoiceReview') {
-          return resolve({ signature: Array.from(new Uint8Array(result.signature)), publicKey: Array.from(new Uint8Array(result.publicKey)) })
+          return resolve({ opening: result.opening, commitment: result.commitment, signature: Array.from(new Uint8Array(result.signature)), publicKey: Array.from(new Uint8Array(result.publicKey)) })
         }
         resolve(result)
       }
@@ -288,11 +288,11 @@ test('two profiles with restored keys initialize one private settings revision',
         },
       })
       await expect(signReview('0'.repeat(64))).rejects.toThrow('Private record operation failed')
-      const signed = await signReview(reviewedDraft.digest) as { signature: number[]; publicKey: number[] }
+      const signed = await signReview(reviewedDraft.digest) as { signature: number[]; publicKey: number[]; opening: string; commitment: string }
       const reviewKey = createPublicKey({ format: 'der', type: 'spki', key: Buffer.from(signed.publicKey) })
       const verifyReview = (request: string, decision: string) => verify(null, Buffer.from(JSON.stringify([
-        'helvetly/invoice-review/v1', workspace, draft.record, draft.revision, reviewedDraft.digest,
-        request, ownerSession.user.id, decision,
+        'helvetly/invoice-review/v2', workspace, draft.record, draft.revision, reviewedDraft.digest,
+        request, ownerSession.user.id, createHash('sha256').update(JSON.stringify(['helvetly/invoice-review-opening/v1', signed.opening, decision])).digest('hex'),
       ])), reviewKey, Buffer.from(signed.signature))
       expect(verifyReview(requestId, 'approve')).toBe(true)
       expect(verifyReview(randomUUID(), 'approve')).toBe(false)
@@ -335,8 +335,16 @@ test('two profiles with restored keys initialize one private settings revision',
         },
       })
       await expect(reviewShared(Array(32).fill(0))).rejects.toThrow()
-      const readerReview = await reviewShared() as { publicKey: number[] }
+      const readerReview = await reviewShared() as { publicKey: number[]; signature: number[]; commitment: string }
       expect(createHash('sha256').update(Buffer.from(readerReview.publicKey)).digest('hex')).toBe(readerReviewFingerprint)
+      const submitReview = (commitment = readerReview.commitment) => reader.api.request.put('/api/v1/private-records/' + workspace + '/' + draft.record + '/' + draft.revision + '/review-decision', {
+        headers: { 'X-CSRF-Token': reader.api.csrf, 'X-Helvetly-Workspace': workspace, 'X-Helvetly-User': reader.id },
+        data: { requestId, commitment: Buffer.from(commitment, 'hex').toString('base64'), publicKey: Buffer.from(readerReview.publicKey).toString('base64'),
+          signature: Buffer.from(readerReview.signature).toString('base64') },
+      })
+      expect((await submitReview('0'.repeat(64))).status()).toBe(409)
+      expect((await submitReview()).status()).toBe(204)
+      expect((await submitReview()).status()).toBe(204)
       const prepared = await reader.page.evaluate(runNumberingWorker, { workerURL, bytes: Array.from(readerKey.buffer),
         message: { operation: 'openGrantedCounterAdvance', prepareNumber: true, context: { workspace, record, revision },
           settingsRevision: { workspace, record: sharedSettings.get('record'), revision: sharedSettings.get('revision') },
@@ -358,6 +366,7 @@ test('two profiles with restored keys initialize one private settings revision',
         draft.revision + '/invoice-grants/' + reader.id, { headers: { 'X-Helvetly-Workspace': workspace,
           'X-Helvetly-User': ownerSession.user.id, 'X-CSRF-Token': api.csrf } })
       expect(revokeDraft.status()).toBe(204)
+      expect((await submitReview()).status()).toBe(409)
       await expect(reviewShared()).rejects.toThrow()
       await expect(advance()).rejects.toThrow()
       const deleted = await api.write('/workspace', { confirm: workspaceName }, 'DELETE')
