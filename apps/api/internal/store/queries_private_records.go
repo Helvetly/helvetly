@@ -2,6 +2,7 @@ package store
 
 import (
 	"context"
+	"crypto/rand"
 	"crypto/sha256"
 	"encoding/binary"
 	"encoding/hex"
@@ -313,7 +314,8 @@ func (s *Store) CommitPrivateInvoiceNumber(ctx context.Context, workspace, user,
 		if replay {
 			return nil
 		}
-		if err := q.countInvoiceIssue(ctx, workspace, "private:"+record, time.Now().UTC()); err != nil {
+		// The revision receipt handles retries. Billing needs no reference to the private record.
+		if err := q.countInvoiceIssue(ctx, workspace, "private:"+rand.Text(), time.Now().UTC()); err != nil {
 			return err
 		}
 		tag, err := q.db.Exec(ctx, `UPDATE private_record_revisions SET counter_receipt=$4 WHERE workspace_id=$1 AND record_id=$2 AND revision_id=$3 AND counter_receipt IS NULL`, workspace, record, revision, receipt)

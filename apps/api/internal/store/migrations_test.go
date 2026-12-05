@@ -429,6 +429,12 @@ func TestConcurrentPrivateInvoiceNumberClaim(t *testing.T) {
 	if err := pool.QueryRow(ctx, "SELECT COALESCE(sum(consumed),0) FROM usage_events WHERE workspace_id='ws' AND resource='invoices_per_month'").Scan(&consumed); err != nil || consumed != 1 {
 		t.Fatalf("usage after rejected, competing and replayed claims: %d %v", consumed, err)
 	}
+	var linked bool
+	if err := pool.QueryRow(ctx, `SELECT EXISTS(SELECT FROM usage_events u JOIN private_record_revisions r
+		ON r.workspace_id=u.workspace_id AND strpos(u.operation, r.record_id::text)>0
+		WHERE u.workspace_id='ws' AND u.resource='invoices_per_month')`).Scan(&linked); err != nil || linked {
+		t.Fatalf("usage operation includes private record address: %t %v", linked, err)
+	}
 }
 
 func TestPrivateCounterConcurrentAdvance(t *testing.T) {
