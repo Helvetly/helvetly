@@ -1,4 +1,5 @@
 {
+  "privateUnlockFile": "Välj din 32 byte långa nyckelfil för privata uppladdningar",
   "ein": "EIN",
   "einTip": "Ditt Employer Identification Number från IRS, t.ex. 12-3456789.",
   "clientEinTip": "Kundens Employer Identification Number, t.ex. 12-3456789.",

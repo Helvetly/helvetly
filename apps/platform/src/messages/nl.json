@@ -1,4 +1,5 @@
 {
+  "privateUnlockFile": "Selecteer je sleutelbestand van 32 bytes voor privé-uploads",
   "ein": "ein",
   "einTip": "Je Employer Identification Number van de IRS, bijvoorbeeld 12-3456789.",
   "clientEinTip": "Het Employer Identification Number van de klant, bijvoorbeeld 12-3456789.",

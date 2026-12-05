@@ -151,6 +151,7 @@ import { heidiApi, usageKey } from '@/lib/heidi'
 import { translate } from '@/lib/i18n'
 import { among, oneValue, type QueryField, type QueryOption } from '@/lib/list-query'
 import { useCan } from '@/lib/permissions'
+import { downloadPrivateFile, privateFileUploads, uploadPrivateFile } from '@/lib/private-file'
 import { authConfigQuery, useSession } from '@/lib/queries'
 import { folderLabel, isSystemFolder, withoutEmptySystem } from '@/lib/system-folders'
 import { useTemplates, type Template } from '@/lib/templates'
@@ -344,6 +345,7 @@ export function DocumentsPage() {
   const uploads = useUploads()
   useAIFilingToast(uploads.uploads, uploads.clear)
   const importDrawer = useImportDrawer()
+  const unlockPicker = useRef<HTMLInputElement>(null)
   const picker$ = useRef<HTMLInputElement>(null)
   const surface = useRef<HTMLDivElement>(null)
 
@@ -625,6 +627,20 @@ export function DocumentsPage() {
   const upload = async (picked: File[], target: string | null) => {
     if (!canWrite || picked.length === 0) return
     try {
+      if (privateFileUploads) {
+        const key = unlockPicker.current?.files?.[0]
+        if (!key || key.size !== 32 || !session?.workspace.id) {
+          toast.error(translate('privateUnlockFile'))
+          return
+        }
+        try {
+          for (const file of picked)
+            await uploadPrivateFile(file, session.workspace.id, target, key)
+        } finally {
+          await refreshDocuments(queryClient)
+        }
+        return
+      }
       // The first upload also needs the person’s choice when Heidi has never been opened.
       const config = await queryClient.fetchQuery(authConfigQuery)
       const aiUsage =
@@ -638,6 +654,22 @@ export function DocumentsPage() {
     }
   }
 
+  const downloadSelected = async (ids: string[]) => {
+    if (!privateFileUploads) return downloadFiles(ids)
+    const key = unlockPicker.current?.files?.[0]
+    if (!key || key.size !== 32 || !session?.workspace.id) {
+      toast.error(translate('privateUnlockFile'))
+      return
+    }
+    try {
+      for (const id of ids) {
+        const file = (await docsApi.get(id)).data
+        await downloadPrivateFile(id, file.name, session.workspace.id, key)
+      }
+    } catch (error) {
+      docError(error)
+    }
+  }
   const rename = async (key: ItemKey, name: string) => {
     const {
       folders: [folderId],
@@ -855,7 +887,7 @@ export function DocumentsPage() {
                   ? translate('dynamicFiles2', { length: split.files.length })
                   : ''
               }`,
-              onSelect: () => downloadFiles(split.files),
+              onSelect: () => downloadSelected(split.files),
             },
             canWrite &&
               single &&
@@ -1139,6 +1171,16 @@ export function DocumentsPage() {
           event.target.value = ''
         }}
       />
+      {privateFileUploads && canWrite && listing && (
+        <label className="flex items-center gap-2 text-sm">
+          {translate('privateUnlockFile')}
+          <input
+            key={JSON.stringify([session?.workspace.id, session?.user.id])}
+            ref={unlockPicker}
+            type="file"
+          />
+        </label>
+      )}
       <PageHeader
         tabs={[translate('allFiles'), ...headerTabs.map(tabLabel)]}
         tabIcons={[HardDrive, ...headerTabs.map(tabIcon)]}
@@ -1528,7 +1570,7 @@ export function DocumentsPage() {
                             {
                               label: translate('download'),
                               icon: <Download />,
-                              onClick: () => downloadFiles(selectedSplit.files),
+                              onClick: () => downloadSelected(selectedSplit.files),
                             },
                           ]
                         : []),

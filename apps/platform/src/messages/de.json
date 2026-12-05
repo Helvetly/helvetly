@@ -1,4 +1,5 @@
 {
+  "privateUnlockFile": "32-Byte-Schlüsseldatei für private Uploads auswählen",
   "ein": "EIN",
   "einTip": "Ihre Employer Identification Number (EIN) vom IRS, z.B. 12-3456789.",
   "clientEinTip": "Die Employer Identification Number (EIN) des Kunden, z.B. 12-3456789.",

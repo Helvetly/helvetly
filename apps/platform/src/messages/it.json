@@ -1,4 +1,5 @@
 {
+  "privateUnlockFile": "Seleziona il file chiave di 32 byte per i caricamenti privati",
   "ein": "EIN",
   "einTip": "Il suo Employer Identification Number (EIN) rilasciato dall’IRS, ad es. 12-3456789.",
   "clientEinTip": "L’Employer Identification Number (EIN) del cliente, ad es. 12-3456789.",

@@ -1,4 +1,5 @@
 {
+  "privateUnlockFile": "Select your 32-byte unlock file for private uploads",
   "ein": "EIN",
   "einTip": "Your Employer Identification Number from the IRS, e.g. 12-3456789.",
   "clientEinTip": "The client's Employer Identification Number, e.g. 12-3456789.",

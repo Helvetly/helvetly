@@ -243,10 +243,11 @@ async function localOperation(data) {
     if (upload) {
       const form = new FormData()
       const envelope = new Uint8Array(await signed.arrayBuffer()).toBase64()
+      if (data.folderId) form.append('folder_id', data.folderId)
       form.append(
         'file',
         new Blob([JSON.stringify({ envelope })], { type: 'application/json' }),
-        record + '.json',
+        record + '.' + revision + '.json',
       )
       const response = await fetch('/api/v1/documents', {
         method: 'POST',

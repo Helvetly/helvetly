@@ -16,7 +16,7 @@ const server = createServer(async (request, response) => {
       headers: { 'content-type': request.headers['content-type'] },
     }).formData()
     const file = form.get('file')
-    assert.match(file.name, /^[0-9a-f-]+\.json$/)
+    assert.match(file.name, /^[0-9a-f-]+\.[0-9a-f-]+\.json$/)
     uploaded = await file.text()
     response.end(JSON.stringify({ data: { id: 'doc_test' } }))
     return
