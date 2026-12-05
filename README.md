@@ -80,6 +80,10 @@ platform and portal with `NEXT_PUBLIC_PRIVATE_FILE_UPLOADS=1` and set
 files retain their original storage format. Copying an existing record leaves its source in place. Deleting a draft expense sets its deletion timestamp. Its original database rows and receipt objects remain in storage.
 Account emails, workspace membership, roles and session metadata remain readable by the service.
 
+When copying an invoice draft, you can also select an encrypted key backup before unlocking. The browser
+checks that the backup contains the keys that open the snapshot and that the snapshot matches the current
+draft source.
+
 For Documents, a workspace owner selects **Require encrypted document uploads** on the Documents page and confirms. The platform enables the setting with a signed-in
 `PUT /api/v1/private-records/{workspace}/document-upload-policy` carrying the session CSRF token
 and the owner's ID in `X-Helvetly-User`. The platform and portal read

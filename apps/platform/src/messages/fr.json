@@ -20,6 +20,8 @@
   "unlockFile": "Fichier de déverrouillage",
   "openDraftSnapshot": "Ouvrir la copie chiffrée",
   "draftCopyUnlock": "Sélectionnez votre fichier de déverrouillage pour créer ou vérifier une copie chiffrée du brouillon",
+  "draftRecoveryBackup": "Sauvegarde chiffrée des clés à vérifier (facultatif)",
+  "draftRecoveryVerified": "Copie chiffrée et sauvegarde de récupération vérifiées.",
   "draftCopyVerified": "Copie chiffrée vérifiée.",
   "draftCopyFailed": "Impossible de créer ou de vérifier la copie chiffrée.",
   "draftScanAction": "Vérifier l’accès aux brouillons de factures chiffrés",

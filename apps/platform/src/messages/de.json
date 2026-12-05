@@ -20,6 +20,8 @@
   "unlockFile": "Entsperrdatei",
   "openDraftSnapshot": "Verschlüsselte Momentaufnahme öffnen",
   "draftCopyUnlock": "Entsperrdatei zum Erstellen oder Prüfen einer verschlüsselten Kopie dieses Entwurfs auswählen",
+  "draftRecoveryBackup": "Verschlüsselte Schlüsselsicherung prüfen (optional)",
+  "draftRecoveryVerified": "Verschlüsselte Kopie und Schlüsselsicherung wurden geprüft.",
   "draftCopyVerified": "Verschlüsselte Kopie geprüft.",
   "draftCopyFailed": "Die verschlüsselte Kopie konnte nicht erstellt oder geprüft werden.",
   "draftScanAction": "Zugriff auf verschlüsselte Rechnungsentwürfe prüfen",

@@ -20,6 +20,8 @@
   "unlockFile": "Upplåsningsfil",
   "openDraftSnapshot": "Öppna krypterad ögonblicksbild",
   "draftCopyUnlock": "Välj din upplåsningsfil för att skapa eller verifiera en krypterad kopia av utkastet",
+  "draftRecoveryBackup": "Krypterad nyckelsäkerhetskopia att verifiera (valfritt)",
+  "draftRecoveryVerified": "Krypterad kopia och säkerhetskopia för återställning verifierade.",
   "draftCopyVerified": "Krypterad kopia verifierad.",
   "draftCopyFailed": "Den krypterade kopian kunde inte skapas eller verifieras.",
   "draftScanAction": "Kontrollera åtkomst till krypterade fakturautkast",

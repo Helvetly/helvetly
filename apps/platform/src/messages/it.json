@@ -20,6 +20,8 @@
   "unlockFile": "File di sblocco",
   "openDraftSnapshot": "Apri la copia cifrata",
   "draftCopyUnlock": "Seleziona il file di sblocco per creare o verificare una copia cifrata della bozza",
+  "draftRecoveryBackup": "Backup cifrato delle chiavi da verificare (facoltativo)",
+  "draftRecoveryVerified": "Copia cifrata e backup di ripristino verificati.",
   "draftCopyVerified": "Copia cifrata verificata.",
   "draftCopyFailed": "Impossibile creare o verificare la copia cifrata.",
   "draftScanAction": "Verifica accesso alle bozze di fattura cifrate",

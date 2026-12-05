@@ -20,6 +20,8 @@
   "unlockFile": "Odemykací soubor",
   "openDraftSnapshot": "Otevřít zašifrovaný snímek",
   "draftCopyUnlock": "Vyberte odemykací soubor pro vytvoření nebo ověření šifrované kopie konceptu",
+  "draftRecoveryBackup": "Ověřit šifrovanou zálohu klíčů (volitelné)",
+  "draftRecoveryVerified": "Šifrovaná kopie i záloha klíčů byly ověřeny.",
   "draftCopyVerified": "Šifrovaná kopie ověřena.",
   "draftCopyFailed": "Šifrovanou kopii se nepodařilo vytvořit nebo ověřit.",
   "draftScanAction": "Zkontrolovat přístup k šifrovaným konceptům faktur",

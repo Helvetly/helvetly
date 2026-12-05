@@ -13,6 +13,7 @@ export function PrivateDraftCopy({ invoiceId }: { invoiceId: string }) {
   const session = useLoadedSession()
   const [busy, setBusy] = useState(false)
   const [message, setMessage] = useState('')
+  const [backup, setBackup] = useState<File>()
   async function copy(file: File) {
     if (!session || busy) return
     setBusy(true)
@@ -40,11 +41,13 @@ export function PrivateDraftCopy({ invoiceId }: { invoiceId: string }) {
                   record: crypto.randomUUID(),
                   revision: crypto.randomUUID(),
                 })
-          if (context.workspace !== workspace) throw new Error()
+          if (context.workspace !== workspace || (backup && backup.size > 65536)) throw new Error()
+          const recovery = await backup?.arrayBuffer()
           await privateFileRequest(file, {
             ...request,
             context,
             operation: stored || legacy ? 'verifyInvoiceDraftCopy' : 'copyInvoiceDraft',
+            backup: recovery,
             csrfToken: getCsrfToken(),
           })
           if (!stored) {
@@ -70,7 +73,15 @@ export function PrivateDraftCopy({ invoiceId }: { invoiceId: string }) {
               throw new Error()
             localStorage.removeItem(pointer)
           }
-          setMessage(translate('draftCopyVerified'))
+          if (recovery && !stored && !legacy) {
+            await privateFileRequest(file, {
+              ...request,
+              context,
+              operation: 'verifyInvoiceDraftCopy',
+              backup: recovery,
+            })
+          }
+          setMessage(translate(backup ? 'draftRecoveryVerified' : 'draftCopyVerified'))
         },
       )
     } catch {
@@ -83,6 +94,17 @@ export function PrivateDraftCopy({ invoiceId }: { invoiceId: string }) {
     <div>
       <p>{translate('encryptedCopySourceAccess')}</p>
       <label>
+        {translate('draftRecoveryBackup')}
+        <Input
+          type="file"
+          disabled={busy}
+          onChange={(event) => {
+            setBackup(event.currentTarget.files?.[0])
+            setMessage('')
+          }}
+        />
+      </label>
+      <label>
         {translate('draftCopyUnlock')}
         <Input
           type="file"
@@ -94,7 +116,7 @@ export function PrivateDraftCopy({ invoiceId }: { invoiceId: string }) {
           }}
         />
       </label>
-      <p role="status">{message}</p>
+      <output>{message}</output>
       <a href={`/invoices/snapshot/#${encodeURIComponent(invoiceId)}`}>
         {translate('openDraftSnapshot')}
       </a>

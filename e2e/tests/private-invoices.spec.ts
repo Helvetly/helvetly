@@ -313,11 +313,6 @@ test('retrying a copied draft after lost acknowledgements keeps its original pri
     .poll(() => page.evaluate((requestKey) => localStorage.getItem(requestKey), pointer))
     .toBeNull()
   expect(addresses).toHaveLength(3)
-  await api.save('/invoices/' + draft.id, { reference: 'Edited after private copy' }, 'PATCH')
-  await picker.setInputFiles(key)
-  await expect(page.getByText('Could not create or verify the encrypted snapshot.')).toBeVisible()
-  expect(addresses).toHaveLength(3)
-
   await page.getByRole('link', { name: 'Open encrypted snapshot' }).click()
   const backupCard = page
     .locator('details')
@@ -327,6 +322,23 @@ test('retrying a copied draft after lost acknowledgements keeps its original pri
   const download = page.waitForEvent('download')
   await backupCard.getByRole('button', { name: 'Download' }).click()
   const backup = await download
+  const backupBytes = await readFile((await backup.path())!)
+  const backupFile = { ...key, name: backup.suggestedFilename(), buffer: backupBytes }
+  await page.goto('/invoices?id=' + draft.id)
+  const recoveryInput = page.getByLabel('Encrypted key backup to verify (optional)')
+  const recoveryStatus = page.getByRole('dialog', { name: 'Draft invoice' }).getByRole('status')
+  const corrupted = Buffer.from(backupBytes)
+  corrupted[corrupted.length - 1] = corrupted.readUInt8(corrupted.length - 1) ^ 1
+  await recoveryInput.setInputFiles({ ...backupFile, buffer: corrupted })
+  await picker.setInputFiles(key)
+  await expect(recoveryStatus).toHaveText('Could not create or verify the encrypted snapshot.')
+  await recoveryInput.setInputFiles(backupFile)
+  await picker.setInputFiles(key)
+  await expect(recoveryStatus).toHaveText('Encrypted snapshot and recovery backup verified.')
+  await api.save('/invoices/' + draft.id, { reference: 'Edited after private copy' }, 'PATCH')
+  await picker.setInputFiles(key)
+  await expect(recoveryStatus).toHaveText('Could not create or verify the encrypted snapshot.')
+  expect(addresses).toHaveLength(3)
   const fresh = await browser.newContext({
     baseURL,
     storageState: { cookies: await page.context().cookies(), origins: [] },
@@ -342,7 +354,7 @@ test('retrying a copied draft after lost acknowledgements keeps its original pri
     await card.getByLabel('Encrypted key backup', { exact: true }).setInputFiles({
       name: backup.suggestedFilename(),
       mimeType: 'application/octet-stream',
-      buffer: await readFile((await backup.path())!),
+      buffer: backupBytes,
     })
     await card.getByRole('button', { name: 'Restore' }).click()
     await expect(card.getByRole('status')).toHaveText('Draft revisions verified: 1.')

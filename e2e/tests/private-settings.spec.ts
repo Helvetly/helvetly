@@ -699,7 +699,7 @@ test('two profiles with restored keys initialize one private settings revision',
         async (route) => {
           const original = route.request().postDataJSON()
           const altered = Buffer.from(original.openingEnvelope, 'base64')
-          altered[altered.length - 1] ^= 1
+          altered[altered.length - 1] = altered.readUInt8(altered.length - 1) ^ 1
           const response = await route.fetch({
             postData: { ...original, openingEnvelope: altered.toString('base64') },
           })

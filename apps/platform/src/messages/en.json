@@ -26,6 +26,8 @@
   "copyEncryptedExpense": "Create encrypted copy of this expense",
   "openDraftSnapshot": "Open encrypted snapshot",
   "draftCopyUnlock": "Select your unlock file to create or verify an encrypted snapshot of this draft",
+  "draftRecoveryBackup": "Encrypted key backup to verify (optional)",
+  "draftRecoveryVerified": "Encrypted snapshot and recovery backup verified.",
   "draftCopyVerified": "Encrypted snapshot verified.",
   "draftCopyFailed": "Could not create or verify the encrypted snapshot.",
   "draftScanAction": "Check access to encrypted invoice drafts",

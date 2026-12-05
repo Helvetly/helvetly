@@ -393,7 +393,7 @@ async function localOperation(data, verifiedReceipt, expenseParent) {
     await sendPending(signed)
     return
   }
-  if (data.operation === 'backup' || data.operation === 'restore') {
+  if (['backup', 'restore', 'verifyKeyBackup'].includes(data.operation)) {
     const addresses = ['ML-KEM-768', 'ML-DSA-65'].map((algorithm) => [
       keyIdentity,
       workspace,
@@ -507,13 +507,6 @@ async function localOperation(data, verifiedReceipt, expenseParent) {
         row.legacyWrap = true
       }
     }
-    // Both rows are inserted in one transaction. A conflict preserves the existing identity.
-    const tx = db.transaction('keys', 'readwrite')
-    const done = new Promise((resolve, reject) => {
-      tx.oncomplete = resolve
-      tx.onabort = () => reject(tx.error)
-    })
-    const store = tx.objectStore('keys')
     function matches(saved, incoming) {
       return ['spki', 'iv', 'wrapped'].every((field) => {
         const a = new Uint8Array(saved[field])
@@ -521,6 +514,19 @@ async function localOperation(data, verifiedReceipt, expenseParent) {
         return a.length === b.length && a.every((byte, index) => byte === b[index])
       })
     }
+    if (data.operation === 'verifyKeyBackup') {
+      const saved = await Promise.all(addresses.map((address) => read('keys', address)))
+      if (saved.some((row, index) => !row || !matches(row, rows[index])))
+        throw new Error('Backup is for another device identity')
+      return true
+    }
+    // Both rows are inserted in one transaction. A conflict preserves the existing identity.
+    const tx = db.transaction('keys', 'readwrite')
+    const done = new Promise((resolve, reject) => {
+      tx.oncomplete = resolve
+      tx.onabort = () => reject(tx.error)
+    })
+    const store = tx.objectStore('keys')
     addresses.forEach((address, i) => {
       if (bindLegacy) {
         const legacy = store.get(address)
@@ -2348,6 +2354,11 @@ async function runOperation(data) {
         )
         if (JSON.stringify((await source.json()).data) !== JSON.stringify(manifest.invoice))
           throw new Error('Draft changed since copy')
+        if (data.backup !== undefined) {
+          if (!/^"[a-f0-9]{64}"$/.test(source.headers.get('ETag')))
+            throw new Error('Missing legacy draft version')
+          await localOperation({ ...data, operation: 'verifyKeyBackup' })
+        }
         result = true
         break
       }
