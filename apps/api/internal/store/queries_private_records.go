@@ -331,6 +331,14 @@ func (s *Store) CommitPrivateInvoiceNumber(ctx context.Context, workspace, user,
 		if replay {
 			return nil
 		}
+		minimums, err := q.privateInvoiceApprovalMinimums(ctx, workspace)
+		if err != nil {
+			return err
+		}
+		// The encrypted draft cannot prove an exemption or a quorum to this transaction yet.
+		if len(minimums) != 0 {
+			return conflict
+		}
 		format, codes, err := q.privateInvoiceNumberFormat(ctx, workspace)
 		if err != nil {
 			return err
@@ -412,14 +420,19 @@ func (q Q) PrivateInvoiceCounter(ctx context.Context, workspace, user string) (P
 	if err != nil {
 		return state, err
 	}
-	state.ApprovalMinimums = map[string]Money{}
+	state.ApprovalMinimums, err = q.privateInvoiceApprovalMinimums(ctx, workspace)
+	return state, err
+}
+
+func (q Q) privateInvoiceApprovalMinimums(ctx context.Context, workspace string) (map[string]Money, error) {
+	minimums := map[string]Money{}
 	policies, err := q.ApprovalPolicies(ctx, workspace)
 	if err != nil || len(policies) == 0 {
-		return state, err
+		return minimums, err
 	}
 	allowed, err := q.FeatureAllowed(ctx, workspace, FeatureDocumentApprovals)
 	if err != nil || !allowed {
-		return state, err
+		return minimums, err
 	}
 	for _, policy := range policies {
 		switch policy.DocType {
@@ -429,11 +442,11 @@ func (q Q) PrivateInvoiceCounter(ctx context.Context, workspace, user string) (P
 				if policy.MinTotal != nil {
 					minimum = *policy.MinTotal
 				}
-				state.ApprovalMinimums[policy.DocType] = minimum
+				minimums[policy.DocType] = minimum
 			}
 		}
 	}
-	return state, err
+	return minimums, err
 }
 
 // The final claim repeats this check under the number lock.

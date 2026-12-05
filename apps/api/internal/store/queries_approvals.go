@@ -147,7 +147,7 @@ func (q Q) ApprovalPolicy(ctx context.Context, workspaceID, docType string) (App
 
 func (q Q) SaveApprovalPolicy(ctx context.Context, workspaceID string, p ApprovalPolicy, by string, now time.Time) error {
 	_, err := q.db.Exec(ctx, `INSERT INTO approval_policies (workspace_id, doc_type, enabled, min_total, rules, updated_by, updated_at)
-		VALUES ($1, $2, $3, $4, $5, $6, $7)
+		SELECT (SELECT id FROM workspaces WHERE id=$1 FOR KEY SHARE), $2, $3, $4, $5, $6, $7
 		ON CONFLICT (workspace_id, doc_type) DO UPDATE SET enabled = $3, min_total = $4, rules = $5, updated_by = $6, updated_at = $7`,
 		workspaceID, p.DocType, p.Enabled, p.MinTotal, p.Rules, by, now)
 	return err

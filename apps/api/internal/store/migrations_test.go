@@ -377,6 +377,17 @@ func TestConcurrentPrivateInvoiceNumberClaim(t *testing.T) {
 	if ok, err := db.CommitPrivateInvoiceNumber(ctx, "ws", "bob", drafts[1].record, parent, child, envelope, tag, 1, envelope, []string{"2025-12"}, defaultDigest, make([]byte, 32)); err != nil || ok {
 		t.Fatalf("different reviewed envelope: %t %v", ok, err)
 	}
+	policy := ApprovalPolicy{DocType: "invoice", Enabled: true, Rules: []ApprovalRule{{Min: 1}}}
+	if err := db.SaveApprovalPolicy(ctx, "ws", policy, "alice", time.Now()); err != nil {
+		t.Fatal(err)
+	}
+	if ok, err := db.CommitPrivateInvoiceNumber(ctx, "ws", "bob", drafts[1].record, parent, child, envelope, tag, 1, envelope, []string{"2025-12"}, defaultDigest, reviewed[:]); err != nil || ok {
+		t.Fatalf("private issue without verifiable approval: %t %v", ok, err)
+	}
+	policy.Enabled = false
+	if err := db.SaveApprovalPolicy(ctx, "ws", policy, "alice", time.Now()); err != nil {
+		t.Fatal(err)
+	}
 	db.SetAdmission(func(_ context.Context, _ Q, workspace, resource string, add int64) error {
 		if workspace != "ws" || resource != "invoices_per_month" || add != 1 {
 			t.Fatalf("unexpected admission: %s %s %d", workspace, resource, add)
