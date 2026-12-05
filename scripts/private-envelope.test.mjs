@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 
 import {
+  readPrivateBytes,
   openRecord,
   sealRecord,
   grantFileRevision,
@@ -98,4 +99,16 @@ test('a workspace member can open a granted invoice revision with an independent
   await assert.rejects(open(piotr.privateKey, { ...audience, author: 'outsider' }))
   await assert.rejects(open(piotr.privateKey, 'piotr'))
   await assert.rejects(open(piotr.privateKey, audience, { ...context, workspace: 'other' }))
+})
+
+test('private response limits count decoded chunks and cancel an oversized stream', async () => {
+  const bytes = Uint8Array.of(1, 2)
+  assert.deepEqual(await readPrivateBytes(new Response(bytes), 2), bytes)
+  const cancelled = Promise.withResolvers()
+  const body = new ReadableStream({
+    pull(controller) { controller.enqueue(bytes) },
+    cancel(reason) { cancelled.resolve(reason) },
+  })
+  await assert.rejects(readPrivateBytes(new Response(body, { headers: { 'Content-Length': '1' } }), 3), /size limit/)
+  assert.match((await cancelled.promise).message, /size limit/)
 })

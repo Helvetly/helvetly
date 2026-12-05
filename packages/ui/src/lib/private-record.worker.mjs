@@ -1,4 +1,5 @@
 import {
+  readPrivateBytes,
   openRecord,
   sealRecord,
   grantFileRevision,
@@ -462,7 +463,7 @@ async function localOperation(data) {
       if (!uuid.test(conflictParent)) throw new Error('Invalid conflict parent')
       bytes = new Uint8Array(await entries[0].signed.arrayBuffer())
     } else {
-      bytes = new Uint8Array(await response.arrayBuffer())
+      bytes = await readPrivateBytes(response, 1048576 + (openMember ? 6432 : 0))
       if (openMember) {
         packedGrant = bytes.subarray(0, 6432)
         bytes = bytes.subarray(6432)
@@ -1045,7 +1046,7 @@ self.onmessage = async ({ data, ports }) => {
           throw new Error('Expected an issued invoice')
         const response = await migrationSource(data, base + '/pdf')
         const name = response.headers.get('X-Helvetly-Original-Name')
-        const bytes = new Uint8Array(await response.arrayBuffer())
+        const bytes = await readPrivateBytes(response, 25 * 1024 * 1024)
         if (!name || !bytes.length || bytes.length > 25 * 1024 * 1024)
           throw new Error('Invalid original invoice document')
         const file = {
@@ -1072,7 +1073,7 @@ self.onmessage = async ({ data, ports }) => {
             )
               throw new Error('Invalid payment document')
             const response = await migrationSource(data, '/api/v1/documents/' + doc.id + '/content')
-            const bytes = new Uint8Array(await response.arrayBuffer())
+            const bytes = await readPrivateBytes(response, doc.size)
             const sha256 = new Uint8Array(await crypto.subtle.digest('SHA-256', bytes)).toHex()
             const etag = response.headers.get('ETag')
             if (bytes.length !== doc.size || (etag && etag !== '"' + sha256 + '"'))
@@ -1303,7 +1304,9 @@ self.onmessage = async ({ data, ports }) => {
           if (typeof file.id !== 'string' || !/^[a-zA-Z0-9_-]+$/.test(file.id))
             throw new Error('Invalid receipt')
           const response = await source('/receipts/' + file.id)
-          const bytes = new Uint8Array(await response.arrayBuffer())
+          if (!Number.isSafeInteger(file.size) || file.size < 0 || file.size > 25 * 1024 * 1024)
+            throw new Error('Invalid receipt size')
+          const bytes = await readPrivateBytes(response, file.size)
           const sha256 = new Uint8Array(await crypto.subtle.digest('SHA-256', bytes)).toHex()
           const expected = response.headers.get('X-Helvetly-Receipt-SHA256')
           if (bytes.length !== file.size || (expected && expected !== sha256))
@@ -1337,7 +1340,7 @@ self.onmessage = async ({ data, ports }) => {
           const image = await migrationSource(data,
             '/api/v1/invoice-settings/logo?file_id=' + encodeURIComponent(settings.logo_file_id),
           )
-          const bytes = new Uint8Array(await image.arrayBuffer())
+          const bytes = await readPrivateBytes(image, 2 * 1024 * 1024)
           if (!bytes.length || bytes.length > 2 * 1024 * 1024)
             throw new Error('Invalid settings logo')
           for (let offset = 0; offset < bytes.length; offset += 512 * 1024) {
