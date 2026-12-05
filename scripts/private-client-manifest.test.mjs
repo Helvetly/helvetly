@@ -1,3 +1,4 @@
+import { generateKeyPairSync, sign } from 'node:crypto'
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
@@ -21,9 +22,19 @@ test('verify both exports against an independently supplied inventory', async t 
   const manifest = run()
   assert.equal(manifest.status, 0)
   await writeFile(join(cwd, 'trusted.json'), manifest.stdout)
+  const publisher = generateKeyPairSync('ml-dsa-65')
+  const pem = key => key.export({ type: 'spki', format: 'pem' })
+  await writeFile(join(cwd, 'publisher.pem'), pem(publisher.publicKey))
+  await writeFile(join(cwd, 'signature'), sign(null, Buffer.from(manifest.stdout), publisher.privateKey))
+  const signed = () => run('--verify-signed', 'trusted.json', 'signature', 'publisher.pem').status
+  assert.equal(signed(), 0)
+  await writeFile(join(cwd, 'publisher.pem'), pem(generateKeyPairSync('ml-dsa-65').publicKey))
+  assert.equal(signed(), 1)
+  await writeFile(join(cwd, 'publisher.pem'), pem(publisher.publicKey))
   const verify = () => run('--verify', 'trusted.json').status
   assert.equal(verify(), 0)
   await writeFile(join(cwd, 'apps/platform/out/index.html'), 'changed')
+  assert.equal(signed(), 1)
   assert.equal(verify(), 1)
   await writeFile(join(cwd, 'apps/platform/out/index.html'), 'platform')
   await writeFile(join(cwd, 'apps/portal/out/extra.js'), 'extra')
