@@ -9,6 +9,7 @@ const require = createRequire(new URL('../e2e/package.json', import.meta.url))
 const { chromium } = require('@playwright/test')
 let uploaded
 let lostResponse
+let settingsGrant
 let invoiceGrant
 let settingsReads = 0
 const settingsRoots = new Map()
@@ -28,6 +29,17 @@ const server = createServer(async (request, response) => {
   if (request.url === '/api/v1/documents/doc_test/content') {
     assert.equal(request.headers['x-helvetly-workspace'], 'firm')
     response.end(uploaded)
+    return
+  }
+  if (request.url.endsWith('/invoice-settings-grants/member-b')) {
+    assert.equal(request.headers['x-helvetly-user'], 'member-a')
+    settingsGrant = Buffer.from(await new Response(request).arrayBuffer())
+    response.writeHead(204).end()
+    return
+  }
+  if (request.url.endsWith('/invoice-settings-grant')) {
+    assert.equal(request.headers['x-helvetly-user'], 'member-b')
+    response.end(Buffer.concat([settingsGrant, remoteEnvelope]))
     return
   }
   if (request.url.endsWith('/invoice-grants/member-b')) {
@@ -582,6 +594,15 @@ try {
         })
       ).error,
     )
+    const settingsText = Array.from(new TextEncoder().encode(JSON.stringify({ footer: 'Shared footer' })))
+    const settingsContext = { ...context, record: crypto.randomUUID() }
+    await owner('push', { context: settingsContext, plaintext: settingsText, copyScope: 'invoice-settings' })
+    const sharedSettings = await owner('grantSettingsRevision', {
+      context: settingsContext, member: 'member-b', publicKey: recipient.publicKey, expectedFingerprint: recipient.fingerprint,
+    })
+    assert.deepEqual(await member('openGrantedSettingsRevision', {
+      context: settingsContext, author: 'member-a', expectedFingerprint: sharedSettings.senderFingerprint,
+    }), settingsText)
     await recipientPage.close()
     const keyShapes = await page.evaluate(async () => {
       function result(request) {

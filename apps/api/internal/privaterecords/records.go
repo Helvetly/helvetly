@@ -312,6 +312,11 @@ func Register(mux *http.ServeMux, db *store.Store, authentication *auth.Service)
 		"DELETE /api/v1/private-records/{workspace}/{record}/{revision}/expense-grants/{recipient}",
 		"GET /api/v1/private-records/{workspace}/{record}/{revision}/expense-grant",
 	)
+	registerGrants("invoice-settings",
+		"PUT /api/v1/private-records/{workspace}/{record}/{revision}/invoice-settings-grants/{recipient}",
+		"DELETE /api/v1/private-records/{workspace}/{record}/{revision}/invoice-settings-grants/{recipient}",
+		"GET /api/v1/private-records/{workspace}/{record}/{revision}/invoice-settings-grant",
+	)
 	mux.Handle("GET /api/v1/private-records/{workspace}/{record}/{revision}", handle)
 	mux.Handle("PUT /api/v1/private-records/{workspace}/{record}/{revision}", handle)
 	mux.Handle("PUT /api/v1/private-records/{workspace}/{record}/{revision}/invoice-draft", handle)

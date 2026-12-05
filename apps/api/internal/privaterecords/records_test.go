@@ -220,6 +220,21 @@ func TestPrivateRecordHTTP(t *testing.T) {
 	setScopes([]string{"read:invoices"})
 	path = settingsPath
 	call(member, "GET", "", 404, nil)
+	path = settingsPath + "/invoice-settings-grants/" + owner.userID
+	call(member, "PUT", member.csrf, 403, grant)
+	setScopes([]string{"write:invoice-settings"})
+	call(member, "PUT", member.csrf, 204, grant)
+	path = settingsPath + "/invoice-grant"
+	call(owner, "GET", "", 404, nil)
+	path = settingsPath + "/invoice-settings-grant"
+	if !bytes.Equal(call(owner, "GET", "", 200, nil), append(bytes.Clone(grant), body...)) {
+		t.Fatal("incorrect settings grant bundle")
+	}
+	path = settingsPath + "/invoice-settings-grants/" + owner.userID
+	call(member, "DELETE", member.csrf, 204, nil)
+	path = settingsPath + "/invoice-settings-grant"
+	call(owner, "GET", "", 404, nil)
+	setScopes([]string{"read:invoices"})
 	expenseID := "168d2730-7fa3-4b97-b888-8730c1412c8c"
 	if ok, err := db.AddPrivateRevision(t.Context(), ws, member.userID, expenseID, address.Revision, body, "expenses"); err != nil || !ok {
 		t.Fatal("expense insert", err)

@@ -92,10 +92,13 @@ async function localOperation(data) {
   const grantFile = data.operation === 'grantFile'
   const openGrant = data.operation === 'openGrantedFile'
   const recoverConflict = data.operation === 'recoverInvoiceEdit'
-  const expenseGrant = ['grantExpenseRevision', 'openGrantedExpenseRevision'].includes(data.operation)
-  const grantResource = expenseGrant ? 'expense' : 'invoice'
-  const grantMember = data.operation === 'grantInvoiceRevision' || data.operation === 'grantExpenseRevision'
-  const openMember = data.operation === 'openGrantedInvoiceRevision' || data.operation === 'openGrantedExpenseRevision'
+  const grantResource = ({
+    grantInvoiceRevision: 'invoice', openGrantedInvoiceRevision: 'invoice',
+    grantExpenseRevision: 'expense', openGrantedExpenseRevision: 'expense',
+    grantSettingsRevision: 'invoice-settings', openGrantedSettingsRevision: 'invoice-settings',
+  })[data.operation]
+  const grantMember = Boolean(grantResource) && data.operation.startsWith('grant')
+  const openMember = Boolean(grantResource) && data.operation.startsWith('openGranted')
   const audience = grantMember
     ? { author: data.user, member: data.member }
     : openMember
@@ -1370,6 +1373,8 @@ self.onmessage = async ({ data, ports }) => {
       }
       case 'invoiceEditConflicts':
       case 'recoverInvoiceEdit':
+      case 'grantSettingsRevision':
+      case 'openGrantedSettingsRevision':
       case 'grantExpenseRevision':
       case 'openGrantedExpenseRevision':
       case 'grantInvoiceRevision':
