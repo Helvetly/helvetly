@@ -536,8 +536,10 @@ func (q Q) RecordPrivateReviewDecision(ctx context.Context, workspace, reviewer,
 		JOIN private_revision_grants g USING (workspace_id,record_id,revision_id)
 		JOIN workspace_members m ON m.workspace_id=g.workspace_id AND m.user_id=g.recipient_id
 		WHERE r.workspace_id=$1 AND r.record_id=$2 AND r.revision_id=$3 AND r.review_request_id=$4
-		AND g.recipient_id=$5 AND r.created_by<>$5 AND m.private_review_fingerprint=$6
+		AND g.recipient_id=$5 AND m.private_review_fingerprint=$6
 		AND r.read_resource='invoices' AND r.invoice_number_tag IS NULL
+		AND NOT EXISTS (SELECT FROM private_record_revisions authored WHERE authored.workspace_id=r.workspace_id
+			AND authored.record_id=r.record_id AND authored.created_by=$5)
 		AND NOT EXISTS (SELECT FROM private_record_revisions c WHERE c.workspace_id=r.workspace_id
 			AND c.record_id=r.record_id AND c.parent_revision_id=r.revision_id) FOR SHARE OF r,g,m`,
 		workspace, record, revision, d.Request, reviewer, fingerprint[:]).Scan(&digest)
