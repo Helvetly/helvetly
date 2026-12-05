@@ -293,7 +293,7 @@ func TestExpensesKindLinksTheReceiptDocument(t *testing.T) {
 		}
 	})
 
-	t.Run("a ZIP entry has no Document: the draft has no link", func(t *testing.T) {
+	t.Run("an entry no Document is made for has no link", func(t *testing.T) {
 		id, err := createFrom(ctx, st, sess, receipt, Source{Name: "receipts.zip › migros.jpg"})
 		if err != nil {
 			t.Fatal(err)
@@ -396,6 +396,18 @@ func TestExpenseImportKeepsTheFileAsTheReceipt(t *testing.T) {
 				t.Fatalf("receipt %+v", r)
 			}
 			receipts[r.Name] = stored
+		}
+		// Each receipt, the ZIP entry's too, is also a Document in the expense's folder (Expenses/<year>/Uncategorised).
+		docs, err := e.db.ExpenseDocuments(ctx, "ws_a", *res.EntityID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		folder, err := e.db.ExistingExpenseYearFolder(ctx, "ws_a", nil, time.Now().UTC().Year())
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(docs) != len(list) || len(docs) == 1 && (docs[0].FolderID == nil || *docs[0].FolderID != folder) {
+			t.Fatalf("expense %s: %d receipts, documents %+v, want them in %q", *res.EntityID, len(list), docs, folder)
 		}
 	}
 	// The photo and the ZIP entry are receipts with their own bytes; the CSV lists expenses and is no receipt.
