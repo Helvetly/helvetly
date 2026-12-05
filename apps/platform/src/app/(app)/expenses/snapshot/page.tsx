@@ -45,8 +45,16 @@ function Draft({ workspace, user }: { workspace: string; user: string }) {
         if (!canWrite) throw new Error()
         const expense = { id: record, status: 'draft', supplier_name: values.get('supplier'),
           currency: values.get('currency'), lines: [{ description: values.get('description'), amount: values.get('amount') }], receipts_count: 0 }
-        await privateFileRequest(key, { operation: 'createExpenseDraft', user, context, expense, csrfToken: getCsrfToken() })
-        window.history.replaceState(null, '', '#' + new URLSearchParams({ record, revision }))
+        const remember = () => window.history.replaceState(null, '', '#' + new URLSearchParams({ record, revision }))
+        try {
+          await privateFileRequest(key, { operation: 'createExpenseDraft', user, context, expense, csrfToken: getCsrfToken() })
+        } catch (error) {
+          if (await privateFileRequest(key, { operation: 'pendingExpenseDraft', user, context })) remember()
+          throw error
+        }
+        remember()
+      } else if (await privateFileRequest(key, { operation: 'pendingExpenseDraft', user, context })) {
+        await privateFileRequest(key, { operation: 'resumePush', user, context, csrfToken: getCsrfToken() })
       }
       const result = await privateFileRequest(key, { operation: 'readExpense', user, context, expenseId: record }) as { expense: unknown }
       setSaved(JSON.stringify(result.expense, null, 2))

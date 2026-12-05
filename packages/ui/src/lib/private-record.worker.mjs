@@ -231,6 +231,9 @@ async function localOperation(data) {
     await done
     if (response.status === 409) throw new RevisionConflict({ workspace, record, revision })
   }
+  if (data.operation === 'pendingExpenseDraft') {
+    return (await read('records', pendingId))?.newExpense === true
+  }
   if (data.operation === 'resumePush') {
     const signed = await read('records', pendingId)
     await sendPending(signed)
@@ -1340,6 +1343,7 @@ self.onmessage = async ({ data, ports }) => {
       case 'listDraftSnapshots':
       case 'draftSnapshotAddress':
       case 'rememberDraftSnapshot':
+      case 'pendingExpenseDraft':
       case 'pendingPushes':
       case 'classifyInvoiceDraft':
       case 'resumePush':
