@@ -3,7 +3,8 @@ import { copyFileSync, mkdirSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
-const output = fileURLToPath(new URL('../out/private-invoice-preview/', import.meta.url))
+const target = process.argv.includes('--dev') ? 'public' : 'out'
+const output = fileURLToPath(new URL(`../${target}/private-invoice-preview/`, import.meta.url))
 rmSync(output, { recursive: true, force: true })
 if (process.env.NEXT_PUBLIC_PRIVATE_FILE_UPLOADS === '1') {
   const cwd = fileURLToPath(new URL('../../api/', import.meta.url))
