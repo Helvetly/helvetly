@@ -2,6 +2,7 @@
 package privaterecords
 
 import (
+	"context"
 	"errors"
 	"io"
 	"net/http"
@@ -15,14 +16,41 @@ import (
 
 var uuid = regexp.MustCompile("^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$")
 
-func readableResources(s store.Session) []string {
-	var allowed []string
-	for _, resource := range []string{"invoices", "expenses", "invoice-settings"} {
-		if permissions.Allows(s.Role, s.Scopes, "read:"+resource) {
-			allowed = append(allowed, resource)
+var errReadDenied = errors.New("private resource read denied")
+
+// Hold the membership lock through the data query, including listing and digest reads.
+func memberRead[T any](ctx context.Context, db *store.Store, s store.Session, resource string, read func(store.Q, []string) (T, error)) (T, int) {
+	var value T
+	err := db.Tx(ctx, func(q store.Q) error {
+		role, scopes, err := q.LockMemberAccess(ctx, s.Workspace.ID, s.User.ID)
+		if err != nil {
+			return err
 		}
+		var allowed []string
+		for _, candidate := range []string{"invoices", "expenses", "invoice-settings"} {
+			if permissions.Allows(role, scopes, "read:"+candidate) {
+				allowed = append(allowed, candidate)
+			}
+		}
+		if resource != "" {
+			if !slices.Contains(allowed, resource) {
+				return errReadDenied
+			}
+			allowed = []string{resource}
+		}
+		value, err = read(q, allowed)
+		return err
+	})
+	switch {
+	case errors.Is(err, store.ErrNotFound):
+		return value, http.StatusNotFound
+	case errors.Is(err, errReadDenied):
+		return value, http.StatusForbidden
+	case err != nil:
+		return value, http.StatusInternalServerError
+	default:
+		return value, http.StatusOK
 	}
-	return allowed
 }
 
 func Register(mux *http.ServeMux, db *store.Store, authentication *auth.Service) {
@@ -37,9 +65,11 @@ func Register(mux *http.ServeMux, db *store.Store, authentication *auth.Service)
 			return
 		}
 		if r.URL.Query().Get("digest") == "1" {
-			digest, err := db.PrivateRevisionDigest(r.Context(), s.Workspace.ID, s.User.ID, readableResources(s))
-			if err != nil {
-				w.WriteHeader(500)
+			digest, status := memberRead(r.Context(), db, s, "", func(q store.Q, resources []string) (string, error) {
+				return q.PrivateRevisionDigest(r.Context(), s.Workspace.ID, s.User.ID, resources)
+			})
+			if status != http.StatusOK {
+				w.WriteHeader(status)
 				return
 			}
 			auth.WriteJSON(w, 200, map[string]any{"digest": digest})
@@ -58,17 +88,11 @@ func Register(mux *http.ServeMux, db *store.Store, authentication *auth.Service)
 			w.WriteHeader(400)
 			return
 		}
-		resources := readableResources(s)
-		if resource := r.URL.Query().Get("resource"); resource != "" {
-			if !slices.Contains(resources, resource) {
-				w.WriteHeader(http.StatusForbidden)
-				return
-			}
-			resources = []string{resource}
-		}
-		addresses, err := db.PrivateRevisionAddresses(r.Context(), s.Workspace.ID, s.User.ID, record, revision, selected, resources)
-		if err != nil {
-			w.WriteHeader(500)
+		addresses, status := memberRead(r.Context(), db, s, r.URL.Query().Get("resource"), func(q store.Q, resources []string) ([]store.PrivateRevisionAddress, error) {
+			return q.PrivateRevisionAddresses(r.Context(), s.Workspace.ID, s.User.ID, record, revision, selected, resources)
+		})
+		if status != http.StatusOK {
+			w.WriteHeader(status)
 			return
 		}
 		auth.WriteJSON(w, 200, map[string]any{"data": addresses})
@@ -199,13 +223,11 @@ func Register(mux *http.ServeMux, db *store.Store, authentication *auth.Service)
 			w.WriteHeader(status)
 			return
 		}
-		b, err := db.PrivateRevision(r.Context(), s.Workspace.ID, s.User.ID, record, revision, readableResources(s))
-		if errors.Is(err, store.ErrNotFound) {
-			w.WriteHeader(404)
-			return
-		}
-		if err != nil {
-			w.WriteHeader(500)
+		b, status := memberRead(r.Context(), db, s, "", func(q store.Q, resources []string) ([]byte, error) {
+			return q.PrivateRevision(r.Context(), s.Workspace.ID, s.User.ID, record, revision, resources)
+		})
+		if status != http.StatusOK {
+			w.WriteHeader(status)
 			return
 		}
 		w.Header().Set("Content-Type", "application/octet-stream")
@@ -288,30 +310,11 @@ func Register(mux *http.ServeMux, db *store.Store, authentication *auth.Service)
 				w.WriteHeader(403)
 				return
 			}
-			var bundle []byte
-			denied := false
-			err := db.Tx(r.Context(), func(q store.Q) error {
-				role, scopes, err := q.LockMemberAccess(r.Context(), s.Workspace.ID, s.User.ID)
-				if err != nil {
-					return err
-				}
-				if !permissions.Allows(role, scopes, "read:"+resource) {
-					denied = true
-					return nil
-				}
-				bundle, err = q.GrantedPrivateRevision(r.Context(), s.Workspace.ID, s.User.ID, r.PathValue("record"), r.PathValue("revision"), resource)
-				return err
+			bundle, status := memberRead(r.Context(), db, s, resource, func(q store.Q, _ []string) ([]byte, error) {
+				return q.GrantedPrivateRevision(r.Context(), s.Workspace.ID, s.User.ID, r.PathValue("record"), r.PathValue("revision"), resource)
 			})
-			if errors.Is(err, store.ErrNotFound) {
-				w.WriteHeader(404)
-				return
-			}
-			if err != nil {
-				w.WriteHeader(500)
-				return
-			}
-			if denied {
-				w.WriteHeader(http.StatusForbidden)
+			if status != http.StatusOK {
+				w.WriteHeader(status)
 				return
 			}
 			w.Header().Set("Content-Type", "application/octet-stream")
