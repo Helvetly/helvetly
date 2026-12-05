@@ -58,6 +58,10 @@ export async function grantFileRevision(
     true,
     ['decrypt'],
   )
+  return wrapGrant(dataKey, recipientPublicKey, signer, audience, context)
+}
+
+async function wrapGrant(dataKey, recipientPublicKey, signer, audience, context) {
   const { sharedKey, ciphertext: encapsulation } = await crypto.subtle.encapsulateKey(
     'ML-KEM-768',
     recipientPublicKey,
@@ -107,6 +111,23 @@ export async function openGrantedFileRevision(
   grant,
   envelope,
 ) {
+  const dataKey = await unwrapGrant(recipientPrivateKey, signer, audience, context, grant, false)
+  return crypto.subtle.decrypt(
+    { name: 'AES-GCM', iv: envelope.iv, additionalData: contextBytes(context) },
+    dataKey,
+    envelope.ciphertext,
+  )
+}
+
+export async function forwardNumberingGrant(successorKey, previousSigner, previousAudience, context, grant,
+  recipientKey, successorSigner, member) {
+  if (previousAudience?.purpose !== 'invoice-numbering') throw new Error('Expected numbering grant')
+  const dataKey = await unwrapGrant(successorKey, previousSigner, previousAudience, context, grant, true)
+  return wrapGrant(dataKey, recipientKey, successorSigner,
+    { purpose: 'invoice-numbering', author: previousAudience.member, member }, context)
+}
+
+async function unwrapGrant(recipientPrivateKey, signer, audience, context, grant, extractable) {
   const bytes = new Uint8Array(grant)
   if (bytes.length !== 3309 + 1088 + 12 + 48) throw new Error('Invalid file grant')
   const additionalData = contextBytes(context)
@@ -128,19 +149,14 @@ export async function openGrantedFileRevision(
     false,
     ['unwrapKey'],
   )
-  const dataKey = await crypto.subtle.unwrapKey(
+  return crypto.subtle.unwrapKey(
     'raw',
     payload.subarray(1100),
     wrappingKey,
     { name: 'AES-GCM', iv: payload.subarray(1088, 1100), additionalData },
     'AES-GCM',
-    false,
+    extractable,
     ['decrypt'],
-  )
-  return crypto.subtle.decrypt(
-    { name: 'AES-GCM', iv: envelope.iv, additionalData },
-    dataKey,
-    envelope.ciphertext,
   )
 }
 

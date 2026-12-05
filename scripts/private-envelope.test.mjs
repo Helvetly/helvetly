@@ -6,6 +6,7 @@ import { readPrivateBytes, readPrivateFile, readPrivateGrant } from '../packages
 import {
   initialSettingsAddress,
   privateInvoiceNumberTag,
+  forwardNumberingGrant,
   openRecord,
   sealRecord,
   grantFileRevision,
@@ -168,5 +169,13 @@ test('issuers with separate device keys derive identical number claims from a si
   assert.deepEqual(await privateInvoiceNumberTag(memberSecret, 'w', '2026/001'), tag)
   assert.notDeepEqual(await privateInvoiceNumberTag(memberSecret, 'other', '2026/001'), tag)
   assert.notDeepEqual(await privateInvoiceNumberTag(memberSecret, 'w', '2026/002'), tag)
+  const next = await kem()
+  const successorSigner = await crypto.subtle.generateKey('ML-DSA-65', false, ['sign', 'verify'])
+  const forwarded = await forwardNumberingGrant(member.privateKey, signer.publicKey, audience, context, grant,
+    next.publicKey, successorSigner.privateKey, 'next')
+  const openNext = verifier => openGrantedFileRevision(next.privateKey, verifier,
+    { author: 'member', member: 'next', purpose: 'invoice-numbering' }, context, forwarded, envelope)
+  assert.deepEqual(new Uint8Array(await openNext(successorSigner.publicKey)), secret)
+  await assert.rejects(openNext(signer.publicKey))
   await assert.rejects(open({ author: 'owner', member: 'member' }))
 })
