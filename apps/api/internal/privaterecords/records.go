@@ -44,6 +44,10 @@ func Register(mux *http.ServeMux, db *store.Store, authentication *auth.Service)
 			return
 		}
 		if r.Method == http.MethodPut {
+			if r.Header.Get("X-Helvetly-User") != s.User.ID {
+				w.WriteHeader(403)
+				return
+			}
 			if r.Header.Get("Content-Type") != "application/octet-stream" {
 				w.WriteHeader(415)
 				return

@@ -83,9 +83,10 @@ try {
             channel.port1.close()
             resolve(data)
           }
-          target.postMessage({ keyFile: new File([Uint8Array.from(unlock)], 'unlock'), ...data }, [
-            channel.port2,
-          ])
+          target.postMessage(
+            { user: 'member-a', keyFile: new File([Uint8Array.from(unlock)], 'unlock'), ...data },
+            [channel.port2],
+          )
         })
       }
       try {
@@ -120,6 +121,23 @@ try {
         document.cookie = 'offline=; Max-Age=0; Path=/'
         const resumed = new Worker('/private-record.worker.mjs', { type: 'module' })
         try {
+          if (
+            (
+              await call(resumed, {
+                operation: 'pendingPushes',
+                user: 'member-b',
+                context: remoteContext,
+              })
+            ).result.length ||
+            !(
+              await call(resumed, {
+                operation: 'resumePush',
+                user: 'member-b',
+                context: remoteContext,
+              })
+            ).error
+          )
+            throw new Error('Another member could resume the queue')
           const pending = (
             await call(resumed, { operation: 'pendingPushes', context: { workspace: 'firm' } })
           ).result

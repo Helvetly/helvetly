@@ -89,7 +89,12 @@ async function localOperation(data) {
     url = `/api/v1/private-records/${workspace}/${record}/${revision}`
   }
   const read = (store, key) => requestResult(db.transaction(store).objectStore(store).get(key))
-  const pendingScope = [identity, workspace]
+  if (
+    ['push', 'resumePush', 'pendingPushes'].includes(data.operation) &&
+    (typeof data.user !== 'string' || !data.user.length)
+  )
+    throw new Error('Missing revision author')
+  const pendingScope = [identity, workspace, data.user]
   const pendingId = [pendingScope, record, revision]
   if (data.operation === 'pendingPushes') {
     const range = IDBKeyRange.bound([pendingScope], [pendingScope, []])
@@ -103,7 +108,11 @@ async function localOperation(data) {
       fetch(url, {
         method: 'PUT',
         redirect: 'error',
-        headers: { 'Content-Type': 'application/octet-stream', 'X-CSRF-Token': data.csrfToken },
+        headers: {
+          'Content-Type': 'application/octet-stream',
+          'X-CSRF-Token': data.csrfToken,
+          'X-Helvetly-User': data.user,
+        },
         body: signed,
       })
     // A lost response can follow a committed revision. Replay the exact signed bytes once.

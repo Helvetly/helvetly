@@ -77,6 +77,7 @@ func TestPrivateRecordHTTP(t *testing.T) {
 		}
 		req.Header.Set("Content-Type", "application/octet-stream")
 		req.Header.Set("X-CSRF-Token", csrf)
+		req.Header.Set("X-Helvetly-User", b.userID)
 		res, err := b.c.Do(req)
 		if err != nil {
 			t.Fatal(err)

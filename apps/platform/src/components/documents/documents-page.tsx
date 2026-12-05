@@ -151,7 +151,12 @@ import { heidiApi, usageKey } from '@/lib/heidi'
 import { translate } from '@/lib/i18n'
 import { among, oneValue, type QueryField, type QueryOption } from '@/lib/list-query'
 import { useCan } from '@/lib/permissions'
-import { downloadPrivateFile, privateFileUploads, uploadPrivateFile } from '@/lib/private-file'
+import {
+  downloadPrivateFile,
+  privateFileUploads,
+  resumePrivateRevisions,
+  uploadPrivateFile,
+} from '@/lib/private-file'
 import { authConfigQuery, useSession } from '@/lib/queries'
 import { folderLabel, isSystemFolder, withoutEmptySystem } from '@/lib/system-folders'
 import { useTemplates, type Template } from '@/lib/templates'
@@ -1177,6 +1182,13 @@ export function DocumentsPage() {
           <input
             key={JSON.stringify([session?.workspace.id, session?.user.id])}
             ref={unlockPicker}
+            onChange={(event) => {
+              const key = event.target.files?.[0]
+              if (key && session)
+                void resumePrivateRevisions(key, session.workspace.id, session.user.id).catch(
+                  (error) => toast.error(errorMessage(error)),
+                )
+            }}
             type="file"
           />
         </label>

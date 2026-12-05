@@ -1,4 +1,5 @@
 import { privateFileRequest } from '@helvetly/ui/lib/private-file-request'
+
 import { getCsrfToken } from './api'
 
 export const privateFileUploads = process.env.NEXT_PUBLIC_PRIVATE_FILE_UPLOADS === '1'
@@ -38,4 +39,23 @@ export async function downloadPrivateFile(
   link.download = file.name
   link.click()
   setTimeout(() => URL.revokeObjectURL(url), 60000)
+}
+
+export async function resumePrivateRevisions(key: File, workspace: string, user: string) {
+  for (;;) {
+    const pending = (await privateFileRequest(key, {
+      operation: 'pendingPushes',
+      context: { workspace },
+      user,
+    })) as { record: string; revision: string }[]
+    for (const address of pending) {
+      await privateFileRequest(key, {
+        operation: 'resumePush',
+        context: { workspace, ...address },
+        user,
+        csrfToken: getCsrfToken(),
+      })
+    }
+    if (pending.length < 100) return
+  }
 }
