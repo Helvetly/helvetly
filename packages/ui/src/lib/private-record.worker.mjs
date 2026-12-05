@@ -426,6 +426,7 @@ self.onmessage = async ({ data, ports }) => {
     const keys = await device
     let result
     switch (data.operation) {
+      case 'readInvoiceText':
       case 'updateInvoiceText':
       case 'readInvoiceSettings': {
         const pull = (context) => localOperation({ ...data, context, operation: 'pull' })
@@ -441,6 +442,16 @@ self.onmessage = async ({ data, ports }) => {
           Array.isArray(settings)
         )
           throw new Error('Invalid settings revision')
+        if (data.operation === 'readInvoiceText') {
+          if (
+            ![settings.intro, settings.footer].every(
+              (value) => value == null || typeof value === 'string',
+            )
+          )
+            throw new Error('Invalid invoice text')
+          result = { intro: settings.intro ?? '', footer: settings.footer ?? '' }
+          break
+        }
         const addresses = manifest.version === 1 ? [] : manifest.logo
         if (
           !Array.isArray(addresses) ||

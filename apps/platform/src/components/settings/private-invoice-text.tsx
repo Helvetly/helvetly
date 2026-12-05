@@ -35,13 +35,12 @@ function Editor({ workspace, user }: { workspace: string; user: string }) {
   const [conflict, setConflict] = useState(false)
   async function read(file: File, context: Address, expectedParent?: string): Promise<Texts> {
     if (context.workspace !== workspace) throw new Error()
-    const { settings } = (await privateFileRequest(file, {
-      operation: 'readInvoiceSettings',
+    return (await privateFileRequest(file, {
+      operation: 'readInvoiceText',
       context,
       user,
       expectedParent,
-    })) as { settings: { intro: string | null; footer: string | null } }
-    return { intro: settings.intro ?? '', footer: settings.footer ?? '' }
+    })) as Texts
   }
   async function unlock(file?: File) {
     setAddress(undefined)
