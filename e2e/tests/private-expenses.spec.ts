@@ -610,6 +610,11 @@ test('an encrypted copy preserves a tax deduction without its source API', async
     currency: 'CHF', supplier_name: supplier, lines: [{ amount: '179.35' }],
   })
   const path = '/api/v1/expenses/' + expense.id
+  const receipt = { name: 'course-receipt.pdf', mimeType: 'application/pdf',
+    buffer: Buffer.concat([Buffer.from('%PDF-1.4\n'), randomBytes(4096)]) }
+  await expect(await api.request.post(path + '/receipts', {
+    headers: { 'X-CSRF-Token': api.csrf }, multipart: { 'files[]': receipt },
+  })).toBeOK()
   const source = await api.request.get(path)
   await expect(source).toBeOK()
   const expected = (await source.json()).data
@@ -623,8 +628,12 @@ test('an encrypted copy preserves a tax deduction without its source API', async
   await expect(link).toBeVisible()
   await page.context().route('**' + path + '**', route => route.abort())
   await link.click()
+  await page.reload()
   await page.locator('input[name=key]').setInputFiles(key)
   await page.locator('form button[type=submit]').click()
   await expect(page.locator('pre')).toContainText(supplier)
   expect(JSON.parse(await page.locator('pre').innerText())).toEqual(expected)
+  const file = page.getByRole('link', { name: receipt.name })
+  const content = await file.evaluate(async a => Array.from(new Uint8Array(await (await fetch((a as HTMLAnchorElement).href)).arrayBuffer())))
+  expect(Buffer.from(content)).toEqual(receipt.buffer)
 })
