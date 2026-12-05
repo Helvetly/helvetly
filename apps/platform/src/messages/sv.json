@@ -1,4 +1,5 @@
 {
+  "privateInvoiceCryptoUnavailable": "Webbläsaren stöder inte den kryptografi som krävs för privata fakturor.",
   "privateKeyBackupFailed": "Åtgärden för nyckelbackup misslyckades.",
   "encryptedKeyBackup": "Krypterad säkerhetskopia av nycklar",
   "unlockFile": "Upplåsningsfil",

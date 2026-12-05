@@ -1,4 +1,5 @@
 {
+  "privateInvoiceCryptoUnavailable": "Tento prohlížeč nepodporuje kryptografii potřebnou pro soukromé faktury.",
   "privateKeyBackupFailed": "Operace se zálohou klíčů se nezdařila.",
   "encryptedKeyBackup": "Šifrovaná záloha klíčů",
   "unlockFile": "Odemykací soubor",

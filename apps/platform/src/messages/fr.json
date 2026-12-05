@@ -1,4 +1,5 @@
 {
+  "privateInvoiceCryptoUnavailable": "Ce navigateur ne prend pas en charge la cryptographie requise pour les factures privées.",
   "privateKeyBackupFailed": "Échec de l’opération de sauvegarde des clés.",
   "encryptedKeyBackup": "Sauvegarde chiffrée des clés",
   "unlockFile": "Fichier de déverrouillage",

@@ -1,8 +1,8 @@
 'use client'
 
 import { Input } from '@helvetly/ui/components/input'
-import { privateFileRequest } from '@helvetly/ui/lib/private-file-request'
-import { useState } from 'react'
+import { privateFileRequest, supportsPrivateInvoices } from '@helvetly/ui/lib/private-file-request'
+import { useEffect, useState } from 'react'
 
 import { PrivateKeyBackup } from '@/components/invoices/private-key-backup'
 import { PrivateNewDraft } from '@/components/invoices/private-new-draft'
@@ -17,7 +17,19 @@ export default function Page() {
   const session = useLoadedSession()
   const canRead = useCan('read:invoices')
   if (!session || !privateFileUploads || !canRead) return null
-  return <Snapshot key={JSON.stringify([session.workspace.id, session.user.id])} workspace={session.workspace.id} user={session.user.id} />
+  return <SupportedSnapshot key={JSON.stringify([session.workspace.id, session.user.id])} workspace={session.workspace.id} user={session.user.id} />
+}
+
+function SupportedSnapshot({ workspace, user }: { workspace: string; user: string }) {
+  const [supported, setSupported] = useState<boolean>()
+  useEffect(() => {
+    let active = true
+    void supportsPrivateInvoices().then(value => { if (active) setSupported(value) })
+    return () => { active = false }
+  }, [])
+  if (supported === undefined) return null
+  if (!supported) return <p role="alert">{translate('privateInvoiceCryptoUnavailable')}</p>
+  return <Snapshot workspace={workspace} user={user} />
 }
 
 function Snapshot({ workspace, user }: { workspace: string; user: string }) {

@@ -9,6 +9,18 @@ export async function privateFileRequest(
   data: Record<string, unknown>,
 ): Promise<unknown> {
   if (keyFile.size !== 32) throw new Error('Invalid unlock file')
+  return requestWorker({ ...data, keyFile })
+}
+
+export async function supportsPrivateInvoices(): Promise<boolean> {
+  try {
+    return await requestWorker({ operation: 'checkInvoiceCrypto' }) === true
+  } catch {
+    return false
+  }
+}
+
+async function requestWorker(message: Record<string, unknown>): Promise<unknown> {
   const worker = new Worker(new URL('./private-record.worker.mjs', import.meta.url), {
     type: 'module',
   })
@@ -23,7 +35,7 @@ export async function privateFileRequest(
           reject(new Error('Private file operation failed'))
         else resolve(data.result)
       }
-      worker.postMessage({ ...data, keyFile }, [channel.port2])
+      worker.postMessage(message, [channel.port2])
     })
   } finally {
     channel.port1.close()

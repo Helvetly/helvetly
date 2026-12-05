@@ -1,4 +1,5 @@
 {
+  "privateInvoiceCryptoUnavailable": "Questo browser non supporta la crittografia richiesta per le fatture private.",
   "privateKeyBackupFailed": "Operazione di backup delle chiavi non riuscita.",
   "encryptedKeyBackup": "Backup cifrato delle chiavi",
   "unlockFile": "File di sblocco",

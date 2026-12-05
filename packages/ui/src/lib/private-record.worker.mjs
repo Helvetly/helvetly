@@ -6,7 +6,7 @@ import {
 } from './private-envelope.mjs'
 
 // This experiment keeps the device key for the lifetime of this dedicated worker.
-const device = crypto.subtle.generateKey('ML-KEM-768', false, ['encapsulateKey', 'decapsulateKey'])
+let device
 
 function requestResult(request) {
   return new Promise((resolve, reject) => {
@@ -748,9 +748,16 @@ self.onmessage = async ({ data, ports }) => {
   const [reply] = ports
   if (!reply) return
   try {
-    const keys = await device
+    const keys = await (device ??= crypto.subtle.generateKey('ML-KEM-768', false, ['encapsulateKey', 'decapsulateKey']))
     let result
     switch (data.operation) {
+      case 'checkInvoiceCrypto': {
+        const signing = await crypto.subtle.generateKey('ML-DSA-65', false, ['sign', 'verify'])
+        await crypto.subtle.getPublicKey(keys.privateKey, ['encapsulateKey'])
+        await crypto.subtle.getPublicKey(signing.privateKey, ['verify'])
+        result = true
+        break
+      }
       case 'classifyInvoiceDraftPage': {
         const { workspace } = data.context
         if (

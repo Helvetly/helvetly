@@ -1,4 +1,5 @@
 {
+  "privateInvoiceCryptoUnavailable": "Dieser Browser unterstützt die für private Rechnungen erforderliche Kryptografie nicht.",
   "privateKeyBackupFailed": "Schlüsselsicherung fehlgeschlagen.",
   "encryptedKeyBackup": "Verschlüsselte Schlüsselsicherung",
   "unlockFile": "Entsperrdatei",
