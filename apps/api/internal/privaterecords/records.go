@@ -77,6 +77,41 @@ func Register(mux *http.ServeMux, db *store.Store, authentication *auth.Service)
 				w.WriteHeader(400)
 				return
 			}
+			if parent := r.PathValue("parent"); parent != "" {
+				if !uuid.MatchString(parent) || parent == revision {
+					w.WriteHeader(400)
+					return
+				}
+				if !permissions.Allows(s.Role, s.Scopes, "write:invoices") {
+					w.WriteHeader(403)
+					return
+				}
+				var accepted bool
+				err = db.Tx(r.Context(), func(q store.Q) error {
+					role, scopes, err := q.LockMemberAccess(r.Context(), s.Workspace.ID, s.User.ID)
+					if errors.Is(err, store.ErrNotFound) {
+						return nil
+					}
+					if err != nil {
+						return err
+					}
+					if !permissions.Allows(role, scopes, "write:invoices") {
+						return nil
+					}
+					accepted, err = q.AppendGrantedInvoiceRevision(r.Context(), s.Workspace.ID, s.User.ID, record, parent, revision, b)
+					return err
+				})
+				if err != nil {
+					w.WriteHeader(500)
+					return
+				}
+				if !accepted {
+					w.WriteHeader(409)
+					return
+				}
+				w.WriteHeader(204)
+				return
+			}
 			ok, err := db.AddPrivateRevision(r.Context(), s.Workspace.ID, s.User.ID, record, revision, b)
 			if err != nil {
 				w.WriteHeader(500)
@@ -192,4 +227,5 @@ func Register(mux *http.ServeMux, db *store.Store, authentication *auth.Service)
 	}))
 	mux.Handle("GET /api/v1/private-records/{workspace}/{record}/{revision}", handle)
 	mux.Handle("PUT /api/v1/private-records/{workspace}/{record}/{revision}", handle)
+	mux.Handle("PUT /api/v1/private-records/{workspace}/{record}/{revision}/invoice-parent/{parent}", handle)
 }

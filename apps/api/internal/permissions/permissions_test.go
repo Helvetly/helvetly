@@ -188,6 +188,7 @@ var scopedInHandler = []string{
 	"PUT /api/v1/private-records/x/x/x/invoice-grants/x",
 	"DELETE /api/v1/private-records/x/x/x/invoice-grants/x",
 	"GET /api/v1/private-records/x/x/x/invoice-grant",
+	"PUT /api/v1/private-records/x/x/x/invoice-parent/x",
 	"GET /api/v1/reports/key-figures",
 	"GET /api/v1/reports/active-clients",
 	"GET /api/v1/reports/statistics",

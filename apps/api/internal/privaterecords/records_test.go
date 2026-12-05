@@ -179,6 +179,16 @@ func TestPrivateRecordHTTP(t *testing.T) {
 	call(member, "PUT", member.csrf, 409, body)
 	call(owner, "PUT", owner.csrf, 201, body)
 	path = itemPath + "/invoice-grant"
+	child := strings.TrimSuffix(itemPath, address.Revision) + "6d0caef4-4bf0-4851-a7b4-6f4cc728a43b/invoice-parent/" + address.Revision
+	path = child
+	call(member, "PUT", member.csrf, 403, body)
+	setScopes([]string{"write:invoices"})
+	call(member, "PUT", member.csrf, 204, body)
+	call(member, "PUT", member.csrf, 204, body)
+	call(member, "PUT", member.csrf, 409, changed)
+	path = strings.Replace(child, "6d0caef4", "7d0caef4", 1)
+	call(member, "PUT", member.csrf, 409, body)
+	path = itemPath + "/invoice-grant"
 	setScopes([]string{"read:expenses"})
 	call(member, "GET", "", 403, nil)
 	setScopes([]string{"write:invoices"})

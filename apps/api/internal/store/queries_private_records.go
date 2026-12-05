@@ -80,3 +80,21 @@ func (q Q) RevokePrivateRevisionGrant(ctx context.Context, workspace, author, re
  AND r.workspace_id=$1 AND r.created_by=$2 AND r.record_id=$3 AND r.revision_id=$4 AND g.recipient_id=$5`, workspace, author, record, revision, recipient)
 	return err
 }
+
+// AppendGrantedInvoiceRevision serializes against revocation and uses the unique
+// parent index to resolve competing edits. Exact retries match the original parent.
+func (q Q) AppendGrantedInvoiceRevision(ctx context.Context, workspace, user, record, parent, revision string, envelope []byte) (bool, error) {
+	tag, err := q.db.Exec(ctx, `INSERT INTO private_record_revisions(workspace_id,created_by,record_id,parent_revision_id,revision_id,envelope)
+ SELECT workspace_id,recipient_id,record_id,revision_id,$5,$6 FROM (
+ SELECT workspace_id,recipient_id,record_id,revision_id FROM private_revision_grants
+ WHERE workspace_id=$1 AND recipient_id=$2 AND record_id=$3 AND revision_id=$4 FOR SHARE
+ ) g ON CONFLICT DO NOTHING`, workspace, user, record, parent, revision, envelope)
+	if err != nil || tag.RowsAffected() == 1 {
+		return tag.RowsAffected() == 1, err
+	}
+	var replay bool
+	err = q.db.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM private_record_revisions r JOIN private_revision_grants g
+ ON (r.workspace_id,r.record_id,r.parent_revision_id,r.created_by)=(g.workspace_id,g.record_id,g.revision_id,g.recipient_id)
+ WHERE r.workspace_id=$1 AND r.created_by=$2 AND r.record_id=$3 AND r.parent_revision_id=$4 AND r.revision_id=$5 AND r.envelope=$6)`, workspace, user, record, parent, revision, envelope).Scan(&replay)
+	return replay, err
+}
