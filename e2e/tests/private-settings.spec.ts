@@ -58,9 +58,16 @@ test('two profiles with restored keys initialize one private settings revision',
     const saved = page.waitForResponse(response => response.request().method() === 'PUT' && response.url().includes('/private-records/'))
     await page.getByRole('button', { name: 'Save', exact: true }).click()
     expect((await saved).status()).toBe(201)
+    await fresh.route('**/api/v1/invoice-settings**', route => route.abort())
     await other.reload()
     await other.getByLabel(/Select your unlock file/).setInputFiles(key)
     await expect(other.getByRole('textbox', { name: 'Footer', exact: true })).toHaveValue(footer)
+    const restoredLogo = other.getByRole('img', { name: 'Document logo' })
+    await expect(restoredLogo).toHaveAttribute('src', /^blob:/)
+    const restoredBytes = await restoredLogo.evaluate(async image =>
+      Array.from(new Uint8Array(await (await fetch((image as HTMLImageElement).src)).arrayBuffer())),
+    )
+    expect(Buffer.from(restoredBytes)).toEqual(logo)
     expect((await api.read('/invoice-settings')).footer).not.toBe(footer)
     const reader = await join(api, browser, baseURL, 'Settings reader')
     try {

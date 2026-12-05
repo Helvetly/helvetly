@@ -1007,14 +1007,15 @@ self.onmessage = async ({ data, ports }) => {
           Array.isArray(settings)
         )
           throw new Error('Invalid settings revision')
+        if (![settings.intro, settings.footer].every(value => value == null || typeof value === 'string'))
+          throw new Error('Invalid invoice text')
         if (data.operation === 'readInvoiceText') {
-          if (
-            ![settings.intro, settings.footer].every(
-              (value) => value == null || typeof value === 'string',
-            )
-          )
-            throw new Error('Invalid invoice text')
           result = { intro: settings.intro ?? '', footer: settings.footer ?? '' }
+          break
+        }
+        // Version 1 kept the text and a source logo ID, but no encrypted image bytes.
+        if (data.operation === 'readInvoiceSettings' && manifest.version === 1 && data.allowLegacyText) {
+          result = { settings: { ...settings, logo_url: null }, logo: null }
           break
         }
         const addresses = manifest.version === 1 ? [] : manifest.logo

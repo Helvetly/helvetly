@@ -69,6 +69,14 @@ function Editor({ workspace, user, canWrite }: { workspace: string; user: string
   const storageKey = JSON.stringify(['helvetly.private-invoice-text', workspace, user])
   const [key, setKey] = useState<File>()
   const [address, setAddress] = useState<Address>()
+  const [logo, setLogo] = useState<Blob | null>(null)
+  const logoImage = useRef<HTMLImageElement>(null)
+  useEffect(() => {
+    if (!logo || !logoImage.current) return
+    const url = URL.createObjectURL(logo)
+    logoImage.current.src = url
+    return () => URL.revokeObjectURL(url)
+  }, [logo])
   const [base, setBase] = useState<Texts>()
   const [draft, setDraft] = useState<Texts>()
   const [busy, setBusy] = useState(false)
@@ -113,15 +121,19 @@ function Editor({ workspace, user, canWrite }: { workspace: string; user: string
   }
   async function read(file: File, context: Address, expectedParent?: string): Promise<Texts> {
     if (context.workspace !== workspace) throw new Error()
-    return (await privateFileRequest(file, {
-      operation: 'readInvoiceText',
+    const snapshot = (await privateFileRequest(file, {
+      operation: 'readInvoiceSettings',
+      allowLegacyText: true,
       context,
       user,
       expectedParent,
-    })) as Texts
+    })) as { settings: Partial<Texts>; logo: Blob | null }
+    setLogo(snapshot.logo)
+    return { intro: snapshot.settings.intro ?? '', footer: snapshot.settings.footer ?? '' }
   }
   async function unlock(file?: File) {
     setScanStatus('')
+    setLogo(null)
     setAddress(undefined)
     setBase(undefined)
     setDraft(undefined)
@@ -210,6 +222,7 @@ function Editor({ workspace, user, canWrite }: { workspace: string; user: string
         {translate('privateInvoiceTextUnlock')}
         <Input type="file" disabled={busy} onChange={(e) => void unlock(e.target.files?.[0])} />
       </label>
+      {logo && <img ref={logoImage} alt={translate('documentLogo')} className="max-h-24 max-w-full object-contain" />}
       {draft && (
         <form
           className="grid gap-3"
