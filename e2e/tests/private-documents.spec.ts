@@ -39,6 +39,12 @@ test('private Documents upload requires an unlock file and downloads the origina
     buffer: randomBytes(32),
   }
   await key.setInputFiles(keyFile)
+  const review = page.getByRole('dialog', { name: 'Upload files' })
+  await picker.setInputFiles(file)
+  await expect(review.getByText(file.name, { exact: true })).toBeVisible()
+  await review.getByRole('button', { name: 'Cancel' }).click()
+  expect(writes).toBe(0)
+  expect((await (await api.request.get('/api/v1/documents')).json()).data).toHaveLength(0)
   const uploaded = page
     .context()
     .waitForEvent(
@@ -46,6 +52,7 @@ test('private Documents upload requires an unlock file and downloads the origina
       (r) => r.request().method() === 'POST' && new URL(r.url()).pathname === '/api/v1/documents',
     )
   await picker.setInputFiles(file)
+  await review.getByRole('button', { name: 'Upload', exact: true }).click()
   const response = await uploaded
   expect(response.status()).toBe(201)
   const uploadHeaders = response.request().headers()
@@ -131,6 +138,7 @@ for (const recipient of ['client', 'participant']) test(`a portal ${recipient} r
   await owner.getByLabel('Select your 32-byte unlock file for private uploads').setInputFiles(ownerKey)
   const uploaded = owner.waitForResponse(r => r.request().method() === 'POST' && new URL(r.url()).pathname === '/api/v1/documents')
   await owner.locator('input[type=file][multiple]').first().setInputFiles(original)
+  await owner.getByRole('dialog', { name: 'Upload files' }).getByRole('button', { name: 'Upload', exact: true }).click()
   const response = await uploaded
   expect(response.status()).toBe(201)
   const listing = await api.request.get('/api/v1/documents')

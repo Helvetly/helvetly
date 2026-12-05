@@ -351,6 +351,11 @@ export function DocumentsPage() {
   useAIFilingToast(uploads.uploads, uploads.clear)
   const importDrawer = useImportDrawer()
   const unlockPicker = useRef<HTMLInputElement>(null)
+  const [privateBatch, setPrivateBatch] = useState<{
+    files: File[]; target: string | null; key: File; workspace: string; user: string
+  } | null>(null)
+  useEffect(() => { setPrivateBatch(null) }, [session?.workspace.id, session?.user.id])
+
   const picker$ = useRef<HTMLInputElement>(null)
   const surface = useRef<HTMLDivElement>(null)
 
@@ -638,12 +643,7 @@ export function DocumentsPage() {
           toast.error(translate('privateUnlockFile'))
           return
         }
-        try {
-          for (const file of picked)
-            await uploadPrivateFile(file, session.workspace.id, session.user.id, target, key)
-        } finally {
-          await refreshDocuments(queryClient)
-        }
+        setPrivateBatch({ files: picked, target, key, workspace: session.workspace.id, user: session.user.id })
         return
       }
       // The first upload also needs the person’s choice when Heidi has never been opened.
@@ -1777,6 +1777,27 @@ export function DocumentsPage() {
             setPicker(null)
             if (picker.mode === 'move') void move(picker, target)
             else void copyFiles(picker.files, target)
+          }}
+        />
+      )}
+      {privateBatch && privateBatch.workspace === session?.workspace.id && privateBatch.user === session.user.id && (
+        <ConfirmDialog
+          title={translate('uploadFiles')}
+          body={privateBatch.files.map(file => file.name).join(', ')}
+          confirmLabel={translate('upload')}
+          cancelLabel={translate('cancel')}
+          tone="default"
+          onDecide={async approved => {
+            setPrivateBatch(null)
+            if (!approved || !canWrite) return
+            try {
+              for (const file of privateBatch.files)
+                await uploadPrivateFile(file, privateBatch.workspace, privateBatch.user, privateBatch.target, privateBatch.key)
+            } catch (error) {
+              docError(error)
+            } finally {
+              await refreshDocuments(queryClient)
+            }
           }}
         />
       )}
