@@ -1227,25 +1227,26 @@ self.onmessage = async ({ data, ports }) => {
       }
       case 'createExpenseDraft': {
         const expense = data.expense
-        const receipt = data.receipt
-        if (receipt != null && (!(receipt instanceof File) || receipt.size > 750000))
+        const uploads = data.receipts ?? (data.receipt ? [data.receipt] : [])
+        if (!Array.isArray(uploads) || !uploads.every(file => file instanceof File) ||
+          uploads.reduce((size, file) => size + file.size, 0) > 750000)
           throw new Error('Invalid expense receipt')
         if (
           expense?.id !== data.context.record ||
           expense.status !== 'draft' ||
           !Array.isArray(expense.lines) ||
-          expense.receipts_count !== (receipt ? 1 : 0)
+          expense.receipts_count !== uploads.length
         )
           throw new Error('Invalid draft expense')
-        const receipts = receipt ? [{
+        const receipts = await Promise.all(uploads.map(async receipt => ({
           file: { id: crypto.randomUUID(), name: receipt.name, type: receipt.type, size: receipt.size },
           content: new Uint8Array(await receipt.arrayBuffer()).toBase64(),
-        }] : []
+        })))
         await copyPrivateRevision(
           data,
           data.context,
           new TextEncoder().encode(
-            JSON.stringify({ type: 'expense', version: receipt ? 3 : 2, expense, receipts }),
+            JSON.stringify({ type: 'expense', version: receipts.length ? 3 : 2, expense, receipts }),
           ),
         )
         result = true
