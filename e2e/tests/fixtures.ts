@@ -303,3 +303,18 @@ export async function portalPath(request: APIRequestContext) {
 export const portalAt = (path: string) => new RegExp(`^${portalURL}${path.replace(/\/$/, '')}/?$`)
 
 export { expect }
+
+/** Signs `email` in through the login screen at `path` ("/w/<slug>/"); the page ends on the overview. */
+export async function signInToPortal(context: BrowserContext, path: string, email: string) {
+  const portal = await context.newPage()
+  await portal.goto(`${path}login`)
+  await portal.getByLabel('Email', { exact: true }).fill(email)
+  await portal.getByRole('button', { name: 'Continue', exact: true }).click()
+  await expect(portal.getByRole('heading', { name: 'Check your email' })).toBeVisible()
+  const dev = await context.request.get(
+    `/api/v1/auth/email/dev-code?email=${encodeURIComponent(email)}`,
+  )
+  await portal.getByLabel('Code', { exact: true }).fill(text(object(await dev.json()).code))
+  await expect(portal).toHaveURL(portalAt(path))
+  return portal
+}

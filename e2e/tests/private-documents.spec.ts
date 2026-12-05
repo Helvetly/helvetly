@@ -1,6 +1,7 @@
 import { randomBytes } from 'node:crypto'
 
-import { expect, test } from './fixtures'
+import { readFile } from 'node:fs/promises'
+import { expect, portalPath, portalURL, signInToPortal, test, text } from './fixtures'
 
 test('private Documents upload requires an unlock file and downloads the original bytes', async ({
   page,
@@ -82,4 +83,49 @@ test('private Documents upload requires an unlock file and downloads the origina
   const chunks: Buffer[] = []
   for await (const chunk of stream!) chunks.push(Buffer.from(chunk))
   expect(Buffer.concat(chunks)).toEqual(file.buffer)
+})
+
+test('a portal recipient restores their public key in a fresh browser profile', async ({ api, browser }) => {
+  test.skip(process.env.NEXT_PUBLIC_PRIVATE_FILE_UPLOADS !== '1', 'Requires private Documents build')
+  await api.settings()
+  const client = await api.client()
+  const email = 'recovery-' + randomBytes(8).toString('hex') + '@example.test'
+  await api.save('/clients/' + text(client.id), { email, portal_enabled: true }, 'PATCH')
+  const path = await portalPath(api.request)
+  const key = { name: 'unlock.key', mimeType: 'application/octet-stream', buffer: randomBytes(32) }
+  let fingerprint = ''
+  let backup: Buffer | undefined
+  let cookies: Awaited<ReturnType<import('@playwright/test').BrowserContext['cookies']>> = []
+  for (const restore of [false, true]) {
+    const context = await browser.newContext({ baseURL: portalURL, storageState: { cookies, origins: [] } })
+    try {
+      const page = restore ? await context.newPage() : await signInToPortal(context, path, email)
+      cookies = await context.cookies()
+      await page.goto(path + 'documents')
+      const card = page.locator('details').filter({ has: page.locator('summary', { hasText: /^Encrypted key backup$/ }) })
+      await card.locator('summary').click()
+      await card.getByLabel('Select your 32-byte unlock file').setInputFiles(key)
+      if (restore) {
+        await card.getByLabel('Encrypted key backup', { exact: true }).setInputFiles({
+          name: 'portal.backup', mimeType: 'application/octet-stream', buffer: backup!,
+        })
+        await card.getByRole('button', { name: 'Restore' }).click()
+        await expect(card.getByRole('status')).toHaveText('Done')
+      }
+      const identity = page.locator('details').filter({ has: page.locator('summary', { hasText: /^Recipient public key$/ }) })
+      await identity.locator('summary').click()
+      await identity.getByLabel('Select your 32-byte unlock file').setInputFiles(key)
+      await expect(identity.locator('code')).toHaveText(/^[0-9a-f]{64}$/)
+      if (restore) {
+        await expect(identity.locator('code')).toHaveText(fingerprint)
+      } else {
+        fingerprint = await identity.locator('code').innerText()
+        const downloading = page.waitForEvent('download')
+        await card.getByRole('button', { name: 'Download' }).click()
+        backup = await readFile((await (await downloading).path())!)
+      }
+    } finally {
+      await context.close()
+    }
+  }
 })

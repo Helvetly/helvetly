@@ -3,7 +3,7 @@ import { mkdir } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
-import type { APIRequestContext, BrowserContext } from '@playwright/test'
+import type { APIRequestContext } from '@playwright/test'
 
 import {
   expect,
@@ -11,6 +11,7 @@ import {
   portalAt,
   portalPath,
   portalURL,
+  signInToPortal,
   recordPayment,
   test,
   text,
@@ -24,21 +25,6 @@ const code = async (request: APIRequestContext, path: string, email: string) => 
   const dev = await request.get(`/api/v1/auth/email/dev-code?email=${encodeURIComponent(email)}`)
   await expect(dev).toBeOK()
   return text(object(await dev.json()).code)
-}
-
-/** Signs `email` in through the login screen at `path` ("/w/<slug>/"); the page ends on the overview. */
-async function signInToPortal(context: BrowserContext, path: string, email: string) {
-  const portal = await context.newPage()
-  await portal.goto(`${path}login`)
-  await portal.getByLabel('Email', { exact: true }).fill(email)
-  await portal.getByRole('button', { name: 'Continue', exact: true }).click()
-  await expect(portal.getByRole('heading', { name: 'Check your email' })).toBeVisible()
-  const dev = await context.request.get(
-    `/api/v1/auth/email/dev-code?email=${encodeURIComponent(email)}`,
-  )
-  await portal.getByLabel('Code', { exact: true }).fill(text(object(await dev.json()).code))
-  await expect(portal).toHaveURL(portalAt(path))
-  return portal
 }
 
 async function issuedInvoice(api: FinancialAPI, client: Record<string, unknown>) {
