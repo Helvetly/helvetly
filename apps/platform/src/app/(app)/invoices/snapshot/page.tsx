@@ -47,7 +47,7 @@ function Snapshot({ workspace, user }: { workspace: string; user: string }) {
   const canWrite = useCan('write:invoices')
   const [created, setCreated] = useState('')
   const [invoice, setInvoice] = useState<Invoice | null>(null)
-  const [ids, setIds] = useState<string[] | null>(null)
+  const [ids, setIds] = useState<{ value: string; label: string }[] | null>(null)
   const [fingerprint, setFingerprint] = useState('')
   const [original, setOriginal] = useState<{ file: File; context: { workspace: string; record: string; revision: string } }>()
   const [shared, setShared] = useState(false)
@@ -91,8 +91,8 @@ function Snapshot({ workspace, user }: { workspace: string; user: string }) {
       setShared(false)
       const request = { user, invoiceId, context: { workspace } }
       if (!invoiceId) {
-        const available = await privateFileRequest(file, { ...request, operation: 'listDraftSnapshots' })
-        setIds(available as string[])
+        const available = await privateFileRequest(file, { ...request, operation: 'listInvoiceSnapshots' })
+        setIds(available as { value: string; label: string }[])
         return
       }
       const context = await privateFileRequest(file, { ...request, operation: 'draftSnapshotAddress' })
@@ -121,7 +121,7 @@ function Snapshot({ workspace, user }: { workspace: string; user: string }) {
       {ids && (ids.length ? <select aria-label={translate('invoices')} value={selected}
         onChange={(event) => setSelected(event.target.value)}>
         <option value="">{translate('invoices')}</option>
-        {ids.map((id) => <option key={id} value={id}>{id}</option>)}
+        {ids.map(({ value, label }) => <option key={value} value={value}>{label}</option>)}
       </select> : <p>{translate('noInvoicesYet')}</p>)}
       {typeof window !== 'undefined' && new URLSearchParams(window.location.hash.slice(1)).has('author') &&
         <label>{translate('verifiedSenderFingerprint')}<Input value={fingerprint} onChange={e => setFingerprint(e.target.value.trim())} /></label>}

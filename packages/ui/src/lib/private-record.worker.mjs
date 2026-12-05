@@ -123,8 +123,8 @@ async function localOperation(data) {
     url = `/api/v1/private-records/${workspace}/${record}/${revision}`
   }
   const read = (store, key) => requestResult(db.transaction(store).objectStore(store).get(key))
-  if (['initializeDraftDirectory', 'listDraftSnapshots', 'draftSnapshotAddress', 'rememberDraftSnapshot'].includes(data.operation)) {
-    if (!data.user || (!data.invoiceId && data.operation !== 'listDraftSnapshots')) throw new Error('Missing draft identity')
+  if (['initializeDraftDirectory', 'listInvoiceSnapshots', 'draftSnapshotAddress', 'rememberDraftSnapshot', 'rememberIssuedSnapshot'].includes(data.operation)) {
+    if (!data.user || (!data.invoiceId && data.operation !== 'listInvoiceSnapshots')) throw new Error('Missing draft identity')
     const scope = JSON.stringify(['draft snapshots', workspace, data.user])
     const additionalData = new TextEncoder().encode(scope)
     const directory = await read('records', scope)
@@ -133,8 +133,15 @@ async function localOperation(data) {
           { name: 'AES-GCM', iv: directory.iv, additionalData }, wrappingKey, directory.bytes,
         )))
       : []
-    if (data.operation === 'listDraftSnapshots') return entries.map(([id]) => id)
-    const existing = entries.find(([id]) => id === data.invoiceId)
+    if (data.operation === 'listInvoiceSnapshots') return entries.map(([id, address, number]) =>
+      number === undefined ? { value: id, label: id } : {
+        value: new URLSearchParams({ issued: id, ...address }).toString(),
+        label: number + ' · ' + address.revision,
+      })
+    const issued = data.operation === 'rememberIssuedSnapshot'
+    const existing = entries.find(([id, address, number]) => id === data.invoiceId && (issued
+      ? number !== undefined && address.record === record && address.revision === revision
+      : number === undefined))
     if (data.operation === 'draftSnapshotAddress') return existing?.[1] ?? null
     if (!uuid.test(record) || !uuid.test(revision)) throw new Error('Invalid draft address')
     if (existing) {
@@ -145,7 +152,9 @@ async function localOperation(data) {
     if (data.operation === 'initializeDraftDirectory') {
       if (directory) return true
     } else {
-      entries.push([data.invoiceId, { workspace, record, revision }])
+      const entry = [data.invoiceId, { workspace, record, revision }]
+      if (issued) entry.push(data.number)
+      entries.push(entry)
     }
     const iv = crypto.getRandomValues(new Uint8Array(12))
     const bytes = await crypto.subtle.encrypt(
@@ -577,6 +586,14 @@ async function localOperation(data) {
       } catch (error) {
         if (discoverDraft) return false
         throw error
+      }
+      if (discoverDraft && manifest?.type === 'issued-invoice') {
+        const invoice = manifest.invoice
+        if (![1, 2].includes(manifest.version) || typeof invoice?.id !== 'string' ||
+            !/^[a-zA-Z0-9_-]+$/.test(invoice.id) || typeof invoice.number !== 'string' ||
+            !invoice.number || invoice.status === 'draft') throw new Error('Invalid issued invoice')
+        await localOperation({ ...data, operation: 'rememberIssuedSnapshot', invoiceId: invoice.id, number: invoice.number })
+        return false
       }
       if (discoverDraft && manifest?.type !== 'invoice-draft') return false
       if (
@@ -1106,6 +1123,7 @@ self.onmessage = async ({ data, ports }) => {
             }),
           ),
         )
+        await localOperation({ ...data, operation: 'rememberIssuedSnapshot', number: invoice.number })
         result = true
         break
       }
@@ -1385,7 +1403,7 @@ self.onmessage = async ({ data, ports }) => {
       case 'downloadFile':
       case 'backup':
       case 'restore':
-      case 'listDraftSnapshots':
+      case 'listInvoiceSnapshots':
       case 'draftSnapshotAddress':
       case 'rememberDraftSnapshot':
       case 'pendingExpenseDraft':

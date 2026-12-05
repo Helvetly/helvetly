@@ -251,7 +251,7 @@ test('retrying a copied draft after lost acknowledgements keeps its original pri
   }
 })
 
-test('opening a private copy of an issued invoice recovers its original PDF', async ({ api, page }) => {
+test('opening a private copy of an issued invoice recovers its original PDF', async ({ api, page, browser, baseURL }) => {
   test.skip(process.env.NEXT_PUBLIC_PRIVATE_FILE_UPLOADS !== '1', 'Requires private workspace build')
   await api.settings()
   const draft = await api.draft(await api.client())
@@ -304,5 +304,34 @@ test('opening a private copy of an issued invoice recovers its original PDF', as
     expect(recovered.suggestedFilename()).toBe(file.name)
     expect(await readFile((await recovered.path())!)).toEqual(file.buffer)
   }
+  const backup = page.locator('details').filter({ has: page.locator('summary', { hasText: 'Encrypted key backup' }) })
+  await backup.locator('summary').click()
+  await backup.getByLabel('Unlock file').setInputFiles(key)
+  const exported = page.waitForEvent('download')
+  await backup.getByRole('button', { name: 'Download' }).click()
+  const backupBytes = await readFile((await (await exported).path())!)
+  const fresh = await browser.newContext({ baseURL, storageState: { cookies: await page.context().cookies(), origins: [] } })
+  try {
+    const recovered = await fresh.newPage()
+    await fresh.route('**/api/v1/invoices/**', route => { sourceReads.push(route.request().url()); return route.abort() })
+    await recovered.goto('/invoices/snapshot/')
+    const restore = recovered.locator('details').filter({ has: recovered.locator('summary', { hasText: 'Encrypted key backup' }) })
+    await restore.locator('summary').click()
+    await restore.getByLabel('Unlock file').setInputFiles(key)
+    await restore.getByLabel('Encrypted key backup', { exact: true }).setInputFiles({ ...key, buffer: backupBytes })
+    await restore.getByRole('button', { name: 'Restore' }).click()
+    await expect(restore.getByRole('status')).toContainText('Draft revisions verified')
+    const unlock = recovered.getByLabel('Open encrypted snapshot')
+    await unlock.setInputFiles(key)
+    const invoices = recovered.getByRole('combobox', { name: 'Invoices' })
+    const entry = invoices.locator('option').filter({ hasText: String(issued.number) })
+    await expect(entry).toHaveCount(1)
+    await invoices.selectOption(await entry.getAttribute('value') as string)
+    await unlock.setInputFiles(key)
+    await expect(recovered.locator('details pre')).toContainText(String(issued.number))
+    const original = recovered.waitForEvent('download')
+    await recovered.getByRole('button', { name: /Download ·/ }).click()
+    expect(await readFile((await (await original).path())!)).toEqual(await pdf.body())
+  } finally { await fresh.close() }
   expect(sourceReads).toEqual([])
 })
