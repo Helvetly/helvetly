@@ -28,7 +28,7 @@
   "companyName": "Ragione sociale",
   "contact": "Contatto",
   "contactPerson": "Persona di contatto",
-  "contractsReportsAndOtherFilesAppearHereWhenThey": "Contratti, report e altri file vengono visualizzati qui quando vengono condivisi con te.\nImpossibile caricare",
+  "contractsReportsAndOtherFilesAppearHereWhenThey": "Contratti, report e altri file vengono visualizzati qui quando vengono condivisi con te.",
   "couldnTBeLoadedTryAgainInAMoment": " . Riprova tra un attimo.",
   "country": "Paese",
   "daysOverdue": "{count, plural, one {# giorno di ritardo} other {# giorni di ritardo}}",
