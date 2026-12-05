@@ -1,5 +1,5 @@
 import { randomBytes } from 'node:crypto'
-import { expect, test } from './fixtures'
+import { expect, join, test } from './fixtures'
 
 test('resume an encrypted expense after reloading a failed save', async ({ page, api }) => {
   test.skip(process.env.NEXT_PUBLIC_PRIVATE_FILE_UPLOADS !== '1', 'Requires private workspace build')
@@ -106,3 +106,25 @@ for (const mode of ['gross', 'net']) {
     for (const field of ['net_total', 'vat_total', 'total']) expect(draft[field]).toBe(reference[field])
   })
 }
+
+test('expense permissions control the private draft page for workspace members', async ({ api, browser, baseURL }) => {
+  test.skip(process.env.NEXT_PUBLIC_PRIVATE_FILE_UPLOADS !== '1', 'Requires private workspace build')
+  const member = await join(api, browser, baseURL, 'Expense collaborator')
+  try {
+    const { page } = member
+    const navigation = page.getByRole('link', { name: 'Private expense drafts', exact: true })
+    const supplier = page.locator('input[name=supplier]')
+    for (const scope of ['read:expenses', 'write:expenses', 'read:invoices']) {
+      await expect(await api.write('/members/' + member.id, { role: 'member', scopes: [scope] }, 'PATCH')).toBeOK()
+      await page.goto('/account/')
+      await expect(navigation).toHaveCount(scope === 'read:invoices' ? 0 : 1)
+      await page.goto('/expenses/snapshot/')
+      if (scope === 'read:expenses') await expect(page.getByText(/Open the saved link/)).toBeVisible()
+      if (scope === 'write:expenses') await expect(supplier).toBeVisible()
+      else await expect(supplier).toHaveCount(0)
+      if (scope === 'read:invoices') await expect(page.getByRole('heading', { name: 'Private expense drafts' })).toHaveCount(0)
+    }
+  } finally {
+    await member.context.close()
+  }
+})

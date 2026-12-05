@@ -99,7 +99,10 @@ function Draft({ workspace, user }: { workspace: string; user: string }) {
   if (supported === undefined) return null
   if (!supported) return <p role="alert">{translate('privateInvoiceCryptoUnavailable')}</p>
   const existing = new URLSearchParams(window.location.hash.slice(1)).has('record')
-  if (!existing && !canWrite) return null
+  if (!existing && !canWrite) return <section>
+    <h1>{translate('privateExpenses')}</h1>
+    <p>{translate('openPrivateExpenseLink')}</p>
+  </section>
   return <form onSubmit={submit}>
     <h1>{translate('privateExpenses')}</h1>
     <fieldset disabled={busy}>
