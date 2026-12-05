@@ -245,3 +245,17 @@ func (q Q) PrivateDocumentMemberGrant(ctx context.Context, document, recipient s
 	err := q.db.QueryRow(ctx, "SELECT envelope FROM private_document_member_grants WHERE document_id=$1 AND recipient_id=$2", document, recipient).Scan(&envelope)
 	return envelope, err
 }
+
+// AdvancePrivateCounter compares the revision under the same workspace lock as cutover.
+// Call it in the invoice transaction so a losing number claim rolls back the counter.
+func (q Q) AdvancePrivateCounter(ctx context.Context, workspace string, parent int64, envelope []byte) (bool, error) {
+	tag, err := q.db.Exec(ctx, `UPDATE workspaces SET private_counter_revision=private_counter_revision+1, private_counter_envelope=$3
+		WHERE id=$1 AND private_counter_revision=$2`, workspace, parent, envelope)
+	if err != nil || tag.RowsAffected() == 1 {
+		return tag.RowsAffected() == 1, err
+	}
+	var replay bool
+	err = q.db.QueryRow(ctx, `SELECT EXISTS (SELECT FROM workspaces WHERE id=$1 AND private_counter_revision-1=$2 AND private_counter_envelope=$3)`,
+		workspace, parent, envelope).Scan(&replay)
+	return replay, err
+}

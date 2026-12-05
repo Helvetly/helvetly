@@ -363,3 +363,66 @@ func TestConcurrentPrivateInvoiceNumberClaim(t *testing.T) {
 		t.Fatalf("persisted %d child revisions, err %v", children, err)
 	}
 }
+
+func TestPrivateCounterConcurrentAdvance(t *testing.T) {
+	ctx := t.Context()
+	p, pool := migrationProvider(t)
+	if _, err := p.Up(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := pool.Exec(ctx, "INSERT INTO workspaces (id,name,created_at) VALUES ('ws','A',now())"); err != nil {
+		t.Fatal(err)
+	}
+	db := Store{Q: Q{db: pool}, pool: pool}
+	const root = 1
+	envelope := make([]byte, 64)
+	if ok, err := db.AdvancePrivateCounter(ctx, "ws", 0, envelope); err != nil || !ok {
+		t.Fatalf("initialize: %t %v", ok, err)
+	}
+	type outcome struct {
+		marker byte
+		ok     bool
+		err    error
+	}
+	results := make(chan outcome, 2)
+	start := make(chan struct{})
+	for _, marker := range []byte{1, 2} {
+		go func() {
+			<-start
+			candidate := append([]byte(nil), envelope...)
+			candidate[0] = marker
+			var ok bool
+			err := db.Tx(ctx, func(q Q) error {
+				var err error
+				ok, err = q.AdvancePrivateCounter(ctx, "ws", root, candidate)
+				return err
+			})
+			results <- outcome{marker, ok, err}
+		}()
+	}
+	close(start)
+	var winner byte
+	for range 2 {
+		r := <-results
+		if r.err != nil {
+			t.Fatal(r.err)
+		}
+		if r.ok {
+			if winner != 0 {
+				t.Fatal("both counter updates committed")
+			}
+			winner = r.marker
+		}
+	}
+	if winner == 0 {
+		t.Fatal("no counter advance committed")
+	}
+	envelope[0] = winner
+	if ok, err := db.AdvancePrivateCounter(ctx, "ws", root, envelope); err != nil || !ok {
+		t.Fatalf("retry: %t %v", ok, err)
+	}
+	envelope[0]++
+	if ok, err := db.AdvancePrivateCounter(ctx, "ws", root, envelope); err != nil || ok {
+		t.Fatalf("changed retry: %t %v", ok, err)
+	}
+}
