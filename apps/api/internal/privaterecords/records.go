@@ -14,6 +14,27 @@ import (
 var uuid = regexp.MustCompile("^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$")
 
 func Register(mux *http.ServeMux, db *store.Store, authentication *auth.Service) {
+	mux.Handle("GET /api/v1/private-records/{workspace}", authentication.SignedIn(func(w http.ResponseWriter, r *http.Request, s store.Session) {
+		w.Header().Set("Cache-Control", "no-store")
+		if r.PathValue("workspace") != s.Workspace.ID {
+			w.WriteHeader(404)
+			return
+		}
+		record, revision := r.URL.Query().Get("after_record"), r.URL.Query().Get("after_revision")
+		if record == "" && revision == "" {
+			const zero = "00000000-0000-0000-0000-000000000000"
+			record, revision = zero, zero
+		} else if !uuid.MatchString(record) || !uuid.MatchString(revision) {
+			w.WriteHeader(400)
+			return
+		}
+		addresses, err := db.PrivateRevisionAddresses(r.Context(), s.Workspace.ID, s.User.ID, record, revision)
+		if err != nil {
+			w.WriteHeader(500)
+			return
+		}
+		auth.WriteJSON(w, 200, map[string]any{"data": addresses})
+	}))
 	handle := authentication.SignedIn(func(w http.ResponseWriter, r *http.Request, s store.Session) {
 		w.Header().Set("Cache-Control", "no-store")
 		record, revision := r.PathValue("record"), r.PathValue("revision")

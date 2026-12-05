@@ -97,6 +97,25 @@ func TestPrivateRecordHTTP(t *testing.T) {
 	if !bytes.Equal(call(owner, "GET", "", 200, nil), body) {
 		t.Fatal("changed envelope")
 	}
+	itemPath := path
+	path = srv.URL + "/api/v1/private-records/" + ws
+	var listing struct {
+		Data []store.PrivateRevisionAddress
+	}
+	if err := json.Unmarshal(call(owner, "GET", "", 200, nil), &listing); err != nil || len(listing.Data) != 1 || !strings.HasSuffix(itemPath, listing.Data[0].Record+"/"+listing.Data[0].Revision) {
+		t.Fatalf("unexpected owner listing: %v %v", listing, err)
+	}
+	address := listing.Data[0]
+	if err := json.Unmarshal(call(member, "GET", "", 200, nil), &listing); err != nil || len(listing.Data) != 0 {
+		t.Fatal("another member could list record addresses")
+	}
+	path += "?after_record=" + address.Record
+	call(owner, "GET", "", 400, nil)
+	path += "&after_revision=" + address.Revision
+	if err := json.Unmarshal(call(owner, "GET", "", 200, nil), &listing); err != nil || len(listing.Data) != 0 {
+		t.Fatal("cursor repeated a revision")
+	}
+	path = itemPath
 	var stored []byte
 	if err := raw.QueryRow(t.Context(), "SELECT envelope FROM private_record_revisions WHERE created_by=$1", owner.userID).Scan(&stored); err != nil || !bytes.Equal(stored, body) {
 		t.Fatal("database envelope mismatch", err)
