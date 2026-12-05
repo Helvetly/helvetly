@@ -35,13 +35,13 @@ func Register(mux *http.ServeMux, db *store.Store, authentication *auth.Service)
 			w.WriteHeader(404)
 			return
 		}
-		if r.URL.Query().Get("count") == "1" {
-			n, err := db.CountReadablePrivateRevisions(r.Context(), s.Workspace.ID, s.User.ID, readableResources(s))
+		if r.URL.Query().Get("digest") == "1" {
+			digest, err := db.PrivateRevisionDigest(r.Context(), s.Workspace.ID, s.User.ID, readableResources(s))
 			if err != nil {
 				w.WriteHeader(500)
 				return
 			}
-			auth.WriteJSON(w, 200, map[string]any{"count": n})
+			auth.WriteJSON(w, 200, map[string]any{"digest": digest})
 			return
 		}
 		record, revision := r.URL.Query().Get("after_record"), r.URL.Query().Get("after_revision")

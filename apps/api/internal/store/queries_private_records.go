@@ -1,6 +1,10 @@
 package store
 
-import "context"
+import (
+	"context"
+	"crypto/sha256"
+	"encoding/hex"
+)
 
 // Personal writes may start a record or extend the author's own history. Serialize
 // the first revision so concurrent creators cannot claim the same record ID.
@@ -44,10 +48,22 @@ type PrivateRevisionAddress struct {
 	Revision string `json:"revision"`
 }
 
-func (q Q) CountReadablePrivateRevisions(ctx context.Context, workspace, user string, resources []string) (int64, error) {
-	var count int64
-	err := q.db.QueryRow(ctx, `SELECT count(*) FROM private_record_revisions WHERE workspace_id=$1 AND created_by=$2 AND (read_resource='' OR read_resource=ANY($3::text[]))`, workspace, user, resources).Scan(&count)
-	return count, err
+// Read the ordered addresses from one PostgreSQL snapshot, retaining only the running digest.
+func (q Q) PrivateRevisionDigest(ctx context.Context, workspace, user string, resources []string) (string, error) {
+	rows, err := q.db.Query(ctx, `SELECT record_id::text,revision_id::text FROM private_record_revisions WHERE workspace_id=$1 AND created_by=$2 AND (read_resource='' OR read_resource=ANY($3::text[])) ORDER BY record_id,revision_id`, workspace, user, resources)
+	if err != nil {
+		return "", err
+	}
+	defer rows.Close()
+	var digest [sha256.Size]byte
+	for rows.Next() {
+		var record, revision string
+		if err := rows.Scan(&record, &revision); err != nil {
+			return "", err
+		}
+		digest = sha256.Sum256(append(digest[:], record+revision...))
+	}
+	return hex.EncodeToString(digest[:]), rows.Err()
 }
 
 func (q Q) PrivateRevisionAddresses(ctx context.Context, workspace, user, afterRecord, afterRevision, selectedRecord string, resources []string) ([]PrivateRevisionAddress, error) {
