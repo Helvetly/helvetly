@@ -125,6 +125,16 @@ func TestPrivateRecordHTTP(t *testing.T) {
 	if !bytes.Equal(call(owner, "GET", "", 200, nil), body) {
 		t.Fatal("changed envelope")
 	}
+	// Promoting a member must not expose another user's private revision or key grant.
+	for _, role := range []string{"admin", "member"} {
+		if _, err := raw.Exec(t.Context(), "UPDATE workspace_members SET role=$3 WHERE workspace_id=$1 AND user_id=$2", ws, member.userID, role); err != nil {
+			t.Fatal(err)
+		}
+		call(member, "GET", "", 404, nil)
+		path += "/invoice-grant"
+		call(member, "GET", "", 404, nil)
+		path = strings.TrimSuffix(path, "/invoice-grant")
+	}
 	itemPath := path
 	path = srv.URL + "/api/v1/private-records/" + ws
 	var listing struct {
