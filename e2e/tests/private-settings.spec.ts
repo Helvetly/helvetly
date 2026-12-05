@@ -9,6 +9,7 @@ async function runNumberingWorker({ workerURL, message, bytes }: { workerURL: st
     return await new Promise((resolve, reject) => {
       worker.onerror = event => reject(new Error(event.message))
       channel.port1.onmessage = event => event.data.error ? reject(new Error(event.data.error)) : resolve(event.data.result)
+      if (Array.isArray(message.publicKey)) message.publicKey = Uint8Array.from(message.publicKey)
       worker.postMessage({ ...message,
         keyFile: new File([Uint8Array.from(bytes)], 'unlock.key') }, [channel.port2])
     })
@@ -233,19 +234,32 @@ test('two profiles with restored keys initialize one private settings revision',
       expect(series).toMatchObject({ series: 'invoice', sequence: '1' })
       const workerURL = (await recipientWorker).url()
       const draft = { workspace, record: randomUUID(), revision: randomUUID() }
-      await reader.page.evaluate(runNumberingWorker, { workerURL, bytes: Array.from(readerKey.buffer), message: {
-        operation: 'createInvoiceDraft', context: draft, user: reader.id, csrfToken: reader.api.csrf, invoiceId: draft.record,
+      const ownerWorkerURL = (await workerStarted).url()
+      await page.evaluate(runNumberingWorker, { workerURL: ownerWorkerURL, bytes: Array.from(key.buffer), message: {
+        operation: 'createInvoiceDraft', context: draft, user: ownerSession.user.id, csrfToken: api.csrf, invoiceId: draft.record,
         invoice: { ...legacyDraft, id: draft.record },
       } })
-      const advance = () => reader.page.evaluate(runNumberingWorker, { workerURL,
-        bytes: Array.from(readerKey.buffer), message: { operation: 'openGrantedCounterAdvance', draft, invoiceId: draft.record, issueDate: '2099-12-01',
+      const recipientKey = JSON.parse(await numberingShare.getByLabel('Recipient public key').inputValue())
+      await page.evaluate(runNumberingWorker, { workerURL: ownerWorkerURL, bytes: Array.from(key.buffer), message: {
+        operation: 'grantInvoiceRevision', context: draft, user: ownerSession.user.id, csrfToken: api.csrf, member: reader.id,
+        publicKey: Array.from(Buffer.from(recipientKey.publicKey, 'base64')),
+        expectedFingerprint: Array.from(Buffer.from(await numberingShare.getByLabel(/Recipient fingerprint/).inputValue(), 'hex')),
+      } })
+      const advance = (draftFingerprint = sender) => reader.page.evaluate(runNumberingWorker, { workerURL,
+        bytes: Array.from(readerKey.buffer), message: { operation: 'openGrantedCounterAdvance', draft, draftGrant: { author: ownerSession.user.id, expectedFingerprint: Array.from(Buffer.from(draftFingerprint, 'hex')) }, invoiceId: draft.record, issueDate: '2099-12-01',
           context: { workspace, record, revision }, user: reader.id, author: ownerSession.user.id,
           expectedFingerprint: Array.from(Buffer.from(sender, 'hex')), series: series.series, year: series.year } })
+      await expect(advance('00'.repeat(32))).rejects.toThrow()
       expect(await advance()).toMatchObject({ sequence: '2', revision: '2', closedMonths: [] })
       await api.save('/periods', { month: text(legacyDraft.issue_date).slice(0, 7) })
       await expect(advance()).rejects.toThrow()
       await api.save('/periods/2025-01/reopen', { reason: 'Verify restored numbering access' })
       expect(await advance()).toMatchObject({ sequence: '2', revision: '2', closedMonths: [] })
+      const revokeDraft = await api.request.delete('/api/v1/private-records/' + workspace + '/' + draft.record + '/' +
+        draft.revision + '/invoice-grants/' + reader.id, { headers: { 'X-Helvetly-Workspace': workspace,
+          'X-Helvetly-User': ownerSession.user.id, 'X-CSRF-Token': api.csrf } })
+      expect(revokeDraft.status()).toBe(204)
+      await expect(advance()).rejects.toThrow()
       const deleted = await api.write('/workspace', { confirm: workspaceName }, 'DELETE')
       await expect(deleted).toBeOK()
       expect((await reader.api.request.get('/api/v1/session')).status()).toBe(401)

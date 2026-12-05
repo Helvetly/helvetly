@@ -671,7 +671,9 @@ async function localOperation(data, verifiedReceipt, expenseParent) {
         const draft = data.draft
         if (!draft || draft.workspace !== workspace || !uuid.test(draft.record) || !uuid.test(draft.revision))
           throw new Error('Invalid invoice draft address')
-        const invoice = await runOperation({ context: draft, operation: 'readInvoiceDraft', invoiceId: data.invoiceId,
+        const invoice = await runOperation({ context: { workspace, record: draft.record, revision: draft.revision },
+          operation: data.draftGrant ? 'readGrantedInvoiceDraft' : 'readInvoiceDraft', invoiceId: data.invoiceId,
+          author: data.draftGrant?.author, expectedFingerprint: data.draftGrant?.expectedFingerprint,
           user: data.user, keyFile: data.keyFile })
         const issueDate = invoice.issue_date
         if (typeof issueDate !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(issueDate) ||
@@ -1417,8 +1419,9 @@ async function runOperation(data) {
         break
       }
       case 'verifyInvoiceDraftCopy':
-      case 'readInvoiceDraft': {
-        const bytes = await localOperation({ ...data, operation: 'pull' })
+      case 'readInvoiceDraft':
+      case 'readGrantedInvoiceDraft': {
+        const bytes = await localOperation({ ...data, operation: data.operation === 'readGrantedInvoiceDraft' ? 'openGrantedInvoiceRevision' : 'pull' })
         const manifest = JSON.parse(new TextDecoder().decode(bytes))
         if (
           manifest.type !== 'invoice-draft' ||
