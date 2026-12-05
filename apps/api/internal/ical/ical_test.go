@@ -214,6 +214,26 @@ func TestFoldingKeepsCharacters(t *testing.T) {
 	}
 }
 
+func TestRepeatedHourKeepsEachInstant(t *testing.T) {
+	for _, tc := range []struct{ zone, utcTime, want string }{
+		{"Europe/Zurich", "2027-10-31T00:30:00Z", ";TZID=Europe/Zurich:20271031T023000"},
+		{"Europe/Zurich", "2027-10-31T01:15:00Z", ":20271031T011500Z"},
+		{"Europe/Zurich", "2027-10-31T02:00:00Z", ";TZID=Europe/Zurich:20271031T030000"},
+		{"Australia/Lord_Howe", "2027-04-03T15:10:00Z", ":20270403T151000Z"},
+		{"Australia/Lord_Howe", "2027-04-03T15:30:00Z", ";TZID=Australia/Lord_Howe:20270404T020000"},
+	} {
+		at, err := time.Parse(time.RFC3339, tc.utcTime)
+		if err != nil {
+			t.Fatal(err)
+		}
+		event := Event{UID: "lesson", Start: at.Add(-45 * time.Minute), End: at, Zone: load(t, tc.zone)}
+		body := string(Calendar{Method: Publish, Stamp: at, Events: []Event{event}}.Bytes())
+		if !strings.Contains(body, "\r\nDTEND"+tc.want+"\r\n") {
+			t.Errorf("%s %s: missing DTEND%s in calendar:\n%s", tc.zone, tc.utcTime, tc.want, body)
+		}
+	}
+}
+
 func TestOffset(t *testing.T) {
 	for in, want := range map[int]string{3600: "+0100", -18000: "-0500", 19800: "+0530", 0: "+0000", -2 * 60 * 60: "-0200", 1772: "+002932"} {
 		if got := offset(in); got != want {

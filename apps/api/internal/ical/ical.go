@@ -152,7 +152,16 @@ func stamp(t time.Time, zone *time.Location) string {
 	if zone == nil {
 		return ":" + utc(t)
 	}
-	return ";TZID=" + zone.String() + ":" + t.In(zone).Format(localLayout)
+	local := t.In(zone)
+	// RFC 5545 reads a repeated local time as its first occurrence. Only UTC can identify the second.
+	if transition, _ := local.ZoneBounds(); !transition.IsZero() {
+		_, before := transition.Add(-time.Second).In(zone).Zone()
+		_, after := local.Zone()
+		if local.Sub(transition) < time.Duration(before-after)*time.Second {
+			return ":" + utc(t)
+		}
+	}
+	return ";TZID=" + zone.String() + ":" + local.Format(localLayout)
 }
 
 func zoneOf(e Event) *time.Location {
