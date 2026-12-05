@@ -409,6 +409,45 @@ self.onmessage = async ({ data, ports }) => {
     const keys = await device
     let result
     switch (data.operation) {
+      case 'readInvoiceSettings': {
+        const pull = (context) => localOperation({ ...data, context, operation: 'pull' })
+        const manifest = JSON.parse(new TextDecoder().decode(await pull(data.context)))
+        const { settings } = manifest
+        if (
+          manifest.type !== 'invoice-settings' ||
+          ![1, 2].includes(manifest.version) ||
+          !settings ||
+          typeof settings !== 'object' ||
+          Array.isArray(settings)
+        )
+          throw new Error('Invalid settings revision')
+        const addresses = manifest.version === 1 ? [] : manifest.logo
+        if (
+          !Array.isArray(addresses) ||
+          addresses.length > 4 ||
+          Boolean(settings.logo_file_id) !== Boolean(addresses.length)
+        )
+          throw new Error('Incomplete settings logo')
+        const parts = []
+        for (const { record, revision } of addresses) {
+          const bytes = new Uint8Array(
+            await pull({ workspace: data.context.workspace, record, revision }),
+          )
+          if (!bytes.length || bytes.length > 512 * 1024)
+            throw new Error('Invalid settings logo part')
+          parts.push(bytes)
+        }
+        let logo = null
+        if (parts.length) {
+          const header = parts[0]
+          const png = [137, 80, 78, 71, 13, 10, 26, 10].every((byte, i) => header[i] === byte)
+          if (!png && !(header[0] === 255 && header[1] === 216 && header[2] === 255))
+            throw new Error('Invalid settings logo')
+          logo = new Blob(parts, { type: png ? 'image/png' : 'image/jpeg' })
+        }
+        result = { settings: { ...settings, logo_url: null }, logo }
+        break
+      }
       case 'copyInvoiceSettings': {
         const workspace = data.context.workspace
         const response = await fetch('/api/v1/invoice-settings', {
