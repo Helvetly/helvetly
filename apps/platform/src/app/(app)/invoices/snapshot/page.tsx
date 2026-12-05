@@ -23,6 +23,12 @@ export default function Page() {
 }
 
 function SupportedSnapshot({ workspace, user }: { workspace: string; user: string }) {
+  const [addressVersion, setAddressVersion] = useState(0)
+  useEffect(() => {
+    const changed = () => setAddressVersion(version => version + 1)
+    window.addEventListener('hashchange', changed)
+    return () => window.removeEventListener('hashchange', changed)
+  }, [])
   const [supported, setSupported] = useState<boolean>()
   useEffect(() => {
     let active = true
@@ -31,7 +37,7 @@ function SupportedSnapshot({ workspace, user }: { workspace: string; user: strin
   }, [])
   if (supported === undefined) return null
   if (!supported) return <p role="alert">{translate('privateInvoiceCryptoUnavailable')}</p>
-  return <Snapshot workspace={workspace} user={user} />
+  return <Snapshot key={addressVersion} workspace={workspace} user={user} />
 }
 
 function downloadFile(file: File) {
