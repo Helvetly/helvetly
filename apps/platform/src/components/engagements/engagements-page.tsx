@@ -54,6 +54,7 @@ import { ApiError, errorMessage } from '@/lib/api'
 import { useClient } from '@/lib/clients'
 import {
   cancelEngagement,
+  cancellationAction,
   completeEngagement,
   deleteEngagement,
   exportIdsUrl,
@@ -315,7 +316,7 @@ export function engagementMenu(
   onOpen: () => void,
   onCommand: (command: Command, engagement: Engagement) => void,
 ): RowMenuSpec {
-  const cancellable = engagement.status === 'active' || engagement.status === 'scheduled'
+  const cancellation = cancellationAction(engagement)
   const manage = access.canWrite && access.canManage
   return {
     header: `#${engagement.number} · ${engagement.client.name}`,
@@ -345,13 +346,13 @@ export function engagementMenu(
           onSelect: () => onCommand('reopen', engagement),
         },
       manage &&
-        (cancellable || engagement.status === 'cancelled') && {
-          id: cancellable ? 'cancel' : 'resume',
+        cancellation !== null && {
+          id: cancellation,
           group: 'status',
-          tone: cancellable ? 'destructive' : 'success',
-          icon: cancellable ? <Ban /> : <RotateCcw />,
-          label: cancellable ? translate('cancelEngagement') : translate('resume'),
-          onSelect: () => onCommand(cancellable ? 'cancel' : 'resume', engagement),
+          tone: cancellation === 'cancel' ? 'destructive' : 'success',
+          icon: cancellation === 'cancel' ? <Ban /> : <RotateCcw />,
+          label: cancellation === 'cancel' ? translate('cancelEngagement') : translate('resume'),
+          onSelect: () => onCommand(cancellation, engagement),
         },
       access.canWrite && {
         id: 'edit',

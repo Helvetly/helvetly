@@ -6,6 +6,7 @@ import type { Page } from '@/lib/clients'
 import { translate } from '@/lib/i18n'
 import { invoicesApi, type Decimal, type Unit, type VatCategory } from '@/lib/invoices'
 import { queryKeys } from '@/lib/queries'
+import { todayIn } from '@/lib/timezone'
 
 export type InvoiceLink = {
   id: string
@@ -82,6 +83,14 @@ export type Engagement = {
   attention: Attention[]
   created_at: string
   updated_at: string
+}
+
+export function cancellationAction({
+  status,
+  cancelled_on,
+}: Pick<Engagement, 'status' | 'cancelled_on'>) {
+  if (cancelled_on) return cancelled_on >= todayIn() ? 'resume' : null
+  return status === 'active' || status === 'scheduled' ? 'cancel' : null
 }
 
 /** No price: the work was paid on an invoice made elsewhere, and the engagement only tracks it. */
