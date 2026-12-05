@@ -41,7 +41,8 @@ try {
     const page = await browser.newPage()
     page.setDefaultTimeout(10000)
     await page.goto('http://127.0.0.1:' + server.address().port)
-    const results = await page.evaluate(async () => {
+    const unlock = Array.from(crypto.getRandomValues(new Uint8Array(32)))
+    const results = await page.evaluate(async (unlock) => {
       const worker = new Worker('/private-record.worker.mjs', { type: 'module' })
       const other = new Worker('/private-record.worker.mjs', { type: 'module' })
       function call(target, data) {
@@ -53,7 +54,7 @@ try {
             channel.port1.close()
             resolve(data)
           }
-          target.postMessage(data, [channel.port2])
+          target.postMessage({ unlockSecret: Uint8Array.from(unlock), ...data }, [channel.port2])
         })
       }
       try {
@@ -118,6 +119,12 @@ try {
             envelope: shared,
           }),
           substituted: await call(worker, { ...share, publicKey: sender.publicKey }),
+          locked: await call(other, { operation: 'load', context, unlockSecret: undefined }),
+          otherIdentity: await call(other, {
+            operation: 'load',
+            context,
+            unlockSecret: crypto.getRandomValues(new Uint8Array(32)),
+          }),
           overwrite: await call(worker, {
             operation: 'save',
             context,
@@ -132,7 +139,9 @@ try {
         worker.terminate()
         other.terminate()
       }
-    })
+    }, unlock)
+    assert.ok(results.locked.error)
+    assert.ok(results.otherIdentity.error)
     assert.equal(remoteEnvelope.length, 4426 + Buffer.byteLength('private-invoice-description'))
     assert.equal(remoteEnvelope.includes('private-invoice-description'), false)
     assert.deepEqual(results.received, [7, 0, 255])
@@ -145,7 +154,7 @@ try {
     assert.ok(results.export.error)
     await page.reload()
     const persisted = await page.evaluate(
-      () =>
+      (unlock) =>
         new Promise((resolve, reject) => {
           const worker = new Worker('/private-record.worker.mjs', { type: 'module' })
           const channel = new MessageChannel()
@@ -157,12 +166,38 @@ try {
             resolve(Array.from(new Uint8Array(data.result)))
           }
           worker.postMessage(
-            { operation: 'load', context: { workspace: 'firm', record: 'invoice', revision: '1' } },
+            {
+              operation: 'load',
+              unlockSecret: Uint8Array.from(unlock),
+              context: { workspace: 'firm', record: 'invoice', revision: '1' },
+            },
             [channel.port2],
           )
         }),
+      unlock,
     )
     assert.deepEqual(persisted, [73])
+    const keyShapes = await page.evaluate(async () => {
+      function result(request) {
+        return new Promise((resolve, reject) => {
+          request.onsuccess = () => resolve(request.result)
+          request.onerror = () => reject(request.error)
+        })
+      }
+      const db = await result(indexedDB.open('helvetly-private-record-experiment'))
+      try {
+        const rows = await result(db.transaction('keys').objectStore('keys').getAll())
+        return rows.map((row) => ({
+          fields: Object.keys(row).sort(),
+          encryptedBytes: row.wrapped instanceof ArrayBuffer && row.wrapped.byteLength > 16,
+        }))
+      } finally {
+        db.close()
+      }
+    })
+    assert.ok(keyShapes.length >= 2)
+    for (const row of keyShapes)
+      assert.deepEqual(row, { fields: ['iv', 'spki', 'wrapped'], encryptedBytes: true })
   } finally {
     await browser.close()
   }

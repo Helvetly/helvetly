@@ -33,7 +33,16 @@ async function storeOnce(db, store, id, value) {
 async function localOperation(data) {
   const db = await (storage ??= openStorage())
   const { workspace, record, revision } = data.context
-  const id = [workspace, record, revision]
+  // The secret must come from user-controlled unlock material outside this origin's persistent storage.
+  if (!(data.unlockSecret instanceof Uint8Array) || data.unlockSecret.length !== 32)
+    throw new Error('Unlock required')
+  const identity = new Uint8Array(await crypto.subtle.digest('SHA-256', data.unlockSecret)).toHex()
+  const wrappingKey = await crypto.subtle.importKey('raw', data.unlockSecret, 'AES-GCM', false, [
+    'wrapKey',
+    'unwrapKey',
+  ])
+  data.unlockSecret.fill(0)
+  const id = [identity, workspace, record, revision]
   const remote = data.operation === 'push' || data.operation === 'pull'
   let url
   if (remote) {
@@ -44,37 +53,58 @@ async function localOperation(data) {
     url = `/api/v1/private-records/${workspace}/${record}/${revision}`
   }
   const read = (store, key) => requestResult(db.transaction(store).objectStore(store).get(key))
-  // Serialize enrollment across tabs so concurrent first writes keep the same device key.
-  const keys = await navigator.locks.request(
-    'helvetly-private-record-key:' + workspace,
-    async () => {
-      const existing = await read('keys', workspace)
-      if (existing) return existing
-      if (data.operation === 'load' || data.operation === 'openShared' || data.operation === 'pull')
-        throw new Error('Missing device key')
-      const pair = await crypto.subtle.generateKey('ML-KEM-768', false, [
-        'encapsulateKey',
-        'decapsulateKey',
-      ])
-      await storeOnce(db, 'keys', workspace, pair)
-      return pair
-    },
-  )
-  let signingKeys
-  if (remote) {
-    const keyId = ['ML-DSA-65', workspace]
-    signingKeys = await navigator.locks.request(
-      'helvetly-private-signing-key:' + workspace,
-      async () => {
-        const existing = await read('keys', keyId)
-        if (existing) return existing
-        if (data.operation !== 'push') throw new Error('Missing signing identity')
-        const pair = await crypto.subtle.generateKey('ML-DSA-65', false, ['sign', 'verify'])
-        await storeOnce(db, 'keys', keyId, pair)
-        return pair
-      },
-    )
+  async function devicePair(algorithm, publicUsage, privateUsage, allowCreate) {
+    const address = [identity, workspace, algorithm]
+    return navigator.locks.request(JSON.stringify(address), async () => {
+      let stored = await read('keys', address)
+      let generated
+      if (!stored) {
+        if (!allowCreate) throw new Error('Unknown device identity')
+        generated = await crypto.subtle.generateKey(algorithm, true, [publicUsage, privateUsage])
+        stored = {
+          spki: await crypto.subtle.exportKey('spki', generated.publicKey),
+          iv: crypto.getRandomValues(new Uint8Array(12)),
+        }
+      }
+      const fingerprint = new Uint8Array(await crypto.subtle.digest('SHA-256', stored.spki)).toHex()
+      const additionalData = new TextEncoder().encode(
+        JSON.stringify(['helvetly/device-key/v1', ...address, fingerprint]),
+      )
+      const params = { name: 'AES-GCM', iv: stored.iv, additionalData }
+      if (generated) {
+        stored.wrapped = await crypto.subtle.wrapKey(
+          'pkcs8',
+          generated.privateKey,
+          wrappingKey,
+          params,
+        )
+        await storeOnce(db, 'keys', address, stored)
+      }
+      return {
+        privateKey: await crypto.subtle.unwrapKey(
+          'pkcs8',
+          stored.wrapped,
+          wrappingKey,
+          params,
+          algorithm,
+          false,
+          [privateUsage],
+        ),
+        publicKey: await crypto.subtle.importKey('spki', stored.spki, algorithm, true, [
+          publicUsage,
+        ]),
+      }
+    })
   }
+  const keys = await devicePair(
+    'ML-KEM-768',
+    'encapsulateKey',
+    'decapsulateKey',
+    ['push', 'save', 'recipient'].includes(data.operation),
+  )
+  const signingKeys = remote
+    ? await devicePair('ML-DSA-65', 'verify', 'sign', data.operation === 'push')
+    : undefined
   if (data.operation === 'pull') {
     const response = await fetch(url, { redirect: 'error', cache: 'no-store' })
     if (!response.ok) throw new Error('Private record read failed')
