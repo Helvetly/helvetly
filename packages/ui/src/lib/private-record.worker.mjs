@@ -1548,6 +1548,23 @@ async function runOperation(data) {
         result = true
         break
       }
+      case 'findInvoiceNumbering': {
+        const { workspace } = data.context
+        if (typeof workspace !== 'string' || !/^[A-Za-z0-9_-]+$/.test(workspace) || !data.user) throw new Error('Missing scope')
+        const response = await fetch('/api/v1/private-records/' + workspace + '?resource=invoice-numbering', {
+          redirect: 'error', cache: 'no-store', headers: { 'X-Helvetly-User': data.user },
+        })
+        if (!response.ok) throw new Error('Private numbering lookup failed')
+        const { data: rows } = JSON.parse(new TextDecoder().decode(await readPrivateBytes(response, 1024)))
+        if (!Array.isArray(rows) || rows.length > 1) throw new Error('Invalid private numbering directory')
+        result = null
+        if (rows.length) {
+          const context = { workspace, record: rows[0].record, revision: rows[0].revision }
+          await localOperation({ ...data, context, operation: 'ownerInvoiceNumberTag', number: 'key verification' })
+          result = context
+        }
+        break
+      }
       case 'initializeInvoiceNumbering': {
         const secret = crypto.getRandomValues(new Uint8Array(32))
         try {

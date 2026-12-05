@@ -36,6 +36,11 @@ const server = createServer(async (request, response) => {
     response.end(uploaded)
     return
   }
+  if (request.url === '/api/v1/private-records/firm?resource=invoice-numbering') {
+    const [, record, revision] = numberingPath?.split('/').slice(-3) ?? []
+    response.end(JSON.stringify({ data: numberingPath ? [{ record, revision }] : [] }))
+    return
+  }
   if (numberingPath && request.url === numberingPath + '/invoice-numbering-grants/member-b') {
     assert.equal(request.method, 'PUT')
     assert.equal(request.headers['x-helvetly-user'], 'member-a')
@@ -583,7 +588,7 @@ try {
               channel.port1.onmessage = ({ data }) => resolve(data)
               channel.port1.onmessageerror = reject
             })
-            for (const field of ['publicKey', 'expectedFingerprint', 'plaintext']) {
+            for (const field of ['publicKey', 'expectedFingerprint', 'plaintext', 'backup']) {
               if (input[field]) input[field] = Uint8Array.from(input[field]).buffer
             }
             worker.postMessage(
@@ -618,6 +623,16 @@ try {
     const member = (op, input) => invoke(recipientPage, 'member-b', memberSecret, op, input)
     const numbering = { workspace: 'firm', record: crypto.randomUUID(), revision: crypto.randomUUID() }
     assert.equal(await owner('initializeInvoiceNumbering', { context: numbering }), true)
+    const recoveredPage = await browser.newPage()
+    try {
+      await recoveredPage.goto(page.url())
+      const restore = (operation, input) => invoke(recoveredPage, 'member-a', unlock, operation, input)
+      assert.ok((await restore('findInvoiceNumbering', { context: numbering })).error)
+      assert.ok(!(await restore('restore', { context: numbering, backup: results.backup }))?.error)
+      assert.deepEqual(await restore('findInvoiceNumbering', { context: { workspace: 'firm' } }), numbering)
+    } finally {
+      await recoveredPage.close()
+    }
     const tagInput = { context: numbering, number: '2026/001' }
     const tag = await owner('ownerInvoiceNumberTag', tagInput)
     assert.equal(Object.keys(tag).length, 32)

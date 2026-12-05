@@ -219,6 +219,10 @@ func TestPrivateRecordHTTP(t *testing.T) {
 	path = numbering
 	call(owner, "GET", "", 200, nil)
 	call(member, "GET", "", 404, nil)
+	path = base + "?resource=invoice-numbering"
+	if err := json.Unmarshal(call(owner, "GET", "", 200, nil), &listing); err != nil || len(listing.Data) != 1 || listing.Data[0].Record != "ffe49a05-5f97-48d8-8093-b1c47c96c843" {
+		t.Fatalf("unexpected private numbering directory: %+v, %v", listing, err)
+	}
 	path = numbering + "/invoice-numbering-grants/" + member.userID
 	call(owner, "PUT", owner.csrf, 409, grant)
 	setScopes([]string{"write:invoices"})

@@ -81,7 +81,12 @@ func (q Q) PrivateRevisionAddresses(ctx context.Context, workspace, user, afterR
  WHERE workspace_id=$1 AND created_by=$2 AND (record_id,revision_id)>($3::uuid,$4::uuid)
  `
 	args := []any{workspace, user, afterRecord, afterRevision, resources}
-	query += " AND (read_resource='' OR read_resource=ANY($5::text[]))"
+	// Unclassified legacy records can never contain a numbering root.
+	if len(resources) == 1 && resources[0] == "invoice-numbering" {
+		query += " AND read_resource=ANY($5::text[])"
+	} else {
+		query += " AND (read_resource='' OR read_resource=ANY($5::text[]))"
+	}
 	if selectedRecord != "" {
 		query += " AND record_id=$6::uuid"
 		args = append(args, selectedRecord)
