@@ -55,6 +55,17 @@ test('a read-only member sees the workspace upload policy and cannot enable it',
     const item = await downloaded
     expect(item.suggestedFilename()).toBe(file.name)
     expect(await readFile((await item.path())!)).toEqual(file.buffer)
+    await expect(await role(['read:clients'])).toBeOK()
+    const document = '/api/v1/documents/' + saved.id
+    for (const path of [document + '?file_format=1', document + '/download', document + '/content']) {
+      const denied = await reader.api.request.get(path, { maxRedirects: 0 })
+      expect(denied.status()).toBe(403)
+      expect(denied.headers().location).toBeUndefined()
+    }
+    await reader.page.getByText(saved.name, { exact: true }).first().click({ button: 'right' })
+    const deniedRead = reader.page.waitForResponse(r => r.url().includes(saved.id + '?file_format=1'))
+    await reader.page.getByRole('menuitem', { name: /Download/ }).click()
+    expect((await deniedRead).status()).toBe(403)
   } finally {
     await reader.context.close()
   }
