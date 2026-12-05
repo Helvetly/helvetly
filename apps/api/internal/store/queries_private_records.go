@@ -596,22 +596,32 @@ func (q Q) SavePrivateDraftMigrationReceipt(ctx context.Context, workspace, reco
 	return err
 }
 
-// PrivateDraftSourceRemovable checks the encrypted head and the legacy relationships under the caller's draft lock.
-func (q Q) PrivateDraftSourceRemovable(ctx context.Context, workspace, owner, invoice, record, revision string, digest []byte) (bool, error) {
+// PrivateMigrationSnapshotReady locks the checked record until the source transaction commits.
+func (q Q) PrivateMigrationSnapshotReady(ctx context.Context, workspace, owner, record, revision, resource string, digest []byte) (bool, error) {
 	if err := q.lockPrivateRecord(ctx, workspace, record); err != nil {
 		return false, err
 	}
 	var ready bool
 	err := q.db.QueryRow(ctx, `SELECT EXISTS (
 		SELECT FROM private_record_revisions r WHERE r.workspace_id=$1 AND r.created_by=$2
-		AND r.record_id=$4 AND r.revision_id=$5 AND r.read_resource='invoices'
+		AND r.record_id=$3 AND r.revision_id=$4 AND r.read_resource=$5
 		AND r.invoice_number_tag IS NULL AND sha256(r.envelope)=$6
 		AND NOT EXISTS (SELECT FROM private_record_revisions c WHERE c.workspace_id=r.workspace_id
 			AND c.record_id=r.record_id AND c.parent_revision_id=r.revision_id)
 		FOR SHARE OF r)
 		AND NOT EXISTS (SELECT FROM private_record_revisions migrated
-			WHERE migrated.workspace_id=$1 AND migrated.record_id=$4 AND migrated.draft_migration_receipt IS NOT NULL)
-		AND NOT EXISTS (SELECT FROM approval_requests WHERE workspace_id=$1 AND doc_id=$3)
+			WHERE migrated.workspace_id=$1 AND migrated.record_id=$3 AND migrated.draft_migration_receipt IS NOT NULL)`,
+		workspace, owner, record, revision, resource, digest).Scan(&ready)
+	return ready, err
+}
+
+// PrivateDraftSourceRemovable checks the encrypted head and the legacy relationships under the caller's draft lock.
+func (q Q) PrivateDraftSourceRemovable(ctx context.Context, workspace, owner, invoice, record, revision string, digest []byte) (bool, error) {
+	ready, err := q.PrivateMigrationSnapshotReady(ctx, workspace, owner, record, revision, "invoices", digest)
+	if err != nil || !ready {
+		return ready, err
+	}
+	err = q.db.QueryRow(ctx, `SELECT NOT EXISTS (SELECT FROM approval_requests WHERE workspace_id=$1 AND doc_id=$3)
 		AND NOT EXISTS (SELECT FROM approval_authors WHERE workspace_id=$1 AND doc_id=$3 AND user_id<>$2)
 		AND NOT EXISTS (SELECT FROM document_links WHERE workspace_id=$1 AND target_type='invoice' AND target_id=$3)
 		AND NOT EXISTS (SELECT FROM financial_events WHERE workspace_id=$1 AND subject_type='invoice' AND subject_id=$3)
@@ -625,6 +635,19 @@ func (q Q) PrivateDraftSourceRemovable(ctx context.Context, workspace, owner, in
 		AND NOT EXISTS (SELECT FROM invoice_payment_requests WHERE invoice_id=$3)
 		AND NOT EXISTS (SELECT FROM payment_confirmations WHERE invoice_id=$3)
 		AND NOT EXISTS (SELECT FROM invoice_xml_exports WHERE invoice_id=$3)`,
-		workspace, owner, invoice, record, revision, digest).Scan(&ready)
+		workspace, owner, invoice).Scan(&ready)
 	return ready, err
+}
+
+// DeleteMigratedExpenseDraft removes the plaintext row after the caller locks the expense and verifies its copy.
+func (q Q) DeleteMigratedExpenseDraft(ctx context.Context, workspace, owner, expense string) (bool, error) {
+	tag, err := q.db.Exec(ctx, `DELETE FROM expenses e WHERE e.workspace_id=$1 AND e.id=$3
+		AND e.status='draft' AND e.deleted_at IS NULL
+		AND NOT EXISTS (SELECT FROM expense_receipts WHERE expense_id=e.id)
+		AND NOT EXISTS (SELECT FROM document_links WHERE workspace_id=$1 AND target_type='expense' AND target_id=e.id)
+		AND NOT EXISTS (SELECT FROM approval_requests WHERE workspace_id=$1 AND doc_id=e.id)
+		AND NOT EXISTS (SELECT FROM approval_authors WHERE workspace_id=$1 AND doc_id=e.id AND user_id<>$2)
+		AND NOT EXISTS (SELECT FROM financial_events WHERE workspace_id=$1 AND subject_type='expense' AND subject_id=e.id)`,
+		workspace, owner, expense)
+	return tag.RowsAffected() == 1, err
 }

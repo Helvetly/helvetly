@@ -426,6 +426,7 @@ func run() error {
 		if os.Getenv("HELVETLY_PRIVATE_RECORDS_EXPERIMENT") == "1" {
 			privaterecords.Register(mux, db, authSvc)
 			invoicesSvc.RegisterPrivateMigration(mux)
+			expensesSvc.RegisterPrivateMigration(mux)
 		}
 		customDomainsSvc.Register(mux)
 		dashboardSvc.Register(mux)

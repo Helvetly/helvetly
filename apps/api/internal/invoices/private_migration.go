@@ -1,49 +1,24 @@
 package invoices
 
 import (
-	"crypto/sha256"
-	"encoding/hex"
 	"net/http"
-	"regexp"
 
-	"helvetly.com/api/internal/auth"
+	"helvetly.com/api/internal/privaterecords"
 	"helvetly.com/api/internal/store"
 )
-
-var privateDraftID = regexp.MustCompile(`^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$`)
 
 func (s *Service) RegisterPrivateMigration(mux *http.ServeMux) {
 	s.handle(mux, "POST /api/v1/invoices/{id}/private-migration", s.migrateDraft)
 }
 
 func (s *Service) migrateDraft(w http.ResponseWriter, r *http.Request, sess store.Session) error {
-	if r.Header.Get("X-Helvetly-Workspace") != sess.Workspace.ID || r.Header.Get("X-Helvetly-User") != sess.User.ID {
-		w.WriteHeader(http.StatusForbidden)
-		return nil
-	}
-	if !auth.PrivateReadScope(w, r, sess) {
-		return nil
-	}
-	var snapshot struct {
-		Record   string `json:"record"`
-		Revision string `json:"revision"`
-		Digest   string `json:"digest"`
-	}
-	r.Body = http.MaxBytesReader(w, r.Body, 1024)
-	if !s.auth.Decode(w, r, &snapshot) {
-		return nil
-	}
-	expected := r.Header.Get("If-Match")
-	digest, err := hex.DecodeString(snapshot.Digest)
-	if expected == "" || !privateDraftID.MatchString(snapshot.Record) ||
-		!privateDraftID.MatchString(snapshot.Revision) || err != nil || len(digest) != sha256.Size {
-		w.WriteHeader(http.StatusBadRequest)
+	snapshot, ok := privaterecords.ReadDraftMigration(w, r, sess, s.auth.Decode)
+	if !ok {
 		return nil
 	}
 	ctx, id := r.Context(), r.PathValue("id")
-	receipt := sha256.Sum256([]byte("helvetly/draft-migration/v1\x00" + id + "\x00" + expected + "\x00" + hex.EncodeToString(digest)))
 	status := http.StatusConflict
-	err = s.db.Tx(ctx, func(q store.Q) error {
+	err := s.db.Tx(ctx, func(q store.Q) error {
 		if err := q.LockInvoiceSettings(ctx, sess.Workspace.ID); err != nil {
 			return err
 		}
@@ -55,7 +30,7 @@ func (s *Service) migrateDraft(w http.ResponseWriter, r *http.Request, sess stor
 			status = http.StatusForbidden
 			return nil
 		}
-		replayed, err := q.PrivateDraftMigrationReplayed(ctx, sess.Workspace.ID, sess.User.ID, snapshot.Record, snapshot.Revision, receipt[:])
+		replayed, err := q.PrivateDraftMigrationReplayed(ctx, sess.Workspace.ID, sess.User.ID, snapshot.Record, snapshot.Revision, snapshot.Receipt[:])
 		if err != nil {
 			return err
 		}
@@ -76,11 +51,11 @@ func (s *Service) migrateDraft(w http.ResponseWriter, r *http.Request, sess stor
 		if err != nil {
 			return err
 		}
-		if expected != version {
+		if snapshot.Version != version {
 			status = http.StatusPreconditionFailed
 			return nil
 		}
-		ready, err := q.PrivateDraftSourceRemovable(ctx, sess.Workspace.ID, sess.User.ID, id, snapshot.Record, snapshot.Revision, digest)
+		ready, err := q.PrivateDraftSourceRemovable(ctx, sess.Workspace.ID, sess.User.ID, id, snapshot.Record, snapshot.Revision, snapshot.Digest)
 		if err != nil || !ready {
 			return err
 		}
@@ -91,7 +66,7 @@ func (s *Service) migrateDraft(w http.ResponseWriter, r *http.Request, sess stor
 		if err := s.approvals.Forget(ctx, q, sess.Workspace.ID, id); err != nil {
 			return err
 		}
-		if err := q.SavePrivateDraftMigrationReceipt(ctx, sess.Workspace.ID, snapshot.Record, snapshot.Revision, receipt[:]); err != nil {
+		if err := q.SavePrivateDraftMigrationReceipt(ctx, sess.Workspace.ID, snapshot.Record, snapshot.Revision, snapshot.Receipt[:]); err != nil {
 			return err
 		}
 		status = http.StatusNoContent

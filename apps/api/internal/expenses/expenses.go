@@ -174,6 +174,14 @@ func (s *Service) respond(w http.ResponseWriter, r *http.Request, sess store.Ses
 		return err
 	}
 	localize(language(r), e.Category)
+	if e.Status == "draft" && r.Method == http.MethodGet {
+		version, err := expenseDraftETag(e)
+		if err != nil {
+			return err
+		}
+		w.Header().Set("ETag", version)
+		w.Header().Set("Cache-Control", "private, no-store")
+	}
 	auth.WriteJSON(w, status, data(e))
 	return nil
 }

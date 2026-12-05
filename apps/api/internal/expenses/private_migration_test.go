@@ -1,0 +1,77 @@
+package expenses
+
+import (
+	"bytes"
+	"crypto/sha256"
+	"encoding/hex"
+	"net/http"
+	"testing"
+)
+
+func TestPrivateExpenseDraftMigration(t *testing.T) {
+	e := newEnv(t)
+	owner := e.workspace()
+	admin := e.join(owner.workspace, "admin")
+	plain := e.create(owner, map[string]any{"supplier_name": "Private source example"})
+	source := "/api/v1/expenses/" + plain.ID
+	const record = "00000000-0000-4000-8000-000000000021"
+	const revision = "00000000-0000-4000-8000-000000000022"
+	ciphertext := make([]byte, 4427)
+	ciphertext[0] = 2
+	digest := sha256.Sum256(ciphertext)
+	body := map[string]string{"record": record, "revision": revision, "digest": hex.EncodeToString(digest[:])}
+	version := func() string {
+		t.Helper()
+		res, raw := e.send(owner, "GET", source, nil, "")
+		if tag := res.Header.Get("ETag"); res.StatusCode == http.StatusOK && tag != "" {
+			return tag
+		}
+		t.Fatalf("draft version missing: %d %s", res.StatusCode, raw)
+		return ""
+	}
+	finalize := func(actor *browser, tag string, want int) {
+		t.Helper()
+		res, raw := e.send(actor, "POST", source+"/private-migration", body, "", http.Header{
+			"X-Helvetly-Workspace": {actor.workspace},
+			"X-Helvetly-User":      {actor.user},
+			"If-Match":             {tag},
+		})
+		if res.StatusCode != want {
+			t.Fatalf("migration: %d want %d: %s", res.StatusCode, want, raw)
+		}
+	}
+	initial := version()
+	finalize(admin, initial, http.StatusForbidden)
+	finalize(owner, initial, http.StatusConflict)
+	if ok, err := e.st.AddPrivateRevision(t.Context(), owner.workspace, owner.user, record, revision, ciphertext, "expenses"); err != nil || !ok {
+		t.Fatalf("store private revision: %t %v", ok, err)
+	}
+	e.do(owner, "PATCH", source, map[string]any{"note": "Changed after verification"}, http.StatusOK, nil)
+	finalize(owner, initial, http.StatusPreconditionFailed)
+	current := version()
+	finalize(owner, current, http.StatusNoContent)
+	finalize(owner, current, http.StatusNoContent)
+	var originals int
+	if err := e.raw.QueryRow(t.Context(), "SELECT count(*) FROM expenses WHERE workspace_id=$1 AND id=$2", owner.workspace, plain.ID).Scan(&originals); err != nil || originals != 0 {
+		t.Fatalf("plaintext row retained: %d %v", originals, err)
+	}
+	got, err := e.st.PrivateRevision(t.Context(), owner.workspace, owner.user, record, revision, []string{"expenses"})
+	if err != nil || !bytes.Equal(got, ciphertext) {
+		t.Fatalf("encrypted revision lost: %v", err)
+	}
+	attached := e.create(owner, map[string]any{})
+	if response := e.upload(owner, attached.ID, "receipt.pdf", pdf); response.StatusCode != http.StatusCreated {
+		t.Fatalf("add receipt: %d", response.StatusCode)
+	}
+	const attachedRecord = "00000000-0000-4000-8000-000000000023"
+	if ok, err := e.st.AddPrivateRevision(t.Context(), owner.workspace, owner.user, attachedRecord, revision, ciphertext, "expenses"); err != nil || !ok {
+		t.Fatalf("store snapshot of expense with receipt: %t %v", ok, err)
+	}
+	body["record"] = attachedRecord
+	source = "/api/v1/expenses/" + attached.ID
+	finalize(owner, version(), http.StatusConflict)
+	e.do(owner, "GET", source, nil, http.StatusOK, nil)
+	if len(e.files.receiptKeys()) != 1 {
+		t.Fatal("migration changed the receipt object")
+	}
+}
