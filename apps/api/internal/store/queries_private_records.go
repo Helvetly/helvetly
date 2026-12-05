@@ -20,6 +20,19 @@ func (s *Store) AddPrivateRevision(ctx context.Context, workspace, user, record,
 	return added, err
 }
 
+// ReplayPrivateRevision only acknowledges identical ciphertext under the requested
+// scope. An authenticated author can tighten an unclassified legacy revision once.
+func (q Q) ReplayPrivateRevision(ctx context.Context, workspace, user, record, revision string, envelope []byte, resource string) (bool, error) {
+	var ok bool
+	err := q.db.QueryRow(ctx, `WITH tightened AS (
+ UPDATE private_record_revisions SET read_resource=$6
+ WHERE workspace_id=$1 AND created_by=$2 AND record_id=$3 AND revision_id=$4 AND envelope=$5 AND read_resource='' AND $6<>''
+ RETURNING 1)
+ SELECT EXISTS(SELECT FROM tightened) OR EXISTS(SELECT FROM private_record_revisions
+ WHERE workspace_id=$1 AND created_by=$2 AND record_id=$3 AND revision_id=$4 AND envelope=$5 AND read_resource=$6)`, workspace, user, record, revision, envelope, resource).Scan(&ok)
+	return ok, err
+}
+
 func (q Q) PrivateRevision(ctx context.Context, workspace, user, record, revision string, resources []string) ([]byte, error) {
 	var b []byte
 	err := q.db.QueryRow(ctx, `SELECT envelope FROM private_record_revisions WHERE workspace_id=$1 AND created_by=$2 AND record_id=$3 AND revision_id=$4 AND (read_resource='' OR read_resource=ANY($5::text[]))`, workspace, user, record, revision, resources).Scan(&b)

@@ -163,6 +163,20 @@ func TestPrivateRecordHTTP(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
+	legacyPath := base + "/a1dfd8dc-0165-4327-a889-46d9c623193d/" + address.Revision
+	path = legacyPath
+	setScopes([]string{"read:invoices", "read:expenses"})
+	call(member, "PUT", member.csrf, 201, body)
+	scopeHeader = "invoices"
+	call(member, "PUT", member.csrf, 409, changed)
+	call(member, "PUT", member.csrf, 204, body)
+	call(member, "PUT", member.csrf, 204, body)
+	scopeHeader = "expenses"
+	call(member, "PUT", member.csrf, 409, body)
+	scopeHeader = ""
+	call(member, "PUT", member.csrf, 409, body)
+	setScopes([]string{"read:expenses"})
+	call(member, "GET", "", 404, nil)
 	settingsPath := base + "/651f3ea4-4158-4f8e-9130-5e13102010d1/" + address.Revision
 	path = settingsPath
 	scopeHeader = "invoice-settings"
