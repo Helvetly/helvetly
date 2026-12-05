@@ -459,7 +459,20 @@ async function localOperation(data, verifiedReceipt, expenseParent) {
       includeDraftDigest: true,
     })
     if (digest !== reviewedDigest) throw new Error('Reviewed invoice changed')
-    const opening = verifying ? data.opening : crypto.getRandomValues(new Uint8Array(32)).toHex()
+    let opening = data.opening
+    if (!verifying) {
+      // A lost response can be retried from the unlock file, even in a restored profile.
+      const secret = new Uint8Array(await data.keyFile.arrayBuffer())
+      try {
+        const root = await crypto.subtle.importKey('raw', secret, 'HKDF', false, ['deriveBits'])
+        const info = new TextEncoder().encode(JSON.stringify([workspace, record, revision, digest, requestId, reviewer, decision]))
+        opening = new Uint8Array(await crypto.subtle.deriveBits({
+          name: 'HKDF', hash: 'SHA-384', salt: new TextEncoder().encode('helvetly/review-opening-key/v1'), info,
+        }, root, 256)).toHex()
+      } finally {
+        secret.fill(0)
+      }
+    }
     if (typeof opening !== 'string' || !/^[0-9a-f]{64}$/.test(opening)) throw new Error('Invalid review opening')
     const commitment = new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(
       JSON.stringify(['helvetly/invoice-review-opening/v1', opening, decision]),

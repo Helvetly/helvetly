@@ -281,7 +281,7 @@ test('two profiles with restored keys initialize one private settings revision',
       expect(openedReview.digest).toBe(reviewedDraft.digest)
       const requestId = openedReview.requestId
       expect(await (await openReview(reviewedDraft.digest)).json()).toBe(requestId)
-      const signReview = (reviewedDigest: string) => page.evaluate(runNumberingWorker, {
+      const signReview = (reviewedDigest: string, profile = page) => profile.evaluate(runNumberingWorker, {
         workerURL: ownerWorkerURL, bytes: Array.from(key.buffer), message: {
           operation: 'signInvoiceReview', context: draft, invoiceId: draft.record, user: ownerSession.user.id,
           requestId, decision: 'approve', reviewedDigest,
@@ -289,6 +289,10 @@ test('two profiles with restored keys initialize one private settings revision',
       })
       await expect(signReview('0'.repeat(64))).rejects.toThrow('Private record operation failed')
       const signed = await signReview(reviewedDraft.digest) as { signature: number[]; publicKey: number[]; opening: string; commitment: string }
+      const recoveredReview = await signReview(reviewedDraft.digest, other) as typeof signed
+      expect(recoveredReview.opening).toBe(signed.opening)
+      expect(recoveredReview.commitment).toBe(signed.commitment)
+      expect(recoveredReview.publicKey).toEqual(signed.publicKey)
       const reviewKey = createPublicKey({ format: 'der', type: 'spki', key: Buffer.from(signed.publicKey) })
       const verifyReview = (request: string, decision: string) => verify(null, Buffer.from(JSON.stringify([
         'helvetly/invoice-review/v2', workspace, draft.record, draft.revision, reviewedDraft.digest,
@@ -327,24 +331,29 @@ test('two profiles with restored keys initialize one private settings revision',
       expect(await verifyOwnerReview({})).toBe(true)
       await expect(verifyOwnerReview({ reviewerFingerprint: Array(32).fill(0) })).rejects.toThrow()
       await expect(verifyOwnerReview({ reviewer: reader.id })).rejects.toThrow()
-      const reviewShared = (fingerprint = fingerprintBytes) => reader.page.evaluate(runNumberingWorker, {
+      const reviewShared = (fingerprint = fingerprintBytes, decision = 'reject') => reader.page.evaluate(runNumberingWorker, {
         workerURL, bytes: Array.from(readerKey.buffer), message: {
           operation: 'signInvoiceReview', context: draft, invoiceId: draft.record, user: reader.id,
           draftGrant: { author: ownerSession.user.id, expectedFingerprint: fingerprint },
-          requestId, decision: 'reject', reviewedDigest: reviewedDraft.digest,
+          requestId, decision, reviewedDigest: reviewedDraft.digest,
         },
       })
       await expect(reviewShared(Array(32).fill(0))).rejects.toThrow()
       const readerReview = await reviewShared() as { publicKey: number[]; signature: number[]; commitment: string }
       expect(createHash('sha256').update(Buffer.from(readerReview.publicKey)).digest('hex')).toBe(readerReviewFingerprint)
-      const submitReview = (commitment = readerReview.commitment) => reader.api.request.put('/api/v1/private-records/' + workspace + '/' + draft.record + '/' + draft.revision + '/review-decision', {
+      const submitReview = (commitment = readerReview.commitment, signature = readerReview.signature) => reader.api.request.put('/api/v1/private-records/' + workspace + '/' + draft.record + '/' + draft.revision + '/review-decision', {
         headers: { 'X-CSRF-Token': reader.api.csrf, 'X-Helvetly-Workspace': workspace, 'X-Helvetly-User': reader.id },
         data: { requestId, commitment: Buffer.from(commitment, 'hex').toString('base64'), publicKey: Buffer.from(readerReview.publicKey).toString('base64'),
-          signature: Buffer.from(readerReview.signature).toString('base64') },
+          signature: Buffer.from(signature).toString('base64') },
       })
       expect((await submitReview('0'.repeat(64))).status()).toBe(409)
       expect((await submitReview()).status()).toBe(204)
-      expect((await submitReview()).status()).toBe(204)
+      const retried = await reviewShared() as typeof readerReview
+      expect(retried.commitment).toBe(readerReview.commitment)
+      expect((await submitReview(retried.commitment, retried.signature)).status()).toBe(204)
+      const changed = await reviewShared(fingerprintBytes, 'approve') as typeof readerReview
+      expect(changed.commitment).not.toBe(readerReview.commitment)
+      expect((await submitReview(changed.commitment, changed.signature)).status()).toBe(409)
       const prepared = await reader.page.evaluate(runNumberingWorker, { workerURL, bytes: Array.from(readerKey.buffer),
         message: { operation: 'openGrantedCounterAdvance', prepareNumber: true, context: { workspace, record, revision },
           settingsRevision: { workspace, record: sharedSettings.get('record'), revision: sharedSettings.get('revision') },
