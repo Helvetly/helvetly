@@ -426,6 +426,53 @@ self.onmessage = async ({ data, ports }) => {
     const keys = await device
     let result
     switch (data.operation) {
+      case 'findInvoiceSettings': {
+        const { workspace } = data.context
+        if (typeof workspace !== 'string' || !/^[A-Za-z0-9_-]+$/.test(workspace))
+          throw new Error('Invalid workspace')
+        const heads = new Map(),
+          parents = new Set()
+        let cursor = ''
+        do {
+          const response = await fetch('/api/v1/private-records/' + workspace + cursor, {
+            cache: 'no-store',
+            redirect: 'error',
+            headers: { 'X-Helvetly-User': data.user },
+          })
+          if (!response.ok) throw new Error('Private revision listing failed')
+          const { data: addresses } = await response.json()
+          if (!Array.isArray(addresses) || addresses.length > 100)
+            throw new Error('Invalid revision listing')
+          for (const { record, revision } of addresses) {
+            const context = { workspace, record, revision }
+            const bytes = await localOperation({ ...data, context, operation: 'pull' })
+            let manifest
+            try {
+              manifest = JSON.parse(new TextDecoder().decode(bytes))
+            } catch {
+              continue
+            }
+            if (manifest?.type !== 'invoice-settings') continue
+            heads.set(record + '/' + revision, context)
+            if (manifest.previous_revision) parents.add(record + '/' + manifest.previous_revision)
+          }
+          const last = addresses.at(-1)
+          const next =
+            addresses.length === 100
+              ? '?' +
+                new URLSearchParams({ after_record: last.record, after_revision: last.revision })
+              : ''
+          if (next && next <= cursor) throw new Error('Invalid revision cursor')
+          cursor = next
+        } while (cursor)
+        for (const parent of parents) {
+          if (!heads.delete(parent)) throw new Error('Incomplete settings history')
+        }
+        if (heads.size > 1 || (parents.size && !heads.size))
+          throw new Error('Ambiguous private settings history')
+        result = heads.values().next().value ?? null
+        break
+      }
       case 'readInvoiceText':
       case 'updateInvoiceText':
       case 'readInvoiceSettings': {
