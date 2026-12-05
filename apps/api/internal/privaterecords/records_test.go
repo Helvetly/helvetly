@@ -17,6 +17,7 @@ import (
 	"net/http"
 	"net/http/cookiejar"
 	"net/http/httptest"
+	"net/http/httptrace"
 	"net/url"
 	"strings"
 	"testing"
@@ -277,6 +278,42 @@ func TestPrivateRecordHTTP(t *testing.T) {
 			t.Fatal("restricted root listed")
 		}
 	}
+	if _, err := raw.Exec(t.Context(), "UPDATE workspace_members SET role='owner',scopes=NULL WHERE workspace_id=$1 AND user_id=$2", ws, owner.userID); err != nil {
+		t.Fatal(err)
+	}
+	path = itemPath + "/invoice-grants/" + member.userID
+	// The server has accepted the session when it asks for the encrypted grant body.
+	demotion := make(chan error, 1)
+	trace := &httptrace.ClientTrace{Got100Continue: func() {
+		_, err := raw.Exec(t.Context(), "UPDATE workspace_members SET role='member',scopes=ARRAY['read:invoices'] WHERE workspace_id=$1 AND user_id=$2", ws, owner.userID)
+		demotion <- err
+	}}
+	req, err := http.NewRequestWithContext(httptrace.WithClientTrace(t.Context(), trace), "PUT", path, bytes.NewReader(grant))
+	if err != nil {
+		t.Fatal(err)
+	}
+	req.Header.Set("Expect", "100-continue")
+	req.Header.Set("Content-Type", "application/octet-stream")
+	req.Header.Set("X-CSRF-Token", owner.csrf)
+	req.Header.Set("X-Helvetly-User", owner.userID)
+	res, err := owner.c.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	res.Body.Close()
+	if res.StatusCode != http.StatusForbidden {
+		t.Fatalf("grant during demotion: %d", res.StatusCode)
+	}
+	select {
+	case err := <-demotion:
+		if err != nil {
+			t.Fatal(err)
+		}
+	default:
+		t.Fatal("server did not request grant body")
+	}
+	path = itemPath + "/invoice-grant"
+	call(member, "GET", "", 404, nil)
 	if _, err := raw.Exec(t.Context(), "UPDATE workspace_members SET role='owner',scopes=NULL WHERE workspace_id=$1 AND user_id=$2", ws, owner.userID); err != nil {
 		t.Fatal(err)
 	}

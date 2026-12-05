@@ -206,28 +206,38 @@ func Register(mux *http.ServeMux, db *store.Store, authentication *auth.Service)
 			w.WriteHeader(403)
 			return
 		}
-		if r.Method == http.MethodDelete {
-			err := db.RevokePrivateRevisionGrant(r.Context(), s.Workspace.ID, s.User.ID, r.PathValue("record"), r.PathValue("revision"), r.PathValue("recipient"))
-			if err != nil {
-				w.WriteHeader(500)
+		var grant []byte
+		var err error
+		if r.Method == http.MethodPut {
+			if r.Header.Get("Content-Type") != "application/octet-stream" {
+				w.WriteHeader(415)
 				return
 			}
-			w.WriteHeader(http.StatusNoContent)
-			return
-		}
-		if r.Header.Get("Content-Type") != "application/octet-stream" {
-			w.WriteHeader(415)
-			return
-		}
-		grant, err := io.ReadAll(http.MaxBytesReader(w, r.Body, 6432))
-		if err != nil || len(grant) != 6432 || grant[0] != 2 {
-			w.WriteHeader(400)
-			return
+			grant, err = io.ReadAll(http.MaxBytesReader(w, r.Body, 6432))
+			if err != nil || len(grant) != 6432 || grant[0] != 2 {
+				w.WriteHeader(400)
+				return
+			}
 		}
 		recipient := r.PathValue("recipient")
-		var ok bool
+		status := http.StatusForbidden
 		err = db.Tx(r.Context(), func(q store.Q) error {
-			role, scopes, err := q.LockMemberAccess(r.Context(), s.Workspace.ID, recipient)
+			role, scopes, err := q.LockMemberAccess(r.Context(), s.Workspace.ID, s.User.ID)
+			if errors.Is(err, store.ErrNotFound) {
+				return nil
+			}
+			if err != nil {
+				return err
+			}
+			if !permissions.Allows(role, scopes, "write:invoices") {
+				return nil
+			}
+			if r.Method == http.MethodDelete {
+				status = http.StatusNoContent
+				return q.RevokePrivateRevisionGrant(r.Context(), s.Workspace.ID, s.User.ID, r.PathValue("record"), r.PathValue("revision"), recipient)
+			}
+			status = http.StatusConflict
+			role, scopes, err = q.LockMemberAccess(r.Context(), s.Workspace.ID, recipient)
 			if errors.Is(err, store.ErrNotFound) {
 				return nil
 			}
@@ -237,18 +247,17 @@ func Register(mux *http.ServeMux, db *store.Store, authentication *auth.Service)
 			if !permissions.Allows(role, scopes, "read:invoices") {
 				return nil
 			}
-			ok, err = q.GrantPrivateRevision(r.Context(), s.Workspace.ID, s.User.ID, r.PathValue("record"), r.PathValue("revision"), recipient, grant)
+			ok, err := q.GrantPrivateRevision(r.Context(), s.Workspace.ID, s.User.ID, r.PathValue("record"), r.PathValue("revision"), recipient, grant)
+			if ok {
+				status = http.StatusNoContent
+			}
 			return err
 		})
 		if err != nil {
 			w.WriteHeader(500)
 			return
 		}
-		if !ok {
-			w.WriteHeader(409)
-			return
-		}
-		w.WriteHeader(204)
+		w.WriteHeader(status)
 	})
 	mux.Handle("PUT /api/v1/private-records/{workspace}/{record}/{revision}/invoice-grants/{recipient}", grantHandler)
 	mux.Handle("DELETE /api/v1/private-records/{workspace}/{record}/{revision}/invoice-grants/{recipient}", grantHandler)
