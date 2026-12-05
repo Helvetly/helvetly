@@ -14,6 +14,7 @@ import { privateInvoicePreview } from '@/lib/private-invoice-preview'
 export function PrivateNewDraft({ workspace, user, onCreated }: { workspace: string; user: string; onCreated: (id: string) => void }) {
   const canReadSettings = useCan('read:invoice-settings')
   const [lineIds, setLineIds] = useState(() => [crypto.randomUUID()])
+  const [issueDate, setIssueDate] = useState('')
   const [busy, setBusy] = useState(false)
   const [failed, setFailed] = useState(false)
   const [context] = useState(() => ({ workspace, record: crypto.randomUUID(), revision: crypto.randomUUID() }))
@@ -40,14 +41,18 @@ export function PrivateNewDraft({ workspace, user, onCreated }: { workspace: str
         }
       })
       const totals = await privateInvoicePreview({ lines, discount_percent: '0', currency, vat_mode: 'exclusive' }, new AbortController().signal)
-      const buyerField = (name: string) => String(values.get(name) ?? '').trim()
-      const buyer: Party = {
-        name: buyerField('buyerName'), street: buyerField('street'), street_number: buyerField('street_number'),
-        apt: null, zip: buyerField('zip'), city: buyerField('city'), country: buyerField('country'),
-        vat_number: buyerField('vat_number') || null, email: buyerField('email') || null,
+      function party(side: 'seller' | 'buyer'): Party | null {
+        const field = (name: string) => String(values.get(side + '-' + name) ?? '').trim()
+        const result = {
+          name: field('name'), street: field('street'), street_number: field('street_number'), apt: null,
+          zip: field('zip'), city: field('city'), country: field('country'),
+          vat_number: field('vat_number') || null, email: field('email') || null,
+        }
+        return Object.values(result).some(Boolean) ? result : null
       }
       const invoice = {
-        ...totals, buyer: Object.values(buyer).some(Boolean) ? buyer : null, currency, id: context.record, kind: 'invoice', status: 'draft', vat_mode: 'exclusive',
+        ...totals, seller: party('seller'), buyer: party('buyer'),
+        issue_date: issueDate, due_date: String(values.get('due_date') ?? ''), currency, id: context.record, kind: 'invoice', status: 'draft', vat_mode: 'exclusive',
         lines: lines.map((line, i) => ({ ...line, ...totals.lines[i], id: lineIds[i] })), prepayments: [], discount_percent: '0',
       }
       const saved = canReadSettings ? localStorage.getItem(JSON.stringify(['helvetly.private-invoice-text', workspace, user])) : null
@@ -64,17 +69,19 @@ export function PrivateNewDraft({ workspace, user, onCreated }: { workspace: str
     <summary>{translate('newInvoice')}</summary>
     <form onSubmit={save}>
       <fieldset disabled={busy}>
-        <fieldset>
-          <legend>{translate('billTo')}</legend>
-          <label>{translate('name')}<Input name="buyerName" /></label>
-          <label>{translate('street')}<Input name="street" /></label>
-          <label>{translate('number')}<Input name="street_number" /></label>
-          <label>{translate('postcode')}<Input name="zip" /></label>
-          <label>{translate('city')}<Input name="city" /></label>
-          <label>{translate('country')}<Input name="country" placeholder="CH" pattern="[A-Z]{2}" /></label>
-          <label>{translate('vatNumber')}<Input name="vat_number" /></label>
-          <label>{translate('email')}<Input name="email" type="email" /></label>
-        </fieldset>
+        {(['buyer', 'seller'] as const).map(side => <fieldset key={side}>
+          <legend>{translate(side === 'buyer' ? 'billTo' : 'billedBy')}</legend>
+          <label>{translate('name')}<Input name={side + '-name'} /></label>
+          <label>{translate('street')}<Input name={side + '-street'} /></label>
+          <label>{translate('number')}<Input name={side + '-street_number'} /></label>
+          <label>{translate('postcode')}<Input name={side + '-zip'} /></label>
+          <label>{translate('city')}<Input name={side + '-city'} /></label>
+          <label>{translate('country')}<Input name={side + '-country'} placeholder="CH" pattern="[A-Z]{2}" /></label>
+          <label>{translate('vatNumber')}<Input name={side + '-vat_number'} /></label>
+          <label>{translate('email')}<Input name={side + '-email'} type="email" /></label>
+        </fieldset>)}
+        <label>{translate('issueDate')}<Input name="issue_date" type="date" value={issueDate} onChange={event => setIssueDate(event.target.value)} /></label>
+        <label>{translate('dueDate')}<Input name="due_date" type="date" min={issueDate || undefined} /></label>
         <label>{translate('currency')}<Input required name="currency" pattern="[A-Z]{3}" defaultValue="CHF" /></label>
         {lineIds.map((id, index) => <div key={id}>
           <label>{translate('description')}<Input required name={`description-${id}`} maxLength={2000} /></label>

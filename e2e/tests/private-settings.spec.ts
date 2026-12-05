@@ -232,6 +232,9 @@ test('a delayed settings save preserves the newer revision verified in another t
     expect(await page.evaluate(k => localStorage.getItem(k), snapshotKey)).toBe(latest)
     await tab.goto('/invoices/snapshot/')
     await tab.getByText('New invoice', { exact: true }).click()
+    await tab.getByRole('group', { name: 'Billed by' }).getByLabel('Name', { exact: true }).fill('Private seller')
+    await tab.getByLabel('Issue date').fill('2026-12-01')
+    await tab.getByLabel('Due date').fill('2026-12-31')
     await tab.getByLabel('Description', { exact: true }).fill('Service')
     await tab.getByLabel('Unit price', { exact: true }).fill('15')
     await tab.getByLabel(/Select your unlock file to create/).setInputFiles(key)
@@ -240,7 +243,9 @@ test('a delayed settings save preserves the newer revision verified in another t
     await tab.reload()
     await tab.getByLabel('Open encrypted snapshot', { exact: true }).setInputFiles(key)
     await expect(tab.getByText('Second edit', { exact: true })).toBeVisible()
-    expect(JSON.parse(await tab.locator('pre').textContent() ?? '').footer).toBe('Second edit')
+    expect(JSON.parse(await tab.locator('pre').textContent() ?? '')).toMatchObject({
+      seller: { name: 'Private seller' }, issue_date: '2026-12-01', due_date: '2026-12-31', footer: 'Second edit',
+    })
     const downloading = tab.waitForEvent('download')
     await tab.getByRole('button', { name: 'PDF preview' }).click()
     const download = await downloading
