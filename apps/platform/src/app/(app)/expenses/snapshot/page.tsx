@@ -33,9 +33,10 @@ export default function Page() {
 }
 
 type Revision = { record: string; revision: string }
-type ExpenseEntry = Revision & { label: string }
+type ExpenseEntry = Revision & { label: string; deductionYear: string | null }
 
 function ExpenseDirectory({ workspace, user }: { workspace: string; user: string }) {
+  const [taxYear, setTaxYear] = useState('')
   const [items, setItems] = useState<ExpenseEntry[]>()
   const [after, setAfter] = useState<Revision | null>(null)
   const [key, setKey] = useState<File>()
@@ -53,6 +54,7 @@ function ExpenseDirectory({ workspace, user }: { workspace: string; user: string
       setAfter(result.after)
     } catch { setFailed(true) } finally { setBusy(false) }
   }
+  const visible = taxYear ? items?.filter(item => item.deductionYear === taxYear) : items
   return <details>
     <summary>{translate('privateExpenseDirectory')}</summary>
     <label>{translate('unlockFile')}<Input type="file" disabled={busy} onChange={event => {
@@ -60,8 +62,9 @@ function ExpenseDirectory({ workspace, user }: { workspace: string; user: string
       setKey(file)
       if (file) void load(file, null)
     }} /></label>
-    {items?.length === 0 && !after && <p>{translate('noExpensesYet')}</p>}
-    {items && <ul>{items.map(({ record, revision, label }) => <li key={record + revision}>
+    {items && <label>{translate('privateDeduction')} · {translate('taxYear')}<Input type="number" min="2000" max="2100" value={taxYear} onChange={event => setTaxYear(event.target.value)} /></label>}
+    {visible?.length === 0 && !after && <p>{translate('noExpensesYet')}</p>}
+    {visible && <ul>{visible.map(({ record, revision, label }) => <li key={record + revision}>
       <a href={'#' + new URLSearchParams({ record, revision })}>{label} · {revision}</a>
     </li>)}</ul>}
     {(after || failed) && key && <Button type="button" disabled={busy} onClick={() => void load(key, after)}>{translate(failed ? 'retry' : 'next')}</Button>}

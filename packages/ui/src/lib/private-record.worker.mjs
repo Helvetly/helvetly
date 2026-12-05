@@ -995,7 +995,10 @@ self.onmessage = async ({ data, ports }) => {
           try { manifest = JSON.parse(new TextDecoder().decode(bytes)) } catch { continue }
           if (manifest?.type !== 'expense') continue
           if (![1, 2, 3].includes(manifest.version) || typeof manifest.expense?.id !== 'string') throw new Error('Invalid expense')
-          items.push({ record, revision, label: manifest.expense.supplier_name || manifest.expense.id })
+          const expense = manifest.expense
+          const deductionYear = expense.kind === 'private' && typeof expense.document_date === 'string'
+            ? expense.document_date.slice(0, 4) : null
+          items.push({ record, revision, label: expense.supplier_name || expense.id, deductionYear })
         }
         result = { items, after: rows.length === 100 ? previous : null }
         break
