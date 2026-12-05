@@ -91,11 +91,15 @@ func TestChangeShareExpiry(t *testing.T) {
 func TestEncryptedDocumentGrant(t *testing.T) {
 	e := newEnv(t)
 	b := e.workspace()
-	d := e.uploaded(b, "a.pdf", pdf)
+	plain := e.uploaded(b, "a.pdf", pdf)
+	const record = "c05c93f1-f4d1-47db-b4db-b256a563df18"
+	const revision = "9ad82ea0-0cb2-48ca-8de5-4a96912bf1b8"
+	d := e.uploaded(b, record+"."+revision+".json", `{"record":"`+record+`","revision":"`+revision+`","envelope":"ciphertext"}`)
 	cli := e.client(b, "Acme")
 	path := "/api/v1/documents/" + d.ID + "/shares"
 	grant := make([]byte, 6432)
 	grant[0] = 2
+	e.fails(b, "POST", "/api/v1/documents/"+plain.ID+"/shares", map[string]any{"client_id": cli, "private_grant": grant}, 400, "invalid_request")
 	e.fails(b, "POST", path, map[string]any{"client_id": cli, "private_grant": grant[:15]}, 400, "invalid_request")
 	e.do(b, "POST", path, map[string]any{"client_id": cli, "private_grant": grant}, 204, nil)
 	read := func(client, participant string) ([]byte, error) {
@@ -110,7 +114,7 @@ func TestEncryptedDocumentGrant(t *testing.T) {
 		}
 	}
 	e.do(b, "DELETE", path+"?client_id="+cli, nil, 204, nil)
-	e.do(b, "POST", path, map[string]any{"client_id": cli}, 204, nil)
+	e.fails(b, "POST", path, map[string]any{"client_id": cli}, 400, "invalid_request")
 	if _, err := read(cli, ""); !errors.Is(err, store.ErrNotFound) {
 		t.Fatal("revoked grant restored", err)
 	}

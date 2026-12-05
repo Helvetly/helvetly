@@ -72,7 +72,8 @@ func (s *Service) listShares(w http.ResponseWriter, r *http.Request, sess store.
 }
 
 func (s *Service) share(w http.ResponseWriter, r *http.Request, sess store.Session) error {
-	if err := s.db.CheckDocumentAccess(r.Context(), sess.Workspace.ID, r.PathValue("id")); err != nil {
+	doc, err := s.db.Document(r.Context(), sess.Workspace.ID, r.PathValue("id"))
+	if err != nil {
 		return err
 	}
 	var body struct {
@@ -88,13 +89,16 @@ func (s *Service) share(w http.ResponseWriter, r *http.Request, sess store.Sessi
 	if body.ClientID == "" {
 		return validationFailed(map[string]string{"client_id": "Choose a client."})
 	}
-	if body.PrivateGrant != nil && (len(body.PrivateGrant) != 6432 || body.PrivateGrant[0] != 2) {
+	private, err := s.hasPrivateFileEnvelope(r.Context(), doc.ObjectKey)
+	if err != nil {
+		return err
+	}
+	if private != (body.PrivateGrant != nil) || private && (len(body.PrivateGrant) != 6432 || body.PrivateGrant[0] != 2) {
 		return auth.Error(http.StatusBadRequest, "invalid_request", "Invalid encrypted file grant.", nil)
 	}
 	now := s.now()
-	id := r.PathValue("id")
+	id := doc.ID
 	var expiry *time.Time
-	var err error
 	if body.ParticipantID == "" {
 		expiry, err = shareExpiry(now, body.ExpiresInSeconds)
 		if err != nil {
