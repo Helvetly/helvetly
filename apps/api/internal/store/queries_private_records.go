@@ -519,7 +519,7 @@ func (q Q) PrivateReviewDecision(ctx context.Context, workspace, author, record,
 // Record a signed statement; policy eligibility and quorum are evaluated separately.
 func (q Q) RecordPrivateReviewDecision(ctx context.Context, workspace, reviewer, record, revision string, d PrivateReviewDecision) (bool, error) {
 	if len(d.Commitment) != sha256.Size ||
-		(d.OpeningEnvelope != nil && (len(d.OpeningEnvelope) != 1150 || d.OpeningEnvelope[0] != 1)) {
+		(d.OpeningEnvelope != nil && (len(d.OpeningEnvelope) != 1150 || d.OpeningEnvelope[0] != 2)) {
 		return false, nil
 	}
 	parsed, err := x509.ParsePKIXPublicKey(d.PublicKey)
@@ -549,7 +549,13 @@ func (q Q) RecordPrivateReviewDecision(ctx context.Context, workspace, reviewer,
 	if err != nil {
 		return false, err
 	}
-	message, err := json.Marshal([]string{"helvetly/invoice-review/v2", workspace, record, revision, digest, d.Request, reviewer, hex.EncodeToString(d.Commitment)})
+	fields := []string{"helvetly/invoice-review/v2", workspace, record, revision, digest, d.Request, reviewer, hex.EncodeToString(d.Commitment)}
+	if d.OpeningEnvelope != nil {
+		fields[0] = "helvetly/invoice-review/v3"
+		hash := sha256.Sum256(d.OpeningEnvelope)
+		fields = append(fields, hex.EncodeToString(hash[:]))
+	}
+	message, err := json.Marshal(fields)
 	if err != nil {
 		return false, err
 	}
@@ -560,7 +566,8 @@ func (q Q) RecordPrivateReviewDecision(ctx context.Context, workspace, reviewer,
 		(workspace_id,record_id,revision_id,request_id,reviewer_id,commitment,public_key,signature,opening_envelope)
 		VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)
 		ON CONFLICT (workspace_id,record_id,revision_id,request_id,reviewer_id)
-		DO UPDATE SET opening_envelope=EXCLUDED.opening_envelope WHERE stored.opening_envelope IS NULL
+		DO UPDATE SET opening_envelope=EXCLUDED.opening_envelope, signature=EXCLUDED.signature
+		WHERE (stored.opening_envelope IS NULL OR get_byte(stored.opening_envelope,0)=1)
 			AND EXCLUDED.opening_envelope IS NOT NULL AND stored.commitment=EXCLUDED.commitment AND stored.public_key=EXCLUDED.public_key`,
 		workspace, record, revision, d.Request, reviewer, d.Commitment, d.PublicKey, d.Signature, d.OpeningEnvelope)
 	if err != nil || tag.RowsAffected() == 1 {

@@ -693,9 +693,25 @@ test('two profiles with restored keys initialize one private settings revision',
           },
         }),
       ).rejects.toThrow()
+      let alteredEnvelopeStatus: number | undefined
+      await reader.page.route(
+        '**/review-decision',
+        async (route) => {
+          const original = route.request().postDataJSON()
+          const altered = Buffer.from(original.openingEnvelope, 'base64')
+          altered[altered.length - 1] ^= 1
+          const response = await route.fetch({
+            postData: { ...original, openingEnvelope: altered.toString('base64') },
+          })
+          alteredEnvelopeStatus = response.status()
+          await route.continue()
+        },
+        { times: 1 },
+      )
       const recorded = reader.page.waitForRequest((req) => req.url().endsWith('/review-decision'))
       await reader.page.getByRole('button', { name: 'Request changes' }).click()
       await expect(reader.page.getByRole('status')).toHaveText('Review decision recorded.')
+      expect(alteredEnvelopeStatus).toBe(409)
       const wire = (await recorded).postDataJSON()
       expect(Object.keys(wire).toSorted()).toEqual([
         'commitment',
@@ -707,6 +723,7 @@ test('two profiles with restored keys initialize one private settings revision',
       expect(wire.commitment).toBe(Buffer.from(readerReview.commitment, 'hex').toString('base64'))
       const envelope = Buffer.from(wire.openingEnvelope, 'base64')
       expect(envelope).toHaveLength(1150)
+      expect(envelope[0]).toBe(2)
       expect(envelope.includes(Buffer.from(readerReview.opening, 'hex'))).toBe(false)
       const unauthorized = await reader.api.request.get(
         `/api/v1/private-records/${workspace}/${draft.record}/${draft.revision}/review-decision/${reader.id}`,

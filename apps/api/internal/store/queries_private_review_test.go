@@ -1,6 +1,7 @@
 package store
 
 import (
+	"bytes"
 	"crypto/mldsa"
 	"crypto/sha256"
 	"crypto/x509"
@@ -71,23 +72,49 @@ func TestPrivateInvoiceReviewExcludesPreviousAuthors(t *testing.T) {
 				t.Fatalf("pin key: %t %v", ok, err)
 			}
 			commitment := sha256.Sum256([]byte("test review commitment"))
-			message, err := json.Marshal([]string{"helvetly/invoice-review/v2", "ws", record, revision, hex.EncodeToString(digest[:]), request, reviewer.id, hex.EncodeToString(commitment[:])})
-			if err != nil {
-				t.Fatal(err)
+			fields := []string{"helvetly/invoice-review/v2", "ws", record, revision, hex.EncodeToString(digest[:]), request, reviewer.id, hex.EncodeToString(commitment[:])}
+			sign := func() []byte {
+				t.Helper()
+				message, err := json.Marshal(fields)
+				if err != nil {
+					t.Fatal(err)
+				}
+				signature, err := key.Sign(nil, message, nil)
+				if err != nil {
+					t.Fatal(err)
+				}
+				return signature
 			}
-			signature, err := key.Sign(nil, message, nil)
-			if err != nil {
-				t.Fatal(err)
+			decision := PrivateReviewDecision{Request: request, Commitment: commitment[:], PublicKey: spki, Signature: sign()}
+			recordDecision := func(want bool) {
+				t.Helper()
+				var recorded bool
+				err := db.Tx(ctx, func(q Q) error {
+					var err error
+					recorded, err = q.RecordPrivateReviewDecision(ctx, "ws", reviewer.id, record, revision, decision)
+					return err
+				})
+				if err != nil || recorded != want {
+					t.Fatalf("record review = %t, %v; want %t", recorded, err, want)
+				}
 			}
-			decision := PrivateReviewDecision{Request: request, Commitment: commitment[:], PublicKey: spki, Signature: signature}
-			var recorded bool
-			err = db.Tx(ctx, func(q Q) error {
-				var err error
-				recorded, err = q.RecordPrivateReviewDecision(ctx, "ws", reviewer.id, record, revision, decision)
-				return err
-			})
-			if err != nil || recorded != reviewer.allowed {
-				t.Fatalf("record review = %t, %v; want %t", recorded, err, reviewer.allowed)
+			recordDecision(reviewer.allowed)
+			if !reviewer.allowed {
+				return
+			}
+			decision.OpeningEnvelope = make([]byte, 1150)
+			decision.OpeningEnvelope[0] = 2
+			fields[0] = "helvetly/invoice-review/v3"
+			envelopeDigest := sha256.Sum256(decision.OpeningEnvelope)
+			fields = append(fields, hex.EncodeToString(envelopeDigest[:]))
+			decision.Signature = sign()
+			decision.OpeningEnvelope[1149] = 1
+			recordDecision(false)
+			decision.OpeningEnvelope[1149] = 0
+			recordDecision(true)
+			stored, err := db.PrivateReviewDecision(ctx, "ws", "bob", record, revision, reviewer.id)
+			if err != nil || !bytes.Equal(stored.OpeningEnvelope, decision.OpeningEnvelope) || !bytes.Equal(stored.Signature, decision.Signature) {
+				t.Fatalf("upgraded review did not retain the signed envelope: %v", err)
 			}
 		})
 	}

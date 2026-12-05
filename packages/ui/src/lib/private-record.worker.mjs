@@ -608,7 +608,8 @@ async function localOperation(data, verifiedReceipt, expenseParent) {
   }
   if (data.operation === 'decryptInvoiceReviewOpening') {
     const bytes = data.openingEnvelope
-    if (bytes.length !== 1150 || bytes[0] !== 1) throw new Error('Invalid private review envelope')
+    if (bytes.length !== 1150 || ![1, 2].includes(bytes[0]))
+      throw new Error('Invalid private review envelope')
     const keys = await devicePair('ML-KEM-768', 'encapsulateKey', 'decapsulateKey', false)
     const opened = new Uint8Array(
       await openRecord(
@@ -694,8 +695,8 @@ async function localOperation(data, verifiedReceipt, expenseParent) {
         ),
       ),
     ).toHex()
-    const message = new TextEncoder().encode(
-      JSON.stringify([
+    async function reviewMessage(envelope) {
+      const fields = [
         'helvetly/invoice-review/v2',
         workspace,
         record,
@@ -704,13 +705,25 @@ async function localOperation(data, verifiedReceipt, expenseParent) {
         requestId,
         reviewer,
         commitment,
-      ]),
-    )
+      ]
+      if (envelope?.[0] === 2) {
+        fields[0] = 'helvetly/invoice-review/v3'
+        fields.push(new Uint8Array(await crypto.subtle.digest('SHA-256', envelope)).toHex())
+      }
+      return new TextEncoder().encode(JSON.stringify(fields))
+    }
     if (verifying) {
       if (data.commitment !== undefined && data.commitment !== commitment)
         throw new Error('Review commitment differs')
       const key = await pinnedKey(data.publicKey, data.reviewerFingerprint, 'ML-DSA-65', 'verify')
-      if (!(await crypto.subtle.verify('ML-DSA-65', key, data.signature, message)))
+      if (
+        !(await crypto.subtle.verify(
+          'ML-DSA-65',
+          key,
+          data.signature,
+          await reviewMessage(data.openingEnvelope),
+        ))
+      )
         throw new Error('Invalid review signature')
       return true
     }
@@ -748,12 +761,12 @@ async function localOperation(data, verifiedReceipt, expenseParent) {
         )
         openingEnvelope = new Uint8Array(
           await new Blob([
-            Uint8Array.of(1),
+            Uint8Array.of(2),
             sealed.encapsulation,
             sealed.iv,
             sealed.ciphertext,
           ]).arrayBuffer(),
-        ).toBase64()
+        )
       } finally {
         plaintext.fill(0)
       }
@@ -762,8 +775,12 @@ async function localOperation(data, verifiedReceipt, expenseParent) {
     return {
       opening,
       commitment,
-      openingEnvelope,
-      signature: await crypto.subtle.sign('ML-DSA-65', signer.privateKey, message),
+      openingEnvelope: openingEnvelope?.toBase64(),
+      signature: await crypto.subtle.sign(
+        'ML-DSA-65',
+        signer.privateKey,
+        await reviewMessage(openingEnvelope),
+      ),
       publicKey: await crypto.subtle.exportKey('spki', signer.publicKey),
     }
   }
@@ -2283,11 +2300,12 @@ async function runOperation(data) {
       const stored = JSON.parse(
         new TextDecoder().decode(await readPrivateBytes(await migrationSource(data, path), 16384)),
       )
+      const openingEnvelope = Uint8Array.fromBase64(stored.openingEnvelope)
       const { decision, opening } = await localOperation({
         ...data,
         operation: 'decryptInvoiceReviewOpening',
         requestId: stored.requestId,
-        openingEnvelope: Uint8Array.fromBase64(stored.openingEnvelope),
+        openingEnvelope,
       })
       await localOperation({
         ...data,
@@ -2296,6 +2314,7 @@ async function runOperation(data) {
         requestId: stored.requestId,
         decision,
         opening,
+        openingEnvelope,
         commitment: Uint8Array.fromBase64(stored.commitment).toHex(),
         publicKey: Uint8Array.fromBase64(stored.publicKey),
         signature: Uint8Array.fromBase64(stored.signature),
