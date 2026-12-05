@@ -6,6 +6,7 @@ import { useState } from 'react'
 
 import { getCsrfToken } from '@/lib/api'
 import { translate } from '@/lib/i18n'
+import { resumePrivateRevisions } from '@/lib/private-file'
 import { useLoadedSession } from '@/lib/queries'
 
 export function PrivateDraftCopy({ invoiceId }: { invoiceId: string }) {
@@ -22,6 +23,7 @@ export function PrivateDraftCopy({ invoiceId }: { invoiceId: string }) {
     try {
       await navigator.locks.request(JSON.stringify(['draft snapshots', workspace, user]), async () => {
         const request = { context: { workspace }, user, invoiceId }
+        await resumePrivateRevisions(file, workspace, user)
         const stored = await privateFileRequest(file, { ...request, operation: 'draftSnapshotAddress' })
         const legacy = localStorage.getItem(pointer)
         const context = stored ?? (legacy ? JSON.parse(legacy) : {

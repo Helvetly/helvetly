@@ -190,3 +190,31 @@ test('workspace invoice permissions control the private navigation and creation 
     await member.context.close()
   }
 })
+
+test('retrying a copied draft after lost acknowledgements keeps its original private revision', async ({ page, api }) => {
+  test.skip(process.env.NEXT_PUBLIC_PRIVATE_FILE_UPLOADS !== '1', 'Requires private workspace build')
+  await api.settings()
+  const draft = await api.draft(await api.client())
+  const key = { name: 'unlock.key', mimeType: 'application/octet-stream', buffer: randomBytes(32) }
+  const pattern = '**/api/v1/private-records/**'
+  const addresses: string[] = []
+  await page.context().route(pattern, async route => {
+    if (route.request().method() !== 'PUT') return route.continue()
+    const response = await route.fetch()
+    expect(response.ok()).toBe(true)
+    addresses.push(route.request().url())
+    await route.abort('internetdisconnected')
+  })
+  await page.goto('/invoices?id=' + draft.id)
+  const picker = page.getByLabel(/Select your unlock file to create or verify/)
+  await picker.setInputFiles(key)
+  await expect(page.getByText('Could not create or verify the encrypted snapshot.')).toBeVisible()
+  expect(addresses).toHaveLength(2)
+  await page.context().unroute(pattern)
+  page.context().on('request', r => { if (r.method() === 'PUT' && r.url().includes('/private-records/')) addresses.push(r.url()) })
+  await page.reload()
+  await picker.setInputFiles(key)
+  await expect(page.getByText('Encrypted snapshot verified.')).toBeVisible()
+  expect(addresses).toHaveLength(3)
+  expect(new Set(addresses).size).toBe(1)
+})

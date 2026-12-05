@@ -217,6 +217,14 @@ async function localOperation(data) {
       // A crash before dequeue replays the same ciphertext and directory entry.
       await localOperation({ ...data, operation: 'rememberDraftSnapshot', invoiceId: record })
     }
+    if (response.ok && entry.copiedInvoice) {
+      const bytes = await localOperation({ ...data, operation: 'pull' })
+      const manifest = JSON.parse(new TextDecoder().decode(bytes))
+      if (manifest.type !== 'invoice-draft' || manifest.version !== 1 || manifest.invoice?.status !== 'draft' ||
+          typeof manifest.invoice.id !== 'string' || !/^[a-zA-Z0-9_-]+$/.test(manifest.invoice.id))
+        throw new Error('Invalid copied draft')
+      await localOperation({ ...data, operation: 'rememberDraftSnapshot', invoiceId: manifest.invoice.id })
+    }
     const tx = db.transaction('records', 'readwrite')
     const done = new Promise((resolve, reject) => {
       tx.oncomplete = resolve
@@ -657,7 +665,7 @@ async function localOperation(data) {
     const entry =
       data.parentRevision === undefined
         ? data.copyScope
-          ? { signed, scope: data.copyScope, newInvoice: data.newInvoice === true, newExpense: data.newExpense === true }
+          ? { signed, scope: data.copyScope, newInvoice: data.newInvoice === true, copiedInvoice: data.copiedInvoice === true, newExpense: data.newExpense === true }
           : signed
         : { parent: data.parentRevision, signed, resolves: data.conflictRevision }
     try {
@@ -692,6 +700,7 @@ async function copyPrivateRevision(data, context, plaintext) {
     context,
     operation: 'push',
     newInvoice: data.operation === 'createInvoiceDraft',
+    copiedInvoice: data.operation === 'copyInvoiceDraft',
     newExpense: data.operation === 'createExpenseDraft',
     copyScope: {
       createInvoiceDraft: 'invoices',
