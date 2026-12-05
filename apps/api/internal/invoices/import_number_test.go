@@ -55,11 +55,11 @@ func TestIssueSkipsNumberTakenByImportedInvoice(t *testing.T) {
 	if err != nil || before == after {
 		t.Fatalf("issue changed inventory without changing digest: %v", err)
 	}
-	expected := sha256.New()
+	var expected [sha256.Size]byte
 	for _, row := range numbers {
-		fmt.Fprintf(expected, "%s\x00%s\x00", row.ID, row.Number)
+		expected = sha256.Sum256(append(expected[:], fmt.Sprintf("%s\x00%s\x00", row.ID, row.Number)...))
 	}
-	if after != hex.EncodeToString(expected.Sum(nil)) {
+	if after != hex.EncodeToString(expected[:]) {
 		t.Fatal("migration pages and snapshot disagree")
 	}
 

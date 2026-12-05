@@ -1560,6 +1560,38 @@ async function runOperation(data) {
         result = true
         break
       }
+      case 'verifyLegacyInvoiceNumbers': {
+        const { workspace } = data.context
+        if (!/^[a-zA-Z0-9_-]+$/.test(workspace) || !data.user) throw new Error('Missing scope')
+        const path = '/api/v1/private-migration/' + workspace + '/invoice-numbers'
+        const read = async query => JSON.parse(new TextDecoder().decode(
+          await readPrivateBytes(await migrationSource(data, path + query), 1024 * 1024),
+        ))
+        const snapshot = (await read('?digest=1')).digest
+        let digest = new Uint8Array(32)
+        let count = 0
+        let after = ''
+        for (;;) {
+          const { data: rows } = await read('?after=' + encodeURIComponent(after))
+          if (!Array.isArray(rows) || rows.length > 100) throw new Error('Invalid numbering inventory')
+          for (const { id, number } of rows) {
+            if (typeof id !== 'string' || !/^[a-zA-Z0-9_-]+$/.test(id) || id <= after ||
+                typeof number !== 'string' || number.includes('\0')) throw new Error('Invalid numbering row')
+            const row = new TextEncoder().encode(id + '\0' + number + '\0')
+            const input = new Uint8Array(digest.length + row.length)
+            input.set(digest)
+            input.set(row, digest.length)
+            digest = new Uint8Array(await crypto.subtle.digest('SHA-256', input))
+            after = id
+            count++
+          }
+          if (rows.length < 100) break
+        }
+        if (digest.toHex() !== snapshot || (await read('?digest=1')).digest !== snapshot)
+          throw new Error('Invoice number inventory changed')
+        result = { count, digest: snapshot }
+        break
+      }
       case 'findInvoiceNumbering': {
         const { workspace } = data.context
         if (typeof workspace !== 'string' || !/^[A-Za-z0-9_-]+$/.test(workspace) || !data.user) throw new Error('Missing scope')

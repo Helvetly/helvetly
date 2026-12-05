@@ -1,5 +1,6 @@
 // Run with the e2e workspace dependencies installed and Chrome available.
 import assert from 'node:assert/strict'
+import { createHash } from 'node:crypto'
 import { once } from 'node:events'
 import { readFile } from 'node:fs/promises'
 import { createServer } from 'node:http'
@@ -19,7 +20,27 @@ const settingsRoots = new Map()
 const expenseRows = new Map()
 const tamperedReads = []
 let remoteEnvelope
+const legacyNumbers = Array.from({ length: 101 }, (_, index) => ({
+  id: 'inv_' + String(index).padStart(3, '0'), number: 'FÄ/' + index,
+}))
+const legacyDigest = legacyNumbers.reduce((previous, row) =>
+  createHash('sha256').update(previous).update(row.id + '\0' + row.number + '\0').digest(), Buffer.alloc(32)).toString('hex')
+let inventoryMode = 'stable'
+let inventoryPages = 0
 const server = createServer(async (request, response) => {
+  if (request.url.startsWith('/api/v1/private-migration/firm/invoice-numbers?')) {
+    response.setHeader('X-Helvetly-Workspace', 'firm')
+    response.setHeader('X-Helvetly-User', 'member-a')
+    const query = new URL(request.url, 'http://localhost').searchParams
+    if (query.has('digest')) {
+      response.end(JSON.stringify({ digest: inventoryMode === 'changed' && inventoryPages ? '0'.repeat(64) : legacyDigest }))
+    } else {
+      inventoryPages++
+      const rows = legacyNumbers.filter(row => row.id > query.get('after'))
+      response.end(JSON.stringify({ data: (inventoryMode === 'omitted' ? rows.slice(1) : rows).slice(0, 100) }))
+    }
+    return
+  }
   if (request.url === '/api/v1/documents' && request.method === 'POST') {
     assert.equal(request.headers['x-helvetly-workspace'], 'firm')
     const form = await new Response(request, {
@@ -621,6 +642,12 @@ try {
     const memberSecret = Array.from(crypto.getRandomValues(new Uint8Array(32)))
     const owner = (op, input) => invoke(page, 'member-a', unlock, op, input)
     const member = (op, input) => invoke(recipientPage, 'member-b', memberSecret, op, input)
+    assert.deepEqual(await owner('verifyLegacyInvoiceNumbers'), { count: 101, digest: legacyDigest })
+    assert.equal(inventoryPages, 2)
+    for (inventoryMode of ['omitted', 'changed']) {
+      inventoryPages = 0
+      assert.ok((await owner('verifyLegacyInvoiceNumbers')).error)
+    }
     const numbering = { workspace: 'firm', record: crypto.randomUUID(), revision: crypto.randomUUID() }
     assert.equal(await owner('initializeInvoiceNumbering', { context: numbering }), true)
     const recoveredPage = await browser.newPage()

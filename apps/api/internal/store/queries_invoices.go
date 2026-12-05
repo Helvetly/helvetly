@@ -728,6 +728,7 @@ func (q Q) LegacyInvoiceNumberDigest(ctx context.Context, workspace string) (str
 		return "", err
 	}
 	defer rows.Close()
+	var digest [sha256.Size]byte
 	h := sha256.New()
 	for rows.Next() {
 		var id, number string
@@ -735,9 +736,12 @@ func (q Q) LegacyInvoiceNumberDigest(ctx context.Context, workspace string) (str
 			return "", err
 		}
 		// PostgreSQL text excludes NUL, so field and row boundaries are unambiguous.
+		h.Reset()
+		h.Write(digest[:])
 		fmt.Fprintf(h, "%s\x00%s\x00", id, number)
+		h.Sum(digest[:0])
 	}
-	return hex.EncodeToString(h.Sum(nil)), rows.Err()
+	return hex.EncodeToString(digest[:]), rows.Err()
 }
 
 // InvoiceNumberUsed: a document of the workspace, of any kind, already carries the number (one imported as issued
