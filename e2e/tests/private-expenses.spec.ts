@@ -281,6 +281,19 @@ test('copy a booked expense with a multipart receipt and reopen the verified sna
   const afterFailure = await api.request.get('/api/v1' + path)
   expect((await afterFailure.json()).data).toEqual((await source.json()).data)
   await page.context().unroute(receiptRoute)
+  let checkedDigest = ''
+  await page.context().route(receiptRoute, async route => {
+    const response = await route.fetch()
+    checkedDigest = response.headers()['x-helvetly-receipt-sha256'] ?? ''
+    const bytes = Buffer.from(await response.body())
+    bytes[bytes.length - 1] = bytes[bytes.length - 1]! ^ 1
+    await route.fulfill({ response, body: bytes })
+  })
+  await copy.getByLabel('Unlock file').setInputFiles(key)
+  await expect.poll(() => checkedDigest).toBe(createHash('sha256').update(receipt.buffer).digest('hex'))
+  await expect(copy.getByRole('alert')).toBeVisible()
+  await expect(snapshot).toHaveCount(0)
+  await page.context().unroute(receiptRoute)
   await copy.getByLabel('Unlock file').setInputFiles(key)
   await expect(snapshot).toBeVisible()
   await snapshot.click()
