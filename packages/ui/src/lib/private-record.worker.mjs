@@ -657,6 +657,7 @@ async function localOperation(data) {
   let plaintext = data.plaintext
   if (upload) {
     const file = data.file
+    if (client && file.size > 25 * 1024 * 1024) throw new Error('File exceeds 25 MiB')
     if (!(file instanceof File)) throw new Error('Missing private file')
     const meta = new TextEncoder().encode(
       JSON.stringify({ name: file.name, type: file.type, lastModified: file.lastModified }),

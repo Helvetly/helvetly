@@ -155,7 +155,9 @@ func (s *Service) uploadFiles(w http.ResponseWriter, r *http.Request, sess store
 	seen := map[string]string{}
 	for i, h := range headers { // check every file before storing any
 		name := displayName(h.Filename)
-		if h.Size > maxFileSize {
+		// The worker applies the source file limit before encryption. CheckPrivateUpload
+		// bounds the larger signed envelope, whose stored size counts toward quota.
+		if !private && h.Size > maxFileSize {
 			return validationFailed(map[string]string{"files": name + " is larger than 25 MB."})
 		}
 		head, err := readHead(h)

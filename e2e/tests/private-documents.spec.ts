@@ -29,7 +29,7 @@ test('private client attachment is stored encrypted and linked to the selected c
     await expect(await role(['read:clients', 'write:clients'])).toBeOK()
     await page.goto('/clients?id=' + client.id)
     await page.getByRole('tab', { name: /^Files/ }).click()
-    const file = { name: 'private-engagement.txt', mimeType: 'text/plain', buffer: Buffer.from('private client attachment content') }
+    const file = { name: 'private-engagement.txt', mimeType: 'text/plain', buffer: Buffer.alloc(25 * 1024 * 1024, 'private client attachment content') }
     const key = {
       name: 'unlock.key', mimeType: 'application/octet-stream', buffer: randomBytes(32),
     }
@@ -47,7 +47,7 @@ test('private client attachment is stored encrypted and linked to the selected c
     const ciphertext = Buffer.from((await content.json()).envelope, 'base64')
     expect(ciphertext.length).toBeGreaterThan(file.buffer.length)
     expect(ciphertext.includes(file.name)).toBe(false)
-    expect(ciphertext.includes(file.buffer)).toBe(false)
+    expect(ciphertext.includes(file.buffer.subarray(0, 64))).toBe(false)
     expect(stored.name).toMatch(/^[0-9a-f-]{36}\.[0-9a-f-]{36}\.json$/)
     await expect(page.getByText(stored.name, { exact: true }).first()).toBeVisible()
     await expect(await role(['read:clients'])).toBeOK()
@@ -67,7 +67,7 @@ test('private client attachment is stored encrypted and linked to the selected c
     await page.getByRole('button', { name: stored.name, exact: true }).click()
     const result = await downloaded
     expect(result.suggestedFilename()).toBe(file.name)
-    expect(await readFile((await result.path())!)).toEqual(file.buffer)
+    expect((await readFile((await result.path())!)).equals(file.buffer)).toBe(true)
   } finally {
     await member.context.close()
   }
