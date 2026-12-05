@@ -1,0 +1,72 @@
+// Package privaterecords stores opaque experimental envelopes for a signed-in member.
+package privaterecords
+
+import (
+	"errors"
+	"io"
+	"net/http"
+	"regexp"
+
+	"helvetly.com/api/internal/auth"
+	"helvetly.com/api/internal/store"
+)
+
+var uuid = regexp.MustCompile("^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$")
+
+func Register(mux *http.ServeMux, db *store.Store, authentication *auth.Service) {
+	handle := authentication.SignedIn(func(w http.ResponseWriter, r *http.Request, s store.Session) {
+		w.Header().Set("Cache-Control", "no-store")
+		record, revision := r.PathValue("record"), r.PathValue("revision")
+		if r.PathValue("workspace") != s.Workspace.ID || !uuid.MatchString(record) || !uuid.MatchString(revision) {
+			w.WriteHeader(404)
+			return
+		}
+		if r.Method == http.MethodPut {
+			if r.Header.Get("Content-Type") != "application/octet-stream" {
+				w.WriteHeader(415)
+				return
+			}
+			b, err := io.ReadAll(http.MaxBytesReader(w, r.Body, 1<<20))
+			if err != nil {
+				var limit *http.MaxBytesError
+				if errors.As(err, &limit) {
+					w.WriteHeader(413)
+				} else {
+					w.WriteHeader(400)
+				}
+				return
+			}
+			// Version byte, ML-KEM-768 encapsulation, GCM nonce, ciphertext including its tag.
+			if len(b) < 1+1088+12+16 || b[0] != 1 {
+				w.WriteHeader(400)
+				return
+			}
+			ok, err := db.AddPrivateRevision(r.Context(), s.Workspace.ID, s.User.ID, record, revision, b)
+			if err != nil {
+				w.WriteHeader(500)
+				return
+			}
+			if !ok {
+				w.WriteHeader(409)
+				return
+			}
+			w.WriteHeader(201)
+			return
+		}
+		b, err := db.PrivateRevision(r.Context(), s.Workspace.ID, s.User.ID, record, revision)
+		if errors.Is(err, store.ErrNotFound) {
+			w.WriteHeader(404)
+			return
+		}
+		if err != nil {
+			w.WriteHeader(500)
+			return
+		}
+		w.Header().Set("Content-Type", "application/octet-stream")
+		w.Header().Set("X-Content-Type-Options", "nosniff")
+		w.Write(b)
+	})
+	const path = "/api/v1/private-records/{workspace}/{record}/{revision}"
+	mux.Handle("GET "+path, handle)
+	mux.Handle("PUT "+path, handle)
+}

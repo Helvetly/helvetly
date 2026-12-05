@@ -7,7 +7,21 @@ import { once } from "node:events";
 
 const require = createRequire(new URL("../e2e/package.json", import.meta.url));
 const { chromium } = require("@playwright/test");
+let remoteEnvelope;
 const server = createServer(async (request, response) => {
+  if (request.url.startsWith("/api/v1/private-records/")) {
+    if (request.method === "PUT" && request.headers["x-csrf-token"] === "test") {
+      const chunks = [];
+      for await (const chunk of request) chunks.push(chunk);
+      remoteEnvelope = Buffer.concat(chunks);
+      response.writeHead(201).end();
+    } else if (request.method === "GET" && remoteEnvelope) {
+      response.end(remoteEnvelope);
+    } else {
+      response.writeHead(403).end();
+    }
+    return;
+  }
   if (request.url === "/") return response.end("<html></html>");
   if (!["/private-record.worker.mjs", "/private-envelope.mjs"].includes(request.url)) {
     response.writeHead(404).end();
@@ -44,6 +58,12 @@ try {
         const { result: envelope } = await call(worker, { operation: "seal", context, plaintext: Uint8Array.of(42) });
         const saved = await call(worker, { operation: "save", context, plaintext: Uint8Array.of(73) });
         if (saved.error) throw new Error(saved.error);
+        const remoteContext = { workspace: "firm", record: crypto.randomUUID(), revision: crypto.randomUUID() };
+        const pushed = await call(worker, { operation: "push", context: remoteContext, csrfToken: "test",
+          plaintext: new TextEncoder().encode("private-invoice-description") });
+        if (pushed.error) throw new Error(pushed.error);
+        const pulled = await call(other, { operation: "pull", context: remoteContext });
+        if (new TextDecoder().decode(pulled.result) !== "private-invoice-description") throw new Error("Remote round trip failed");
         const receiverContext = { ...context, workspace: "recipient-workspace" };
         const receiver = (await call(other, { operation: "recipient", context: receiverContext })).result;
         const sender = (await call(worker, { operation: "recipient", context })).result;
@@ -69,6 +89,8 @@ try {
         other.terminate();
       }
     });
+    assert.equal(remoteEnvelope.length, 1117 + Buffer.byteLength("private-invoice-description"));
+    assert.equal(remoteEnvelope.includes("private-invoice-description"), false);
     assert.deepEqual(results.received, [7, 0, 255]);
     assert.ok(results.wrongRecipient.error);
     assert.ok(results.substituted.error);

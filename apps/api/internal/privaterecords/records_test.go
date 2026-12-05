@@ -1,0 +1,102 @@
+package privaterecords
+
+import (
+	"bytes"
+	"context"
+	"crypto/rand"
+	"crypto/sha256"
+	"encoding/hex"
+	"helvetly.com/api/internal/auth"
+	"helvetly.com/api/internal/config"
+	"helvetly.com/api/internal/store"
+	"helvetly.com/api/internal/store/storetest"
+	"io"
+	"log/slog"
+	"net/http"
+	"net/http/cookiejar"
+	"net/http/httptest"
+	"net/url"
+	"strings"
+	"testing"
+	"time"
+)
+
+type browser struct {
+	c            *http.Client
+	csrf, userID string
+}
+
+func join(t *testing.T, db *store.Store, serverURL, ws, role string) *browser {
+	t.Helper()
+	ctx, now := context.Background(), time.Now()
+	u := store.User{ID: auth.NewID("usr"), Email: strings.ToLower(rand.Text()) + "@example.com", Name: "Anna"}
+	token, csrf := rand.Text(), rand.Text()
+	sum := sha256.Sum256([]byte(token))
+	for _, err := range []error{
+		db.CreateUser(ctx, u, now),
+		db.AddMember(ctx, ws, u.ID, role, now),
+		db.CreateSession(ctx, auth.NewID("ses"), hex.EncodeToString(sum[:]), csrf, u.ID, ws, now, now.Add(time.Hour)),
+	} {
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	jar, _ := cookiejar.New(nil)
+	base, _ := url.Parse(serverURL)
+	jar.SetCookies(base, []*http.Cookie{{Name: "helvetly_session", Value: token, Path: "/"}})
+	return &browser{c: &http.Client{Jar: jar}, csrf: csrf, userID: u.ID}
+}
+func TestPrivateRecordHTTP(t *testing.T) {
+	db, raw := storetest.New(t)
+	a, err := auth.New(config.Config{PublicURL: "https://example.com", SecretKey: bytes.Repeat([]byte{7}, 32), SessionTTL: time.Hour}, db, slog.Default())
+	if err != nil {
+		t.Fatal(err)
+	}
+	mux := http.NewServeMux()
+	Register(mux, db, a)
+	srv := httptest.NewServer(mux)
+	defer srv.Close()
+	ws := auth.NewID("wsp")
+	if err := db.CreateWorkspace(t.Context(), store.Workspace{ID: ws, Name: "Test"}, "UTC", time.Now()); err != nil {
+		t.Fatal(err)
+	}
+	owner := join(t, db, srv.URL, ws, "owner")
+	member := join(t, db, srv.URL, ws, "member")
+	path := srv.URL + "/api/v1/private-records/" + ws + "/518aa4dd-8fcc-4813-a5e4-6a143289c037/30738fd0-b428-4294-a04c-71b2d22ba456"
+	body := make([]byte, 1118)
+	if _, err := rand.Read(body); err != nil {
+		t.Fatal(err)
+	}
+	body[0] = 1
+	call := func(b *browser, method, csrf string, want int, payload []byte) []byte {
+		t.Helper()
+		req, err := http.NewRequest(method, path, bytes.NewReader(payload))
+		if err != nil {
+			t.Fatal(err)
+		}
+		req.Header.Set("Content-Type", "application/octet-stream")
+		req.Header.Set("X-CSRF-Token", csrf)
+		res, err := b.c.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer res.Body.Close()
+		out, err := io.ReadAll(res.Body)
+		if err != nil || res.StatusCode != want {
+			t.Fatalf("%s status %d want %d: %s %v", method, res.StatusCode, want, out, err)
+		}
+		return out
+	}
+	call(owner, "PUT", "", 403, body)
+	call(owner, "PUT", owner.csrf, 400, body[:12])
+	call(owner, "PUT", owner.csrf, 201, body)
+	call(owner, "PUT", owner.csrf, 409, body)
+	call(member, "GET", "", 404, nil)
+	if !bytes.Equal(call(owner, "GET", "", 200, nil), body) {
+		t.Fatal("changed envelope")
+	}
+	var stored []byte
+	if err := raw.QueryRow(t.Context(), "SELECT envelope FROM private_record_revisions WHERE user_id=$1", owner.userID).Scan(&stored); err != nil || !bytes.Equal(stored, body) {
+		t.Fatal("database envelope mismatch", err)
+	}
+}
