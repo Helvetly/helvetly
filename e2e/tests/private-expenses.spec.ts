@@ -659,49 +659,67 @@ test('an encrypted copy preserves a tax deduction without its source API', async
     expect(execFileSync('unzip', ['-p', exported, entry])).toEqual(execFileSync('unzip', ['-p', ordinaryPath, entry]))
 })
 
-test('create a tax deduction directly in encrypted storage', async ({ page, api }) => {
+test('create a tax deduction directly in encrypted storage', async ({ api, browser, baseURL }) => {
   test.skip(process.env.NEXT_PUBLIC_PRIVATE_FILE_UPLOADS !== '1', 'Requires private workspace build')
   await api.settings()
-  const supplier = 'Confidential course ' + randomBytes(8).toString('hex')
-  const exposed: string[] = []
-  page.context().on('request', request => {
-    if (/\/api\/v1\/expenses(?:\/|$)/.test(new URL(request.url()).pathname) || request.postDataBuffer()?.includes(supplier))
-      exposed.push(request.url())
-  })
-  await page.goto('/expenses/snapshot/')
-  await page.locator('input[name=documentDate]').fill('2024-12-31')
-  await page.locator('input[name=paidOn]').fill('2025-01-02')
-  await page.getByLabel('Kind of expense').selectOption('private')
-  await page.getByLabel('Deduction category').selectOption('training')
-  const receipt = { name: 'course.pdf', mimeType: 'application/pdf', buffer: randomBytes(64) }
-  await page.locator('input[name=receipt]').setInputFiles(receipt)
-  await page.locator('input[name=supplier]').fill(supplier)
-  await page.locator('input[name=amount]').fill('179.35')
-  const key = { name: 'unlock.key', mimeType: 'application/octet-stream', buffer: randomBytes(32) }
-  await page.locator('input[name=key]').setInputFiles(key)
-  await page.locator('form button[type=submit]').click()
-  await expect(page.locator('pre')).toContainText(supplier)
-  expect(JSON.parse(await page.locator('pre').innerText())).toMatchObject({
-    kind: 'private', deduction_category: 'training', total: '179.35', vat_total: '0.00', input_tax: 'none', due_date: null,
-  })
-  const directory = page.locator('details').filter({ has: page.getByText('Find private expense snapshots', { exact: true }) })
-  await directory.locator('summary').click()
-  await directory.getByLabel('Unlock file').setInputFiles(key)
-  const year = directory.getByRole('spinbutton')
-  await year.fill('2025')
-  await expect(directory.getByRole('link')).toHaveCount(0)
-  await year.fill('2024')
-  await expect(directory.getByRole('link', { name: new RegExp(supplier) })).toBeVisible()
-  const downloading = page.waitForEvent('download')
-  await directory.getByRole('button', { name: 'Export ZIP' }).click()
-  const download = await downloading
-  expect(download.suggestedFilename()).toBe('private-deductions-2024.zip')
-  const zipPath = (await download.path())!
-  const entries = execFileSync('unzip', ['-Z1', zipPath], { encoding: 'utf8' }).trim().split('\n')
-  const receiptPath = entries.find(entry => entry.startsWith('receipts/'))!
-  expect(execFileSync('unzip', ['-p', zipPath, receiptPath])).toEqual(receipt.buffer)
-  const csv = execFileSync('unzip', ['-p', zipPath, 'private-deductions-2024.csv'], { encoding: 'utf8' })
-  expect(csv).toContain('2024-12-31,Training & education,' + supplier)
-  expect(csv).toContain(receiptPath)
-  expect(exposed).toEqual([])
+  const member = await join(api, browser, baseURL, 'Deduction editor')
+  const setScope = async (scope: string) => {
+    await expect(await api.write('/members/' + member.id, { role: 'member', scopes: [scope] }, 'PATCH')).toBeOK()
+  }
+  try {
+    await setScope('write:expenses')
+    const { page } = member
+    const supplier = 'Confidential course ' + randomBytes(8).toString('hex')
+    const exposed: string[] = []
+    page.context().on('request', request => {
+      if (/\/api\/v1\/expenses(?:\/|$)/.test(new URL(request.url()).pathname) || request.postDataBuffer()?.includes(supplier))
+        exposed.push(request.url())
+    })
+    await page.goto('/expenses/snapshot/')
+    await page.locator('input[name=documentDate]').fill('2024-12-31')
+    await page.locator('input[name=paidOn]').fill('2025-01-02')
+    await page.getByLabel('Kind of expense').selectOption('private')
+    await page.getByLabel('Deduction category').selectOption('training')
+    const receipt = { name: 'course.pdf', mimeType: 'application/pdf', buffer: randomBytes(64) }
+    await page.locator('input[name=receipt]').setInputFiles(receipt)
+    await page.locator('input[name=supplier]').fill(supplier)
+    await page.locator('input[name=amount]').fill('179.35')
+    const key = { name: 'unlock.key', mimeType: 'application/octet-stream', buffer: randomBytes(32) }
+    await page.locator('input[name=key]').setInputFiles(key)
+    await page.locator('form button[type=submit]').click()
+    await expect(page.locator('pre')).toContainText(supplier)
+    expect(JSON.parse(await page.locator('pre').innerText())).toMatchObject({
+      kind: 'private', deduction_category: 'training', total: '179.35', vat_total: '0.00', input_tax: 'none', due_date: null,
+    })
+    const directory = page.locator('details').filter({ has: page.getByText('Find private expense snapshots', { exact: true }) })
+    await directory.locator('summary').click()
+    await directory.getByLabel('Unlock file').setInputFiles(key)
+    const year = directory.getByRole('spinbutton')
+    await year.fill('2025')
+    await expect(directory.getByRole('link')).toHaveCount(0)
+    await year.fill('2024')
+    await expect(directory.getByRole('link', { name: new RegExp(supplier) })).toBeVisible()
+    const exportButton = directory.getByRole('button', { name: 'Export ZIP' })
+    await setScope('read:invoices')
+    let downloads = 0
+    page.on('download', () => { downloads++ })
+    const denied = page.waitForResponse(response => new URL(response.url()).searchParams.get('resource') === 'expenses')
+    await exportButton.click()
+    expect((await denied).status()).toBe(403)
+    await expect(directory.getByRole('alert')).toBeVisible()
+    expect(downloads).toBe(0)
+    await setScope('read:expenses')
+    const downloading = page.waitForEvent('download')
+    await directory.getByRole('button', { name: 'Export ZIP' }).click()
+    const download = await downloading
+    expect(download.suggestedFilename()).toBe('private-deductions-2024.zip')
+    const zipPath = (await download.path())!
+    const entries = execFileSync('unzip', ['-Z1', zipPath], { encoding: 'utf8' }).trim().split('\n')
+    const receiptPath = entries.find(entry => entry.startsWith('receipts/'))!
+    expect(execFileSync('unzip', ['-p', zipPath, receiptPath])).toEqual(receipt.buffer)
+    const csv = execFileSync('unzip', ['-p', zipPath, 'private-deductions-2024.csv'], { encoding: 'utf8' })
+    expect(csv).toContain('2024-12-31,Training & education,' + supplier)
+    expect(csv).toContain(receiptPath)
+    expect(exposed).toEqual([])
+  } finally { await member.context.close() }
 })
