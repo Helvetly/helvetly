@@ -6,6 +6,7 @@ import (
 	"io"
 	"net/http"
 	"regexp"
+	"slices"
 
 	"helvetly.com/api/internal/auth"
 	"helvetly.com/api/internal/permissions"
@@ -57,7 +58,15 @@ func Register(mux *http.ServeMux, db *store.Store, authentication *auth.Service)
 			w.WriteHeader(400)
 			return
 		}
-		addresses, err := db.PrivateRevisionAddresses(r.Context(), s.Workspace.ID, s.User.ID, record, revision, selected, readableResources(s))
+		resources := readableResources(s)
+		if resource := r.URL.Query().Get("resource"); resource != "" {
+			if !slices.Contains(resources, resource) {
+				w.WriteHeader(http.StatusForbidden)
+				return
+			}
+			resources = []string{resource}
+		}
+		addresses, err := db.PrivateRevisionAddresses(r.Context(), s.Workspace.ID, s.User.ID, record, revision, selected, resources)
 		if err != nil {
 			w.WriteHeader(500)
 			return

@@ -207,6 +207,14 @@ func TestPrivateRecordHTTP(t *testing.T) {
 	scopeHeader = ""
 	setScopes([]string{"read:invoice-settings"})
 	call(member, "GET", "", 200, nil)
+	path = base + "?resource=invoice-settings"
+	setScopes([]string{"read:invoices", "read:invoice-settings"})
+	if err := json.Unmarshal(call(member, "GET", "", 200, nil), &listing); err != nil || len(listing.Data) != 1 || !strings.Contains(settingsPath, listing.Data[0].Record) {
+		t.Fatal("settings discovery returned unrelated scoped data", err, listing)
+	}
+	setScopes([]string{"read:invoices"})
+	call(member, "GET", "", 403, nil)
+	setScopes([]string{"read:invoice-settings"})
 	path = strings.TrimSuffix(settingsPath, address.Revision) + "168d2730-7fa3-4b97-b888-8730c1412c8c"
 	call(member, "PUT", member.csrf, 409, body)
 	setScopes([]string{"read:invoices"})

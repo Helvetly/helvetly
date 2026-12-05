@@ -11,6 +11,7 @@ let uploaded
 let lostResponse
 let invoiceGrant
 let settingsReads = 0
+const settingsRoots = new Map()
 let remoteEnvelope
 const server = createServer(async (request, response) => {
   if (request.url === '/api/v1/documents' && request.method === 'POST') {
@@ -47,6 +48,14 @@ const server = createServer(async (request, response) => {
   if (request.url.endsWith('/invoice-grant')) {
     assert.equal(request.headers['x-helvetly-user'], 'member-b')
     response.end(Buffer.concat([invoiceGrant, remoteEnvelope]))
+    return
+  }
+  if (request.url === '/api/v1/private-records/firm?resource=invoice-settings') {
+    response.end(JSON.stringify({ data: [...settingsRoots.values()].map(row => row.context) }))
+    return
+  }
+  if (request.method === 'GET' && settingsRoots.has(request.url)) {
+    response.end(settingsRoots.get(request.url).bytes)
     return
   }
   if (request.url.startsWith('/api/v1/private-records/')) {
@@ -525,6 +534,17 @@ try {
     const memberSecret = Array.from(crypto.getRandomValues(new Uint8Array(32)))
     const owner = (op, input) => invoke(page, 'member-a', unlock, op, input)
     const member = (op, input) => invoke(recipientPage, 'member-b', memberSecret, op, input)
+    const checkpoint = { workspace: 'firm', record: crypto.randomUUID(), revision: crypto.randomUUID() }
+    for (const root of [checkpoint, { ...checkpoint, record: crypto.randomUUID() }]) {
+      await owner('push', { context: root, plaintext: Array.from(new TextEncoder().encode(JSON.stringify({
+        type: 'invoice-settings', version: 2, settings: {}, logo: [],
+      }))) })
+      settingsRoots.set('/api/v1/private-records/firm/' + root.record + '/' + root.revision,
+        { context: root, bytes: remoteEnvelope })
+      const found = await owner('findInvoiceSettings', { checkpoint })
+      if (root === checkpoint) assert.ok(found && !found.error)
+      else assert.ok(found.error)
+    }
     const beforeSettingsCopy = remoteEnvelope
     assert.ok((await owner('copyInvoiceSettings', {})).error)
     assert.equal(settingsReads, 2)

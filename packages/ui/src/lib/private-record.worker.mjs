@@ -868,7 +868,7 @@ self.onmessage = async ({ data, ports }) => {
         let cursor = ''
         do {
           const query = new URLSearchParams(cursor)
-          if (checkpoint) query.set('record', checkpoint.record)
+          query.set('resource', 'invoice-settings')
           const response = await fetch('/api/v1/private-records/' + workspace + '?' + query, {
             cache: 'no-store',
             redirect: 'error',
@@ -879,7 +879,6 @@ self.onmessage = async ({ data, ports }) => {
           if (!Array.isArray(addresses) || addresses.length > 100)
             throw new Error('Invalid revision listing')
           for (const { record, revision } of addresses) {
-            if (checkpoint && record !== checkpoint.record) continue
             const context = { workspace, record, revision }
             const bytes = await localOperation({ ...data, context, operation: 'pull' })
             let manifest
