@@ -77,7 +77,7 @@ TanStack Query, Turborepo, Vitest, Storybook and Playwright.
 The private invoice, expense and document workflows encrypt content in a browser worker. Build the
 platform and portal with `NEXT_PUBLIC_PRIVATE_FILE_UPLOADS=1` and set
 `HELVETLY_PRIVATE_RECORDS_EXPERIMENT=1` on the API to exercise them. Existing business records and
-files retain their original storage format. Copying an existing record leaves its source in place.
+files retain their original storage format. Copying an existing record leaves its source in place. Deleting a draft expense sets its deletion timestamp. Its original database rows and receipt objects remain in storage.
 Account emails, workspace membership, roles and session metadata remain readable by the service.
 
 For Documents, a workspace owner selects **Require encrypted document uploads** on the Documents page and confirms. The platform enables the setting with a signed-in
