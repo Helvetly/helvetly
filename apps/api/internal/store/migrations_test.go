@@ -3,6 +3,7 @@ package store
 import (
 	"context"
 	"crypto/rand"
+	"errors"
 	"io/fs"
 	"net/url"
 	"os"
@@ -359,6 +360,16 @@ func TestConcurrentPrivateInvoiceNumberClaim(t *testing.T) {
 	if _, err := db.CommitPrivateInvoiceNumber(ctx, "ws", drafts[0].author, drafts[0].record, parent, child, envelope, tag, 1, []byte{1}); err == nil {
 		t.Fatal("invalid counter envelope accepted")
 	}
+	db.SetAdmission(func(_ context.Context, _ Q, workspace, resource string, add int64) error {
+		if workspace != "ws" || resource != "invoices_per_month" || add != 1 {
+			t.Fatalf("unexpected admission: %s %s %d", workspace, resource, add)
+		}
+		return ErrAdmissionDenied
+	})
+	if ok, err := db.CommitPrivateInvoiceNumber(ctx, "ws", "bob", drafts[1].record, parent, child, envelope, tag, 1, envelope); ok || !errors.Is(err, ErrAdmissionDenied) {
+		t.Fatalf("over-limit issue: %t %v", ok, err)
+	}
+	db.SetAdmission(nil)
 	type result struct {
 		accepted bool
 		err      error
@@ -414,6 +425,10 @@ func TestConcurrentPrivateInvoiceNumberClaim(t *testing.T) {
 		t.Fatalf("counter after late retry: %d %v", last, err)
 	}
 
+	var consumed int
+	if err := pool.QueryRow(ctx, "SELECT COALESCE(sum(consumed),0) FROM usage_events WHERE workspace_id='ws' AND resource='invoices_per_month'").Scan(&consumed); err != nil || consumed != 1 {
+		t.Fatalf("usage after rejected, competing and replayed claims: %d %v", consumed, err)
+	}
 }
 
 func TestPrivateCounterConcurrentAdvance(t *testing.T) {

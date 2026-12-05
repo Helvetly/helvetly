@@ -44,7 +44,11 @@ func (q Q) CountIssue(ctx context.Context, workspaceID string, inv Invoice, now 
 	if inv.CreditedInvoice != nil && (inv.Kind == "credit_note" || inv.Kind == "debit_note" || inv.Kind == "corrected") {
 		return nil
 	}
-	_, err := q.ConsumeUsage(ctx, workspaceID, UsageOp{Resource: "invoices_per_month", ID: "invoice.issue:" + inv.ID, Amount: 1}, now)
+	return q.countInvoiceIssue(ctx, workspaceID, inv.ID, now)
+}
+
+func (q Q) countInvoiceIssue(ctx context.Context, workspaceID, id string, now time.Time) error {
+	_, err := q.ConsumeUsage(ctx, workspaceID, UsageOp{Resource: "invoices_per_month", ID: "invoice.issue:" + id, Amount: 1}, now)
 	return err
 }
 

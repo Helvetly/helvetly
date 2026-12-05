@@ -6,6 +6,7 @@ import (
 	"encoding/binary"
 	"encoding/hex"
 	"errors"
+	"time"
 )
 
 // Personal writes may start a record or extend the author's own history. Serialize
@@ -274,6 +275,9 @@ func (s *Store) CommitPrivateInvoiceNumber(ctx context.Context, workspace, user,
 	receipt := h.Sum(nil)
 	conflict := errors.New("private invoice numbering conflict")
 	err := s.Tx(ctx, func(q Q) error {
+		if err := q.LockAdmission(ctx, workspace, "invoices_per_month"); err != nil {
+			return err
+		}
 		var current int64
 		var enabled bool
 		if err := q.db.QueryRow(ctx, `SELECT private_counter_revision,private_numbering_only FROM workspaces WHERE id=$1 FOR UPDATE`, workspace).Scan(&current, &enabled); err != nil {
@@ -308,6 +312,9 @@ func (s *Store) CommitPrivateInvoiceNumber(ctx context.Context, workspace, user,
 		}
 		if replay {
 			return nil
+		}
+		if err := q.countInvoiceIssue(ctx, workspace, "private:"+record, time.Now().UTC()); err != nil {
+			return err
 		}
 		tag, err := q.db.Exec(ctx, `UPDATE private_record_revisions SET counter_receipt=$4 WHERE workspace_id=$1 AND record_id=$2 AND revision_id=$3 AND counter_receipt IS NULL`, workspace, record, revision, receipt)
 		if err != nil {
