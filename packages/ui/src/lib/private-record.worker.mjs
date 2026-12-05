@@ -722,13 +722,15 @@ async function copySnapshotBytes(data, kind, bytes) {
   if (bytes.byteLength + 4426 > 1048576) throw new Error('Record exceeds revision limit')
   const { workspace } = data.context
   const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', bytes)).toHex()
-  const expense = data.operation === 'copyExpense'
-  const context = await privateCopyAddress(data.keyFile,
-    expense ? 'helvetly/expense-copy/v1' : 'helvetly/issued-invoice-copy/v1', workspace, data.user,
-    expense ? data.expenseId : data.invoiceId, kind, digest)
+  const [domain, scope, source] = {
+    copyExpense: ['helvetly/expense-copy/v1', 'expenses', data.expenseId],
+    copyIssuedInvoice: ['helvetly/issued-invoice-copy/v1', 'invoices', data.invoiceId],
+    copyInvoiceSettings: ['helvetly/settings-logo-copy/v1', 'invoice-settings', data.logoFileId],
+  }[data.operation]
+  const context = await privateCopyAddress(data.keyFile, domain, workspace, data.user, source, kind, digest)
   // An interrupted PUT may already be queued locally or committed on another restored device.
   try {
-    await localOperation({ ...data, context, operation: 'push', copyScope: expense ? 'expenses' : 'invoices', snapshotCopy: true, plaintext: bytes })
+    await localOperation({ ...data, context, operation: 'push', copyScope: scope, snapshotCopy: true, plaintext: bytes })
   } catch (error) {
     if (!(error instanceof RevisionConflict)) throw error
     try { await localOperation({ ...data, context, operation: 'resumeSnapshotCopy' }) }
@@ -1388,7 +1390,6 @@ self.onmessage = async ({ data, ports }) => {
         result = await initialSettingsAddress(data.keyFile, data.context.workspace, data.user)
         break
       case 'copyInvoiceSettings': {
-        const workspace = data.context.workspace
         const source = async () => (await (await migrationSource(data, '/api/v1/invoice-settings')).json()).data
         const settings = await source()
         if (!settings || typeof settings !== 'object' || Array.isArray(settings))
@@ -1402,11 +1403,8 @@ self.onmessage = async ({ data, ports }) => {
           if (!bytes.length || bytes.length > 2 * 1024 * 1024)
             throw new Error('Invalid settings logo')
           for (let offset = 0; offset < bytes.length; offset += 512 * 1024) {
-            const address = { record: crypto.randomUUID(), revision: crypto.randomUUID() }
-            await copyPrivateRevision(
-              data,
-              { workspace, ...address },
-              bytes.subarray(offset, offset + 512 * 1024),
+            const address = await copySnapshotBytes(
+              { ...data, logoFileId: settings.logo_file_id }, 'logo', bytes.subarray(offset, offset + 512 * 1024),
             )
             logo.push(address)
           }

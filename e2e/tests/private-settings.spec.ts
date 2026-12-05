@@ -5,6 +5,11 @@ import { expect, join, test } from './fixtures'
 test('two profiles with restored keys initialize one private settings revision', async ({ api, page, browser, baseURL }) => {
   test.skip(process.env.NEXT_PUBLIC_PRIVATE_FILE_UPLOADS !== '1', 'Requires private workspace build')
   await api.settings()
+  const logo = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAEAAAABACAIAAAAlC+aJAAAA5UlEQVR42u3PhUECAAAAQea0u7u727d7BJDuThHGcgQX+NvgAj10e+n20emnM8DvIL9DtIdpj/Azys8YrXFaEzQnaU7RmKYxQ32W+hy1eWoLVBepLlFZprJCeZXyGqV1ShsUNyluUdimsEN+l/weuX1yB2QPyR6ROSZzQvqU9Bmpc1IXJC9JXpG4JnFD/JY4xO6I3RN9IPpI5InIM+EXwq98v/H9TuiD0CfBL4IBAwYMGDBgwIABAwYMGDBgwIABAwYMGDBgwIABAwYMGDBgwIABAwYMGDBgwIABAwYMGDBgwMB/gT+jseGWU2gTOAAAAABJRU5ErkJggg==', 'base64')
+  await expect(await api.request.put('/api/v1/invoice-settings/logo', {
+    headers: { 'X-CSRF-Token': api.csrf },
+    multipart: { file: { name: 'logo.png', mimeType: 'image/png', buffer: logo } },
+  })).toBeOK()
   const key = { name: 'unlock.key', mimeType: 'application/octet-stream', buffer: randomBytes(32) }
   await page.goto('/expenses/snapshot/')
   const identity = page.locator('details').filter({ has: page.locator('summary', { hasText: 'Recipient public key' }) })
@@ -45,9 +50,9 @@ test('two profiles with restored keys initialize one private settings revision',
     }
     await Promise.all(profiles.map(profile => profile.getByLabel(/Select your unlock file/).setInputFiles(key)))
     for (const profile of profiles) await expect(profile.locator('textarea').first()).toBeVisible()
-    expect(writes).toHaveLength(2)
-    expect(new Set(writes).size).toBe(1)
-    expect(statuses.sort()).toEqual([201, 409])
+    expect(writes).toHaveLength(4)
+    expect(new Set(writes).size).toBe(2)
+    expect(statuses.sort()).toEqual([201, 201, 409, 409])
     const footer = 'Private footer ' + randomBytes(8).toString('hex')
     await page.getByRole('textbox', { name: 'Footer', exact: true }).fill(footer)
     const saved = page.waitForResponse(response => response.request().method() === 'PUT' && response.url().includes('/private-records/'))
