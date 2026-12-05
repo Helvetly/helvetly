@@ -34,6 +34,7 @@
   "privateInvoiceTextError": "Private Rechnungstexte konnten nicht geöffnet oder gespeichert werden.",
   "privateRecipientPublicKey": "Öffentlicher Empfängerschlüssel",
   "confirmPrivateKeyFingerprint": "Bestätigen Sie diesen Fingerabdruck mit dem Absender über einen separaten Kanal.",
+  "privateReviewFingerprint": "Fingerabdruck des Signaturschlüssels. Über einen separaten Kanal mit der prüfenden Person abgleichen.",
   "privateRecipientFingerprint": "Separat bestätigter Empfänger-Fingerabdruck",
   "privateSenderFingerprint": "Teilen Sie dem Empfänger diesen Fingerabdruck über einen separaten Kanal mit.",
   "privateRecipientCredentials": "Prüfen Sie Schlüsseldatei, Empfängerschlüssel und Fingerabdruck.",

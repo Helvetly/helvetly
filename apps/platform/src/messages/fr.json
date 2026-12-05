@@ -34,6 +34,7 @@
   "privateInvoiceTextError": "Impossible d’ouvrir ou d’enregistrer les textes privés.",
   "privateRecipientPublicKey": "Clé publique du destinataire",
   "confirmPrivateKeyFingerprint": "Confirmez cette empreinte avec l’expéditeur par un canal distinct.",
+  "privateReviewFingerprint": "Empreinte de la clé de signature. Confirmez-la auprès de la personne chargée de la validation par un canal distinct.",
   "privateRecipientFingerprint": "Empreinte du destinataire confirmée séparément",
   "privateSenderFingerprint": "Transmettez cette empreinte au destinataire par un canal distinct.",
   "privateRecipientCredentials": "Vérifiez le fichier de déverrouillage, la clé publique et l’empreinte.",

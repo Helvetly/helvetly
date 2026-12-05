@@ -34,6 +34,7 @@
   "privateInvoiceTextError": "Soukromé texty se nepodařilo otevřít nebo uložit.",
   "privateRecipientPublicKey": "Veřejný klíč příjemce",
   "confirmPrivateKeyFingerprint": "Potvrďte tento otisk s odesílatelem jiným komunikačním kanálem.",
+  "privateReviewFingerprint": "Otisk podpisového klíče. Ověřte ho s posuzovatelem nezávislým kanálem.",
   "privateRecipientFingerprint": "Otisk příjemce potvrzený jiným kanálem",
   "privateSenderFingerprint": "Předejte tento otisk příjemci jiným komunikačním kanálem.",
   "privateRecipientCredentials": "Zkontrolujte odemykací soubor, veřejný klíč a otisk.",

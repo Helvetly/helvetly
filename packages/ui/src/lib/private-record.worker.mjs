@@ -861,6 +861,12 @@ async function localOperation(data, verifiedReceipt, expenseParent) {
   if (data.operation === 'recipient') {
     const publicKey = await crypto.subtle.exportKey('spki', keys.publicKey)
     const fingerprint = await crypto.subtle.digest('SHA-256', publicKey)
+    if (data.includeReviewFingerprint === true) {
+      if (!data.user || data.portalAccount !== undefined) throw new Error('Missing workspace member')
+      const signer = await devicePair('ML-DSA-65', 'verify', 'sign', true)
+      const signingKey = await crypto.subtle.exportKey('spki', signer.publicKey)
+      return { publicKey, fingerprint, reviewFingerprint: new Uint8Array(await crypto.subtle.digest('SHA-256', signingKey)).toHex() }
+    }
     return { publicKey, fingerprint }
   }
   if (data.operation === 'openShared') {

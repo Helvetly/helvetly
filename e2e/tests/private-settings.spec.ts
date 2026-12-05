@@ -180,6 +180,7 @@ test('two profiles with restored keys initialize one private settings revision',
       await recipient.locator('summary').click()
       const readerKey = { ...key, buffer: randomBytes(32) }
       await recipient.getByLabel('Unlock file').setInputFiles(readerKey)
+      const readerReviewFingerprint = await recipient.getByLabel(/Review signing key fingerprint/).inputValue()
       const share = page.locator('details').filter({ has: page.locator('summary', { hasText: 'Share invoice settings' }) })
       await share.locator('summary').click()
       await share.getByLabel('Recipient public key').fill(await recipient.getByLabel('Recipient public key', { exact: true }).inputValue())
@@ -319,7 +320,8 @@ test('two profiles with restored keys initialize one private settings revision',
         },
       })
       await expect(reviewShared(Array(32).fill(0))).rejects.toThrow()
-      expect(await reviewShared()).toHaveProperty('signature')
+      const readerReview = await reviewShared() as { publicKey: number[] }
+      expect(createHash('sha256').update(Buffer.from(readerReview.publicKey)).digest('hex')).toBe(readerReviewFingerprint)
       const prepared = await reader.page.evaluate(runNumberingWorker, { workerURL, bytes: Array.from(readerKey.buffer),
         message: { operation: 'openGrantedCounterAdvance', prepareNumber: true, context: { workspace, record, revision },
           settingsRevision: { workspace, record: sharedSettings.get('record'), revision: sharedSettings.get('revision') },
