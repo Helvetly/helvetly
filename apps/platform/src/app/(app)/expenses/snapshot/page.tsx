@@ -7,6 +7,7 @@ import { useEffect, useState, type FormEvent } from 'react'
 import { PrivateRevisionShare } from '@/components/private-revision-share'
 import { PrivateWorkspaceRecipient } from '@/components/private-workspace-recipient'
 import { todayIn } from '@/lib/timezone'
+import { PAYMENT_METHODS } from '@/lib/invoices'
 import { RATE_SOURCES } from '@/lib/expenses'
 import { getCsrfToken } from '@/lib/api'
 import { translate } from '@/lib/i18n'
@@ -26,6 +27,7 @@ function Draft({ workspace, user }: { workspace: string; user: string }) {
   const canWrite = useCan('write:expenses')
   const [supported, setSupported] = useState<boolean>()
   const [lineIds, setLineIds] = useState(() => [crypto.randomUUID()])
+  const [hasPaymentDate, setHasPaymentDate] = useState(false)
   const [draftAddress] = useState(() => ({ record: crypto.randomUUID(), revision: crypto.randomUUID() }))
   const [busy, setBusy] = useState(false)
   const [failed, setFailed] = useState(false)
@@ -78,6 +80,7 @@ function Draft({ workspace, user }: { workspace: string; user: string }) {
         const expense = {
           id: record, status: 'draft', supplier_name: values.get('supplier'), currency,
           document_date: documentDate, paid_on: paidOn, payment_status: paidOn ? 'paid' : 'unpaid',
+          payment_method: paidOn ? values.get('paymentMethod') || null : null,
           exchange_rate_source: currency === baseCurrency ? null : paid ? 'paid_amount' : values.get('rateSource'),
           exchange_rate_date: currency === baseCurrency ? null : rateDate,
           exchange_rate: totals.exchange_rate, paid_base_total: paid ?? null, base: { ...totals.base, currency: baseCurrency },
@@ -132,7 +135,11 @@ function Draft({ workspace, user }: { workspace: string; user: string }) {
     <fieldset disabled={busy}>
       {!existing && <>
         <label>{translate('receipt')} (Σ ≤ 750 kB)<Input name="receipt" type="file" multiple /></label>
-        <label>{translate('paidOn')}<Input name="paidOn" type="date" max={todayIn()} /></label>
+        <label>{translate('paidOn')}<Input name="paidOn" type="date" max={todayIn()} onChange={event => setHasPaymentDate(Boolean(event.target.value))} /></label>
+        <label>{translate('howItWasPaid')}<select name="paymentMethod" disabled={!hasPaymentDate} defaultValue="">
+          <option value="">—</option>
+          {PAYMENT_METHODS.map(method => <option key={method.value} value={method.value}>{method.label}</option>)}
+        </select></label>
         <label>{translate('receiptDate')}<Input name="documentDate" type="date" /></label>
         <label>{translate('supplier')}<Input name="supplier" required /></label>
         <label>{translate('amount')}<select name="amountMode" defaultValue="gross">
