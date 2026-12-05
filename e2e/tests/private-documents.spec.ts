@@ -97,12 +97,19 @@ test('private Documents upload requires an unlock file and downloads the origina
   expect(Buffer.concat(chunks)).toEqual(file.buffer)
 })
 
-test('a portal recipient restores their keys and downloads the shared original in a fresh profile', async ({ api, browser, page: owner }) => {
+for (const recipient of ['client', 'participant']) test(`a portal ${recipient} restores their keys and downloads the shared original in a fresh profile`, async ({ api, browser, page: owner }) => {
   test.skip(process.env.NEXT_PUBLIC_PRIVATE_FILE_UPLOADS !== '1', 'Requires private Documents build')
   await api.settings()
   const client = await api.client()
   const email = 'recovery-' + randomBytes(8).toString('hex') + '@example.test'
-  await api.save('/clients/' + text(client.id), { email, portal_enabled: true }, 'PATCH')
+  const participant = recipient === 'participant'
+  const person = 'Portal participant'
+  await api.save('/clients/' + text(client.id), {
+    email: participant ? 'office-' + email : email, is_company: participant, portal_enabled: true,
+  }, 'PATCH')
+  if (participant) await api.save('/clients/' + text(client.id) + '/contacts', {
+    name: person, email, roles: ['participant'], portal_enabled: true,
+  })
   const path = await portalPath(api.request)
   const key = { name: 'unlock.key', mimeType: 'application/octet-stream', buffer: randomBytes(32) }
   const original = { name: 'private-original.txt', mimeType: 'text/plain', buffer: randomBytes(1024) }
@@ -166,7 +173,7 @@ test('a portal recipient restores their keys and downloads the shared original i
         const downloaded = await downloading
         expect(downloaded.suggestedFilename()).toBe(original.name)
         expect(await readFile((await downloaded.path())!)).toEqual(original.buffer)
-        const stop = owner.getByRole('button', { name: 'Stop sharing with ' + text(client.name) })
+        const stop = owner.getByRole('button', { name: 'Stop sharing with ' + (participant ? person + ' · ' : '') + text(client.name) })
         await stop.click()
         await expect(stop).toHaveCount(0)
         const downloadPath = path + 'api/v1/public/portal/documents/' + document!.id + '/download'
@@ -186,6 +193,10 @@ test('a portal recipient restores their keys and downloads the shared original i
         const share = owner.getByRole('dialog')
         await share.getByRole('button', { name: /^Client/ }).click()
         await owner.getByRole('option', { name: new RegExp(text(client.name)) }).click()
+        if (participant) {
+          await share.getByRole('button', { name: /^Participant/ }).click()
+          await owner.getByRole('option', { name: person }).click()
+        }
         await share.getByLabel('Select your 32-byte unlock file for private uploads').setInputFiles(ownerKey)
         await share.getByLabel('Recipient public key').fill(await identity.getByRole('textbox').inputValue())
         await share.getByLabel(/Recipient fingerprint/).fill(fingerprint)
