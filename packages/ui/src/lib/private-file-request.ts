@@ -1,3 +1,5 @@
+export { readPrivateFile, readPrivateGrant } from './private-response.mjs'
+
 export class PrivateRevisionConflict extends Error {
   constructor(readonly address: { workspace: string; record: string; revision: string }) {
     super('Revision conflict')

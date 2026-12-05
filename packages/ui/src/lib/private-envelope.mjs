@@ -137,17 +137,3 @@ export async function openGrantedFileRevision(
     envelope.ciphertext,
   )
 }
-
-// Count decoded bytes because Content-Length may be absent or describe compressed data.
-export async function readPrivateBytes(response, limit) {
-  if (!response.body) throw new Error('Missing private response')
-  let remaining = limit
-  const bounded = response.body.pipeThrough(new TransformStream({
-    transform(chunk, controller) {
-      remaining -= chunk.byteLength
-      if (remaining < 0) throw new Error('Private response exceeds its size limit')
-      controller.enqueue(chunk)
-    },
-  }))
-  return new Uint8Array(await new Response(bounded).arrayBuffer())
-}

@@ -1,5 +1,5 @@
+import { readPrivateBytes, readPrivateFile } from './private-response.mjs'
 import {
-  readPrivateBytes,
   openRecord,
   sealRecord,
   grantFileRevision,
@@ -435,7 +435,7 @@ async function localOperation(data) {
     }
     let bytes, packedGrant, conflictParent
     if (download) {
-      const file = openGrant ? data.encryptedFile : await response.json()
+      const file = openGrant ? data.encryptedFile : await readPrivateFile(response)
       // Old envelopes carry their address in the upload name. New ones survive document renames.
       const fileRecord = file.record ?? record
       const fileRevision = file.revision ?? revision

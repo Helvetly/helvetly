@@ -2,7 +2,7 @@
 
 import { Button } from '@helvetly/ui/components/button'
 import { Input } from '@helvetly/ui/components/input'
-import { privateFileRequest } from '@helvetly/ui/lib/private-file-request'
+import { privateFileRequest, readPrivateFile, readPrivateGrant } from '@helvetly/ui/lib/private-file-request'
 import { useLayoutEffect, useRef, useState } from 'react'
 
 import { translate } from '@/lib/i18n'
@@ -190,7 +190,7 @@ function PrivateDownloadForm({
       } as const
       const grant = await fetch(url + '?private_grant=1', options)
       if (!grant.ok) throw new Error()
-      const privateGrant = (await grant.json()).data
+      const privateGrant = await readPrivateGrant(grant)
       const content = await fetch(url + '?private_content=1', options)
       if (!content.ok) throw new Error()
       const file = await privateFileRequest(unlock, {
@@ -199,7 +199,7 @@ function PrivateDownloadForm({
         portalAccount: account,
         context: { workspace },
         privateGrant,
-        encryptedFile: await content.json(),
+        encryptedFile: await readPrivateFile(content),
         expectedFingerprint: Uint8Array.from(fingerprint.match(/../g)!, (pair) =>
           parseInt(pair, 16),
         ),

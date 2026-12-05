@@ -1,8 +1,9 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 
+import { readPrivateBytes, readPrivateFile, readPrivateGrant } from '../packages/ui/src/lib/private-response.mjs'
+
 import {
-  readPrivateBytes,
   openRecord,
   sealRecord,
   grantFileRevision,
@@ -111,4 +112,15 @@ test('private response limits count decoded chunks and cancel an oversized strea
   })
   await assert.rejects(readPrivateBytes(new Response(body, { headers: { 'Content-Length': '1' } }), 3), /size limit/)
   assert.match((await cancelled.promise).message, /size limit/)
+})
+
+test('private document responses accept the stored JSON and bound grants before parsing', async () => {
+  const data = 'A'.repeat(8576)
+  assert.equal(await readPrivateGrant(Response.json({ data })), data)
+  await assert.rejects(readPrivateGrant(Response.json({ data: data + data })), /size limit/)
+  await assert.rejects(readPrivateGrant(Response.json({ data: 1 })), /Invalid private grant/)
+  assert.deepEqual(await readPrivateFile(Response.json({ envelope: data })), { envelope: data })
+  const chunk = new Uint8Array(1024 * 1024)
+  const oversized = new ReadableStream({ pull(controller) { controller.enqueue(chunk) } })
+  await assert.rejects(readPrivateFile(new Response(oversized)), /size limit/)
 })
