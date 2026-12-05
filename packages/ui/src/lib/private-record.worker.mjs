@@ -277,6 +277,25 @@ async function localOperation(data) {
       return { spki: spki.buffer, iv, wrapped: wrapped.buffer }
     })
     if (rows.length !== addresses.length) throw new Error('Incomplete backup')
+    const bindLegacy = bytes[0] === 2 && keyIdentity === identity && data.portalAccount === undefined
+    const targetIdentity = bindLegacy ? JSON.stringify(['member', identity, data.user]) : keyIdentity
+    for (const [i, row] of rows.entries()) {
+      const fingerprint = new Uint8Array(await crypto.subtle.digest('SHA-256', row.spki)).toHex()
+      const validate = async wrappingIdentity => {
+        const additionalData = new TextEncoder().encode(JSON.stringify([
+          'helvetly/device-key/v1', wrappingIdentity, workspace, addresses[i][2], fingerprint,
+        ]))
+        const clear = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: row.iv, additionalData }, wrappingKey, row.wrapped)
+        new Uint8Array(clear).fill(0)
+      }
+      try {
+        await validate(targetIdentity)
+      } catch (error) {
+        if (targetIdentity === identity) throw error
+        await validate(identity)
+        row.legacyWrap = true
+      }
+    }
     // Both rows are inserted in one transaction. A conflict preserves the existing identity.
     const tx = db.transaction('keys', 'readwrite')
     const done = new Promise((resolve, reject) => {
@@ -284,21 +303,25 @@ async function localOperation(data) {
       tx.onabort = () => reject(tx.error)
     })
     const store = tx.objectStore('keys')
+    function matches(saved, incoming) {
+      return ['spki', 'iv', 'wrapped'].every(field => {
+        const a = new Uint8Array(saved[field])
+        const b = new Uint8Array(incoming[field])
+        return a.length === b.length && a.every((byte, index) => byte === b[index])
+      })
+    }
     addresses.forEach((address, i) => {
-      const request = store.get(address)
+      if (bindLegacy) {
+        const legacy = store.get(address)
+        legacy.onsuccess = () => {
+          if (legacy.result && !matches(legacy.result, rows[i])) tx.abort()
+        }
+      }
+      const target = [targetIdentity, workspace, address[2]]
+      const request = store.get(target)
       request.onsuccess = () => {
-        if (!request.result) {
-          store.add(rows[i], address)
-          return
-        }
-        for (const field of ['spki', 'iv', 'wrapped']) {
-          const saved = new Uint8Array(request.result[field])
-          const incoming = new Uint8Array(rows[i][field])
-          if (saved.length !== incoming.length || !saved.every((byte, index) => byte === incoming[index])) {
-            tx.abort()
-            return
-          }
-        }
+        if (!request.result) store.add(rows[i], target)
+        else if (!matches(request.result, rows[i])) tx.abort()
       }
     })
     await done
@@ -319,7 +342,7 @@ async function localOperation(data) {
       }
       const fingerprint = new Uint8Array(await crypto.subtle.digest('SHA-256', stored.spki)).toHex()
       const additionalData = new TextEncoder().encode(
-        JSON.stringify(['helvetly/device-key/v1', ...address, fingerprint]),
+        JSON.stringify(['helvetly/device-key/v1', stored.legacyWrap ? identity : keyIdentity, workspace, algorithm, fingerprint]),
       )
       const params = { name: 'AES-GCM', iv: stored.iv, additionalData }
       if (generated) {
