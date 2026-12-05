@@ -1,4 +1,6 @@
 {
+  "verifiedSenderFingerprint": "Otisk odesílatele potvrzený jiným kanálem",
+  "sharedInvoiceLink": "Odkaz na sdílenou fakturu",
   "privateInvoices": "Soukromé faktury",
   "privateInvoiceCryptoUnavailable": "Tento prohlížeč nepodporuje kryptografii potřebnou pro soukromé faktury.",
   "privateKeyBackupFailed": "Operace se zálohou klíčů se nezdařila.",

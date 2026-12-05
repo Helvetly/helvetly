@@ -1,4 +1,6 @@
 {
+  "verifiedSenderFingerprint": "Sender fingerprint confirmed through a separate channel",
+  "sharedInvoiceLink": "Shared invoice link",
   "privateInvoices": "Private invoices",
   "privateInvoiceCryptoUnavailable": "This browser cannot run the cryptography required for private invoices.",
   "privateKeyBackupFailed": "Key backup operation failed.",

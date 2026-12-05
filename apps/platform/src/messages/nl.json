@@ -1,4 +1,6 @@
 {
+  "verifiedSenderFingerprint": "Apart bevestigde vingerafdruk van de afzender",
+  "sharedInvoiceLink": "Link naar gedeelde factuur",
   "privateInvoices": "Privéfacturen",
   "privateInvoiceCryptoUnavailable": "Deze browser ondersteunt de vereiste cryptografie voor privéfacturen niet.",
   "privateKeyBackupFailed": "Bewerking voor sleutelback-up mislukt.",

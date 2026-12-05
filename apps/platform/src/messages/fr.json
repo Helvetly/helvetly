@@ -1,4 +1,6 @@
 {
+  "verifiedSenderFingerprint": "Empreinte de l’expéditeur confirmée séparément",
+  "sharedInvoiceLink": "Lien de la facture partagée",
   "privateInvoices": "Factures privées",
   "privateInvoiceCryptoUnavailable": "Ce navigateur ne prend pas en charge la cryptographie requise pour les factures privées.",
   "privateKeyBackupFailed": "Échec de l’opération de sauvegarde des clés.",

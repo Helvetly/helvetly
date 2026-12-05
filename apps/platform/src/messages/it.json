@@ -1,4 +1,6 @@
 {
+  "verifiedSenderFingerprint": "Impronta del mittente confermata separatamente",
+  "sharedInvoiceLink": "Link alla fattura condivisa",
   "privateInvoices": "Fatture private",
   "privateInvoiceCryptoUnavailable": "Questo browser non supporta la crittografia richiesta per le fatture private.",
   "privateKeyBackupFailed": "Operazione di backup delle chiavi non riuscita.",

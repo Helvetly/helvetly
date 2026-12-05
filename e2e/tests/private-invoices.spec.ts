@@ -2,7 +2,7 @@ import { createHash, randomBytes } from 'node:crypto'
 
 import { expect, join, test } from './fixtures'
 
-test('create and unlock a private invoice without sending clear invoice requests or buyer details', async ({ page, api }) => {
+test('create and unlock a private invoice without sending clear invoice requests or buyer details', async ({ page, api, browser, baseURL }) => {
   test.skip(process.env.NEXT_PUBLIC_PRIVATE_FILE_UPLOADS !== '1', 'Requires the private workspace build')
   await api.settings()
   const buyer = 'Private buyer ' + randomBytes(8).toString('hex')
@@ -24,7 +24,7 @@ test('create and unlock a private invoice without sending clear invoice requests
   await page.getByLabel('Quantity', { exact: true }).fill('10')
   await page.getByLabel('Unit price', { exact: true }).fill('100')
   await page.getByLabel('VAT rate', { exact: true }).fill('8.1')
-  await page.locator('form input[type=file]').setInputFiles(key)
+  await page.getByLabel(/Select your unlock file to create/).setInputFiles(key)
   const writeResponse = page.context().waitForEvent('response', (response) =>
     response.request().method() === 'PUT' && new URL(response.url()).pathname.endsWith('/invoice-draft'))
   await page.getByRole('button', { name: 'Save draft' }).click()
@@ -50,6 +50,42 @@ test('create and unlock a private invoice without sending clear invoice requests
   const invoice = JSON.parse(await page.locator('pre').textContent() ?? '')
   expect(invoice.vat_total).toBe('81.00')
   expect(invoice.total).toBe('1081.00')
+  const member = await join(api, browser, baseURL, 'Private invoice reader')
+  try {
+    const reader = member.page
+    await reader.goto('/invoices/snapshot/')
+    const recipient = reader.locator('details').filter({ has: reader.locator('summary', { hasText: 'Recipient public key' }) })
+    await recipient.locator('summary').click()
+    const readerKey = { ...key, buffer: randomBytes(32) }
+    await recipient.getByLabel('Unlock file', { exact: true }).setInputFiles(readerKey)
+    const publicKey = recipient.getByLabel('Recipient public key', { exact: true })
+    await expect(publicKey).toBeVisible()
+    const share = page.locator('details').filter({ has: page.locator('summary', { hasText: /^Share$/ }) })
+    await share.locator('summary').click()
+    await share.getByLabel('Recipient public key').fill(await publicKey.inputValue())
+    await share.getByLabel(/Recipient fingerprint/).fill('0'.repeat(64))
+    await share.getByLabel('Unlock file').setInputFiles(key)
+    let grants = 0
+    page.context().on('request', r => { if (r.method() === 'PUT' && r.url().includes('/invoice-grants/')) grants++ })
+    await share.getByRole('button', { name: 'Share' }).click()
+    await expect(share.getByRole('alert')).toBeVisible()
+    expect(grants).toBe(0)
+    await share.getByLabel(/Recipient fingerprint/).fill(await recipient.getByLabel(/Recipient fingerprint/).inputValue())
+    await share.getByRole('button', { name: 'Share' }).click()
+    await expect(share.getByLabel('Shared invoice link', { exact: true })).toBeVisible()
+    await reader.goto(await share.getByLabel('Shared invoice link', { exact: true }).inputValue())
+    await reader.getByLabel(/Sender fingerprint confirmed/).fill('0'.repeat(64))
+    await reader.getByLabel('Open encrypted snapshot', { exact: true }).setInputFiles(readerKey)
+    await expect(reader.getByRole('alert')).toBeVisible()
+    await expect(reader.getByText(buyer, { exact: true })).toHaveCount(0)
+    await reader.getByLabel(/Sender fingerprint confirmed/).fill(await share.getByLabel(/Give this fingerprint/).inputValue())
+    await reader.getByLabel('Open encrypted snapshot', { exact: true }).setInputFiles(readerKey)
+    await expect(reader.getByText(description, { exact: true })).toBeVisible()
+    await expect(reader.getByText(buyer, { exact: true })).toBeVisible()
+    expect(grants).toBe(1)
+  } finally {
+    await member.context.close()
+  }
   let extraWrites = 0
   page.context().on('request', (request) => {
     if (request.method() === 'PUT' && new URL(request.url()).pathname.endsWith('/invoice-draft')) extraWrites++
@@ -57,11 +93,11 @@ test('create and unlock a private invoice without sending clear invoice requests
   await page.getByText('New invoice', { exact: true }).click()
   await page.getByLabel('Description', { exact: true }).fill('Second draft')
   await page.getByLabel('Unit price', { exact: true }).fill('99')
-  await page.locator('form input[type=file]').setInputFiles({ ...key, buffer: randomBytes(32) })
+  await page.getByLabel(/Select your unlock file to create/).setInputFiles({ ...key, buffer: randomBytes(32) })
   await page.getByRole('button', { name: 'Save draft' }).click()
-  await expect(page.locator('form').getByRole('alert')).toBeVisible()
+  await expect(page.locator('form').filter({ has: page.getByRole('button', { name: 'Save draft' }) }).getByRole('alert')).toBeVisible()
   expect(extraWrites).toBe(0)
-  await page.locator('form input[type=file]').setInputFiles(key)
+  await page.getByLabel(/Select your unlock file to create/).setInputFiles(key)
   await page.getByRole('button', { name: 'Save draft' }).click()
   await expect(page).not.toHaveURL(new RegExp(recordId + '$'))
   expect(extraWrites).toBe(1)

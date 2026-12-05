@@ -1,4 +1,6 @@
 {
+  "verifiedSenderFingerprint": "Avsändarens separat bekräftade fingeravtryck",
+  "sharedInvoiceLink": "Länk till delad faktura",
   "privateInvoices": "Privata fakturor",
   "privateInvoiceCryptoUnavailable": "Webbläsaren stöder inte den kryptografi som krävs för privata fakturor.",
   "privateKeyBackupFailed": "Åtgärden för nyckelbackup misslyckades.",

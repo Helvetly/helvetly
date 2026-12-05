@@ -1,4 +1,6 @@
 {
+  "verifiedSenderFingerprint": "Separat bestätigter Fingerabdruck des Absenders",
+  "sharedInvoiceLink": "Link zur geteilten Rechnung",
   "privateInvoices": "Private Rechnungen",
   "privateInvoiceCryptoUnavailable": "Dieser Browser unterstützt die für private Rechnungen erforderliche Kryptografie nicht.",
   "privateKeyBackupFailed": "Schlüsselsicherung fehlgeschlagen.",
