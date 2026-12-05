@@ -713,9 +713,10 @@ type LegacyInvoiceNumber struct {
 	Number string `json:"number"`
 }
 
+// The browser verifies ASCII IDs in byte order, independently of the database locale.
 func (q Q) LegacyInvoiceNumbers(ctx context.Context, workspace, after string) ([]LegacyInvoiceNumber, error) {
 	rows, err := q.db.Query(ctx, `SELECT id, number FROM invoices
-		WHERE workspace_id=$1 AND number IS NOT NULL AND id>$2 ORDER BY id LIMIT 100`, workspace, after)
+		WHERE workspace_id=$1 AND number IS NOT NULL AND id COLLATE "C">$2 ORDER BY id COLLATE "C" LIMIT 100`, workspace, after)
 	if err != nil {
 		return nil, err
 	}
@@ -724,7 +725,7 @@ func (q Q) LegacyInvoiceNumbers(ctx context.Context, workspace, after string) ([
 
 // LegacyInvoiceNumberDigest reads one snapshot, including rows on either side of a page cursor.
 func (q Q) LegacyInvoiceNumberDigest(ctx context.Context, workspace string) (string, error) {
-	rows, err := q.db.Query(ctx, `SELECT id, number FROM invoices WHERE workspace_id=$1 AND number IS NOT NULL ORDER BY id`, workspace)
+	rows, err := q.db.Query(ctx, `SELECT id, number FROM invoices WHERE workspace_id=$1 AND number IS NOT NULL ORDER BY id COLLATE "C"`, workspace)
 	if err != nil {
 		return "", err
 	}

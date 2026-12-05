@@ -2,6 +2,22 @@ import { randomBytes } from 'node:crypto'
 import { readFile } from 'node:fs/promises'
 import { expect, join, signIn, test, text } from './fixtures'
 
+async function runNumberingWorker({ workerURL, message, bytes }: { workerURL: string; message: Record<string, unknown>; bytes: number[] }) {
+  const worker = new Worker(workerURL)
+  const channel = new MessageChannel()
+  try {
+    return await new Promise((resolve, reject) => {
+      worker.onerror = event => reject(new Error(event.message))
+      channel.port1.onmessage = event => event.data.error ? reject(new Error(event.data.error)) : resolve(event.data.result)
+      worker.postMessage({ ...message,
+        keyFile: new File([Uint8Array.from(bytes)], 'unlock.key') }, [channel.port2])
+    })
+  } finally {
+    channel.port1.close()
+    worker.terminate()
+  }
+}
+
 test('two profiles with restored keys initialize one private settings revision', async ({ api, page, browser, baseURL }) => {
   test.skip(process.env.NEXT_PUBLIC_PRIVATE_FILE_UPLOADS !== '1', 'Requires private workspace build')
   const workspaceName = 'Private restore ' + randomBytes(8).toString('hex')
@@ -79,22 +95,9 @@ test('two profiles with restored keys initialize one private settings revision',
     const [workspace, record, revision] = new URL(numberingURL).pathname.split('/').slice(-4)
     if (!workspace || !record || !revision) throw new Error('Missing private numbering address')
     const ownerSession = await (await api.request.get('/api/v1/session')).json()
-    const cutover = await page.evaluate(async ({ workerURL, context, user, csrfToken, bytes }) => {
-      const worker = new Worker(workerURL)
-      const channel = new MessageChannel()
-      try {
-        return await new Promise((resolve, reject) => {
-          worker.onerror = event => reject(new Error(event.message))
-          channel.port1.onmessage = event => event.data.error ? reject(new Error(event.data.error)) : resolve(event.data.result)
-          worker.postMessage({ operation: 'cutoverInvoiceNumbers', context, user, csrfToken,
-            keyFile: new File([Uint8Array.from(bytes)], 'unlock.key') }, [channel.port2])
-        })
-      } finally {
-        channel.port1.close()
-        worker.terminate()
-      }
-    }, { workerURL: (await workerStarted).url(), context: { workspace, record, revision },
-      user: ownerSession.user.id, csrfToken: api.csrf, bytes: Array.from(key.buffer) })
+    const cutover = await page.evaluate(runNumberingWorker, { workerURL: (await workerStarted).url(),
+      message: { operation: 'cutoverInvoiceNumbers', context: { workspace, record, revision },
+        user: ownerSession.user.id, csrfToken: api.csrf }, bytes: Array.from(key.buffer) })
     expect(cutover).toMatchObject({ count: 1 })
     const footer = 'Private footer ' + randomBytes(8).toString('hex')
     await page.getByRole('textbox', { name: 'Footer', exact: true }).fill(footer)
@@ -212,6 +215,7 @@ test('two profiles with restored keys initialize one private settings revision',
       await reader.page.goto(await numberingShare.getByLabel('Shared settings link').inputValue())
       await open.getByLabel(/Sender fingerprint confirmed/).fill(await numberingShare.getByLabel(/Give this fingerprint/).inputValue())
       await open.getByLabel('Unlock file').setInputFiles(readerKey)
+      const recipientWorker = reader.page.waitForEvent('worker')
       await open.getByRole('button', { name: 'Open' }).click()
       await expect(open.locator('pre')).toHaveText('Private numbering is ready')
       const readerSession = await (await reader.api.request.get('/api/v1/session')).json()
@@ -221,6 +225,17 @@ test('two profiles with restored keys initialize one private settings revision',
       expect(counter.status()).toBe(200)
       expect(counter.headers()['x-helvetly-counter-revision']).toBe('1')
       expect((await counter.body())[0]).toBe(1)
+      const historical = await api.request.get('/api/v1/private-migration/' + workspace + '/invoice-numbers?counters=1', {
+        headers: { 'X-Helvetly-Workspace': workspace, 'X-Helvetly-User': ownerSession.user.id },
+      })
+      expect(historical.status()).toBe(200)
+      const { data: [series] } = await historical.json()
+      expect(series).toMatchObject({ series: 'invoice', sequence: '1' })
+      const next = await reader.page.evaluate(runNumberingWorker, { workerURL: (await recipientWorker).url(),
+        bytes: Array.from(readerKey.buffer), message: { operation: 'openGrantedCounterAdvance',
+          context: { workspace, record, revision }, user: reader.id, author: ownerSession.user.id,
+          expectedFingerprint: Array.from(Buffer.from(sender, 'hex')), series: series.series, year: series.year } })
+      expect(next).toMatchObject({ sequence: '2', revision: '2' })
       const deleted = await api.write('/workspace', { confirm: workspaceName }, 'DELETE')
       await expect(deleted).toBeOK()
       expect((await reader.api.request.get('/api/v1/session')).status()).toBe(401)
