@@ -1,4 +1,8 @@
 {
+  "privateInvoiceTextTitle": "Private invoice texts",
+  "privateInvoiceTextUnlock": "Select your unlock file. On first use, a private copy of invoice settings is created.",
+  "privateInvoiceTextConflict": "Another edit was saved. Compare the saved texts below with your draft before saving again.",
+  "privateInvoiceTextError": "Could not open or save the private invoice texts.",
   "privateRecipientPublicKey": "Recipient public key",
   "privateRecipientFingerprint": "Recipient fingerprint confirmed through a separate channel",
   "privateSenderFingerprint": "Give this fingerprint to the recipient through a separate channel.",

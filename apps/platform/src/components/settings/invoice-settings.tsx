@@ -105,10 +105,12 @@ import {
 } from '@/lib/invoices'
 import { legalFormOptions, suggestLegalForm, useLegalForms } from '@/lib/legal-forms'
 import { useCan } from '@/lib/permissions'
+import { privateFileUploads } from '@/lib/private-file'
 
 import { DunningSteps, stepErrors, timingProblems, type StepDraft } from './dunning-steps'
 import { SettingsNotice, SettingsPage, SettingsSection } from './layout'
 import { LogoDropzone } from './logo-upload'
+import { PrivateInvoiceText } from './private-invoice-text'
 import { SalesTaxSection } from './sales-tax'
 import { SettingsHeader } from './settings-tabs'
 import { UnitInput } from './unit-input'
@@ -567,7 +569,21 @@ export function CompanySettingsPage() {
 }
 
 export function DocumentDefaultsPage({ signature }: { signature: ReactNode }) {
-  return <SettingsPageFor page="documents" signature={signature} />
+  const [editing, setEditing] = useState(false)
+  return (
+    <>
+      {privateFileUploads && (
+        <Button variant="outline" onClick={() => setEditing(!editing)}>
+          {translate(editing ? 'back' : 'privateInvoiceTextTitle')}
+        </Button>
+      )}
+      {editing ? (
+        <PrivateInvoiceText />
+      ) : (
+        <SettingsPageFor page="documents" signature={signature} />
+      )}
+    </>
+  )
 }
 
 function SettingsPageFor({ page, signature }: { page: SettingsPageId; signature?: ReactNode }) {

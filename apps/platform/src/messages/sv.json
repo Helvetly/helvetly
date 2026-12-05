@@ -1,4 +1,8 @@
 {
+  "privateInvoiceTextTitle": "Privata fakturatexter",
+  "privateInvoiceTextUnlock": "Välj din upplåsningsfil. Vid första användningen skapas en privat kopia av fakturainställningarna.",
+  "privateInvoiceTextConflict": "En annan ändring har sparats. Jämför texterna nedan med ditt utkast.",
+  "privateInvoiceTextError": "Det gick inte att öppna eller spara de privata texterna.",
   "privateRecipientPublicKey": "Mottagarens publika nyckel",
   "privateRecipientFingerprint": "Mottagarens separat bekräftade fingeravtryck",
   "privateSenderFingerprint": "Ge mottagaren detta fingeravtryck via en separat kanal.",

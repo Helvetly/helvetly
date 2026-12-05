@@ -1,4 +1,8 @@
 {
+  "privateInvoiceTextTitle": "Privéfactuurteksten",
+  "privateInvoiceTextUnlock": "Kies je ontgrendelbestand. Bij het eerste gebruik wordt een privékopie van de factuurinstellingen gemaakt.",
+  "privateInvoiceTextConflict": "Een andere wijziging is opgeslagen. Vergelijk de opgeslagen teksten hieronder met je concept.",
+  "privateInvoiceTextError": "De privéteksten kunnen niet worden geopend of opgeslagen.",
   "privateRecipientPublicKey": "Openbare sleutel van de ontvanger",
   "privateRecipientFingerprint": "Apart bevestigde vingerafdruk van de ontvanger",
   "privateSenderFingerprint": "Geef deze vingerafdruk via een apart kanaal aan de ontvanger.",

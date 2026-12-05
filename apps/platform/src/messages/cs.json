@@ -1,4 +1,8 @@
 {
+  "privateInvoiceTextTitle": "Soukromé texty faktur",
+  "privateInvoiceTextUnlock": "Vyberte odemykací soubor. Při prvním použití se vytvoří soukromá kopie nastavení faktur.",
+  "privateInvoiceTextConflict": "Byla uložena jiná změna. Porovnejte níže uložené texty se svým návrhem.",
+  "privateInvoiceTextError": "Soukromé texty se nepodařilo otevřít nebo uložit.",
   "privateRecipientPublicKey": "Veřejný klíč příjemce",
   "privateRecipientFingerprint": "Otisk příjemce potvrzený jiným kanálem",
   "privateSenderFingerprint": "Předejte tento otisk příjemci jiným komunikačním kanálem.",
