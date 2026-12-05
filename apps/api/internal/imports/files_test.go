@@ -374,3 +374,16 @@ func TestChatAttachmentPreservesTextAndRejectsPartialFiles(t *testing.T) {
 		t.Fatal("plain archive accepted for chat")
 	}
 }
+
+func TestChatAttachmentRefusesPrivateEnvelopeRegardlessOfFilename(t *testing.T) {
+	const prefix = `{"record":"c05c93f1-f4d1-47db-b4db-b256a563df18","revision":"9ad82ea0-0cb2-48ca-8de5-4a96912bf1b8","`
+	for _, name := range []string{"renamed.csv", "private.json"} {
+		_, file, err := ChatAttachment(name, []byte(prefix+`envelope":"ciphertext"}`), 4096)
+		if err == nil || len(file.Bytes) != 0 {
+			t.Fatalf("private attachment accepted: %s", name)
+		}
+	}
+	if _, _, err := ChatAttachment("other.json", []byte(prefix+`note":"ordinary metadata"}`), 4096); err != nil {
+		t.Fatal(err)
+	}
+}

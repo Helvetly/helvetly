@@ -1187,3 +1187,10 @@ Pages: /settings/scheduling
 5. **Calendar**: **Details shown** in calendar feeds and a **Default location** for in-person sessions.
 6. **Holidays and days off**: click **Add day off**, or choose your canton under **Public holidays** and click **Suggest … holidays**. No sessions can be booked on these days.
    Notice, buffers and how far ahead clients can book are set per event type. Client session reminders can be turned off in Settings → Client emails.
+
+## Open a private invoice or expense
+
+Keywords: private invoice, private expense, encrypted snapshot, unlock file, key backup
+Pages: /invoices/snapshot, /expenses/snapshot
+
+In the experimental private workspace screens, select your 32-byte unlock file to open an encrypted record in your browser. For a shared expense, open the link from the sender and confirm their fingerprint through a separate channel. Keep the unlock file and your encrypted key backup for recovery on another device.

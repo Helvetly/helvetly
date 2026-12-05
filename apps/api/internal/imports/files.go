@@ -10,6 +10,7 @@ import (
 	"io"
 	"net/http"
 	"path"
+	"regexp"
 	"strings"
 	"unicode/utf8"
 
@@ -52,9 +53,16 @@ func (u unsupported) Error() string { return u.reason }
 
 func refuse(name, reason string) error { return unsupported{name + ": " + reason} }
 
+const privateFileID = `[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}`
+
+// The worker writes this header before the ciphertext, independently of the download name.
+var privateFileHeader = regexp.MustCompile(`^\{"record":"` + privateFileID + `","revision":"` + privateFileID + `","envelope":"`)
+
 // sniff names a file's type from its bytes alone; the filename and the declared type are never trusted.
 func sniff(name string, b []byte) (string, error) {
 	switch {
+	case privateFileHeader.Match(b):
+		return "", refuse(name, "encrypted Helvetly files can only be opened in the browser.")
 	case len(b) == 0:
 		return "", refuse(name, "the file is empty.")
 	case bytes.HasPrefix(b, []byte{0xD0, 0xCF, 0x11, 0xE0, 0xA1, 0xB1, 0x1A, 0xE1}):

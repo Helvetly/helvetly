@@ -2,6 +2,11 @@
   "$comment": "Every user-facing capability and how Heidi covers it. One entry per guide.md section (and per public page outside the app). status: api = a Heidi workspace operation (reads, writes after the confirmation card); parity = a public API operation Heidi reaches through the parity rule (TestEveryAPIOperationIsAnMCPToolAndHeidis); client = a client action (ui_actions.json) the platform runs when the person clicks Heidi's button; screen = Heidi opens the page and offers its visible control (screen_action), reviewed before it runs; guide = Heidi explains the exact path, the person clicks; manual = intentionally kept with the person (reason). ui lists the platform's entry points (nav, create, shortcut, settings) checked by apps/platform/src/lib/heidi-coverage.test.ts. Checked by coverage_test.go.",
   "capabilities": [
     {
+      "guide": "Open a private invoice or expense",
+      "status": "guide",
+      "how": "Heidi explains the unlock and recovery steps. The user opens the encrypted record in their browser."
+    },
+    {
       "guide": "Get around Helvetly (sidebar, Quick Actions, + button, Heidi)",
       "status": "client",
       "how": "Heidi opens any page (open_page), switches the theme (set_theme) and shows or hides the sidebar (toggle_sidebar); she explains the rest of the menus.",
