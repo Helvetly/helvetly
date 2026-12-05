@@ -353,12 +353,27 @@ func (s *Service) put(r *http.Request, u *upload) error {
 }
 
 func (s *Service) downloadFile(w http.ResponseWriter, r *http.Request, sess store.Session) error {
+	if !auth.PrivateReadScope(w, r, sess) {
+		return nil
+	}
 	if err := s.clientExists(r, sess); err != nil {
 		return err
 	}
 	f, err := s.db.ClientFile(r.Context(), r.PathValue("id"), r.PathValue("file_id"))
 	if err != nil {
 		return err
+	}
+	if r.URL.Query().Get("file_format") == "1" {
+		private, err := fileuploads.HasPrivateFileEnvelope(r.Context(), s.files.Open, f.ObjectKey)
+		if err != nil {
+			return err
+		}
+		w.Header().Set("Cache-Control", "no-store")
+		auth.WriteJSON(w, http.StatusOK, map[string]bool{"private_envelope": private})
+		return nil
+	}
+	if sess.Workspace.RequirePrivateDocumentUploads || r.Header.Get("X-Helvetly-Workspace") != "" {
+		return storage.ServeDirect(w, r, s.files, f.ObjectKey, f.Name, f.ContentType)
 	}
 	return storage.Serve(w, r, s.files, sess.Workspace.ID, f.ObjectKey, f.Name, f.ContentType)
 }

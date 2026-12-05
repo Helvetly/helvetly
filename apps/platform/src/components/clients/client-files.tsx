@@ -30,7 +30,7 @@ import {
 } from '@/lib/clients'
 import { translate } from '@/lib/i18n'
 import { useSession } from '@/lib/queries'
-import { privateFileUploads, uploadPrivateFile } from '@/lib/private-file'
+import { downloadPrivateFile, privateFileUploads, uploadPrivateFile } from '@/lib/private-file'
 import { useCan } from '@/lib/permissions'
 
 const ACCEPT = '.pdf,.png,.jpg,.jpeg,.webp,.xlsx,.xls,.csv,.doc,.docx,.txt'
@@ -136,6 +136,33 @@ export function ClientFiles({ clientId }: { clientId: string }) {
   const [upload, setUpload] = useState<{ names: string[]; progress: number } | null>(null)
   const [deleting, setDeleting] = useState<ClientFile | null>(null)
 
+  const download = async (file: ClientFile) => {
+    if (!session) return
+    const href = fileUrl(clientId, file.id)
+    const headers = { 'X-Helvetly-Workspace': session.workspace.id, 'X-Helvetly-User': session.user.id }
+    try {
+      const options = { headers, cache: 'no-store', redirect: 'error' } as const
+      const format = await fetch(href + '?file_format=1', options)
+      if (!format.ok) throw new Error(translate('download'))
+      const { private_envelope } = await format.json()
+      if (private_envelope === false) {
+        const response = await fetch(href, options)
+        if (!response.ok) throw new Error(translate('download'))
+        const url = URL.createObjectURL(await response.blob())
+        const link = document.createElement('a')
+        link.href = url
+        link.download = file.name
+        link.click()
+        setTimeout(() => URL.revokeObjectURL(url), 60000)
+        return
+      }
+      const key = unlock.current?.files?.[0]
+      if (private_envelope !== true || key?.size !== 32) throw new Error(translate('privateUnlockFile'))
+      await downloadPrivateFile(file.id, file.name, session.workspace.id, session.user.id, key, clientId)
+    } catch (error) {
+      toast.error(errorMessage(error))
+    }
+  }
   const send = (picked: File[]) => {
     if (!picked.length || upload) return
     if (picked.length > MAX_FILES)
@@ -214,14 +241,14 @@ export function ClientFiles({ clientId }: { clientId: string }) {
           </span>
         }
         action={
-          canWrite && (
-            <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2">
+              {privateFileUploads && session?.workspace.require_private_document_uploads && (
+                <label>{translate('privateUnlockFile')}<input key={session.workspace.id + ":" + session.user.id} ref={unlock} type="file" /></label>
+              )}
+              {canWrite && <>
               <span className="text-caption text-muted-foreground max-sm:hidden">
                 {translate('orDropFilesHere')}
               </span>
-              {privateFileUploads && session?.workspace.require_private_document_uploads && (
-                <label>{translate('privateUnlockFile')}<input ref={unlock} type="file" /></label>
-              )}
               <Tip label={TYPES_HINT}>
                 <Button
                   variant="outline"
@@ -245,8 +272,8 @@ export function ClientFiles({ clientId }: { clientId: string }) {
                   event.target.value = ''
                 }}
               />
+              </>}
             </div>
-          )
         }
       >
         {upload && (
@@ -300,6 +327,7 @@ export function ClientFiles({ clientId }: { clientId: string }) {
                 key={file.id}
                 clientId={clientId}
                 file={file}
+                onDownload={session?.workspace.require_private_document_uploads ? () => void download(file) : undefined}
                 onDelete={canWrite ? () => setDeleting(file) : undefined}
               />
             )}
@@ -370,27 +398,30 @@ function FileGroups({
 }
 
 function FileRow({
+  onDownload,
   clientId,
   file,
   onDelete,
 }: {
   clientId: string
   file: ClientFile
+  onDownload?: () => void
   onDelete?: () => void
 }) {
-  const href = fileUrl(clientId, file.id)
+  const downloadProps = onDownload ? { onClick: onDownload, type: "button" as const } : { href: localizedHref(fileUrl(clientId, file.id)) }
+  const DownloadLink = onDownload ? "button" : "a"
   const kind = kindOfType(file.content_type)
   const [sharing, setSharing] = useState(false)
   return (
     <li className="group/file -mx-2 flex items-center gap-3 rounded-lg px-2 py-2 transition-colors hover:bg-muted/50">
       <FileTile file={{ name: file.name, kind }} />
       <span className="grid min-w-0 flex-1 gap-0.5">
-        <a
-          href={localizedHref(href)}
+        <DownloadLink
+          {...downloadProps}
           className="truncate text-body underline decoration-foreground/25 underline-offset-2 hover:decoration-foreground"
         >
           {file.name}
-        </a>
+        </DownloadLink>
         <span className="truncate text-caption text-muted-foreground" title={fileMeta(file)}>
           <MetaLine size={file.size} at={file.created_at} by={file.uploaded_by} />
         </span>
@@ -418,9 +449,9 @@ function FileRow({
             className="text-muted-foreground"
             aria-label={translate('download2', { name: file.name })}
           >
-            <a href={localizedHref(href)}>
+            <DownloadLink {...downloadProps}>
               <Download />
-            </a>
+            </DownloadLink>
           </Button>
         </Tip>
         {onDelete && (

@@ -91,6 +91,8 @@ async function localOperation(data) {
   const legacyAddress = [identity, workspace, record, revision]
   const memberRecord = data.user && data.portalAccount === undefined
   const id = memberRecord ? ['member-record', data.user, ...legacyAddress] : legacyAddress
+  const client = data.clientId
+  if (client !== undefined && (typeof client !== 'string' || !/^[a-zA-Z0-9_-]+$/.test(client))) throw new Error('Invalid client ID')
   const upload = data.operation === 'uploadFile'
   const grantFile = data.operation === 'grantFile'
   const openGrant = data.operation === 'openGrantedFile'
@@ -435,7 +437,9 @@ async function localOperation(data) {
     if (download && !openGrant) {
       if (typeof data.documentId !== 'string' || !/^[a-zA-Z0-9_-]+$/.test(data.documentId))
         throw new Error('Invalid document ID')
-      url = '/api/v1/documents/' + data.documentId + '/content'
+      url = client
+          ? '/api/v1/clients/' + client + '/files/' + data.documentId
+          : '/api/v1/documents/' + data.documentId + '/content'
     }
     let response
     if (!openGrant && !recoverConflict) {
@@ -673,8 +677,7 @@ async function localOperation(data) {
     const signature = await crypto.subtle.sign('ML-DSA-65', signingKeys.privateKey, payload)
     const signed = new Blob([Uint8Array.of(2), signature, payload])
     if (upload) {
-      const client = data.clientId
-      if (client !== undefined && (typeof client !== 'string' || !/^[a-zA-Z0-9_-]+$/.test(client))) throw new Error('Invalid client ID')
+
       const form = new FormData()
       const envelope = new Uint8Array(await signed.arrayBuffer()).toBase64()
       if (data.folderId) form.append('folder_id', data.folderId)

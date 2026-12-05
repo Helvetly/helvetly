@@ -29,6 +29,7 @@ export async function downloadPrivateFile(
   workspace: string,
   user: string,
   keyFile: File,
+  clientId?: string,
 ) {
   const match = /^([a-f0-9-]{36})\.([a-f0-9-]{36})\.json$/.exec(name)
   const file = await privateFileRequest(keyFile, {
@@ -36,6 +37,7 @@ export async function downloadPrivateFile(
     operation: 'downloadFile',
     user,
     documentId,
+    clientId,
     context: { workspace, record: match?.[1], revision: match?.[2] },
   })
   if (!(file instanceof File)) throw new Error('Invalid private file')

@@ -1,11 +1,13 @@
 package uploads
 
 import (
+	"context"
 	"encoding/base64"
 	"helvetly.com/api/internal/auth"
 	"io"
 	"mime/multipart"
 	"net/http"
+	"path"
 	"regexp"
 )
 
@@ -50,4 +52,20 @@ func CheckPrivateUpload(h *multipart.FileHeader) error {
 		return invalid
 	}
 	return nil
+}
+
+// The original storage key survives an earlier plaintext rename. Confirm the
+// worker envelope before applying private-file rules to an ordinary JSON upload.
+func HasPrivateFileEnvelope(ctx context.Context, open func(context.Context, string) (io.ReadSeekCloser, error), key string) (bool, error) {
+	prefix := PrivateFilePrefix(path.Base(key))
+	if prefix == "" {
+		return false, nil
+	}
+	obj, err := open(ctx, key)
+	if err != nil {
+		return false, err
+	}
+	defer obj.Close()
+	data, err := io.ReadAll(io.LimitReader(obj, int64(len(prefix))))
+	return string(data) == prefix, err
 }

@@ -616,20 +616,8 @@ func (s *Service) placeFile(q store.Q, ctx context.Context, sess store.Session, 
 	return "", nameTaken("A file", existing, suggestion)
 }
 
-// The original storage key survives an earlier plaintext rename. Confirm the
-// worker envelope before applying private-file rules to an ordinary JSON upload.
 func (s *Service) hasPrivateFileEnvelope(ctx context.Context, key string) (bool, error) {
-	prefix := uploads.PrivateFilePrefix(path.Base(key))
-	if prefix == "" {
-		return false, nil
-	}
-	obj, err := s.files.Open(ctx, key)
-	if err != nil {
-		return false, err
-	}
-	defer obj.Close()
-	data, err := io.ReadAll(io.LimitReader(obj, int64(len(prefix))))
-	return string(data) == prefix, err
+	return uploads.HasPrivateFileEnvelope(ctx, s.files.Open, key)
 }
 
 func (s *Service) update(w http.ResponseWriter, r *http.Request, sess store.Session) error {

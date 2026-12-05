@@ -44,6 +44,11 @@ test('private client attachment is stored encrypted and linked to the selected c
   expect(ciphertext.includes(file.buffer)).toBe(false)
   expect(stored.name).toMatch(/^[0-9a-f-]{36}\.[0-9a-f-]{36}\.json$/)
   await expect(page.getByText(stored.name, { exact: true }).first()).toBeVisible()
+  const downloaded = page.waitForEvent('download')
+  await page.getByRole('button', { name: stored.name, exact: true }).click()
+  const result = await downloaded
+  expect(result.suggestedFilename()).toBe(file.name)
+  expect(await readFile((await result.path())!)).toEqual(file.buffer)
 })
 
 test('a read-only member sees the workspace upload policy and cannot enable it', async ({ api, browser, baseURL }) => {
