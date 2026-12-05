@@ -120,7 +120,11 @@ async function localOperation(data) {
     const existing = entries.find(([id]) => id === data.invoiceId)
     if (data.operation === 'draftSnapshotAddress') return existing?.[1] ?? null
     if (!uuid.test(record) || !uuid.test(revision)) throw new Error('Invalid draft address')
-    if (existing) throw new Error('Draft address already saved')
+    if (existing) {
+      const saved = existing[1]
+      if (saved.workspace === workspace && saved.record === record && saved.revision === revision) return true
+      throw new Error('Draft address already saved')
+    }
     entries.push([data.invoiceId, { workspace, record, revision }])
     const iv = crypto.getRandomValues(new Uint8Array(12))
     const bytes = await crypto.subtle.encrypt(
@@ -192,6 +196,10 @@ async function localOperation(data) {
     // A lost response can follow a committed revision. Replay the exact signed bytes once.
     const response = await put().catch(put)
     if (!response.ok && response.status !== 409) throw new Error('Private record write failed')
+    if (response.ok && entry.newInvoice) {
+      // A crash before dequeue replays the same ciphertext and directory entry.
+      await localOperation({ ...data, operation: 'rememberDraftSnapshot', invoiceId: record })
+    }
     const tx = db.transaction('records', 'readwrite')
     const done = new Promise((resolve, reject) => {
       tx.oncomplete = resolve
