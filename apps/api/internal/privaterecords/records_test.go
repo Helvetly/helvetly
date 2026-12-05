@@ -224,11 +224,13 @@ func TestPrivateRecordHTTP(t *testing.T) {
 	path += "/invoice-grants/" + owner.userID
 	call(member, "PUT", member.csrf, 409, grant)
 	setScopes([]string{"read:expenses"})
-	// A grant for an expense must never be readable or revocable via the invoice routes.
-	if _, err := raw.Exec(t.Context(), `INSERT INTO private_revision_grants
-		(workspace_id,record_id,revision_id,recipient_id,envelope) VALUES ($1,$2,$3,$4,$5)`,
-		ws, expenseID, address.Revision, owner.userID, grant); err != nil {
-		t.Fatal(err)
+	path = base + "/" + expenseID + "/" + address.Revision + "/expense-grants/" + owner.userID
+	call(member, "PUT", member.csrf, 403, grant)
+	setScopes([]string{"write:expenses"})
+	call(member, "PUT", member.csrf, 204, grant)
+	path = base + "/" + expenseID + "/" + address.Revision + "/expense-grant"
+	if got := call(owner, "GET", "", 200, nil); !bytes.Equal(got, append(bytes.Clone(grant), body...)) {
+		t.Fatal("incorrect expense grant bundle")
 	}
 	path = base + "/" + expenseID + "/227e5a17-8cb8-469f-84ec-78c4a4b96fb9/invoice-parent/" + address.Revision
 	call(owner, "PUT", owner.csrf, 409, body)
@@ -241,6 +243,11 @@ func TestPrivateRecordHTTP(t *testing.T) {
 	if err := raw.QueryRow(t.Context(), "SELECT count(*) FROM private_revision_grants WHERE workspace_id=$1 AND record_id=$2", ws, expenseID).Scan(&count); err != nil || count != 1 {
 		t.Fatal("invoice route removed an expense grant", err)
 	}
+	setScopes([]string{"write:expenses"})
+	path = base + "/" + expenseID + "/" + address.Revision + "/expense-grants/" + owner.userID
+	call(member, "DELETE", member.csrf, 204, nil)
+	path = base + "/" + expenseID + "/" + address.Revision + "/expense-grant"
+	call(owner, "GET", "", 404, nil)
 	setScopes([]string{"read:expenses"})
 	path = itemPath + "/invoice-grants/" + member.userID
 	call(owner, "PUT", owner.csrf, 409, grant)
@@ -350,7 +357,7 @@ func TestPrivateRecordHTTP(t *testing.T) {
 	if _, err := raw.Exec(t.Context(), "DELETE FROM workspace_members WHERE workspace_id=$1 AND user_id=$2", ws, member.userID); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := db.GrantedPrivateRevision(t.Context(), ws, member.userID, address.Record, address.Revision); !errors.Is(err, store.ErrNotFound) {
+	if _, err := db.GrantedPrivateRevision(t.Context(), ws, member.userID, address.Record, address.Revision, "invoices"); !errors.Is(err, store.ErrNotFound) {
 		t.Fatal("grant survived membership removal", err)
 	}
 	// Rejoining restores the member's invoice permission but requires a fresh grant for this revision.
