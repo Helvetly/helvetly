@@ -1,4 +1,5 @@
 {
+  "privateRenameUnavailable": "Bestanden kunnen niet worden hernoemd in de privémodus voor uploads.",
   "privateInvoiceTextTitle": "Privéfactuurteksten",
   "privateInvoiceTextUnlock": "Kies je ontgrendelbestand. Bij het eerste gebruik wordt een privékopie van de factuurinstellingen gemaakt.",
   "privateInvoiceTextConflict": "Een andere wijziging is opgeslagen. Vergelijk de opgeslagen teksten hieronder met je concept.",

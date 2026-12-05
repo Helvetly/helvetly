@@ -1,4 +1,5 @@
 {
+  "privateRenameUnavailable": "Im privaten Upload-Modus können Dateien nicht umbenannt werden.",
   "privateInvoiceTextTitle": "Private Rechnungstexte",
   "privateInvoiceTextUnlock": "Schlüsseldatei auswählen. Beim ersten Öffnen wird eine private Kopie der Rechnungseinstellungen erstellt.",
   "privateInvoiceTextConflict": "Eine andere Änderung wurde gespeichert. Vergleichen Sie die gespeicherten Texte unten mit Ihrem Entwurf.",

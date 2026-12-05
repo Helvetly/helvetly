@@ -1,4 +1,5 @@
 {
+  "privateRenameUnavailable": "V režimu soukromého nahrávání nelze přejmenovat soubory.",
   "privateInvoiceTextTitle": "Soukromé texty faktur",
   "privateInvoiceTextUnlock": "Vyberte odemykací soubor. Při prvním použití se vytvoří soukromá kopie nastavení faktur.",
   "privateInvoiceTextConflict": "Byla uložena jiná změna. Porovnejte níže uložené texty se svým návrhem.",

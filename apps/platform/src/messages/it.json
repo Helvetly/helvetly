@@ -1,4 +1,5 @@
 {
+  "privateRenameUnavailable": "In modalità di caricamento privato non è possibile rinominare i file.",
   "privateInvoiceTextTitle": "Testi privati della fattura",
   "privateInvoiceTextUnlock": "Seleziona il file di sblocco. Al primo utilizzo viene creata una copia privata delle impostazioni.",
   "privateInvoiceTextConflict": "È stata salvata un’altra modifica. Confronta i testi salvati qui sotto con la tua bozza.",

@@ -1,4 +1,5 @@
 {
+  "privateRenameUnavailable": "Det går inte att byta namn på filer i privat uppladdningsläge.",
   "privateInvoiceTextTitle": "Privata fakturatexter",
   "privateInvoiceTextUnlock": "Välj din upplåsningsfil. Vid första användningen skapas en privat kopia av fakturainställningarna.",
   "privateInvoiceTextConflict": "En annan ändring har sparats. Jämför texterna nedan med ditt utkast.",

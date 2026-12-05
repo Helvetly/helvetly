@@ -1,4 +1,5 @@
 {
+  "privateRenameUnavailable": "File renaming is unavailable in private upload mode.",
   "privateInvoiceTextTitle": "Private invoice texts",
   "privateInvoiceTextUnlock": "Select your unlock file. On first use, a private copy of invoice settings is created.",
   "privateInvoiceTextConflict": "Another edit was saved. Compare the saved texts below with your draft before saving again.",

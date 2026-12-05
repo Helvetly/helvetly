@@ -61,11 +61,11 @@ test('private Documents upload requires an unlock file and downloads the origina
   expect(ciphertext.length).toBeGreaterThan(file.buffer.length)
   expect(ciphertext.includes(file.name)).toBe(false)
   expect(ciphertext.includes(file.buffer)).toBe(false)
-  // A display-name change must preserve the authenticated address in the stored object.
-  await api.write('/documents/' + id, { name: 'renamed.json' }, 'PATCH')
+  // Plaintext metadata updates cannot disclose the private filename.
+  expect((await api.write('/documents/' + id, { name: 'renamed.json' }, 'PATCH')).status()).toBe(409)
   await page.reload()
   await key.setInputFiles(keyFile)
-  await page.getByText('renamed.json', { exact: true }).first().click({ button: 'right' })
+  await page.getByText(entries[0]!.name, { exact: true }).first().click({ button: 'right' })
   const download = page.waitForEvent('download')
   await page.getByRole('menuitem', { name: /Download/ }).click()
   const item = await download

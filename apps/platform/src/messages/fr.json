@@ -1,4 +1,5 @@
 {
+  "privateRenameUnavailable": "Le renommage des fichiers est indisponible en mode de téléversement privé.",
   "privateInvoiceTextTitle": "Textes de facture privés",
   "privateInvoiceTextUnlock": "Sélectionnez votre fichier de déverrouillage. Une copie privée des paramètres est créée à la première utilisation.",
   "privateInvoiceTextConflict": "Une autre modification a été enregistrée. Comparez les textes enregistrés ci-dessous avec votre brouillon.",

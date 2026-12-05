@@ -682,7 +682,13 @@ export function DocumentsPage() {
     } = splitKeys([key])
     try {
       if (folderId) await docsApi.updateFolder(folderId, { name })
-      else if (fileId) await docsApi.update(fileId, { name })
+      else if (fileId) {
+        if (privateFileUploads) {
+          toast.error(translate('privateRenameUnavailable'))
+          return
+        }
+        await docsApi.update(fileId, { name })
+      }
       refreshDocuments(queryClient)
     } catch (error) {
       if (error instanceof ApiError && error.code === 'name_taken' && fileId) {

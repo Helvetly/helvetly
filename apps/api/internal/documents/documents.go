@@ -11,6 +11,8 @@ import (
 	"math"
 	"net/http"
 	"net/url"
+	"path"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -599,6 +601,25 @@ func (s *Service) placeFile(q store.Q, ctx context.Context, sess store.Session, 
 	return "", nameTaken("A file", existing, suggestion)
 }
 
+var privateFileObjectName = regexp.MustCompile(`^([0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12})[.]([0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12})[.]json$`)
+
+// The original storage key survives an earlier plaintext rename. Confirm the
+// worker envelope before applying private-file rules to an ordinary JSON upload.
+func (s *Service) hasPrivateFileEnvelope(ctx context.Context, key string) (bool, error) {
+	address := privateFileObjectName.FindStringSubmatch(path.Base(key))
+	if address == nil {
+		return false, nil
+	}
+	obj, err := s.files.Open(ctx, key)
+	if err != nil {
+		return false, err
+	}
+	defer obj.Close()
+	prefix := `{"record":"` + address[1] + `","revision":"` + address[2] + `","envelope":"`
+	data, err := io.ReadAll(io.LimitReader(obj, int64(len(prefix))))
+	return string(data) == prefix, err
+}
+
 func (s *Service) update(w http.ResponseWriter, r *http.Request, sess store.Session) error {
 	var body map[string]json.RawMessage
 	if !s.auth.Decode(w, r, &body) {
@@ -653,6 +674,13 @@ func (s *Service) update(w http.ResponseWriter, r *http.Request, sess store.Sess
 		}
 		name, folder := d.Name, d.FolderID
 		if raw, ok := body["name"]; ok {
+			private, err := s.hasPrivateFileEnvelope(r.Context(), d.ObjectKey)
+			if err != nil {
+				return err
+			}
+			if private {
+				return auth.Error(http.StatusConflict, "private_name_required", http.StatusText(http.StatusConflict), nil)
+			}
 			var typed string
 			if err := json.Unmarshal(raw, &typed); err != nil {
 				return validationFailed(map[string]string{"name": "Enter a name."})
