@@ -2,7 +2,7 @@ import { randomBytes } from 'node:crypto'
 
 import { readFile } from 'node:fs/promises'
 import type { Request } from '@playwright/test'
-import { type FinancialAPI, expect, portalPath, portalURL, signInToPortal, test, text } from './fixtures'
+import { type FinancialAPI, expect, join, portalPath, portalURL, signInToPortal, test, text } from './fixtures'
 
 async function requirePrivateUploads(api: FinancialAPI) {
   const session = async () => {
@@ -17,6 +17,27 @@ async function requirePrivateUploads(api: FinancialAPI) {
   })).toBeOK()
   expect((await session()).workspace.require_private_document_uploads).toBe(true)
 }
+
+test('a read-only member sees the workspace upload policy and cannot enable it', async ({ api, browser, baseURL }) => {
+  test.skip(process.env.NEXT_PUBLIC_PRIVATE_FILE_UPLOADS !== '1', 'Requires the private Documents build')
+  const reader = await join(api, browser, baseURL, 'Document reader')
+  try {
+    const session = await (await reader.api.request.get('/api/v1/session')).json()
+    const policy = '/api/v1/private-records/' + session.workspace.id + '/document-upload-policy'
+    const refused = await reader.api.request.put(policy, {
+      headers: { 'X-CSRF-Token': reader.api.csrf, 'X-Helvetly-User': reader.id },
+    })
+    expect(refused.status()).toBe(403)
+    await reader.page.goto('/documents')
+    await expect(reader.page.getByRole('button', { name: 'All files', exact: true })).toBeVisible()
+    await expect(reader.page.getByRole('button', { name: 'Require encrypted document uploads' })).toHaveCount(0)
+    await requirePrivateUploads(api)
+    const after = await reader.api.request.get('/api/v1/session')
+    expect((await after.json()).workspace.require_private_document_uploads).toBe(true)
+  } finally {
+    await reader.context.close()
+  }
+})
 
 test('private Documents upload requires an unlock file and downloads the original bytes', async ({
   page,
