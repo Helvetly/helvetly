@@ -230,6 +230,8 @@ func TestPrivateRecordHTTP(t *testing.T) {
 		ws, expenseID, address.Revision, owner.userID, grant); err != nil {
 		t.Fatal(err)
 	}
+	path = base + "/" + expenseID + "/227e5a17-8cb8-469f-84ec-78c4a4b96fb9/invoice-parent/" + address.Revision
+	call(owner, "PUT", owner.csrf, 409, body)
 	path = base + "/" + expenseID + "/" + address.Revision + "/invoice-grant"
 	call(owner, "GET", "", 404, nil)
 	setScopes([]string{"write:invoices"})

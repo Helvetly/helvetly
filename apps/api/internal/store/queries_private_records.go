@@ -130,7 +130,10 @@ func (q Q) AppendGrantedInvoiceRevision(ctx context.Context, workspace, user, re
 	// hold the grant lock until the new revision is committed.
 	var allowed bool
 	err := q.db.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM private_record_revisions WHERE workspace_id=$1 AND record_id=$3 AND revision_id=$4 AND created_by=$2 AND read_resource IN ('','invoices'))
- OR EXISTS(SELECT 1 FROM private_revision_grants WHERE workspace_id=$1 AND recipient_id=$2 AND record_id=$3 AND revision_id=$4 FOR SHARE)`, workspace, user, record, parent).Scan(&allowed)
+ OR EXISTS(SELECT 1 FROM private_revision_grants g
+		JOIN private_record_revisions r USING (workspace_id,record_id,revision_id)
+		WHERE g.workspace_id=$1 AND g.recipient_id=$2 AND g.record_id=$3 AND g.revision_id=$4
+			AND r.read_resource='invoices' FOR SHARE OF g)`, workspace, user, record, parent).Scan(&allowed)
 	if err != nil || !allowed {
 		return false, err
 	}
