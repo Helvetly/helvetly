@@ -501,7 +501,10 @@ test('copy a booked expense with a multipart receipt and reopen the verified sna
   }
   const recipient = await join(api, browser, baseURL, 'Receipt reader')
   try {
-    await expect(await api.write('/members/' + recipient.id, { role: 'member', scopes: ['read:expenses'] }, 'PATCH')).toBeOK()
+    const allow = async (scope: string) => {
+      await expect(await api.write('/members/' + recipient.id, { role: 'member', scopes: [scope] }, 'PATCH')).toBeOK()
+    }
+    await allow('read:expenses')
     const readerKey = { ...key, buffer: randomBytes(32) }
     const reader = recipient.page
     await reader.goto('/expenses/snapshot/')
@@ -516,6 +519,11 @@ test('copy a booked expense with a multipart receipt and reopen the verified sna
     await share.getByRole('button', { name: 'Share', exact: true }).click()
     const sharedURL = await share.getByLabel(/Shared expense link/).inputValue()
     const pin = await share.getByLabel(/Give this fingerprint/).inputValue()
+    const grantedReads = new Set<string>()
+    recipient.context.on('request', request => {
+      const url = new URL(request.url())
+      if (url.pathname.endsWith('/expense-grant')) grantedReads.add(url.pathname + url.search)
+    })
     await reader.goto(sharedURL)
     await reader.locator('input[name=fingerprint]').fill(pin)
     await reader.locator('input[name=key]').setInputFiles(readerKey)
@@ -525,8 +533,21 @@ test('copy a booked expense with a multipart receipt and reopen the verified sna
       return Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', bytes)))
     })
     expect(decrypted).toEqual(digest)
+    expect(grantedReads.size).toBe(3) // The expense manifest and both receipt parts.
+    const checkGrantAccess = async (status: number) => {
+      for (const url of grantedReads) {
+        const response = await recipient.api.request.get(url, { headers: { 'X-Helvetly-User': recipient.id } })
+        expect(response.status()).toBe(status)
+        await response.dispose()
+      }
+    }
+    await allow('read:invoices')
+    await checkGrantAccess(403)
+    await allow('read:expenses')
+    await checkGrantAccess(200)
     await share.getByRole('button', { name: 'Revoke' }).click()
     await expect(share.getByRole('status')).toBeVisible()
+    await checkGrantAccess(404)
     await reader.reload()
     await reader.locator('input[name=fingerprint]').fill(pin)
     await reader.locator('input[name=key]').setInputFiles(readerKey)
