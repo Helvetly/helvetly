@@ -237,3 +237,39 @@ func TestPrivateRecordHTTP(t *testing.T) {
 		t.Fatalf("unexpected other workspace export: %v", err)
 	}
 }
+
+func TestPrivateRevisionParent(t *testing.T) {
+	db, raw := storetest.New(t)
+	ctx := t.Context()
+	ws := auth.NewID("wsp")
+	if err := db.CreateWorkspace(ctx, store.Workspace{ID: ws, Name: "Test"}, "UTC", time.Now()); err != nil {
+		t.Fatal(err)
+	}
+	const record = "31dfd8dc-0165-4327-a889-46d9c623193d"
+	const root = "d641f7da-4aaa-420f-8f73-80a176cfc77a"
+	body := make([]byte, 4427)
+	insert := func(record, revision string, parent any) error {
+		_, err := raw.Exec(ctx, `INSERT INTO private_record_revisions(workspace_id,record_id,revision_id,parent_revision_id,envelope) VALUES ($1,$2,$3,$4,$5)`, ws, record, revision, parent, body)
+		return err
+	}
+	if err := insert(record, root, nil); err != nil {
+		t.Fatal(err)
+	}
+	const a = "9c7ed2ab-1c0b-4773-bcea-54d4a85a8146"
+	const b = "c6f953ed-2110-49f0-b887-7288a0b0f358"
+	start := make(chan struct{})
+	results := make(chan error, 2)
+	for _, revision := range []string{a, b} {
+		go func() { <-start; results <- insert(record, revision, root) }()
+	}
+	close(start)
+	first, second := <-results, <-results
+	if (first == nil) == (second == nil) {
+		t.Fatalf("expected one committed successor, got %v and %v", first, second)
+	}
+	for _, tc := range []struct{ record, revision, parent string }{{a, b, root}, {record, b, b}} {
+		if err := insert(tc.record, tc.revision, tc.parent); err == nil {
+			t.Fatal("accepted invalid parent", tc)
+		}
+	}
+}
