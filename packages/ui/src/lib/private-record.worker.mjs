@@ -419,6 +419,14 @@ async function localOperation(data) {
   await storeOnce(db, 'records', id, envelope)
 }
 
+async function copyPrivateRevision(data, context, plaintext) {
+  if (plaintext.byteLength + 4426 > 1048576) throw new Error('Record exceeds revision limit')
+  await localOperation({ ...data, context, operation: 'push', plaintext })
+  const restored = new Uint8Array(await localOperation({ ...data, context, operation: 'pull' }))
+  if (restored.length !== plaintext.length || !restored.every((byte, i) => byte === plaintext[i]))
+    throw new Error('Record verification failed')
+}
+
 self.onmessage = async ({ data, ports }) => {
   const [reply] = ports
   if (!reply) return
@@ -583,6 +591,28 @@ self.onmessage = async ({ data, ports }) => {
         result = { settings: { ...settings, logo_url: null }, logo }
         break
       }
+      case 'copyExpense': {
+        const { workspace } = data.context
+        if (typeof data.expenseId !== 'string' || !/^[a-zA-Z0-9_-]+$/.test(data.expenseId))
+          throw new Error('Invalid expense ID')
+        const response = await fetch('/api/v1/expenses/' + data.expenseId, {
+          cache: 'no-store',
+          redirect: 'error',
+          headers: { 'X-Helvetly-Workspace': workspace, 'X-Helvetly-User': data.user },
+        })
+        if (!response.ok || response.headers.get('X-Helvetly-Workspace') !== workspace)
+          throw new Error('Expense unavailable')
+        const expense = (await response.json()).data
+        if (expense?.id !== data.expenseId || expense.receipts_count !== 0)
+          throw new Error('Expense requires receipt migration')
+        await copyPrivateRevision(
+          data,
+          data.context,
+          new TextEncoder().encode(JSON.stringify({ type: 'expense', version: 1, expense })),
+        )
+        result = true
+        break
+      }
       case 'copyInvoiceSettings': {
         const workspace = data.context.workspace
         const response = await fetch('/api/v1/invoice-settings', {
@@ -595,19 +625,6 @@ self.onmessage = async ({ data, ports }) => {
         const settings = (await response.json()).data
         if (!settings || typeof settings !== 'object' || Array.isArray(settings))
           throw new Error('Invalid settings')
-        async function copy(context, plaintext) {
-          if (plaintext.byteLength + 4426 > 1048576)
-            throw new Error('Settings exceed revision limit')
-          await localOperation({ ...data, context, operation: 'push', plaintext })
-          const restored = new Uint8Array(
-            await localOperation({ ...data, context, operation: 'pull' }),
-          )
-          if (
-            restored.length !== plaintext.length ||
-            !restored.every((byte, i) => byte === plaintext[i])
-          )
-            throw new Error('Settings verification failed')
-        }
         const logo = []
         if (settings.logo_file_id) {
           const image = await fetch(
@@ -625,11 +642,16 @@ self.onmessage = async ({ data, ports }) => {
             throw new Error('Invalid settings logo')
           for (let offset = 0; offset < bytes.length; offset += 512 * 1024) {
             const address = { record: crypto.randomUUID(), revision: crypto.randomUUID() }
-            await copy({ workspace, ...address }, bytes.subarray(offset, offset + 512 * 1024))
+            await copyPrivateRevision(
+              data,
+              { workspace, ...address },
+              bytes.subarray(offset, offset + 512 * 1024),
+            )
             logo.push(address)
           }
         }
-        await copy(
+        await copyPrivateRevision(
+          data,
           data.context,
           new TextEncoder().encode(
             JSON.stringify({ type: 'invoice-settings', version: 2, settings, logo }),

@@ -173,7 +173,7 @@ func (s *Service) removeLogo(ctx context.Context, sess store.Session, id *string
 }
 
 func (s *Service) getLogo(w http.ResponseWriter, r *http.Request, sess store.Session) error {
-	if !privateSettingsScope(w, r, sess) {
+	if !auth.PrivateReadScope(w, r, sess) {
 		return nil
 	}
 
