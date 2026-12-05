@@ -210,3 +210,32 @@ func TestBaselineSchemaRules(t *testing.T) {
 		t.Errorf("a withdrawal without a version: %v", err)
 	}
 }
+
+func TestPrivateInvoiceNumberClaims(t *testing.T) {
+	ctx := context.Background()
+	p, pool := migrationProvider(t)
+	if _, err := p.Up(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := pool.Exec(ctx, "INSERT INTO workspaces (id,name,created_at) VALUES ('ws_a','A',now()),('ws_b','B',now())"); err != nil {
+		t.Fatal(err)
+	}
+	const claim = `INSERT INTO private_record_revisions
+	(workspace_id, record_id, revision_id, envelope, read_resource, invoice_number_tag)
+	VALUES ($1,$2,gen_random_uuid(),decode(repeat('00',1117),'hex'),'invoices',decode(repeat($3,32),'hex'))
+	ON CONFLICT DO NOTHING`
+	const first = "00000000-0000-4000-8000-000000000001"
+	const second = "00000000-0000-4000-8000-000000000002"
+	for _, tc := range []struct {
+		workspace, record, tag string
+		rows                   int64
+	}{
+		{"ws_a", first, "01", 1}, {"ws_a", second, "01", 0},
+		{"ws_a", first, "02", 0}, {"ws_b", second, "01", 1},
+	} {
+		res, err := pool.Exec(ctx, claim, tc.workspace, tc.record, tc.tag)
+		if err != nil || res.RowsAffected() != tc.rows {
+			t.Fatalf("claim %+v: rows %d, err %v", tc, res.RowsAffected(), err)
+		}
+	}
+}
