@@ -373,8 +373,8 @@ for (const mode of ['inclusive', 'none'] as const) test('private invoice agrees 
   await api.settings()
   const client = await api.client()
   const standard = await api.save('/invoices/preview', {
-    client_id: client.id, currency: 'CHF', kind: 'invoice', vat_mode: mode, discount_percent: '0',
-    lines: [{ description: 'Service', quantity: '1', unit_price: '108.10', discount_percent: '0',
+    client_id: client.id, currency: 'CHF', kind: 'invoice', vat_mode: mode, discount_percent: '12.5',
+    lines: [{ description: 'Service', quantity: '1', unit_price: '108.10', discount_percent: '3.75',
       vat_category: mode === 'none' ? 'O' : 'S', vat_rate: mode === 'none' ? '0' : '8.1' }],
   })
   await page.goto('/invoices/snapshot/')
@@ -382,6 +382,8 @@ for (const mode of ['inclusive', 'none'] as const) test('private invoice agrees 
   await page.locator('select[name=vatMode]').selectOption(mode)
   await page.getByLabel('Description', { exact: true }).fill('Service')
   await page.getByLabel('Unit price', { exact: true }).fill('108.10')
+  await page.getByLabel('Discount %', { exact: true }).fill('3.75')
+  await page.getByLabel('Invoice discount (%)', { exact: true }).fill('12.5')
   if (mode === 'inclusive') await page.getByLabel('VAT rate', { exact: true }).fill('8.1')
   else await expect(page.getByLabel('VAT rate', { exact: true })).toBeDisabled()
   const key = { name: 'unlock.key', mimeType: 'application/octet-stream', buffer: randomBytes(32) }
@@ -391,5 +393,5 @@ for (const mode of ['inclusive', 'none'] as const) test('private invoice agrees 
   await page.getByLabel('Open encrypted snapshot', { exact: true }).setInputFiles(key)
   await expect(page.getByText('Service', { exact: true })).toBeVisible()
   const invoice = JSON.parse(await page.locator('pre').textContent() ?? '')
-  expect(invoice).toMatchObject({ vat_mode: mode, net_total: standard.net_total, vat_total: standard.vat_total, total: standard.total })
+  expect(invoice).toMatchObject({ vat_mode: mode, discount_percent: '12.5', discount_amount: standard.discount_amount, subtotal: standard.subtotal, net_total: standard.net_total, vat_total: standard.vat_total, total: standard.total })
 })

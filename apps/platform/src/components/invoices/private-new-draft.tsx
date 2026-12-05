@@ -34,18 +34,19 @@ export function PrivateNewDraft({ workspace, user, onCreated }: { workspace: str
     setFailed(false)
     try {
       const currency = String(values.get('currency')).toUpperCase()
+      const discount = String(values.get('discount'))
       const lines = lineIds.map((id): LineInput => {
         const rate = vatMode === 'none' ? '0' : String(values.get(`rate-${id}`))
         return {
           description: String(values.get(`description-${id}`)),
           quantity: String(values.get(`quantity-${id}`)),
           unit_price: String(values.get(`price-${id}`)),
-          unit: null, discount_percent: '0',
+          unit: null, discount_percent: String(values.get(`discount-${id}`)),
           vat_category: vatMode === 'none' ? 'O' : Number(rate) === 0 ? 'Z' : 'S', vat_rate: rate,
           vat_exemption_code: null, vat_exemption_reason: null,
         }
       })
-      const totals = await privateInvoicePreview({ lines, discount_percent: '0', currency, vat_mode: vatMode }, new AbortController().signal)
+      const totals = await privateInvoicePreview({ lines, discount_percent: discount, currency, vat_mode: vatMode }, new AbortController().signal)
       function party(side: 'seller' | 'buyer'): Party | null {
         const field = (name: string) => String(values.get(side + '-' + name) ?? '').trim()
         const result = {
@@ -58,7 +59,7 @@ export function PrivateNewDraft({ workspace, user, onCreated }: { workspace: str
       const invoice = {
         ...totals, seller: party('seller'), buyer: party('buyer'),
         language, issue_date: issueDate, due_date: String(values.get('due_date') ?? ''), currency, id: context.record, kind: 'invoice', status: 'draft', vat_mode: vatMode,
-        lines: lines.map((line, i) => ({ ...line, ...totals.lines[i], id: lineIds[i] })), prepayments: [], discount_percent: '0',
+        lines: lines.map((line, i) => ({ ...line, ...totals.lines[i], id: lineIds[i] })), prepayments: [], discount_percent: discount,
       }
       const saved = canReadSettings ? localStorage.getItem(JSON.stringify(['helvetly.private-invoice-text', workspace, user])) : null
       await privateFileRequest(file, { operation: 'createInvoiceDraft', applyPrivateText: canReadSettings, checkpoint: saved ? JSON.parse(saved) : null, context, invoiceId: context.record, user, invoice, csrfToken: getCsrfToken() })
@@ -97,6 +98,7 @@ export function PrivateNewDraft({ workspace, user, onCreated }: { workspace: str
         {lineIds.map((id, index) => <div key={id}>
           <label>{translate('description')}<Input required name={`description-${id}`} maxLength={2000} /></label>
           <label>{translate('quantity')}<Input required name={`quantity-${id}`} inputMode="decimal" defaultValue="1" /></label>
+          <label>{translate('discount4')}<Input name={`discount-${id}`} type="number" min="0" max="100" step="0.01" defaultValue="0" required /></label>
           <label>{translate('unitPrice')}<Input required name={`price-${id}`} inputMode="decimal" /></label>
           <label>{translate('vatRate')}<Input disabled={vatMode === 'none'} required name={`rate-${id}`} inputMode="decimal" defaultValue="0" /></label>
           <Button type="button" disabled={lineIds.length === 1}
@@ -104,6 +106,7 @@ export function PrivateNewDraft({ workspace, user, onCreated }: { workspace: str
         </div>)}
         <Button type="button" disabled={lineIds.length >= 200}
           onClick={() => setLineIds((ids) => [...ids, crypto.randomUUID()])}>{translate('addLine')}</Button>
+        <label>{translate('importInvoiceDiscount')}<Input name="discount" type="number" min="0" max="100" step="0.01" defaultValue="0" required /></label>
         <label>{translate('draftCopyUnlock')}<Input required name="key" type="file" /></label>
         <Button type="submit">{translate('saveDraft')}</Button>
       </fieldset>
