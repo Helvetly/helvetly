@@ -117,9 +117,15 @@ async function localOperation(data) {
     )
     return keys.map(([, record, revision]) => ({ record, revision }))
   }
-  async function sendPending(signed) {
+  async function sendPending(entry) {
+    // Older queue entries are personal writes stored as a bare Blob.
+    const personal = entry instanceof Blob
+    if (!personal && (!uuid.test(entry?.parent) || !(entry.signed instanceof Blob)))
+      throw new Error('Invalid pending revision')
+    const signed = personal ? entry : entry.signed
+    const destination = personal ? url : url + '/invoice-parent/' + entry.parent
     const put = () =>
-      fetch(url, {
+      fetch(destination, {
         method: 'PUT',
         redirect: 'error',
         headers: {
@@ -139,14 +145,13 @@ async function localOperation(data) {
     })
     // Keep the losing edit locally without blocking unrelated queued writes on the next unlock.
     if (response.status === 409)
-      tx.objectStore('records').add(signed, ['conflicts', pendingId, crypto.randomUUID()])
+      tx.objectStore('records').add(entry, ['conflicts', pendingId, crypto.randomUUID()])
     tx.objectStore('records').delete(pendingId)
     await done
     if (response.status === 409) throw new RevisionConflict({ workspace, record, revision })
   }
   if (data.operation === 'resumePush') {
     const signed = await read('records', pendingId)
-    if (!(signed instanceof Blob)) throw new Error('Missing pending revision')
     await sendPending(signed)
     return
   }
@@ -440,14 +445,16 @@ async function localOperation(data) {
       if (!response.ok) throw new Error('Private upload failed')
       return (await response.json()).data.id
     }
+    const entry =
+      data.parentRevision === undefined ? signed : { parent: data.parentRevision, signed }
     try {
-      await storeOnce(db, 'records', pendingId, signed)
+      await storeOnce(db, 'records', pendingId, entry)
     } catch (error) {
       if (error?.name === 'ConstraintError')
         throw new RevisionConflict({ workspace, record, revision })
       throw error
     }
-    await sendPending(signed)
+    await sendPending(entry)
     return
   }
   await storeOnce(db, 'records', id, envelope)
@@ -812,6 +819,32 @@ self.onmessage = async ({ data, ports }) => {
         )
         await copyPrivateRevision(data, data.context, plaintext)
         result = true
+        break
+      }
+      case 'editGrantedInvoiceFooter': {
+        const bytes = await localOperation({ ...data, operation: 'openGrantedInvoiceRevision' })
+        const manifest = JSON.parse(new TextDecoder().decode(bytes))
+        if (
+          manifest.type !== 'invoice-draft' ||
+          manifest.version !== 1 ||
+          manifest.invoice?.status !== 'draft' ||
+          typeof data.invoiceId !== 'string' ||
+          manifest.invoice.id !== data.invoiceId ||
+          typeof data.footer !== 'string' ||
+          [...data.footer].length > 800
+        )
+          throw new Error('Invalid private invoice edit')
+        manifest.invoice.footer = data.footer.trim() || null
+        manifest.previous_revision = data.context.revision
+        const context = { ...data.context, revision: crypto.randomUUID() }
+        await localOperation({
+          ...data,
+          context,
+          operation: 'push',
+          parentRevision: data.context.revision,
+          plaintext: new TextEncoder().encode(JSON.stringify(manifest)),
+        })
+        result = context
         break
       }
       case 'readInvoiceDraft': {
