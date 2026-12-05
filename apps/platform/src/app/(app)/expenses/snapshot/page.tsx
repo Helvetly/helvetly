@@ -61,6 +61,7 @@ function Draft({ workspace, user }: { workspace: string; user: string }) {
         }))
         const currency = String(values.get('currency'))
         const baseCurrency = String(values.get('baseCurrency'))
+        const paid = currency === baseCurrency ? undefined : String(values.get('paidBaseTotal') || '') || undefined
         const exchangeRate = currency === baseCurrency ? '1' : String(values.get('exchangeRate'))
         const percent = String(values.get('deductible'))
         const totals = await privateInvoicePreview({
@@ -68,10 +69,10 @@ function Draft({ workspace, user }: { workspace: string; user: string }) {
           lines: lines.map(({ description, amount, vat_rate: rate }) => ({ description, quantity: '1', unit_price: amount, unit: null, discount_percent: '0',
             vat_category: Number(rate) > 0 ? 'S' : 'O', vat_rate: rate,
             vat_exemption_code: null, vat_exemption_reason: null })),
-        }, new AbortController().signal, percent, exchangeRate)
+        }, new AbortController().signal, percent, exchangeRate, paid)
         const expense = {
           id: record, status: 'draft', supplier_name: values.get('supplier'), currency,
-          exchange_rate: exchangeRate, base: { ...totals.base, currency: baseCurrency },
+          exchange_rate: totals.exchange_rate, paid_base_total: paid ?? null, base: { ...totals.base, currency: baseCurrency },
           amount_mode: mode, lines,
           net_total: totals.net_total, vat_total: totals.vat_total, total: totals.total,
           deductible_percent: percent, deductible_vat: totals.deductible_vat,
@@ -143,6 +144,7 @@ function Draft({ workspace, user }: { workspace: string; user: string }) {
         <label>{translate('currency')}<Input name="currency" required pattern="[A-Z]{3}" defaultValue="CHF" /></label>
         <label>{translate('expenseBaseCurrency')}<Input name="baseCurrency" required pattern="[A-Z]{3}" defaultValue="CHF" /></label>
         <label>{translate('exchangeRate')}<Input name="exchangeRate" required pattern="[0-9]+([.][0-9]{1,6})?" defaultValue="1" /></label>
+        <label>{translate('amountPaidBaseCurrency')}<Input name="paidBaseTotal" inputMode="decimal" pattern="[0-9]+([.][0-9]{1,2})?" /></label>
       </>}
       {new URLSearchParams(window.location.hash.slice(1)).has('author') && <label>{translate('verifiedSenderFingerprint')}<Input name="fingerprint" required pattern="[a-fA-F0-9]{64}" /></label>}
       <label>{translate('draftCopyUnlock')}<Input name="key" type="file" required /></label>
