@@ -252,10 +252,26 @@ func TestPrivateRecordHTTP(t *testing.T) {
 	counterPath := srv.URL + "/api/v1/private-numbering/" + ws + "/counter"
 	path = counterPath
 	call(owner, "GET", "", 404, nil)
-	if _, err := raw.Exec(t.Context(), "UPDATE workspaces SET private_numbering_only=true,private_counter_revision=1,private_counter_envelope=$2 WHERE id=$1", ws, body); err != nil {
+	initialCounter := bytes.Clone(body)
+	initialCounter[0] = 1
+	payload, err := json.Marshal(map[string]any{
+		"digest": strings.Repeat("0", 64), "tags": []string{}, "counters": []store.LegacyInvoiceCounter{}, "envelope": initialCounter,
+	})
+	if err != nil {
 		t.Fatal(err)
 	}
-	if got := call(member, "GET", "", 200, nil); !bytes.Equal(got, body) {
+	path = srv.URL + "/api/v1/private-migration/" + ws + "/invoice-numbers/cutover"
+	call(member, "POST", member.csrf, 403, payload, "application/json")
+	call(owner, "POST", owner.csrf, 400, []byte("{}"), "application/json")
+	stale := bytes.Replace(payload, []byte(strings.Repeat("0", 64)), []byte(strings.Repeat("1", 64)), 1)
+	call(owner, "POST", owner.csrf, 409, stale, "application/json")
+	path = counterPath
+	call(owner, "GET", "", 404, nil)
+	path = srv.URL + "/api/v1/private-migration/" + ws + "/invoice-numbers/cutover"
+	call(owner, "POST", owner.csrf, 204, payload, "application/json")
+	call(owner, "POST", owner.csrf, 204, payload, "application/json")
+	path = counterPath
+	if got := call(member, "GET", "", 200, nil); !bytes.Equal(got, initialCounter) {
 		t.Fatal("incorrect counter ciphertext")
 	}
 	setScopes([]string{"read:invoices"})

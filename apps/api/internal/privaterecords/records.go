@@ -114,6 +114,25 @@ func Register(mux *http.ServeMux, db *store.Store, authentication *auth.Service)
 		if !auth.PrivateReadScope(w, r, s) {
 			return
 		}
+		var cutover struct {
+			Digest   string                       `json:"digest"`
+			Tags     [][]byte                     `json:"tags"`
+			Counters []store.LegacyInvoiceCounter `json:"counters"`
+			Envelope []byte                       `json:"envelope"`
+		}
+		if r.Method == http.MethodPost {
+			if r.Header.Get("Content-Type") != "application/json" {
+				w.WriteHeader(http.StatusUnsupportedMediaType)
+				return
+			}
+			decoder := json.NewDecoder(http.MaxBytesReader(w, r.Body, 16<<20))
+			decoder.DisallowUnknownFields()
+			if decoder.Decode(&cutover) != nil || decoder.Decode(new(any)) != io.EOF ||
+				len(cutover.Digest) != 64 || cutover.Tags == nil || cutover.Counters == nil {
+				w.WriteHeader(http.StatusBadRequest)
+				return
+			}
+		}
 		var tags [][]byte
 		if r.Method == http.MethodPut {
 			if r.Header.Get("Content-Type") != "application/octet-stream" {
@@ -145,6 +164,13 @@ func Register(mux *http.ServeMux, db *store.Store, authentication *auth.Service)
 			}
 			if role != "owner" {
 				return errReadDenied
+			}
+			if r.Method == http.MethodPost {
+				ok, err := q.CloseLegacyNumbering(r.Context(), s.Workspace.ID, cutover.Digest, cutover.Tags, cutover.Counters, cutover.Envelope)
+				if err == nil && !ok {
+					return conflict
+				}
+				return err
 			}
 			if len(tags) > 0 {
 				for _, tag := range tags {
@@ -181,7 +207,7 @@ func Register(mux *http.ServeMux, db *store.Store, authentication *auth.Service)
 			w.WriteHeader(http.StatusInternalServerError)
 			return
 		}
-		if len(tags) > 0 {
+		if r.Method != http.MethodGet {
 			w.WriteHeader(http.StatusNoContent)
 			return
 		}
@@ -196,6 +222,7 @@ func Register(mux *http.ServeMux, db *store.Store, authentication *auth.Service)
 		auth.WriteJSON(w, http.StatusOK, map[string]any{"data": numbers})
 	})
 	mux.Handle("GET /api/v1/private-migration/{workspace}/invoice-numbers", migrationNumbers)
+	mux.Handle("POST /api/v1/private-migration/{workspace}/invoice-numbers/cutover", migrationNumbers)
 	mux.Handle("PUT /api/v1/private-migration/{workspace}/invoice-numbers", migrationNumbers)
 	mux.Handle("GET /api/v1/private-records/{workspace}", authentication.SignedIn(func(w http.ResponseWriter, r *http.Request, s store.Session) {
 		w.Header().Set("Cache-Control", "no-store")
