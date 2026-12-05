@@ -105,12 +105,24 @@ async function localOperation(data) {
   }
   const read = (store, key) => requestResult(db.transaction(store).objectStore(store).get(key))
   if (
-    ['push', 'resumePush', 'pendingPushes'].includes(data.operation) &&
+    ['push', 'resumePush', 'pendingPushes', 'invoiceEditConflicts'].includes(data.operation) &&
     (typeof data.user !== 'string' || !data.user.length)
   )
     throw new Error('Missing revision author')
   const pendingScope = [identity, workspace, data.user]
   const pendingId = [pendingScope, record, revision]
+  if (data.operation === 'invoiceEditConflicts') {
+    if (!uuid.test(record) || (data.afterRevision !== undefined && !uuid.test(data.afterRevision)))
+      throw new Error('Invalid conflict address')
+    const prefix = [pendingScope, record]
+    const lower = data.afterRevision
+      ? ['conflicts', [...prefix, data.afterRevision], []]
+      : ['conflicts', prefix]
+    const range = IDBKeyRange.bound(lower, ['conflicts', [...prefix, []]])
+    const store = db.transaction('records').objectStore('records')
+    const keys = await requestResult(store.getAllKeys(range, 100))
+    return keys.map(([, [, , revision]]) => ({ workspace, record, revision }))
+  }
   if (data.operation === 'pendingPushes') {
     const range = IDBKeyRange.bound([pendingScope], [pendingScope, []])
     const keys = await requestResult(
@@ -278,7 +290,7 @@ async function localOperation(data) {
       })
       if (!response.ok) throw new Error('Private record read failed')
     }
-    let bytes, packedGrant
+    let bytes, packedGrant, conflictParent
     if (download) {
       const file = openGrant ? data.encryptedFile : await response.json()
       // Old envelopes carry their address in the upload name. New ones survive document renames.
@@ -301,9 +313,11 @@ async function localOperation(data) {
       if (
         entries.length !== 1 ||
         !(entries[0].signed instanceof Blob) ||
-        entries[0].parent !== data.parentRevision
+        (data.parentRevision !== undefined && entries[0].parent !== data.parentRevision)
       )
         throw new Error('Missing invoice edit')
+      conflictParent = entries[0].parent
+      if (!uuid.test(conflictParent)) throw new Error('Invalid conflict parent')
       bytes = new Uint8Array(await entries[0].signed.arrayBuffer())
     } else {
       bytes = new Uint8Array(await response.arrayBuffer())
@@ -403,7 +417,7 @@ async function localOperation(data) {
         manifest.type !== 'invoice-draft' ||
         manifest.version !== 1 ||
         manifest.invoice?.id !== data.invoiceId ||
-        manifest.previous_revision !== data.parentRevision ||
+        manifest.previous_revision !== conflictParent ||
         manifest.invoice.status !== 'draft'
       )
         throw new Error('Invalid stored edit')
@@ -999,6 +1013,7 @@ self.onmessage = async ({ data, ports }) => {
         result = true
         break
       }
+      case 'invoiceEditConflicts':
       case 'recoverInvoiceEdit':
       case 'grantInvoiceRevision':
       case 'openGrantedInvoiceRevision':
