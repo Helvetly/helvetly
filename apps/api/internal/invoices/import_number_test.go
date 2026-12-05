@@ -1,6 +1,7 @@
 package invoices
 
 import (
+	"bytes"
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
@@ -98,6 +99,8 @@ func TestIssueSkipsNumberTakenByImportedInvoice(t *testing.T) {
 		tags = append(tags, tag[:])
 	}
 	missing := sha256.Sum256([]byte("missing"))
+	initial := make([]byte, 64)
+	initial[0] = 1
 	for _, tc := range []struct {
 		digest      string
 		tags        [][]byte
@@ -116,12 +119,23 @@ func TestIssueSkipsNumberTakenByImportedInvoice(t *testing.T) {
 				}
 			}
 			if tc.ok {
-				ok, err := q.CloseLegacyNumbering(t.Context(), b.workspace, tc.digest, tc.tags, oldCounters)
+				ok, err := q.CloseLegacyNumbering(t.Context(), b.workspace, tc.digest, tc.tags, oldCounters, initial)
 				if err != nil || ok {
 					t.Fatalf("stale counters: %t, %v", ok, err)
 				}
+				ok, err = q.CloseLegacyNumbering(t.Context(), b.workspace, tc.digest, tc.tags, counters, initial)
+				if err != nil || ok {
+					t.Fatalf("cutover without numbering root: %t %v", ok, err)
+				}
+				if ok, err := q.AddPrivateRevisionTx(t.Context(), b.workspace, sess.User.ID, "00000000-0000-4000-8000-000000000001", "00000000-0000-4000-8000-000000000002", make([]byte, 4427), "invoice-numbering"); err != nil || !ok {
+					t.Fatalf("numbering root: %t %v", ok, err)
+				}
+				if ok, err := q.CloseLegacyNumbering(t.Context(), b.workspace, tc.digest, tc.tags, counters, initial[:20]); err != nil || ok {
+					t.Fatalf("invalid counter: %t %v", ok, err)
+				}
+
 			}
-			ok, err := q.CloseLegacyNumbering(t.Context(), b.workspace, tc.digest, tc.tags, counters)
+			ok, err := q.CloseLegacyNumbering(t.Context(), b.workspace, tc.digest, tc.tags, counters, initial)
 			if ok != tc.ok {
 				t.Errorf("cutover with digest %s: %t", tc.digest, ok)
 			}
@@ -129,6 +143,26 @@ func TestIssueSkipsNumberTakenByImportedInvoice(t *testing.T) {
 		}); err != nil {
 			t.Fatal(err)
 		}
+	}
+	if err := e.st.Tx(t.Context(), func(q store.Q) error {
+		ok, err := q.CloseLegacyNumbering(t.Context(), b.workspace, after, tags, counters, initial)
+		if err != nil || !ok {
+			t.Fatalf("exact cutover retry: %t %v", ok, err)
+		}
+		changed := bytes.Clone(initial)
+		changed[1]++
+		ok, err = q.CloseLegacyNumbering(t.Context(), b.workspace, after, tags, counters, changed)
+		if err != nil || ok {
+			t.Fatalf("changed cutover retry: %t %v", ok, err)
+		}
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	var revision int64
+	var cipher []byte
+	if err := e.raw.QueryRow(t.Context(), "SELECT private_counter_revision,private_counter_envelope FROM workspaces WHERE id=$1", b.workspace).Scan(&revision, &cipher); err != nil || revision != 1 || !bytes.Equal(cipher, initial) {
+		t.Fatalf("initial counter: %d %v", revision, err)
 	}
 	_, err = e.raw.Exec(t.Context(), "UPDATE invoices SET number=number || '-changed' WHERE id=$1", first.ID)
 	var constraint *pgconn.PgError

@@ -760,7 +760,10 @@ func (q Q) LegacyInvoiceCounters(ctx context.Context, workspace string) ([]Legac
 }
 
 // The trusted client derives the tags. Check coverage and membership while legacy writes are locked.
-func (q Q) CloseLegacyNumbering(ctx context.Context, workspace, expectedDigest string, expectedTags [][]byte, expectedCounters []LegacyInvoiceCounter) (bool, error) {
+func (q Q) CloseLegacyNumbering(ctx context.Context, workspace, expectedDigest string, expectedTags [][]byte, expectedCounters []LegacyInvoiceCounter, initialEnvelope []byte) (bool, error) {
+	if len(initialEnvelope) < 29 || len(initialEnvelope) > 1048576 || initialEnvelope[0] != 1 {
+		return false, nil
+	}
 	var id string
 	if err := q.db.QueryRow(ctx, `SELECT id FROM workspaces WHERE id=$1 FOR UPDATE`, workspace).Scan(&id); err != nil {
 		return false, err
@@ -782,8 +785,15 @@ func (q Q) CloseLegacyNumbering(ctx context.Context, workspace, expectedDigest s
 	if err != nil || !complete {
 		return false, err
 	}
-	_, err = q.db.Exec(ctx, `UPDATE workspaces SET private_numbering_only=true WHERE id=$1`, workspace)
-	return err == nil, err
+	tag, err := q.db.Exec(ctx, `UPDATE workspaces SET private_numbering_only=true,private_counter_revision=1,private_counter_envelope=$2
+		WHERE id=$1 AND NOT private_numbering_only AND private_counter_revision=0
+		AND EXISTS (SELECT FROM private_record_revisions WHERE workspace_id=$1 AND read_resource='invoice-numbering')`, workspace, initialEnvelope)
+	if err != nil || tag.RowsAffected() == 1 {
+		return tag.RowsAffected() == 1, err
+	}
+	var replay bool
+	err = q.db.QueryRow(ctx, `SELECT private_numbering_only AND private_counter_revision=1 AND private_counter_envelope=$2 FROM workspaces WHERE id=$1`, workspace, initialEnvelope).Scan(&replay)
+	return replay, err
 }
 
 // InvoiceNumberUsed: a document of the workspace, of any kind, already carries the number (one imported as issued
