@@ -111,7 +111,7 @@ func Register(mux *http.ServeMux, db *store.Store, authentication *auth.Service)
 		w.Header().Set("X-Content-Type-Options", "nosniff")
 		w.Write(b)
 	})
-	mux.Handle("PUT /api/v1/private-records/{workspace}/{record}/{revision}/invoice-grants/{recipient}", authentication.SignedIn(func(w http.ResponseWriter, r *http.Request, s store.Session) {
+	grantHandler := authentication.SignedIn(func(w http.ResponseWriter, r *http.Request, s store.Session) {
 		w.Header().Set("Cache-Control", "no-store")
 		if r.PathValue("workspace") != s.Workspace.ID || !uuid.MatchString(r.PathValue("record")) || !uuid.MatchString(r.PathValue("revision")) {
 			w.WriteHeader(404)
@@ -119,6 +119,15 @@ func Register(mux *http.ServeMux, db *store.Store, authentication *auth.Service)
 		}
 		if r.Header.Get("X-Helvetly-User") != s.User.ID || !permissions.Allows(s.Role, s.Scopes, "write:invoices") {
 			w.WriteHeader(403)
+			return
+		}
+		if r.Method == http.MethodDelete {
+			err := db.RevokePrivateRevisionGrant(r.Context(), s.Workspace.ID, s.User.ID, r.PathValue("record"), r.PathValue("revision"), r.PathValue("recipient"))
+			if err != nil {
+				w.WriteHeader(500)
+				return
+			}
+			w.WriteHeader(http.StatusNoContent)
 			return
 		}
 		if r.Header.Get("Content-Type") != "application/octet-stream" {
@@ -155,7 +164,9 @@ func Register(mux *http.ServeMux, db *store.Store, authentication *auth.Service)
 			return
 		}
 		w.WriteHeader(204)
-	}))
+	})
+	mux.Handle("PUT /api/v1/private-records/{workspace}/{record}/{revision}/invoice-grants/{recipient}", grantHandler)
+	mux.Handle("DELETE /api/v1/private-records/{workspace}/{record}/{revision}/invoice-grants/{recipient}", grantHandler)
 	mux.Handle("GET /api/v1/private-records/{workspace}/{record}/{revision}/invoice-grant", authentication.SignedIn(func(w http.ResponseWriter, r *http.Request, s store.Session) {
 		w.Header().Set("Cache-Control", "no-store")
 		if r.PathValue("workspace") != s.Workspace.ID || !uuid.MatchString(r.PathValue("record")) || !uuid.MatchString(r.PathValue("revision")) {

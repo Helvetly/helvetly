@@ -60,3 +60,10 @@ func (q Q) GrantedPrivateRevision(ctx context.Context, workspace, recipient, rec
  WHERE g.workspace_id=$1 AND g.recipient_id=$2 AND g.record_id=$3 AND g.revision_id=$4`, workspace, recipient, record, revision).Scan(&bundle)
 	return bundle, err
 }
+
+func (q Q) RevokePrivateRevisionGrant(ctx context.Context, workspace, author, record, revision, recipient string) error {
+	_, err := q.db.Exec(ctx, `DELETE FROM private_revision_grants g USING private_record_revisions r
+ WHERE (r.workspace_id,r.record_id,r.revision_id)=(g.workspace_id,g.record_id,g.revision_id)
+ AND r.workspace_id=$1 AND r.created_by=$2 AND r.record_id=$3 AND r.revision_id=$4 AND g.recipient_id=$5`, workspace, author, record, revision, recipient)
+	return err
+}

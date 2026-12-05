@@ -159,6 +159,18 @@ func TestPrivateRecordHTTP(t *testing.T) {
 	setScopes([]string{"write:invoices"})
 	call(member, "GET", "", 200, nil)
 	call(owner, "GET", "", 404, nil)
+	path = itemPath + "/invoice-grants/" + member.userID
+	call(member, "DELETE", member.csrf, 204, nil) // A non-author cannot remove another author's grant.
+	path = itemPath + "/invoice-grant"
+	call(member, "GET", "", 200, nil)
+	path = itemPath + "/invoice-grants/" + member.userID
+	call(owner, "DELETE", "", 403, nil)
+	call(owner, "DELETE", owner.csrf, 204, nil)
+	call(owner, "DELETE", owner.csrf, 204, nil)
+	path = itemPath + "/invoice-grant"
+	call(member, "GET", "", 404, nil)
+	path = itemPath + "/invoice-grants/" + member.userID
+	call(owner, "PUT", owner.csrf, 204, grant)
 	if _, err := raw.Exec(t.Context(), "DELETE FROM workspace_members WHERE workspace_id=$1 AND user_id=$2", ws, member.userID); err != nil {
 		t.Fatal(err)
 	}
