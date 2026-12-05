@@ -85,7 +85,7 @@ test('private Documents upload requires an unlock file and downloads the origina
   expect(Buffer.concat(chunks)).toEqual(file.buffer)
 })
 
-test('a portal recipient restores their public key in a fresh browser profile', async ({ api, browser }) => {
+test('a portal recipient restores their keys and downloads the shared original in a fresh profile', async ({ api, browser, page: owner }) => {
   test.skip(process.env.NEXT_PUBLIC_PRIVATE_FILE_UPLOADS !== '1', 'Requires private Documents build')
   await api.settings()
   const client = await api.client()
@@ -93,6 +93,19 @@ test('a portal recipient restores their public key in a fresh browser profile', 
   await api.save('/clients/' + text(client.id), { email, portal_enabled: true }, 'PATCH')
   const path = await portalPath(api.request)
   const key = { name: 'unlock.key', mimeType: 'application/octet-stream', buffer: randomBytes(32) }
+  const original = { name: 'private-original.txt', mimeType: 'text/plain', buffer: randomBytes(1024) }
+  const ownerKey = { ...key, buffer: randomBytes(32) }
+  await owner.goto('/documents')
+  await owner.getByLabel('Select your 32-byte unlock file for private uploads').setInputFiles(ownerKey)
+  const uploaded = owner.waitForResponse(r => r.request().method() === 'POST' && new URL(r.url()).pathname === '/api/v1/documents')
+  await owner.locator('input[type=file][multiple]').first().setInputFiles(original)
+  const response = await uploaded
+  expect(response.status()).toBe(201)
+  const listing = await api.request.get('/api/v1/documents')
+  await expect(listing).toBeOK()
+  const [document] = (await listing.json()).data as { name: string }[]
+  expect(document).toBeDefined()
+  let sender = ''
   let fingerprint = ''
   let backup: Buffer | undefined
   let cookies: Awaited<ReturnType<import('@playwright/test').BrowserContext['cookies']>> = []
@@ -118,8 +131,30 @@ test('a portal recipient restores their public key in a fresh browser profile', 
       await expect(identity.locator('code')).toHaveText(/^[0-9a-f]{64}$/)
       if (restore) {
         await expect(identity.locator('code')).toHaveText(fingerprint)
+        const decrypt = page.locator('details').filter({ has: page.locator('summary', { hasText: /^Decrypt file$/ }) })
+        await decrypt.locator('summary').click()
+        await decrypt.getByLabel('Select your 32-byte unlock file').setInputFiles(key)
+        await decrypt.getByLabel(/Sender fingerprint confirmed/).fill(sender)
+        const downloading = page.waitForEvent('download')
+        await decrypt.getByRole('button', { name: 'Download' }).click()
+        const downloaded = await downloading
+        expect(downloaded.suggestedFilename()).toBe(original.name)
+        expect(await readFile((await downloaded.path())!)).toEqual(original.buffer)
+
       } else {
         fingerprint = await identity.locator('code').innerText()
+        await owner.getByText(document!.name, { exact: true }).first().click({ button: 'right' })
+        await owner.getByRole('menuitem', { name: /Share/ }).click()
+        const share = owner.getByRole('dialog')
+        await share.getByRole('button', { name: /^Client/ }).click()
+        await owner.getByRole('option', { name: new RegExp(text(client.name)) }).click()
+        await share.getByLabel('Select your 32-byte unlock file for private uploads').setInputFiles(ownerKey)
+        await share.getByLabel('Recipient public key').fill(await identity.getByRole('textbox').inputValue())
+        await share.getByLabel(/Recipient fingerprint/).fill(fingerprint)
+        await share.getByRole('button', { name: 'Share', exact: true }).click()
+        await expect(share.locator('code')).toHaveText(/^[0-9a-f]{64}$/)
+        sender = await share.locator('code').innerText()
+
         const downloading = page.waitForEvent('download')
         await card.getByRole('button', { name: 'Download' }).click()
         backup = await readFile((await (await downloading).path())!)
