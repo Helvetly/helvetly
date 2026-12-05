@@ -880,10 +880,7 @@ async function copyPrivateFileParts(data, bytes) {
   }
   return parts
 }
-self.onmessage = async ({ data, ports }) => {
-  const [reply] = ports
-  if (!reply) return
-  try {
+async function runOperation(data) {
     const keys = await (device ??= crypto.subtle.generateKey('ML-KEM-768', false, ['encapsulateKey', 'decapsulateKey']))
     let result
     switch (data.operation) {
@@ -968,6 +965,11 @@ self.onmessage = async ({ data, ports }) => {
           classified,
           after: addresses.length === 100 ? { ...previous, digest: digest.toHex() } : null,
         }
+        break
+      }
+      case 'exportDeductionYear': {
+        const { exportDeductionYear } = await import('./private-deduction-export.mjs')
+        result = await exportDeductionYear(data, runOperation)
         break
       }
       case 'listExpenseSnapshotPage': {
@@ -1570,6 +1572,14 @@ self.onmessage = async ({ data, ports }) => {
       default:
         throw new Error('Unknown private record operation')
     }
+    return result
+}
+
+self.onmessage = async ({ data, ports }) => {
+  const [reply] = ports
+  if (!reply) return
+  try {
+    const result = await runOperation(data)
     reply.postMessage({ result })
   } catch (error) {
     reply.postMessage({

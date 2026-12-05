@@ -23,6 +23,7 @@
     "cmdk": "^1.1.1",
     "cn": "catalog:",
     "date-fns": "^4.4.0",
+    "fflate": "0.8.3",
     "libphonenumber-js": "catalog:",
     "lucide-react": "catalog:",
     "next-themes": "^0.4.6",

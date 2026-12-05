@@ -15,7 +15,7 @@ import { getCsrfToken } from '@/lib/api'
 import { translate } from '@/lib/i18n'
 import { useCan } from '@/lib/permissions'
 import { privateInvoicePreview } from '@/lib/private-invoice-preview'
-import { privateFileUploads } from '@/lib/private-file'
+import { privateFileUploads, savePrivateFile } from '@/lib/private-file'
 import { useLoadedSession } from '@/lib/queries'
 
 export default function Page() {
@@ -63,6 +63,15 @@ function ExpenseDirectory({ workspace, user }: { workspace: string; user: string
       if (file) void load(file, null)
     }} /></label>
     {items && <label>{translate('privateDeduction')} · {translate('taxYear')}<Input type="number" min="2000" max="2100" value={taxYear} onChange={event => setTaxYear(event.target.value)} /></label>}
+    {key && /^20\d\d$|^2100$/.test(taxYear) && <Button type="button" disabled={busy} onClick={async event => {
+      const button = event.currentTarget
+      setBusy(true)
+      setFailed(false)
+      try {
+        const archive = await privateFileRequest(key, { operation: 'exportDeductionYear', user, context: { workspace }, year: taxYear })
+        if (button.isConnected) savePrivateFile(archive)
+      } catch { setFailed(true) } finally { setBusy(false) }
+    }}>{translate('export')} ZIP</Button>}
     {visible?.length === 0 && !after && <p>{translate('noExpensesYet')}</p>}
     {visible && <ul>{visible.map(({ record, revision, label }) => <li key={record + revision}>
       <a href={'#' + new URLSearchParams({ record, revision })}>{label} · {revision}</a>

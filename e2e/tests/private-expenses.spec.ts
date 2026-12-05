@@ -1,3 +1,4 @@
+import { execFileSync } from 'node:child_process'
 import type { Page } from '@playwright/test'
 import { readFile } from 'node:fs/promises'
 import { createHash, randomBytes } from 'node:crypto'
@@ -652,6 +653,8 @@ test('create a tax deduction directly in encrypted storage', async ({ page, api 
   await page.locator('input[name=paidOn]').fill('2025-01-02')
   await page.getByLabel('Kind of expense').selectOption('private')
   await page.getByLabel('Deduction category').selectOption('training')
+  const receipt = { name: 'course.pdf', mimeType: 'application/pdf', buffer: randomBytes(64) }
+  await page.locator('input[name=receipt]').setInputFiles(receipt)
   await page.locator('input[name=supplier]').fill(supplier)
   await page.locator('input[name=amount]').fill('179.35')
   const key = { name: 'unlock.key', mimeType: 'application/octet-stream', buffer: randomBytes(32) }
@@ -669,5 +672,16 @@ test('create a tax deduction directly in encrypted storage', async ({ page, api 
   await expect(directory.getByRole('link')).toHaveCount(0)
   await year.fill('2024')
   await expect(directory.getByRole('link', { name: new RegExp(supplier) })).toBeVisible()
+  const downloading = page.waitForEvent('download')
+  await directory.getByRole('button', { name: 'Export ZIP' }).click()
+  const download = await downloading
+  expect(download.suggestedFilename()).toBe('private-deductions-2024.zip')
+  const zipPath = (await download.path())!
+  const entries = execFileSync('unzip', ['-Z1', zipPath], { encoding: 'utf8' }).trim().split('\n')
+  const receiptPath = entries.find(entry => entry.startsWith('receipts/'))!
+  expect(execFileSync('unzip', ['-p', zipPath, receiptPath])).toEqual(receipt.buffer)
+  const csv = execFileSync('unzip', ['-p', zipPath, 'private-deductions-2024.csv'], { encoding: 'utf8' })
+  expect(csv).toContain('2024-12-31,Training & education,' + supplier)
+  expect(csv).toContain(receiptPath)
   expect(exposed).toEqual([])
 })
