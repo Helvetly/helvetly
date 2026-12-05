@@ -1,4 +1,8 @@
 {
+  "privateRecipientPublicKey": "Openbare sleutel van de ontvanger",
+  "privateRecipientFingerprint": "Apart bevestigde vingerafdruk van de ontvanger",
+  "privateSenderFingerprint": "Geef deze vingerafdruk via een apart kanaal aan de ontvanger.",
+  "privateRecipientCredentials": "Controleer het ontgrendelbestand, de openbare sleutel en de vingerafdruk.",
   "privateUnlockFile": "Selecteer je sleutelbestand van 32 bytes voor privé-uploads",
   "ein": "ein",
   "einTip": "Je Employer Identification Number van de IRS, bijvoorbeeld 12-3456789.",

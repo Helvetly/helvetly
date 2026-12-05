@@ -1,4 +1,8 @@
 {
+  "privateRecipientPublicKey": "Veřejný klíč příjemce",
+  "privateRecipientFingerprint": "Otisk příjemce potvrzený jiným kanálem",
+  "privateSenderFingerprint": "Předejte tento otisk příjemci jiným komunikačním kanálem.",
+  "privateRecipientCredentials": "Zkontrolujte odemykací soubor, veřejný klíč a otisk.",
   "privateUnlockFile": "Vyberte 32bajtový soubor klíče pro soukromé nahrávání",
   "ein": "EIN",
   "einTip": "Vaše identifikační číslo zaměstnavatele od IRS, např. 12-3456789.",

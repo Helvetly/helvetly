@@ -1,4 +1,8 @@
 {
+  "privateRecipientPublicKey": "Recipient public key",
+  "privateRecipientFingerprint": "Recipient fingerprint confirmed through a separate channel",
+  "privateSenderFingerprint": "Give this fingerprint to the recipient through a separate channel.",
+  "privateRecipientCredentials": "Check the unlock file, recipient public key and fingerprint.",
   "privateUnlockFile": "Select your 32-byte unlock file for private uploads",
   "ein": "EIN",
   "einTip": "Your Employer Identification Number from the IRS, e.g. 12-3456789.",

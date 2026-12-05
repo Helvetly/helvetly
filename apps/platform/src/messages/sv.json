@@ -1,4 +1,8 @@
 {
+  "privateRecipientPublicKey": "Mottagarens publika nyckel",
+  "privateRecipientFingerprint": "Mottagarens separat bekräftade fingeravtryck",
+  "privateSenderFingerprint": "Ge mottagaren detta fingeravtryck via en separat kanal.",
+  "privateRecipientCredentials": "Kontrollera upplåsningsfilen, den publika nyckeln och fingeravtrycket.",
   "privateUnlockFile": "Välj din 32 byte långa nyckelfil för privata uppladdningar",
   "ein": "EIN",
   "einTip": "Ditt Employer Identification Number från IRS, t.ex. 12-3456789.",

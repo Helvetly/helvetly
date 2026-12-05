@@ -1003,19 +1003,33 @@ const sharePath = (id: string) =>
   id.startsWith('folder:') ? `/documents/folders/${encodeURIComponent(id.slice(7))}` : path(id)
 
 export const listShares = (id: string) => request<SharesAnswer>(`${sharePath(id)}/shares`)
-export const shareWithParticipant = (id: string, clientId: string, participantId: string) =>
+export const shareWithParticipant = (
+  id: string,
+  clientId: string,
+  participantId: string,
+  privateGrant?: string,
+) =>
   request<void>(`${sharePath(id)}/shares`, {
     method: 'POST',
-    json: { client_id: clientId, participant_id: participantId },
+    json: { client_id: clientId, participant_id: participantId, private_grant: privateGrant },
   })
 export const unshareWithParticipant = (id: string, participantId: string) =>
   request<void>(`${sharePath(id)}/shares?participant_id=${encodeURIComponent(participantId)}`, {
     method: 'DELETE',
   })
-export const shareDocument = (id: string, clientId: string, expiresInSeconds?: number) =>
+export const shareDocument = (
+  id: string,
+  clientId: string,
+  expiresInSeconds?: number,
+  privateGrant?: string,
+) =>
   request<void>(`${sharePath(id)}/shares`, {
     method: 'POST',
-    json: { client_id: clientId, expires_in_seconds: expiresInSeconds },
+    json: {
+      client_id: clientId,
+      expires_in_seconds: expiresInSeconds,
+      private_grant: privateGrant,
+    },
   })
 /** Sets an active share's expiry in place; null: it never expires. */
 export const changeShareExpiry = (id: string, clientId: string, expiresInSeconds: number | null) =>
