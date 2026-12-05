@@ -335,7 +335,8 @@ function Detail({
         <PrivateExpenseCopy
           key={expense.id}
           expenseId={expense.id}
-          canMigrate={expense.status === 'draft' && expense.receipts_count === 0}
+          draft={draft}
+          canMigrate={draft && expense.receipts_count === 0}
         />
       )}
 

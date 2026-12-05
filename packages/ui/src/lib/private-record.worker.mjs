@@ -1628,6 +1628,39 @@ async function copyPrivateRevision(data, context, plaintext) {
     throw new Error('Record verification failed')
 }
 
+async function readExpenseReceiptSource(data, path, file) {
+  if (typeof file.id !== 'string' || !/^[a-zA-Z0-9_-]+$/.test(file.id))
+    throw new Error('Invalid receipt')
+  const encrypted = file.content_type === 'application/json'
+  const limit = encrypted ? privateFileLimit : 25 * 1024 * 1024
+  if (!Number.isSafeInteger(file.size) || file.size < 1 || file.size > limit)
+    throw new Error('Invalid receipt size')
+  const response = await migrationSource(data, path + '/receipts/' + file.id)
+  let bytes = await readPrivateBytes(response, file.size)
+  const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', bytes)).toHex()
+  const expected = response.headers.get('X-Helvetly-Receipt-SHA256')
+  if (bytes.length !== file.size || (expected && expected !== digest))
+    throw new Error('Receipt verification failed')
+  let original = file
+  if (encrypted) {
+    const opened = await localOperation(
+      {
+        ...data,
+        operation: 'downloadFile',
+        documentId: file.id,
+        receiptExpense: data.expenseId,
+      },
+      JSON.parse(new TextDecoder().decode(bytes)),
+    )
+    if (!opened.size || opened.size > 25 * 1024 * 1024) throw new Error('Invalid receipt size')
+    original = { ...file, name: opened.name, content_type: opened.type, size: opened.size }
+    bytes = new Uint8Array(await opened.arrayBuffer())
+  }
+  const sha256 = encrypted
+    ? new Uint8Array(await crypto.subtle.digest('SHA-256', bytes)).toHex()
+    : digest
+  return { file: original, bytes, sha256, sourceDigestVerified: Boolean(expected) }
+}
 async function readPrivateFileParts(data, selected) {
   const { file, parts, sha256 } = selected
   const chunkSize = 512 * 1024
@@ -2399,6 +2432,7 @@ async function runOperation(data) {
     }
     case 'verifyExpenseDraftCopy':
     case 'finalizeExpenseDraftMigration': {
+      const finalize = data.operation === 'finalizeExpenseDraftMigration'
       const opened = await localOperation({ ...data, operation: 'pull', includeDraftDigest: true })
       const manifest = JSON.parse(new TextDecoder().decode(opened.plaintext))
       if (
@@ -2407,11 +2441,10 @@ async function runOperation(data) {
         typeof data.expenseId !== 'string' ||
         manifest.expense?.id !== data.expenseId ||
         manifest.expense.status !== 'draft' ||
-        manifest.expense.receipts_count !== 0 ||
         !Array.isArray(manifest.receipts) ||
-        manifest.receipts.length !== 0 ||
+        manifest.receipts.length !== manifest.expense.receipts_count ||
         !Array.isArray(manifest.approvalTrail) ||
-        manifest.approvalTrail.length !== 0
+        (finalize && (manifest.receipts.length !== 0 || manifest.approvalTrail.length !== 0))
       )
         throw new Error('Expense draft is not ready for private migration')
       const path = '/api/v1/expenses/' + encodeURIComponent(data.expenseId)
@@ -2424,8 +2457,39 @@ async function runOperation(data) {
       )
         throw new Error('Expense changed since copy')
       await localOperation({ ...data, operation: 'verifyKeyBackup' })
-      if (data.operation === 'finalizeExpenseDraftMigration')
-        await submitDraftMigration(data, path, version, opened.digest)
+      if (manifest.expense.kind !== 'private') {
+        const approvals = await migrationSource(data, path + '/approval')
+        if (
+          JSON.stringify((await approvals.json()).data?.trail) !==
+          JSON.stringify(manifest.approvalTrail)
+        )
+          throw new Error('Expense approval history changed since copy')
+      }
+      if (manifest.receipts.length) {
+        const sourceReceipts = async () =>
+          (await (await migrationSource(data, path + '/receipts')).json()).data
+        const files = await sourceReceipts()
+        if (!Array.isArray(files) || files.length !== manifest.receipts.length)
+          throw new Error('Expense receipts changed since copy')
+        for (const [index, file] of files.entries()) {
+          const restored = manifest.receipts[index]
+          const original = await readExpenseReceiptSource(data, path, file)
+          if (
+            original.sha256 !== restored.sha256 ||
+            JSON.stringify(original.file) !== JSON.stringify(restored.file)
+          )
+            throw new Error('Expense receipt changed since copy')
+          await readPrivateFileParts(data, restored)
+        }
+        const latest = await migrationSource(data, path)
+        if (
+          JSON.stringify(await sourceReceipts()) !== JSON.stringify(files) ||
+          latest.headers.get('ETag') !== version ||
+          JSON.stringify((await latest.json()).data) !== JSON.stringify(manifest.expense)
+        )
+          throw new Error('Expense changed during receipt verification')
+      }
+      if (finalize) await submitDraftMigration(data, path, version, opened.digest)
       result = true
       break
     }
@@ -2538,37 +2602,14 @@ async function runOperation(data) {
       const approvalTrail = await readTrail()
       const receipts = []
       for (const file of files) {
-        if (typeof file.id !== 'string' || !/^[a-zA-Z0-9_-]+$/.test(file.id))
-          throw new Error('Invalid receipt')
-        const encrypted = file.content_type === 'application/json'
-        const limit = encrypted ? privateFileLimit : 25 * 1024 * 1024
-        if (!Number.isSafeInteger(file.size) || file.size < 1 || file.size > limit)
-          throw new Error('Invalid receipt size')
-        const response = await source('/receipts/' + file.id)
-        let bytes = await readPrivateBytes(response, file.size)
-        let sha256 = new Uint8Array(await crypto.subtle.digest('SHA-256', bytes)).toHex()
-        const expected = response.headers.get('X-Helvetly-Receipt-SHA256')
-        if (bytes.length !== file.size || (expected && expected !== sha256))
-          throw new Error('Receipt verification failed')
-        let original = file
-        if (encrypted) {
-          const opened = await localOperation(
-            {
-              ...data,
-              operation: 'downloadFile',
-              documentId: file.id,
-              receiptExpense: data.expenseId,
-            },
-            JSON.parse(new TextDecoder().decode(bytes)),
-          )
-          if (!opened.size || opened.size > 25 * 1024 * 1024)
-            throw new Error('Invalid receipt size')
-          original = { ...file, name: opened.name, content_type: opened.type, size: opened.size }
-          bytes = new Uint8Array(await opened.arrayBuffer())
-          sha256 = new Uint8Array(await crypto.subtle.digest('SHA-256', bytes)).toHex()
-        }
+        const {
+          file: original,
+          bytes,
+          sha256,
+          sourceDigestVerified,
+        } = await readExpenseReceiptSource(data, base, file)
         const parts = await copyPrivateFileParts(data, bytes)
-        receipts.push({ file: original, sha256, parts, sourceDigestVerified: Boolean(expected) })
+        receipts.push({ file: original, sha256, parts, sourceDigestVerified })
       }
       if (
         JSON.stringify(await readTrail()) !== JSON.stringify(approvalTrail) ||

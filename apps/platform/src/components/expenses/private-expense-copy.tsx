@@ -12,9 +12,11 @@ import { useLoadedSession } from '@/lib/queries'
 
 export function PrivateExpenseCopy({
   expenseId,
+  draft,
   canMigrate,
 }: {
   expenseId: string
+  draft: boolean
   canMigrate: boolean
 }) {
   const session = useLoadedSession()
@@ -71,7 +73,7 @@ export function PrivateExpenseCopy({
         csrfToken: getCsrfToken(),
       })) as { record: string; revision: string }
       setLink('/expenses/snapshot/#' + new URLSearchParams(address))
-      if (backup && canMigrate && session.role === 'owner') {
+      if (backup && draft && session.role === 'owner') {
         if (backup.size > 65536) throw new Error('Invalid key backup')
         const context = { workspace: session.workspace.id, ...address }
         await privateFileRequest(key, {
@@ -94,7 +96,7 @@ export function PrivateExpenseCopy({
     <details className="px-4 py-2">
       <summary>{translate('copyEncryptedExpense')}</summary>
       <p>{translate('encryptedCopySourceAccess')}</p>
-      {canMigrate && session?.role === 'owner' && (
+      {draft && session?.role === 'owner' && (
         <label>
           {translate('draftRecoveryBackup')}
           <Input

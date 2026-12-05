@@ -620,6 +620,70 @@ test('migrate an expense draft after checking recovery and reopen it from the pr
   }
 })
 
+test('verify a draft receipt backup against the current source bytes', async ({ page, api }) => {
+  test.skip(
+    process.env.NEXT_PUBLIC_PRIVATE_FILE_UPLOADS !== '1',
+    'Requires private workspace build',
+  )
+  const expense = await api.save('/expenses', { supplier_name: 'Receipt verification supplier' })
+  const expensePath = '/api/v1/expenses/' + expense.id
+  const receipt = {
+    name: 'source.pdf',
+    mimeType: 'application/pdf',
+    buffer: Buffer.concat([Buffer.from('%PDF-1.4\n'), randomBytes(550000)]),
+  }
+  const upload = await api.request.post(expensePath + '/receipts', {
+    headers: { 'X-CSRF-Token': api.csrf },
+    multipart: { 'files[]': receipt },
+  })
+  await expect(upload).toBeOK()
+  const files = (await upload.json()).data as { id: string }[]
+  const receiptRoute = '**' + expensePath + '/receipts/' + files[0]!.id
+  const key = { name: 'unlock.key', mimeType: 'application/octet-stream', buffer: randomBytes(32) }
+  const openCopy = async () => {
+    await page.goto('/expenses/?id=' + expense.id)
+    const copy = page
+      .locator('details')
+      .filter({ hasText: 'Create encrypted copy of this expense' })
+    await copy.locator('summary').click()
+    return copy
+  }
+  const initial = await openCopy()
+  await initial.getByLabel('Unlock file').setInputFiles(key)
+  await initial.getByRole('link', { name: 'Open encrypted snapshot' }).click()
+  const backup = await exportExpenseKey(page, key)
+
+  const copy = await openCopy()
+  await copy
+    .getByLabel('Encrypted key backup to verify (optional)')
+    .setInputFiles({ ...key, buffer: backup })
+  let reads = 0
+  await page.route(receiptRoute, async (route) => {
+    reads++
+    if (reads !== 2) return route.continue()
+    const response = await route.fetch()
+    const body = await response.body()
+    body[body.length - 1] = body.readUInt8(body.length - 1) ^ 1
+    const headers = response.headers()
+    delete headers['x-helvetly-receipt-sha256']
+    await route.fulfill({ response, headers, body })
+  })
+  await copy.getByLabel('Unlock file').setInputFiles(key)
+  await expect(copy.getByRole('alert')).toHaveText(
+    'Could not create or verify the encrypted snapshot.',
+  )
+  expect(reads).toBe(2)
+  await page.unroute(receiptRoute)
+  await copy.getByLabel('Unlock file').setInputFiles(key)
+  await expect(copy.getByRole('status')).toHaveText(
+    'Encrypted snapshot and recovery backup verified.',
+  )
+  await expect(copy.getByRole('button', { name: 'Finish private migration' })).toHaveCount(0)
+  const source = await api.request.get(expensePath + '/receipts')
+  await expect(source).toBeOK()
+  expect((await source.json()).data).toHaveLength(1)
+})
+
 test('copy a booked expense with a multipart receipt and reopen the verified snapshot', async ({
   page,
   api,
