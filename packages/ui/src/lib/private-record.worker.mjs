@@ -409,6 +409,32 @@ self.onmessage = async ({ data, ports }) => {
     const keys = await device
     let result
     switch (data.operation) {
+      case 'copyInvoiceSettings': {
+        const workspace = data.context.workspace
+        const response = await fetch('/api/v1/invoice-settings', {
+          cache: 'no-store',
+          redirect: 'error',
+          headers: { 'X-Helvetly-Workspace': workspace, 'X-Helvetly-User': data.user },
+        })
+        if (!response.ok || response.headers.get('X-Helvetly-Workspace') !== workspace)
+          throw new Error('Settings unavailable')
+        const settings = (await response.json()).data
+        if (!settings || typeof settings !== 'object' || Array.isArray(settings))
+          throw new Error('Invalid settings')
+        const plaintext = new TextEncoder().encode(
+          JSON.stringify({ type: 'invoice-settings', version: 1, settings }),
+        )
+        if (plaintext.byteLength + 4426 > 1048576) throw new Error('Settings exceed revision limit')
+        await localOperation({ ...data, operation: 'push', plaintext })
+        const restored = new Uint8Array(await localOperation({ ...data, operation: 'pull' }))
+        if (
+          restored.length !== plaintext.length ||
+          !restored.every((byte, i) => byte === plaintext[i])
+        )
+          throw new Error('Settings verification failed')
+        result = true
+        break
+      }
       case 'grantFile':
       case 'openGrantedFile':
       case 'uploadFile':
