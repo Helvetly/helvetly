@@ -9,6 +9,7 @@ const require = createRequire(new URL('../e2e/package.json', import.meta.url))
 const { chromium } = require('@playwright/test')
 let uploaded
 let lostResponse
+let invoiceGrant
 let remoteEnvelope
 const server = createServer(async (request, response) => {
   if (request.url === '/api/v1/documents' && request.method === 'POST') {
@@ -25,6 +26,20 @@ const server = createServer(async (request, response) => {
   if (request.url === '/api/v1/documents/doc_test/content') {
     assert.equal(request.headers['x-helvetly-workspace'], 'firm')
     response.end(uploaded)
+    return
+  }
+  if (request.url.endsWith('/invoice-grants/member-b')) {
+    assert.equal(request.method, 'PUT')
+    assert.equal(request.headers['x-helvetly-user'], 'member-a')
+    assert.equal(request.headers['x-csrf-token'], 'test')
+    invoiceGrant = Buffer.from(await new Response(request).arrayBuffer())
+    assert.equal(invoiceGrant.length, 6432)
+    response.writeHead(204).end()
+    return
+  }
+  if (request.url.endsWith('/invoice-grant')) {
+    assert.equal(request.headers['x-helvetly-user'], 'member-b')
+    response.end(Buffer.concat([invoiceGrant, remoteEnvelope]))
     return
   }
   if (request.url.startsWith('/api/v1/private-records/')) {
@@ -410,6 +425,82 @@ try {
       unlock,
     )
     assert.deepEqual(persisted, [73])
+    const recipientPage = await browser.newPage()
+    await recipientPage.goto(page.url())
+    const context = {
+      workspace: 'firm',
+      record: crypto.randomUUID(),
+      revision: crypto.randomUUID(),
+    }
+    async function invoke(profile, user, secret, operation, input = {}) {
+      return profile.evaluate(
+        async ({ user, secret, operation, input, context }) => {
+          const worker = new Worker('/private-record.worker.mjs', { type: 'module' })
+          const channel = new MessageChannel()
+          try {
+            const reply = new Promise((resolve, reject) => {
+              worker.onerror = reject
+              channel.port1.onmessage = ({ data }) => resolve(data)
+              channel.port1.onmessageerror = reject
+            })
+            for (const field of ['publicKey', 'expectedFingerprint', 'plaintext']) {
+              if (input[field]) input[field] = Uint8Array.from(input[field]).buffer
+            }
+            worker.postMessage(
+              {
+                operation,
+                context,
+                user,
+                keyFile: new File([Uint8Array.from(secret)], 'unlock'),
+                csrfToken: 'test',
+                ...input,
+              },
+              [channel.port2],
+            )
+            const { result, error } = await reply
+            if (error) return { error }
+            if (result instanceof ArrayBuffer) return Array.from(new Uint8Array(result))
+            if (result && typeof result === 'object')
+              return Object.fromEntries(
+                Object.entries(result).map(([k, v]) => [k, Array.from(new Uint8Array(v))]),
+              )
+            return result
+          } finally {
+            worker.terminate()
+            channel.port1.close()
+          }
+        },
+        { user, secret, operation, input, context },
+      )
+    }
+    const memberSecret = Array.from(crypto.getRandomValues(new Uint8Array(32)))
+    const owner = (op, input) => invoke(page, 'member-a', unlock, op, input)
+    const member = (op, input) => invoke(recipientPage, 'member-b', memberSecret, op, input)
+    const plaintext = Array.from(new TextEncoder().encode('CHF 1081'))
+    assert.equal(await owner('push', { plaintext }), undefined)
+    const recipient = await member('recipient')
+    const grant = await owner('grantInvoiceRevision', {
+      member: 'member-b',
+      publicKey: recipient.publicKey,
+      expectedFingerprint: recipient.fingerprint,
+    })
+    assert.equal(grant.senderFingerprint.length, 32)
+    assert.deepEqual(
+      await member('openGrantedInvoiceRevision', {
+        author: 'member-a',
+        expectedFingerprint: grant.senderFingerprint,
+      }),
+      plaintext,
+    )
+    assert.ok(
+      (
+        await member('openGrantedInvoiceRevision', {
+          author: 'member-a',
+          expectedFingerprint: Array(32).fill(0),
+        })
+      ).error,
+    )
+    await recipientPage.close()
     const keyShapes = await page.evaluate(async () => {
       function result(request) {
         return new Promise((resolve, reject) => {
