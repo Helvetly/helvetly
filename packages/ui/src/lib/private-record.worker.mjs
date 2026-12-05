@@ -285,8 +285,11 @@ async function localOperation(data) {
         const additionalData = new TextEncoder().encode(JSON.stringify([
           'helvetly/device-key/v1', wrappingIdentity, workspace, addresses[i][2], fingerprint,
         ]))
-        const clear = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: row.iv, additionalData }, wrappingKey, row.wrapped)
-        new Uint8Array(clear).fill(0)
+        const algorithm = addresses[i][2]
+        await crypto.subtle.unwrapKey(
+          'pkcs8', row.wrapped, wrappingKey, { name: 'AES-GCM', iv: row.iv, additionalData },
+          algorithm, false, [algorithm === 'ML-KEM-768' ? 'decapsulateKey' : 'sign'],
+        )
       }
       try {
         await validate(targetIdentity)
