@@ -1558,6 +1558,21 @@ async function runOperation(data) {
         result = context
         break
       }
+      case 'submitInvoiceReview': {
+        const { workspace, record, revision } = data.context
+        const { commitment, publicKey, signature } = await localOperation({ ...data, operation: 'signInvoiceReview' })
+        const response = await fetch(`/api/v1/private-records/${workspace}/${record}/${revision}/review-decision`, {
+          method: 'PUT', cache: 'no-store', redirect: 'error',
+          headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': data.csrfToken,
+            'X-Helvetly-Workspace': workspace, 'X-Helvetly-User': data.user },
+          body: JSON.stringify({ requestId: data.requestId, commitment: Uint8Array.fromHex(commitment).toBase64(),
+            publicKey: new Uint8Array(publicKey).toBase64(), signature: new Uint8Array(signature).toBase64() }),
+        })
+        if (response.status !== 204 || response.headers.get('X-Helvetly-Workspace') !== workspace ||
+            response.headers.get('X-Helvetly-User') !== data.user) throw new Error('Review decision not confirmed')
+        result = true
+        break
+      }
       case 'openInvoiceReviewRequest': {
         const { workspace, record, revision } = data.context
         const { digest } = await runOperation({

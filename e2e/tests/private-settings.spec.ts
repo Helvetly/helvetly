@@ -331,9 +331,9 @@ test('two profiles with restored keys initialize one private settings revision',
       expect(await verifyOwnerReview({})).toBe(true)
       await expect(verifyOwnerReview({ reviewerFingerprint: Array(32).fill(0) })).rejects.toThrow()
       await expect(verifyOwnerReview({ reviewer: reader.id })).rejects.toThrow()
-      const reviewShared = (fingerprint = fingerprintBytes, decision = 'reject') => reader.page.evaluate(runNumberingWorker, {
+      const reviewShared = (fingerprint = fingerprintBytes, decision = 'reject', operation = 'signInvoiceReview') => reader.page.evaluate(runNumberingWorker, {
         workerURL, bytes: Array.from(readerKey.buffer), message: {
-          operation: 'signInvoiceReview', context: draft, invoiceId: draft.record, user: reader.id,
+          operation, csrfToken: reader.api.csrf, context: draft, invoiceId: draft.record, user: reader.id,
           draftGrant: { author: ownerSession.user.id, expectedFingerprint: fingerprint },
           requestId, decision, reviewedDigest: reviewedDraft.digest,
         },
@@ -347,7 +347,11 @@ test('two profiles with restored keys initialize one private settings revision',
           signature: Buffer.from(signature).toString('base64') },
       })
       expect((await submitReview('0'.repeat(64))).status()).toBe(409)
-      expect((await submitReview()).status()).toBe(204)
+      const recorded = reader.page.waitForRequest(req => req.url().endsWith('/review-decision'))
+      expect(await reviewShared(fingerprintBytes, 'reject', 'submitInvoiceReview')).toBe(true)
+      const wire = (await recorded).postDataJSON()
+      expect(Object.keys(wire).sort()).toEqual(['commitment', 'publicKey', 'requestId', 'signature'])
+      expect(wire.commitment).toBe(Buffer.from(readerReview.commitment, 'hex').toString('base64'))
       const retried = await reviewShared() as typeof readerReview
       expect(retried.commitment).toBe(readerReview.commitment)
       expect((await submitReview(retried.commitment, retried.signature)).status()).toBe(204)
