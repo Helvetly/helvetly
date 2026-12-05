@@ -7136,5 +7136,7 @@
   "attachFromDocuments": "From Documents",
   "attachmentsTooLargeForEmail": "These files add up to {size}; one email can carry at most {max}. Remove some, or download them to send yourself.",
   "sendNowTip": "Emails it to the client now, with its PDF and the usual message. To change the email or add files, use the paperclip.",
-  "aiApprovalAccept": "I have read what Helvetly sends to the AI provider and agree to use the AI features in this workspace."
+  "aiApprovalAccept": "I have read what Helvetly sends to the AI provider and agree to use the AI features in this workspace.",
+  "requireEncryptedUploads": "Require encrypted document uploads",
+  "requireEncryptedUploadsHelp": "Everyone in this workspace will need an unlock file to upload documents. Existing files keep their current format. This setting cannot be turned off."
 }

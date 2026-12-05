@@ -7130,5 +7130,7 @@
   "attachFromDocuments": "Da Documenti",
   "attachmentsTooLargeForEmail": "Questi file sommano {size}; un'e-mail può contenerne al massimo {max}. Rimuovetene alcuni, oppure scaricateli e inviateli voi stessi.",
   "sendNowTip": "Lo invia ora per e-mail al cliente, con il PDF e il messaggio abituale. Per modificare l'e-mail o allegare file, usate la graffetta.",
-  "aiApprovalAccept": "Ho letto cosa Helvetly invia al fornitore di IA e accetto di usare le funzioni di IA in questo spazio di lavoro."
+  "aiApprovalAccept": "Ho letto cosa Helvetly invia al fornitore di IA e accetto di usare le funzioni di IA in questo spazio di lavoro.",
+  "requireEncryptedUploads": "Richiedi la cifratura dei documenti caricati",
+  "requireEncryptedUploadsHelp": "Per caricare documenti, ogni membro di questo spazio dovrà usare un file di sblocco. I file esistenti mantengono il formato attuale. Questa impostazione è irreversibile."
 }

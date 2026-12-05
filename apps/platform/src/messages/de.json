@@ -7130,5 +7130,7 @@
   "attachFromDocuments": "Aus Dokumente",
   "attachmentsTooLargeForEmail": "Diese Dateien ergeben zusammen {size}; eine E-Mail kann höchstens {max} tragen. Entfernen Sie einige, oder laden Sie sie herunter und senden Sie sie selbst.",
   "sendNowTip": "Sendet es jetzt per E-Mail an den Kunden, mit dem PDF und der üblichen Nachricht. Um die E-Mail zu ändern oder Dateien anzuhängen, verwenden Sie die Büroklammer.",
-  "aiApprovalAccept": "Ich habe gelesen, was Helvetly an den KI-Anbieter sendet, und stimme der Nutzung der KI-Funktionen in diesem Arbeitsbereich zu."
+  "aiApprovalAccept": "Ich habe gelesen, was Helvetly an den KI-Anbieter sendet, und stimme der Nutzung der KI-Funktionen in diesem Arbeitsbereich zu.",
+  "requireEncryptedUploads": "Verschlüsselte Dokument-Uploads verlangen",
+  "requireEncryptedUploadsHelp": "Alle Mitglieder dieses Arbeitsbereichs benötigen dann eine Schlüsseldatei, um Dokumente hochzuladen. Vorhandene Dateien behalten ihr Format. Diese Einstellung lässt sich nicht deaktivieren."
 }

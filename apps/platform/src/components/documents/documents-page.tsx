@@ -95,7 +95,7 @@ import { FillTemplateDrawer } from '@/components/templates/fill-drawer'
 import { TemplateEditor } from '@/components/templates/template-editor'
 import { TemplatesView } from '@/components/templates/templates-view'
 import { useAI } from '@/lib/ai'
-import { ApiError, errorMessage } from '@/lib/api'
+import { ApiError, errorMessage, getCsrfToken } from '@/lib/api'
 import {
   ACCEPT,
   isMoveLocked,
@@ -352,6 +352,7 @@ export function DocumentsPage() {
   useAIFilingToast(uploads.uploads, uploads.clear)
   const importDrawer = useImportDrawer()
   const unlockPicker = useRef<HTMLInputElement>(null)
+  const [policyWorkspace, setPolicyWorkspace] = useState<string>()
   const [privateBatch, setPrivateBatch] = useState<{
     files: File[]; target: string | null; key: File; workspace: string; user: string
   } | null>(null)
@@ -1189,6 +1190,32 @@ export function DocumentsPage() {
           event.target.value = ''
         }}
       />
+      {privateFileUploads && session?.role === 'owner' && session.workspace.require_private_document_uploads === false && listing && (
+        <Button variant="outline" onClick={() => setPolicyWorkspace(session.workspace.id)}>
+          {translate('requireEncryptedUploads')}
+        </Button>
+      )}
+      {policyWorkspace && policyWorkspace === session?.workspace.id && session.role === 'owner' && (
+        <ConfirmDialog
+          title={translate('requireEncryptedUploads')}
+          body={translate('requireEncryptedUploadsHelp')}
+          confirmLabel={translate('requireEncryptedUploads')}
+          cancelLabel={translate('cancel')}
+          tone="default"
+          onDecide={async approved => {
+            setPolicyWorkspace(undefined)
+            if (!approved) return
+            try {
+              const response = await fetch(`/api/v1/private-records/${policyWorkspace}/document-upload-policy`, {
+                method: 'PUT', redirect: 'error',
+                headers: { 'X-CSRF-Token': getCsrfToken(), 'X-Helvetly-User': session.user.id },
+              })
+              if (!response.ok) throw new Error(response.statusText)
+              await refreshSession({ throwOnError: true })
+            } catch (error) { docError(error) }
+          }}
+        />
+      )}
       {privateFileUploads && privateDocuments && canWrite && listing && (
         <label className="flex items-center gap-2 text-sm">
           {translate('privateUnlockFile')}

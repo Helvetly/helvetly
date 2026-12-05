@@ -31,7 +31,15 @@ test('private Documents upload requires an unlock file and downloads the origina
   const key = page.getByLabel('Select your 32-byte unlock file for private uploads')
   await expect(page.locator('input[type=file][multiple]').first()).toBeAttached()
   await expect(key).toHaveCount(0)
-  await requirePrivateUploads(api)
+  const ownerTab = await page.context().newPage()
+  await ownerTab.goto('/documents')
+  const action = 'Require encrypted document uploads'
+  await ownerTab.getByRole('button', { name: action }).click()
+  await ownerTab.getByRole('dialog').getByRole('button', { name: 'Cancel' }).click()
+  await ownerTab.getByRole('button', { name: action }).click()
+  await ownerTab.getByRole('dialog').getByRole('button', { name: action }).click()
+  await expect(ownerTab.getByLabel('Select your 32-byte unlock file for private uploads')).toBeVisible()
+  await ownerTab.close()
   const file = {
     name: 'private-receipt.pdf',
     mimeType: 'application/pdf',

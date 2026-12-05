@@ -7130,5 +7130,7 @@
   "attachFromDocuments": "Från Dokument",
   "attachmentsTooLargeForEmail": "Filerna är sammanlagt {size}; ett e-postmeddelande kan bära högst {max}. Ta bort några, eller ladda ned dem och skicka dem själv.",
   "sendNowTip": "Skickar det nu med e-post till kunden, med PDF:en och det vanliga meddelandet. Använd gemet för att ändra e-postmeddelandet eller bifoga filer.",
-  "aiApprovalAccept": "Jag har läst vad Helvetly skickar till AI-leverantören och godkänner att AI-funktionerna används i den här arbetsytan."
+  "aiApprovalAccept": "Jag har läst vad Helvetly skickar till AI-leverantören och godkänner att AI-funktionerna används i den här arbetsytan.",
+  "requireEncryptedUploads": "Kräv krypterade dokumentuppladdningar",
+  "requireEncryptedUploadsHelp": "Alla i arbetsytan behöver då en nyckelfil för att ladda upp dokument. Befintliga filer behåller sitt format. Inställningen kan inte stängas av."
 }
