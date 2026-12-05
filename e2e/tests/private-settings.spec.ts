@@ -1,4 +1,4 @@
-import { randomBytes, randomUUID } from 'node:crypto'
+import { createHash, randomBytes, randomUUID } from 'node:crypto'
 import { readFile } from 'node:fs/promises'
 import { expect, join, signIn, test, text } from './fixtures'
 
@@ -250,6 +250,11 @@ test('two profiles with restored keys initialize one private settings revision',
       await approvalPolicy((payable + 0.01).toFixed(2))
       expect(await prepare()).toMatchObject({ approvalRequired: false })
       await approvalPolicy(payable.toFixed(2))
+      const storedDraft = await api.request.get('/api/v1/private-records/' + workspace + '/' + draft.record + '/' + draft.revision, {
+        headers: { 'X-Helvetly-Workspace': workspace, 'X-Helvetly-User': ownerSession.user.id },
+      })
+      expect(storedDraft.status()).toBe(200)
+      const reviewedDraft = { ...draft, digest: createHash('sha256').update(await storedDraft.body()).digest('hex') }
       const firstNumber = await prepare() as { number: string; tag: Uint8Array }
       expect(firstNumber.number).toBe('2025-002')
       const reserveTag = await api.request.put('/api/v1/private-migration/' + workspace + '/invoice-numbers', {
@@ -257,7 +262,7 @@ test('two profiles with restored keys initialize one private settings revision',
           'X-Helvetly-User': ownerSession.user.id, 'X-Helvetly-Workspace': workspace }, data: Buffer.from(firstNumber.tag),
       })
       expect(reserveTag.status()).toBe(204)
-      expect(await prepare()).toMatchObject({ number: '2025-003', sequence: '3', revision: '2', counterParent: '1', approvalRequired: true })
+      expect(await prepare()).toMatchObject({ number: '2025-003', sequence: '3', revision: '2', counterParent: '1', approvalRequired: true, reviewedDraft })
       const recipientKey = JSON.parse(await numberingShare.getByLabel('Recipient public key').inputValue())
       await page.evaluate(runNumberingWorker, { workerURL: ownerWorkerURL, bytes: Array.from(key.buffer), message: {
         operation: 'grantInvoiceRevision', context: draft, user: ownerSession.user.id, csrfToken: api.csrf, member: reader.id,
@@ -276,7 +281,7 @@ test('two profiles with restored keys initialize one private settings revision',
           settingsGrant: { author: ownerSession.user.id, expectedFingerprint: fingerprintBytes },
           draftGrant: { author: ownerSession.user.id, expectedFingerprint: fingerprintBytes }, draft, invoiceId: draft.record,
           author: ownerSession.user.id, expectedFingerprint: fingerprintBytes, user: reader.id, csrfToken: reader.api.csrf } })
-      expect(prepared).toMatchObject({ approvalRequired: true, number: '2025-003', sequence: '3', revision: '2' })
+      expect(prepared).toMatchObject({ approvalRequired: true, reviewedDraft, number: '2025-003', sequence: '3', revision: '2' })
       await expect(advance('00'.repeat(32))).rejects.toThrow()
       expect(await advance()).toMatchObject({ sequence: '2', revision: '2', series: 'invoice', annual: true, closedMonths: [] })
       await api.save('/periods', { month: text(legacyDraft.issue_date).slice(0, 7) })

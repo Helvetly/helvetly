@@ -671,10 +671,12 @@ async function localOperation(data, verifiedReceipt, expenseParent) {
         const draft = data.draft
         if (!draft || draft.workspace !== workspace || !uuid.test(draft.record) || !uuid.test(draft.revision))
           throw new Error('Invalid invoice draft address')
-        const invoice = await runOperation({ context: { workspace, record: draft.record, revision: draft.revision },
+        const reviewed = await runOperation({ context: { workspace, record: draft.record, revision: draft.revision },
+          includeDraftDigest: true,
           operation: data.draftGrant ? 'readGrantedInvoiceDraft' : 'readInvoiceDraft', invoiceId: data.invoiceId,
           author: data.draftGrant?.author, expectedFingerprint: data.draftGrant?.expectedFingerprint,
           user: data.user, keyFile: data.keyFile })
+        const invoice = reviewed.invoice
         const issueDate = invoice.issue_date
         if (typeof issueDate !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(issueDate) ||
           new Date(issueDate).toISOString().slice(0, 10) !== issueDate ||
@@ -745,7 +747,7 @@ async function localOperation(data, verifiedReceipt, expenseParent) {
               return await privateNumberUsed(data, tag)
             } finally { channel.port1.close() }
           })
-          return { ...next, series, closedMonths, annual, formatDigest, approvalRequired, number, tag, counterParent: counterRevision }
+          return { ...next, series, closedMonths, annual, formatDigest, approvalRequired, reviewedDraft: { workspace, record: draft.record, revision: draft.revision, digest: reviewed.digest }, number, tag, counterParent: counterRevision }
         } finally { formatter.terminate() }
       } finally { secret.fill(0) }
     }
@@ -813,6 +815,9 @@ async function localOperation(data, verifiedReceipt, expenseParent) {
         await localOperation({ ...data, operation: 'rememberDraftSnapshot', invoiceId: manifest.invoice.id })
       }
       return true
+    }
+    if (data.includeDraftDigest && (data.operation === 'pull' || data.operation === 'openGrantedInvoiceRevision')) {
+      return { plaintext, digest: new Uint8Array(await crypto.subtle.digest('SHA-256', bytes)).toHex() }
     }
     if (!download) return plaintext
     const view = new DataView(plaintext)
@@ -1502,8 +1507,8 @@ async function runOperation(data) {
       case 'verifyInvoiceDraftCopy':
       case 'readInvoiceDraft':
       case 'readGrantedInvoiceDraft': {
-        const bytes = await localOperation({ ...data, operation: data.operation === 'readGrantedInvoiceDraft' ? 'openGrantedInvoiceRevision' : 'pull' })
-        const manifest = JSON.parse(new TextDecoder().decode(bytes))
+        const opened = await localOperation({ ...data, operation: data.operation === 'readGrantedInvoiceDraft' ? 'openGrantedInvoiceRevision' : 'pull' })
+        const manifest = JSON.parse(new TextDecoder().decode(data.includeDraftDigest ? opened.plaintext : opened))
         if (
           manifest.type !== 'invoice-draft' ||
           manifest.version !== 1 ||
@@ -1519,7 +1524,7 @@ async function runOperation(data) {
           result = true
           break
         }
-        result = manifest.invoice
+        result = data.includeDraftDigest ? { invoice: manifest.invoice, digest: opened.digest } : manifest.invoice
         break
       }
       case 'readExpenseSnapshot':

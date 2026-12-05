@@ -268,8 +268,8 @@ func (q Q) AdvancePrivateCounter(ctx context.Context, workspace string, parent i
 
 // CommitPrivateInvoiceNumber binds one issued revision to one counter transition.
 // A durable receipt recognizes retries even after another issuer advanced the counter.
-func (s *Store) CommitPrivateInvoiceNumber(ctx context.Context, workspace, user, record, parent, revision string, envelope, numberTag []byte, counterParent int64, counterEnvelope []byte, closedMonths []string, formatDigest string) (bool, error) {
-	if len(numberTag) != 32 || counterParent < 1 {
+func (s *Store) CommitPrivateInvoiceNumber(ctx context.Context, workspace, user, record, parent, revision string, envelope, numberTag []byte, counterParent int64, counterEnvelope []byte, closedMonths []string, formatDigest string, reviewedDigest []byte) (bool, error) {
+	if len(numberTag) != 32 || len(reviewedDigest) != sha256.Size || counterParent < 1 {
 		return false, nil
 	}
 	h := sha256.New()
@@ -303,6 +303,15 @@ func (s *Store) CommitPrivateInvoiceNumber(ctx context.Context, workspace, user,
 			return err
 		}
 		if !authorized {
+			return conflict
+		}
+		var reviewed bool
+		if err := q.db.QueryRow(ctx, `SELECT EXISTS(SELECT FROM private_record_revisions
+			WHERE workspace_id=$1 AND record_id=$2 AND revision_id=$3 AND sha256(envelope)=$4 FOR SHARE)`,
+			workspace, record, parent, reviewedDigest).Scan(&reviewed); err != nil {
+			return err
+		}
+		if !reviewed {
 			return conflict
 		}
 		var replay bool

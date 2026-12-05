@@ -3,6 +3,7 @@ package store
 import (
 	"context"
 	"crypto/rand"
+	"crypto/sha256"
 	"errors"
 	"helvetly.com/api/internal/invoicenumber"
 	"io/fs"
@@ -344,8 +345,9 @@ func TestConcurrentPrivateInvoiceNumberClaim(t *testing.T) {
 	if err := db.RevokePrivateRevisionGrant(ctx, "ws", "alice", root, parent, "bob", "invoice-numbering"); err != nil {
 		t.Fatal(err)
 	}
+	reviewed := sha256.Sum256(envelope)
 	defaultDigest := invoicenumber.FormatDigest(invoicenumber.DefaultFormat, nil)
-	if ok, err := db.CommitPrivateInvoiceNumber(ctx, "ws", "bob", drafts[1].record, parent, child, envelope, tag, 1, envelope, []string{}, defaultDigest); err != nil || ok {
+	if ok, err := db.CommitPrivateInvoiceNumber(ctx, "ws", "bob", drafts[1].record, parent, child, envelope, tag, 1, envelope, []string{}, defaultDigest, reviewed[:]); err != nil || ok {
 		t.Fatalf("issue after revoked numbering grant: %t %v", ok, err)
 	}
 	if ok, err := db.GrantPrivateRevision(ctx, "ws", "alice", root, parent, "bob", "invoice-numbering", grant); err != nil || !ok {
@@ -354,23 +356,26 @@ func TestConcurrentPrivateInvoiceNumberClaim(t *testing.T) {
 	if _, err := pool.Exec(ctx, `UPDATE workspace_members SET role='member', scopes=ARRAY['read:invoices'] WHERE workspace_id='ws' AND user_id='bob'`); err != nil {
 		t.Fatal(err)
 	}
-	if ok, err := db.CommitPrivateInvoiceNumber(ctx, "ws", "bob", drafts[1].record, parent, child, envelope, tag, 1, envelope, []string{}, defaultDigest); err != nil || ok {
+	if ok, err := db.CommitPrivateInvoiceNumber(ctx, "ws", "bob", drafts[1].record, parent, child, envelope, tag, 1, envelope, []string{}, defaultDigest, reviewed[:]); err != nil || ok {
 		t.Fatalf("issue with read-only membership and active grant: %t %v", ok, err)
 	}
 	if _, err := pool.Exec(ctx, `UPDATE workspace_members SET scopes=ARRAY['write:invoices'] WHERE workspace_id='ws' AND user_id='bob'`); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := db.CommitPrivateInvoiceNumber(ctx, "ws", drafts[0].author, drafts[0].record, parent, child, envelope, tag, 1, []byte{1}, []string{}, defaultDigest); err == nil {
+	if _, err := db.CommitPrivateInvoiceNumber(ctx, "ws", drafts[0].author, drafts[0].record, parent, child, envelope, tag, 1, []byte{1}, []string{}, defaultDigest, reviewed[:]); err == nil {
 		t.Fatal("invalid counter envelope accepted")
 	}
 	if closed, err := db.ClosePeriod(ctx, "ws", "2025-12", nil, time.Now()); err != nil || !closed {
 		t.Fatalf("close period during private issue: %t %v", closed, err)
 	}
-	if ok, err := db.CommitPrivateInvoiceNumber(ctx, "ws", "bob", drafts[1].record, parent, child, envelope, tag, 1, envelope, []string{}, defaultDigest); err != nil || ok {
+	if ok, err := db.CommitPrivateInvoiceNumber(ctx, "ws", "bob", drafts[1].record, parent, child, envelope, tag, 1, envelope, []string{}, defaultDigest, reviewed[:]); err != nil || ok {
 		t.Fatalf("stale period snapshot: %t %v", ok, err)
 	}
-	if ok, err := db.CommitPrivateInvoiceNumber(ctx, "ws", "bob", drafts[1].record, parent, child, envelope, tag, 1, envelope, []string{"2025-12"}, invoicenumber.FormatDigest("PREFIX-{YYYY}-{NNN}", nil)); err != nil || ok {
+	if ok, err := db.CommitPrivateInvoiceNumber(ctx, "ws", "bob", drafts[1].record, parent, child, envelope, tag, 1, envelope, []string{"2025-12"}, invoicenumber.FormatDigest("PREFIX-{YYYY}-{NNN}", nil), reviewed[:]); err != nil || ok {
 		t.Fatalf("stale numbering format: %t %v", ok, err)
+	}
+	if ok, err := db.CommitPrivateInvoiceNumber(ctx, "ws", "bob", drafts[1].record, parent, child, envelope, tag, 1, envelope, []string{"2025-12"}, defaultDigest, make([]byte, 32)); err != nil || ok {
+		t.Fatalf("different reviewed envelope: %t %v", ok, err)
 	}
 	db.SetAdmission(func(_ context.Context, _ Q, workspace, resource string, add int64) error {
 		if workspace != "ws" || resource != "invoices_per_month" || add != 1 {
@@ -378,7 +383,7 @@ func TestConcurrentPrivateInvoiceNumberClaim(t *testing.T) {
 		}
 		return ErrAdmissionDenied
 	})
-	if ok, err := db.CommitPrivateInvoiceNumber(ctx, "ws", "bob", drafts[1].record, parent, child, envelope, tag, 1, envelope, []string{"2025-12"}, defaultDigest); ok || !errors.Is(err, ErrAdmissionDenied) {
+	if ok, err := db.CommitPrivateInvoiceNumber(ctx, "ws", "bob", drafts[1].record, parent, child, envelope, tag, 1, envelope, []string{"2025-12"}, defaultDigest, reviewed[:]); ok || !errors.Is(err, ErrAdmissionDenied) {
 		t.Fatalf("over-limit issue: %t %v", ok, err)
 	}
 	db.SetAdmission(nil)
@@ -391,7 +396,7 @@ func TestConcurrentPrivateInvoiceNumberClaim(t *testing.T) {
 	for _, d := range drafts {
 		go func() {
 			<-start
-			accepted, err := db.CommitPrivateInvoiceNumber(ctx, "ws", d.author, d.record, parent, child, envelope, tag, 1, envelope, []string{"2025-12"}, defaultDigest)
+			accepted, err := db.CommitPrivateInvoiceNumber(ctx, "ws", d.author, d.record, parent, child, envelope, tag, 1, envelope, []string{"2025-12"}, defaultDigest, reviewed[:])
 			results <- result{accepted, err}
 		}()
 	}
@@ -422,7 +427,7 @@ func TestConcurrentPrivateInvoiceNumberClaim(t *testing.T) {
 	}
 	replays := 0
 	for _, d := range drafts {
-		ok, err := db.CommitPrivateInvoiceNumber(ctx, "ws", d.author, d.record, parent, child, envelope, tag, 1, envelope, []string{"2025-12"}, defaultDigest)
+		ok, err := db.CommitPrivateInvoiceNumber(ctx, "ws", d.author, d.record, parent, child, envelope, tag, 1, envelope, []string{"2025-12"}, defaultDigest, reviewed[:])
 		if err != nil {
 			t.Fatal(err)
 		}
