@@ -352,12 +352,15 @@ async function localOperation(data) {
       if (!response.ok) throw new Error('Private upload failed')
       return (await response.json()).data.id
     }
-    const response = await fetch(url, {
-      method: 'PUT',
-      redirect: 'error',
-      headers: { 'Content-Type': 'application/octet-stream', 'X-CSRF-Token': data.csrfToken },
-      body: signed,
-    })
+    const put = () =>
+      fetch(url, {
+        method: 'PUT',
+        redirect: 'error',
+        headers: { 'Content-Type': 'application/octet-stream', 'X-CSRF-Token': data.csrfToken },
+        body: signed,
+      })
+    // A lost response can follow a committed revision. Replay the exact signed bytes once.
+    const response = await put().catch(put)
     if (!response.ok) throw new Error('Private record write failed')
     return
   }

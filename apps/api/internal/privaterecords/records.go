@@ -2,6 +2,7 @@
 package privaterecords
 
 import (
+	"bytes"
 	"errors"
 	"io"
 	"net/http"
@@ -68,6 +69,15 @@ func Register(mux *http.ServeMux, db *store.Store, authentication *auth.Service)
 				return
 			}
 			if !ok {
+				stored, err := db.PrivateRevision(r.Context(), s.Workspace.ID, s.User.ID, record, revision)
+				if err == nil && bytes.Equal(stored, b) {
+					w.WriteHeader(http.StatusNoContent)
+					return
+				}
+				if err != nil && !errors.Is(err, store.ErrNotFound) {
+					w.WriteHeader(500)
+					return
+				}
 				w.WriteHeader(409)
 				return
 			}

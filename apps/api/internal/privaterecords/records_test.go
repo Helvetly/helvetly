@@ -91,7 +91,10 @@ func TestPrivateRecordHTTP(t *testing.T) {
 	call(owner, "PUT", "", 403, body)
 	call(owner, "PUT", owner.csrf, 400, body[:12])
 	call(owner, "PUT", owner.csrf, 201, body)
-	call(owner, "PUT", owner.csrf, 409, body)
+	call(owner, "PUT", owner.csrf, 204, body)
+	changed := bytes.Clone(body)
+	changed[len(changed)-1] ^= 1
+	call(owner, "PUT", owner.csrf, 409, changed)
 	call(member, "GET", "", 404, nil)
 	call(member, "PUT", member.csrf, 409, body)
 	if !bytes.Equal(call(owner, "GET", "", 200, nil), body) {

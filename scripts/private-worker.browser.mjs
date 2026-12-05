@@ -8,6 +8,7 @@ import { createRequire } from 'node:module'
 const require = createRequire(new URL('../e2e/package.json', import.meta.url))
 const { chromium } = require('@playwright/test')
 let uploaded
+let lostResponse
 let remoteEnvelope
 const server = createServer(async (request, response) => {
   if (request.url === '/api/v1/documents' && request.method === 'POST') {
@@ -30,7 +31,14 @@ const server = createServer(async (request, response) => {
     if (request.method === 'PUT' && request.headers['x-csrf-token'] === 'test') {
       const chunks = []
       for await (const chunk of request) chunks.push(chunk)
-      remoteEnvelope = Buffer.concat(chunks)
+      const received = Buffer.concat(chunks)
+      if (!lostResponse) {
+        lostResponse = received
+        response.destroy()
+        return
+      }
+      if (!remoteEnvelope) assert.deepEqual(received, lostResponse)
+      remoteEnvelope = received
       response.writeHead(201).end()
     } else if (request.method === 'GET' && remoteEnvelope) {
       const copy = Buffer.from(remoteEnvelope)
