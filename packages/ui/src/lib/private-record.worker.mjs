@@ -117,14 +117,18 @@ async function localOperation(data) {
       })
     // A lost response can follow a committed revision. Replay the exact signed bytes once.
     const response = await put().catch(put)
-    if (!response.ok) throw new Error('Private record write failed')
+    if (!response.ok && response.status !== 409) throw new Error('Private record write failed')
     const tx = db.transaction('records', 'readwrite')
     const done = new Promise((resolve, reject) => {
       tx.oncomplete = resolve
       tx.onabort = () => reject(tx.error)
     })
+    // Keep the losing edit locally without blocking unrelated queued writes on the next unlock.
+    if (response.status === 409)
+      tx.objectStore('records').add(signed, ['conflicts', pendingId, crypto.randomUUID()])
     tx.objectStore('records').delete(pendingId)
     await done
+    if (response.status === 409) throw new Error('Revision already exists')
   }
   if (data.operation === 'resumePush') {
     const signed = await read('records', pendingId)
@@ -456,7 +460,27 @@ self.onmessage = async ({ data, ports }) => {
               settings[key] = value
             } else throw new Error('Unsupported invoice text change')
           }
-          const context = { ...data.context, revision: crypto.randomUUID() }
+          // Every writer starting at this revision must contend for the same immutable successor.
+          const seed = JSON.stringify([
+            'helvetly/settings-successor/v1',
+            data.context.workspace,
+            data.context.record,
+            data.context.revision,
+          ])
+          const digest = new Uint8Array(
+            await crypto.subtle.digest('SHA-256', new TextEncoder().encode(seed)),
+          )
+          digest[6] = (digest[6] & 15) | 64
+          digest[8] = (digest[8] & 63) | 128
+          const hex = digest.subarray(0, 16).toHex()
+          const revision = [
+            hex.slice(0, 8),
+            hex.slice(8, 12),
+            hex.slice(12, 16),
+            hex.slice(16, 20),
+            hex.slice(20),
+          ].join('-')
+          const context = { ...data.context, revision }
           const plaintext = new TextEncoder().encode(
             JSON.stringify({ ...manifest, previous_revision: data.context.revision, settings }),
           )
