@@ -90,7 +90,8 @@ async function localOperation(data) {
   const download = data.operation === 'downloadFile' || grantFile || openGrant
   let encryptionContext =
     upload || download ? { ...data.context, record: 'file:' + record } : data.context
-  const remote = ['push', 'pull', 'resumePush'].includes(data.operation)
+  const classifyDraft = data.operation === 'classifyInvoiceDraft'
+  const remote = classifyDraft || ['push', 'pull', 'resumePush'].includes(data.operation)
   let url
   const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/
   if (remote || upload || download || grantMember || openMember) {
@@ -280,7 +281,14 @@ async function localOperation(data) {
     remote || upload || grantMember || recoverConflict || (download && !openGrant)
       ? await devicePair('ML-DSA-65', 'verify', 'sign', data.operation === 'push' || upload)
       : undefined
-  if (data.operation === 'pull' || download || grantMember || openMember || recoverConflict) {
+  if (
+    data.operation === 'pull' ||
+    classifyDraft ||
+    download ||
+    grantMember ||
+    openMember ||
+    recoverConflict
+  ) {
     if (download && !openGrant) {
       if (typeof data.documentId !== 'string' || !/^[a-zA-Z0-9_-]+$/.test(data.documentId))
         throw new Error('Invalid document ID')
@@ -292,7 +300,7 @@ async function localOperation(data) {
         redirect: 'error',
         cache: 'no-store',
         headers:
-          grantMember || openMember
+          grantMember || openMember || classifyDraft
             ? { 'X-Helvetly-User': data.user }
             : download
               ? { 'X-Helvetly-Workspace': workspace }
@@ -432,6 +440,31 @@ async function localOperation(data) {
       )
         throw new Error('Invalid stored edit')
       return { footer: manifest.invoice.footer }
+    }
+    if (classifyDraft) {
+      const manifest = JSON.parse(new TextDecoder().decode(plaintext))
+      if (
+        manifest.type !== 'invoice-draft' ||
+        manifest.version !== 1 ||
+        manifest.invoice?.status !== 'draft' ||
+        typeof data.invoiceId !== 'string' ||
+        manifest.invoice.id !== data.invoiceId ||
+        !Array.isArray(manifest.invoice.lines)
+      )
+        throw new Error('Invalid draft invoice')
+      const confirmed = await fetch(url, {
+        method: 'PUT',
+        redirect: 'error',
+        headers: {
+          'Content-Type': 'application/octet-stream',
+          'X-CSRF-Token': data.csrfToken,
+          'X-Helvetly-User': data.user,
+          'X-Helvetly-Revision-Scope': 'invoices',
+        },
+        body: bytes,
+      })
+      if (confirmed.status !== 204) throw new Error('Invoice classification not confirmed')
+      return true
     }
     if (!download) return plaintext
     const view = new DataView(plaintext)
@@ -1068,6 +1101,7 @@ self.onmessage = async ({ data, ports }) => {
       case 'backup':
       case 'restore':
       case 'pendingPushes':
+      case 'classifyInvoiceDraft':
       case 'resumePush':
       case 'push':
       case 'pull':
