@@ -3,7 +3,9 @@ package store
 import (
 	"context"
 	"crypto/sha256"
+	"encoding/binary"
 	"encoding/hex"
+	"errors"
 )
 
 // Personal writes may start a record or extend the author's own history. Serialize
@@ -258,4 +260,63 @@ func (q Q) AdvancePrivateCounter(ctx context.Context, workspace string, parent i
 	err = q.db.QueryRow(ctx, `SELECT EXISTS (SELECT FROM workspaces WHERE id=$1 AND private_counter_revision-1=$2 AND private_counter_envelope=$3)`,
 		workspace, parent, envelope).Scan(&replay)
 	return replay, err
+}
+
+// CommitPrivateInvoiceNumber binds one issued revision to one counter transition.
+// A durable receipt recognizes retries even after another issuer advanced the counter.
+func (s *Store) CommitPrivateInvoiceNumber(ctx context.Context, workspace, user, record, parent, revision string, envelope, numberTag []byte, counterParent int64, counterEnvelope []byte) (bool, error) {
+	if len(numberTag) != 32 || counterParent < 1 {
+		return false, nil
+	}
+	h := sha256.New()
+	h.Write(binary.BigEndian.AppendUint64(nil, uint64(counterParent)))
+	h.Write(counterEnvelope)
+	receipt := h.Sum(nil)
+	conflict := errors.New("private invoice numbering conflict")
+	err := s.Tx(ctx, func(q Q) error {
+		var current int64
+		var enabled bool
+		if err := q.db.QueryRow(ctx, `SELECT private_counter_revision,private_numbering_only FROM workspaces WHERE id=$1 FOR UPDATE`, workspace).Scan(&current, &enabled); err != nil {
+			return err
+		}
+		if !enabled {
+			return conflict
+		}
+		var replay bool
+		if err := q.db.QueryRow(ctx, `SELECT EXISTS(SELECT FROM private_record_revisions WHERE workspace_id=$1 AND record_id=$2 AND revision_id=$3 AND counter_receipt=$4)`, workspace, record, revision, receipt).Scan(&replay); err != nil {
+			return err
+		}
+		if !replay && current != counterParent {
+			return conflict
+		}
+		ok, err := q.AppendGrantedInvoiceRevision(ctx, workspace, user, record, parent, revision, envelope, numberTag)
+		if err != nil {
+			return err
+		}
+		if !ok {
+			return conflict
+		}
+		if replay {
+			return nil
+		}
+		tag, err := q.db.Exec(ctx, `UPDATE private_record_revisions SET counter_receipt=$4 WHERE workspace_id=$1 AND record_id=$2 AND revision_id=$3 AND counter_receipt IS NULL`, workspace, record, revision, receipt)
+		if err != nil {
+			return err
+		}
+		if tag.RowsAffected() != 1 {
+			return conflict
+		}
+		ok, err = q.AdvancePrivateCounter(ctx, workspace, counterParent, counterEnvelope)
+		if err != nil {
+			return err
+		}
+		if !ok {
+			return conflict
+		}
+		return nil
+	})
+	if errors.Is(err, conflict) {
+		return false, nil
+	}
+	return err == nil, err
 }

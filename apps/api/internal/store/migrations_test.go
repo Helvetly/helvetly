@@ -326,6 +326,12 @@ func TestConcurrentPrivateInvoiceNumberClaim(t *testing.T) {
 			t.Fatalf("draft: %t, %v", ok, err)
 		}
 	}
+	if _, err := pool.Exec(ctx, "UPDATE workspaces SET private_numbering_only=true,private_counter_revision=1,private_counter_envelope=$1 WHERE id='ws'", envelope); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := db.CommitPrivateInvoiceNumber(ctx, "ws", drafts[0].author, drafts[0].record, parent, child, envelope, tag, 1, []byte{1}); err == nil {
+		t.Fatal("invalid counter envelope accepted")
+	}
 	type result struct {
 		accepted bool
 		err      error
@@ -335,12 +341,7 @@ func TestConcurrentPrivateInvoiceNumberClaim(t *testing.T) {
 	for _, d := range drafts {
 		go func() {
 			<-start
-			var accepted bool
-			err := db.Tx(ctx, func(q Q) error {
-				var err error
-				accepted, err = q.AppendGrantedInvoiceRevision(ctx, "ws", d.author, d.record, parent, child, envelope, tag)
-				return err
-			})
+			accepted, err := db.CommitPrivateInvoiceNumber(ctx, "ws", d.author, d.record, parent, child, envelope, tag, 1, envelope)
 			results <- result{accepted, err}
 		}()
 	}
@@ -362,6 +363,30 @@ func TestConcurrentPrivateInvoiceNumberClaim(t *testing.T) {
 	if err := pool.QueryRow(ctx, "SELECT count(*) FROM private_record_revisions WHERE workspace_id='ws' AND parent_revision_id IS NOT NULL").Scan(&children); err != nil || children != 1 {
 		t.Fatalf("persisted %d child revisions, err %v", children, err)
 	}
+	var last int64
+	if err := pool.QueryRow(ctx, "SELECT private_counter_revision FROM workspaces WHERE id='ws'").Scan(&last); err != nil || last != 2 {
+		t.Fatalf("counter after competing writes: %d %v", last, err)
+	}
+	if ok, err := db.AdvancePrivateCounter(ctx, "ws", 2, envelope); err != nil || !ok {
+		t.Fatalf("next counter: %t %v", ok, err)
+	}
+	replays := 0
+	for _, d := range drafts {
+		ok, err := db.CommitPrivateInvoiceNumber(ctx, "ws", d.author, d.record, parent, child, envelope, tag, 1, envelope)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if ok {
+			replays++
+		}
+	}
+	if replays != 1 {
+		t.Fatalf("late retries accepted: %d", replays)
+	}
+	if err := pool.QueryRow(ctx, "SELECT private_counter_revision FROM workspaces WHERE id='ws'").Scan(&last); err != nil || last != 3 {
+		t.Fatalf("counter after late retry: %d %v", last, err)
+	}
+
 }
 
 func TestPrivateCounterConcurrentAdvance(t *testing.T) {
