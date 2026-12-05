@@ -1,7 +1,7 @@
 import { generateKeyPairSync, sign } from 'node:crypto'
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
-import { mkdir, mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, readFile, readdir, rename, rm, symlink, unlink, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'node:test'
@@ -38,6 +38,13 @@ test('verify both exports against an independently supplied inventory', async t 
     ...['trusted.json', 'signature', 'publisher.pem'].map(name => join(cwd, name)),
   ], { cwd: installed }).status
   assert.equal(verifyInstalled(), 0)
+  const portal = join(installed, 'apps/portal')
+  const external = join(cwd, 'external-portal')
+  await rename(portal, external)
+  await symlink(external, portal, 'dir')
+  assert.equal(verifyInstalled(), 1)
+  await unlink(portal)
+  await rename(external, portal)
   const portalIndex = join(installed, 'apps/portal/out/index.html')
   await writeFile(portalIndex, 'modified after staging')
   assert.equal(verifyInstalled(), 1)

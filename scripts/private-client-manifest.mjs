@@ -36,7 +36,9 @@ async function main() {
   const exports = {}
   for (const app of ['platform', 'portal']) {
     const root = join('apps', app, 'out')
-    if (!(await lstat(root)).isDirectory()) throw new Error('Invalid export: ' + root)
+    for (const directory of ['apps', join('apps', app), root]) {
+      if (!(await lstat(directory)).isDirectory()) throw new Error('Invalid export directory: ' + directory)
+    }
     const files = new Map(await inventory(root))
     if (!files.has('index.html')) throw new Error('Missing index.html in ' + root)
     exports[app] = [...files.keys()].sort().map(path => [path, files.get(path)])
