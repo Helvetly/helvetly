@@ -62,7 +62,7 @@ function Draft({ workspace, user }: { workspace: string; user: string }) {
         const descriptions = values.getAll('description')
         const rates = values.getAll('rate')
         const lines = values.getAll('amount').map((amount, index) => ({
-          amount: String(amount), description: String(descriptions[index]), vat_rate: String(rates[index]),
+          amount: String(amount), description: String(descriptions[index]).trim() || null, vat_rate: String(rates[index]),
         }))
         const currency = String(values.get('currency'))
         const baseCurrency = String(values.get('baseCurrency'))
@@ -74,12 +74,13 @@ function Draft({ workspace, user }: { workspace: string; user: string }) {
         const percent = String(values.get('deductible'))
         const totals = await privateInvoicePreview({
           currency, vat_mode: mode === 'net' ? 'exclusive' : 'inclusive', discount_percent: '0',
-          lines: lines.map(({ description, amount, vat_rate: rate }) => ({ description, quantity: '1', unit_price: amount, unit: null, discount_percent: '0',
+          lines: lines.map(({ description, amount, vat_rate: rate }) => ({ description: description ?? '', quantity: '1', unit_price: amount, unit: null, discount_percent: '0',
             vat_category: Number(rate) > 0 ? 'S' : 'O', vat_rate: rate,
             vat_exemption_code: null, vat_exemption_reason: null })),
         }, new AbortController().signal, percent, exchangeRate, paid)
         const expense = {
-          id: record, status: 'draft', supplier_name: values.get('supplier'), currency,
+          id: record, status: 'draft', supplier_name: String(values.get('supplier')).trim() || null, currency,
+          description: String(values.get('expenseDescription') ?? '').trim() || null,
           reference: String(values.get('reference') ?? '').trim() || null,
           note: String(values.get('note') ?? '').trim() || null,
           due_date: values.get('dueDate') || null,
@@ -146,15 +147,16 @@ function Draft({ workspace, user }: { workspace: string; user: string }) {
         </select></label>
         <label>{translate('receiptDate')}<Input name="documentDate" type="date" onChange={event => setReceiptDate(event.target.value)} /></label>
         <label>{translate('dueDate')}<Input name="dueDate" type="date" min={receiptDate || undefined} /></label>
+        <label>{translate('description')}<Input name="expenseDescription" maxLength={500} /></label>
         <label>{translate('reference')}<Input name="reference" maxLength={100} /></label>
         <label>{translate('note')}<textarea name="note" maxLength={1000} /></label>
-        <label>{translate('supplier')}<Input name="supplier" required /></label>
+        <label>{translate('supplier')}<Input name="supplier" maxLength={200} required /></label>
         <label>{translate('amount')}<select name="amountMode" defaultValue="gross">
           <option value="gross">{translate('gross')}</option>
           <option value="net">{translate('net2')}</option>
         </select></label>
         {lineIds.map((id, index) => <div key={id}>
-          <label>{translate('description')}<Input name="description" /></label>
+          <label>{translate('lineDescription', { value1: String(index + 1) })}<Input name="description" maxLength={200} /></label>
           <label>{translate('amount')}<Input name="amount" required inputMode="decimal" pattern="[0-9]+([.][0-9]{1,2})?" /></label>
           <label>{translate('vatRate')} (%)<Input name="rate" defaultValue="0" type="number" min="0" max="100" step="0.01" required /></label>
           <Button type="button" disabled={lineIds.length === 1} onClick={() => setLineIds(ids => ids.filter(value => value !== id))}>

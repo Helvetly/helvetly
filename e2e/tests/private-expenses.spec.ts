@@ -79,16 +79,18 @@ for (const mode of ['gross', 'net']) {
     const rate = '8.1'
     const paid = mode === 'gross' ? '145.63' : undefined
     const reference = await api.save('/expenses/preview', {
-      due_date: '2026-12-31', reference: '  AB-703  ', note: '  Approved\nby finance  ',
+      description: ' Office supplies ', due_date: '2026-12-31', reference: '  AB-703  ', note: '  Approved\nby finance  ',
       payment_method: 'card', paid_base_total: paid, document_date: '2026-12-01', paid_on: paid ? '2026-12-03' : undefined,
       exchange_rate_date: paid ? undefined : '2026-11-30', exchange_rate_source: paid ? undefined : 'bank',
       amount_mode: mode, deductible_percent: '37.5', currency: 'EUR', exchange_rate: '0.9412', supplier_country: 'CH',
-      lines: [{ amount, vat_rate: rate }, { amount: '53.27', vat_rate: '2.6' }],
+      lines: [{ amount, vat_rate: rate, description: ' Paper ' }, { amount: '53.27', vat_rate: '2.6' }],
     })
     await page.goto('/expenses/snapshot/')
     await page.locator('input[name=supplier]').fill('Private test supplier')
     await page.locator('input[name=currency]').fill('EUR')
     await page.locator('input[name=exchangeRate]').fill('0.9412')
+    await page.locator('input[name=expenseDescription]').fill(' Office supplies ')
+    await page.locator('input[name=description]').fill(' Paper ')
     await page.locator('input[name=documentDate]').fill('2026-12-01')
     const dueDate = page.locator('input[name=dueDate]')
     await dueDate.fill('2026-11-30')
@@ -128,6 +130,9 @@ for (const mode of ['gross', 'net']) {
       expect(draft[field]).toBe(reference[field])
     expect(draft.paid_base_total).toBe(reference.paid_base_total)
     expect(draft.base).toEqual(reference.base)
+    expect(draft.description).toBe(reference.description)
+    const descriptions = (lines: { description: string | null }[]) => lines.map(line => line.description)
+    expect(descriptions(draft.lines)).toEqual(descriptions(reference.lines as { description: string | null }[]))
     expect(draft.amount_mode).toBe(mode)
     for (const field of ['net_total', 'vat_total', 'total']) expect(draft[field]).toBe(reference[field])
   })
