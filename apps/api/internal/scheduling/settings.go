@@ -156,15 +156,103 @@ func holidaySettings(ctx context.Context, q store.Q, workspaceID string, days []
 	}
 	view.Canton = canton
 	if canton == nil {
-		var settings struct {
-			Seller store.Party `json:"seller"`
-		}
-		if _, err := q.InvoiceSettings(ctx, workspaceID, &settings); err != nil {
-			return view, err
-		}
-		view.DefaultCanton = addresses.SwissCanton(settings.Seller.Country, settings.Seller.Zip, settings.Seller.City)
+		view.DefaultCanton, err = defaultCanton(ctx, q, workspaceID)
 	}
-	return view, nil
+	return view, err
+}
+
+// defaultCanton is the canton of the company's Swiss address, "" for none.
+func defaultCanton(ctx context.Context, q store.Q, workspaceID string) (string, error) {
+	var settings struct {
+		Seller store.Party `json:"seller"`
+	}
+	if _, err := q.InvoiceSettings(ctx, workspaceID, &settings); err != nil {
+		return "", err
+	}
+	return addresses.SwissCanton(settings.Seller.Country, settings.Seller.Zip, settings.Seller.City), nil
+}
+
+// publicHolidaysToFill are the canton's public holidays of the years after filled (nil: never filled), from first
+// through last, that saved does not have on their date. A first fill leaves a year alone that already has one of its
+// public holidays: the owner added that year's (and removed what they did not want) by hand.
+func publicHolidaysToFill(saved []store.SchedHoliday, canton, lang string, filled *int, first, last int) ([]store.SchedHoliday, error) {
+	have := map[string]bool{}
+	for _, d := range saved {
+		have[d.Day] = true
+	}
+	if filled != nil {
+		first = max(first, *filled+1)
+	}
+	var out []store.SchedHoliday
+	for year := first; year <= last; year++ {
+		list, err := schedpolicy.SwissHolidays(year, canton, lang)
+		if err != nil {
+			return nil, err
+		}
+		if filled == nil && slices.ContainsFunc(list, func(h schedpolicy.Holiday) bool { return have[h.Date.String()] }) {
+			continue
+		}
+		for _, h := range list {
+			if !have[h.Date.String()] {
+				out = append(out, store.SchedHoliday{Day: h.Date.String(), Name: h.Name})
+			}
+		}
+	}
+	return out, nil
+}
+
+// fillHolidays adds the public holidays of the current year through the horizon's, each year once, so they are on
+// the calendar (and a series that skips holidays meets them) without the owner adding every year. Only a workspace
+// that chose a canton (or federal only), or a Swiss one that keeps holidays, gets them. A new canton (anew) adds its
+// days to every year again. It answers how many days it added.
+func (s *Service) fillHolidays(ctx context.Context, q store.Q, workspaceID, lang string, anew bool) (int, error) {
+	canton, filled, err := q.SchedulingHolidayFill(ctx, workspaceID)
+	if err != nil {
+		return 0, err
+	}
+	saved, err := q.SchedulingHolidays(ctx, workspaceID, "", "")
+	if err != nil {
+		return 0, err
+	}
+	if canton == nil {
+		def, err := defaultCanton(ctx, q, workspaceID)
+		if err != nil || def == "" || len(saved) == 0 {
+			return 0, err
+		}
+		canton = &def
+	}
+	first, last := s.now().Year(), s.horizon().Year()
+	from, before := filled, first-1
+	if anew {
+		from = &before
+	}
+	if from != nil && *from >= last {
+		return 0, nil
+	}
+	add, err := publicHolidaysToFill(saved, *canton, lang, from, first, last)
+	if err != nil {
+		return 0, err
+	}
+	if ok, err := q.ClaimSchedulingHolidayFill(ctx, workspaceID, filled, last, s.now()); err != nil || !ok {
+		return 0, err
+	}
+	return len(add), q.AddSchedulingHolidays(ctx, workspaceID, add)
+}
+
+// holidaysChanged refits the series that skip holidays to the new list and queues what changed for the calendars.
+func (s *Service) holidaysChanged(ctx context.Context, q store.Q, actor, workspaceID string) (edit, error) {
+	ed, err := s.refitHolidays(ctx, q, actor, workspaceID)
+	if err != nil {
+		return ed, err
+	}
+	return ed, s.cal.Enqueue(ctx, q, workspaceID, slices.Concat(ed.touched, ed.cancelled, ed.added))
+}
+
+func (s *Service) tellHolidays(ctx context.Context, sess store.Session, ed edit) {
+	s.tell(ctx, changes{
+		{Kind: ChangeCancelled, WorkspaceID: sess.Workspace.ID, OccurrenceIDs: ed.cancelled, ActorID: sess.User.ID, Notify: true},
+		{Kind: ChangeInvited, WorkspaceID: sess.Workspace.ID, OccurrenceIDs: ed.added, ActorID: sess.User.ID, Notify: true},
+	})
 }
 
 func (s *Service) getHolidays(w http.ResponseWriter, r *http.Request, sess store.Session) error {
@@ -185,14 +273,33 @@ func (s *Service) getHolidays(w http.ResponseWriter, r *http.Request, sess store
 		auth.WriteJSON(w, http.StatusOK, data(map[string]any{"days": days}))
 		return nil
 	}
-	days, err := s.db.SchedulingHolidays(r.Context(), sess.Workspace.ID, "", "")
+	ctx, ws := r.Context(), sess.Workspace.ID
+	var view holidaysView
+	var ed edit
+	err := s.db.Tx(ctx, func(q store.Q) error {
+		added, err := s.fillHolidays(ctx, q, ws, langOf(r), false)
+		if err != nil {
+			return err
+		}
+		if added > 0 {
+			if err := s.audit(ctx, q, ws, nil, "scheduling.holidays_changed", ws, map[string]any{"days": added, "filled": true}); err != nil {
+				return err
+			}
+			if ed, err = s.holidaysChanged(ctx, q, sess.User.ID, ws); err != nil {
+				return err
+			}
+		}
+		days, err := q.SchedulingHolidays(ctx, ws, "", "")
+		if err != nil {
+			return err
+		}
+		view, err = holidaySettings(ctx, q, ws, days)
+		return err
+	})
 	if err != nil {
 		return err
 	}
-	view, err := holidaySettings(r.Context(), s.db.Q, sess.Workspace.ID, days)
-	if err != nil {
-		return err
-	}
+	s.tellHolidays(ctx, sess, ed)
 	auth.WriteJSON(w, http.StatusOK, data(view))
 	return nil
 }
@@ -248,14 +355,14 @@ func (s *Service) putHolidays(w http.ResponseWriter, r *http.Request, sess store
 			if err := q.ReplaceSchedulingHolidays(ctx, ws, days); err != nil {
 				return err
 			}
-		} else {
-			var err error
-			days, err = q.SchedulingHolidays(ctx, ws, "", "")
-			if err != nil {
-				return err
-			}
 		}
-		var err error
+		added, err := s.fillHolidays(ctx, q, ws, langOf(r), in.Canton != nil)
+		if err != nil {
+			return err
+		}
+		if days, err = q.SchedulingHolidays(ctx, ws, "", ""); err != nil {
+			return err
+		}
 		view, err = holidaySettings(ctx, q, ws, days)
 		if err != nil {
 			return err
@@ -264,22 +371,16 @@ func (s *Service) putHolidays(w http.ResponseWriter, r *http.Request, sess store
 		if in.Canton != nil {
 			details["canton"] = *in.Canton
 		}
-		if err := s.audit(ctx, q, ws, &sess.User.ID, "scheduling.holidays_changed", ws, details); err != nil || !replaceDays {
+		if err := s.audit(ctx, q, ws, &sess.User.ID, "scheduling.holidays_changed", ws, details); err != nil || !replaceDays && added == 0 {
 			return err
 		}
-		ed, err = s.refitHolidays(ctx, q, sess.User.ID, ws)
-		if err != nil {
-			return err
-		}
-		return s.cal.Enqueue(ctx, q, ws, slices.Concat(ed.touched, ed.cancelled, ed.added))
+		ed, err = s.holidaysChanged(ctx, q, sess.User.ID, ws)
+		return err
 	})
 	if err != nil {
 		return err
 	}
-	s.tell(ctx, changes{
-		{Kind: ChangeCancelled, WorkspaceID: sess.Workspace.ID, OccurrenceIDs: ed.cancelled, ActorID: sess.User.ID, Notify: true},
-		{Kind: ChangeInvited, WorkspaceID: sess.Workspace.ID, OccurrenceIDs: ed.added, ActorID: sess.User.ID, Notify: true},
-	})
+	s.tellHolidays(ctx, sess, ed)
 	auth.WriteJSON(w, http.StatusOK, data(view))
 	return nil
 }

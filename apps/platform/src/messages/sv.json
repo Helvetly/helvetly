@@ -5438,6 +5438,8 @@
   "schedDayOffMoveTitle": "Flytta till en ledig dag?",
   "schedDayOffMoveText": "{day} är en ledig dag ({name}). Flytta sessionen dit ändå som en särskild begäran?",
   "schedDayOffMove": "Flytta ändå",
+  "schedUnavailable": "Inte tillgänglig",
+  "schedUnavailableHint": "{name} är inte tillgänglig",
   "schedNewSessionOn": "Ny session den {day}",
   "schedSessionsCount": "{count, plural, one {# session} other {# sessioner}}",
   "schedOpenCount": "{count} återstår",

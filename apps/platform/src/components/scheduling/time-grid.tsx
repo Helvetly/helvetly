@@ -31,7 +31,7 @@ import {
 
 import { hasStarted, HostDot, PAST_HATCH } from './bits'
 import { BusyBlock } from './busy-block'
-import { DAY_OFF_TINT, dayOffHint, type DaysOff } from './day-off'
+import { DAY_OFF_TINT, DayKind, type DayMarks } from './day-off'
 import type { Hours } from './hours-menu'
 import { clipToDay, fittedHour, layoutDay, notPast, snapMinutes } from './layout'
 import { SessionPeek } from './session-peek'
@@ -80,7 +80,7 @@ export function TimeGrid({
   now: Date
   /** The hours shown; sessions outside them are counted at the column's top or bottom edge. */
   hours: Hours
-  daysOff: DaysOff
+  daysOff: DayMarks
   canWrite: boolean
   onOpen: (occurrence: Occurrence) => void
   /** Without minutes (a day's heading), the page picks a sensible start. */
@@ -270,9 +270,9 @@ export function TimeGrid({
                   {dayLabel(day)}
                 </span>
                 {dayOff && (
-                  <span title={dayOffHint(dayOff)} className="truncate text-caption text-warning">
-                    <span className="sr-only">{translate('schedDayOff')}: </span>
-                    {dayOff}
+                  <span title={dayOff.hint} className="truncate text-caption text-warning">
+                    <DayKind mark={dayOff} />
+                    {dayOff.label}
                   </span>
                 )}
                 {canWrite && day >= today.date && (
@@ -280,7 +280,7 @@ export function TimeGrid({
                     <TooltipTrigger asChild>
                       <button
                         type="button"
-                        aria-label={dayOff ? `${addLabel}. ${dayOffHint(dayOff)}` : addLabel}
+                        aria-label={dayOff ? `${addLabel}. ${dayOff.hint}` : addLabel}
                         data-add-day={day}
                         onClick={() => onCreate(day)}
                         className="absolute top-1/2 right-1 inline-flex size-6 -translate-y-1/2 items-center justify-center rounded-md text-muted-foreground opacity-0 transition-opacity group-hover/head:opacity-100 hover:bg-muted hover:text-foreground focus-visible:opacity-100"
@@ -367,7 +367,7 @@ export function TimeGrid({
               ref={index === 0 ? firstDay : undefined}
               data-day-column={day}
               data-day-off={daysOff.has(day) || undefined}
-              title={daysOff.has(day) ? dayOffHint(daysOff.get(day) ?? '') : undefined}
+              title={daysOff.get(day)?.hint}
               className={cn('relative grid border-l', day === today.date && 'bg-brand/5')}
               style={{ gridTemplateColumns: `repeat(${laneList.length}, minmax(0, 1fr))` }}
             >

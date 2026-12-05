@@ -428,6 +428,12 @@ are the reference.
   bookings re-check the slot under a per-host advisory lock (409 `slot_taken`); staff may double-book (conflicts are
   a warning), but a one-off on (or a move onto) a day off needs `allow_day_off` (409 `day_off` naming it; series skip per `skip_holidays`), and the calendar shows days off.
   Holiday suggestions use the Swiss canton of the company address until a canton or federal-only choice is saved.
+  Once a canton or federal only is chosen (or a Swiss company keeps any holiday), the public holidays of the current
+  year through the horizon's are added to the holidays by themselves when they are read, each year once
+  (`scheduling_settings.holidays_filled_through`; a first fill skips a year that already has one of its public holidays,
+  a new choice adds its days to every year), so a day the owner removed stays removed. The calendar tints the days off
+  and, as "Not available", the whole days off in the exceptions of the viewer (or of the one host picked); only days
+  off need `allow_day_off`.
   In the portal a client cancels one session, a whole series or a period's sessions in one request
   (`POST /api/v1/public/portal/scheduling/occurrences/cancel`, `scheduling/cancel_many.go`): all or nothing, a reason
   required, each session asked about as a single cancel (on time and auto-approved cancels, else a request; started
