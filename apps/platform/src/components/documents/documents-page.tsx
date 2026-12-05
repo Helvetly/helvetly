@@ -640,7 +640,7 @@ export function DocumentsPage() {
         }
         try {
           for (const file of picked)
-            await uploadPrivateFile(file, session.workspace.id, target, key)
+            await uploadPrivateFile(file, session.workspace.id, session.user.id, target, key)
         } finally {
           await refreshDocuments(queryClient)
         }
@@ -669,7 +669,7 @@ export function DocumentsPage() {
     try {
       for (const id of ids) {
         const file = (await docsApi.get(id)).data
-        await downloadPrivateFile(id, file.name, session.workspace.id, key)
+        await downloadPrivateFile(id, file.name, session.workspace.id, session.user.id, key)
       }
     } catch (error) {
       docError(error)

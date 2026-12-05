@@ -193,7 +193,8 @@ function ClientMode({ subject, onClose }: { subject: Subject; onClose: () => voi
   // Sharing with a client other than the one it belongs to waits for a yes.
   const [confirming, setConfirming] = useState<{ client: string; owner: string } | null>(null)
   // With a participant chosen, the file goes to that person of the company only (never expiring).
-  const workspace = useLoadedSession()?.workspace.id
+  const session = useLoadedSession()
+  const workspace = session?.workspace.id
   const privateShare = privateFileUploads && !subject.folder
   const [unlock, setUnlock] = useState<File>()
   const [publicKey, setPublicKey] = useState('')
@@ -208,7 +209,7 @@ function ClientMode({ subject, onClose }: { subject: Subject; onClose: () => voi
     let signer = ''
     if (privateShare) {
       if (
-        !workspace ||
+        !session || !workspace ||
         !unlock ||
         !/^[0-9a-f]{64}$/i.test(fingerprint) ||
         publicKey.length !== 1608
@@ -216,6 +217,7 @@ function ClientMode({ subject, onClose }: { subject: Subject; onClose: () => voi
         throw new Error(translate('privateRecipientCredentials'))
       const result = (await privateFileRequest(unlock, {
         operation: 'grantFile',
+        user: session.user.id,
         documentId: subject.id,
         context: { workspace },
         publicKey: Uint8Array.from(atob(publicKey), (c) => c.charCodeAt(0)),

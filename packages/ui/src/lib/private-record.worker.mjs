@@ -75,6 +75,16 @@ async function localOperation(data) {
       throw new Error('Missing portal account')
     identity = JSON.stringify(['portal', identity, data.portalAccount])
   }
+  let keyIdentity = identity
+  if (data.user && data.portalAccount === undefined) {
+    const memberIdentity = JSON.stringify(['member', identity, data.user])
+    const keys = db.transaction('keys').objectStore('keys')
+    const [member, legacy] = await Promise.all(
+      [memberIdentity, identity].map(id => requestResult(keys.getKey([id, workspace, 'ML-KEM-768']))),
+    )
+    // Existing profiles need their original keys to decrypt pre-membership records.
+    if (member || !legacy) keyIdentity = memberIdentity
+  }
   const id = [identity, workspace, record, revision]
   const upload = data.operation === 'uploadFile'
   const grantFile = data.operation === 'grantFile'
@@ -227,7 +237,7 @@ async function localOperation(data) {
   }
   if (data.operation === 'backup' || data.operation === 'restore') {
     const addresses = ['ML-KEM-768', 'ML-DSA-65'].map((algorithm) => [
-      identity,
+      keyIdentity,
       workspace,
       algorithm,
     ])
@@ -295,7 +305,7 @@ async function localOperation(data) {
     return
   }
   async function devicePair(algorithm, publicUsage, privateUsage, allowCreate) {
-    const address = [identity, workspace, algorithm]
+    const address = [keyIdentity, workspace, algorithm]
     return navigator.locks.request(JSON.stringify(address), async () => {
       let stored = await read('keys', address)
       let generated

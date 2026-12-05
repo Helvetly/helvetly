@@ -7,12 +7,14 @@ export const privateFileUploads = process.env.NEXT_PUBLIC_PRIVATE_FILE_UPLOADS =
 export async function uploadPrivateFile(
   file: File,
   workspace: string,
+  user: string,
   folderId: string | null,
   keyFile: File,
 ) {
   await privateFileRequest(keyFile, {
     csrfToken: getCsrfToken(),
     operation: 'uploadFile',
+    user,
     file,
     folderId,
     context: { workspace, record: crypto.randomUUID(), revision: crypto.randomUUID() },
@@ -23,12 +25,14 @@ export async function downloadPrivateFile(
   documentId: string,
   name: string,
   workspace: string,
+  user: string,
   keyFile: File,
 ) {
   const match = /^([a-f0-9-]{36})\.([a-f0-9-]{36})\.json$/.exec(name)
   const file = await privateFileRequest(keyFile, {
     csrfToken: getCsrfToken(),
     operation: 'downloadFile',
+    user,
     documentId,
     context: { workspace, record: match?.[1], revision: match?.[2] },
   })
