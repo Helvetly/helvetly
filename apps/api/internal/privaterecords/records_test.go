@@ -64,11 +64,11 @@ func TestPrivateRecordHTTP(t *testing.T) {
 	owner := join(t, db, srv.URL, ws, "owner")
 	member := join(t, db, srv.URL, ws, "member")
 	path := srv.URL + "/api/v1/private-records/" + ws + "/518aa4dd-8fcc-4813-a5e4-6a143289c037/30738fd0-b428-4294-a04c-71b2d22ba456"
-	body := make([]byte, 1118)
+	body := make([]byte, 4427)
 	if _, err := rand.Read(body); err != nil {
 		t.Fatal(err)
 	}
-	body[0] = 1
+	body[0] = 2
 	call := func(b *browser, method, csrf string, want int, payload []byte) []byte {
 		t.Helper()
 		req, err := http.NewRequest(method, path, bytes.NewReader(payload))

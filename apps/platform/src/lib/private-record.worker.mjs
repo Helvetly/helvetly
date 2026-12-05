@@ -60,16 +60,41 @@ async function localOperation(data) {
       return pair
     },
   )
+  let signingKeys
+  if (remote) {
+    const keyId = ['ML-DSA-65', workspace]
+    signingKeys = await navigator.locks.request(
+      'helvetly-private-signing-key:' + workspace,
+      async () => {
+        const existing = await read('keys', keyId)
+        if (existing) return existing
+        if (data.operation !== 'push') throw new Error('Missing signing identity')
+        const pair = await crypto.subtle.generateKey('ML-DSA-65', false, ['sign', 'verify'])
+        await storeOnce(db, 'keys', keyId, pair)
+        return pair
+      },
+    )
+  }
   if (data.operation === 'pull') {
     const response = await fetch(url, { redirect: 'error', cache: 'no-store' })
     if (!response.ok) throw new Error('Private record read failed')
     const bytes = new Uint8Array(await response.arrayBuffer())
-    if (bytes.length < 1117 || bytes.length > 1048576 || bytes[0] !== 1)
+    if (bytes.length < 4426 || bytes.length > 1048576 || bytes[0] !== 2)
       throw new Error('Invalid envelope')
+    const payload = bytes.subarray(3310)
+    if (
+      !(await crypto.subtle.verify(
+        'ML-DSA-65',
+        signingKeys.publicKey,
+        bytes.subarray(1, 3310),
+        payload,
+      ))
+    )
+      throw new Error('Invalid record signature')
     return openRecord(keys.privateKey, data.context, {
-      encapsulation: bytes.subarray(1, 1089),
-      iv: bytes.subarray(1089, 1101),
-      ciphertext: bytes.subarray(1101),
+      encapsulation: payload.subarray(0, 1088),
+      iv: payload.subarray(1088, 1100),
+      ciphertext: payload.subarray(1100),
     })
   }
   if (data.operation === 'recipient') {
@@ -85,11 +110,17 @@ async function localOperation(data) {
   }
   const envelope = await sealRecord(keys.publicKey, data.context, data.plaintext)
   if (data.operation === 'push') {
+    const payload = await new Blob([
+      envelope.encapsulation,
+      envelope.iv,
+      envelope.ciphertext,
+    ]).arrayBuffer()
+    const signature = await crypto.subtle.sign('ML-DSA-65', signingKeys.privateKey, payload)
     const response = await fetch(url, {
       method: 'PUT',
       redirect: 'error',
       headers: { 'Content-Type': 'application/octet-stream', 'X-CSRF-Token': data.csrfToken },
-      body: new Blob([Uint8Array.of(1), envelope.encapsulation, envelope.iv, envelope.ciphertext]),
+      body: new Blob([Uint8Array.of(2), signature, payload]),
     })
     if (!response.ok) throw new Error('Private record write failed')
     return

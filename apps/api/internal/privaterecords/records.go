@@ -36,8 +36,8 @@ func Register(mux *http.ServeMux, db *store.Store, authentication *auth.Service)
 				}
 				return
 			}
-			// Version byte, ML-KEM-768 encapsulation, GCM nonce, ciphertext including its tag.
-			if len(b) < 1+1088+12+16 || b[0] != 1 {
+			// Version byte, ML-DSA-65 signature, ML-KEM-768 encapsulation, GCM nonce, ciphertext including its tag.
+			if len(b) < 1+3309+1088+12+16 || b[0] != 2 {
 				w.WriteHeader(400)
 				return
 			}

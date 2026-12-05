@@ -16,7 +16,10 @@ const server = createServer(async (request, response) => {
       remoteEnvelope = Buffer.concat(chunks)
       response.writeHead(201).end()
     } else if (request.method === 'GET' && remoteEnvelope) {
-      response.end(remoteEnvelope)
+      const copy = Buffer.from(remoteEnvelope)
+      if (request.headers.cookie?.includes('tamper=signature')) copy[1] ^= 1
+      if (request.headers.cookie?.includes('tamper=version')) copy[0] = 1
+      response.end(copy)
     } else {
       response.writeHead(403).end()
     }
@@ -81,6 +84,12 @@ try {
         const pulled = await call(other, { operation: 'pull', context: remoteContext })
         if (new TextDecoder().decode(pulled.result) !== 'private-invoice-description')
           throw new Error('Remote round trip failed')
+        for (const mutation of ['signature', 'version']) {
+          document.cookie = 'tamper=' + mutation + '; Path=/'
+          const rejected = await call(other, { operation: 'pull', context: remoteContext })
+          if (!rejected.error) throw new Error('Accepted modified signed record')
+        }
+        document.cookie = 'tamper=; Max-Age=0; Path=/'
         const receiverContext = { ...context, workspace: 'recipient-workspace' }
         const receiver = (await call(other, { operation: 'recipient', context: receiverContext }))
           .result
@@ -124,7 +133,7 @@ try {
         other.terminate()
       }
     })
-    assert.equal(remoteEnvelope.length, 1117 + Buffer.byteLength('private-invoice-description'))
+    assert.equal(remoteEnvelope.length, 4426 + Buffer.byteLength('private-invoice-description'))
     assert.equal(remoteEnvelope.includes('private-invoice-description'), false)
     assert.deepEqual(results.received, [7, 0, 255])
     assert.ok(results.wrongRecipient.error)
