@@ -409,6 +409,7 @@ self.onmessage = async ({ data, ports }) => {
     const keys = await device
     let result
     switch (data.operation) {
+      case 'updateInvoiceText':
       case 'readInvoiceSettings': {
         const pull = (context) => localOperation({ ...data, context, operation: 'pull' })
         const manifest = JSON.parse(new TextDecoder().decode(await pull(data.context)))
@@ -428,6 +429,43 @@ self.onmessage = async ({ data, ports }) => {
           Boolean(settings.logo_file_id) !== Boolean(addresses.length)
         )
           throw new Error('Incomplete settings logo')
+        if (data.operation === 'updateInvoiceText') {
+          const patch = data.patch
+          if (
+            !patch ||
+            typeof patch !== 'object' ||
+            Array.isArray(patch) ||
+            !Object.keys(patch).length
+          )
+            throw new Error('Missing invoice text changes')
+          for (const [key, value] of Object.entries(patch)) {
+            if (key === 'intro' || key === 'footer') {
+              if (value !== null && typeof value !== 'string')
+                throw new Error('Invalid invoice text')
+              const text =
+                value
+                  ?.replaceAll('\r\n', '\n')
+                  .replace(/^\p{White_Space}+|\p{White_Space}+$/gu, '') || null
+              if (text && [...text].length > 800)
+                throw new Error('Invoice text exceeds 800 characters')
+              settings[key] = text
+            } else if (
+              (key === 'show_footer_phone' || key === 'show_footer_email') &&
+              typeof value === 'boolean'
+            ) {
+              settings[key] = value
+            } else throw new Error('Unsupported invoice text change')
+          }
+          const context = { ...data.context, revision: crypto.randomUUID() }
+          const plaintext = new TextEncoder().encode(
+            JSON.stringify({ ...manifest, previous_revision: data.context.revision, settings }),
+          )
+          if (plaintext.byteLength + 4426 > 1048576)
+            throw new Error('Settings exceed revision limit')
+          await localOperation({ ...data, operation: 'push', context, plaintext })
+          result = context
+          break
+        }
         const parts = []
         for (const { record, revision } of addresses) {
           const bytes = new Uint8Array(
