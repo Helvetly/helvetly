@@ -18,7 +18,7 @@ async function requirePrivateUploads(api: FinancialAPI) {
   expect((await session()).workspace.require_private_document_uploads).toBe(true)
 }
 
-test('private client attachment is stored encrypted and linked to the selected client', async ({ api, browser, baseURL }) => {
+test('private client attachment is stored encrypted and linked to the selected client', async ({ api, browser, baseURL, page: ownerPage }) => {
   test.skip(process.env.NEXT_PUBLIC_PRIVATE_FILE_UPLOADS !== '1', 'Requires the private Documents build')
   await requirePrivateUploads(api)
   const client = await api.client()
@@ -68,6 +68,17 @@ test('private client attachment is stored encrypted and linked to the selected c
     const result = await downloaded
     expect(result.suggestedFilename()).toBe(file.name)
     expect((await readFile((await result.path())!)).equals(file.buffer)).toBe(true)
+
+    await ownerPage.goto('/clients?id=' + client.id)
+    await ownerPage.getByRole('tab', { name: /^Files/ }).click()
+    await ownerPage.getByLabel('Select your 32-byte unlock file for private uploads').setInputFiles({
+      ...key, buffer: randomBytes(32),
+    })
+    const ownerDownloads: string[] = []
+    ownerPage.on('download', item => ownerDownloads.push(item.suggestedFilename()))
+    await ownerPage.getByRole('button', { name: stored.name, exact: true }).click()
+    await expect(ownerPage.getByText('Private file operation failed', { exact: true })).toBeVisible()
+    expect(ownerDownloads).toEqual([])
   } finally {
     await member.context.close()
   }
