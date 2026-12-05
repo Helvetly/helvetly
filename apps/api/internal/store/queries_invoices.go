@@ -744,14 +744,23 @@ func (q Q) LegacyInvoiceNumberDigest(ctx context.Context, workspace string) (str
 	return hex.EncodeToString(digest[:]), rows.Err()
 }
 
-// Called inside the cutover transaction after the client's reservations are verified.
-func (q Q) CloseLegacyNumbering(ctx context.Context, workspace, expectedDigest string) (bool, error) {
+// The trusted client derives the tags. Check coverage and membership while legacy writes are locked.
+func (q Q) CloseLegacyNumbering(ctx context.Context, workspace, expectedDigest string, expectedTags [][]byte) (bool, error) {
 	var id string
 	if err := q.db.QueryRow(ctx, `SELECT id FROM workspaces WHERE id=$1 FOR UPDATE`, workspace).Scan(&id); err != nil {
 		return false, err
 	}
 	actual, err := q.LegacyInvoiceNumberDigest(ctx, workspace)
 	if err != nil || actual != expectedDigest {
+		return false, err
+	}
+	var complete bool
+	err = q.db.QueryRow(ctx, `WITH expected AS (SELECT DISTINCT unnest($2::bytea[]) AS tag)
+		SELECT (SELECT count(*) FROM expected) = (SELECT count(DISTINCT number) FROM invoices WHERE workspace_id=$1)
+		AND NOT EXISTS (SELECT FROM expected e WHERE NOT EXISTS (
+			SELECT FROM private_legacy_invoice_numbers n WHERE n.workspace_id=$1 AND n.number_tag=e.tag))`,
+		workspace, expectedTags).Scan(&complete)
+	if err != nil || !complete {
 		return false, err
 	}
 	_, err = q.db.Exec(ctx, `UPDATE workspaces SET private_numbering_only=true WHERE id=$1`, workspace)

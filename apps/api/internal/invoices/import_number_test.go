@@ -81,12 +81,30 @@ func TestIssueSkipsNumberTakenByImportedInvoice(t *testing.T) {
 	if err := writer.Rollback(t.Context()); err != nil {
 		t.Fatal(err)
 	}
+	var tags [][]byte
+	for _, row := range numbers {
+		tag := sha256.Sum256([]byte(row.Number))
+		tags = append(tags, tag[:])
+	}
+	missing := sha256.Sum256([]byte("missing"))
 	for _, tc := range []struct {
-		digest string
-		ok     bool
-	}{{before, false}, {after, true}} {
+		digest      string
+		tags        [][]byte
+		reserve, ok bool
+	}{
+		{after, tags, false, false}, {before, tags, true, false}, {after, tags[:3], false, false},
+		{after, append(append([][]byte{}, tags[:3]...), missing[:]), false, false}, {after, tags, false, true},
+	} {
 		if err := e.st.Tx(t.Context(), func(q store.Q) error {
-			ok, err := q.CloseLegacyNumbering(t.Context(), b.workspace, tc.digest)
+			if tc.reserve {
+				for _, tag := range tags {
+					ok, err := q.ReserveLegacyInvoiceNumber(t.Context(), b.workspace, tag)
+					if err != nil || !ok {
+						t.Fatalf("reserve: %t, %v", ok, err)
+					}
+				}
+			}
+			ok, err := q.CloseLegacyNumbering(t.Context(), b.workspace, tc.digest, tc.tags)
 			if ok != tc.ok {
 				t.Errorf("cutover with digest %s: %t", tc.digest, ok)
 			}
