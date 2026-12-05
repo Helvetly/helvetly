@@ -176,7 +176,7 @@ func Register(mux *http.ServeMux, db *store.Store, authentication *auth.Service)
 					if !permissions.Allows(role, scopes, "write:invoices") {
 						return nil
 					}
-					accepted, err = q.AppendGrantedInvoiceRevision(r.Context(), s.Workspace.ID, s.User.ID, record, parent, revision, b)
+					accepted, err = q.AppendGrantedInvoiceRevision(r.Context(), s.Workspace.ID, s.User.ID, record, parent, revision, b, nil)
 					return err
 				})
 				if err != nil {

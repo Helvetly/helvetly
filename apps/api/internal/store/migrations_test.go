@@ -239,3 +239,41 @@ func TestPrivateInvoiceNumberClaims(t *testing.T) {
 		}
 	}
 }
+
+func TestPrivateInvoiceClaimReplay(t *testing.T) {
+	ctx := context.Background()
+	p, pool := migrationProvider(t)
+	if _, err := p.Up(ctx); err != nil {
+		t.Fatal(err)
+	}
+	_, err := pool.Exec(ctx, `INSERT INTO workspaces (id,name,created_at) VALUES ('ws','A',now());
+		INSERT INTO users (id,email,name,created_at,updated_at) VALUES ('usr','a@example.org','A',now(),now())`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	tx, err := pool.Begin(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer tx.Rollback(ctx)
+	q := Q{db: tx}
+	const record = "00000000-0000-4000-8000-000000000001"
+	const parent = "00000000-0000-4000-8000-000000000002"
+	const child = "00000000-0000-4000-8000-000000000003"
+	envelope := make([]byte, 4410)
+	if ok, err := q.AddPrivateRevisionTx(ctx, "ws", "usr", record, parent, envelope, "invoices"); err != nil || !ok {
+		t.Fatalf("draft: %t, %v", ok, err)
+	}
+	tag := make([]byte, 32)
+	other := make([]byte, 32)
+	other[0] = 1
+	for _, tc := range []struct {
+		tag []byte
+		ok  bool
+	}{{tag, true}, {tag, true}, {other, false}, {nil, false}} {
+		ok, err := q.AppendGrantedInvoiceRevision(ctx, "ws", "usr", record, parent, child, envelope, tc.tag)
+		if err != nil || ok != tc.ok {
+			t.Fatalf("claim %x: %t, %v", tc.tag, ok, err)
+		}
+	}
+}

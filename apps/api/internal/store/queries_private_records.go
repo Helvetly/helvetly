@@ -148,7 +148,7 @@ func (q Q) RevokePrivateRevisionGrant(ctx context.Context, workspace, author, re
 
 // AppendGrantedInvoiceRevision serializes against revocation and uses the unique
 // parent index to resolve competing edits. Exact retries match the original parent.
-func (q Q) AppendGrantedInvoiceRevision(ctx context.Context, workspace, user, record, parent, revision string, envelope []byte) (bool, error) {
+func (q Q) AppendGrantedInvoiceRevision(ctx context.Context, workspace, user, record, parent, revision string, envelope, numberTag []byte) (bool, error) {
 	// An author can extend their own signed revision. For any other author,
 	// hold the grant lock until the new revision is committed.
 	var allowed bool
@@ -160,15 +160,15 @@ func (q Q) AppendGrantedInvoiceRevision(ctx context.Context, workspace, user, re
 	if err != nil || !allowed {
 		return false, err
 	}
-	tag, err := q.db.Exec(ctx, `WITH appended AS (INSERT INTO private_record_revisions(workspace_id,created_by,record_id,parent_revision_id,revision_id,envelope,read_resource)
- VALUES ($1,$2,$3,$4,$5,$6,'invoices') ON CONFLICT DO NOTHING RETURNING workspace_id,record_id,parent_revision_id)
- UPDATE private_record_revisions r SET read_resource='invoices' FROM appended a WHERE (r.workspace_id,r.record_id,r.revision_id)=(a.workspace_id,a.record_id,a.parent_revision_id)`, workspace, user, record, parent, revision, envelope)
+	tag, err := q.db.Exec(ctx, `WITH appended AS (INSERT INTO private_record_revisions(workspace_id,created_by,record_id,parent_revision_id,revision_id,envelope,read_resource,invoice_number_tag)
+ VALUES ($1,$2,$3,$4,$5,$6,'invoices',$7) ON CONFLICT DO NOTHING RETURNING workspace_id,record_id,parent_revision_id)
+ UPDATE private_record_revisions r SET read_resource='invoices' FROM appended a WHERE (r.workspace_id,r.record_id,r.revision_id)=(a.workspace_id,a.record_id,a.parent_revision_id)`, workspace, user, record, parent, revision, envelope, numberTag)
 	if err != nil || tag.RowsAffected() == 1 {
 		return tag.RowsAffected() == 1, err
 	}
 	var replay bool
 	err = q.db.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM private_record_revisions r
- WHERE r.workspace_id=$1 AND r.created_by=$2 AND r.record_id=$3 AND r.parent_revision_id=$4 AND r.revision_id=$5 AND r.envelope=$6)`, workspace, user, record, parent, revision, envelope).Scan(&replay)
+ WHERE r.workspace_id=$1 AND r.created_by=$2 AND r.record_id=$3 AND r.parent_revision_id=$4 AND r.revision_id=$5 AND r.envelope=$6 AND r.invoice_number_tag IS NOT DISTINCT FROM $7)`, workspace, user, record, parent, revision, envelope, numberTag).Scan(&replay)
 	return replay, err
 }
 
