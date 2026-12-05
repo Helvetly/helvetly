@@ -56,17 +56,20 @@ function Draft({ workspace, user }: { workspace: string; user: string }) {
           amount: String(amount), description: String(descriptions[index]), vat_rate: String(rates[index]),
         }))
         const currency = String(values.get('currency'))
+        const percent = String(values.get('deductible'))
         const totals = await privateInvoicePreview({
           currency, vat_mode: mode === 'net' ? 'exclusive' : 'inclusive', discount_percent: '0',
           lines: lines.map(({ description, amount, vat_rate: rate }) => ({ description, quantity: '1', unit_price: amount, unit: null, discount_percent: '0',
             vat_category: Number(rate) > 0 ? 'S' : 'O', vat_rate: rate,
             vat_exemption_code: null, vat_exemption_reason: null })),
-        }, new AbortController().signal)
+        }, new AbortController().signal, percent)
         const expense = {
           id: record, status: 'draft', supplier_name: values.get('supplier'), currency,
           amount_mode: mode, lines,
           net_total: totals.net_total, vat_total: totals.vat_total, total: totals.total,
-          vat_breakdown: totals.vat_breakdown.map(({ rate, taxable_amount, vat_amount }) => ({ rate, taxable_amount, vat_amount })),
+          deductible_percent: percent, deductible_vat: totals.deductible_vat,
+          input_tax: Number(percent) === 0 ? 'none' : Number(percent) === 100 ? 'full' : 'partial',
+          vat_breakdown: totals.vat_breakdown.map(({ rate, taxable_amount, vat_amount }, index) => ({ rate, taxable_amount, vat_amount, deductible_amount: totals.deductible_amounts?.[index] })),
           receipts_count: receipts.length,
         }
         const remember = () => window.history.replaceState(null, '', '#' + new URLSearchParams({ record, revision }))
@@ -118,6 +121,7 @@ function Draft({ workspace, user }: { workspace: string; user: string }) {
         <Button type="button" disabled={lineIds.length >= 20} onClick={() => setLineIds(ids => [...ids, crypto.randomUUID()])}>
           {translate('addLine')}
         </Button>
+        <label>{translate('deductibleShareInPercent')}<Input name="deductible" type="number" min="0" max="100" step="0.01" defaultValue="0" required /></label>
         <label>{translate('currency')}<Input name="currency" required pattern="[A-Z]{3}" defaultValue="CHF" /></label>
       </>}
       <label>{translate('draftCopyUnlock')}<Input name="key" type="file" required /></label>

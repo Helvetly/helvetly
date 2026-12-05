@@ -14,10 +14,11 @@ func preview(_ js.Value, args []js.Value) any {
 		return nil
 	}
 	var input struct {
-		Mode     string              `json:"vat_mode"`
-		Currency string              `json:"currency"`
-		Discount invoicecalc.Percent `json:"discount_percent"`
-		Lines    []struct {
+		Mode       string               `json:"vat_mode"`
+		Currency   string               `json:"currency"`
+		Deductible *invoicecalc.Percent `json:"deductible_percent"`
+		Discount   invoicecalc.Percent  `json:"discount_percent"`
+		Lines      []struct {
 			Quantity invoicecalc.Quantity `json:"quantity"`
 			Price    invoicecalc.Money    `json:"unit_price"`
 			Discount invoicecalc.Percent  `json:"discount_percent"`
@@ -44,7 +45,24 @@ func preview(_ js.Value, args []js.Value) any {
 		lines[i] = invoicecalc.Line{Quantity: l.Quantity, UnitPrice: l.Price, Discount: l.Discount, Category: l.Category, Rate: l.Rate}
 	}
 	result := invoicecalc.Compute(input.Mode, input.Currency, lines, input.Discount)
-	b, err := json.Marshal(result)
+	var output any = result
+	if percent := input.Deductible; percent != nil {
+		if *percent < 0 || *percent > invoicecalc.Hundred {
+			return nil
+		}
+		shares := make([]invoicecalc.Money, len(result.Breakdown))
+		var sum invoicecalc.Money
+		for i, group := range result.Breakdown {
+			shares[i] = invoicecalc.Share(group.VATAmount, *percent)
+			sum += shares[i]
+		}
+		output = struct {
+			invoicecalc.Totals
+			DeductibleVAT invoicecalc.Money
+			Shares        []invoicecalc.Money
+		}{result, sum, shares}
+	}
+	b, err := json.Marshal(output)
 	if err != nil {
 		return nil
 	}
