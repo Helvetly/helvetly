@@ -24,7 +24,7 @@ func (s *S3) PurgeWorkspace(ctx context.Context, workspaceID string, keys []stri
 	versioned := versioning.Enabled() || versioning.Suspended()
 	var result error
 	for _, prefix := range store.WorkspaceObjectPrefixes(workspaceID) {
-		if err := s.purgeObjects(ctx, prefix, false, versioned); err != nil {
+		if err := s.purgeObjects(ctx, prefix, false, versioned, true); err != nil {
 			result = errors.Join(result, err)
 		}
 	}
@@ -32,14 +32,42 @@ func (s *S3) PurgeWorkspace(ctx context.Context, workspaceID string, keys []stri
 		if key == "" {
 			return errors.Join(result, errors.New("empty workspace object key"))
 		}
-		if err := s.purgeObjects(ctx, key, true, versioned); err != nil {
+		if err := s.purgeObjects(ctx, key, true, versioned, true); err != nil {
 			result = errors.Join(result, err)
 		}
 	}
 	return result
 }
 
-func (s *S3) purgeObjects(ctx context.Context, prefix string, exact, versioned bool) error {
+// PurgePrivateOriginal removes every version of one migrated object, subject to storage retention.
+func (s *S3) PurgePrivateOriginal(ctx context.Context, key string) error {
+	blocked, err := s.reg.DeleteBlocked(ctx, key, s.now())
+	if err != nil {
+		return err
+	}
+	if blocked {
+		return ErrRetained
+	}
+	versioning, err := s.client.GetBucketVersioning(ctx, s.bucket)
+	if err != nil {
+		return classify(err)
+	}
+	version, err := s.reg.ObjectVersion(ctx, key)
+	if err != nil {
+		return err
+	}
+	if err := s.purgeObjects(ctx, key, true, versioning.Enabled() || versioning.Suspended(), false); err != nil {
+		return err
+	}
+	if version != "" {
+		if err := s.reg.ForgetObjectVersion(ctx, key, version); err != nil {
+			return err
+		}
+	}
+	return s.reg.ObjectDeleted(ctx, key)
+}
+
+func (s *S3) purgeObjects(ctx context.Context, prefix string, exact, versioned, bypassGovernance bool) error {
 	matches := func(key string) bool {
 		if exact {
 			return key == prefix
@@ -59,7 +87,7 @@ func (s *S3) purgeObjects(ctx context.Context, prefix string, exact, versioned b
 		}
 		opts := minio.RemoveObjectOptions{VersionID: obj.VersionID}
 		err := s.client.RemoveObject(ctx, s.bucket, obj.Key, opts)
-		if errors.Is(classify(err), ErrAccessDenied) {
+		if bypassGovernance && errors.Is(classify(err), ErrAccessDenied) {
 			// A Governance lock can be removed with the S3 permission. Compliance locks and legal holds still apply.
 			opts.GovernanceBypass = true
 			err = s.client.RemoveObject(ctx, s.bucket, obj.Key, opts)

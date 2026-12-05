@@ -74,12 +74,16 @@ func (s *Service) migrateDraft(w http.ResponseWriter, r *http.Request, sess stor
 				return store.ErrNotFound
 			}
 			status = http.StatusNoContent
-			return nil
+			pending, err := q.PrivateReceiptPurgePending(ctx, workspace, snapshot.Receipt[:])
+			if pending {
+				status = http.StatusAccepted
+			}
+			return err
 		}
 		if err != nil {
 			return err
 		}
-		if expense.Status != "draft" || expense.ReceiptsCount != 0 {
+		if expense.Status != "draft" {
 			return nil
 		}
 		if expense.DuplicateOf, err = q.DuplicateOf(ctx, workspace, expense); err != nil {
@@ -98,7 +102,7 @@ func (s *Service) migrateDraft(w http.ResponseWriter, r *http.Request, sess stor
 		if err != nil || !ready {
 			return err
 		}
-		deleted, err := q.DeleteMigratedExpenseDraft(ctx, workspace, sess.User.ID, id)
+		deleted, pending, err := q.DeleteMigratedExpenseDraft(ctx, workspace, sess.User.ID, id, snapshot.Receipt[:], s.now())
 		if err != nil || !deleted {
 			return err
 		}
@@ -109,6 +113,9 @@ func (s *Service) migrateDraft(w http.ResponseWriter, r *http.Request, sess stor
 			return err
 		}
 		status = http.StatusNoContent
+		if pending {
+			status = http.StatusAccepted
+		}
 		return nil
 	})
 	if err != nil {

@@ -639,15 +639,28 @@ func (q Q) PrivateDraftSourceRemovable(ctx context.Context, workspace, owner, in
 	return ready, err
 }
 
-// DeleteMigratedExpenseDraft removes the plaintext row after the caller locks the expense and verifies its copy.
-func (q Q) DeleteMigratedExpenseDraft(ctx context.Context, workspace, owner, expense string) (bool, error) {
-	tag, err := q.db.Exec(ctx, `DELETE FROM expenses e WHERE e.workspace_id=$1 AND e.id=$3
+// DeleteMigratedExpenseDraft queues exclusive receipt objects while removing their draft.
+// The caller must hold the expense row lock and commit the migration receipt in the same transaction.
+func (q Q) DeleteMigratedExpenseDraft(ctx context.Context, workspace, owner, expense string, receipt []byte, now time.Time) (removed, pending bool, err error) {
+	err = q.db.QueryRow(ctx, `WITH originals AS MATERIALIZED (
+  SELECT id, workspace_id, object_key, sha256 FROM expense_receipts WHERE expense_id=$3
+), removed AS (
+  DELETE FROM expenses e WHERE e.workspace_id=$1 AND e.id=$3
 		AND e.status='draft' AND e.deleted_at IS NULL
-		AND NOT EXISTS (SELECT FROM expense_receipts WHERE expense_id=e.id)
+  AND NOT EXISTS (SELECT FROM originals f WHERE e.source<>'manual' OR f.workspace_id<>$1 OR f.sha256 IS NULL
+    OR NOT starts_with(f.object_key, 'workspaces/' || $1 || '/expenses/' || e.id || '/' || f.id || '/')
+    OR EXISTS (SELECT FROM documents d WHERE d.object_key=f.object_key OR (d.workspace_id=$1 AND d.sha256=f.sha256))
+    OR EXISTS (SELECT FROM object_retention r WHERE r.object_key=f.object_key
+       AND (greatest(r.requested_until,r.locked_until) IS NULL OR greatest(r.requested_until,r.locked_until)>$5)))
 		AND NOT EXISTS (SELECT FROM document_links WHERE workspace_id=$1 AND target_type='expense' AND target_id=e.id)
 		AND NOT EXISTS (SELECT FROM approval_requests WHERE workspace_id=$1 AND doc_id=e.id)
 		AND NOT EXISTS (SELECT FROM approval_authors WHERE workspace_id=$1 AND doc_id=e.id AND user_id<>$2)
-		AND NOT EXISTS (SELECT FROM financial_events WHERE workspace_id=$1 AND subject_type='expense' AND subject_id=e.id)`,
-		workspace, owner, expense)
-	return tag.RowsAffected() == 1, err
+  AND NOT EXISTS (SELECT FROM financial_events WHERE workspace_id=$1 AND subject_type='expense' AND subject_id=e.id)
+  RETURNING e.id
+), queued AS (
+  INSERT INTO private_receipt_purges (object_key,workspace_id,migration_receipt,next_attempt_at)
+  SELECT f.object_key,$1,$4,$5 FROM originals f CROSS JOIN removed RETURNING 1
+)
+SELECT EXISTS(SELECT FROM removed), EXISTS(SELECT FROM queued)`, workspace, owner, expense, receipt, now).Scan(&removed, &pending)
+	return removed, pending, err
 }

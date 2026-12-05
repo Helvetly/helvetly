@@ -3,12 +3,92 @@ package storage
 import (
 	"context"
 	"crypto/rand"
+	"errors"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/minio/minio-go/v7"
+	"helvetly.com/api/internal/store"
+	"helvetly.com/api/internal/store/storetest"
 )
+
+func TestS3PurgePrivateOriginal(t *testing.T) {
+	cfg := testConfig(t)
+	cfg.Bucket = newBucket(t, cfg, true)
+	db, _ := storetest.New(t)
+	s, err := New(cfg, db)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx := t.Context()
+	const key = "legacy/receipt.pdf"
+	const neighbour = key + ".backup"
+	for _, name := range []string{key, key, neighbour} {
+		if err := s.Put(ctx, name, strings.NewReader("pdf"), 3, "application/pdf", "receipt.pdf"); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := s.client.RemoveObject(ctx, cfg.Bucket, key, minio.RemoveObjectOptions{}); err != nil {
+		t.Fatal(err)
+	}
+	until := time.Now().Add(time.Hour)
+	if err := db.RequestRetention(ctx, store.RetentionRequest{WorkspaceID: "ws_1", Key: key, Until: &until}, time.Now()); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.PurgePrivateOriginal(ctx, key); !errors.Is(err, ErrRetained) {
+		t.Fatalf("purge before retention expires: %v", err)
+	}
+	if got := read(t, s, key); got != "pdf" {
+		t.Fatalf("retained bytes: %q", got)
+	}
+	versions, markers := 0, 0
+	for obj := range s.client.ListObjectsIter(ctx, cfg.Bucket, minio.ListObjectsOptions{Prefix: key, WithVersions: true}) {
+		if obj.Err != nil {
+			t.Fatal(obj.Err)
+		}
+		if obj.Key == key {
+			versions++
+			if obj.IsDeleteMarker {
+				markers++
+			}
+		}
+	}
+	if versions != 3 || markers != 1 {
+		t.Fatalf("retained key has %d entries and %d delete markers, want 3 and 1", versions, markers)
+	}
+	s.now = func() time.Time { return until.Add(time.Minute) }
+	for range 2 {
+		if err := s.PurgePrivateOriginal(ctx, key); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for obj := range s.client.ListObjectsIter(ctx, cfg.Bucket, minio.ListObjectsOptions{Prefix: key, WithVersions: true}) {
+		if obj.Err != nil || obj.Key != neighbour {
+			t.Fatalf("remaining bucket entry: %+v", obj)
+		}
+	}
+	if got := read(t, s, neighbour); got != "pdf" {
+		t.Fatalf("neighbour bytes: %q", got)
+	}
+	if version, err := db.ObjectVersion(ctx, key); err != nil || version != "" {
+		t.Fatalf("registry version after purge: %q, %v", version, err)
+	}
+
+	const locked = "legacy/locked.pdf"
+	info, err := s.client.PutObject(ctx, cfg.Bucket, locked, strings.NewReader("pdf"), 3, minio.PutObjectOptions{
+		Mode: minio.Governance, RetainUntilDate: time.Now().Add(time.Hour),
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := s.PurgePrivateOriginal(ctx, locked); !errors.Is(err, ErrAccessDenied) {
+		t.Fatalf("purge with provider governance lock: %v", err)
+	}
+	if _, err := s.client.StatObject(ctx, cfg.Bucket, locked, minio.StatObjectOptions{VersionID: info.VersionID}); err != nil {
+		t.Fatalf("locked version missing: %v", err)
+	}
+}
 
 func TestS3PurgeWorkspaceKeepsOtherKeys(t *testing.T) {
 	for _, mode := range []string{"unversioned", "versioned", "governance"} {

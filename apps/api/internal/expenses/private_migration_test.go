@@ -2,10 +2,13 @@ package expenses
 
 import (
 	"bytes"
+	"context"
 	"crypto/sha256"
 	"encoding/hex"
+	"errors"
 	"net/http"
 	"testing"
+	"time"
 )
 
 func TestPrivateExpenseDraftMigration(t *testing.T) {
@@ -69,11 +72,46 @@ func TestPrivateExpenseDraftMigration(t *testing.T) {
 	}
 	body["record"] = attachedRecord
 	source = "/api/v1/expenses/" + attached.ID
-	finalize(owner, version(), http.StatusConflict)
+	attachedVersion := version()
+	finalize(owner, attachedVersion, http.StatusConflict)
 	e.do(owner, "GET", source, nil, http.StatusOK, nil)
-	if len(e.files.receiptKeys()) != 1 {
+	keys := e.files.receiptKeys()
+	if len(keys) != 1 {
 		t.Fatal("migration changed the receipt object")
 	}
+	ctx := t.Context()
+	var document string
+	if err := e.raw.QueryRow(ctx, `DELETE FROM document_links WHERE target_type='expense' AND target_id=$1 RETURNING document_id`, attached.ID).Scan(&document); err != nil {
+		t.Fatal(err)
+	}
+	finalize(owner, attachedVersion, http.StatusConflict) // an unlinked copy still exists
+	var copyKey string
+	if err := e.raw.QueryRow(ctx, `DELETE FROM documents WHERE workspace_id=$1 AND id=$2 RETURNING object_key`, owner.workspace, document).Scan(&copyKey); err != nil {
+		t.Fatal(err)
+	}
+	if err := e.files.Delete(ctx, copyKey); err != nil {
+		t.Fatal(err)
+	}
+	finalize(owner, attachedVersion, http.StatusAccepted)
+	e.do(owner, "GET", source, nil, http.StatusNotFound, nil)
+	finalize(owner, attachedVersion, http.StatusAccepted)
+	if !e.svc.purgePrivateReceipt(ctx, func(_ context.Context, key string) error {
+		if key != keys[0] {
+			t.Fatalf("queued object = %q, want %q", key, keys[0])
+		}
+		return errors.New("storage unavailable")
+	}) {
+		t.Fatal("missing queued original")
+	}
+	if e.svc.purgePrivateReceipt(ctx, e.files.Delete) || len(e.files.receiptKeys()) != 1 {
+		t.Fatal("failed cleanup did not back off")
+	}
+	finalize(owner, attachedVersion, http.StatusAccepted)
+	e.svc.now = func() time.Time { return time.Date(2026, 11, 5, 10, 10, 0, 0, time.UTC) }
+	if !e.svc.purgePrivateReceipt(ctx, e.files.Delete) || len(e.files.receiptKeys()) != 0 {
+		t.Fatal("retry did not purge the original")
+	}
+	finalize(owner, attachedVersion, http.StatusNoContent)
 }
 
 func TestExpenseDraftVersionBindsReceiptDigest(t *testing.T) {
