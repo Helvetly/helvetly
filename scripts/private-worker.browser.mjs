@@ -42,6 +42,8 @@ try {
       try {
         const context = { workspace: "firm", record: "invoice", revision: "1" };
         const { result: envelope } = await call(worker, { operation: "seal", context, plaintext: Uint8Array.of(42) });
+        const saved = await call(worker, { operation: "save", context, plaintext: Uint8Array.of(73) });
+        if (saved.error) throw new Error(saved.error);
         const request = { operation: "open", context, envelope };
         const opened = await call(worker, request);
         return {
@@ -59,6 +61,20 @@ try {
     assert.deepEqual(results.fields, ["ciphertext", "encapsulation", "iv"]);
     assert.ok(results.other.error);
     assert.ok(results.export.error);
+    await page.reload();
+    const persisted = await page.evaluate(() => new Promise((resolve, reject) => {
+      const worker = new Worker("/private-record.worker.mjs", { type: "module" });
+      const channel = new MessageChannel();
+      const timer = setTimeout(() => reject(new Error("Reload timed out")), 10000);
+      channel.port1.onmessage = ({ data }) => {
+        clearTimeout(timer);
+        worker.terminate();
+        channel.port1.close();
+        resolve(Array.from(new Uint8Array(data.result)));
+      };
+      worker.postMessage({ operation: "load", context: { workspace: "firm", record: "invoice", revision: "1" } }, [channel.port2]);
+    }));
+    assert.deepEqual(persisted, [73]);
   } finally {
     await browser.close();
   }
