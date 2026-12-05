@@ -571,6 +571,11 @@ test('migrate an expense draft after checking recovery and reopen it from the pr
   const copy = await openCopyForm()
   await copy.getByLabel('Unlock file').setInputFiles(key)
   await copy.getByRole('link', { name: 'Open encrypted snapshot' }).click()
+  await page.locator('input[name=key]').setInputFiles(key)
+  await page.locator('form button[type=submit]').click()
+  await expect(page.locator('form [role=status]')).toHaveText(
+    'Encrypted copy saved. Removal of the original has not been confirmed.',
+  )
   const backupBytes = await exportExpenseKey(page, key)
 
   const verifiedCopy = await openCopyForm()
@@ -615,6 +620,9 @@ test('migrate an expense draft after checking recovery and reopen it from the pr
     await recovered.locator('input[name=key]').setInputFiles(key)
     await recovered.locator('form button[type=submit]').click()
     await expect(recovered.locator('pre')).toContainText(supplier)
+    await expect(recovered.locator('form [role=status]')).toHaveText(
+      'Original draft and its queued receipt files removed.',
+    )
   } finally {
     await fresh.close()
   }

@@ -40,6 +40,12 @@ export default function Page() {
 }
 
 type Revision = { record: string; revision: string }
+const migrationMessages = {
+  copy: 'expenseMigrationCopy',
+  pending: 'expenseMigrationPending',
+  complete: 'expenseMigrationComplete',
+  unknown: 'expenseMigrationUnknown',
+} as const
 type ExpenseEntry = Revision & { label: string; deductionYear: string | null }
 
 function ExpenseDirectory({ workspace, user }: { workspace: string; user: string }) {
@@ -173,6 +179,7 @@ function Draft({ workspace, user }: { workspace: string; user: string }) {
     revision: string
   }>()
   const [saved, setSaved] = useState('')
+  const [migrationStatus, setMigrationStatus] = useState<keyof typeof migrationMessages>()
   const [approvalTrail, setApprovalTrail] = useState('')
   useEffect(() => {
     void supportsPrivateInvoices().then(setSupported)
@@ -189,6 +196,7 @@ function Draft({ workspace, user }: { workspace: string; user: string }) {
     setFailed(false)
     setOwnRevision(undefined)
     setSaved('')
+    setMigrationStatus(undefined)
     setApprovalTrail('')
     setAttachments([])
     try {
@@ -327,11 +335,17 @@ function Draft({ workspace, user }: { workspace: string; user: string }) {
         context,
         expenseId: record,
         includeFiles: true,
+        includeMigrationStatus: !author,
         author,
         expectedFingerprint: author
           ? Uint8Array.from(fingerprint.match(/../g)!, (pair) => parseInt(pair, 16))
           : undefined,
-      })) as { expense: unknown; files: File[]; approvalTrail?: unknown[] }
+      })) as {
+        expense: unknown
+        files: File[]
+        approvalTrail?: unknown[]
+        migrationStatus?: keyof typeof migrationMessages
+      }
       if (!form.isConnected) return
       setAttachments(
         result.files.map((file) => ({ url: URL.createObjectURL(file), name: file.name })),
@@ -340,6 +354,7 @@ function Draft({ workspace, user }: { workspace: string; user: string }) {
       if (result.approvalTrail?.length)
         setApprovalTrail(JSON.stringify(result.approvalTrail, null, 2))
       setSaved(JSON.stringify(result.expense, null, 2))
+      setMigrationStatus(result.migrationStatus)
       form.reset()
     } catch {
       setFailed(true)
@@ -572,6 +587,7 @@ function Draft({ workspace, user }: { workspace: string; user: string }) {
             {file.name}
           </a>
         ))}
+        <p role="status">{migrationStatus && translate(migrationMessages[migrationStatus])}</p>
         {saved && <pre>{saved}</pre>}
         {approvalTrail && (
           <details>

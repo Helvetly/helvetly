@@ -1,4 +1,8 @@
 {
+  "expenseMigrationCopy": "Šifrovaná kopie byla uložena. Odstranění originálu zatím nebylo potvrzeno.",
+  "expenseMigrationPending": "Originál byl odstraněn z aktivní databáze. Doklady čekají na odstranění.",
+  "expenseMigrationComplete": "Původní koncept a soubory dokladů zařazené k odstranění byly odstraněny.",
+  "expenseMigrationUnknown": "Stav migrace se nepodařilo ověřit.",
   "reserveHistoricalNumbers": "Rezervovat dosavadní čísla faktur",
   "historicalNumbersProcessed": "Počet zpracovaných starších faktur: {count}.",
   "sharePrivateNumbering": "Sdílet soukromé číslování",

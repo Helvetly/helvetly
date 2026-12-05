@@ -1,4 +1,8 @@
 {
+  "expenseMigrationCopy": "Verschlüsselte Kopie gespeichert. Die Entfernung des Originals ist noch nicht bestätigt.",
+  "expenseMigrationPending": "Original aus der aktiven Datenbank entfernt. Die Belege werden noch gelöscht.",
+  "expenseMigrationComplete": "Originalentwurf und die zur Löschung vorgemerkten Belegdateien wurden entfernt.",
+  "expenseMigrationUnknown": "Der Migrationsstatus konnte nicht geprüft werden.",
   "reserveHistoricalNumbers": "Bisherige Rechnungsnummern reservieren",
   "historicalNumbersProcessed": "Verarbeitete bisherige Rechnungen: {count}.",
   "sharePrivateNumbering": "Private Nummerierung freigeben",

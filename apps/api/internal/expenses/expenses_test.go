@@ -25,6 +25,7 @@ import (
 	"helvetly.com/api/internal/auth"
 	"helvetly.com/api/internal/config"
 	"helvetly.com/api/internal/invoicecalc"
+	"helvetly.com/api/internal/privaterecords"
 	"helvetly.com/api/internal/storage"
 	"helvetly.com/api/internal/store"
 	"helvetly.com/api/internal/store/storetest"
@@ -239,6 +240,7 @@ func newEnv(t *testing.T) *env {
 	ap.Register(mux)
 	svc.Register(mux)
 	svc.RegisterPrivateMigration(mux)
+	privaterecords.Register(mux, st, a)
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
 	return &env{t: t, st: st, srv: srv, files: files, svc: svc, raw: raw}

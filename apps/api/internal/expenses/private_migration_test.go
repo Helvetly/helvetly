@@ -5,6 +5,7 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
+	"encoding/json"
 	"errors"
 	"net/http"
 	"testing"
@@ -72,6 +73,24 @@ func TestPrivateExpenseDraftMigration(t *testing.T) {
 	}
 	body["record"] = attachedRecord
 	source = "/api/v1/expenses/" + attached.ID
+	statusPath := "/api/v1/private-records/" + owner.workspace + "/" + attachedRecord + "/" + revision + "/expense-migration"
+	checkStatus := func(actor *browser, code int, state string) {
+		t.Helper()
+		res, raw := e.send(actor, "GET", statusPath, nil, "", http.Header{
+			"X-Helvetly-Workspace": {actor.workspace}, "X-Helvetly-User": {actor.user},
+		})
+		if res.StatusCode != code || res.Header.Get("Cache-Control") != "no-store" {
+			t.Fatalf("migration status: %d (%s), cache %q", res.StatusCode, raw, res.Header.Get("Cache-Control"))
+		}
+		if code == http.StatusOK {
+			var body map[string]string
+			if err := json.Unmarshal(raw, &body); err != nil || len(body) != 1 || body["status"] != state {
+				t.Fatalf("migration status: %s, want %q (%v)", raw, state, err)
+			}
+		}
+	}
+	checkStatus(admin, http.StatusNotFound, "")
+	checkStatus(owner, http.StatusOK, "copy")
 	attachedVersion := version()
 	finalize(owner, attachedVersion, http.StatusConflict)
 	e.do(owner, "GET", source, nil, http.StatusOK, nil)
@@ -93,6 +112,7 @@ func TestPrivateExpenseDraftMigration(t *testing.T) {
 		t.Fatal(err)
 	}
 	finalize(owner, attachedVersion, http.StatusAccepted)
+	checkStatus(owner, http.StatusOK, "pending")
 	e.do(owner, "GET", source, nil, http.StatusNotFound, nil)
 	finalize(owner, attachedVersion, http.StatusAccepted)
 	if !e.svc.purgePrivateReceipt(ctx, func(_ context.Context, key string) error {
@@ -112,6 +132,8 @@ func TestPrivateExpenseDraftMigration(t *testing.T) {
 		t.Fatal("retry did not purge the original")
 	}
 	finalize(owner, attachedVersion, http.StatusNoContent)
+	checkStatus(owner, http.StatusOK, "complete")
+	checkStatus(admin, http.StatusNotFound, "")
 }
 
 func TestExpenseDraftVersionBindsReceiptDigest(t *testing.T) {

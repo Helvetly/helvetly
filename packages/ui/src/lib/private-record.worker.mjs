@@ -2530,6 +2530,22 @@ async function runOperation(data) {
           receipts: receipts.map(({ file }) => file),
           approvalTrail: manifest.approvalTrail,
         }
+        if (
+          data.operation === 'readExpenseSnapshot' &&
+          data.includeMigrationStatus &&
+          Array.isArray(manifest.approvalTrail)
+        ) {
+          const { workspace, record, revision } = data.context
+          const path = `/api/v1/private-records/${workspace}/${record}/${revision}/expense-migration`
+          try {
+            const { status } = await (await migrationSource(data, path)).json()
+            result.migrationStatus = ['copy', 'pending', 'complete'].includes(status)
+              ? status
+              : 'unknown'
+          } catch {
+            result.migrationStatus = 'unknown'
+          }
+        }
         if (data.includeFiles) {
           result.files = []
           for (const receipt of receipts) result.files.push(await readReceipt(receipt))

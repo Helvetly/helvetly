@@ -1,4 +1,8 @@
 {
+  "expenseMigrationCopy": "Copie chiffrée enregistrée. La suppression de l’original reste à confirmer.",
+  "expenseMigrationPending": "Original supprimé de la base de données active. La suppression des justificatifs est en attente.",
+  "expenseMigrationComplete": "Le brouillon d’origine et les fichiers justificatifs mis en file d’attente ont été supprimés.",
+  "expenseMigrationUnknown": "Impossible de vérifier l’état de la migration.",
   "reserveHistoricalNumbers": "Réserver les anciens numéros de facture",
   "historicalNumbersProcessed": "Factures historiques traitées : {count}.",
   "sharePrivateNumbering": "Partager la numérotation privée",

@@ -1,4 +1,8 @@
 {
+  "expenseMigrationCopy": "Encrypted copy saved. Removal of the original has not been confirmed.",
+  "expenseMigrationPending": "Original removed from the active database. Receipt cleanup is pending.",
+  "expenseMigrationComplete": "Original draft and its queued receipt files removed.",
+  "expenseMigrationUnknown": "Could not check the migration status.",
   "reserveHistoricalNumbers": "Reserve historical invoice numbers",
   "historicalNumbersProcessed": "Historical invoices processed: {count}.",
   "sharePrivateNumbering": "Share private numbering",

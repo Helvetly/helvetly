@@ -1,4 +1,8 @@
 {
+  "expenseMigrationCopy": "Krypterad kopia sparad. Borttagningen av originalet har ännu inte bekräftats.",
+  "expenseMigrationPending": "Originalet har tagits bort från den aktiva databasen. Kvittofilerna väntar på att tas bort.",
+  "expenseMigrationComplete": "Originalutkastet och de köade kvittofilerna har tagits bort.",
+  "expenseMigrationUnknown": "Det gick inte att kontrollera migreringens status.",
   "reserveHistoricalNumbers": "Reservera tidigare fakturanummer",
   "historicalNumbersProcessed": "Tidigare fakturor behandlade: {count}.",
   "sharePrivateNumbering": "Dela privat numrering",

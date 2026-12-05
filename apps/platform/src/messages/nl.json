@@ -1,4 +1,8 @@
 {
+  "expenseMigrationCopy": "Versleutelde kopie opgeslagen. De verwijdering van het origineel is nog niet bevestigd.",
+  "expenseMigrationPending": "Origineel verwijderd uit de actieve database. Bonbestanden wachten op verwijdering.",
+  "expenseMigrationComplete": "Het oorspronkelijke concept en de ingeplande bonbestanden zijn verwijderd.",
+  "expenseMigrationUnknown": "De migratiestatus kon niet worden gecontroleerd.",
   "reserveHistoricalNumbers": "Bestaande factuurnummers reserveren",
   "historicalNumbersProcessed": "Verwerkte bestaande facturen: {count}.",
   "sharePrivateNumbering": "Privénummering delen",

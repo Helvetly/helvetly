@@ -12,6 +12,16 @@ func (q Q) PrivateReceiptPurgePending(ctx context.Context, workspace string, rec
 	return pending, err
 }
 
+func (q Q) PrivateExpenseMigrationStatus(ctx context.Context, workspace, user, record, revision string) (string, error) {
+	var status string
+	err := q.db.QueryRow(ctx, `SELECT CASE WHEN r.draft_migration_receipt IS NULL THEN 'copy'
+  WHEN EXISTS (SELECT FROM private_receipt_purges p WHERE p.workspace_id=r.workspace_id
+    AND p.migration_receipt=r.draft_migration_receipt) THEN 'pending' ELSE 'complete' END
+FROM private_record_revisions r WHERE r.workspace_id=$1 AND r.created_by=$2 AND r.record_id=$3
+  AND r.revision_id=$4 AND r.read_resource='expenses'`, workspace, user, record, revision).Scan(&status)
+	return status, err
+}
+
 // ClaimPrivateReceiptPurge leases one job without holding a database connection during S3 calls.
 func (q Q) ClaimPrivateReceiptPurge(ctx context.Context, now, retryAt time.Time) (string, time.Time, error) {
 	var key string
