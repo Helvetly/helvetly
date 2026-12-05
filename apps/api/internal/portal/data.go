@@ -281,7 +281,9 @@ func (s *Service) downloadDocument(w http.ResponseWriter, r *http.Request, sess 
 	if err != nil {
 		return err
 	}
-	if r.URL.Query().Get("private_grant") == "1" {
+	privateContent := r.URL.Query().Get("private_content") == "1"
+	privateGrant := r.URL.Query().Get("private_grant") == "1"
+	if privateGrant || privateContent {
 		if sess.PreviewBy != "" {
 			return store.ErrNotFound
 		}
@@ -289,9 +291,11 @@ func (s *Service) downloadDocument(w http.ResponseWriter, r *http.Request, sess 
 		if err != nil {
 			return err
 		}
-		w.Header().Set("Cache-Control", "no-store")
-		auth.WriteJSON(w, http.StatusOK, data(grant))
-		return nil
+		if privateGrant {
+			w.Header().Set("Cache-Control", "no-store")
+			auth.WriteJSON(w, http.StatusOK, data(grant))
+			return nil
+		}
 	}
 	err = s.db.Tx(r.Context(), func(q store.Q) error {
 		if sess.PreviewBy != "" {
@@ -311,10 +315,10 @@ func (s *Service) downloadDocument(w http.ResponseWriter, r *http.Request, sess 
 	if err != nil {
 		return err
 	}
-	if d.ExpiresAt != nil {
-		if !d.ExpiresAt.After(s.now()) {
-			return store.ErrNotFound
-		}
+	if d.ExpiresAt != nil && !d.ExpiresAt.After(s.now()) {
+		return store.ErrNotFound
+	}
+	if privateContent || d.ExpiresAt != nil {
 		return storage.ServeDirect(w, r, s.files, d.ObjectKey, d.Name, d.ContentType)
 	}
 	return storage.Serve(w, r, s.files, sess.Workspace.ID, d.ObjectKey, d.Name, d.ContentType)
