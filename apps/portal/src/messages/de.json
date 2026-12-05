@@ -187,7 +187,7 @@
   "invoiceNumber": "Rechnung {number}",
   "payInvoice": "Rechnung {number} bezahlen",
   "pay": "Bezahlen",
-  "quoteTitle": "Preisangebot {name}",
+  "quoteTitle": "Offerte {name}",
   "payWithTheQRBillSteps": "Öffnen Sie das PDF und scannen Sie den QR-Code auf dem Zahlteil mit Ihrer Banking-App. Betrag und Referenz werden automatisch übernommen.",
   "useCurrentBalanceWhenPaying": "Verwenden Sie den hier angezeigten offenen Betrag und die Zahlungsangaben im PDF. Bei Fragen wenden Sie sich an Ihren Lieferanten.",
   "askSupplierForPaymentDetails": "Wenden Sie sich für Zahlungsangaben an Ihren Lieferanten.",
