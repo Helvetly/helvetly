@@ -11,6 +11,7 @@ import { PrivateNewDraft } from '@/components/invoices/private-new-draft'
 import { InvoiceLineSummary } from '@/components/invoices/invoice-detail'
 import type { Invoice } from '@/lib/invoices'
 import { translate } from '@/lib/i18n'
+import { privateDraftPDF } from '@/lib/private-invoice-preview'
 import { useCan } from '@/lib/permissions'
 import { privateFileUploads } from '@/lib/private-file'
 import { useLoadedSession } from '@/lib/queries'
@@ -173,6 +174,15 @@ function Snapshot({ workspace, user }: { workspace: string; user: string }) {
               }} />
             </label>))}
         </>}
+        {invoice.status === 'draft' && <button type="button" disabled={busy} onClick={async event => {
+          const button = event.currentTarget
+          setBusy(true)
+          setFailed(false)
+          try {
+            const pdf = await privateDraftPDF(invoice)
+            if (button.isConnected) downloadFile(pdf)
+          } catch { setFailed(true) } finally { setBusy(false) }
+        }}>{translate('pdfPreview')}</button>}
         <InvoiceLineSummary invoice={invoice} />
         {invoice.footer && <p className="whitespace-pre-wrap">{invoice.footer}</p>}
         <details>

@@ -1,4 +1,4 @@
-import { fromCents, toCents, type InvoiceInput, type Totals } from './invoices'
+import { fromCents, toCents, type Invoice, type InvoiceInput, type Totals } from './invoices'
 
 type Calculation = {
   ExchangeRate?: string
@@ -40,6 +40,25 @@ export async function privateInvoicePreview(input: Partial<InvoiceInput>, signal
       rounding_amount: t.RoundingAmount, payable_total: fromCents(toCents(t.Total) + toCents(t.RoundingAmount)),
       lines: t.Amounts.map((amount, i) => ({ amount, position: i + 1 })),
     }
+  } finally {
+    channel.port1.close()
+    worker.terminate()
+  }
+}
+
+
+export async function privateDraftPDF(invoice: Invoice) {
+  const worker = new Worker('/private-invoice-preview/worker.js?pdf')
+  const channel = new MessageChannel()
+  try {
+    return await new Promise<File>((resolve, reject) => {
+      worker.onerror = reject
+      channel.port1.onmessageerror = reject
+      channel.port1.onmessage = ({ data }) => data instanceof File
+        ? resolve(data)
+        : reject(new Error('Invalid draft PDF'))
+      worker.postMessage(invoice, [channel.port2])
+    })
   } finally {
     channel.port1.close()
     worker.terminate()

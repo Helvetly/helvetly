@@ -241,6 +241,12 @@ test('a delayed settings save preserves the newer revision verified in another t
     await tab.getByLabel('Open encrypted snapshot', { exact: true }).setInputFiles(key)
     await expect(tab.getByText('Second edit', { exact: true })).toBeVisible()
     expect(JSON.parse(await tab.locator('pre').textContent() ?? '').footer).toBe('Second edit')
+    const downloading = tab.waitForEvent('download')
+    await tab.getByRole('button', { name: 'PDF preview' }).click()
+    const download = await downloading
+    expect(download.suggestedFilename()).toBe('draft.pdf')
+    const pdf = await readFile((await download.path())!)
+    expect(pdf.subarray(0, 5).toString()).toBe('%PDF-')
     expect(standardReads).toEqual([])
   } finally {
     release.resolve()
