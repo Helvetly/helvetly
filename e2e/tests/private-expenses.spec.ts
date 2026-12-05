@@ -186,6 +186,17 @@ test('a workspace reader cannot open another member’s personal expense by its 
     const readerKey = { ...key, buffer: randomBytes(32) }
     await page.locator('input[name=key]').setInputFiles(key)
     const receipt = { name: 'shared-receipt.txt', mimeType: 'text/plain', buffer: randomBytes(64) }
+    const exposed: string[] = []
+    reader.context.on('request', request => {
+      const url = new URL(request.url())
+      if (!['https:', 'http:'].includes(url.protocol)) return
+      const metadata = Buffer.from(decodeURI(url.href) + JSON.stringify(request.headers()))
+      const body = request.postDataBuffer()
+      const privateValues = ['Confidential supplier', receipt.name, receipt.buffer, receipt.buffer.toString('base64'),
+        readerKey.buffer, readerKey.buffer.toString('base64')]
+      if (url.origin !== new URL(baseURL!).origin || /^\/api\/v1\/expenses(?:\/|$)/.test(url.pathname) ||
+        privateValues.some(value => metadata.includes(value) || body?.includes(value))) exposed.push(url.pathname)
+    })
     await page.locator('input[name=receipt]').setInputFiles(receipt)
     const write = page.context().waitForEvent('response', r => r.url().endsWith('/expense-draft'))
     await page.locator('form button[type=submit]').click()
@@ -274,6 +285,7 @@ test('a workspace reader cannot open another member’s personal expense by its 
     await expect(reader.page.locator('form [role=alert]')).toBeVisible()
     await expect(file).toHaveCount(0)
 
+    expect(exposed).toEqual([])
   } finally {
     await reader.context.close()
   }
