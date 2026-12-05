@@ -211,6 +211,24 @@ func TestPrivateRecordHTTP(t *testing.T) {
 	call(owner, "DELETE", owner.csrf, 204, nil)
 	path = itemPath + "/invoice-grant"
 	call(member, "GET", "", 404, nil)
+	// Revoking the last grant must not make its parent readable through the personal route.
+	if _, err := raw.Exec(t.Context(), "UPDATE workspace_members SET role='member',scopes=ARRAY['read:expenses'] WHERE workspace_id=$1 AND user_id=$2", ws, owner.userID); err != nil {
+		t.Fatal(err)
+	}
+	path = itemPath
+	call(owner, "GET", "", 404, nil)
+	path = base + "?record=" + address.Record
+	if err := json.Unmarshal(call(owner, "GET", "", 200, nil), &listing); err != nil {
+		t.Fatal(err)
+	}
+	for _, entry := range listing.Data {
+		if entry.Revision == address.Revision {
+			t.Fatal("restricted root listed")
+		}
+	}
+	if _, err := raw.Exec(t.Context(), "UPDATE workspace_members SET role='owner',scopes=NULL WHERE workspace_id=$1 AND user_id=$2", ws, owner.userID); err != nil {
+		t.Fatal(err)
+	}
 	path = itemPath + "/invoice-grants/" + member.userID
 	call(owner, "PUT", owner.csrf, 204, grant)
 	if _, err := raw.Exec(t.Context(), "DELETE FROM workspace_members WHERE workspace_id=$1 AND user_id=$2", ws, member.userID); err != nil {

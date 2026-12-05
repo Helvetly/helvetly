@@ -22,7 +22,7 @@ func (s *Store) AddPrivateRevision(ctx context.Context, workspace, user, record,
 
 func (q Q) PrivateRevision(ctx context.Context, workspace, user, record, revision string, canReadInvoices bool) ([]byte, error) {
 	var b []byte
-	err := q.db.QueryRow(ctx, `SELECT envelope FROM private_record_revisions WHERE workspace_id=$1 AND created_by=$2 AND record_id=$3 AND revision_id=$4 AND (parent_revision_id IS NULL OR $5)`, workspace, user, record, revision, canReadInvoices).Scan(&b)
+	err := q.db.QueryRow(ctx, `SELECT envelope FROM private_record_revisions WHERE workspace_id=$1 AND created_by=$2 AND record_id=$3 AND revision_id=$4 AND (NOT requires_invoice_read OR $5)`, workspace, user, record, revision, canReadInvoices).Scan(&b)
 	return b, err
 }
 
@@ -36,7 +36,7 @@ func (q Q) PrivateRevisionAddresses(ctx context.Context, workspace, user, afterR
  WHERE workspace_id=$1 AND created_by=$2 AND (record_id,revision_id)>($3::uuid,$4::uuid)
  `
 	if !canReadInvoices {
-		query += " AND parent_revision_id IS NULL"
+		query += " AND NOT requires_invoice_read"
 	}
 	args := []any{workspace, user, afterRecord, afterRevision}
 	if selectedRecord != "" {
@@ -61,12 +61,13 @@ func (q Q) PrivateRevisionAddresses(ctx context.Context, workspace, user, afterR
 
 // GrantPrivateRevision accepts retries of the same signed grant and only the revision author's writes.
 func (q Q) GrantPrivateRevision(ctx context.Context, workspace, author, record, revision, recipient string, grant []byte) (bool, error) {
-	tag, err := q.db.Exec(ctx, `INSERT INTO private_revision_grants (workspace_id,record_id,revision_id,recipient_id,envelope)
+	tag, err := q.db.Exec(ctx, `WITH granted AS (INSERT INTO private_revision_grants (workspace_id,record_id,revision_id,recipient_id,envelope)
  SELECT r.workspace_id,r.record_id,r.revision_id,m.user_id,$6 FROM private_record_revisions r
  JOIN workspace_members m ON m.workspace_id=r.workspace_id AND m.user_id=$5
  WHERE r.workspace_id=$1 AND r.created_by=$2 AND r.record_id=$3 AND r.revision_id=$4
  ON CONFLICT (workspace_id,record_id,revision_id,recipient_id) DO UPDATE SET envelope=EXCLUDED.envelope
- WHERE private_revision_grants.envelope=EXCLUDED.envelope`, workspace, author, record, revision, recipient, grant)
+ WHERE private_revision_grants.envelope=EXCLUDED.envelope RETURNING workspace_id,record_id,revision_id)
+ UPDATE private_record_revisions r SET requires_invoice_read=true FROM granted g WHERE (r.workspace_id,r.record_id,r.revision_id)=(g.workspace_id,g.record_id,g.revision_id)`, workspace, author, record, revision, recipient, grant)
 	return tag.RowsAffected() == 1, err
 }
 func (q Q) GrantedPrivateRevision(ctx context.Context, workspace, recipient, record, revision string) ([]byte, error) {
@@ -95,8 +96,9 @@ func (q Q) AppendGrantedInvoiceRevision(ctx context.Context, workspace, user, re
 	if err != nil || !allowed {
 		return false, err
 	}
-	tag, err := q.db.Exec(ctx, `INSERT INTO private_record_revisions(workspace_id,created_by,record_id,parent_revision_id,revision_id,envelope)
- VALUES ($1,$2,$3,$4,$5,$6) ON CONFLICT DO NOTHING`, workspace, user, record, parent, revision, envelope)
+	tag, err := q.db.Exec(ctx, `WITH appended AS (INSERT INTO private_record_revisions(workspace_id,created_by,record_id,parent_revision_id,revision_id,envelope,requires_invoice_read)
+ VALUES ($1,$2,$3,$4,$5,$6,true) ON CONFLICT DO NOTHING RETURNING workspace_id,record_id,parent_revision_id)
+ UPDATE private_record_revisions r SET requires_invoice_read=true FROM appended a WHERE (r.workspace_id,r.record_id,r.revision_id)=(a.workspace_id,a.record_id,a.parent_revision_id)`, workspace, user, record, parent, revision, envelope)
 	if err != nil || tag.RowsAffected() == 1 {
 		return tag.RowsAffected() == 1, err
 	}
