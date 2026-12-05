@@ -29,6 +29,9 @@ func memberRead[T any](ctx context.Context, db *store.Store, s store.Session, re
 			return err
 		}
 		var allowed []string
+		if role == "owner" {
+			allowed = append(allowed, "invoice-numbering")
+		}
 		for _, candidate := range []string{"invoices", "expenses", "invoice-settings"} {
 			if permissions.Allows(role, scopes, "read:"+candidate) {
 				allowed = append(allowed, candidate)
@@ -191,7 +194,12 @@ func Register(mux *http.ServeMux, db *store.Store, authentication *auth.Service)
 				return
 			}
 			scope := r.Header.Get("X-Helvetly-Revision-Scope")
-			if scope != "" && scope != "invoices" && scope != "expenses" && scope != "invoice-settings" {
+			numberingRoot := r.Pattern == "PUT /api/v1/private-records/{workspace}/{record}/{revision}/invoice-numbering"
+			if numberingRoot && scope != "invoice-numbering" {
+				w.WriteHeader(http.StatusBadRequest)
+				return
+			}
+			if scope != "" && scope != "invoices" && scope != "expenses" && scope != "invoice-settings" && !numberingRoot {
 				w.WriteHeader(400)
 				return
 			}
@@ -223,7 +231,10 @@ func Register(mux *http.ServeMux, db *store.Store, authentication *auth.Service)
 				if err != nil {
 					return err
 				}
-				if scope != "" && !permissions.Allows(role, scopes, action+scope) {
+				if numberingRoot && role != "owner" {
+					return nil
+				}
+				if !numberingRoot && scope != "" && !permissions.Allows(role, scopes, action+scope) {
 					return nil
 				}
 				added, err := q.AddPrivateRevisionTx(ctx, s.Workspace.ID, s.User.ID, record, revision, b, scope)
@@ -408,6 +419,7 @@ func Register(mux *http.ServeMux, db *store.Store, authentication *auth.Service)
 	)
 	mux.Handle("GET /api/v1/private-records/{workspace}/{record}/{revision}", handle)
 	mux.Handle("PUT /api/v1/private-records/{workspace}/{record}/{revision}", handle)
+	mux.Handle("PUT /api/v1/private-records/{workspace}/{record}/{revision}/invoice-numbering", handle)
 	mux.Handle("PUT /api/v1/private-records/{workspace}/{record}/{revision}/invoice-draft", handle)
 	mux.Handle("PUT /api/v1/private-records/{workspace}/{record}/{revision}/expense-draft", handle)
 	mux.Handle("PUT /api/v1/private-records/{workspace}/{record}/{revision}/invoice-parent/{parent}", handle)

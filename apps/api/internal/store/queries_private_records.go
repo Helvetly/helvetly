@@ -24,7 +24,7 @@ func (q Q) AddPrivateRevisionTx(ctx context.Context, workspace, user, record, re
 	}
 	tag, err := q.db.Exec(ctx, `INSERT INTO private_record_revisions (workspace_id,created_by,record_id,revision_id,envelope,read_resource)
  SELECT $1,$2,$3,$4,$5,$6 WHERE NOT EXISTS (
- SELECT 1 FROM private_record_revisions WHERE workspace_id=$1 AND record_id=$3 AND (invoice_number_tag IS NOT NULL OR created_by IS DISTINCT FROM $2 OR (read_resource <> '' AND read_resource <> $6)))
+ SELECT 1 FROM private_record_revisions WHERE workspace_id=$1 AND record_id=$3 AND ($6='invoice-numbering' OR invoice_number_tag IS NOT NULL OR created_by IS DISTINCT FROM $2 OR (read_resource <> '' AND read_resource <> $6)))
  ON CONFLICT DO NOTHING`, workspace, user, record, revision, envelope, resource)
 	return tag.RowsAffected() == 1, err
 }
@@ -40,7 +40,7 @@ func (q Q) ReplayPrivateRevision(ctx context.Context, workspace, user, record, r
 	var ok bool
 	err := q.db.QueryRow(ctx, `WITH tightened AS (
  UPDATE private_record_revisions SET read_resource=$6
- WHERE workspace_id=$1 AND created_by=$2 AND record_id=$3 AND revision_id=$4 AND envelope=$5 AND read_resource='' AND $6<>''
+ WHERE workspace_id=$1 AND created_by=$2 AND record_id=$3 AND revision_id=$4 AND envelope=$5 AND read_resource='' AND $6 NOT IN ('','invoice-numbering')
  RETURNING 1)
  SELECT EXISTS(SELECT FROM tightened) OR EXISTS(SELECT FROM private_record_revisions
  WHERE workspace_id=$1 AND created_by=$2 AND record_id=$3 AND revision_id=$4 AND envelope=$5 AND read_resource=$6)`, workspace, user, record, revision, envelope, resource).Scan(&ok)

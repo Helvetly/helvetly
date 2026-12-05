@@ -205,6 +205,20 @@ func TestPrivateRecordHTTP(t *testing.T) {
 	call(member, "PUT", member.csrf, 204, body)
 	setScopes([]string{"read:invoices"})
 	call(member, "PUT", member.csrf, 403, body)
+	numbering := base + "/ffe49a05-5f97-48d8-8093-b1c47c96c843/" + address.Revision
+	path = numbering
+	scopeHeader = "invoice-numbering"
+	call(owner, "PUT", owner.csrf, 400, body)
+	path += "/invoice-numbering"
+	call(member, "PUT", member.csrf, 403, body)
+	call(owner, "PUT", owner.csrf, 201, body)
+	call(owner, "PUT", owner.csrf, 204, body)
+	call(owner, "PUT", owner.csrf, 409, changed)
+	path = base + "/60bb242e-c127-43d0-9d41-3c706384d1ac/" + address.Revision + "/invoice-numbering"
+	call(owner, "PUT", owner.csrf, 409, body)
+	path = numbering
+	call(owner, "GET", "", 200, nil)
+	call(member, "GET", "", 404, nil)
 	settingsPath := base + "/651f3ea4-4158-4f8e-9130-5e13102010d1/" + address.Revision
 	path = settingsPath
 	scopeHeader = "invoice-settings"
@@ -519,7 +533,7 @@ func TestPrivateRecordHTTP(t *testing.T) {
 		}
 	}
 	var data []byte
-	if err := raw.QueryRow(t.Context(), exportQuery, ws).Scan(&data); err != nil {
+	if err := raw.QueryRow(t.Context(), "SELECT payload FROM ("+exportQuery+") exported(payload) WHERE payload->>'record_id'=$2 AND payload->>'revision_id'=$3", ws, address.Record, address.Revision).Scan(&data); err != nil {
 		t.Fatal(err)
 	}
 	var row struct {
