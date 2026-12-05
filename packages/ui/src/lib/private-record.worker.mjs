@@ -124,9 +124,13 @@ async function localOperation(data, verifiedReceipt, expenseParent) {
   const download = data.operation === 'downloadFile' || grantFile || openGrant
   let encryptionContext =
     upload || download ? { ...data.context, record: 'file:' + record } : data.context
+  const ownerNumberTag = data.operation === 'ownerInvoiceNumberTag'
+  if (ownerNumberTag || grantResource === 'invoice-numbering' || (data.operation === 'push' && data.copyScope === 'invoice-numbering')) {
+    encryptionContext = { ...data.context, record: 'invoice-numbering:' + record }
+  }
   const discoverDraft = data.operation === 'classifyDiscoveredDraft'
   const classifyDraft = discoverDraft || data.operation === 'classifyInvoiceDraft'
-  const remote = classifyDraft || ['push', 'pull', 'resumePush', 'resumeSnapshotCopy'].includes(data.operation)
+  const remote = ownerNumberTag || classifyDraft || ['push', 'pull', 'resumePush', 'resumeSnapshotCopy'].includes(data.operation)
   let url
   const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/
   if (remote || upload || download || grantMember || openMember) {
@@ -219,14 +223,15 @@ async function localOperation(data, verifiedReceipt, expenseParent) {
     const personal = entry instanceof Blob
     if (
       !personal &&
-      ((!['expenses', 'invoices', 'invoice-settings'].includes(entry?.scope) &&
+      ((!['expenses', 'invoices', 'invoice-settings', 'invoice-numbering'].includes(entry?.scope) &&
         !uuid.test(entry?.parent)) ||
         !(entry.signed instanceof Blob))
     )
       throw new Error('Invalid pending revision')
     const signed = personal ? entry : entry.signed
     let destination = url
-    if (entry.newInvoice) destination += '/invoice-draft'
+    if (entry.scope === 'invoice-numbering') destination += '/invoice-numbering'
+    else if (entry.newInvoice) destination += '/invoice-draft'
     else if (entry.newExpense) destination += '/expense-draft'
     else if (entry.parent) destination += '/invoice-parent/' + entry.parent
     const put = () =>
@@ -447,7 +452,7 @@ async function localOperation(data, verifiedReceipt, expenseParent) {
       ? await devicePair('ML-DSA-65', 'verify', 'sign', data.operation === 'push' || upload)
       : undefined
   if (
-    data.operation === 'pull' ||
+    ownerNumberTag || data.operation === 'pull' ||
     classifyDraft ||
     download ||
     grantMember ||
@@ -470,7 +475,7 @@ async function localOperation(data, verifiedReceipt, expenseParent) {
         redirect: 'error',
         cache: 'no-store',
         headers:
-          grantMember || openMember || classifyDraft || (data.operation === 'pull' && data.user)
+          grantMember || openMember || ownerNumberTag || classifyDraft || (data.operation === 'pull' && data.user)
             ? { 'X-Helvetly-User': data.user }
             : download
               ? { 'X-Helvetly-Workspace': workspace, 'X-Helvetly-User': data.user }
@@ -636,7 +641,7 @@ async function localOperation(data, verifiedReceipt, expenseParent) {
             envelope,
           )
         : await openRecord(keys.privateKey, encryptionContext, envelope)
-    if (data.operation === 'openGrantedNumberTag') {
+    if (ownerNumberTag || data.operation === 'openGrantedNumberTag') {
       return privateInvoiceNumberTag(new Uint8Array(plaintext), workspace, data.number)
     }
     if (recoverConflict) {
@@ -1543,12 +1548,23 @@ async function runOperation(data) {
         result = true
         break
       }
+      case 'initializeInvoiceNumbering': {
+        const secret = crypto.getRandomValues(new Uint8Array(32))
+        try {
+          await localOperation({ ...data, operation: 'push', copyScope: 'invoice-numbering', plaintext: secret })
+        } finally {
+          secret.fill(0)
+        }
+        result = true
+        break
+      }
       case 'invoiceEditConflicts':
       case 'recoverInvoiceEdit':
       case 'grantSettingsRevision':
       case 'openGrantedSettingsRevision':
       case 'grantExpenseRevision':
       case 'openGrantedExpenseRevision':
+      case 'ownerInvoiceNumberTag':
       case 'grantNumberingRevision':
       case 'openGrantedNumberTag':
       case 'grantInvoiceRevision':

@@ -9,6 +9,8 @@ const require = createRequire(new URL('../e2e/package.json', import.meta.url))
 const { chromium } = require('@playwright/test')
 let uploaded
 let lostResponse
+let numberingEnvelope
+let numberingPath
 let settingsGrant
 let invoiceGrant
 let settingsReads = 0
@@ -81,6 +83,25 @@ const server = createServer(async (request, response) => {
   }
   if (request.method === 'GET' && settingsRoots.has(request.url)) {
     response.end(settingsRoots.get(request.url).bytes)
+    return
+  }
+  if (request.method === 'PUT' && request.url.endsWith('/invoice-numbering')) {
+    assert.equal(request.headers['x-helvetly-revision-scope'], 'invoice-numbering')
+    const chunks = []
+    for await (const chunk of request) chunks.push(chunk)
+    const received = Buffer.concat(chunks)
+    if (numberingEnvelope) {
+      assert.deepEqual(received, numberingEnvelope)
+      response.writeHead(204).end()
+    } else {
+      numberingEnvelope = received
+      numberingPath = request.url.slice(0, -'/invoice-numbering'.length)
+      response.destroy()
+    }
+    return
+  }
+  if (request.method === 'GET' && request.url === numberingPath) {
+    response.end(numberingEnvelope)
     return
   }
   if (request.url.startsWith('/api/v1/private-records/')) {
@@ -582,6 +603,13 @@ try {
     const memberSecret = Array.from(crypto.getRandomValues(new Uint8Array(32)))
     const owner = (op, input) => invoke(page, 'member-a', unlock, op, input)
     const member = (op, input) => invoke(recipientPage, 'member-b', memberSecret, op, input)
+    const numbering = { workspace: 'firm', record: crypto.randomUUID(), revision: crypto.randomUUID() }
+    assert.equal(await owner('initializeInvoiceNumbering', { context: numbering }), true)
+    const tagInput = { context: numbering, number: '2026/001' }
+    const tag = await owner('ownerInvoiceNumberTag', tagInput)
+    assert.equal(Object.keys(tag).length, 32)
+    assert.deepEqual(await owner('ownerInvoiceNumberTag', tagInput), tag)
+    assert.ok((await owner('pull', { context: numbering })).error)
     const checkpoint = { workspace: 'firm', record: crypto.randomUUID(), revision: crypto.randomUUID() }
     for (const root of [checkpoint, { ...checkpoint, record: crypto.randomUUID() }]) {
       await owner('push', { context: root, plaintext: Array.from(new TextEncoder().encode(JSON.stringify({
