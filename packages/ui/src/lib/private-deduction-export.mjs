@@ -1,4 +1,4 @@
-import { strToU8, zipSync } from 'fflate'
+import { Zip, ZipPassThrough } from 'fflate'
 import categories from '../../../../apps/api/internal/expenses/deductions.json' with { type: 'json' }
 
 const columns = ['number', 'document_date', 'deduction_category', 'supplier', 'description', 'currency',
@@ -13,7 +13,24 @@ function cell(value) {
 export async function exportDeductionYear(data, run) {
   const year = String(data.year)
   if (!/^20\d\d$|^2100$/.test(year)) throw new Error('Invalid tax year')
-  const archive = Object.create(null)
+  const chunks = []
+  const names = new Set()
+  let size = 0
+  const archive = new Zip((error, bytes) => {
+    if (error) throw error
+    size += bytes.length
+    if (size >= 0xffffffff) throw new Error('Archive exceeds ZIP32 size')
+    chunks.push(new Blob([bytes]))
+  })
+  async function append(path, file) {
+    if (names.has(path) || names.size >= 65534 || file.size >= 0xffffffff - size)
+      throw new Error('Invalid ZIP32 entry')
+    names.add(path)
+    const entry = new ZipPassThrough(path)
+    archive.add(entry)
+    for await (const bytes of file.stream()) entry.push(bytes)
+    entry.push(new Uint8Array(), true)
+  }
   const rows = []
   const seen = new Set()
   let after = null
@@ -29,8 +46,8 @@ export async function exportDeductionYear(data, run) {
       for (const [index, file] of files.entries()) {
         const safe = file.name.replace(/[/\\\u0000-\u001f]/g, '-').replace(/^[. ]+|[. ]+$/g, '') || 'receipt'
         const path = 'receipts/' + (e.number || item.record) + '-' + (index + 1) + '-' + safe
-        if (Object.hasOwn(archive, path) || !/^[a-zA-Z0-9_-]+$/.test(String(e.number || item.record))) throw new Error('Invalid receipt path')
-        archive[path] = new Uint8Array(await file.arrayBuffer())
+        if (!/^[a-zA-Z0-9_-]+$/.test(String(e.number || item.record))) throw new Error('Invalid receipt path')
+        await append(path, file)
         paths.push(path)
       }
       rows.push([e.number, e.document_date, categories.find(c => c.id === e.deduction_category)?.label ?? e.deduction_category,
@@ -41,6 +58,7 @@ export async function exportDeductionYear(data, run) {
   } while (after)
   rows.sort((a, b) => a[1].localeCompare(b[1]) || (a[0] ?? 0) - (b[0] ?? 0))
   const name = 'private-deductions-' + year
-  archive[name + '.csv'] = strToU8('\uFEFF' + [columns, ...rows].map(row => row.map(cell).join(',')).join('\n') + '\n')
-  return new File([zipSync(archive, { level: 0 })], name + '.zip', { type: 'application/zip' })
+  await append(name + '.csv', new Blob(['\uFEFF' + [columns, ...rows].map(row => row.map(cell).join(',')).join('\n') + '\n']))
+  archive.end()
+  return new File(chunks, name + '.zip', { type: 'application/zip' })
 }
