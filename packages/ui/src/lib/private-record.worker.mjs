@@ -270,7 +270,24 @@ async function localOperation(data) {
       tx.oncomplete = resolve
       tx.onabort = () => reject(tx.error)
     })
-    addresses.forEach((address, i) => tx.objectStore('keys').add(rows[i], address))
+    const store = tx.objectStore('keys')
+    addresses.forEach((address, i) => {
+      const request = store.get(address)
+      request.onsuccess = () => {
+        if (!request.result) {
+          store.add(rows[i], address)
+          return
+        }
+        for (const field of ['spki', 'iv', 'wrapped']) {
+          const saved = new Uint8Array(request.result[field])
+          const incoming = new Uint8Array(rows[i][field])
+          if (saved.length !== incoming.length || !saved.every((byte, index) => byte === incoming[index])) {
+            tx.abort()
+            return
+          }
+        }
+      }
+    })
     await done
     return
   }
