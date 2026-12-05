@@ -42,3 +42,21 @@ func (q Q) PrivateRevisionAddresses(ctx context.Context, workspace, user, afterR
 	}
 	return addresses, rows.Err()
 }
+
+// GrantPrivateRevision accepts retries of the same signed grant and only the revision author's writes.
+func (q Q) GrantPrivateRevision(ctx context.Context, workspace, author, record, revision, recipient string, grant []byte) (bool, error) {
+	tag, err := q.db.Exec(ctx, `INSERT INTO private_revision_grants (workspace_id,record_id,revision_id,recipient_id,envelope)
+ SELECT r.workspace_id,r.record_id,r.revision_id,m.user_id,$6 FROM private_record_revisions r
+ JOIN workspace_members m ON m.workspace_id=r.workspace_id AND m.user_id=$5
+ WHERE r.workspace_id=$1 AND r.created_by=$2 AND r.record_id=$3 AND r.revision_id=$4
+ ON CONFLICT (workspace_id,record_id,revision_id,recipient_id) DO UPDATE SET envelope=EXCLUDED.envelope
+ WHERE private_revision_grants.envelope=EXCLUDED.envelope`, workspace, author, record, revision, recipient, grant)
+	return tag.RowsAffected() == 1, err
+}
+func (q Q) GrantedPrivateRevision(ctx context.Context, workspace, recipient, record, revision string) ([]byte, error) {
+	var bundle []byte
+	err := q.db.QueryRow(ctx, `SELECT g.envelope || r.envelope FROM private_revision_grants g
+ JOIN private_record_revisions r USING (workspace_id,record_id,revision_id)
+ WHERE g.workspace_id=$1 AND g.recipient_id=$2 AND g.record_id=$3 AND g.revision_id=$4`, workspace, recipient, record, revision).Scan(&bundle)
+	return bundle, err
+}

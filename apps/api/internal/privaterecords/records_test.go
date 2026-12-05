@@ -7,6 +7,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"helvetly.com/api/internal/auth"
 	"helvetly.com/api/internal/config"
 	"helvetly.com/api/internal/store"
@@ -130,6 +131,25 @@ func TestPrivateRecordHTTP(t *testing.T) {
 	path += "&after_revision=" + address.Revision
 	if err := json.Unmarshal(call(owner, "GET", "", 200, nil), &listing); err != nil || len(listing.Data) != 0 {
 		t.Fatal("cursor repeated a revision")
+	}
+	path = itemPath
+	grant := make([]byte, 6432)
+	grant[0] = 2
+	path = itemPath + "/grant"
+	call(member, "GET", "", 404, nil)
+	path = itemPath + "/grants/" + member.userID
+	call(member, "PUT", member.csrf, 409, grant)
+	call(owner, "PUT", owner.csrf, 204, grant)
+	path = itemPath + "/grant"
+	if !bytes.Equal(call(member, "GET", "", 200, nil), append(bytes.Clone(grant), body...)) {
+		t.Fatal("incorrect grant bundle")
+	}
+	call(owner, "GET", "", 404, nil)
+	if _, err := raw.Exec(t.Context(), "DELETE FROM workspace_members WHERE workspace_id=$1 AND user_id=$2", ws, member.userID); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := db.GrantedPrivateRevision(t.Context(), ws, member.userID, address.Record, address.Revision); !errors.Is(err, store.ErrNotFound) {
+		t.Fatal("grant survived membership removal", err)
 	}
 	path = itemPath
 	var stored []byte

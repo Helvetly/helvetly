@@ -111,6 +111,59 @@ func Register(mux *http.ServeMux, db *store.Store, authentication *auth.Service)
 		w.Write(b)
 	})
 	const path = "/api/v1/private-records/{workspace}/{record}/{revision}"
+	mux.Handle("PUT "+path+"/grants/{recipient}", authentication.SignedIn(func(w http.ResponseWriter, r *http.Request, s store.Session) {
+		w.Header().Set("Cache-Control", "no-store")
+		if r.PathValue("workspace") != s.Workspace.ID || !uuid.MatchString(r.PathValue("record")) || !uuid.MatchString(r.PathValue("revision")) {
+			w.WriteHeader(404)
+			return
+		}
+		if r.Header.Get("X-Helvetly-User") != s.User.ID {
+			w.WriteHeader(403)
+			return
+		}
+		if r.Header.Get("Content-Type") != "application/octet-stream" {
+			w.WriteHeader(415)
+			return
+		}
+		grant, err := io.ReadAll(http.MaxBytesReader(w, r.Body, 6432))
+		if err != nil || len(grant) != 6432 || grant[0] != 2 {
+			w.WriteHeader(400)
+			return
+		}
+		ok, err := db.GrantPrivateRevision(r.Context(), s.Workspace.ID, s.User.ID, r.PathValue("record"), r.PathValue("revision"), r.PathValue("recipient"), grant)
+		if err != nil {
+			w.WriteHeader(500)
+			return
+		}
+		if !ok {
+			w.WriteHeader(409)
+			return
+		}
+		w.WriteHeader(204)
+	}))
+	mux.Handle("GET "+path+"/grant", authentication.SignedIn(func(w http.ResponseWriter, r *http.Request, s store.Session) {
+		w.Header().Set("Cache-Control", "no-store")
+		if r.PathValue("workspace") != s.Workspace.ID || !uuid.MatchString(r.PathValue("record")) || !uuid.MatchString(r.PathValue("revision")) {
+			w.WriteHeader(404)
+			return
+		}
+		if r.Header.Get("X-Helvetly-User") != s.User.ID {
+			w.WriteHeader(403)
+			return
+		}
+		bundle, err := db.GrantedPrivateRevision(r.Context(), s.Workspace.ID, s.User.ID, r.PathValue("record"), r.PathValue("revision"))
+		if errors.Is(err, store.ErrNotFound) {
+			w.WriteHeader(404)
+			return
+		}
+		if err != nil {
+			w.WriteHeader(500)
+			return
+		}
+		w.Header().Set("Content-Type", "application/octet-stream")
+		w.Header().Set("X-Content-Type-Options", "nosniff")
+		w.Write(bundle)
+	}))
 	mux.Handle("GET "+path, handle)
 	mux.Handle("PUT "+path, handle)
 }
