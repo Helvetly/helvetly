@@ -159,3 +159,20 @@ func (q Q) RequirePrivateDocumentUploads(ctx context.Context, workspace string) 
 	_, err := q.db.Exec(ctx, "UPDATE workspaces SET require_private_document_uploads=true WHERE id=$1 AND NOT require_private_document_uploads", workspace)
 	return err
 }
+
+func (q Q) SetDocumentMemberGrant(ctx context.Context, document, recipient string, envelope []byte) error {
+	_, err := q.db.Exec(ctx, `INSERT INTO private_document_member_grants(document_id,recipient_id,envelope)
+		VALUES ($1,$2,$3) ON CONFLICT (document_id,recipient_id) DO UPDATE SET envelope=EXCLUDED.envelope`, document, recipient, envelope)
+	return err
+}
+
+func (q Q) RevokeDocumentMemberGrant(ctx context.Context, document, recipient string) error {
+	_, err := q.db.Exec(ctx, "DELETE FROM private_document_member_grants WHERE document_id=$1 AND recipient_id=$2", document, recipient)
+	return err
+}
+
+func (q Q) PrivateDocumentMemberGrant(ctx context.Context, document, recipient string) ([]byte, error) {
+	var envelope []byte
+	err := q.db.QueryRow(ctx, "SELECT envelope FROM private_document_member_grants WHERE document_id=$1 AND recipient_id=$2", document, recipient).Scan(&envelope)
+	return envelope, err
+}

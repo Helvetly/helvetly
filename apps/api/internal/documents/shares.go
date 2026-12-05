@@ -11,6 +11,9 @@ import (
 
 // Sharing a document with a client makes it visible in the client portal (docs/portal-contract.md "Staff side").
 func (s *Service) registerShares(handle func(string, handler)) {
+	handle("GET /api/v1/documents/{id}/member-grant", s.memberGrant)
+	handle("PUT /api/v1/documents/{id}/member-grant", s.memberGrant)
+	handle("DELETE /api/v1/documents/{id}/member-grant", s.memberGrant)
 	handle("GET /api/v1/documents/{id}/shares", s.listShares)
 	handle("POST /api/v1/documents/{id}/shares", s.share)
 	// A query, not a path segment: "{id}/shares/{client_id}" overlaps "folders/{id}/star" in ServeMux.

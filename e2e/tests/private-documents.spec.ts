@@ -79,6 +79,24 @@ test('private client attachment is stored encrypted and linked to the selected c
     await ownerPage.getByRole('button', { name: stored.name, exact: true }).click()
     await expect(ownerPage.getByText('Private file operation failed', { exact: true })).toBeVisible()
     expect(ownerDownloads).toEqual([])
+    const owner = await (await api.request.get('/api/v1/session')).json()
+    const endpoint = '/api/v1/documents/' + stored.id + '/member-grant'
+    const headers = { 'X-Helvetly-User': member.id, 'X-Helvetly-Workspace': owner.workspace.id,
+      'X-CSRF-Token': member.api.csrf, 'Content-Type': 'application/octet-stream' }
+    const ownerHeaders = { ...headers, 'X-Helvetly-User': owner.user.id, 'X-CSRF-Token': api.csrf }
+    const grant = randomBytes(6432)
+    grant[0] = 2
+    const target = endpoint + '?recipient=' + owner.user.id
+    expect((await member.api.request.put(target, { headers, data: grant })).status()).toBe(403)
+    await expect(await role(['read:clients', 'read:documents', 'write:documents'])).toBeOK()
+    expect((await api.request.put(endpoint + '?recipient=' + member.id, { headers: ownerHeaders, data: grant })).status()).toBe(403)
+    expect((await member.api.request.put(target, { headers, data: grant })).status()).toBe(204)
+    const received = await api.request.get(endpoint, { headers: ownerHeaders })
+    expect(received.status()).toBe(200)
+    expect((await received.body()).equals(grant)).toBe(true)
+    expect((await member.api.request.get(target, { headers })).status()).toBe(404)
+    expect((await member.api.request.delete(target, { headers })).status()).toBe(204)
+    expect((await api.request.get(endpoint, { headers: ownerHeaders })).status()).toBe(404)
   } finally {
     await member.context.close()
   }
