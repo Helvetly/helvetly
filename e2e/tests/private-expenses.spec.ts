@@ -163,7 +163,7 @@ test('expense permissions control the private draft page for workspace members',
         const identity = JSON.parse(await encoded.inputValue())
         expect(identity.member).toBe(member.id)
         const fingerprint = createHash('sha256').update(Buffer.from(identity.publicKey, 'base64')).digest('hex')
-        await expect(card.getByLabel(/Recipient fingerprint/)).toHaveValue(fingerprint)
+        await expect(card.getByLabel('Confirm this fingerprint with the sender through a separate channel.')).toHaveValue(fingerprint)
       }
       if (scope === 'write:expenses') await expect(supplier).toBeVisible()
       else await expect(supplier).toHaveCount(0)
@@ -230,7 +230,7 @@ test('a workspace reader cannot open another member’s personal expense by its 
     await share.getByRole('button', { name: 'Share', exact: true }).click()
     await expect(share.getByRole('alert')).toBeVisible()
     expect(grantWrites).toBe(0)
-    await share.getByLabel(/Recipient fingerprint/).fill(await card.getByLabel(/Recipient fingerprint/).inputValue())
+    await share.getByLabel(/Recipient fingerprint/).fill(await card.getByLabel('Confirm this fingerprint with the sender through a separate channel.').inputValue())
     await share.getByRole('button', { name: 'Share', exact: true }).click()
     const link = share.getByLabel('Shared expense link')
     await expect(link).toBeVisible()

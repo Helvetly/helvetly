@@ -79,6 +79,7 @@ function Draft({ workspace, user }: { workspace: string; user: string }) {
             vat_category: Number(rate) > 0 ? 'S' : 'O', vat_rate: rate,
             vat_exemption_code: null, vat_exemption_reason: null })),
         }, new AbortController().signal, percent, exchangeRate, paid)
+        if (!form.isConnected) return
         const expense = {
           id: record, status: 'draft', supplier_name: String(values.get('supplier')).trim() || null, currency,
           description: String(values.get('expenseDescription') ?? '').trim() || null,
@@ -97,7 +98,9 @@ function Draft({ workspace, user }: { workspace: string; user: string }) {
           vat_breakdown: totals.vat_breakdown.map(({ rate, taxable_amount, vat_amount }, index) => ({ rate, taxable_amount, vat_amount, deductible_amount: totals.deductible_amounts?.[index] })),
           receipts_count: receipts.length,
         }
-        const remember = () => window.history.replaceState(null, '', '#' + new URLSearchParams({ record, revision }))
+        const remember = () => {
+          if (form.isConnected) window.history.replaceState(null, '', '#' + new URLSearchParams({ record, revision }))
+        }
         try {
           await privateFileRequest(key, { operation: 'createExpenseDraft', user, context, expense, receipts, csrfToken: getCsrfToken() })
         } catch (error) {
@@ -106,8 +109,10 @@ function Draft({ workspace, user }: { workspace: string; user: string }) {
         }
         remember()
       } else if (!address.has('author') && await privateFileRequest(key, { operation: 'pendingExpenseDraft', user, context })) {
+        if (!form.isConnected) return
         await privateFileRequest(key, { operation: 'resumePush', user, context, csrfToken: getCsrfToken() })
       }
+      if (!form.isConnected) return
       const author = address.get('author')
       const fingerprint = String(values.get('fingerprint') ?? '').trim()
       if (address.has('author') && (!author || address.get('workspace') !== workspace || !/^[a-f0-9]{64}$/i.test(fingerprint))) throw new Error()
@@ -115,6 +120,7 @@ function Draft({ workspace, user }: { workspace: string; user: string }) {
         operation: author ? 'readGrantedExpense' : 'readExpenseSnapshot', user, context, expenseId: record, includeFiles: true,
         author, expectedFingerprint: author ? Uint8Array.from(fingerprint.match(/../g)!, pair => parseInt(pair, 16)) : undefined,
       }) as { expense: unknown; files: File[] }
+      if (!form.isConnected) return
       setAttachments(result.files.map(file => ({ url: URL.createObjectURL(file), name: file.name })))
       if (!author && (result.expense as { id: string }).id === record) setOwnRevision(context)
       setSaved(JSON.stringify(result.expense, null, 2))
