@@ -90,7 +90,8 @@ async function localOperation(data) {
   const download = data.operation === 'downloadFile' || grantFile || openGrant
   let encryptionContext =
     upload || download ? { ...data.context, record: 'file:' + record } : data.context
-  const classifyDraft = data.operation === 'classifyInvoiceDraft'
+  const discoverDraft = data.operation === 'classifyDiscoveredDraft'
+  const classifyDraft = discoverDraft || data.operation === 'classifyInvoiceDraft'
   const remote = classifyDraft || ['push', 'pull', 'resumePush'].includes(data.operation)
   let url
   const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/
@@ -442,13 +443,21 @@ async function localOperation(data) {
       return { footer: manifest.invoice.footer }
     }
     if (classifyDraft) {
-      const manifest = JSON.parse(new TextDecoder().decode(plaintext))
+      let manifest
+      try {
+        manifest = JSON.parse(new TextDecoder().decode(plaintext))
+      } catch (error) {
+        if (discoverDraft) return false
+        throw error
+      }
+      if (discoverDraft && manifest?.type !== 'invoice-draft') return false
       if (
         manifest.type !== 'invoice-draft' ||
         manifest.version !== 1 ||
         manifest.invoice?.status !== 'draft' ||
-        typeof data.invoiceId !== 'string' ||
-        manifest.invoice.id !== data.invoiceId ||
+        typeof manifest.invoice.id !== 'string' ||
+        !/^[A-Za-z0-9_-]+$/.test(manifest.invoice.id) ||
+        (!discoverDraft && manifest.invoice.id !== data.invoiceId) ||
         !Array.isArray(manifest.invoice.lines)
       )
         throw new Error('Invalid draft invoice')
@@ -628,6 +637,55 @@ self.onmessage = async ({ data, ports }) => {
     const keys = await device
     let result
     switch (data.operation) {
+      case 'classifyInvoiceDraftPage': {
+        const { workspace } = data.context
+        if (
+          typeof workspace !== 'string' ||
+          !/^[A-Za-z0-9_-]+$/.test(workspace) ||
+          typeof data.user !== 'string' ||
+          !data.user.length
+        )
+          throw new Error('Missing scope')
+        const query = new URLSearchParams()
+        if (data.after) {
+          query.set('after_record', data.after.record)
+          query.set('after_revision', data.after.revision)
+        }
+        const response = await fetch('/api/v1/private-records/' + workspace + '?' + query, {
+          cache: 'no-store',
+          redirect: 'error',
+          headers: { 'X-Helvetly-User': data.user },
+        })
+        if (!response.ok) throw new Error('Private revision listing failed')
+        const { data: addresses } = await response.json()
+        if (!Array.isArray(addresses) || addresses.length > 100)
+          throw new Error('Invalid revision listing')
+        let classified = 0
+        let previous = data.after
+        for (const { record, revision } of addresses) {
+          if (
+            previous &&
+            (record < previous.record ||
+              (record === previous.record && revision <= previous.revision))
+          )
+            throw new Error('Invalid revision order')
+          if (
+            await localOperation({
+              ...data,
+              context: { workspace, record, revision },
+              operation: 'classifyDiscoveredDraft',
+            })
+          )
+            classified++
+          previous = { record, revision }
+        }
+        result = {
+          checked: addresses.length,
+          classified,
+          after: addresses.length === 100 ? previous : null,
+        }
+        break
+      }
       case 'findInvoiceSettings': {
         const { workspace } = data.context
         if (typeof workspace !== 'string' || !/^[A-Za-z0-9_-]+$/.test(workspace))
