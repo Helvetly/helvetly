@@ -1291,7 +1291,7 @@ self.onmessage = async ({ data, ports }) => {
           if (bytes.length !== file.size || (expected && expected !== sha256))
             throw new Error('Receipt verification failed')
           const parts = await copyPrivateFileParts(data, bytes)
-          receipts.push({ file, sha256, parts })
+          receipts.push({ file, sha256, parts, sourceDigestVerified: Boolean(expected) })
         }
         if (
           JSON.stringify(await list()) !== JSON.stringify(files) ||
