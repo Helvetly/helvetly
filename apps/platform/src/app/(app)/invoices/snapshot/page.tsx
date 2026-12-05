@@ -71,6 +71,7 @@ function Snapshot({ workspace, user, canPinReviewer }: Scope) {
     draftGrant: { author: string; expectedFingerprint: Uint8Array }
     reviewedDigest: string
     requestId: string
+    reviewReply: { publicKey: string; proof: string }
   }>()
   const [reviewStatus, setReviewStatus] = useState<'saved' | 'error'>()
 
@@ -101,8 +102,8 @@ function Snapshot({ workspace, user, canPinReviewer }: Scope) {
     setReviewStatus(undefined)
     setBusy(true)
     try {
-      const invoiceId = selected || decodeURIComponent(window.location.hash.slice(1))
-      const grant = new URLSearchParams(invoiceId)
+      const address = selected || window.location.hash.slice(1)
+      const grant = new URLSearchParams(address)
       if (grant.has('issued') && !grant.has('author')) {
         const record = grant.get('record'), revision = grant.get('revision')
         if (grant.get('workspace') !== workspace || !record || !revision) throw new Error()
@@ -126,12 +127,17 @@ function Snapshot({ workspace, user, canPinReviewer }: Scope) {
         if (manifest.type !== 'invoice-draft' || manifest.version !== 1 || manifest.invoice?.status !== 'draft' ||
             !Array.isArray(manifest.invoice.lines)) throw new Error()
         const requestId = grant.get('review')
-        if (requestId && author !== user) setReview({ file, context, draftGrant, reviewedDigest: digest, requestId })
+        if (requestId && author !== user) {
+          const publicKey = grant.get('replyKey'), proof = grant.get('replyProof')
+          if (!publicKey || !proof) throw new Error()
+          setReview({ file, context, draftGrant, reviewedDigest: digest, requestId, reviewReply: { publicKey, proof } })
+        }
         setShared(true)
         setInvoice(manifest.invoice)
         return
       }
       setShared(false)
+      const invoiceId = decodeURIComponent(address)
       const request = { user, invoiceId, context: { workspace } }
       if (!invoiceId) {
         const available = await privateFileRequest(file, { ...request, operation: 'listInvoiceSnapshots' })
@@ -151,7 +157,7 @@ function Snapshot({ workspace, user, canPinReviewer }: Scope) {
 
   return (
     <section>
-      <PrivateWorkspaceRecipient workspace={workspace} user={user} />
+      <PrivateWorkspaceRecipient workspace={workspace} user={user} includeReviewFingerprint />
       <PrivateKeyBackup scanInvoices workspace={workspace} user={user} />
       {canWrite && <PrivateNewDraft key={created} workspace={workspace} user={user} onCreated={(id) => {
         window.history.replaceState(null, '', '#' + id)
@@ -232,7 +238,7 @@ function Snapshot({ workspace, user, canPinReviewer }: Scope) {
         <Button disabled={busy} onClick={() => void submitReview('approve')}>{translate('approvalApprove')}</Button>
         <Button disabled={busy} variant="outline" onClick={() => void submitReview('reject')}>{translate('approvalReject')}</Button>
       </div>}
-      {reviewStatus === 'saved' && <p role="status">{translate('privateReviewRecorded')}</p>}
+      {reviewStatus === 'saved' && <output className="block">{translate('privateReviewRecorded')}</output>}
       {reviewStatus === 'error' && <p role="alert">{translate('privateReviewFailed')}</p>}
         <details>
           <summary>{translate('details')}</summary>

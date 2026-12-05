@@ -36,6 +36,7 @@
   "confirmPrivateKeyFingerprint": "Bevestig deze vingerafdruk bij de afzender via een apart kanaal.",
   "privateReviewFingerprint": "Vingerafdruk van de ondertekeningssleutel. Bevestig deze via een apart kanaal met de beoordelaar.",
   "privateReviewPin": "Vingerafdruk van de beoordelingssleutel (optioneel indien al bevestigd)",
+  "privateReviewRead": "Privébeoordeling lezen",
   "privateReviewRecorded": "Beoordelingsbesluit vastgelegd.",
   "privateReviewFailed": "Je beoordelingsbesluit kon niet worden vastgelegd.",
   "privateRecipientFingerprint": "Apart bevestigde vingerafdruk van de ontvanger",

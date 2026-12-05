@@ -498,15 +498,28 @@ func (q Q) OpenPrivateInvoiceReview(ctx context.Context, workspace, user, record
 }
 
 type PrivateReviewDecision struct {
-	Request    string `json:"requestId"`
-	Commitment []byte `json:"commitment"`
-	PublicKey  []byte `json:"publicKey"`
-	Signature  []byte `json:"signature"`
+	Request         string `json:"requestId"`
+	Commitment      []byte `json:"commitment"`
+	PublicKey       []byte `json:"publicKey"`
+	Signature       []byte `json:"signature"`
+	OpeningEnvelope []byte `json:"openingEnvelope,omitempty"`
+}
+
+func (q Q) PrivateReviewDecision(ctx context.Context, workspace, author, record, revision, reviewer string) (PrivateReviewDecision, error) {
+	var d PrivateReviewDecision
+	err := q.db.QueryRow(ctx, `SELECT d.request_id::text,d.commitment,d.public_key,d.signature,d.opening_envelope
+		FROM private_invoice_review_decisions d JOIN private_record_revisions r USING (workspace_id,record_id,revision_id)
+		WHERE r.workspace_id=$1 AND r.created_by=$2 AND r.record_id=$3 AND r.revision_id=$4
+			AND r.read_resource='invoices' AND d.request_id=r.review_request_id AND d.reviewer_id=$5
+			AND d.opening_envelope IS NOT NULL`, workspace, author, record, revision, reviewer).
+		Scan(&d.Request, &d.Commitment, &d.PublicKey, &d.Signature, &d.OpeningEnvelope)
+	return d, err
 }
 
 // Record a signed statement; policy eligibility and quorum are evaluated separately.
 func (q Q) RecordPrivateReviewDecision(ctx context.Context, workspace, reviewer, record, revision string, d PrivateReviewDecision) (bool, error) {
-	if len(d.Commitment) != sha256.Size {
+	if len(d.Commitment) != sha256.Size ||
+		(d.OpeningEnvelope != nil && (len(d.OpeningEnvelope) != 1150 || d.OpeningEnvelope[0] != 1)) {
 		return false, nil
 	}
 	parsed, err := x509.ParsePKIXPublicKey(d.PublicKey)
@@ -541,9 +554,13 @@ func (q Q) RecordPrivateReviewDecision(ctx context.Context, workspace, reviewer,
 	if mldsa.Verify(key, message, d.Signature, nil) != nil {
 		return false, nil
 	}
-	tag, err := q.db.Exec(ctx, `INSERT INTO private_invoice_review_decisions
-		(workspace_id,record_id,revision_id,request_id,reviewer_id,commitment,public_key,signature)
-		VALUES ($1,$2,$3,$4,$5,$6,$7,$8) ON CONFLICT DO NOTHING`, workspace, record, revision, d.Request, reviewer, d.Commitment, d.PublicKey, d.Signature)
+	tag, err := q.db.Exec(ctx, `INSERT INTO private_invoice_review_decisions AS stored
+		(workspace_id,record_id,revision_id,request_id,reviewer_id,commitment,public_key,signature,opening_envelope)
+		VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)
+		ON CONFLICT (workspace_id,record_id,revision_id,request_id,reviewer_id)
+		DO UPDATE SET opening_envelope=EXCLUDED.opening_envelope WHERE stored.opening_envelope IS NULL
+			AND EXCLUDED.opening_envelope IS NOT NULL AND stored.commitment=EXCLUDED.commitment AND stored.public_key=EXCLUDED.public_key`,
+		workspace, record, revision, d.Request, reviewer, d.Commitment, d.PublicKey, d.Signature, d.OpeningEnvelope)
 	if err != nil || tag.RowsAffected() == 1 {
 		return err == nil, err
 	}

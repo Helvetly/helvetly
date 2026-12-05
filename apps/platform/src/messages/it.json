@@ -36,6 +36,7 @@
   "confirmPrivateKeyFingerprint": "Conferma questa impronta con il mittente tramite un canale separato.",
   "privateReviewFingerprint": "Impronta della chiave di firma. Confermala con il revisore tramite un canale separato.",
   "privateReviewPin": "Impronta della chiave di firma per la revisione (facoltativa se già confermata)",
+  "privateReviewRead": "Leggi la revisione privata",
   "privateReviewRecorded": "Decisione di revisione registrata.",
   "privateReviewFailed": "Non è stato possibile registrare la decisione di revisione.",
   "privateRecipientFingerprint": "Impronta del destinatario confermata separatamente",

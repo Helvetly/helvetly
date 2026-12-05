@@ -36,6 +36,7 @@
   "confirmPrivateKeyFingerprint": "Potvrďte tento otisk s odesílatelem jiným komunikačním kanálem.",
   "privateReviewFingerprint": "Otisk podpisového klíče. Ověřte ho s posuzovatelem nezávislým kanálem.",
   "privateReviewPin": "Otisk podpisového klíče pro schvalování (volitelný, pokud už byl potvrzen)",
+  "privateReviewRead": "Přečíst soukromé schválení",
   "privateReviewRecorded": "Rozhodnutí o schválení bylo zaznamenáno.",
   "privateReviewFailed": "Rozhodnutí o schválení se nepodařilo zaznamenat.",
   "privateRecipientFingerprint": "Otisk příjemce potvrzený jiným kanálem",

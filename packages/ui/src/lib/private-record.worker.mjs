@@ -11,6 +11,17 @@ import {
   openGrantedFileRevision,
 } from './private-envelope.mjs'
 
+function reviewReplyKeyMessage({ workspace, record, revision }, digest, requestId, author, publicKey) {
+  return new TextEncoder().encode(JSON.stringify([
+    'helvetly/invoice-review-reply-key/v1', workspace, record, revision, digest, requestId, author, publicKey,
+  ]))
+}
+
+function reviewReplyContext(context, requestId, reviewer) {
+  return { ...context, record: 'invoice-review-reply:' + context.record,
+    revision: [context.revision, requestId, reviewer].join(':') }
+}
+
 // This experiment keeps the device key for the lifetime of this dedicated worker.
 let device
 
@@ -444,6 +455,28 @@ async function localOperation(data, verifiedReceipt, expenseParent) {
       }
     })
   }
+  if (data.operation === 'createInvoiceReviewReplyKey') {
+    const keys = await devicePair('ML-KEM-768', 'encapsulateKey', 'decapsulateKey', false)
+    const signer = await devicePair('ML-DSA-65', 'verify', 'sign', false)
+    const publicKey = new Uint8Array(await crypto.subtle.exportKey('spki', keys.publicKey)).toBase64()
+    const proof = await crypto.subtle.sign('ML-DSA-65', signer.privateKey,
+      reviewReplyKeyMessage(data.context, data.reviewedDigest, data.requestId, data.user, publicKey))
+    return { publicKey, proof: new Uint8Array(proof).toBase64() }
+  }
+  if (data.operation === 'decryptInvoiceReviewOpening') {
+    const bytes = data.openingEnvelope
+    if (bytes.length !== 1150 || bytes[0] !== 1) throw new Error('Invalid private review envelope')
+    const keys = await devicePair('ML-KEM-768', 'encapsulateKey', 'decapsulateKey', false)
+    const opened = new Uint8Array(await openRecord(keys.privateKey, reviewReplyContext(data.context, data.requestId, data.reviewer), {
+      encapsulation: bytes.subarray(1, 1089), iv: bytes.subarray(1089, 1101), ciphertext: bytes.subarray(1101),
+    }))
+    try {
+      if (opened.length !== 33 || (opened[0] !== 1 && opened[0] !== 2)) throw new Error('Invalid private review opening')
+      return { decision: opened[0] === 1 ? 'approve' : 'reject', opening: opened.subarray(1).toHex() }
+    } finally {
+      opened.fill(0)
+    }
+  }
   if (data.operation === 'signInvoiceReview' || data.operation === 'verifyInvoiceReview') {
     const verifying = data.operation === 'verifyInvoiceReview'
     const reviewer = verifying ? data.reviewer : data.user
@@ -452,11 +485,11 @@ async function localOperation(data, verifiedReceipt, expenseParent) {
         typeof requestId !== 'string' || !(uuid.test(requestId) || /^apr_[a-z2-7]{26}$/.test(requestId)) ||
         !['approve', 'reject'].includes(decision) || !/^[a-f0-9]{64}$/.test(reviewedDigest))
       throw new Error('Invalid invoice review')
-    const { digest } = await runOperation({
+    const { digest, reviewSigner } = await runOperation({
       operation: data.draftGrant ? 'readGrantedInvoiceDraft' : 'readInvoiceDraft',
       context: { workspace, record, revision }, user, keyFile: data.keyFile, invoiceId,
       author: data.draftGrant?.author, expectedFingerprint: data.draftGrant?.expectedFingerprint,
-      includeDraftDigest: true,
+      includeDraftDigest: true, includeReviewSigner: !!data.reviewReply,
     })
     if (digest !== reviewedDigest) throw new Error('Reviewed invoice changed')
     let opening = data.opening
@@ -481,13 +514,35 @@ async function localOperation(data, verifiedReceipt, expenseParent) {
       'helvetly/invoice-review/v2', workspace, record, revision, digest, requestId, reviewer, commitment,
     ]))
     if (verifying) {
+      if (data.commitment !== undefined && data.commitment !== commitment) throw new Error('Review commitment differs')
       const key = await pinnedKey(data.publicKey, data.reviewerFingerprint, 'ML-DSA-65', 'verify')
       if (!await crypto.subtle.verify('ML-DSA-65', key, data.signature, message)) throw new Error('Invalid review signature')
       return true
     }
+    let openingEnvelope
+    if (data.reviewReply) {
+      const { publicKey, proof } = data.reviewReply
+      if (!reviewSigner || publicKey?.length !== 1608 || proof?.length !== 4412 ||
+          !await crypto.subtle.verify('ML-DSA-65', reviewSigner, Uint8Array.fromBase64(proof),
+            reviewReplyKeyMessage(data.context, digest, requestId, data.draftGrant.author, publicKey)))
+        throw new Error('Invalid review reply key')
+      const recipient = await crypto.subtle.importKey('spki', Uint8Array.fromBase64(publicKey), 'ML-KEM-768', false, ['encapsulateKey'])
+      // A fixed-size payload keeps the vote from being visible in its ciphertext length.
+      const plaintext = new Uint8Array(33)
+      plaintext[0] = decision === 'approve' ? 1 : 2
+      plaintext.set(Uint8Array.fromHex(opening), 1)
+      try {
+        const sealed = await sealRecord(recipient, reviewReplyContext(data.context, requestId, reviewer), plaintext)
+        openingEnvelope = new Uint8Array(await new Blob([
+          Uint8Array.of(1), sealed.encapsulation, sealed.iv, sealed.ciphertext,
+        ]).arrayBuffer()).toBase64()
+      } finally {
+        plaintext.fill(0)
+      }
+    }
     const signer = await devicePair('ML-DSA-65', 'verify', 'sign', true)
     return {
-      opening, commitment,
+      opening, commitment, openingEnvelope,
       signature: await crypto.subtle.sign('ML-DSA-65', signer.privateKey, message),
       publicKey: await crypto.subtle.exportKey('spki', signer.publicKey),
     }
@@ -865,7 +920,8 @@ async function localOperation(data, verifiedReceipt, expenseParent) {
       return true
     }
     if (data.includeDraftDigest && (data.operation === 'pull' || data.operation === 'openGrantedInvoiceRevision')) {
-      return { plaintext, digest: new Uint8Array(await crypto.subtle.digest('SHA-256', bytes)).toHex() }
+      return { plaintext, digest: new Uint8Array(await crypto.subtle.digest('SHA-256', bytes)).toHex(),
+        reviewSigner: data.includeReviewSigner && openMember ? verifier : undefined }
     }
     if (!download) return plaintext
     const view = new DataView(plaintext)
@@ -1560,13 +1616,13 @@ async function runOperation(data) {
       }
       case 'submitInvoiceReview': {
         const { workspace, record, revision } = data.context
-        const { commitment, publicKey, signature } = await localOperation({ ...data, operation: 'signInvoiceReview' })
+        const { commitment, publicKey, signature, openingEnvelope } = await localOperation({ ...data, operation: 'signInvoiceReview' })
         const response = await fetch(`/api/v1/private-records/${workspace}/${record}/${revision}/review-decision`, {
           method: 'PUT', cache: 'no-store', redirect: 'error',
           headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': data.csrfToken,
             'X-Helvetly-Workspace': workspace, 'X-Helvetly-User': data.user },
           body: JSON.stringify({ requestId: data.requestId, commitment: Uint8Array.fromHex(commitment).toBase64(),
-            publicKey: new Uint8Array(publicKey).toBase64(), signature: new Uint8Array(signature).toBase64() }),
+            publicKey: new Uint8Array(publicKey).toBase64(), signature: new Uint8Array(signature).toBase64(), openingEnvelope }),
         })
         if (response.status !== 204 || response.headers.get('X-Helvetly-Workspace') !== workspace ||
             response.headers.get('X-Helvetly-User') !== data.user) throw new Error('Review decision not confirmed')
@@ -1589,7 +1645,21 @@ async function runOperation(data) {
         const requestId = JSON.parse(new TextDecoder().decode(await readPrivateBytes(response, 128)))
         if (typeof requestId !== 'string' || !/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(requestId))
           throw new Error('Invalid review request')
-        result = { requestId, digest }
+        const reviewReply = await localOperation({ ...data, operation: 'createInvoiceReviewReplyKey', requestId, reviewedDigest: digest })
+        result = { requestId, digest, reviewReply }
+        break
+      }
+      case 'openInvoiceReviewDecision': {
+        const { workspace, record, revision } = data.context
+        const { digest } = await runOperation({ ...data, operation: 'readInvoiceDraft', includeDraftDigest: true })
+        const path = `/api/v1/private-records/${workspace}/${record}/${revision}/review-decision/${encodeURIComponent(data.reviewer)}`
+        const stored = JSON.parse(new TextDecoder().decode(await readPrivateBytes(await migrationSource(data, path), 16384)))
+        const { decision, opening } = await localOperation({ ...data, operation: 'decryptInvoiceReviewOpening',
+          requestId: stored.requestId, openingEnvelope: Uint8Array.fromBase64(stored.openingEnvelope) })
+        await localOperation({ ...data, operation: 'verifyInvoiceReview', reviewedDigest: digest,
+          requestId: stored.requestId, decision, opening, commitment: Uint8Array.fromBase64(stored.commitment).toHex(),
+          publicKey: Uint8Array.fromBase64(stored.publicKey), signature: Uint8Array.fromBase64(stored.signature) })
+        result = decision
         break
       }
       case 'verifyInvoiceDraftCopy':
@@ -1612,7 +1682,9 @@ async function runOperation(data) {
           result = true
           break
         }
-        result = data.includeDraftDigest ? { invoice: manifest.invoice, digest: opened.digest } : manifest.invoice
+        result = data.includeDraftDigest
+          ? { invoice: manifest.invoice, digest: opened.digest, reviewSigner: opened.reviewSigner }
+          : manifest.invoice
         break
       }
       case 'readExpenseSnapshot':

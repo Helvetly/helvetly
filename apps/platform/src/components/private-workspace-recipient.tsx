@@ -5,10 +5,14 @@ import { privateFileRequest } from '@helvetly/ui/lib/private-file-request'
 import { useState } from 'react'
 import { translate } from '@/lib/i18n'
 
-export function PrivateWorkspaceRecipient({ workspace, user }: { workspace: string; user: string }) {
+export function PrivateWorkspaceRecipient({ workspace, user, includeReviewFingerprint = false }: {
+  workspace: string
+  user: string
+  includeReviewFingerprint?: boolean
+}) {
   const [busy, setBusy] = useState(false)
   const [failed, setFailed] = useState(false)
-  const [identity, setIdentity] = useState<{ recipient: string; fingerprint: string; reviewFingerprint: string }>()
+  const [identity, setIdentity] = useState<{ recipient: string; fingerprint: string; reviewFingerprint?: string }>()
   async function identify(file?: File) {
     setIdentity(undefined)
     setFailed(false)
@@ -16,8 +20,8 @@ export function PrivateWorkspaceRecipient({ workspace, user }: { workspace: stri
     setBusy(true)
     try {
       const { publicKey, fingerprint, reviewFingerprint } = await privateFileRequest(file, {
-        operation: 'recipient', includeReviewFingerprint: true, context: { workspace }, user,
-      }) as { publicKey: ArrayBuffer; fingerprint: ArrayBuffer; reviewFingerprint: string }
+        operation: 'recipient', includeReviewFingerprint, context: { workspace }, user,
+      }) as { publicKey: ArrayBuffer; fingerprint: ArrayBuffer; reviewFingerprint?: string }
       const key = btoa(String.fromCharCode(...new Uint8Array(publicKey)))
       setIdentity({
         reviewFingerprint,
@@ -39,7 +43,7 @@ export function PrivateWorkspaceRecipient({ workspace, user }: { workspace: stri
     {identity && <>
       <label>{translate('privateRecipientPublicKey')}<Input readOnly value={identity.recipient} /></label>
       <label>{translate('confirmPrivateKeyFingerprint')}<Input readOnly value={identity.fingerprint} /></label>
-      <label>{translate('privateReviewFingerprint')}<Input readOnly value={identity.reviewFingerprint} /></label>
+      {identity.reviewFingerprint && <label>{translate('privateReviewFingerprint')}<Input readOnly value={identity.reviewFingerprint} /></label>}
     </>}
   </details>
 }

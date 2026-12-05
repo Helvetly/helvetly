@@ -36,6 +36,7 @@
   "confirmPrivateKeyFingerprint": "Bestätigen Sie diesen Fingerabdruck mit dem Absender über einen separaten Kanal.",
   "privateReviewFingerprint": "Fingerabdruck des Signaturschlüssels. Über einen separaten Kanal mit der prüfenden Person abgleichen.",
   "privateReviewPin": "Fingerabdruck des Prüfsignaturschlüssels (optional, falls bereits bestätigt)",
+  "privateReviewRead": "Private Prüfung lesen",
   "privateReviewRecorded": "Prüfentscheidung erfasst.",
   "privateReviewFailed": "Ihre Prüfentscheidung konnte nicht erfasst werden.",
   "privateRecipientFingerprint": "Separat bestätigter Empfänger-Fingerabdruck",

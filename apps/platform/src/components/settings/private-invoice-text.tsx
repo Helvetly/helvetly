@@ -22,7 +22,7 @@ export function PrivateInvoiceText({ shared = false }: { shared?: boolean }) {
   const { workspace, user } = session
   const identity = JSON.stringify([workspace.id, user.id])
   return <div key={identity}>
-    <PrivateWorkspaceRecipient workspace={workspace.id} user={user.id} />
+    <PrivateWorkspaceRecipient workspace={workspace.id} user={user.id} includeReviewFingerprint />
     {shared ? <SharedSettings workspace={workspace.id} user={user.id} /> :
       <Editor workspace={workspace.id} user={user.id} canWrite={canWrite} owner={session.role === "owner"} />}
   </div>

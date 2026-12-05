@@ -60,6 +60,30 @@ func memberRead[T any](ctx context.Context, db *store.Store, s store.Session, re
 }
 
 func Register(mux *http.ServeMux, db *store.Store, authentication *auth.Service) {
+	mux.Handle("GET /api/v1/private-records/{workspace}/{record}/{revision}/review-decision/{reviewer}", authentication.SignedIn(func(w http.ResponseWriter, r *http.Request, s store.Session) {
+		w.Header().Set("Cache-Control", "no-store")
+		record, revision := r.PathValue("record"), r.PathValue("revision")
+		if r.PathValue("workspace") != s.Workspace.ID || r.Header.Get("X-Helvetly-User") != s.User.ID {
+			w.WriteHeader(http.StatusForbidden)
+			return
+		}
+		if !auth.PrivateReadScope(w, r, s) {
+			return
+		}
+		if !uuid.MatchString(record) || !uuid.MatchString(revision) {
+			w.WriteHeader(http.StatusNotFound)
+			return
+		}
+		decision, status := memberRead(r.Context(), db, s, "invoices", func(q store.Q, _ []string) (store.PrivateReviewDecision, error) {
+			return q.PrivateReviewDecision(r.Context(), s.Workspace.ID, s.User.ID, record, revision, r.PathValue("reviewer"))
+		})
+		if status != http.StatusOK {
+			w.WriteHeader(status)
+			return
+		}
+		w.Header().Set("Content-Type", "application/json")
+		_ = json.NewEncoder(w).Encode(decision)
+	}))
 	mux.Handle("PUT /api/v1/private-records/{workspace}/{record}/{revision}/review-decision", authentication.SignedIn(func(w http.ResponseWriter, r *http.Request, s store.Session) {
 		record, revision := r.PathValue("record"), r.PathValue("revision")
 		if r.PathValue("workspace") != s.Workspace.ID || r.Header.Get("X-Helvetly-User") != s.User.ID {

@@ -347,7 +347,7 @@ test('two profiles with restored keys initialize one private settings revision',
         },
       })
       await expect(reviewShared(Array(32).fill(0))).rejects.toThrow()
-      const readerReview = await reviewShared() as { publicKey: number[]; signature: number[]; commitment: string }
+      const readerReview = await reviewShared() as { publicKey: number[]; signature: number[]; commitment: string; opening: string }
       expect(createHash('sha256').update(Buffer.from(readerReview.publicKey)).digest('hex')).toBe(readerReviewFingerprint)
       const submitReview = (commitment = readerReview.commitment, signature = readerReview.signature) => reader.api.request.put('/api/v1/private-records/' + workspace + '/' + draft.record + '/' + draft.revision + '/review-decision', {
         headers: { 'X-CSRF-Token': reader.api.csrf, 'X-Helvetly-Workspace': workspace, 'X-Helvetly-User': reader.id },
@@ -355,16 +355,42 @@ test('two profiles with restored keys initialize one private settings revision',
           signature: Buffer.from(signature).toString('base64') },
       })
       expect((await submitReview('0'.repeat(64))).status()).toBe(409)
-      const recorded = reader.page.waitForRequest(req => req.url().endsWith('/review-decision'))
+      expect((await submitReview()).status()).toBe(204)
       await reader.page.goto(reviewURL)
       await expect(reader.page.getByRole('button', { name: 'Request changes' })).toHaveCount(0)
       await reader.page.getByLabel(/Sender fingerprint confirmed/).fill(sender)
       await reader.page.getByLabel('Open encrypted snapshot').setInputFiles(readerKey)
+      const invitation = new URLSearchParams(new URL(reviewURL).hash.slice(1))
+      await expect(reader.page.evaluate(runNumberingWorker, {
+        workerURL, bytes: Array.from(readerKey.buffer), message: {
+          operation: 'submitInvoiceReview', context: draft, invoiceId: draft.record, user: reader.id, csrfToken: reader.api.csrf,
+          draftGrant: { author: ownerSession.user.id, expectedFingerprint: fingerprintBytes },
+          requestId, decision: 'reject', reviewedDigest: reviewedDraft.digest,
+          reviewReply: { publicKey: JSON.parse(reviewerPublicKey).publicKey, proof: invitation.get('replyProof') },
+        },
+      })).rejects.toThrow()
+      const recorded = reader.page.waitForRequest(req => req.url().endsWith('/review-decision'))
       await reader.page.getByRole('button', { name: 'Request changes' }).click()
       await expect(reader.page.getByRole('status')).toHaveText('Review decision recorded.')
       const wire = (await recorded).postDataJSON()
-      expect(Object.keys(wire).sort()).toEqual(['commitment', 'publicKey', 'requestId', 'signature'])
+      expect(Object.keys(wire).toSorted()).toEqual(['commitment', 'openingEnvelope', 'publicKey', 'requestId', 'signature'])
       expect(wire.commitment).toBe(Buffer.from(readerReview.commitment, 'hex').toString('base64'))
+      const envelope = Buffer.from(wire.openingEnvelope, 'base64')
+      expect(envelope).toHaveLength(1150)
+      expect(envelope.includes(Buffer.from(readerReview.opening, 'hex'))).toBe(false)
+      const unauthorized = await reader.api.request.get(`/api/v1/private-records/${workspace}/${draft.record}/${draft.revision}/review-decision/${reader.id}`, {
+        headers: { 'X-Helvetly-User': reader.id, 'X-Helvetly-Workspace': workspace },
+      })
+      expect(unauthorized.status()).toBe(404)
+      const readDecision = (expectedReviewerFingerprint: string) => page.evaluate(runNumberingWorker, {
+        workerURL: ownerWorkerURL, bytes: Array.from(key.buffer), message: {
+          operation: 'openInvoiceReviewDecision', context: draft, user: ownerSession.user.id, invoiceId: draft.record,
+          reviewer: reader.id, reviewerFingerprint: Array.from(Buffer.from(expectedReviewerFingerprint, 'hex')),
+        },
+      })
+      await expect(readDecision('0'.repeat(64))).rejects.toThrow()
+      await draftShare.getByRole('button', { name: 'Read private review' }).click()
+      await expect(draftShare.getByRole('status')).toHaveText('Changes requested')
       const retried = await reviewShared() as typeof readerReview
       expect(retried.commitment).toBe(readerReview.commitment)
       expect((await submitReview(retried.commitment, retried.signature)).status()).toBe(204)

@@ -42,6 +42,7 @@
   "confirmPrivateKeyFingerprint": "Confirm this fingerprint with the sender through a separate channel.",
   "privateReviewFingerprint": "Review signing key fingerprint. Confirm it with the reviewer through a separate channel.",
   "privateReviewPin": "Review signing key fingerprint (optional if already confirmed)",
+  "privateReviewRead": "Read private review",
   "privateReviewRecorded": "Review decision recorded.",
   "privateReviewFailed": "Could not record your review decision.",
   "privateRecipientFingerprint": "Recipient fingerprint confirmed through a separate channel",

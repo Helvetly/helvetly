@@ -36,6 +36,7 @@
   "confirmPrivateKeyFingerprint": "Confirmez cette empreinte avec l’expéditeur par un canal distinct.",
   "privateReviewFingerprint": "Empreinte de la clé de signature. Confirmez-la auprès de la personne chargée de la validation par un canal distinct.",
   "privateReviewPin": "Empreinte de la clé de signature de validation (facultative si déjà confirmée)",
+  "privateReviewRead": "Lire la validation privée",
   "privateReviewRecorded": "Décision de validation enregistrée.",
   "privateReviewFailed": "Votre décision de validation n’a pas pu être enregistrée.",
   "privateRecipientFingerprint": "Empreinte du destinataire confirmée séparément",
