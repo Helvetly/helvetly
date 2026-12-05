@@ -278,9 +278,13 @@ func TestPrivateRecordHTTP(t *testing.T) {
 		t.Fatal(err)
 	}
 	path = counterPath + "?snapshot=1"
+	minimum := store.Money(10810)
+	if err := db.SaveApprovalPolicy(t.Context(), ws, store.ApprovalPolicy{DocType: "invoice", Enabled: true, MinTotal: &minimum, Rules: []store.ApprovalRule{{Min: 1}}}, owner.userID, time.Now()); err != nil {
+		t.Fatal(err)
+	}
 	var snapshot store.PrivateInvoiceCounter
 	bodyJSON := call(member, "GET", "", 200, nil)
-	if err := json.Unmarshal(bodyJSON, &snapshot); err != nil || len(snapshot.ClosedMonths) != 1 || snapshot.ClosedMonths[0] != "2026-01" || bytes.Contains(bodyJSON, []byte(owner.userID)) {
+	if err := json.Unmarshal(bodyJSON, &snapshot); err != nil || snapshot.ApprovalMinimums["invoice"] != minimum || len(snapshot.ClosedMonths) != 1 || snapshot.ClosedMonths[0] != "2026-01" || bytes.Contains(bodyJSON, []byte(owner.userID)) {
 		t.Fatalf("unexpected private period snapshot: months=%v err=%v", snapshot.ClosedMonths, err)
 	}
 	usedPath := srv.URL + "/api/v1/private-numbering/" + ws + "/number-used"

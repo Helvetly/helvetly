@@ -373,11 +373,12 @@ func (q Q) privateInvoiceNumberFormat(ctx context.Context, workspace string) (st
 }
 
 type PrivateInvoiceCounter struct {
-	FormatDigest string   `json:"formatDigest"`
-	Annual       bool     `json:"annual"`
-	Revision     string   `json:"revision"`
-	Envelope     []byte   `json:"envelope"`
-	ClosedMonths []string `json:"closedMonths"`
+	ApprovalMinimums map[string]Money `json:"approvalMinimums"`
+	FormatDigest     string           `json:"formatDigest"`
+	Annual           bool             `json:"annual"`
+	Revision         string           `json:"revision"`
+	Envelope         []byte           `json:"envelope"`
+	ClosedMonths     []string         `json:"closedMonths"`
 }
 
 const privateNumberingAccess = `(
@@ -399,6 +400,30 @@ func (q Q) PrivateInvoiceCounter(ctx context.Context, workspace, user string) (P
 	format, codes, err := q.privateInvoiceNumberFormat(ctx, workspace)
 	state.Annual = invoicenumber.Annual(format)
 	state.FormatDigest = invoicenumber.FormatDigest(format, codes)
+	if err != nil {
+		return state, err
+	}
+	state.ApprovalMinimums = map[string]Money{}
+	policies, err := q.ApprovalPolicies(ctx, workspace)
+	if err != nil || len(policies) == 0 {
+		return state, err
+	}
+	allowed, err := q.FeatureAllowed(ctx, workspace, FeatureDocumentApprovals)
+	if err != nil || !allowed {
+		return state, err
+	}
+	for _, policy := range policies {
+		switch policy.DocType {
+		case "invoice", "credit_note", "debit_note", "corrected":
+			if policy.Enabled && len(policy.Rules) > 0 {
+				var minimum Money
+				if policy.MinTotal != nil {
+					minimum = *policy.MinTotal
+				}
+				state.ApprovalMinimums[policy.DocType] = minimum
+			}
+		}
+	}
 	return state, err
 }
 

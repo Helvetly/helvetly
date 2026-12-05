@@ -244,6 +244,12 @@ test('two profiles with restored keys initialize one private settings revision',
         message: { operation: 'advanceCounterState', prepareNumber: true, context: { workspace, record, revision },
           user: ownerSession.user.id, csrfToken: api.csrf, draft, invoiceId: draft.record,
           settingsRevision: { workspace, record: settingsAddress[0], revision: settingsAddress[1] } } })
+      const approvalPolicy = (minimum: string) => api.save('/approvals/policies/invoice',
+        { enabled: true, min_total: minimum, rules: [{ group_id: null, min: 1 }] }, 'PUT')
+      const payable = Number(legacyDraft.total) + Number(legacyDraft.rounding_amount)
+      await approvalPolicy((payable + 0.01).toFixed(2))
+      expect(await prepare()).toMatchObject({ approvalRequired: false })
+      await approvalPolicy(payable.toFixed(2))
       const firstNumber = await prepare() as { number: string; tag: Uint8Array }
       expect(firstNumber.number).toBe('2025-002')
       const reserveTag = await api.request.put('/api/v1/private-migration/' + workspace + '/invoice-numbers', {
@@ -251,7 +257,7 @@ test('two profiles with restored keys initialize one private settings revision',
           'X-Helvetly-User': ownerSession.user.id, 'X-Helvetly-Workspace': workspace }, data: Buffer.from(firstNumber.tag),
       })
       expect(reserveTag.status()).toBe(204)
-      expect(await prepare()).toMatchObject({ number: '2025-003', sequence: '3', revision: '2', counterParent: '1' })
+      expect(await prepare()).toMatchObject({ number: '2025-003', sequence: '3', revision: '2', counterParent: '1', approvalRequired: true })
       const recipientKey = JSON.parse(await numberingShare.getByLabel('Recipient public key').inputValue())
       await page.evaluate(runNumberingWorker, { workerURL: ownerWorkerURL, bytes: Array.from(key.buffer), message: {
         operation: 'grantInvoiceRevision', context: draft, user: ownerSession.user.id, csrfToken: api.csrf, member: reader.id,
@@ -270,7 +276,7 @@ test('two profiles with restored keys initialize one private settings revision',
           settingsGrant: { author: ownerSession.user.id, expectedFingerprint: fingerprintBytes },
           draftGrant: { author: ownerSession.user.id, expectedFingerprint: fingerprintBytes }, draft, invoiceId: draft.record,
           author: ownerSession.user.id, expectedFingerprint: fingerprintBytes, user: reader.id, csrfToken: reader.api.csrf } })
-      expect(prepared).toMatchObject({ number: '2025-003', sequence: '3', revision: '2' })
+      expect(prepared).toMatchObject({ approvalRequired: true, number: '2025-003', sequence: '3', revision: '2' })
       await expect(advance('00'.repeat(32))).rejects.toThrow()
       expect(await advance()).toMatchObject({ sequence: '2', revision: '2', series: 'invoice', annual: true, closedMonths: [] })
       await api.save('/periods', { month: text(legacyDraft.issue_date).slice(0, 7) })

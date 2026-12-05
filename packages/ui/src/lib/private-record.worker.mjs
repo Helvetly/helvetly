@@ -664,7 +664,7 @@ async function localOperation(data, verifiedReceipt, expenseParent) {
           return { ...initial, counters: rows }
         }
         const response = await migrationSource(data, '/api/v1/private-numbering/' + workspace + '/counter?snapshot=1')
-        const { revision: counterRevision, envelope, closedMonths, annual, formatDigest } = JSON.parse(
+        const { revision: counterRevision, envelope, closedMonths, annual, formatDigest, approvalMinimums } = JSON.parse(
           new TextDecoder().decode(await readPrivateBytes(response, 4 * 1024 * 1024)),
         )
         const counterEnvelope = Uint8Array.fromBase64(envelope)
@@ -708,6 +708,18 @@ async function localOperation(data, verifiedReceipt, expenseParent) {
           const next = await prepareInvoiceCounter(secret, workspace, counterRevision, undefined, counterEnvelope, series, year)
           return { ...next, series, closedMonths, annual }
         }
+        if (!approvalMinimums || typeof approvalMinimums !== 'object' || Array.isArray(approvalMinimums))
+          throw new Error('Missing approval policies')
+        const policy = ['credit_note', 'debit_note', 'corrected'].includes(invoice.kind) ? invoice.kind : 'invoice'
+        let approvalRequired = false
+        if (Object.hasOwn(approvalMinimums, policy)) {
+          const cents = value => {
+            if (typeof value !== 'string' || !/^-?\d+\.\d{2}$/.test(value)) throw new Error('Invalid approval amount')
+            return BigInt(value.replace('.', ''))
+          }
+          const payable = cents(invoice.total) + cents(invoice.rounding_amount)
+          approvalRequired = (payable < 0n ? -payable : payable) >= cents(approvalMinimums[policy])
+        }
         const context = data.settingsRevision
         if (context?.workspace !== workspace || !uuid.test(context.record) || !uuid.test(context.revision))
           throw new Error('Missing invoice settings revision')
@@ -733,7 +745,7 @@ async function localOperation(data, verifiedReceipt, expenseParent) {
               return await privateNumberUsed(data, tag)
             } finally { channel.port1.close() }
           })
-          return { ...next, series, closedMonths, annual, formatDigest, number, tag, counterParent: counterRevision }
+          return { ...next, series, closedMonths, annual, formatDigest, approvalRequired, number, tag, counterParent: counterRevision }
         } finally { formatter.terminate() }
       } finally { secret.fill(0) }
     }
