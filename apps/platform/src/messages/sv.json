@@ -1,4 +1,9 @@
 {
+  "draftScanAction": "Kontrollera åtkomst till krypterade fakturautkast",
+  "draftScanRunning": "Kontrollerar krypterade versioner…",
+  "draftScanDone": "Verifierade utkastversioner: {count}.",
+  "draftScanChanged": "Versionerna ändrades under kontrollen. Kör den igen.",
+  "draftScanFailed": "Kontrollen av utkastversioner kunde inte slutföras.",
   "privateRenameUnavailable": "Det går inte att byta namn på filer i privat uppladdningsläge.",
   "privateInvoiceTextTitle": "Privata fakturatexter",
   "privateInvoiceTextUnlock": "Välj din upplåsningsfil. Vid första användningen skapas en privat kopia av fakturainställningarna.",

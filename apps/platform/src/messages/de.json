@@ -1,4 +1,9 @@
 {
+  "draftScanAction": "Zugriff auf verschlüsselte Rechnungsentwürfe prüfen",
+  "draftScanRunning": "Verschlüsselte Versionen werden geprüft…",
+  "draftScanDone": "Geprüfte Entwurfsversionen: {count}.",
+  "draftScanChanged": "Versionen wurden während der Prüfung geändert. Bitte erneut prüfen.",
+  "draftScanFailed": "Die Prüfung konnte nicht abgeschlossen werden.",
   "privateRenameUnavailable": "Im privaten Upload-Modus können Dateien nicht umbenannt werden.",
   "privateInvoiceTextTitle": "Private Rechnungstexte",
   "privateInvoiceTextUnlock": "Schlüsseldatei auswählen. Beim ersten Öffnen wird eine private Kopie der Rechnungseinstellungen erstellt.",

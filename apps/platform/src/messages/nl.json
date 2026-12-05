@@ -1,4 +1,9 @@
 {
+  "draftScanAction": "Toegang tot versleutelde conceptfacturen controleren",
+  "draftScanRunning": "Versleutelde versies worden gecontroleerd…",
+  "draftScanDone": "Gecontroleerde conceptversies: {count}.",
+  "draftScanChanged": "De versies zijn tijdens de controle gewijzigd. Start de controle opnieuw.",
+  "draftScanFailed": "De controle van de conceptversies kon niet worden voltooid.",
   "privateRenameUnavailable": "Bestanden kunnen niet worden hernoemd in de privémodus voor uploads.",
   "privateInvoiceTextTitle": "Privéfactuurteksten",
   "privateInvoiceTextUnlock": "Kies je ontgrendelbestand. Bij het eerste gebruik wordt een privékopie van de factuurinstellingen gemaakt.",

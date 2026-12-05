@@ -4,7 +4,7 @@ import { Button } from '@helvetly/ui/components/button'
 import { Input } from '@helvetly/ui/components/input'
 import { Textarea } from '@helvetly/ui/components/textarea'
 import { privateFileRequest, PrivateRevisionConflict } from '@helvetly/ui/lib/private-file-request'
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 
 import { getCsrfToken } from '@/lib/api'
 import { translate } from '@/lib/i18n'
@@ -33,6 +33,43 @@ function Editor({ workspace, user }: { workspace: string; user: string }) {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState(false)
   const [conflict, setConflict] = useState(false)
+  const [scanStatus, setScanStatus] = useState('')
+  const scan = useRef<AbortController | null>(null)
+  useEffect(() => () => scan.current?.abort(), [])
+  async function classifyDrafts() {
+    if (!key || busy || scan.current) return
+    const controller = new AbortController()
+    scan.current = controller
+    setBusy(true)
+    setScanStatus(translate('draftScanRunning'))
+    try {
+      type Cursor = { record: string; revision: string; digest: string }
+      let after: Cursor | null = null
+      let classified = 0
+      do {
+        const page = (await privateFileRequest(key, {
+          operation: 'classifyInvoiceDraftPage',
+          context: { workspace },
+          user,
+          csrfToken: getCsrfToken(),
+          after,
+        })) as { classified: number; after: Cursor | null; restart?: boolean }
+        if (controller.signal.aborted) return
+        if (page.restart) {
+          setScanStatus(translate('draftScanChanged'))
+          return
+        }
+        classified += page.classified
+        after = page.after
+      } while (after)
+      setScanStatus(translate('draftScanDone', { count: classified }))
+    } catch {
+      if (!controller.signal.aborted) setScanStatus(translate('draftScanFailed'))
+    } finally {
+      scan.current = null
+      if (!controller.signal.aborted) setBusy(false)
+    }
+  }
   async function read(file: File, context: Address, expectedParent?: string): Promise<Texts> {
     if (context.workspace !== workspace) throw new Error()
     return (await privateFileRequest(file, {
@@ -43,6 +80,7 @@ function Editor({ workspace, user }: { workspace: string; user: string }) {
     })) as Texts
   }
   async function unlock(file?: File) {
+    setScanStatus('')
     setAddress(undefined)
     setBase(undefined)
     setDraft(undefined)
@@ -168,6 +206,17 @@ function Editor({ workspace, user }: { workspace: string; user: string }) {
           </Button>
         </form>
       )}
+      {key && (
+        <Button
+          type="button"
+          variant="outline"
+          disabled={busy}
+          onClick={() => void classifyDrafts()}
+        >
+          {translate('draftScanAction')}
+        </Button>
+      )}
+      <div role="status">{scanStatus}</div>
       {error && <p role="alert">{translate('privateInvoiceTextError')}</p>}
     </section>
   )

@@ -1,4 +1,9 @@
 {
+  "draftScanAction": "Vérifier l’accès aux brouillons de factures chiffrés",
+  "draftScanRunning": "Vérification des versions chiffrées…",
+  "draftScanDone": "Versions de brouillons vérifiées : {count}.",
+  "draftScanChanged": "Les versions ont changé pendant la vérification. Relancez-la.",
+  "draftScanFailed": "La vérification des brouillons a échoué.",
   "privateRenameUnavailable": "Le renommage des fichiers est indisponible en mode de téléversement privé.",
   "privateInvoiceTextTitle": "Textes de facture privés",
   "privateInvoiceTextUnlock": "Sélectionnez votre fichier de déverrouillage. Une copie privée des paramètres est créée à la première utilisation.",

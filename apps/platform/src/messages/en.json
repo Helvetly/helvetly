@@ -1,4 +1,9 @@
 {
+  "draftScanAction": "Check access to encrypted invoice drafts",
+  "draftScanRunning": "Checking encrypted revisions…",
+  "draftScanDone": "Draft revisions verified: {count}.",
+  "draftScanChanged": "Revisions changed during the check. Run it again.",
+  "draftScanFailed": "Could not finish checking draft revisions.",
   "privateRenameUnavailable": "File renaming is unavailable in private upload mode.",
   "privateInvoiceTextTitle": "Private invoice texts",
   "privateInvoiceTextUnlock": "Select your unlock file. On first use, a private copy of invoice settings is created.",

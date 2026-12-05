@@ -1,4 +1,9 @@
 {
+  "draftScanAction": "Verifica accesso alle bozze di fattura cifrate",
+  "draftScanRunning": "Verifica delle revisioni cifrate…",
+  "draftScanDone": "Revisioni delle bozze verificate: {count}.",
+  "draftScanChanged": "Le revisioni sono cambiate durante la verifica. Riprovare.",
+  "draftScanFailed": "Impossibile completare la verifica delle bozze.",
   "privateRenameUnavailable": "In modalità di caricamento privato non è possibile rinominare i file.",
   "privateInvoiceTextTitle": "Testi privati della fattura",
   "privateInvoiceTextUnlock": "Seleziona il file di sblocco. Al primo utilizzo viene creata una copia privata delle impostazioni.",

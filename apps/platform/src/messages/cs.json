@@ -1,4 +1,9 @@
 {
+  "draftScanAction": "Zkontrolovat přístup k šifrovaným konceptům faktur",
+  "draftScanRunning": "Kontrola šifrovaných verzí…",
+  "draftScanDone": "Počet ověřených verzí konceptů: {count}.",
+  "draftScanChanged": "Verze se během kontroly změnily. Spusťte kontrolu znovu.",
+  "draftScanFailed": "Kontrolu verzí konceptů se nepodařilo dokončit.",
   "privateRenameUnavailable": "V režimu soukromého nahrávání nelze přejmenovat soubory.",
   "privateInvoiceTextTitle": "Soukromé texty faktur",
   "privateInvoiceTextUnlock": "Vyberte odemykací soubor. Při prvním použití se vytvoří soukromá kopie nastavení faktur.",
