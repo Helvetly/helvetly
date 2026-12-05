@@ -47,16 +47,21 @@ async function localOperation(data) {
   const db = await (storage ??= openStorage())
   const { workspace, record, revision } = data.context
   // The secret must come from user-controlled unlock material outside this origin's persistent storage.
-  if (!(data.unlockSecret instanceof Uint8Array) || data.unlockSecret.length !== 32)
+  if (!(data.keyFile instanceof File) || data.keyFile.size !== 32)
     throw new Error('Unlock required')
-  const identity = new Uint8Array(await crypto.subtle.digest('SHA-256', data.unlockSecret)).toHex()
-  const wrappingKey = await crypto.subtle.importKey('raw', data.unlockSecret, 'AES-GCM', false, [
-    'wrapKey',
-    'unwrapKey',
-    'encrypt',
-    'decrypt',
-  ])
-  data.unlockSecret.fill(0)
+  const unlockSecret = new Uint8Array(await data.keyFile.arrayBuffer())
+  let identity, wrappingKey
+  try {
+    identity = new Uint8Array(await crypto.subtle.digest('SHA-256', unlockSecret)).toHex()
+    wrappingKey = await crypto.subtle.importKey('raw', unlockSecret, 'AES-GCM', false, [
+      'wrapKey',
+      'unwrapKey',
+      'encrypt',
+      'decrypt',
+    ])
+  } finally {
+    unlockSecret.fill(0)
+  }
   const id = [identity, workspace, record, revision]
   const upload = data.operation === 'uploadFile'
   const grantFile = data.operation === 'grantFile'

@@ -71,7 +71,9 @@ try {
             channel.port1.close()
             resolve(data)
           }
-          target.postMessage({ unlockSecret: Uint8Array.from(unlock), ...data }, [channel.port2])
+          target.postMessage({ keyFile: new File([Uint8Array.from(unlock)], 'unlock'), ...data }, [
+            channel.port2,
+          ])
         })
       }
       try {
@@ -135,7 +137,7 @@ try {
           await call(other, {
             operation: 'recipient',
             context: remoteContext,
-            unlockSecret: portalSecret,
+            keyFile: new File([portalSecret], 'unlock'),
           })
         ).result
         const grant = (
@@ -155,7 +157,7 @@ try {
         const openGrant = {
           operation: 'openGrantedFile',
           context: remoteContext,
-          unlockSecret: portalSecret,
+          keyFile: new File([portalSecret], 'unlock'),
           encryptedFile,
           ...grant,
           expectedFingerprint: grant.senderFingerprint,
@@ -176,7 +178,12 @@ try {
         )
           throw new Error('Portal file mismatch')
         if (
-          !(await call(worker, { ...openGrant, unlockSecret: Uint8Array.from(unlock) })).error ||
+          !(
+            await call(worker, {
+              ...openGrant,
+              keyFile: new File([Uint8Array.from(unlock)], 'unlock'),
+            })
+          ).error ||
           !(await call(other, { ...openGrant, expectedFingerprint: new Uint8Array(32) })).error
         )
           throw new Error('Accepted an unauthorized portal read')
@@ -219,11 +226,11 @@ try {
             envelope: shared,
           }),
           substituted: await call(worker, { ...share, publicKey: sender.publicKey }),
-          locked: await call(other, { operation: 'load', context, unlockSecret: undefined }),
+          locked: await call(other, { operation: 'load', context, keyFile: undefined }),
           otherIdentity: await call(other, {
             operation: 'load',
             context,
-            unlockSecret: crypto.getRandomValues(new Uint8Array(32)),
+            keyFile: new File([crypto.getRandomValues(new Uint8Array(32))], 'unlock'),
           }),
           overwrite: await call(worker, {
             operation: 'save',
@@ -270,9 +277,10 @@ try {
                   clearTimeout(timer)
                   resolve(event.data)
                 }
-                worker.postMessage({ context, unlockSecret: Uint8Array.from(unlock), ...data }, [
-                  channel.port2,
-                ])
+                worker.postMessage(
+                  { context, keyFile: new File([Uint8Array.from(unlock)], 'unlock'), ...data },
+                  [channel.port2],
+                )
               })
             } finally {
               channel.port1.close()
@@ -288,7 +296,7 @@ try {
               {
                 operation: 'restore',
                 backup: bytes,
-                unlockSecret: crypto.getRandomValues(new Uint8Array(32)),
+                keyFile: new File([crypto.getRandomValues(new Uint8Array(32))], 'unlock'),
               },
               {
                 operation: 'restore',
@@ -328,7 +336,7 @@ try {
           worker.postMessage(
             {
               operation: 'load',
-              unlockSecret: Uint8Array.from(unlock),
+              keyFile: new File([Uint8Array.from(unlock)], 'unlock'),
               context: { workspace: 'firm', record: 'invoice', revision: '1' },
             },
             [channel.port2],

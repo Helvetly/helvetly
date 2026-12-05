@@ -3,7 +3,6 @@ export async function privateFileRequest(
   data: Record<string, unknown>,
 ): Promise<unknown> {
   if (keyFile.size !== 32) throw new Error('Invalid unlock file')
-  const unlockSecret = new Uint8Array(await keyFile.arrayBuffer())
   const worker = new Worker(new URL('./private-record.worker.mjs', import.meta.url), {
     type: 'module',
   })
@@ -16,11 +15,10 @@ export async function privateFileRequest(
         if (data?.error || !data?.result) reject(new Error('Private file operation failed'))
         else resolve(data.result)
       }
-      worker.postMessage({ ...data, unlockSecret }, [channel.port2, unlockSecret.buffer])
+      worker.postMessage({ ...data, keyFile }, [channel.port2])
     })
   } finally {
     channel.port1.close()
     worker.terminate()
-    if (unlockSecret.byteLength) unlockSecret.fill(0)
   }
 }
