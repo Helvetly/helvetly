@@ -6,7 +6,7 @@ import {
   sealRecord,
   grantFileRevision,
   openGrantedFileRevision,
-} from '../apps/platform/src/lib/private-envelope.mjs'
+} from '../packages/ui/src/lib/private-envelope.mjs'
 
 test('private record round trip binds recipient, workspace, record and revision', async () => {
   const generate = () =>

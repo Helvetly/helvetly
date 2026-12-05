@@ -1,33 +1,7 @@
+import { privateFileRequest } from '@helvetly/ui/lib/private-file-request'
 import { getCsrfToken } from './api'
 
 export const privateFileUploads = process.env.NEXT_PUBLIC_PRIVATE_FILE_UPLOADS === '1'
-
-async function privateFileRequest(keyFile: File, data: Record<string, unknown>): Promise<unknown> {
-  if (keyFile.size !== 32) throw new Error('Invalid unlock file')
-  const unlockSecret = new Uint8Array(await keyFile.arrayBuffer())
-  const worker = new Worker(new URL('./private-record.worker.mjs', import.meta.url), {
-    type: 'module',
-  })
-  const channel = new MessageChannel()
-  try {
-    return await new Promise((resolve, reject) => {
-      worker.onerror = () => reject(new Error('Private file operation failed'))
-      channel.port1.onmessageerror = () => reject(new Error('Invalid private file response'))
-      channel.port1.onmessage = ({ data }) => {
-        if (data?.error || !data?.result) reject(new Error('Private file operation failed'))
-        else resolve(data.result)
-      }
-      worker.postMessage({ ...data, unlockSecret, csrfToken: getCsrfToken() }, [
-        channel.port2,
-        unlockSecret.buffer,
-      ])
-    })
-  } finally {
-    channel.port1.close()
-    worker.terminate()
-    if (unlockSecret.byteLength) unlockSecret.fill(0)
-  }
-}
 
 export async function uploadPrivateFile(
   file: File,
@@ -36,6 +10,7 @@ export async function uploadPrivateFile(
   keyFile: File,
 ) {
   await privateFileRequest(keyFile, {
+    csrfToken: getCsrfToken(),
     operation: 'uploadFile',
     file,
     folderId,
@@ -51,6 +26,7 @@ export async function downloadPrivateFile(
 ) {
   const match = /^([a-f0-9-]{36})\.([a-f0-9-]{36})\.json$/.exec(name)
   const file = await privateFileRequest(keyFile, {
+    csrfToken: getCsrfToken(),
     operation: 'downloadFile',
     documentId,
     context: { workspace, record: match?.[1], revision: match?.[2] },

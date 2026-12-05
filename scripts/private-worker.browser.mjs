@@ -47,7 +47,7 @@ const server = createServer(async (request, response) => {
     response.writeHead(404).end()
     return
   }
-  const source = await readFile(new URL('../apps/platform/src/lib' + request.url, import.meta.url))
+  const source = await readFile(new URL('../packages/ui/src/lib' + request.url, import.meta.url))
   response.writeHead(200, { 'Content-Type': 'text/javascript' }).end(source)
 })
 server.listen(0, '127.0.0.1')

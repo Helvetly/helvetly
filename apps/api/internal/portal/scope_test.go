@@ -155,9 +155,10 @@ func TestSignInOnEachScopeSeparately(t *testing.T) {
 	if a.Name == b.Name {
 		t.Fatalf("one cookie for both scopes: %q", a.Name)
 	}
-	for prefix, want := range map[string]string{"/w/studio": "Studio", "/w/other": "Other"} {
+	for prefix, want := range map[string][2]string{"/w/studio": {"wsp_a", "Studio"}, "/w/other": {"wsp_b", "Other"}} {
 		_, out := e.doAt(prefix, "GET", "/session", nil, map[string]*http.Cookie{"/w/studio": a, "/w/other": b}[prefix], "")
-		if out["workspace"].(map[string]any)["name"] != want {
+		workspace := out["workspace"].(map[string]any)
+		if workspace["id"] != want[0] || workspace["name"] != want[1] {
 			t.Fatalf("%s: %v", prefix, out)
 		}
 	}
