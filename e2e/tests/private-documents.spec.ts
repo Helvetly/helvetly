@@ -31,11 +31,12 @@ test('private Documents upload requires an unlock file and downloads the origina
       .getByText('Select your 32-byte unlock file for private uploads', { exact: true }),
   ).toBeVisible()
   expect(writes).toBe(0)
-  await key.setInputFiles({
+  const keyFile = {
     name: 'unlock.key',
     mimeType: 'application/octet-stream',
     buffer: randomBytes(32),
-  })
+  }
+  await key.setInputFiles(keyFile)
   const uploaded = page
     .context()
     .waitForEvent(
@@ -55,13 +56,16 @@ test('private Documents upload requires an unlock file and downloads the origina
   const stored = await api.request.get('/api/v1/documents/' + id + '/content')
   await expect(stored).toBeOK()
   const encoded = await stored.json()
-  expect(Object.keys(encoded)).toEqual(['envelope'])
+  expect(Object.keys(encoded)).toEqual(['record', 'revision', 'envelope'])
   const ciphertext = Buffer.from(encoded.envelope, 'base64')
   expect(ciphertext.length).toBeGreaterThan(file.buffer.length)
   expect(ciphertext.includes(file.name)).toBe(false)
   expect(ciphertext.includes(file.buffer)).toBe(false)
-  const row = page.getByText(/^[0-9a-f-]{36}\.[0-9a-f-]{36}\.json$/).first()
-  await row.click({ button: 'right' })
+  // A display-name change must preserve the authenticated address in the stored object.
+  await api.write('/documents/' + id, { name: 'renamed.json' }, 'PATCH')
+  await page.reload()
+  await key.setInputFiles(keyFile)
+  await page.getByText('renamed.json', { exact: true }).first().click({ button: 'right' })
   const download = page.waitForEvent('download')
   await page.getByRole('menuitem', { name: /Download/ }).click()
   const item = await download

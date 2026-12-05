@@ -50,11 +50,10 @@ export async function downloadPrivateFile(
   keyFile: File,
 ) {
   const match = /^([a-f0-9-]{36})\.([a-f0-9-]{36})\.json$/.exec(name)
-  if (!match) throw new Error('Missing private file address')
   const file = await privateFileRequest(keyFile, {
     operation: 'downloadFile',
     documentId,
-    context: { workspace, record: match[1], revision: match[2] },
+    context: { workspace, record: match?.[1], revision: match?.[2] },
   })
   if (!(file instanceof File)) throw new Error('Invalid private file')
   const url = URL.createObjectURL(file)

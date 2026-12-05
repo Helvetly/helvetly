@@ -47,13 +47,17 @@ async function localOperation(data) {
   const id = [identity, workspace, record, revision]
   const upload = data.operation === 'uploadFile'
   const download = data.operation === 'downloadFile'
-  const encryptionContext =
+  let encryptionContext =
     upload || download ? { ...data.context, record: 'file:' + record } : data.context
   const remote = data.operation === 'push' || data.operation === 'pull'
   let url
+  const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/
   if (remote || upload || download) {
-    const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/
-    if (!/^[A-Za-z0-9_-]+$/.test(workspace) || !uuid.test(record) || !uuid.test(revision)) {
+    if (
+      !/^[A-Za-z0-9_-]+$/.test(workspace) ||
+      ((!download || record !== undefined || revision !== undefined) &&
+        (!uuid.test(record) || !uuid.test(revision)))
+    ) {
       throw new Error('Invalid remote record address')
     }
     url = `/api/v1/private-records/${workspace}/${record}/${revision}`
@@ -173,9 +177,24 @@ async function localOperation(data) {
       headers: download ? { 'X-Helvetly-Workspace': workspace } : {},
     })
     if (!response.ok) throw new Error('Private record read failed')
-    const bytes = download
-      ? Uint8Array.fromBase64((await response.json()).envelope)
-      : new Uint8Array(await response.arrayBuffer())
+    let bytes
+    if (download) {
+      const file = await response.json()
+      // Old envelopes carry their address in the upload name. New ones survive document renames.
+      const fileRecord = file.record ?? record
+      const fileRevision = file.revision ?? revision
+      if (
+        !uuid.test(fileRecord) ||
+        !uuid.test(fileRevision) ||
+        (record !== undefined && record !== fileRecord) ||
+        (revision !== undefined && revision !== fileRevision)
+      )
+        throw new Error('Invalid private file address')
+      encryptionContext = { workspace, record: 'file:' + fileRecord, revision: fileRevision }
+      bytes = Uint8Array.fromBase64(file.envelope)
+    } else {
+      bytes = new Uint8Array(await response.arrayBuffer())
+    }
     if (
       bytes.length < 4426 ||
       bytes.length > (download ? 32 * 1024 * 1024 : 1048576) ||
@@ -246,7 +265,7 @@ async function localOperation(data) {
       if (data.folderId) form.append('folder_id', data.folderId)
       form.append(
         'file',
-        new Blob([JSON.stringify({ envelope })], { type: 'application/json' }),
+        new Blob([JSON.stringify({ record, revision, envelope })], { type: 'application/json' }),
         record + '.' + revision + '.json',
       )
       const response = await fetch('/api/v1/documents', {

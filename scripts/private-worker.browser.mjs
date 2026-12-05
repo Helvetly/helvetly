@@ -190,7 +190,7 @@ try {
         other.terminate()
       }
     }, unlock)
-    assert.deepEqual(Object.keys(JSON.parse(uploaded)), ['envelope'])
+    assert.deepEqual(Object.keys(JSON.parse(uploaded)), ['record', 'revision', 'envelope'])
     assert.ok(!uploaded.includes('private-receipt.pdf') && !uploaded.includes('application/pdf'))
     assert.ok(results.locked.error)
     assert.ok(results.otherIdentity.error)
