@@ -124,6 +124,7 @@
   "portal.domain_released.title": "{hostname} is verwijderd uit uw klantenportaal",
   "portal.domain_released.body": "Het is niet binnen 14 dagen ingesteld en is dus weer vrij. U kunt het op elk moment opnieuw toevoegen.",
   "portal.domain_released.bodyClaimed": "Een andere werkruimte heeft met een DNS-record aangetoond dat het domein van haar is. Uw klanten loggen in op uw portaaladres bij Helvetly.",
+  "portal.document_viewed.privateTitle": "Een privédocument is geopend",
   "portal.document_viewed.title": "{contact, select, none {De klant} other {{contact}}} heeft ‘{document}’ geopend",
   "portal.document_viewed.body": "Gedeeld met {client, select, none {de klant} other {{client}}} in het klantenportaal.",
 

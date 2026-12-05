@@ -179,6 +179,9 @@ func words(r reader, event string, d data) message {
 		}
 		return message{title: r.t("portal.domain_released.title", "hostname", d.s("hostname")), body: body, href: "/settings/workspace"}
 	case "portal.document_viewed":
+		if d.s("document_name") == "" {
+			return message{title: r.t("portal.document_viewed.privateTitle"), href: "/documents?" + url.Values{"file": {d.s("document_id")}}.Encode()}
+		}
 		return message{title: r.t("portal.document_viewed.title", "contact", d.s("contact_name"), "document", d.s("document_name")),
 			body: r.t("portal.document_viewed.body", "client", d.s("client_name")),
 			href: "/documents?" + url.Values{"file": {d.s("document_id")}}.Encode(), actor: d.s("contact_name")}

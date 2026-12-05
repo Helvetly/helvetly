@@ -124,6 +124,7 @@
   "portal.domain_released.title": "Doména {hostname} byla odebrána z vašeho klientského portálu",
   "portal.domain_released.body": "Nebyla nastavena do 14 dnů, takže je znovu volná. Můžete ji kdykoli přidat znovu.",
   "portal.domain_released.bodyClaimed": "Jiný pracovní prostor svým záznamem DNS prokázal, že doménu vlastní. Vaši klienti se přihlašují na adrese vašeho portálu v Helvetly.",
+  "portal.document_viewed.privateTitle": "Soukromý dokument byl otevřen",
   "portal.document_viewed.title": "Otevřeno: „{document}“ ({contact, select, none {klient} other {{contact}}})",
   "portal.document_viewed.body": "Sdíleno s klientem{client, select, none {} other { {client}}} v klientském portálu.",
 

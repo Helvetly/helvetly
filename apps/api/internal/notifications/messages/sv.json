@@ -124,6 +124,7 @@
   "portal.domain_released.title": "{hostname} togs bort från din kundportal",
   "portal.domain_released.body": "Den konfigurerades inte inom 14 dagar, så den är ledig igen. Du kan lägga till den igen när som helst.",
   "portal.domain_released.bodyClaimed": "En annan arbetsyta har visat med sin DNS-post att den äger domänen. Dina kunder loggar in på din portaladress hos Helvetly.",
+  "portal.document_viewed.privateTitle": "Ett privat dokument öppnades",
   "portal.document_viewed.title": "{contact, select, none {Kunden} other {{contact}}} öppnade ”{document}”",
   "portal.document_viewed.body": "Delat med {client, select, none {kunden} other {{client}}} i kundportalen.",
 

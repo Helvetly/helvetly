@@ -189,11 +189,12 @@ func (q Q) SharedDocuments(ctx context.Context, workspaceID, clientID string) ([
 }
 
 type PortalDocumentDownload struct {
-	ID          string
-	ObjectKey   string
-	Name        string
-	ContentType string
-	ExpiresAt   *time.Time
+	PrivateGrant bool
+	ID           string
+	ObjectKey    string
+	Name         string
+	ContentType  string
+	ExpiresAt    *time.Time
 }
 
 // SharedDocument authorizes an active portal share, a file in a folder shared with the client or a sent quote PDF. The
@@ -206,11 +207,12 @@ func (q Q) SharedDocument(ctx context.Context, workspaceID, clientID, documentID
 				AND (expires_at IS NULL OR expires_at > now())
 			UNION ALL SELECT exp FROM folder_files WHERE id = $3)
 		SELECT d.id, d.object_key, d.name, d.content_type,
+               EXISTS (SELECT 1 FROM document_shares WHERE workspace_id=$1 AND client_id=$2 AND document_id=$3 AND private_grant IS NOT NULL AND (expires_at IS NULL OR expires_at > now())),
 		       (SELECT CASE WHEN bool_or(exp IS NULL) THEN NULL ELSE max(exp) END FROM grants)
 		FROM documents d
 		WHERE d.workspace_id = $1 AND d.id = $3 AND d.deleted_at IS NULL AND NOT d.hr_private
 		  AND EXISTS (SELECT 1 FROM grants)`+documentAccessSQL(ctx, workspaceID), workspaceID, clientID, documentID).
-		Scan(&d.ID, &d.ObjectKey, &d.Name, &d.ContentType, &d.ExpiresAt)
+		Scan(&d.ID, &d.ObjectKey, &d.Name, &d.ContentType, &d.PrivateGrant, &d.ExpiresAt)
 	return d, err
 }
 
@@ -370,12 +372,13 @@ func (q Q) ParticipantSharedDocuments(ctx context.Context, workspaceID, clientID
 func (q Q) ParticipantSharedDocument(ctx context.Context, workspaceID, clientID, contactID, documentID string) (PortalDocumentDownload, error) {
 	var d PortalDocumentDownload
 	err := q.db.QueryRow(ctx, `WITH RECURSIVE `+folderTreeCTE(participantFolderRoots)+folderFilesCTE+`
-		SELECT d.id, d.object_key, d.name, d.content_type FROM documents d
+		SELECT d.id, d.object_key, d.name, d.content_type,
+               EXISTS (SELECT 1 FROM document_participant_shares WHERE workspace_id=$1 AND client_id=$2 AND contact_id=$3 AND document_id=$4 AND private_grant IS NOT NULL) FROM documents d
 		WHERE d.workspace_id = $1 AND d.id = $4 AND d.deleted_at IS NULL AND NOT d.hr_private
 			AND (EXISTS (SELECT 1 FROM document_participant_shares s WHERE s.workspace_id = $1 AND s.client_id = $2
 					AND s.contact_id = $3 AND s.document_id = $4)
 				OR EXISTS (SELECT 1 FROM folder_files WHERE id = $4))`+documentAccessSQL(ctx, workspaceID), workspaceID, clientID, contactID, documentID).
-		Scan(&d.ID, &d.ObjectKey, &d.Name, &d.ContentType)
+		Scan(&d.ID, &d.ObjectKey, &d.Name, &d.ContentType, &d.PrivateGrant)
 	return d, err
 }
 

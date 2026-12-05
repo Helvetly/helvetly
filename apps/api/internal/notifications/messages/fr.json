@@ -124,6 +124,7 @@
   "portal.domain_released.title": "{hostname} a été retiré de votre portail client",
   "portal.domain_released.body": "Il n’a pas été configuré dans les 14 jours, il est donc de nouveau libre. Vous pouvez l’ajouter à nouveau à tout moment.",
   "portal.domain_released.bodyClaimed": "Un autre espace de travail a prouvé avec son enregistrement DNS que le domaine lui appartient. Vos clients se connectent à l’adresse de votre portail sur Helvetly.",
+  "portal.document_viewed.privateTitle": "Un document privé a été ouvert",
   "portal.document_viewed.title": "{contact, select, none {Le client} other {{contact}}} a ouvert « {document} »",
   "portal.document_viewed.body": "Partagé avec {client, select, none {le client} other {{client}}} dans le portail client.",
 

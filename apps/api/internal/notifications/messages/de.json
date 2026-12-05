@@ -124,6 +124,7 @@
   "portal.domain_released.title": "{hostname} wurde aus Ihrem Kundenportal entfernt",
   "portal.domain_released.body": "Die Domain wurde nicht innerhalb von 14 Tagen eingerichtet und ist daher wieder frei. Sie können sie jederzeit erneut hinzufügen.",
   "portal.domain_released.bodyClaimed": "Ein anderer Arbeitsbereich hat mit seinem DNS-Eintrag nachgewiesen, dass ihm die Domain gehört. Ihre Kunden melden sich unter Ihrer Portaladresse bei Helvetly an.",
+  "portal.document_viewed.privateTitle": "Ein privates Dokument wurde geöffnet",
   "portal.document_viewed.title": "{contact, select, none {Der Kunde} other {{contact}}} hat «{document}» geöffnet",
   "portal.document_viewed.body": "Mit {client, select, none {dem Kunden} other {{client}}} im Kundenportal geteilt.",
 

@@ -124,6 +124,7 @@
   "portal.domain_released.title": "{hostname} è stato rimosso dal tuo portale clienti",
   "portal.domain_released.body": "Non è stato configurato entro 14 giorni, quindi è di nuovo libero. Puoi aggiungerlo di nuovo in qualsiasi momento.",
   "portal.domain_released.bodyClaimed": "Un altro spazio di lavoro ha dimostrato con il suo record DNS di essere titolare del dominio. I tuoi clienti accedono all’indirizzo del tuo portale su Helvetly.",
+  "portal.document_viewed.privateTitle": "È stato aperto un documento privato",
   "portal.document_viewed.title": "{contact, select, none {Il cliente} other {{contact}}} ha aperto «{document}»",
   "portal.document_viewed.body": "Condiviso con {client, select, none {il cliente} other {{client}}} nel portale clienti.",
 

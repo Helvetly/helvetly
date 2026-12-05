@@ -439,6 +439,7 @@ func TestImportedInvoiceServesItsOriginal(t *testing.T) {
 
 func TestPortalPrivateFileGrantExpiresAndRevokes(t *testing.T) {
 	e := newEnv(t)
+	e.staff()
 	e.document("doc_grant", false)
 	e.files.objects["obj/doc_grant"] = []byte("sealed test bytes")
 	grant := bytes.Repeat([]byte{2}, 6432)
@@ -447,6 +448,15 @@ func TestPortalPrivateFileGrantExpiresAndRevokes(t *testing.T) {
 	content := "/documents/doc_grant/download?private_content=1"
 	if res, body := e.get(c, content); res.StatusCode != 200 || body != "sealed test bytes" || !strings.Contains(res.Header.Get("Cache-Control"), "no-store") {
 		t.Fatalf("private content: %d %q", res.StatusCode, body)
+	}
+	if res, _ := e.get(c, "/documents/doc_grant/download"); res.StatusCode != 404 {
+		t.Fatalf("private document used regular download: %d", res.StatusCode)
+	}
+	var count int
+	err := e.raw.QueryRow(t.Context(), `SELECT count(*) FROM notifications WHERE event='portal.document_viewed'
+        AND data = '{"document_id":"doc_grant"}'::jsonb AND once_key='portal.document_viewed:doc_grant:cli_1:'`).Scan(&count)
+	if err != nil || count != 2 {
+		t.Fatalf("private notification payload and deduplication key: %d, %v", count, err)
 	}
 	path := "/documents/doc_grant/download?private_grant=1"
 	res, body := e.get(c, path)

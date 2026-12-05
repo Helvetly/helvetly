@@ -124,6 +124,7 @@
   "portal.domain_released.title": "{hostname} was removed from your client portal",
   "portal.domain_released.body": "It was not set up within 14 days, so it is free again. You can add it again at any time.",
   "portal.domain_released.bodyClaimed": "Another workspace proved it owns the domain with its DNS record. Your clients sign in at your portal address on Helvetly.",
+  "portal.document_viewed.privateTitle": "A private document was opened",
   "portal.document_viewed.title": "{contact, select, none {The client} other {{contact}}} opened “{document}”",
   "portal.document_viewed.body": "Shared with {client, select, none {the client} other {{client}}} in the client portal.",
 

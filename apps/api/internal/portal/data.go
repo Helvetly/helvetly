@@ -283,6 +283,9 @@ func (s *Service) downloadDocument(w http.ResponseWriter, r *http.Request, sess 
 	}
 	privateContent := r.URL.Query().Get("private_content") == "1"
 	privateGrant := r.URL.Query().Get("private_grant") == "1"
+	if d.PrivateGrant && !privateGrant && !privateContent {
+		return store.ErrNotFound
+	}
 	if privateGrant || privateContent {
 		if sess.PreviewBy != "" {
 			return store.ErrNotFound
@@ -305,12 +308,21 @@ func (s *Service) downloadDocument(w http.ResponseWriter, r *http.Request, sess 
 		if err != nil {
 			return err
 		}
-		to := store.NotifyTo{Roles: notifications.Managers, Once: "portal.document_viewed:" + d.ID + ":" + sess.Email}
+		viewer := sess.Email
+		fields := map[string]any{"document_id": d.ID}
+		if privateContent {
+			viewer = sess.ClientID + ":" + sess.ParticipantID
+		} else {
+			fields["client_id"] = sess.ClientID
+			fields["client_name"] = sess.ClientName
+			fields["contact_name"] = sess.Email
+			fields["document_name"] = d.Name
+		}
+		to := store.NotifyTo{Roles: notifications.Managers, Once: "portal.document_viewed:" + d.ID + ":" + viewer}
 		if sharer != "" {
 			to = store.NotifyTo{UserIDs: []string{sharer}, Once: to.Once}
 		}
-		return notifications.Notify(r.Context(), q, sess.Workspace.ID, "portal.document_viewed", map[string]any{"client_id": sess.ClientID,
-			"client_name": sess.ClientName, "contact_name": sess.Email, "document_id": d.ID, "document_name": d.Name}, to, s.now())
+		return notifications.Notify(r.Context(), q, sess.Workspace.ID, "portal.document_viewed", fields, to, s.now())
 	})
 	if err != nil {
 		return err
