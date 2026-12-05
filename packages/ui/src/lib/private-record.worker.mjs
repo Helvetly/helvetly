@@ -680,7 +680,8 @@ async function migrationSource(data, path) {
     redirect: 'error',
     headers: { 'X-Helvetly-Workspace': workspace, 'X-Helvetly-User': data.user },
   })
-  if (!response.ok || response.headers.get('X-Helvetly-Workspace') !== workspace)
+  if (!response.ok || response.headers.get('X-Helvetly-Workspace') !== workspace ||
+      response.headers.get('X-Helvetly-User') !== data.user)
     throw new Error('Migration source unavailable')
   return response
 }
@@ -1310,28 +1311,15 @@ self.onmessage = async ({ data, ports }) => {
       }
       case 'copyInvoiceSettings': {
         const workspace = data.context.workspace
-        const response = await fetch('/api/v1/invoice-settings', {
-          cache: 'no-store',
-          redirect: 'error',
-          headers: { 'X-Helvetly-Workspace': workspace, 'X-Helvetly-User': data.user },
-        })
-        if (!response.ok || response.headers.get('X-Helvetly-Workspace') !== workspace)
-          throw new Error('Settings unavailable')
+        const response = await migrationSource(data, '/api/v1/invoice-settings')
         const settings = (await response.json()).data
         if (!settings || typeof settings !== 'object' || Array.isArray(settings))
           throw new Error('Invalid settings')
         const logo = []
         if (settings.logo_file_id) {
-          const image = await fetch(
+          const image = await migrationSource(data,
             '/api/v1/invoice-settings/logo?file_id=' + encodeURIComponent(settings.logo_file_id),
-            {
-              cache: 'no-store',
-              redirect: 'error',
-              headers: { 'X-Helvetly-Workspace': workspace, 'X-Helvetly-User': data.user },
-            },
           )
-          if (!image.ok || image.headers.get('X-Helvetly-Workspace') !== workspace)
-            throw new Error('Settings logo unavailable')
           const bytes = new Uint8Array(await image.arrayBuffer())
           if (!bytes.length || bytes.length > 2 * 1024 * 1024)
             throw new Error('Invalid settings logo')
