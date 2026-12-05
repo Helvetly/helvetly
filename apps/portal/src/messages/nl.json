@@ -1,4 +1,8 @@
 {
+  "privateRecipientKey": "Openbare sleutel van de ontvanger",
+  "selectPrivateUnlockFile": "Selecteer je ontgrendelbestand van 32 bytes",
+  "privateKeyUnavailable": "De ontvangerssleutel kan niet worden geopend.",
+  "confirmPrivateKeyFingerprint": "Bevestig deze vingerafdruk bij de afzender via een apart kanaal.",
   "accept": " Accepteren",
   "accepted": "geaccepteerd",
   "accountMenu": "Accountmenu",

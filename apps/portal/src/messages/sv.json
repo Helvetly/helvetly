@@ -1,4 +1,8 @@
 {
+  "privateRecipientKey": "Mottagarens publika nyckel",
+  "selectPrivateUnlockFile": "Välj din upplåsningsfil på 32 byte",
+  "privateKeyUnavailable": "Det gick inte att öppna mottagarens nyckel.",
+  "confirmPrivateKeyFingerprint": "Bekräfta fingeravtrycket med avsändaren via en separat kanal.",
   "accept": " Acceptera",
   "accepted": "accepterad",
   "accountMenu": "Kontomeny",

@@ -1,4 +1,8 @@
 {
+  "privateRecipientKey": "Veřejný klíč příjemce",
+  "selectPrivateUnlockFile": "Vyberte svůj 32bajtový odemykací soubor",
+  "privateKeyUnavailable": "Klíč příjemce se nepodařilo otevřít.",
+  "confirmPrivateKeyFingerprint": "Potvrďte tento otisk s odesílatelem jiným komunikačním kanálem.",
   "accept": " Přijmout",
   "accepted": "přijato",
   "accountMenu": "Menu účtu",

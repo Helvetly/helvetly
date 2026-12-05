@@ -1,4 +1,8 @@
 {
+  "privateRecipientKey": "Chiave pubblica del destinatario",
+  "selectPrivateUnlockFile": "Seleziona il file di sblocco di 32 byte",
+  "privateKeyUnavailable": "Impossibile aprire la chiave del destinatario.",
+  "confirmPrivateKeyFingerprint": "Conferma questa impronta con il mittente tramite un canale separato.",
   "accept": " Accetta",
   "accepted": "accettato",
   "accountMenu": "Menu Account",

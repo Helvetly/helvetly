@@ -1,4 +1,8 @@
 {
+  "privateRecipientKey": "Recipient public key",
+  "selectPrivateUnlockFile": "Select your 32-byte unlock file",
+  "privateKeyUnavailable": "Could not open the recipient key.",
+  "confirmPrivateKeyFingerprint": "Confirm this fingerprint with the sender through a separate channel.",
   "accept": " Accept",
   "accepted": "accepted",
   "accountMenu": "Account menu",
