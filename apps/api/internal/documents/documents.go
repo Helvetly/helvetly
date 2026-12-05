@@ -721,7 +721,16 @@ func (s *Service) copy(w http.ResponseWriter, r *http.Request, sess store.Sessio
 		return errTrashed
 	}
 	id := auth.NewID("doc")
-	key := objectKey(sess, id, src.Name)
+	storageName := src.Name
+	private, err := s.hasPrivateFileEnvelope(r.Context(), src.ObjectKey)
+	if err != nil {
+		return err
+	}
+	if private {
+		// A copy's display name may have a conflict suffix. Keep the envelope address across generations.
+		storageName = path.Base(src.ObjectKey)
+	}
+	key := objectKey(sess, id, storageName)
 	if err := s.db.ReserveObject(r.Context(), sess.Workspace.ID, key, src.Size, true, s.now()); err != nil {
 		return err
 	}

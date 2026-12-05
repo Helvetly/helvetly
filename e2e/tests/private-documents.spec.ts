@@ -63,6 +63,14 @@ test('private Documents upload requires an unlock file and downloads the origina
   expect(ciphertext.includes(file.buffer)).toBe(false)
   // Plaintext metadata updates cannot disclose the private filename.
   expect((await api.write('/documents/' + id, { name: 'renamed.json' }, 'PATCH')).status()).toBe(409)
+  let source = id
+  for (let generation = 0; generation < 2; generation++) {
+    const copied = await api.write('/documents/' + source + '/copy')
+    expect(copied.status()).toBe(201)
+    source = (await copied.json()).data.id
+    const renamed = await api.write('/documents/' + source, { name: 'private-copy.json' }, 'PATCH')
+    expect(renamed.status()).toBe(409)
+  }
   await page.reload()
   await key.setInputFiles(keyFile)
   await page.getByText(entries[0]!.name, { exact: true }).first().click({ button: 'right' })
