@@ -9,6 +9,7 @@ import (
 	"regexp"
 
 	"helvetly.com/api/internal/auth"
+	"helvetly.com/api/internal/permissions"
 	"helvetly.com/api/internal/store"
 )
 
@@ -111,13 +112,13 @@ func Register(mux *http.ServeMux, db *store.Store, authentication *auth.Service)
 		w.Write(b)
 	})
 	const path = "/api/v1/private-records/{workspace}/{record}/{revision}"
-	mux.Handle("PUT "+path+"/grants/{recipient}", authentication.SignedIn(func(w http.ResponseWriter, r *http.Request, s store.Session) {
+	mux.Handle("PUT "+path+"/invoice-grants/{recipient}", authentication.SignedIn(func(w http.ResponseWriter, r *http.Request, s store.Session) {
 		w.Header().Set("Cache-Control", "no-store")
 		if r.PathValue("workspace") != s.Workspace.ID || !uuid.MatchString(r.PathValue("record")) || !uuid.MatchString(r.PathValue("revision")) {
 			w.WriteHeader(404)
 			return
 		}
-		if r.Header.Get("X-Helvetly-User") != s.User.ID {
+		if r.Header.Get("X-Helvetly-User") != s.User.ID || !permissions.Allows(s.Role, s.Scopes, "write:invoices") {
 			w.WriteHeader(403)
 			return
 		}
@@ -141,13 +142,13 @@ func Register(mux *http.ServeMux, db *store.Store, authentication *auth.Service)
 		}
 		w.WriteHeader(204)
 	}))
-	mux.Handle("GET "+path+"/grant", authentication.SignedIn(func(w http.ResponseWriter, r *http.Request, s store.Session) {
+	mux.Handle("GET "+path+"/invoice-grant", authentication.SignedIn(func(w http.ResponseWriter, r *http.Request, s store.Session) {
 		w.Header().Set("Cache-Control", "no-store")
 		if r.PathValue("workspace") != s.Workspace.ID || !uuid.MatchString(r.PathValue("record")) || !uuid.MatchString(r.PathValue("revision")) {
 			w.WriteHeader(404)
 			return
 		}
-		if r.Header.Get("X-Helvetly-User") != s.User.ID {
+		if r.Header.Get("X-Helvetly-User") != s.User.ID || !permissions.Allows(s.Role, s.Scopes, "read:invoices") {
 			w.WriteHeader(403)
 			return
 		}

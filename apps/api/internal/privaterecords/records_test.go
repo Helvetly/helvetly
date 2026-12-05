@@ -135,15 +135,26 @@ func TestPrivateRecordHTTP(t *testing.T) {
 	path = itemPath
 	grant := make([]byte, 6432)
 	grant[0] = 2
-	path = itemPath + "/grant"
+	setScopes := func(scopes []string) {
+		t.Helper()
+		if _, err := raw.Exec(t.Context(), "UPDATE workspace_members SET scopes=$3 WHERE workspace_id=$1 AND user_id=$2", ws, member.userID, scopes); err != nil {
+			t.Fatal(err)
+		}
+	}
+	setScopes([]string{"read:invoices"})
+	path = itemPath + "/invoice-grant"
 	call(member, "GET", "", 404, nil)
-	path = itemPath + "/grants/" + member.userID
-	call(member, "PUT", member.csrf, 409, grant)
+	path = itemPath + "/invoice-grants/" + member.userID
+	call(member, "PUT", member.csrf, 403, grant)
 	call(owner, "PUT", owner.csrf, 204, grant)
-	path = itemPath + "/grant"
+	path = itemPath + "/invoice-grant"
 	if !bytes.Equal(call(member, "GET", "", 200, nil), append(bytes.Clone(grant), body...)) {
 		t.Fatal("incorrect grant bundle")
 	}
+	setScopes([]string{"read:expenses"})
+	call(member, "GET", "", 403, nil)
+	setScopes([]string{"write:invoices"})
+	call(member, "GET", "", 200, nil)
 	call(owner, "GET", "", 404, nil)
 	if _, err := raw.Exec(t.Context(), "DELETE FROM workspace_members WHERE workspace_id=$1 AND user_id=$2", ws, member.userID); err != nil {
 		t.Fatal(err)

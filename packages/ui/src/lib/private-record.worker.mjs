@@ -79,13 +79,20 @@ async function localOperation(data) {
   const upload = data.operation === 'uploadFile'
   const grantFile = data.operation === 'grantFile'
   const openGrant = data.operation === 'openGrantedFile'
+  const grantMember = data.operation === 'grantInvoiceRevision'
+  const openMember = data.operation === 'openGrantedInvoiceRevision'
+  const audience = grantMember
+    ? { author: data.user, member: data.member }
+    : openMember
+      ? { author: data.author, member: data.user }
+      : data.documentId
   const download = data.operation === 'downloadFile' || grantFile || openGrant
   let encryptionContext =
     upload || download ? { ...data.context, record: 'file:' + record } : data.context
   const remote = ['push', 'pull', 'resumePush'].includes(data.operation)
   let url
   const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/
-  if (remote || upload || download) {
+  if (remote || upload || download || grantMember || openMember) {
     if (
       !/^[A-Za-z0-9_-]+$/.test(workspace) ||
       ((!download || record !== undefined || revision !== undefined) &&
@@ -242,10 +249,10 @@ async function localOperation(data) {
     ['push', 'save', 'recipient', 'uploadFile'].includes(data.operation),
   )
   const signingKeys =
-    remote || upload || (download && !openGrant)
+    remote || upload || grantMember || (download && !openGrant)
       ? await devicePair('ML-DSA-65', 'verify', 'sign', data.operation === 'push' || upload)
       : undefined
-  if (data.operation === 'pull' || download) {
+  if (data.operation === 'pull' || download || grantMember || openMember) {
     if (download && !openGrant) {
       if (typeof data.documentId !== 'string' || !/^[a-zA-Z0-9_-]+$/.test(data.documentId))
         throw new Error('Invalid document ID')
@@ -253,14 +260,19 @@ async function localOperation(data) {
     }
     let response
     if (!openGrant) {
-      response = await fetch(url, {
+      response = await fetch(openMember ? url + '/invoice-grant' : url, {
         redirect: 'error',
         cache: 'no-store',
-        headers: download ? { 'X-Helvetly-Workspace': workspace } : {},
+        headers:
+          grantMember || openMember
+            ? { 'X-Helvetly-User': data.user }
+            : download
+              ? { 'X-Helvetly-Workspace': workspace }
+              : {},
       })
       if (!response.ok) throw new Error('Private record read failed')
     }
-    let bytes
+    let bytes, packedGrant
     if (download) {
       const file = openGrant ? data.encryptedFile : await response.json()
       // Old envelopes carry their address in the upload name. New ones survive document renames.
@@ -277,6 +289,11 @@ async function localOperation(data) {
       bytes = Uint8Array.fromBase64(file.envelope)
     } else {
       bytes = new Uint8Array(await response.arrayBuffer())
+      if (openMember) {
+        packedGrant = bytes.subarray(0, 6432)
+        bytes = bytes.subarray(6432)
+        if (packedGrant[0] !== 2) throw new Error('Invalid member grant')
+      }
     }
     if (
       bytes.length < 4426 ||
@@ -285,7 +302,6 @@ async function localOperation(data) {
     )
       throw new Error('Invalid envelope')
     const payload = bytes.subarray(3310)
-    let packedGrant
     if (openGrant) {
       if (typeof data.privateGrant !== 'string' || data.privateGrant.length !== 8576)
         throw new Error('Invalid private grant')
@@ -293,14 +309,15 @@ async function localOperation(data) {
       if (packedGrant.length !== 6432 || packedGrant[0] !== 2)
         throw new Error('Invalid private grant')
     }
-    const verifier = openGrant
-      ? await pinnedKey(
-          packedGrant.subarray(1, 1975),
-          data.expectedFingerprint,
-          'ML-DSA-65',
-          'verify',
-        )
-      : signingKeys.publicKey
+    const verifier =
+      openGrant || openMember
+        ? await pinnedKey(
+            packedGrant.subarray(1, 1975),
+            data.expectedFingerprint,
+            'ML-DSA-65',
+            'verify',
+          )
+        : signingKeys.publicKey
     if (!(await crypto.subtle.verify('ML-DSA-65', verifier, bytes.subarray(1, 3310), payload)))
       throw new Error('Invalid record signature')
     const envelope = {
@@ -308,7 +325,7 @@ async function localOperation(data) {
       iv: payload.subarray(1088, 1100),
       ciphertext: payload.subarray(1100),
     }
-    if (grantFile) {
+    if (grantFile || grantMember) {
       const recipient = await pinnedKey(
         data.publicKey,
         data.expectedFingerprint,
@@ -320,7 +337,7 @@ async function localOperation(data) {
         keys.privateKey,
         recipient,
         signingKeys.privateKey,
-        data.documentId,
+        audience,
         encryptionContext,
         envelope,
       )
@@ -330,21 +347,36 @@ async function localOperation(data) {
       packed[0] = 2
       packed.set(new Uint8Array(sender), 1)
       packed.set(new Uint8Array(grant), 1975)
+      if (grantMember) {
+        const response = await fetch(url + '/invoice-grants/' + encodeURIComponent(data.member), {
+          method: 'PUT',
+          redirect: 'error',
+          headers: {
+            'Content-Type': 'application/octet-stream',
+            'X-CSRF-Token': data.csrfToken,
+            'X-Helvetly-User': data.user,
+          },
+          body: packed,
+        })
+        if (!response.ok) throw new Error('Member grant refused')
+        return { senderFingerprint: await crypto.subtle.digest('SHA-256', sender) }
+      }
       return {
         privateGrant: packed.toBase64(),
         senderFingerprint: await crypto.subtle.digest('SHA-256', sender),
       }
     }
-    const plaintext = openGrant
-      ? await openGrantedFileRevision(
-          keys.privateKey,
-          verifier,
-          data.documentId,
-          encryptionContext,
-          packedGrant.subarray(1975),
-          envelope,
-        )
-      : await openRecord(keys.privateKey, encryptionContext, envelope)
+    const plaintext =
+      openGrant || openMember
+        ? await openGrantedFileRevision(
+            keys.privateKey,
+            verifier,
+            audience,
+            encryptionContext,
+            packedGrant.subarray(1975),
+            envelope,
+          )
+        : await openRecord(keys.privateKey, encryptionContext, envelope)
     if (!download) return plaintext
     const view = new DataView(plaintext)
     const offset = 4 + view.getUint32(0)
@@ -907,6 +939,8 @@ self.onmessage = async ({ data, ports }) => {
         result = true
         break
       }
+      case 'grantInvoiceRevision':
+      case 'openGrantedInvoiceRevision':
       case 'grantFile':
       case 'openGrantedFile':
       case 'uploadFile':
