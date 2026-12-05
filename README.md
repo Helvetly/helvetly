@@ -101,6 +101,18 @@ An independent publisher can stage both exports under a private directory it own
 `node scripts/stage-private-client.mjs MANIFEST SIGNATURE TRUSTED_PUBLIC_KEY STAGING_DIRECTORY`.
 The command prints the new release directory only after verifying its copies. Serve the platform
 and portal from the respective `apps/<app>/out` directories of that release.
+If the release is copied again before serving, run the signed verification from the final release
+directory. Use absolute paths to the independent publisher's verifier, manifest, signature and
+trusted public key. The verifier checks the files under the current working directory.
+
+```sh
+cd "$RELEASE_DIRECTORY"
+node "$PUBLISHER_VERIFIER" --verify-signed "$SIGNED_MANIFEST" "$SIGNATURE" "$TRUSTED_PUBLIC_KEY"
+```
+
+The publisher controls the browser-facing origin and the static files it serves, including HTML,
+JavaScript, workers and WebAssembly. Verification covers the bytes on disk at the time of the check.
+
 
 The verifier checks the local export files against the ML-DSA-65 signed manifest. Protecting a live session
 against client replacement requires a trusted delivery path for the platform and portal that the API

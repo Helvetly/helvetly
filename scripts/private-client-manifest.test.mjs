@@ -33,6 +33,16 @@ test('verify both exports against an independently supplied inventory', async t 
   const stage = () => spawnSync(process.execPath, [stageScript, 'trusted.json', 'signature', 'publisher.pem', staging], { cwd, encoding: 'utf8' })
   const release = stage()
   assert.equal(release.status, 0, release.stderr)
+  const installed = release.stdout.trim()
+  const verifyInstalled = () => spawnSync(process.execPath, [script, '--verify-signed',
+    ...['trusted.json', 'signature', 'publisher.pem'].map(name => join(cwd, name)),
+  ], { cwd: installed }).status
+  assert.equal(verifyInstalled(), 0)
+  const portalIndex = join(installed, 'apps/portal/out/index.html')
+  await writeFile(portalIndex, 'modified after staging')
+  assert.equal(verifyInstalled(), 1)
+  await writeFile(portalIndex, 'portal')
+  assert.equal(verifyInstalled(), 0)
   assert.equal(signed(), 0)
   await writeFile(join(cwd, 'publisher.pem'), pem(generateKeyPairSync('ml-dsa-65').publicKey))
   assert.equal(signed(), 1)
