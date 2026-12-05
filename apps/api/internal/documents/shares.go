@@ -115,6 +115,16 @@ func (s *Service) share(w http.ResponseWriter, r *http.Request, sess store.Sessi
 	}
 	err = s.db.Tx(r.Context(), func(q store.Q) error {
 		ctx := r.Context()
+		if err := q.LockLiveDocument(ctx, sess.Workspace.ID, id); err != nil {
+			return err
+		}
+		current, err := q.Document(ctx, sess.Workspace.ID, id)
+		if err != nil {
+			return err
+		}
+		if current.ObjectKey != doc.ObjectKey {
+			return auth.Error(http.StatusConflict, "document_changed", http.StatusText(http.StatusConflict), nil)
+		}
 		if body.ParticipantID != "" {
 			err := q.ShareDocumentWithParticipant(ctx, sess.Workspace.ID, id, body.ClientID, body.ParticipantID, sess.User.ID, now)
 			if errors.Is(err, store.ErrNotFound) {

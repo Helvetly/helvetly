@@ -382,16 +382,18 @@ func (q Q) ParticipantSharedDocument(ctx context.Context, workspaceID, clientID,
 	return d, err
 }
 
-// PortalPrivateGrant only returns the envelope of an active direct share for this exact recipient.
-func (q Q) PortalPrivateGrant(ctx context.Context, workspace, document, client, participant string, now time.Time) ([]byte, error) {
+// PortalPrivateGrant reads an active direct grant for the recipient and the object selected for delivery.
+func (q Q) PortalPrivateGrant(ctx context.Context, workspace, document, client, participant, objectKey string, now time.Time) ([]byte, error) {
 	var grant []byte
+	const object = ` AND EXISTS (SELECT FROM documents d WHERE d.workspace_id=$1 AND d.id=$2
+    AND d.deleted_at IS NULL AND NOT d.hr_private AND d.object_key=$5)`
 	query := `SELECT private_grant FROM document_shares WHERE workspace_id=$1 AND document_id=$2 AND client_id=$3 AND private_grant IS NOT NULL AND (expires_at IS NULL OR expires_at>$4)`
-	args := []any{workspace, document, client, now}
+	args := []any{workspace, document, client, now, objectKey}
 	if participant != "" {
 		query = `SELECT private_grant FROM document_participant_shares WHERE workspace_id=$1 AND document_id=$2 AND client_id=$3 AND contact_id=$4 AND private_grant IS NOT NULL`
 		args[3] = participant
 	}
-	err := q.db.QueryRow(ctx, query, args...).Scan(&grant)
+	err := q.db.QueryRow(ctx, query+object, args...).Scan(&grant)
 	return grant, err
 }
 

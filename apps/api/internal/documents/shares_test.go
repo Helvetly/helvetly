@@ -2,11 +2,46 @@ package documents
 
 import (
 	"bytes"
+	"context"
 	"errors"
 	"helvetly.com/api/internal/store"
+	"io"
+	"sync"
 	"testing"
 	"time"
 )
+
+type replaceOnRead struct {
+	Storage
+	once    sync.Once
+	replace func(context.Context) error
+	err     error
+}
+
+func (f *replaceOnRead) Open(ctx context.Context, key string) (io.ReadSeekCloser, error) {
+	f.once.Do(func() { f.err = f.replace(ctx) })
+	if f.err != nil {
+		return nil, f.err
+	}
+	return f.Storage.Open(ctx, key)
+}
+
+func TestShareRejectsChangedDocumentObject(t *testing.T) {
+	e := newEnv(t)
+	b := e.workspace()
+	const filename = "c05c93f1-f4d1-47db-b4db-b256a563df18.9ad82ea0-0cb2-48ca-8de5-4a96912bf1b8.json"
+	doc := e.uploaded(b, filename, `{"legacy":true}`)
+	client := e.client(b, "Acme")
+	e.svc.files = &replaceOnRead{Storage: e.files, replace: func(ctx context.Context) error {
+		_, err := e.raw.Exec(ctx, `UPDATE documents SET object_key=$1 WHERE id=$2`, b.workspace+"/replacement/"+filename, doc.ID)
+		return err
+	}}
+	e.fails(b, "POST", "/api/v1/documents/"+doc.ID+"/shares", map[string]any{"client_id": client}, 409, "document_changed")
+	shares, err := e.st.DocumentShares(t.Context(), b.workspace, doc.ID)
+	if err != nil || len(shares) != 0 {
+		t.Fatalf("stale share persisted: %v, %v", shares, err)
+	}
+}
 
 type sharesOut struct {
 	Data []struct {
@@ -105,8 +140,15 @@ func TestEncryptedDocumentGrant(t *testing.T) {
 		e.do(b, "POST", path, map[string]any{"client_id": cli, "private_grant": grant, "private_grant_sender": sender}, 403, nil)
 	}
 	e.do(b, "POST", path, map[string]any{"client_id": cli, "private_grant": grant, "private_grant_sender": b.user}, 204, nil)
+	stored, err := e.st.Document(t.Context(), b.workspace, d.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := e.st.PortalPrivateGrant(t.Context(), b.workspace, d.ID, cli, "", "previous-key", time.Now()); !errors.Is(err, store.ErrNotFound) {
+		t.Fatalf("private grant matched the previous version: %v", err)
+	}
 	read := func(client, participant string) ([]byte, error) {
-		return e.st.PortalPrivateGrant(t.Context(), b.workspace, d.ID, client, participant, time.Now())
+		return e.st.PortalPrivateGrant(t.Context(), b.workspace, d.ID, client, participant, stored.ObjectKey, time.Now())
 	}
 	if got, err := read(cli, ""); err != nil || !bytes.Equal(got, grant) {
 		t.Fatal("missing owner grant", err)

@@ -290,7 +290,7 @@ func (s *Service) downloadDocument(w http.ResponseWriter, r *http.Request, sess 
 		if sess.PreviewBy != "" {
 			return store.ErrNotFound
 		}
-		grant, err := s.db.Q.PortalPrivateGrant(r.Context(), sess.Workspace.ID, d.ID, sess.ClientID, sess.ParticipantID, s.now())
+		grant, err := s.db.Q.PortalPrivateGrant(r.Context(), sess.Workspace.ID, d.ID, sess.ClientID, sess.ParticipantID, d.ObjectKey, s.now())
 		if err != nil {
 			return err
 		}
