@@ -438,6 +438,51 @@ async function copyPrivateRevision(data, context, plaintext) {
     throw new Error('Record verification failed')
 }
 
+async function readPrivateFileParts(data, selected) {
+  const { file, parts, sha256 } = selected
+  const chunkSize = 512 * 1024
+  if (
+    !Number.isSafeInteger(file.size) ||
+    file.size < 1 ||
+    file.size > 25 * 1024 * 1024 ||
+    !Array.isArray(parts) ||
+    parts.length !== Math.ceil(file.size / chunkSize)
+  )
+    throw new Error('Invalid receipt size')
+  const bytes = new Uint8Array(file.size)
+  for (const [i, { record, revision }] of parts.entries()) {
+    const chunk = new Uint8Array(
+      await localOperation({
+        ...data,
+        operation: 'pull',
+        context: { workspace: data.context.workspace, record, revision },
+      }),
+    )
+    const offset = i * chunkSize
+    if (chunk.length !== Math.min(chunkSize, file.size - offset))
+      throw new Error('Incomplete receipt')
+    bytes.set(chunk, offset)
+  }
+  if (new Uint8Array(await crypto.subtle.digest('SHA-256', bytes)).toHex() !== sha256)
+    throw new Error('Receipt verification failed')
+  return new File([bytes], file.name, {
+    type: file.content_type,
+    lastModified: Date.parse(file.created_at),
+  })
+}
+async function copyPrivateFileParts(data, bytes) {
+  const parts = []
+  for (let offset = 0; offset < bytes.length; offset += 512 * 1024) {
+    const address = { record: crypto.randomUUID(), revision: crypto.randomUUID() }
+    await copyPrivateRevision(
+      data,
+      { workspace: data.context.workspace, ...address },
+      bytes.subarray(offset, offset + 512 * 1024),
+    )
+    parts.push(address)
+  }
+  return parts
+}
 self.onmessage = async ({ data, ports }) => {
   const [reply] = ports
   if (!reply) return
@@ -602,6 +647,62 @@ self.onmessage = async ({ data, ports }) => {
         result = { settings: { ...settings, logo_url: null }, logo }
         break
       }
+      case 'copyIssuedInvoice': {
+        if (typeof data.invoiceId !== 'string' || !/^[a-zA-Z0-9_-]+$/.test(data.invoiceId))
+          throw new Error('Invalid invoice ID')
+        const base = '/api/v1/invoices/' + data.invoiceId
+        const invoice = (await (await migrationSource(data, base)).json()).data
+        if (invoice?.id !== data.invoiceId || !invoice.number || invoice.status === 'draft')
+          throw new Error('Expected an issued invoice')
+        const response = await migrationSource(data, base + '/pdf')
+        const name = response.headers.get('X-Helvetly-Original-Name')
+        const bytes = new Uint8Array(await response.arrayBuffer())
+        if (!name || !bytes.length || bytes.length > 25 * 1024 * 1024)
+          throw new Error('Invalid original invoice document')
+        const file = {
+          name: decodeURIComponent(name),
+          content_type: response.headers.get('Content-Type'),
+          size: bytes.length,
+          created_at: invoice.updated_at,
+        }
+        const original = {
+          file,
+          sha256: new Uint8Array(await crypto.subtle.digest('SHA-256', bytes)).toHex(),
+          parts: await copyPrivateFileParts(data, bytes),
+        }
+        if (
+          JSON.stringify((await (await migrationSource(data, base)).json()).data) !==
+          JSON.stringify(invoice)
+        )
+          throw new Error('Invoice changed during copy')
+        await copyPrivateRevision(
+          data,
+          data.context,
+          new TextEncoder().encode(
+            JSON.stringify({ type: 'issued-invoice', version: 1, invoice, original }),
+          ),
+        )
+        result = true
+        break
+      }
+      case 'readIssuedInvoice':
+      case 'readIssuedInvoiceOriginal': {
+        const manifest = JSON.parse(
+          new TextDecoder().decode(await localOperation({ ...data, operation: 'pull' })),
+        )
+        if (
+          manifest.type !== 'issued-invoice' ||
+          manifest.version !== 1 ||
+          typeof data.invoiceId !== 'string' ||
+          manifest.invoice?.id !== data.invoiceId
+        )
+          throw new Error('Invalid issued invoice')
+        result =
+          data.operation === 'readIssuedInvoice'
+            ? manifest.invoice
+            : await readPrivateFileParts(data, manifest.original)
+        break
+      }
       case 'copyInvoiceDraft': {
         if (typeof data.invoiceId !== 'string' || !/^[a-zA-Z0-9_-]+$/.test(data.invoiceId))
           throw new Error('Invalid invoice ID')
@@ -654,32 +755,7 @@ self.onmessage = async ({ data, ports }) => {
         }
         const selected = receipts.find(({ file }) => file.id === data.receiptId)
         if (!selected) throw new Error('Receipt unavailable')
-        const { file, parts, sha256 } = selected
-        const chunkSize = 512 * 1024
-        if (
-          !Number.isSafeInteger(file.size) ||
-          file.size < 1 ||
-          file.size > 25 * 1024 * 1024 ||
-          !Array.isArray(parts) ||
-          parts.length !== Math.ceil(file.size / chunkSize)
-        )
-          throw new Error('Invalid receipt size')
-        const bytes = new Uint8Array(file.size)
-        for (const [i, { record, revision }] of parts.entries()) {
-          const chunk = new Uint8Array(
-            await pull({ workspace: data.context.workspace, record, revision }),
-          )
-          const offset = i * chunkSize
-          if (chunk.length !== Math.min(chunkSize, file.size - offset))
-            throw new Error('Incomplete receipt')
-          bytes.set(chunk, offset)
-        }
-        if (new Uint8Array(await crypto.subtle.digest('SHA-256', bytes)).toHex() !== sha256)
-          throw new Error('Receipt verification failed')
-        result = new File([bytes], file.name, {
-          type: file.content_type,
-          lastModified: Date.parse(file.created_at),
-        })
+        result = await readPrivateFileParts(data, selected)
         break
       }
       case 'copyExpense': {
@@ -707,16 +783,7 @@ self.onmessage = async ({ data, ports }) => {
           const expected = response.headers.get('X-Helvetly-Receipt-SHA256')
           if (bytes.length !== file.size || (expected && expected !== sha256))
             throw new Error('Receipt verification failed')
-          const parts = []
-          for (let offset = 0; offset < bytes.length; offset += 512 * 1024) {
-            const address = { record: crypto.randomUUID(), revision: crypto.randomUUID() }
-            await copyPrivateRevision(
-              data,
-              { workspace, ...address },
-              bytes.subarray(offset, offset + 512 * 1024),
-            )
-            parts.push(address)
-          }
+          const parts = await copyPrivateFileParts(data, bytes)
           receipts.push({ file, sha256, parts })
         }
         if (
