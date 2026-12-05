@@ -662,9 +662,15 @@ async function localOperation(data, verifiedReceipt, expenseParent) {
           const { data: rows } = JSON.parse(new TextDecoder().decode(await readPrivateBytes(response, 1048576)))
           return await prepareInvoiceCounter(secret, workspace, '0', rows)
         }
-        if (data.counterRevision === '0') throw new Error('Counter not initialized')
-        return await prepareInvoiceCounter(secret, workspace, data.counterRevision, undefined,
-          data.counterEnvelope, data.series, data.year)
+        let { counterRevision, counterEnvelope } = data
+        if (counterRevision === undefined && counterEnvelope === undefined) {
+          const response = await migrationSource(data, '/api/v1/private-numbering/' + workspace + '/counter')
+          counterRevision = response.headers.get('X-Helvetly-Counter-Revision')
+          counterEnvelope = await readPrivateBytes(response, 1048576)
+        }
+        if (counterRevision === '0') throw new Error('Counter not initialized')
+        return await prepareInvoiceCounter(secret, workspace, counterRevision, undefined,
+          counterEnvelope, data.series, data.year)
       } finally { secret.fill(0) }
     }
     if (data.operation === 'legacyNumberTags') {

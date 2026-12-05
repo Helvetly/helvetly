@@ -249,12 +249,26 @@ func TestPrivateRecordHTTP(t *testing.T) {
 	if got := call(member, "GET", "", 200, nil); !bytes.Equal(got, append(bytes.Clone(grant), body...)) {
 		t.Fatal("incorrect numbering grant bundle")
 	}
+	counterPath := srv.URL + "/api/v1/private-numbering/" + ws + "/counter"
+	path = counterPath
+	call(owner, "GET", "", 404, nil)
+	if _, err := raw.Exec(t.Context(), "UPDATE workspaces SET private_numbering_only=true,private_counter_revision=1,private_counter_envelope=$2 WHERE id=$1", ws, body); err != nil {
+		t.Fatal(err)
+	}
+	if got := call(member, "GET", "", 200, nil); !bytes.Equal(got, body) {
+		t.Fatal("incorrect counter ciphertext")
+	}
+	setScopes([]string{"read:invoices"})
+	call(member, "GET", "", 403, nil)
+	path = numbering + "/invoice-numbering-grant"
 	setScopes([]string{"read:invoices"})
 	call(member, "GET", "", 403, nil)
 	path = numbering + "/invoice-numbering-grants/" + member.userID
 	call(owner, "DELETE", owner.csrf, 204, nil)
 	setScopes([]string{"write:invoices"})
 	path = numbering + "/invoice-numbering-grant"
+	call(member, "GET", "", 404, nil)
+	path = counterPath
 	call(member, "GET", "", 404, nil)
 	settingsPath := base + "/651f3ea4-4158-4f8e-9130-5e13102010d1/" + address.Revision
 	path = settingsPath

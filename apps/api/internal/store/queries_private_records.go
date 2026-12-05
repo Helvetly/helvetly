@@ -320,3 +320,20 @@ func (s *Store) CommitPrivateInvoiceNumber(ctx context.Context, workspace, user,
 	}
 	return err == nil, err
 }
+
+type PrivateInvoiceCounter struct {
+	Revision string
+	Envelope []byte
+}
+
+// The role is locked by memberRead. Hold the grant lock through the read as well.
+func (q Q) PrivateInvoiceCounter(ctx context.Context, workspace, user string) (PrivateInvoiceCounter, error) {
+	var state PrivateInvoiceCounter
+	err := q.db.QueryRow(ctx, `SELECT w.private_counter_revision::text,w.private_counter_envelope
+		FROM workspaces w JOIN private_record_revisions r ON r.workspace_id=w.id AND r.read_resource='invoice-numbering'
+		WHERE w.id=$1 AND w.private_numbering_only AND w.private_counter_revision>0 AND (
+			(r.created_by=$2 AND EXISTS (SELECT FROM workspace_members WHERE workspace_id=w.id AND user_id=$2 AND role='owner'))
+			OR EXISTS (SELECT FROM private_revision_grants g WHERE (g.workspace_id,g.record_id,g.revision_id)=(r.workspace_id,r.record_id,r.revision_id)
+				AND g.recipient_id=$2 FOR SHARE OF g))`, workspace, user).Scan(&state.Revision, &state.Envelope)
+	return state, err
+}

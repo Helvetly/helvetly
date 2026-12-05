@@ -12,6 +12,7 @@ let uploaded
 let lostResponse
 let numberingEnvelope
 const numberingGrants = new Map()
+let currentCounter
 let numberingPath
 let settingsGrant
 let invoiceGrant
@@ -37,6 +38,13 @@ const server = createServer(async (request, response) => {
     response.setHeader('X-Helvetly-Workspace', 'firm')
     response.setHeader('X-Helvetly-User', inventoryMode === 'wrongUser' ? 'member-b' : 'member-a')
     response.writeHead(204).end()
+    return
+  }
+  if (request.url === '/api/v1/private-numbering/firm/counter') {
+    response.setHeader('X-Helvetly-Workspace', 'firm')
+    response.setHeader('X-Helvetly-User', 'member-b')
+    response.setHeader('X-Helvetly-Counter-Revision', currentCounter.revision)
+    response.end(Buffer.from(currentCounter.envelope))
     return
   }
   if (request.url === '/api/v1/private-migration/firm/invoice-numbers?counters=1') {
@@ -733,6 +741,9 @@ try {
     const counters = await owner('initializeCounterState', { context: numbering })
     assert.equal(counters.revision, '1')
     const advance = { ...memberTagInput, counterRevision: '1', counterEnvelope: counters.envelope, series: 'invoice', year: 0 }
+    currentCounter = counters
+    const fromAPI = await member('openGrantedCounterAdvance', { ...memberTagInput, series: 'invoice', year: 0 })
+    assert.equal(fromAPI.sequence, '9007199254740994')
     const candidate = await member('openGrantedCounterAdvance', advance)
     assert.equal(candidate.sequence, '9007199254740994')
     assert.ok((await member('openGrantedCounterAdvance', { ...advance, counterRevision: '2' })).error)
