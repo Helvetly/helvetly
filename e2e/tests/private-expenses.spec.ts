@@ -1,6 +1,27 @@
+import type { Page } from '@playwright/test'
 import { readFile } from 'node:fs/promises'
 import { createHash, randomBytes } from 'node:crypto'
 import { expect, join, test } from './fixtures'
+
+type UnlockFile = { name: string; mimeType: string; buffer: Buffer }
+
+async function exportExpenseKey(page: Page, key: UnlockFile) {
+  const backup = page.locator('details').filter({ has: page.locator('summary', { hasText: 'Encrypted key backup' }) })
+  await backup.locator('summary').click()
+  await backup.getByLabel('Unlock file').setInputFiles(key)
+  const exported = page.waitForEvent('download')
+  await backup.getByRole('button', { name: 'Download' }).click()
+  return await readFile((await (await exported).path())!)
+}
+
+async function restoreExpenseKey(page: Page, key: UnlockFile, backupBytes: Buffer) {
+  const restore = page.locator('details').filter({ has: page.locator('summary', { hasText: 'Encrypted key backup' }) })
+  await restore.locator('summary').click()
+  await restore.getByLabel('Unlock file').setInputFiles(key)
+  await restore.getByLabel('Encrypted key backup', { exact: true }).setInputFiles({ ...key, buffer: backupBytes })
+  await restore.getByRole('button', { name: 'Restore' }).click()
+  await expect(restore.getByRole('status')).toHaveText('Done')
+}
 
 test('resume an encrypted expense after reloading a failed save', async ({ page, api, browser, baseURL }) => {
   test.skip(process.env.NEXT_PUBLIC_PRIVATE_FILE_UPLOADS !== '1', 'Requires private workspace build')
@@ -69,23 +90,13 @@ test('resume an encrypted expense after reloading a failed save', async ({ page,
   await page.locator('form button[type=submit]').click()
   await expect(links).toHaveCount(receipts.length)
   expect(revisionReads).toBe(1)
-  const backup = page.locator('details').filter({ has: page.locator('summary', { hasText: 'Encrypted key backup' }) })
-  await backup.locator('summary').click()
-  await backup.getByLabel('Unlock file').setInputFiles(key)
-  const exported = page.waitForEvent('download')
-  await backup.getByRole('button', { name: 'Download' }).click()
-  const backupBytes = await readFile((await (await exported).path())!)
+  const backupBytes = await exportExpenseKey(page, key)
   const fresh = await browser.newContext({ baseURL, storageState: { cookies: await context.cookies(), origins: [] } })
   try {
     const recovered = await fresh.newPage()
     await fresh.route('**/api/v1/expenses**', route => { clearRequests.push(route.request().url()); return route.abort() })
     await recovered.goto('/expenses/snapshot/')
-    const restore = recovered.locator('details').filter({ has: recovered.locator('summary', { hasText: 'Encrypted key backup' }) })
-    await restore.locator('summary').click()
-    await restore.getByLabel('Unlock file').setInputFiles(key)
-    await restore.getByLabel('Encrypted key backup', { exact: true }).setInputFiles({ ...key, buffer: backupBytes })
-    await restore.getByRole('button', { name: 'Restore' }).click()
-    await expect(restore.getByRole('status')).toHaveText('Done')
+    await restoreExpenseKey(recovered, key, backupBytes)
     const directory = recovered.locator('details').filter({ has: recovered.getByText('Find private expense snapshots') })
     await directory.locator('summary').click()
     await fresh.route('**' + revision, route => route.fulfill({ status: 503 }), { times: 1 })
@@ -350,7 +361,7 @@ test('a workspace reader cannot open another member’s personal expense by its 
   }
 })
 
-test('copy a booked expense with a multipart receipt and reopen the verified snapshot', async ({ page, api }) => {
+test('copy a booked expense with a multipart receipt and reopen the verified snapshot', async ({ page, api, browser, baseURL }) => {
   test.skip(process.env.NEXT_PUBLIC_PRIVATE_FILE_UPLOADS !== '1', 'Requires private workspace build')
   await api.settings()
   const categories = await api.request.get('/api/v1/expense-categories')
@@ -446,6 +457,36 @@ test('copy a booked expense with a multipart receipt and reopen the verified sna
     return Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', bytes)))
   })
   expect(Buffer.from(digest)).toEqual(createHash('sha256').update(receipt.buffer).digest())
+  const backupBytes = await exportExpenseKey(page, key)
+  const fresh = await browser.newContext({ baseURL, storageState: { cookies: await page.context().cookies(), origins: [] } })
+  try {
+    const recovered = await fresh.newPage()
+    const sourceRequests: string[] = []
+    await fresh.route('**/api/v1/expenses**', route => {
+      sourceRequests.push(route.request().url())
+      return route.abort()
+    })
+    await recovered.goto('/expenses/snapshot/')
+    await restoreExpenseKey(recovered, key, backupBytes)
+    const directory = recovered.locator('details').filter({ has: recovered.getByText('Find private expense snapshots') })
+    await directory.locator('summary').click()
+    await directory.getByLabel('Unlock file').setInputFiles(key)
+    await expect(directory.getByRole('link')).toHaveCount(1)
+    await directory.getByRole('link', { name: /Source supplier/ }).click()
+    await expect(recovered.locator('input[name=supplier]')).toHaveCount(0)
+    await recovered.locator('input[name=key]').setInputFiles(key)
+    await recovered.locator('form button[type=submit]').click()
+    await expect(recovered.locator('pre')).toContainText('Source supplier')
+    expect(JSON.parse(await recovered.locator('pre').innerText())).toEqual((await source.json()).data)
+    const restoredDigest = await recovered.getByRole('link', { name: receipt.name }).evaluate(async link => {
+      const bytes = await (await fetch((link as HTMLAnchorElement).href)).arrayBuffer()
+      return Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', bytes)))
+    })
+    expect(restoredDigest).toEqual(digest)
+    expect(sourceRequests).toEqual([])
+  } finally {
+    await fresh.close()
+  }
 })
 
 test('leaving a private expense while its save is acknowledged preserves the new page address', async ({ page, api }) => {
