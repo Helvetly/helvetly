@@ -1,4 +1,7 @@
 {
+  "decryptFile": "Datei entschlüsseln",
+  "verifiedSenderFingerprint": "Separat bestätigter Fingerabdruck des Absenders",
+  "privateDownloadFailed": "Datei konnte nicht entschlüsselt werden. Prüfen Sie Zugriff, Schlüsseldatei und Fingerabdruck.",
   "privateRecipientKey": "Öffentlicher Empfängerschlüssel",
   "selectPrivateUnlockFile": "Ihre 32-Byte-Schlüsseldatei auswählen",
   "privateKeyUnavailable": "Der Empfängerschlüssel konnte nicht geöffnet werden.",

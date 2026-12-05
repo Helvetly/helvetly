@@ -1,4 +1,7 @@
 {
+  "decryptFile": "Dešifrovat soubor",
+  "verifiedSenderFingerprint": "Otisk odesílatele potvrzený jiným kanálem",
+  "privateDownloadFailed": "Soubor nelze dešifrovat. Zkontrolujte přístup, odemykací soubor a otisk.",
   "privateRecipientKey": "Veřejný klíč příjemce",
   "selectPrivateUnlockFile": "Vyberte svůj 32bajtový odemykací soubor",
   "privateKeyUnavailable": "Klíč příjemce se nepodařilo otevřít.",

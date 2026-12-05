@@ -68,6 +68,7 @@ import {
   ViewAll,
 } from './portal-bits'
 import { JoinButton, Place, useUpcomingSessions, when } from './portal-sessions'
+import { PrivateDocumentDownload } from './private-recipient-key'
 
 const moneyText = (sums: [string, string][]) =>
   sums.map(([currency, total]) => formatMoney(total, currency)).join(' + ')
@@ -473,6 +474,9 @@ function RecentDocuments({ today }: { today: string }) {
                   {sharedText(doc.shared_at, today)}
                 </span>
               </span>
+              {process.env.NEXT_PUBLIC_PRIVATE_FILE_UPLOADS === '1' && (
+                <PrivateDocumentDownload id={doc.id} />
+              )}
               <DownloadLink
                 href={portalDocumentUrl(doc.id)}
                 label={translate('download2', { name: documentTitle(doc) })}

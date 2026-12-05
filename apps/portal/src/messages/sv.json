@@ -1,4 +1,7 @@
 {
+  "decryptFile": "Dekryptera fil",
+  "verifiedSenderFingerprint": "Avsändarens separat bekräftade fingeravtryck",
+  "privateDownloadFailed": "Filen kunde inte dekrypteras. Kontrollera åtkomsten, upplåsningsfilen och fingeravtrycket.",
   "privateRecipientKey": "Mottagarens publika nyckel",
   "selectPrivateUnlockFile": "Välj din upplåsningsfil på 32 byte",
   "privateKeyUnavailable": "Det gick inte att öppna mottagarens nyckel.",

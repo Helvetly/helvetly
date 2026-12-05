@@ -1,4 +1,7 @@
 {
+  "decryptFile": "Bestand ontsleutelen",
+  "verifiedSenderFingerprint": "Apart bevestigde vingerafdruk van de afzender",
+  "privateDownloadFailed": "Ontsleutelen mislukt. Controleer je toegang, ontgrendelbestand en vingerafdruk.",
   "privateRecipientKey": "Openbare sleutel van de ontvanger",
   "selectPrivateUnlockFile": "Selecteer je ontgrendelbestand van 32 bytes",
   "privateKeyUnavailable": "De ontvangerssleutel kan niet worden geopend.",
