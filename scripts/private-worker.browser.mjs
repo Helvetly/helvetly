@@ -10,6 +10,7 @@ const { chromium } = require('@playwright/test')
 let uploaded
 let lostResponse
 let numberingEnvelope
+let numberingGrant
 let numberingPath
 let settingsGrant
 let invoiceGrant
@@ -33,6 +34,18 @@ const server = createServer(async (request, response) => {
   if (request.url === '/api/v1/documents/doc_test/content') {
     assert.equal(request.headers['x-helvetly-workspace'], 'firm')
     response.end(uploaded)
+    return
+  }
+  if (numberingPath && request.url === numberingPath + '/invoice-numbering-grants/member-b') {
+    assert.equal(request.method, 'PUT')
+    assert.equal(request.headers['x-helvetly-user'], 'member-a')
+    numberingGrant = Buffer.from(await new Response(request).arrayBuffer())
+    response.writeHead(204).end()
+    return
+  }
+  if (numberingPath && request.url === numberingPath + '/invoice-numbering-grant') {
+    assert.equal(request.headers['x-helvetly-user'], 'member-b')
+    response.end(Buffer.concat([numberingGrant, numberingEnvelope]))
     return
   }
   if (request.url.endsWith('/invoice-settings-grants/member-b')) {
@@ -643,6 +656,13 @@ try {
     const plaintext = Array.from(new TextEncoder().encode('CHF 1081'))
     assert.equal(await owner('push', { plaintext }), undefined)
     const recipient = await member('recipient')
+    const sharedNumbering = await owner('grantNumberingRevision', {
+      context: numbering, member: 'member-b', publicKey: recipient.publicKey, expectedFingerprint: recipient.fingerprint,
+    })
+    assert.equal(sharedNumbering.senderFingerprint.length, 32)
+    const memberTagInput = { ...tagInput, author: 'member-a', expectedFingerprint: sharedNumbering.senderFingerprint }
+    assert.deepEqual(await member('openGrantedNumberTag', memberTagInput), tag)
+    assert.ok((await member('openGrantedNumberTag', { ...memberTagInput, expectedFingerprint: Array(32).fill(0) })).error)
     const substituted = await owner('recipient')
     assert.notDeepEqual(substituted.publicKey, recipient.publicKey)
     const rejected = await owner('grantInvoiceRevision', {
