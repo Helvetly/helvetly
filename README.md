@@ -85,8 +85,9 @@ checks that the backup contains the keys that open the snapshot and that the sna
 draft source.
 Workspace owners can then choose **Finish private migration** and explicitly confirm removal of the
 legacy draft from the live database. The worker repeats the checks before requesting removal.
-Drafts with relationships such as a quote, attachments, or approval history stay in the legacy system
-until those relationships can be migrated. Earlier backups and logs may still hold legacy data.
+The same flow is available for expense drafts without receipts. Drafts with relationships such as a
+quote, attachments, receipts, or approval history stay in the legacy system until those relationships
+can be migrated. Earlier backups and logs may still hold legacy data.
 
 For Documents, a workspace owner selects **Require encrypted document uploads** on the Documents page and confirms. The platform enables the setting with a signed-in
 `PUT /api/v1/private-records/{workspace}/document-upload-policy` carrying the session CSRF token

@@ -546,6 +546,80 @@ test('a workspace reader cannot open another member’s personal expense by its 
   }
 })
 
+test('migrate an expense draft after checking recovery and reopen it from the private list', async ({
+  page,
+  api,
+  browser,
+  baseURL,
+}) => {
+  test.skip(
+    process.env.NEXT_PUBLIC_PRIVATE_FILE_UPLOADS !== '1',
+    'Requires private workspace build',
+  )
+  const supplier = 'Supplier only in encrypted draft'
+  const expense = await api.save('/expenses', { supplier_name: supplier })
+  const legacyPath = '/api/v1/expenses/' + expense.id
+  const key = { name: 'unlock.key', mimeType: 'application/octet-stream', buffer: randomBytes(32) }
+  const openCopyForm = async () => {
+    await page.goto('/expenses/?id=' + expense.id)
+    const copy = page
+      .locator('details')
+      .filter({ hasText: 'Create encrypted copy of this expense' })
+    await copy.locator('summary').click()
+    return copy
+  }
+  const copy = await openCopyForm()
+  await copy.getByLabel('Unlock file').setInputFiles(key)
+  await copy.getByRole('link', { name: 'Open encrypted snapshot' }).click()
+  const backupBytes = await exportExpenseKey(page, key)
+
+  const verifiedCopy = await openCopyForm()
+  await verifiedCopy
+    .getByLabel('Encrypted key backup to verify (optional)')
+    .setInputFiles({ ...key, buffer: backupBytes })
+  await verifiedCopy.getByLabel('Unlock file').setInputFiles(key)
+  const finish = verifiedCopy.getByRole('button', { name: 'Finish private migration' })
+  await finish.click()
+  await page.getByRole('button', { name: 'Keep it' }).click()
+  expect((await api.request.get(legacyPath)).status()).toBe(200)
+  await finish.click()
+  const migration = page.waitForResponse((response) =>
+    response.url().endsWith('/private-migration'),
+  )
+  await page.getByRole('button', { name: 'Delete the original draft' }).click()
+  const response = await migration
+  expect(response.status()).toBe(204)
+  expect(Object.keys(response.request().postDataJSON()).toSorted()).toEqual([
+    'digest',
+    'record',
+    'revision',
+  ])
+  await expect(page).toHaveURL(/\/expenses\/snapshot\/?#/)
+  expect((await api.request.get(legacyPath)).status()).toBe(404)
+
+  const fresh = await browser.newContext({
+    baseURL,
+    storageState: { cookies: await page.context().cookies(), origins: [] },
+  })
+  try {
+    const recovered = await fresh.newPage()
+    await recovered.goto('/expenses/snapshot/')
+    await restoreExpenseKey(recovered, key, backupBytes)
+    const directory = recovered.locator('details').filter({
+      has: recovered.locator('summary', { hasText: /^Find private expense snapshots$/ }),
+    })
+    await directory.locator('summary').click()
+    await directory.getByLabel('Unlock file').setInputFiles(key)
+    await directory.getByRole('link', { name: new RegExp(supplier) }).click()
+    await expect(recovered.locator('input[name=supplier]')).toHaveCount(0)
+    await recovered.locator('input[name=key]').setInputFiles(key)
+    await recovered.locator('form button[type=submit]').click()
+    await expect(recovered.locator('pre')).toContainText(supplier)
+  } finally {
+    await fresh.close()
+  }
+})
+
 test('copy a booked expense with a multipart receipt and reopen the verified snapshot', async ({
   page,
   api,

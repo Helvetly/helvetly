@@ -1540,6 +1540,30 @@ async function migrationSource(data, path) {
     throw new Error('Migration source unavailable')
   return response
 }
+async function submitDraftMigration(data, path, version, digest) {
+  const { workspace, record, revision } = data.context
+  const submit = () =>
+    fetch(path + '/private-migration', {
+      method: 'POST',
+      cache: 'no-store',
+      redirect: 'error',
+      headers: {
+        'Content-Type': 'application/json',
+        'If-Match': version,
+        'X-CSRF-Token': data.csrfToken,
+        'X-Helvetly-Workspace': workspace,
+        'X-Helvetly-User': data.user,
+      },
+      body: JSON.stringify({ record, revision, digest }),
+    })
+  const response = await submit().catch(submit)
+  if (
+    response.status !== 204 ||
+    response.headers.get('X-Helvetly-Workspace') !== workspace ||
+    response.headers.get('X-Helvetly-User') !== data.user
+  )
+    throw new Error('Draft migration not confirmed')
+}
 async function copySnapshotBytes(data, kind, bytes) {
   if (bytes.byteLength + 4426 > 1048576) throw new Error('Record exceeds revision limit')
   const { workspace } = data.context
@@ -2363,28 +2387,7 @@ async function runOperation(data) {
           await localOperation({ ...data, operation: 'verifyKeyBackup' })
         }
         if (finalize) {
-          const { workspace, record, revision } = data.context
-          const submit = () =>
-            fetch(path + '/private-migration', {
-              method: 'POST',
-              cache: 'no-store',
-              redirect: 'error',
-              headers: {
-                'Content-Type': 'application/json',
-                'If-Match': version,
-                'X-CSRF-Token': data.csrfToken,
-                'X-Helvetly-Workspace': workspace,
-                'X-Helvetly-User': data.user,
-              },
-              body: JSON.stringify({ record, revision, digest: opened.digest }),
-            })
-          const response = await submit().catch(submit)
-          if (
-            response.status !== 204 ||
-            response.headers.get('X-Helvetly-Workspace') !== workspace ||
-            response.headers.get('X-Helvetly-User') !== data.user
-          )
-            throw new Error('Draft migration not confirmed')
+          await submitDraftMigration(data, path, version, opened.digest)
         }
         result = true
         break
@@ -2392,6 +2395,38 @@ async function runOperation(data) {
       result = data.includeDraftDigest
         ? { invoice: manifest.invoice, digest: opened.digest, reviewSigner: opened.reviewSigner }
         : manifest.invoice
+      break
+    }
+    case 'verifyExpenseDraftCopy':
+    case 'finalizeExpenseDraftMigration': {
+      const opened = await localOperation({ ...data, operation: 'pull', includeDraftDigest: true })
+      const manifest = JSON.parse(new TextDecoder().decode(opened.plaintext))
+      if (
+        manifest.type !== 'expense' ||
+        manifest.version !== 2 ||
+        typeof data.expenseId !== 'string' ||
+        manifest.expense?.id !== data.expenseId ||
+        manifest.expense.status !== 'draft' ||
+        manifest.expense.receipts_count !== 0 ||
+        !Array.isArray(manifest.receipts) ||
+        manifest.receipts.length !== 0 ||
+        !Array.isArray(manifest.approvalTrail) ||
+        manifest.approvalTrail.length !== 0
+      )
+        throw new Error('Expense draft is not ready for private migration')
+      const path = '/api/v1/expenses/' + encodeURIComponent(data.expenseId)
+      const source = await migrationSource(data, path)
+      const version = source.headers.get('ETag')
+      if (
+        !data.backup ||
+        !/^"[a-f0-9]{64}"$/.test(version) ||
+        JSON.stringify((await source.json()).data) !== JSON.stringify(manifest.expense)
+      )
+        throw new Error('Expense changed since copy')
+      await localOperation({ ...data, operation: 'verifyKeyBackup' })
+      if (data.operation === 'finalizeExpenseDraftMigration')
+        await submitDraftMigration(data, path, version, opened.digest)
+      result = true
       break
     }
     case 'readExpenseSnapshot':
