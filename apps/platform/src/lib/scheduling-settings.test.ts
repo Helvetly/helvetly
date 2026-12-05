@@ -166,9 +166,9 @@ describe('policyText', () => {
     [
       'it',
       cutoff(1440),
-      'Disdetta gratuita fino alle 14:00 del giorno feriale precedente la seduta.',
+      'Disdetta gratuita fino alle 14:00 del giorno feriale precedente la sessione.',
     ],
-    ['it', notice(0), 'Disdetta gratuita fino all’inizio della seduta.'],
+    ['it', notice(0), 'Disdetta gratuita fino all’inizio della sessione.'],
 
     ['en', week(5, '18:00'), 'Free cancellation until Friday 18:00 of the week before.'],
     ['de', week(5, '18:00'), 'Kostenlose Absage bis Freitag, 18:00 Uhr, der Vorwoche.'],
@@ -224,7 +224,7 @@ describe('policyText', () => {
     [
       'it',
       split,
-      'Sedute nei giorni feriali: disdetta gratuita fino a 24 ore prima della seduta. Sedute nel fine settimana: disdetta gratuita fino alle 18:00 di venerdì della settimana precedente.',
+      'Sessioni nei giorni feriali: disdetta gratuita fino a 24 ore prima della sessione. Sessioni nel fine settimana: disdetta gratuita fino alle 18:00 di venerdì della settimana precedente.',
     ],
   ] as const)('%s %j → %s', (language, deadline, text) =>
     expect(policyText(deadline, language)).toBe(text),
