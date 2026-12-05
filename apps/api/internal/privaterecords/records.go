@@ -39,7 +39,7 @@ func Register(mux *http.ServeMux, db *store.Store, authentication *auth.Service)
 			w.WriteHeader(400)
 			return
 		}
-		addresses, err := db.PrivateRevisionAddresses(r.Context(), s.Workspace.ID, s.User.ID, record, revision, selected)
+		addresses, err := db.PrivateRevisionAddresses(r.Context(), s.Workspace.ID, s.User.ID, record, revision, selected, permissions.Allows(s.Role, s.Scopes, "read:invoices"))
 		if err != nil {
 			w.WriteHeader(500)
 			return
@@ -118,7 +118,7 @@ func Register(mux *http.ServeMux, db *store.Store, authentication *auth.Service)
 				return
 			}
 			if !ok {
-				stored, err := db.PrivateRevision(r.Context(), s.Workspace.ID, s.User.ID, record, revision)
+				stored, err := db.PrivateRevision(r.Context(), s.Workspace.ID, s.User.ID, record, revision, permissions.Allows(s.Role, s.Scopes, "read:invoices"))
 				if err == nil && bytes.Equal(stored, b) {
 					w.WriteHeader(http.StatusNoContent)
 					return
@@ -133,7 +133,7 @@ func Register(mux *http.ServeMux, db *store.Store, authentication *auth.Service)
 			w.WriteHeader(201)
 			return
 		}
-		b, err := db.PrivateRevision(r.Context(), s.Workspace.ID, s.User.ID, record, revision)
+		b, err := db.PrivateRevision(r.Context(), s.Workspace.ID, s.User.ID, record, revision, permissions.Allows(s.Role, s.Scopes, "read:invoices"))
 		if errors.Is(err, store.ErrNotFound) {
 			w.WriteHeader(404)
 			return

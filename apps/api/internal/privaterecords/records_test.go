@@ -191,6 +191,13 @@ func TestPrivateRecordHTTP(t *testing.T) {
 	path = itemPath + "/invoice-grant"
 	setScopes([]string{"read:expenses"})
 	call(member, "GET", "", 403, nil)
+	path = strings.Split(child, "/invoice-parent/")[0]
+	call(member, "GET", "", 404, nil)
+	path = base
+	if err := json.Unmarshal(call(member, "GET", "", 200, nil), &listing); err != nil || len(listing.Data) != 0 {
+		t.Fatal("invoice revision listed without scope", err)
+	}
+	path = itemPath + "/invoice-grant"
 	setScopes([]string{"write:invoices"})
 	call(member, "GET", "", 200, nil)
 	call(owner, "GET", "", 404, nil)

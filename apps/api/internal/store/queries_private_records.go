@@ -20,9 +20,9 @@ func (s *Store) AddPrivateRevision(ctx context.Context, workspace, user, record,
 	return added, err
 }
 
-func (q Q) PrivateRevision(ctx context.Context, workspace, user, record, revision string) ([]byte, error) {
+func (q Q) PrivateRevision(ctx context.Context, workspace, user, record, revision string, canReadInvoices bool) ([]byte, error) {
 	var b []byte
-	err := q.db.QueryRow(ctx, `SELECT envelope FROM private_record_revisions WHERE workspace_id=$1 AND created_by=$2 AND record_id=$3 AND revision_id=$4`, workspace, user, record, revision).Scan(&b)
+	err := q.db.QueryRow(ctx, `SELECT envelope FROM private_record_revisions WHERE workspace_id=$1 AND created_by=$2 AND record_id=$3 AND revision_id=$4 AND (parent_revision_id IS NULL OR $5)`, workspace, user, record, revision, canReadInvoices).Scan(&b)
 	return b, err
 }
 
@@ -31,10 +31,13 @@ type PrivateRevisionAddress struct {
 	Revision string `json:"revision"`
 }
 
-func (q Q) PrivateRevisionAddresses(ctx context.Context, workspace, user, afterRecord, afterRevision, selectedRecord string) ([]PrivateRevisionAddress, error) {
+func (q Q) PrivateRevisionAddresses(ctx context.Context, workspace, user, afterRecord, afterRevision, selectedRecord string, canReadInvoices bool) ([]PrivateRevisionAddress, error) {
 	query := `SELECT record_id::text, revision_id::text FROM private_record_revisions
  WHERE workspace_id=$1 AND created_by=$2 AND (record_id,revision_id)>($3::uuid,$4::uuid)
  `
+	if !canReadInvoices {
+		query += " AND parent_revision_id IS NULL"
+	}
 	args := []any{workspace, user, afterRecord, afterRevision}
 	if selectedRecord != "" {
 		query += " AND record_id=$5::uuid"
