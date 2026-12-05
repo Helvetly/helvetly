@@ -66,6 +66,9 @@ func (s *Service) attachPaymentFile(kind string) handler {
 			}
 			return linkExisting(body.DocumentID)
 		}
+		if err := s.allowPlainDocumentUpload(r, sess); err != nil {
+			return err
+		}
 		form, h, err := s.parseUpload(w, r)
 		if form != nil {
 			defer func() { _ = form.RemoveAll() }()

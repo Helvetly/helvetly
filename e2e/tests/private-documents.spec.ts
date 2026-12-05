@@ -108,6 +108,17 @@ test('private Documents upload requires an unlock file and downloads the origina
   const chunks: Buffer[] = []
   for await (const chunk of stream!) chunks.push(Buffer.from(chunk))
   expect(Buffer.concat(chunks)).toEqual(file.buffer)
+  const policy = '/api/v1/private-records/' + scoped['X-Helvetly-Workspace'] + '/document-upload-policy'
+  await expect(await api.request.put(policy, { headers: scoped })).toBeOK()
+  const plainUpload = (path: string) => api.request.post('/api/v1/documents' + path, {
+    headers: { 'X-CSRF-Token': api.csrf }, multipart: { file },
+  })
+  expect((await plainUpload('')).status()).toBe(409)
+  expect((await plainUpload('/staged')).status()).toBe(409)
+  const created = await api.write('/workspaces', { name: 'Standard uploads', timezone: 'Europe/Zurich' })
+  await expect(created).toBeOK()
+  api.csrf = (await created.json()).csrf_token
+  await expect(await plainUpload('')).toBeOK()
 })
 
 for (const recipient of ['client', 'participant']) test(`a portal ${recipient} restores their keys and downloads the shared original in a fresh profile`, async ({ api, browser, page: owner }) => {

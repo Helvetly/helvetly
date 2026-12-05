@@ -148,3 +148,14 @@ func (q Q) AppendGrantedInvoiceRevision(ctx context.Context, workspace, user, re
  WHERE r.workspace_id=$1 AND r.created_by=$2 AND r.record_id=$3 AND r.parent_revision_id=$4 AND r.revision_id=$5 AND r.envelope=$6)`, workspace, user, record, parent, revision, envelope).Scan(&replay)
 	return replay, err
 }
+
+func (q Q) PrivateDocumentUploadsRequired(ctx context.Context, workspace string) (bool, error) {
+	var required bool
+	err := q.db.QueryRow(ctx, "SELECT require_private_document_uploads FROM workspaces WHERE id=$1", workspace).Scan(&required)
+	return required, err
+}
+
+func (q Q) RequirePrivateDocumentUploads(ctx context.Context, workspace string) error {
+	_, err := q.db.Exec(ctx, "UPDATE workspaces SET require_private_document_uploads=true WHERE id=$1 AND NOT require_private_document_uploads", workspace)
+	return err
+}
