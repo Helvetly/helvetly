@@ -65,6 +65,12 @@ test('private Documents upload requires an unlock file and downloads the origina
   expect((await api.request.post('/api/v1/documents', { headers: wrongAccount, multipart: {
     file: { name: 'wrong-account.txt', mimeType: 'text/plain', buffer: Buffer.from('different account') },
   } })).status()).toBe(403)
+  const scoped = { ...wrongAccount, 'X-Helvetly-User': uploadHeaders['x-helvetly-user']! }
+  const invalid = await api.request.post('/api/v1/documents', {
+    headers: scoped,
+    multipart: { file: { name: 'plain.txt', mimeType: 'text/plain', buffer: Buffer.from('ordinary content') } },
+  })
+  expect(invalid.status()).toBe(400)
   expect(writes).toBe(1)
   const listing = await api.request.get('/api/v1/documents')
   await expect(listing).toBeOK()

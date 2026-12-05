@@ -2,6 +2,7 @@ package documents
 
 import (
 	"context"
+	"encoding/base64"
 	"errors"
 	"fmt"
 	"io"
@@ -22,7 +23,7 @@ func contentDisposition(kind, name string) string {
 
 // upload hashes the spooled multipart file before storing it; matching uploads serialize across APIs and instances.
 func (s *Service) upload(w http.ResponseWriter, r *http.Request, sess store.Session) error {
-	if r.Header.Get("X-Helvetly-User") != "" && !auth.PrivateReadScope(w, r, sess) {
+	if !auth.PrivateReadScope(w, r, sess) {
 		return nil
 	}
 	form, h, err := s.parseUpload(w, r)
@@ -31,6 +32,11 @@ func (s *Service) upload(w http.ResponseWriter, r *http.Request, sess store.Sess
 	}
 	if err != nil {
 		return err
+	}
+	if r.Header.Get("X-Helvetly-User") != "" {
+		if err := checkPrivateUpload(h); err != nil {
+			return err
+		}
 	}
 	mode, err := onConflict(formValue(form, "on_conflict"))
 	if err != nil {
@@ -57,6 +63,39 @@ func (s *Service) upload(w http.ResponseWriter, r *http.Request, sess store.Sess
 		}
 	}
 	return s.storeUpload(w, r, sess, h, uploadTarget{folder: folder, clientID: clientID, mode: mode})
+}
+
+// Validate the worker framing before the upload can create a document or storage object.
+func checkPrivateUpload(h *multipart.FileHeader) error {
+	invalid := auth.Error(http.StatusBadRequest, "invalid_private_upload", http.StatusText(http.StatusBadRequest), nil)
+	prefix := privateFilePrefix(h.Filename)
+	encodedSize := h.Size - int64(len(prefix)) - 2
+	if prefix == "" || encodedSize < int64(base64.StdEncoding.EncodedLen(4426)) || encodedSize > int64(base64.StdEncoding.EncodedLen(32<<20)) || encodedSize%4 != 0 {
+		return invalid
+	}
+	f, err := h.Open()
+	if err != nil {
+		return err
+	}
+	defer f.Close()
+	header := make([]byte, len(prefix))
+	if _, err := io.ReadFull(f, header); err != nil || string(header) != prefix {
+		return invalid
+	}
+	payload := base64.NewDecoder(base64.StdEncoding.Strict(), io.LimitReader(f, encodedSize))
+	var version [1]byte
+	if _, err := io.ReadFull(payload, version[:]); err != nil || version[0] != 2 {
+		return invalid
+	}
+	n, err := io.Copy(io.Discard, payload)
+	if err != nil || n+1 < 4426 || n+1 > 32<<20 || int64(base64.StdEncoding.EncodedLen(int(n+1))) != encodedSize {
+		return invalid
+	}
+	var suffix [2]byte
+	if _, err := io.ReadFull(f, suffix[:]); err != nil || string(suffix[:]) != `"}` {
+		return invalid
+	}
+	return nil
 }
 
 // parseUpload reads the one multipart file of the request; the caller removes the form's spooled files.
