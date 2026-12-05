@@ -11,20 +11,17 @@ import { usePortalSession } from './portal-shell'
 export function PrivateRecipientKey() {
   const session = usePortalSession()
   if (session.preview) return null
+  const account = JSON.stringify([session.client.id, session.email, session.participant?.id])
   return (
     <RecipientKey
-      key={JSON.stringify([
-        session.workspace.id,
-        session.client.id,
-        session.email,
-        session.participant?.id,
-      ])}
+      key={JSON.stringify([session.workspace.id, account])}
       workspace={session.workspace.id}
+      account={account}
     />
   )
 }
 
-function RecipientKey({ workspace }: { workspace: string }) {
+function RecipientKey({ workspace, account }: { workspace: string; account: string }) {
   const selection = useRef(0)
   const [result, setResult] = useState<{ key: string; fingerprint: string }>()
   const [failed, setFailed] = useState(false)
@@ -36,6 +33,7 @@ function RecipientKey({ workspace }: { workspace: string }) {
     try {
       const identity = (await privateFileRequest(file, {
         operation: 'recipient',
+        portalAccount: account,
         context: { workspace },
       })) as { publicKey: ArrayBuffer; fingerprint: ArrayBuffer }
       if (current === selection.current)

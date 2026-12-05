@@ -138,6 +138,7 @@ try {
             operation: 'recipient',
             context: remoteContext,
             keyFile: new File([portalSecret], 'unlock'),
+            portalAccount: 'recipient-a',
           })
         ).result
         const grant = (
@@ -159,6 +160,7 @@ try {
           documentId: storedFile.result,
           context: remoteContext,
           keyFile: new File([portalSecret], 'unlock'),
+          portalAccount: 'recipient-a',
           encryptedFile,
           ...grant,
           expectedFingerprint: grant.senderFingerprint,
@@ -172,6 +174,9 @@ try {
         }
         if (!(await call(other, { ...openGrant, documentId: 'doc_other' })).error)
           throw new Error('Accepted grant under another document ID')
+        await call(other, { ...openGrant, operation: 'recipient', portalAccount: 'recipient-b' })
+        if (!(await call(other, { ...openGrant, portalAccount: 'recipient-b' })).error)
+          throw new Error('Another portal login opened the file with the same unlock file')
         const fromPortal = (await call(other, openGrant)).result
         if (
           !(fromPortal instanceof File) ||

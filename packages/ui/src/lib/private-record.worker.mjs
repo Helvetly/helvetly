@@ -62,6 +62,12 @@ async function localOperation(data) {
   } finally {
     unlockSecret.fill(0)
   }
+  // A single browser profile can hold several portal logins in the same workspace.
+  if (data.portalAccount !== undefined) {
+    if (typeof data.portalAccount !== 'string' || !data.portalAccount.length)
+      throw new Error('Missing portal account')
+    identity = JSON.stringify(['portal', identity, data.portalAccount])
+  }
   const id = [identity, workspace, record, revision]
   const upload = data.operation === 'uploadFile'
   const grantFile = data.operation === 'grantFile'
