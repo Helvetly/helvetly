@@ -220,8 +220,21 @@ async function localOperation(data) {
     )
       throw new Error('Invalid envelope')
     const payload = bytes.subarray(3310)
+    let packedGrant
+    if (openGrant) {
+      if (typeof data.privateGrant !== 'string' || data.privateGrant.length !== 8576)
+        throw new Error('Invalid private grant')
+      packedGrant = Uint8Array.fromBase64(data.privateGrant)
+      if (packedGrant.length !== 6432 || packedGrant[0] !== 1)
+        throw new Error('Invalid private grant')
+    }
     const verifier = openGrant
-      ? await pinnedKey(data.senderPublicKey, data.expectedFingerprint, 'ML-DSA-65', 'verify')
+      ? await pinnedKey(
+          packedGrant.subarray(1, 1975),
+          data.expectedFingerprint,
+          'ML-DSA-65',
+          'verify',
+        )
       : signingKeys.publicKey
     if (!(await crypto.subtle.verify('ML-DSA-65', verifier, bytes.subarray(1, 3310), payload)))
       throw new Error('Invalid record signature')
@@ -237,15 +250,23 @@ async function localOperation(data) {
         'ML-KEM-768',
         'encapsulateKey',
       )
+      const sender = await crypto.subtle.exportKey('spki', signingKeys.publicKey)
+      const grant = await grantFileRevision(
+        keys.privateKey,
+        recipient,
+        signingKeys.privateKey,
+        encryptionContext,
+        envelope,
+      )
+      if (sender.byteLength !== 1974 || grant.byteLength !== 4457)
+        throw new Error('Invalid private grant')
+      const packed = new Uint8Array(6432)
+      packed[0] = 1
+      packed.set(new Uint8Array(sender), 1)
+      packed.set(new Uint8Array(grant), 1975)
       return {
-        grant: await grantFileRevision(
-          keys.privateKey,
-          recipient,
-          signingKeys.privateKey,
-          encryptionContext,
-          envelope,
-        ),
-        senderPublicKey: await crypto.subtle.exportKey('spki', signingKeys.publicKey),
+        privateGrant: packed.toBase64(),
+        senderFingerprint: await crypto.subtle.digest('SHA-256', sender),
       }
     }
     const plaintext = openGrant
@@ -253,7 +274,7 @@ async function localOperation(data) {
           keys.privateKey,
           verifier,
           encryptionContext,
-          data.grant,
+          packedGrant.subarray(1975),
           envelope,
         )
       : await openRecord(keys.privateKey, encryptionContext, envelope)

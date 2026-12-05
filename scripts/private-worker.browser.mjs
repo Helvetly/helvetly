@@ -158,7 +158,14 @@ try {
           unlockSecret: portalSecret,
           encryptedFile,
           ...grant,
-          expectedFingerprint: await crypto.subtle.digest('SHA-256', grant.senderPublicKey),
+          expectedFingerprint: grant.senderFingerprint,
+        }
+        if (grant.privateGrant.length !== 8576) throw new Error('Wrong private grant size')
+        const wrongVersion = Uint8Array.fromBase64(grant.privateGrant)
+        wrongVersion[0] = 2
+        for (const invalid of [grant.privateGrant.slice(4), wrongVersion.toBase64()]) {
+          if (!(await call(other, { ...openGrant, privateGrant: invalid })).error)
+            throw new Error('Accepted malformed portal grant')
         }
         const fromPortal = (await call(other, openGrant)).result
         if (
