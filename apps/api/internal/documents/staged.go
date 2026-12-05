@@ -40,7 +40,7 @@ func batchParam(r *http.Request) (string, error) {
 // stage stores one file of a batch. The same bytes as a live Document, or as a file already in the batch, are
 // refused (409 duplicate_file) before anything is stored, and again under the hash lock.
 func (s *Service) stage(w http.ResponseWriter, r *http.Request, sess store.Session) error {
-	if err := s.allowPlainDocumentUpload(r, sess); err != nil {
+	if err := uploads.AllowPlainDocumentUpload(r.Context(), s.db, sess.Workspace.ID); err != nil {
 		return err
 	}
 	form, h, err := s.parseUpload(w, r)
@@ -151,7 +151,7 @@ func stagedDocument(u store.StagedUpload, folder *string) store.Document {
 // Organize with AI does for stored ones: a record it is decides, else the model, from the automation pool. Nothing
 // changes; a file's proposal keeps folder_id when nothing better fits.
 func (s *Service) analyzeStaged(w http.ResponseWriter, r *http.Request, sess store.Session) error {
-	if err := s.allowPlainDocumentUpload(r, sess); err != nil {
+	if err := uploads.AllowPlainDocumentUpload(r.Context(), s.db, sess.Workspace.ID); err != nil {
 		return err
 	}
 	batch, err := batchParam(r)
@@ -210,7 +210,7 @@ func (s *Service) analyzeStaged(w http.ResponseWriter, r *http.Request, sess sto
 // does. Without items ("Just upload") the files are queued for AI filing as any upload; with them nothing is queued.
 // A file whose bytes became a Document meanwhile is not stored twice (duplicates). Audited as documents.upload_filed.
 func (s *Service) confirmStaged(w http.ResponseWriter, r *http.Request, sess store.Session) error {
-	if err := s.allowPlainDocumentUpload(r, sess); err != nil {
+	if err := uploads.AllowPlainDocumentUpload(r.Context(), s.db, sess.Workspace.ID); err != nil {
 		return err
 	}
 	batch, err := batchParam(r)

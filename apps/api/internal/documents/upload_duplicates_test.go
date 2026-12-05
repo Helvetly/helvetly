@@ -87,6 +87,17 @@ func TestHashCheckSpansDocumentsClientsAndReceipts(t *testing.T) {
 	if response.StatusCode != 409 || strings.Contains(string(raw), doc.ID) || strings.Contains(string(raw), doc.Name) {
 		t.Fatalf("client-only member gained private document metadata/link: %d %s", response.StatusCode, raw)
 	}
+	if err := e.st.RequirePrivateDocumentUploads(t.Context(), b.workspace); err != nil {
+		t.Fatal(err)
+	}
+	before := e.files.count()
+	for _, path := range []string{"/api/v1/clients/" + clientID + "/files", "/api/v1/expenses/" + expense.Data.ID + "/receipts"} {
+		response, raw = postFile(path, "files[]", "after-activation.pdf", "%PDF-new private content")
+		if response.StatusCode != 409 || !bytes.Contains(raw, []byte("private_upload_required")) || e.files.count() != before {
+			t.Fatalf("ordinary attachment after activation: %d %s", response.StatusCode, raw)
+		}
+	}
+
 }
 
 type reusedBody struct {

@@ -122,6 +122,9 @@ func (s *Service) uploadFiles(w http.ResponseWriter, r *http.Request, sess store
 	if err := s.clientExists(r, sess); err != nil {
 		return err
 	}
+	if err := fileuploads.AllowPlainDocumentUpload(r.Context(), s.db, sess.Workspace.ID); err != nil {
+		return err
+	}
 	r.Body = http.MaxBytesReader(w, r.Body, fileuploads.MaxRequestBytes)
 	if err := r.ParseMultipartForm(8 << 20); err != nil {
 		if _, ok := errors.AsType[*http.MaxBytesError](err); ok {

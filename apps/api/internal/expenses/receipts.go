@@ -117,6 +117,9 @@ func (s *Service) uploadReceipts(w http.ResponseWriter, r *http.Request, sess st
 	if e.Status == "void" {
 		return invalidState("A voided expense takes no more receipts.")
 	}
+	if err := fileuploads.AllowPlainDocumentUpload(r.Context(), s.db, sess.Workspace.ID); err != nil {
+		return err
+	}
 	r.Body = http.MaxBytesReader(w, r.Body, fileuploads.MaxRequestBytes)
 	if err := r.ParseMultipartForm(8 << 20); err != nil {
 		if _, ok := errors.AsType[*http.MaxBytesError](err); ok {

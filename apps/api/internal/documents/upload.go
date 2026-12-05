@@ -27,7 +27,7 @@ func (s *Service) upload(w http.ResponseWriter, r *http.Request, sess store.Sess
 		return nil
 	}
 	if r.Header.Get("X-Helvetly-User") == "" {
-		if err := s.allowPlainDocumentUpload(r, sess); err != nil {
+		if err := uploads.AllowPlainDocumentUpload(r.Context(), s.db, sess.Workspace.ID); err != nil {
 			return err
 		}
 	}
@@ -68,17 +68,6 @@ func (s *Service) upload(w http.ResponseWriter, r *http.Request, sess store.Sess
 		}
 	}
 	return s.storeUpload(w, r, sess, h, uploadTarget{folder: folder, clientID: clientID, mode: mode})
-}
-
-func (s *Service) allowPlainDocumentUpload(r *http.Request, sess store.Session) error {
-	required, err := s.db.PrivateDocumentUploadsRequired(r.Context(), sess.Workspace.ID)
-	if err != nil {
-		return err
-	}
-	if required {
-		return auth.Error(http.StatusConflict, "private_upload_required", http.StatusText(http.StatusConflict), nil)
-	}
-	return nil
 }
 
 // Validate the worker framing before the upload can create a document or storage object.

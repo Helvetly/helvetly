@@ -9,6 +9,7 @@ import (
 	"strconv"
 
 	"helvetly.com/api/internal/store"
+	"helvetly.com/api/internal/uploads"
 )
 
 // A bank statement, payment confirmation or credit advice linked to an invoice's payment or refund. An upload is
@@ -66,7 +67,7 @@ func (s *Service) attachPaymentFile(kind string) handler {
 			}
 			return linkExisting(body.DocumentID)
 		}
-		if err := s.allowPlainDocumentUpload(r, sess); err != nil {
+		if err := uploads.AllowPlainDocumentUpload(r.Context(), s.db, sess.Workspace.ID); err != nil {
 			return err
 		}
 		form, h, err := s.parseUpload(w, r)

@@ -17,6 +17,17 @@ import (
 	"helvetly.com/api/internal/store"
 )
 
+func AllowPlainDocumentUpload(ctx context.Context, db *store.Store, workspace string) error {
+	required, err := db.PrivateDocumentUploadsRequired(ctx, workspace)
+	if err != nil {
+		return err
+	}
+	if required {
+		return auth.Error(http.StatusConflict, "private_upload_required", http.StatusText(http.StatusConflict), nil)
+	}
+	return nil
+}
+
 // MaxFileBytes is the largest file any upload entry point stores (smaller purpose-specific caps, such as photos,
 // stay lower).
 const MaxFileBytes = 25 << 20
