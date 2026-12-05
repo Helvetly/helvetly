@@ -860,8 +860,13 @@ self.onmessage = async ({ data, ports }) => {
         result = true
         break
       }
+      case 'editOwnInvoiceFooter':
       case 'editGrantedInvoiceFooter': {
-        const bytes = await localOperation({ ...data, operation: 'openGrantedInvoiceRevision' })
+        const bytes = await localOperation({
+          ...data,
+          operation:
+            data.operation === 'editOwnInvoiceFooter' ? 'pull' : 'openGrantedInvoiceRevision',
+        })
         const manifest = JSON.parse(new TextDecoder().decode(bytes))
         if (
           manifest.type !== 'invoice-draft' ||
