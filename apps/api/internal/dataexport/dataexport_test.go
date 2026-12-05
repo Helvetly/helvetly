@@ -4,6 +4,7 @@ import (
 	"archive/zip"
 	"bytes"
 	"context"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"io"
@@ -185,6 +186,55 @@ func TestWorkspaceExport(t *testing.T) {
 	e.sess.Role = "admin"
 	if w := e.get("/api/v1/workspace/export"); w.Code != http.StatusForbidden {
 		t.Fatalf("admin export: %d", w.Code)
+	}
+}
+
+func TestWorkspaceExportPreservesPrivateRevisionsAndGrants(t *testing.T) {
+	e := newEnv(t, fakeFiles{"k/doc_a": "%PDF", "k/quo_a": "%PDF quote", "k/quo_a_r1": "%PDF revision"})
+	const record = "c05c93f1-f4d1-47db-b4db-b256a563df18"
+	const revision = "9ad82ea0-0cb2-48ca-8de5-4a96912bf1b8"
+	envelopes := map[string][]byte{}
+	for i, ws := range []string{"ws_a", "ws_b"} {
+		for _, table := range []string{"private_record_revisions", "private_revision_grants"} {
+			var query string
+			var payload []byte
+			switch table {
+			case "private_record_revisions":
+				payload = bytes.Repeat([]byte{byte(i + 1)}, 1117)
+				query = `INSERT INTO private_record_revisions(workspace_id,record_id,revision_id,created_by,envelope,read_resource) VALUES ($1,$2,$3,'usr_a',$4,'expenses')`
+			case "private_revision_grants":
+				payload = bytes.Repeat([]byte{byte(i + 1)}, 6432)
+				payload[0] = 2
+				query = `INSERT INTO private_revision_grants(workspace_id,record_id,revision_id,recipient_id,envelope) VALUES ($1,$2,$3,'usr_a',$4)`
+			}
+			if _, err := e.raw.Exec(t.Context(), query, ws, record, revision, payload); err != nil {
+				t.Fatal(err)
+			}
+			if ws == "ws_a" {
+				envelopes[table] = payload
+			}
+		}
+	}
+	w := e.get("/api/v1/workspace/export")
+	if w.Code != http.StatusOK {
+		t.Fatal(w.Code)
+	}
+	entries := zipEntries(t, w.Body.String())
+	for table, payload := range envelopes {
+		var rows []map[string]any
+		if err := json.Unmarshal([]byte(entries["data/"+table+".json"]), &rows); err != nil {
+			t.Fatal(err)
+		}
+		if len(rows) != 1 {
+			t.Fatalf("%s: %d rows", table, len(rows))
+		}
+		r := rows[0]
+		if r["workspace_id"] != "ws_a" || r["record_id"] != record || r["revision_id"] != revision || r["envelope"] != `\x`+hex.EncodeToString(payload) {
+			t.Fatalf("%s: wrong workspace, address or envelope", table)
+		}
+		if table == "private_revision_grants" && r["recipient_id"] != "usr_a" || table == "private_record_revisions" && (r["created_by"] != "usr_a" || r["read_resource"] != "expenses") {
+			t.Fatalf("%s: lost access metadata", table)
+		}
 	}
 }
 
