@@ -189,3 +189,45 @@ export async function privateInvoiceNumberTag(secret, workspace, number) {
   const message = new TextEncoder().encode(JSON.stringify(['helvetly/invoice-number/v1', workspace, number]))
   return new Uint8Array(await crypto.subtle.sign('HMAC', key, message))
 }
+
+export async function prepareInvoiceCounter(secret, workspace, revision, rows, previous, series, year) {
+  if (typeof revision !== 'string' || !/^(0|[1-9][0-9]{0,18})$/.test(revision) ||
+      BigInt(revision) >= 9223372036854775807n || secret.byteLength !== 32) throw new Error('Invalid counter revision')
+  const encode = value => new TextEncoder().encode(JSON.stringify(value))
+  const material = await crypto.subtle.importKey('raw', secret, 'HKDF', false, ['deriveKey'])
+  const key = await crypto.subtle.deriveKey({ name: 'HKDF', hash: 'SHA-256', salt: encode(workspace),
+    info: encode('helvetly/invoice-counter-key/v1') }, material, { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt'])
+  const aad = version => encode(['helvetly/invoice-counter/v1', workspace, version])
+  const kinds = ['invoice', 'credit_note', 'proforma', 'self_billed']
+  const validSeries = (kind, y) => kinds.includes(kind) && Number.isInteger(y) && y >= 0 && y <= 9999
+  if (revision !== '0') {
+    const bytes = new Uint8Array(previous)
+    if (bytes.length < 29 || bytes.length > 1048576 || bytes[0] !== 1 || !validSeries(series, year))
+      throw new Error('Invalid counter envelope')
+    rows = JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({
+      name: 'AES-GCM', iv: bytes.subarray(1, 13), additionalData: aad(revision),
+    }, key, bytes.subarray(13))))
+  }
+  const seen = new Set()
+  if (!Array.isArray(rows)) throw new Error('Invalid counters')
+  for (const row of rows) {
+    const id = row.series + '/' + row.year
+    if (!validSeries(row.series, row.year) || seen.has(id) || typeof row.sequence !== 'string' ||
+        !/^(0|[1-9][0-9]{0,18})$/.test(row.sequence) || BigInt(row.sequence) > 9223372036854775807n)
+      throw new Error('Invalid stored counter')
+    seen.add(id)
+  }
+  let sequence
+  if (revision !== '0') {
+    let row = rows.find(value => value.series === series && value.year === year)
+    if (!row) { row = { series, year, sequence: '0' }; rows.push(row) }
+    if (row.sequence === '9223372036854775807') throw new Error('Invoice sequence exhausted')
+    sequence = row.sequence = String(BigInt(row.sequence) + 1n)
+  }
+  const next = String(BigInt(revision) + 1n)
+  const iv = crypto.getRandomValues(new Uint8Array(12))
+  const ciphertext = await crypto.subtle.encrypt({ name: 'AES-GCM', iv, additionalData: aad(next) }, key, encode(rows))
+  const envelope = new Blob([Uint8Array.of(1), iv, ciphertext])
+  if (envelope.size > 1048576) throw new Error('Counter state too large')
+  return { revision: next, sequence, envelope: await envelope.arrayBuffer() }
+}

@@ -6,6 +6,7 @@ import { readPrivateBytes, readPrivateFile, readPrivateGrant } from '../packages
 import {
   initialSettingsAddress,
   privateInvoiceNumberTag,
+  prepareInvoiceCounter,
   forwardNumberingGrant,
   openRecord,
   sealRecord,
@@ -178,4 +179,11 @@ test('issuers with separate device keys derive identical number claims from a si
   assert.deepEqual(new Uint8Array(await openNext(successorSigner.publicKey)), secret)
   await assert.rejects(openNext(signer.publicKey))
   await assert.rejects(open({ author: 'owner', member: 'member' }))
+})
+
+test('counter state rejects another workspace and exhausted sequences', async () => {
+  const secret = crypto.getRandomValues(new Uint8Array(32))
+  const state = await prepareInvoiceCounter(secret, 'a', '0', [{ series: 'invoice', year: 0, sequence: '9223372036854775807' }])
+  await assert.rejects(prepareInvoiceCounter(secret, 'b', '1', undefined, state.envelope, 'proforma', 2026))
+  await assert.rejects(prepareInvoiceCounter(secret, 'a', '1', undefined, state.envelope, 'invoice', 0))
 })

@@ -3,6 +3,7 @@ import {
   initialSettingsAddress,
   privateCopyAddress,
   privateInvoiceNumberTag,
+  prepareInvoiceCounter,
   openRecord,
   sealRecord,
   grantFileRevision,
@@ -107,7 +108,7 @@ async function localOperation(data, verifiedReceipt, expenseParent) {
   const recoverConflict = data.operation === 'recoverInvoiceEdit'
   const forwarding = data.operation === 'forwardInvoiceNumbering'
   const grantResource = ({
-    forwardInvoiceNumbering: 'invoice-numbering', grantNumberingRevision: 'invoice-numbering', openGrantedNumberTag: 'invoice-numbering',
+    openGrantedCounterAdvance: 'invoice-numbering', forwardInvoiceNumbering: 'invoice-numbering', grantNumberingRevision: 'invoice-numbering', openGrantedNumberTag: 'invoice-numbering',
     grantInvoiceRevision: 'invoice', openGrantedInvoiceRevision: 'invoice',
     grantExpenseRevision: 'expense', openGrantedExpenseRevision: 'expense',
     grantSettingsRevision: 'invoice-settings', openGrantedSettingsRevision: 'invoice-settings',
@@ -126,7 +127,7 @@ async function localOperation(data, verifiedReceipt, expenseParent) {
   const download = data.operation === 'downloadFile' || grantFile || openGrant
   let encryptionContext =
     upload || download ? { ...data.context, record: 'file:' + record } : data.context
-  const ownerNumberTag = data.operation === 'ownerInvoiceNumberTag' || data.operation === 'legacyNumberTags'
+  const ownerNumberTag = ['initializeCounterState', 'advanceCounterState'].includes(data.operation) || data.operation === 'ownerInvoiceNumberTag' || data.operation === 'legacyNumberTags'
   if (ownerNumberTag || grantResource === 'invoice-numbering' || (data.operation === 'push' && data.copyScope === 'invoice-numbering')) {
     encryptionContext = { ...data.context, record: 'invoice-numbering:' + record }
   }
@@ -653,6 +654,19 @@ async function localOperation(data, verifiedReceipt, expenseParent) {
             envelope,
           )
         : await openRecord(keys.privateKey, encryptionContext, envelope)
+    if (['initializeCounterState', 'advanceCounterState', 'openGrantedCounterAdvance'].includes(data.operation)) {
+      const secret = new Uint8Array(plaintext)
+      try {
+        if (data.operation === 'initializeCounterState') {
+          const response = await migrationSource(data, '/api/v1/private-migration/' + workspace + '/invoice-numbers?counters=1')
+          const { data: rows } = JSON.parse(new TextDecoder().decode(await readPrivateBytes(response, 1048576)))
+          return await prepareInvoiceCounter(secret, workspace, '0', rows)
+        }
+        if (data.counterRevision === '0') throw new Error('Counter not initialized')
+        return await prepareInvoiceCounter(secret, workspace, data.counterRevision, undefined,
+          data.counterEnvelope, data.series, data.year)
+      } finally { secret.fill(0) }
+    }
     if (data.operation === 'legacyNumberTags') {
       const secret = new Uint8Array(plaintext)
       try {
@@ -1650,6 +1664,9 @@ async function runOperation(data) {
       case 'openGrantedSettingsRevision':
       case 'grantExpenseRevision':
       case 'openGrantedExpenseRevision':
+      case 'initializeCounterState':
+      case 'advanceCounterState':
+      case 'openGrantedCounterAdvance':
       case 'ownerInvoiceNumberTag':
       case 'forwardInvoiceNumbering':
       case 'grantNumberingRevision':

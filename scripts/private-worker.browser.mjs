@@ -39,6 +39,12 @@ const server = createServer(async (request, response) => {
     response.writeHead(204).end()
     return
   }
+  if (request.url === '/api/v1/private-migration/firm/invoice-numbers?counters=1') {
+    response.setHeader('X-Helvetly-Workspace', 'firm')
+    response.setHeader('X-Helvetly-User', 'member-a')
+    response.end(JSON.stringify({ data: [{ series: 'invoice', year: 0, sequence: '9007199254740993' }] }))
+    return
+  }
   if (request.url.startsWith('/api/v1/private-migration/firm/invoice-numbers?')) {
     response.setHeader('X-Helvetly-Workspace', 'firm')
     response.setHeader('X-Helvetly-User', 'member-a')
@@ -724,6 +730,15 @@ try {
     const memberTagInput = { ...tagInput, author: 'member-a', expectedFingerprint: sharedNumbering.senderFingerprint }
     assert.deepEqual(await member('openGrantedNumberTag', memberTagInput), tag)
     assert.ok((await member('openGrantedNumberTag', { ...memberTagInput, expectedFingerprint: Array(32).fill(0) })).error)
+    const counters = await owner('initializeCounterState', { context: numbering })
+    assert.equal(counters.revision, '1')
+    const advance = { ...memberTagInput, counterRevision: '1', counterEnvelope: counters.envelope, series: 'invoice', year: 0 }
+    const candidate = await member('openGrantedCounterAdvance', advance)
+    assert.equal(candidate.sequence, '9007199254740994')
+    assert.ok((await member('openGrantedCounterAdvance', { ...advance, counterRevision: '2' })).error)
+    const nextCounter = await owner('advanceCounterState', { ...tagInput, counterRevision: '2',
+      counterEnvelope: candidate.envelope, series: 'invoice', year: 2026 })
+    assert.equal(nextCounter.sequence, '1')
     const third = await browser.newPage()
     try {
       await third.goto(page.url())
