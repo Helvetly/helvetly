@@ -74,6 +74,10 @@ func (s *Service) trialRights(ctx context.Context, q store.Q, workspaceID, offer
 	}
 	limits := map[string]int64{string(MaxSeats): int64(t.Seats)}
 	for key, v := range t.Overrides {
+		// Older published trials can contain overrides for guards enforced by the service.
+		if _, fixed := fixedGuard(key); fixed {
+			continue
+		}
 		limits[key] = v
 	}
 	for key, v := range limits {

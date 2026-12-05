@@ -54,7 +54,6 @@ const (
 	maxLabelLen       = 100
 	maxValueLen       = 500
 	maxMessageLen     = emailtemplate.MaxMessage
-	maxSigners        = 10
 	maxFields         = 200
 )
 
@@ -293,8 +292,8 @@ func (s *Service) check(ctx context.Context, sess store.Session, in input) (stor
 		bad["document_id"] = msg
 	}
 
-	if len(in.Signers) > maxSigners {
-		bad["signers"] = fmt.Sprintf("Add at most %d signers.", maxSigners)
+	if len(in.Signers) > store.MaxSignatureSigners {
+		bad["signers"] = fmt.Sprintf("Add at most %d signers.", store.MaxSignatureSigners)
 	}
 	for i, role := range in.Signers {
 		key := fmt.Sprintf("signers.%d", i)

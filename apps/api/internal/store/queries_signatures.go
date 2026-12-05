@@ -8,6 +8,9 @@ import (
 	"github.com/jackc/pgx/v5"
 )
 
+// MaxSignatureSigners is the per-request and per-template signer ceiling.
+const MaxSignatureSigners = 10
+
 type SignatureRequest struct {
 	ID             string           `json:"id"`
 	Title          string           `json:"title"`

@@ -282,7 +282,9 @@ published offer: `limits` defines every key, `offer_versions` keeps each publish
 `limit_plans` its values per plan (a feature enabled or disabled, a limit limited or unlimited, growing with every
 paid seat where the offer says so), and `limit_workspaces` gives one workspace its own value until it expires. A
 workspace stays on the offer it subscribed under. `helvetly offer validate|diff|publish FILE` checks, compares and
-publishes an offer file, and `helvetly offer override set|clear` sets one workspace's value; each change is audited
+publishes an offer file, and `helvetly offer override set|clear` customizes a workspace's commercial limits.
+Offer files must match the service ceilings for file size, signers and AI processing. Workspace and trial overrides
+for those fixed guards are rejected. Deployment-specific upload limits can be lower. Each change is audited
 in `offer_audit`. `GET /api/v1/public/offers/current` serves the current prices and public comparison. Monthly
 limits count per UTC calendar month (a trial's, for the whole trial) in `usage_events`, one row per counted operation
 (an issued invoice, an expense's first save, a sent signature package), kept when the record is deleted; drafts,

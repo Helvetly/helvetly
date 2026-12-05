@@ -21,6 +21,9 @@ import (
 // stay lower).
 const MaxFileBytes = 25 << 20
 
+// MaxAIAttachmentBytes is the maximum size of one attachment sent to Heidi.
+const MaxAIAttachmentBytes = 8 << 20
+
 // MaxRequestBytes bounds one upload request: Cloudflare's proxy refuses bodies over 100 MB, so the app sends at most
 // 95 MiB of files per request, plus headroom for the multipart framing (99.7 MB in all).
 const MaxRequestBytes = 95<<20 + 64<<10

@@ -19,7 +19,7 @@ type Entitlement struct {
 	State     string     // enabled or disabled (a feature); limited, unlimited (a limit); missing: nothing new may be spent
 	Value     int64      // the cap when limited, 0 granting none
 	PerSeat   bool       // the plan's value grows with every paid seat (a pooled limit)
-	Source    string     // where the value comes from: SourcePlan, SourceWorkspace (an operator's) or SourceNone
+	Source    string     // the source of the effective value, including a system ceiling on historical rows
 	ExpiresAt *time.Time // when the workspace's own value ends; nil for the plan's or one without an end
 }
 
@@ -27,6 +27,7 @@ const (
 	SourcePlan      = "plan"
 	SourceWorkspace = "workspace"
 	SourceNone      = "none"
+	SourceSystem    = "system"
 )
 
 // Rights is what a workspace may use now: one entitlement per defined key of its offer, on its plan, with its pooled
@@ -209,7 +210,20 @@ func paidSeats(b store.Billing) int64 {
 func resolve(rows []store.ResolvedLimit, seats int64) (Rights, error) {
 	r := Rights{Seats: max(seats, 1), Items: make(map[string]Entitlement, len(rows)), Order: make([]string, 0, len(rows))}
 	for _, l := range rows {
+		r.Order = append(r.Order, l.Key)
 		e := Entitlement{LimitDef: l.LimitDef, State: StateMissing, Source: SourceNone}
+		if cap, fixed := fixedGuard(l.Key); fixed {
+			// Historical rows may describe a value the handlers never applied. Keep those rows
+			// available for audit and clearing, and preserve missing keys on earlier offers.
+			if l.Plan != nil || l.Workspace != nil {
+				e.State, e.Value, e.Source = StateLimited, cap, SourceSystem
+				if p := l.Plan; p != nil && p.State == StateLimited && p.Value != nil && *p.Value == cap && p.PerSeat == 0 {
+					e.Source = SourcePlan
+				}
+			}
+			r.Items[l.Key] = e
+			continue
+		}
 		if p := l.Plan; p != nil && (p.State != StateLimited || p.Value != nil) {
 			e.State, e.Source, e.PerSeat = p.State, SourcePlan, p.PerSeat > 0
 			if p.State == StateLimited {
@@ -227,7 +241,6 @@ func resolve(rows []store.ResolvedLimit, seats int64) (Rights, error) {
 			}
 		}
 		r.Items[l.Key] = e
-		r.Order = append(r.Order, l.Key)
 	}
 	// A feature an operator turns on turns on the features it requires, as the plan that includes it does
 	// (custom_portal_domain on Pro opens the client portal too), unless the workspace has its own value of that feature;
@@ -355,6 +368,9 @@ func overrideTarget(ctx context.Context, q store.Q, workspaceID, key string) (st
 }
 
 func validOverride(def store.LimitDef, state string, value *int64) error {
+	if cap, fixed := fixedGuard(def.Key); fixed {
+		return fmt.Errorf("%s is enforced by the service at %d %s and cannot be overridden", def.Key, cap, def.Unit)
+	}
 	switch {
 	case def.Kind == KindAccess && (state == StateEnabled || state == StateDisabled) && value == nil:
 	case def.Kind != KindAccess && state == StateLimited && value != nil && *value >= 0:
