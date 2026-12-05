@@ -166,6 +166,12 @@ try {
           plaintext: Uint8Array.of(73),
         })
         if (saved.error) throw new Error(saved.error)
+        if (!(await call(other, { operation: 'load', context, user: 'member-b' })).error)
+          throw new Error('Another member read the first local revision')
+        const second = await call(other, { operation: 'save', context, user: 'member-b', plaintext: Uint8Array.of(19) })
+        if (second.error) throw new Error(second.error)
+        const loaded = await call(other, { operation: 'load', context, user: 'member-b' })
+        if (new Uint8Array(loaded.result)[0] !== 19) throw new Error('Wrong member-local revision')
         const firstBackup = await call(worker, { operation: 'backup', context })
         if (firstBackup.error || !firstBackup.result.byteLength)
           throw new Error('Missing backup before first sync')

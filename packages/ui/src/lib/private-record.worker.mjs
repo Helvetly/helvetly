@@ -88,7 +88,9 @@ async function localOperation(data) {
     // Existing profiles need their original keys to decrypt pre-membership records.
     if (member || !legacy) keyIdentity = memberIdentity
   }
-  const id = [identity, workspace, record, revision]
+  const legacyAddress = [identity, workspace, record, revision]
+  const memberRecord = data.user && data.portalAccount === undefined
+  const id = memberRecord ? ['member-record', data.user, ...legacyAddress] : legacyAddress
   const upload = data.operation === 'uploadFile'
   const grantFile = data.operation === 'grantFile'
   const openGrant = data.operation === 'openGrantedFile'
@@ -703,6 +705,8 @@ async function localOperation(data) {
     await sendPending(entry)
     return
   }
+  // Preserve immutable records saved before local addresses included the member.
+  if (memberRecord && await read('records', legacyAddress)) throw new Error('Revision already exists')
   await storeOnce(db, 'records', id, envelope)
 }
 
