@@ -124,6 +124,9 @@ The publisher must also prevent API responses from executing as documents or scr
 origin. Apply a restrictive sandbox policy on proxied API responses, set `X-Content-Type-Options: nosniff`,
 and prevent upstream responses from being served as executable resources. This includes HTML, scripts
 and service workers. Google sign-in redirects still need to reach their normal destinations.
+The [Nginx example](scripts/private-client-publisher.nginx.conf) shows these API response rules and the
+scoped portal routing. Set the hostnames and upstream for your installation, use publisher-controlled TLS,
+and allow the Nginx worker to read the verified release from a read-only mount at `/srv/private-release`.
 The signed manifest verifies files on disk. The publisher must control both browser-facing origins,
 response handling, and the verified files for the entire session.
 
