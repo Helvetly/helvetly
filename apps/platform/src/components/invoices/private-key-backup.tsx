@@ -7,7 +7,7 @@ import { useState } from 'react'
 import { getCsrfToken } from '@/lib/api'
 import { translate } from '@/lib/i18n'
 
-export function PrivateKeyBackup({ workspace, user }: { workspace: string; user: string }) {
+export function PrivateKeyBackup({ workspace, user, scanInvoices }: { workspace: string; user: string; scanInvoices: boolean }) {
   const [key, setKey] = useState<File>()
   const [backup, setBackup] = useState<File>()
   const [restored, setRestored] = useState(false)
@@ -24,6 +24,10 @@ export function PrivateKeyBackup({ workspace, user }: { workspace: string; user:
         if (!restored) {
           await privateFileRequest(key, { ...request, operation: 'restore', backup: await backup.arrayBuffer() })
           setRestored(true)
+        }
+        if (!scanInvoices) {
+          setStatus(translate('done'))
+          return
         }
         type Cursor = { record: string; revision: string; digest: string }
         let after: Cursor | null = null
@@ -58,7 +62,7 @@ export function PrivateKeyBackup({ workspace, user }: { workspace: string; user:
       <label>{translate('unlockFile')}<Input type="file" onChange={e => { setKey(e.target.files?.[0]); setRestored(false) }} /></label>
       <Button type="button" disabled={!key} onClick={() => void run(false)}>{translate('download')}</Button>
       <label>{translate('encryptedKeyBackup')}<Input type="file" onChange={e => { setBackup(e.target.files?.[0]); setRestored(false) }} /></label>
-      <Button type="button" disabled={!key || !backup} onClick={() => void run(true)}>{translate(restored ? 'draftScanAction' : 'restore')}</Button>
+      <Button type="button" disabled={!key || !backup} onClick={() => void run(true)}>{translate(restored && scanInvoices ? 'draftScanAction' : 'restore')}</Button>
     </fieldset>
     <p role="status">{status}</p>
   </details>

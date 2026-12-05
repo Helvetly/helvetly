@@ -88,7 +88,7 @@ function Snapshot({ workspace, user }: { workspace: string; user: string }) {
   return (
     <section>
       <PrivateWorkspaceRecipient workspace={workspace} user={user} />
-      <PrivateKeyBackup workspace={workspace} user={user} />
+      <PrivateKeyBackup scanInvoices workspace={workspace} user={user} />
       {canWrite && <PrivateNewDraft key={created} workspace={workspace} user={user} onCreated={(id) => {
         window.history.replaceState(null, '', '#' + id)
         setCreated(id)

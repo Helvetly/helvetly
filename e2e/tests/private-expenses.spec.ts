@@ -1,3 +1,4 @@
+import { readFile } from 'node:fs/promises'
 import { createHash, randomBytes } from 'node:crypto'
 import { expect, join, test } from './fixtures'
 
@@ -212,7 +213,7 @@ test('a workspace reader cannot open another member’s personal expense by its 
     await reader.page.locator('form button[type=submit]').click()
     await expect(reader.page.locator('form [role=alert]')).toBeVisible()
     await expect(reader.page.locator('pre')).toHaveCount(0)
-    const card = reader.page.locator('details')
+    const card = reader.page.locator('details').filter({ has: reader.page.locator('summary', { hasText: 'Recipient public key' }) })
     await card.locator('summary').click()
     await card.getByLabel('Unlock file').setInputFiles(readerKey)
     const publicKey = card.getByLabel('Recipient public key', { exact: true })
@@ -267,6 +268,33 @@ test('a workspace reader cannot open another member’s personal expense by its 
     const file = reader.page.getByRole('link', { name: receipt.name })
     const content = await file.evaluate(async a => Array.from(new Uint8Array(await (await fetch((a as HTMLAnchorElement).href)).arrayBuffer())))
     expect(Buffer.from(content)).toEqual(receipt.buffer)
+    const backupCard = reader.page.locator('details').filter({ has: reader.page.locator('summary', { hasText: /^Encrypted key backup$/ }) })
+    await backupCard.locator('summary').click()
+    await backupCard.getByLabel('Unlock file').setInputFiles(readerKey)
+    const downloading = reader.page.waitForEvent('download')
+    await backupCard.getByRole('button', { name: 'Download' }).click()
+    const backup = await downloading
+    const fresh = await browser.newContext({ baseURL, storageState: { cookies: await reader.context.cookies(), origins: [] } })
+    try {
+      const restored = await fresh.newPage()
+      await restored.goto(sharedURL)
+      const recovery = restored.locator('details').filter({ has: restored.locator('summary', { hasText: /^Encrypted key backup$/ }) })
+      await recovery.locator('summary').click()
+      await recovery.getByLabel('Unlock file').setInputFiles(readerKey)
+      await recovery.getByLabel('Encrypted key backup', { exact: true }).setInputFiles({
+        name: backup.suggestedFilename(), mimeType: 'application/octet-stream', buffer: await readFile((await backup.path())!),
+      })
+      await recovery.getByRole('button', { name: 'Restore' }).click()
+      await expect(recovery.getByRole('status')).toHaveText('Done')
+      await restored.getByLabel(/Sender fingerprint confirmed/).fill(await share.getByLabel(/Give this fingerprint/).inputValue())
+      await restored.locator('input[name=key]').setInputFiles(readerKey)
+      await restored.locator('form button[type=submit]').click()
+      await expect(restored.locator('pre')).toContainText('Confidential supplier')
+      const bytes = await restored.getByRole('link', { name: receipt.name }).evaluate(async a => Array.from(new Uint8Array(await (await fetch((a as HTMLAnchorElement).href)).arrayBuffer())))
+      expect(Buffer.from(bytes)).toEqual(receipt.buffer)
+    } finally {
+      await fresh.close()
+    }
     const fingerprint = await share.getByLabel(/Give this fingerprint/).inputValue()
     await expect(await api.write('/members/' + reader.id, { role: 'member', scopes: ['read:invoices'] }, 'PATCH')).toBeOK()
     const denied = reader.context.waitForEvent('response', response => response.url().endsWith('/expense-grant'))

@@ -5,6 +5,7 @@ import { Input } from '@helvetly/ui/components/input'
 import { privateFileRequest, supportsPrivateInvoices } from '@helvetly/ui/lib/private-file-request'
 import { useEffect, useState, type FormEvent } from 'react'
 import { PrivateRevisionShare } from '@/components/private-revision-share'
+import { PrivateKeyBackup } from '@/components/invoices/private-key-backup'
 import { PrivateWorkspaceRecipient } from '@/components/private-workspace-recipient'
 import { todayIn } from '@/lib/timezone'
 import { PAYMENT_METHODS } from '@/lib/invoices'
@@ -128,7 +129,10 @@ function Draft({ workspace, user }: { workspace: string; user: string }) {
   if (supported === undefined) return null
   if (!supported) return <p role="alert">{translate('privateInvoiceCryptoUnavailable')}</p>
   const existing = new URLSearchParams(window.location.hash.slice(1)).has('record')
-  const recipient = <PrivateWorkspaceRecipient workspace={workspace} user={user} />
+  const recipient = <>
+    <PrivateWorkspaceRecipient workspace={workspace} user={user} />
+    <PrivateKeyBackup workspace={workspace} user={user} scanInvoices={false} />
+  </>
   if (!existing && !canWrite) return <section>
     <h1>{translate('privateExpenses')}</h1>
     <p>{translate('openPrivateExpenseLink')}</p>
