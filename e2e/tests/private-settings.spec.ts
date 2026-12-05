@@ -1,4 +1,4 @@
-import { createHash, randomBytes, randomUUID } from 'node:crypto'
+import { createHash, createPublicKey, randomBytes, randomUUID, verify } from 'node:crypto'
 import { readFile } from 'node:fs/promises'
 import { expect, join, signIn, test, text } from './fixtures'
 
@@ -8,7 +8,14 @@ async function runNumberingWorker({ workerURL, message, bytes }: { workerURL: st
   try {
     return await new Promise((resolve, reject) => {
       worker.onerror = event => reject(new Error(event.message))
-      channel.port1.onmessage = event => event.data.error ? reject(new Error(event.data.error)) : resolve(event.data.result)
+      channel.port1.onmessage = event => {
+        if (event.data.error) return reject(new Error(event.data.error))
+        const result = event.data.result
+        if (message.operation === 'signInvoiceReview') {
+          return resolve({ signature: Array.from(new Uint8Array(result.signature)), publicKey: Array.from(new Uint8Array(result.publicKey)) })
+        }
+        resolve(result)
+      }
       if (Array.isArray(message.publicKey)) message.publicKey = Uint8Array.from(message.publicKey)
       worker.postMessage({ ...message,
         keyFile: new File([Uint8Array.from(bytes)], 'unlock.key') }, [channel.port2])
@@ -256,6 +263,23 @@ test('two profiles with restored keys initialize one private settings revision',
       expect(storedDraft.status()).toBe(200)
       const reviewedDraft = { ...draft, digest: createHash('sha256').update(await storedDraft.body()).digest('hex') }
       const firstNumber = await prepare() as { number: string; tag: Uint8Array }
+      const requestId = randomUUID()
+      const signReview = (reviewedDigest: string) => page.evaluate(runNumberingWorker, {
+        workerURL: ownerWorkerURL, bytes: Array.from(key.buffer), message: {
+          operation: 'signInvoiceReview', context: draft, invoiceId: draft.record, user: ownerSession.user.id,
+          requestId, decision: 'approve', reviewedDigest,
+        },
+      })
+      await expect(signReview('0'.repeat(64))).rejects.toThrow('Private record operation failed')
+      const signed = await signReview(reviewedDraft.digest) as { signature: number[]; publicKey: number[] }
+      const reviewKey = createPublicKey({ format: 'der', type: 'spki', key: Buffer.from(signed.publicKey) })
+      const verifyReview = (request: string, decision: string) => verify(null, Buffer.from(JSON.stringify([
+        'helvetly/invoice-review/v1', workspace, draft.record, draft.revision, reviewedDraft.digest,
+        request, ownerSession.user.id, decision,
+      ])), reviewKey, Buffer.from(signed.signature))
+      expect(verifyReview(requestId, 'approve')).toBe(true)
+      expect(verifyReview(randomUUID(), 'approve')).toBe(false)
+      expect(verifyReview(requestId, 'reject')).toBe(false)
       expect(firstNumber.number).toBe('2025-002')
       const reserveTag = await api.request.put('/api/v1/private-migration/' + workspace + '/invoice-numbers', {
         headers: { 'Content-Type': 'application/octet-stream', 'X-CSRF-Token': api.csrf,
@@ -275,6 +299,15 @@ test('two profiles with restored keys initialize one private settings revision',
           expectedFingerprint: Array.from(Buffer.from(sender, 'hex')), series: 'self_billed', year: 0 } })
       const sharedSettings = new URLSearchParams(new URL(sharedUrl).hash.slice(1))
       const fingerprintBytes = Array.from(Buffer.from(sender, 'hex'))
+      const reviewShared = (fingerprint = fingerprintBytes) => reader.page.evaluate(runNumberingWorker, {
+        workerURL, bytes: Array.from(readerKey.buffer), message: {
+          operation: 'signInvoiceReview', context: draft, invoiceId: draft.record, user: reader.id,
+          draftGrant: { author: ownerSession.user.id, expectedFingerprint: fingerprint },
+          requestId, decision: 'reject', reviewedDigest: reviewedDraft.digest,
+        },
+      })
+      await expect(reviewShared(Array(32).fill(0))).rejects.toThrow()
+      expect(await reviewShared()).toHaveProperty('signature')
       const prepared = await reader.page.evaluate(runNumberingWorker, { workerURL, bytes: Array.from(readerKey.buffer),
         message: { operation: 'openGrantedCounterAdvance', prepareNumber: true, context: { workspace, record, revision },
           settingsRevision: { workspace, record: sharedSettings.get('record'), revision: sharedSettings.get('revision') },
@@ -296,6 +329,7 @@ test('two profiles with restored keys initialize one private settings revision',
         draft.revision + '/invoice-grants/' + reader.id, { headers: { 'X-Helvetly-Workspace': workspace,
           'X-Helvetly-User': ownerSession.user.id, 'X-CSRF-Token': api.csrf } })
       expect(revokeDraft.status()).toBe(204)
+      await expect(reviewShared()).rejects.toThrow()
       await expect(advance()).rejects.toThrow()
       const deleted = await api.write('/workspace', { confirm: workspaceName }, 'DELETE')
       await expect(deleted).toBeOK()

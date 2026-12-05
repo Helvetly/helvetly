@@ -444,6 +444,27 @@ async function localOperation(data, verifiedReceipt, expenseParent) {
       }
     })
   }
+  if (data.operation === 'signInvoiceReview') {
+    const { user, requestId, decision, reviewedDigest, invoiceId } = data
+    if (typeof user !== 'string' || !user || !uuid.test(requestId) ||
+        !['approve', 'reject'].includes(decision) || !/^[a-f0-9]{64}$/.test(reviewedDigest))
+      throw new Error('Invalid invoice review')
+    const { digest } = await runOperation({
+      operation: data.draftGrant ? 'readGrantedInvoiceDraft' : 'readInvoiceDraft',
+      context: { workspace, record, revision }, user, keyFile: data.keyFile, invoiceId,
+      author: data.draftGrant?.author, expectedFingerprint: data.draftGrant?.expectedFingerprint,
+      includeDraftDigest: true,
+    })
+    if (digest !== reviewedDigest) throw new Error('Reviewed invoice changed')
+    const signer = await devicePair('ML-DSA-65', 'verify', 'sign', true)
+    const message = new TextEncoder().encode(JSON.stringify([
+      'helvetly/invoice-review/v1', workspace, record, revision, digest, requestId, user, decision,
+    ]))
+    return {
+      signature: await crypto.subtle.sign('ML-DSA-65', signer.privateKey, message),
+      publicKey: await crypto.subtle.exportKey('spki', signer.publicKey),
+    }
+  }
   const keys = await devicePair(
     'ML-KEM-768',
     'encapsulateKey',
@@ -1820,6 +1841,7 @@ async function runOperation(data) {
       case 'openShared':
       case 'save':
       case 'load':
+      case 'signInvoiceReview':
         result = await localOperation(data)
         break
       case 'share': {
