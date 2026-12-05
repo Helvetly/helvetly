@@ -522,6 +522,15 @@ try {
     const plaintext = Array.from(new TextEncoder().encode('CHF 1081'))
     assert.equal(await owner('push', { plaintext }), undefined)
     const recipient = await member('recipient')
+    const substituted = await owner('recipient')
+    assert.notDeepEqual(substituted.publicKey, recipient.publicKey)
+    const rejected = await owner('grantInvoiceRevision', {
+      member: 'member-b',
+      publicKey: substituted.publicKey,
+      expectedFingerprint: recipient.fingerprint,
+    })
+    assert.ok(rejected.error)
+    assert.equal(invoiceGrant, undefined)
     const grant = await owner('grantInvoiceRevision', {
       member: 'member-b',
       publicKey: recipient.publicKey,
