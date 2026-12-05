@@ -15,7 +15,12 @@ function requestResult(request) {
   })
 }
 
-class RevisionConflict extends Error {}
+class RevisionConflict extends Error {
+  constructor(address) {
+    super('Revision conflict')
+    this.address = address
+  }
+}
 
 let storage
 async function openStorage() {
@@ -130,7 +135,7 @@ async function localOperation(data) {
       tx.objectStore('records').add(signed, ['conflicts', pendingId, crypto.randomUUID()])
     tx.objectStore('records').delete(pendingId)
     await done
-    if (response.status === 409) throw new RevisionConflict()
+    if (response.status === 409) throw new RevisionConflict({ workspace, record, revision })
   }
   if (data.operation === 'resumePush') {
     const signed = await read('records', pendingId)
@@ -404,7 +409,8 @@ async function localOperation(data) {
     try {
       await storeOnce(db, 'records', pendingId, signed)
     } catch (error) {
-      if (error?.name === 'ConstraintError') throw new RevisionConflict()
+      if (error?.name === 'ConstraintError')
+        throw new RevisionConflict({ workspace, record, revision })
       throw error
     }
     await sendPending(signed)
@@ -427,6 +433,8 @@ self.onmessage = async ({ data, ports }) => {
         const { settings } = manifest
         if (
           manifest.type !== 'invoice-settings' ||
+          (data.expectedParent !== undefined &&
+            manifest.previous_revision !== data.expectedParent) ||
           ![1, 2].includes(manifest.version) ||
           !settings ||
           typeof settings !== 'object' ||
@@ -612,6 +620,7 @@ self.onmessage = async ({ data, ports }) => {
     reply.postMessage({
       error:
         error instanceof RevisionConflict ? 'revision_conflict' : 'Private record operation failed',
+      ...(error instanceof RevisionConflict && { address: error.address }),
     })
   } finally {
     reply.close()

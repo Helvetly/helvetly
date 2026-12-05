@@ -1,4 +1,8 @@
-export class PrivateRevisionConflict extends Error {}
+export class PrivateRevisionConflict extends Error {
+  constructor(readonly address: { workspace: string; record: string; revision: string }) {
+    super('Revision conflict')
+  }
+}
 
 export async function privateFileRequest(
   keyFile: File,
@@ -14,8 +18,7 @@ export async function privateFileRequest(
       worker.onerror = () => reject(new Error('Private file operation failed'))
       channel.port1.onmessageerror = () => reject(new Error('Invalid private file response'))
       channel.port1.onmessage = ({ data }) => {
-        if (data?.error === 'revision_conflict')
-          reject(new PrivateRevisionConflict('Revision conflict'))
+        if (data?.error === 'revision_conflict') reject(new PrivateRevisionConflict(data.address))
         else if (data?.error || !data || !Object.hasOwn(data, 'result'))
           reject(new Error('Private file operation failed'))
         else resolve(data.result)
