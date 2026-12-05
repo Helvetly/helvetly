@@ -23,6 +23,7 @@ export function Segmented<T extends string>({
   onChange,
   fill = false,
   size = 'md',
+  disabled = false,
 }: {
   label: string
   /** null: none of the options is chosen (the state was set elsewhere). */
@@ -40,14 +41,18 @@ export function Segmented<T extends string>({
    * a field appearing next to it never moves the row. `sm` (32 px): compact toolbars whose other controls are 32 px.
    */
   size?: 'sm' | 'md'
+  /** Shown but not changeable (say why in a tooltip around it). */
+  disabled?: boolean
 }) {
   // One radio group per control, even when two share a label.
   const name = useId()
   return (
     // Stretches to the height of a neighbouring field; the options fill it, so the padding stays even.
     <fieldset
+      disabled={disabled}
       className={cn(
         segmentTrack,
+        disabled && 'opacity-60 [&_input]:cursor-not-allowed',
         fill ? 'grid w-full auto-cols-fr grid-flow-col' : 'flex w-fit max-w-full flex-wrap',
       )}
     >

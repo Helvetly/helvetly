@@ -7100,5 +7100,17 @@
   "attachFromDocuments": "Uit Documenten",
   "attachmentsTooLargeForEmail": "Deze bestanden zijn samen {size}; één e-mail kan hooguit {max} bevatten. Verwijder er een paar, of download ze en verstuur ze zelf.",
   "sendNowTip": "Verzendt het nu per e-mail naar de klant, met de pdf en het gebruikelijke bericht. Gebruik de paperclip om de e-mail te wijzigen of bestanden toe te voegen.",
-  "aiApprovalAccept": "Ik heb gelezen wat Helvetly naar de AI-aanbieder stuurt en ga akkoord met het gebruik van de AI-functies in deze werkruimte."
+  "aiApprovalAccept": "Ik heb gelezen wat Helvetly naar de AI-aanbieder stuurt en ga akkoord met het gebruik van de AI-functies in deze werkruimte.",
+  "kindBusiness": "Zakelijk",
+  "kindPrivate": "Privé",
+  "expenseKindTip": "Zakelijke uitgaven komen in de boekhouding, met hun bonnen onder Uitgaven. Privé-aftrekposten zijn je eigen kosten voor je belastingaangifte, met hun bonnen onder Belastingdocumenten.",
+  "expenseKindLocked": "Deze uitgave is geboekt en blijft dus zakelijk. Wil je haar als privé behandelen, maak haar dan ongeldig en leg haar opnieuw vast als privé-aftrekpost.",
+  "makePrivateTitle": "Er een privé-aftrekpost van maken?",
+  "makePrivateText": "Ze verlaat de zakelijke uitgaven en wordt nooit geboekt. Haar bonnen gaan naar Belastingdocumenten › {year} › Privé-aftrekposten.",
+  "makeBusinessTitle": "Er een zakelijke uitgave van maken?",
+  "makeBusinessText": "Ze wordt een concept om te boeken. Haar bonnen gaan naar Uitgaven › {year} › haar categorie. Controleer de btw voordat je boekt.",
+  "makePrivate": "Privé maken",
+  "makeBusiness": "Zakelijk maken",
+  "expenseKindChanged": "Soort uitgave gewijzigd",
+  "auditSentenceExpenseKindChanged": "Uitgave {record} {kind, select, private {privé-aftrekpost gemaakt} other {zakelijke uitgave gemaakt}}"
 }

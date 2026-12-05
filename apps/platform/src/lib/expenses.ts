@@ -686,6 +686,9 @@ export type ReceiptSuggestions = {
     charged_currency: string | null
   }
   reverse_charge: boolean
+  /** The model's kind (absent from older answers: business) and, for a private one, its deduction category. */
+  kind?: ExpenseKind
+  deduction_category?: DeductionCategory | null
   /** One of the workspace's categories, with the AI's confidence from 0 to 1. */
   category: {
     id: string

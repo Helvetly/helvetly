@@ -247,6 +247,34 @@ func TestCheckReceiptNeverInventsACategory(t *testing.T) {
 	}
 }
 
+func TestCheckReceiptKind(t *testing.T) {
+	healthCosts := "health-costs"
+	for _, tc := range []struct {
+		name, kind, category string
+		wantKind             string
+		wantCategory         *string
+	}{
+		{"business by default", "", "", "business", nil},
+		{"business drops a deduction category", "business", "commute", "business", nil},
+		{"private keeps a listed deduction category", "private", "health-costs", "private", &healthCosts},
+		{"private drops an unknown deduction category", "private", "yacht", "private", nil},
+		{"an unknown kind is business", "personal", "commute", "business", nil},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			rec := threeRates("travel")
+			rec["kind"] = tc.kind
+			if tc.category != "" {
+				rec["deduction_category"] = tc.category
+			}
+			raw, _ := json.Marshal(rec)
+			got, err := checkReceipt(raw, nil)
+			if err != nil || got.Kind != tc.wantKind || value(got.DeductionCategory) != value(tc.wantCategory) {
+				t.Errorf("kind %q, deduction category %v (%v)", got.Kind, got.DeductionCategory, err)
+			}
+		})
+	}
+}
+
 func TestPreviewOneReceiptOnly(t *testing.T) {
 	for reply, want := range map[string]string{
 		`{"records":[]}`:      "no_receipt",

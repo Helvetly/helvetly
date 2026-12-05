@@ -5,6 +5,7 @@ import { parseDecimalInput, toCents } from '@/lib/invoices'
 import {
   newLine,
   withRateMode,
+  withKind,
   withSupplierCountry,
   type FormValues,
   type LineValues,
@@ -78,7 +79,8 @@ export const isDate = (value: string) => /^\d{4}-\d{2}-\d{2}$/.test(value)
  * currency, mode and lines untouched, one gross line per VAT rate of the breakdown, none of it read with low
  * confidence. The payment is filled when the receipt shows it paid on a date, the category when the person chose
  * none; a category below SURE_CATEGORY is marked to check. A private deduction takes only the supplier, description,
- * date, currency and gross total.
+ * date, currency and gross total. The model decides the kind: unless the person chose it, a reading that names the
+ * other kind switches the form to it first (with its deduction category for a private one).
  */
 export function applyRecognition(
   current: FormValues,
@@ -92,13 +94,32 @@ export function applyRecognition(
     baseCurrency: string
     /** The starting country is the person's saved habit (even CH), not the form's built-in fallback. */
     countrySaved: boolean
+    /** A new business line's VAT rate, for a reading that turns a private deduction into a business expense. */
+    vatRate: string
   },
 ): Applied {
   const fields = textOf(suggestions)
-  const business = current.kind === 'business'
-  let values = current
   const applied: string[] = []
   const kept: string[] = []
+  const kind = suggestions.kind
+  if (kind && kind !== current.kind) {
+    if (touched.has('kind')) kept.push('kind')
+    else {
+      current = withKind(current, kind, options.vatRate)
+      applied.push('kind')
+    }
+  }
+  const business = current.kind === 'business'
+  let values = current
+  const deduction = suggestions.deduction_category
+  if (!business && deduction) {
+    if (touched.has('deduction_category') || initial.deduction_category !== '')
+      kept.push('deduction_category')
+    else {
+      values = { ...values, deduction_category: deduction }
+      applied.push('deduction_category')
+    }
+  }
 
   for (const field of TEXT_FIELDS) {
     const suggestion = fields[field]

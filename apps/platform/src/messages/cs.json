@@ -7100,5 +7100,17 @@
   "attachFromDocuments": "Z Dokumentů",
   "attachmentsTooLargeForEmail": "Tyto soubory mají dohromady {size}; jeden e-mail unese nejvýše {max}. Některé odeberte, nebo je stáhněte a pošlete sami.",
   "sendNowTip": "Pošle ho nyní e-mailem klientovi, s PDF a obvyklou zprávou. Chcete-li e-mail upravit nebo přiložit soubory, použijte sponku.",
-  "aiApprovalAccept": "Přečetl(a) jsem si, co Helvetly odesílá poskytovateli AI, a souhlasím s používáním funkcí AI v tomto pracovním prostoru."
+  "aiApprovalAccept": "Přečetl(a) jsem si, co Helvetly odesílá poskytovateli AI, a souhlasím s používáním funkcí AI v tomto pracovním prostoru.",
+  "kindBusiness": "Firemní",
+  "kindPrivate": "Soukromý",
+  "expenseKindTip": "Firemní výdaje jdou do účetnictví, jejich doklady do složky Výdaje. Soukromé odpočty jsou vaše vlastní náklady pro daňové přiznání, jejich doklady do složky Daňové dokumenty.",
+  "expenseKindLocked": "Tento výdaj je zaúčtovaný, a proto zůstává firemním. Chcete-li ho vést jako soukromý, stornujte ho a zadejte znovu jako soukromý odpočet.",
+  "makePrivateTitle": "Vést jako soukromý odpočet?",
+  "makePrivateText": "Přestane být firemním výdajem a nikdy se nezaúčtuje. Jeho doklady se přesunou do Daňové dokumenty › {year} › Soukromé odpočty.",
+  "makeBusinessTitle": "Vést jako firemní výdaj?",
+  "makeBusinessText": "Stane se konceptem k zaúčtování. Jeho doklady se přesunou do Výdaje › {year} › jeho kategorie. Před zaúčtováním zkontrolujte DPH.",
+  "makePrivate": "Vést jako soukromý",
+  "makeBusiness": "Vést jako firemní výdaj",
+  "expenseKindChanged": "Druh výdaje změněn",
+  "auditSentenceExpenseKindChanged": "Výdaj {record} {kind, select, private {veden jako soukromý odpočet} other {veden jako firemní výdaj}}"
 }

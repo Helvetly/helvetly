@@ -46,6 +46,7 @@ export const AUDIT_KINDS = [
   'expense.booked',
   'expense.voided',
   'expense.payment_changed',
+  'expense.kind_changed',
   'expense.private_deductions_exported',
   'period.closed',
   'period.reopened',
@@ -309,6 +310,14 @@ function words(event: FinancialEvent): { line: string; amount: string | null } {
     case 'expense.payment_changed':
       return {
         line: translate('auditSentenceExpensePaymentChanged', { record: RECORD }),
+        amount: null,
+      }
+    case 'expense.kind_changed':
+      return {
+        line: translate('auditSentenceExpenseKindChanged', {
+          record: RECORD,
+          kind: event.payload.to === 'private' ? 'private' : 'business',
+        }),
         amount: null,
       }
     case 'expense.private_deductions_exported':

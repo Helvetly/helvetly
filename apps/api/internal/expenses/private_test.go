@@ -253,6 +253,23 @@ func TestPrivateDeductionReceiptsAreTaxDocuments(t *testing.T) {
 	if d, _ := e.st.Document(ctx, ws, doc); slices.Contains(d.Tags, "tax-document") || !slices.Contains(d.Tags, "receipt") || d.RecordFile {
 		t.Fatalf("business receipt tags %v, record file %v", d.Tags, d.RecordFile)
 	}
+	e.do(b, "PATCH", "/api/v1/expenses/"+p.ID, map[string]any{"kind": "private", "deduction_category": "commute"}, 200, nil)
+	if path := e.folderPath(doc); path != "Tax Documents/2025/Private Deductions" {
+		t.Fatalf("back as a private deduction: %q", path)
+	}
+	if n := e.kindChanges(p.ID); n != 2 { // the date change logged none
+		t.Fatalf("expense.kind_changed logged %d times", n)
+	}
+}
+
+// kindChanges counts the expense's expense.kind_changed events.
+func (e *env) kindChanges(id string) int {
+	e.t.Helper()
+	var n int
+	if err := e.raw.QueryRow(context.Background(), `SELECT count(*) FROM financial_events WHERE kind = 'expense.kind_changed' AND subject_id = $1`, id).Scan(&n); err != nil {
+		e.t.Fatal(err)
+	}
+	return n
 }
 
 // folderPath: the names of the document's folders from the top, stored (English) names.

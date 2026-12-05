@@ -323,7 +323,14 @@ func (s *Service) update(w http.ResponseWriter, r *http.Request, sess store.Sess
 		if err := s.changed(r.Context(), q, sess, e); err != nil {
 			return err
 		}
-		return s.refile(r.Context(), q, sess, old, e)
+		if err := s.refile(r.Context(), q, sess, old, e); err != nil {
+			return err
+		}
+		if old.Kind == e.Kind {
+			return nil
+		}
+		return s.logEvent(r.Context(), q, sess, "expense.kind_changed", e, map[string]any{"from": old.Kind, "to": e.Kind,
+			"deduction_category": e.DeductionCategory, "category_id": e.CategoryID})
 	})
 	if err != nil {
 		return err

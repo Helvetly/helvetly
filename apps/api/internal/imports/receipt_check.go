@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"helvetly.com/api/internal/auth"
+	"helvetly.com/api/internal/expenses"
 	"helvetly.com/api/internal/invoicecalc"
 )
 
@@ -49,10 +50,13 @@ type receiptReading struct {
 		ChargedAmount   *string `json:"charged_amount"`
 		ChargedCurrency *string `json:"charged_currency"`
 	} `json:"payment"`
-	ReverseCharge bool                 `json:"reverse_charge"`
-	Category      *receiptCategoryPick `json:"category"`
-	Confidence    map[string]string    `json:"confidence"`
-	Issues        map[string]string    `json:"issues"`
+	ReverseCharge bool `json:"reverse_charge"`
+	// business or private (the person's own cost for their tax return), and a private one's deduction category.
+	Kind              string               `json:"kind"`
+	DeductionCategory *string              `json:"deduction_category"`
+	Category          *receiptCategoryPick `json:"category"`
+	Confidence        map[string]string    `json:"confidence"`
+	Issues            map[string]string    `json:"issues"`
 }
 
 type receiptBand struct {
@@ -259,6 +263,12 @@ func checkReceipt(raw json.RawMessage, categories []receiptCategory) (receiptRea
 		default:
 			r.Category = nil
 		}
+	}
+	if r.Kind != "private" {
+		r.Kind = "business"
+	}
+	if c := trimmed(r.DeductionCategory); r.Kind != "private" || c == nil || !slices.Contains(expenses.DeductionIDs(), *c) {
+		r.DeductionCategory = nil
 	}
 	r.Confidence, r.Issues = confidence, issues
 	return r, nil
