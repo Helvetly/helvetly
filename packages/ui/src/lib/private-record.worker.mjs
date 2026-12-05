@@ -1200,6 +1200,7 @@ self.onmessage = async ({ data, ports }) => {
         result = manifest.invoice
         break
       }
+      case 'readExpenseSnapshot':
       case 'readGrantedExpense':
       case 'readExpense':
       case 'readExpenseReceipt': {
@@ -1209,8 +1210,9 @@ self.onmessage = async ({ data, ports }) => {
         if (
           manifest.type !== 'expense' ||
           ![1, 2, 3].includes(manifest.version) ||
-          typeof data.expenseId !== 'string' ||
-          manifest.expense?.id !== data.expenseId
+          typeof manifest.expense?.id !== 'string' ||
+          !/^[a-zA-Z0-9_-]+$/.test(manifest.expense.id) ||
+          (data.operation !== 'readExpenseSnapshot' && manifest.expense.id !== data.expenseId)
         )
           throw new Error('Invalid expense revision')
         const receipts = manifest.version === 1 ? [] : manifest.receipts
@@ -1223,7 +1225,7 @@ self.onmessage = async ({ data, ports }) => {
           return new File([bytes], selected.file.name, { type: selected.file.type })
         }
         if (shared && manifest.version !== 3 && receipts.length) throw new Error('Receipt requires a separate grant')
-        if (shared || data.operation === 'readExpense') {
+        if (data.operation !== 'readExpenseReceipt') {
           result = { expense: manifest.expense, receipts: receipts.map(({ file }) => file) }
           if (data.includeFiles) {
             result.files = []

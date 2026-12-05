@@ -91,11 +91,11 @@ function Draft({ workspace, user }: { workspace: string; user: string }) {
       const fingerprint = String(values.get('fingerprint') ?? '').trim()
       if (address.has('author') && (!author || address.get('workspace') !== workspace || !/^[a-f0-9]{64}$/i.test(fingerprint))) throw new Error()
       const result = await privateFileRequest(key, {
-        operation: author ? 'readGrantedExpense' : 'readExpense', user, context, expenseId: record, includeFiles: true,
+        operation: author ? 'readGrantedExpense' : 'readExpenseSnapshot', user, context, expenseId: record, includeFiles: true,
         author, expectedFingerprint: author ? Uint8Array.from(fingerprint.match(/../g)!, pair => parseInt(pair, 16)) : undefined,
       }) as { expense: unknown; files: File[] }
       setAttachments(result.files.map(file => ({ url: URL.createObjectURL(file), name: file.name })))
-      if (!author) setOwnRevision(context)
+      if (!author && (result.expense as { id: string }).id === record) setOwnRevision(context)
       setSaved(JSON.stringify(result.expense, null, 2))
       form.reset()
     } catch {
