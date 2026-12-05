@@ -224,6 +224,22 @@ func TestPrivateRecordHTTP(t *testing.T) {
 	path += "/invoice-grants/" + owner.userID
 	call(member, "PUT", member.csrf, 409, grant)
 	setScopes([]string{"read:expenses"})
+	// A grant for an expense must never be readable or revocable via the invoice routes.
+	if _, err := raw.Exec(t.Context(), `INSERT INTO private_revision_grants
+		(workspace_id,record_id,revision_id,recipient_id,envelope) VALUES ($1,$2,$3,$4,$5)`,
+		ws, expenseID, address.Revision, owner.userID, grant); err != nil {
+		t.Fatal(err)
+	}
+	path = base + "/" + expenseID + "/" + address.Revision + "/invoice-grant"
+	call(owner, "GET", "", 404, nil)
+	setScopes([]string{"write:invoices"})
+	path += "s/" + owner.userID
+	call(member, "DELETE", member.csrf, 204, nil)
+	var count int
+	if err := raw.QueryRow(t.Context(), "SELECT count(*) FROM private_revision_grants WHERE workspace_id=$1 AND record_id=$2", ws, expenseID).Scan(&count); err != nil || count != 1 {
+		t.Fatal("invoice route removed an expense grant", err)
+	}
+	setScopes([]string{"read:expenses"})
 	path = itemPath + "/invoice-grants/" + member.userID
 	call(owner, "PUT", owner.csrf, 409, grant)
 	setScopes([]string{"read:invoices"})
