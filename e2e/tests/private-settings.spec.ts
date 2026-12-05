@@ -65,6 +65,7 @@ test('two profiles with restored keys initialize one private settings revision',
     expect(writes.filter(url => url.endsWith('/invoice-numbering'))).toHaveLength(1)
     const legacyDraft = await api.draft(await api.client())
     await api.save('/invoices/' + text(legacyDraft.id) + '/issue')
+    const workerStarted = page.waitForEvent('worker')
     for (const profile of profiles) {
       const reserved = profile.waitForResponse(response =>
         response.request().method() === 'PUT' && response.url().endsWith('/invoice-numbers'))
@@ -74,6 +75,27 @@ test('two profiles with restored keys initialize one private settings revision',
       expect(response.request().postDataBuffer()).toHaveLength(32)
       await expect(profile.getByText('Historical invoices processed: 1.')).toBeVisible()
     }
+    const numberingURL = writes.find(url => url.endsWith('/invoice-numbering'))!
+    const [workspace, record, revision] = new URL(numberingURL).pathname.split('/').slice(-4)
+    if (!workspace || !record || !revision) throw new Error('Missing private numbering address')
+    const ownerSession = await (await api.request.get('/api/v1/session')).json()
+    const cutover = await page.evaluate(async ({ workerURL, context, user, csrfToken, bytes }) => {
+      const worker = new Worker(workerURL)
+      const channel = new MessageChannel()
+      try {
+        return await new Promise((resolve, reject) => {
+          worker.onerror = event => reject(new Error(event.message))
+          channel.port1.onmessage = event => event.data.error ? reject(new Error(event.data.error)) : resolve(event.data.result)
+          worker.postMessage({ operation: 'cutoverInvoiceNumbers', context, user, csrfToken,
+            keyFile: new File([Uint8Array.from(bytes)], 'unlock.key') }, [channel.port2])
+        })
+      } finally {
+        channel.port1.close()
+        worker.terminate()
+      }
+    }, { workerURL: (await workerStarted).url(), context: { workspace, record, revision },
+      user: ownerSession.user.id, csrfToken: api.csrf, bytes: Array.from(key.buffer) })
+    expect(cutover).toMatchObject({ count: 1 })
     const footer = 'Private footer ' + randomBytes(8).toString('hex')
     await page.getByRole('textbox', { name: 'Footer', exact: true }).fill(footer)
     const saved = page.waitForResponse(response => response.request().method() === 'PUT' && response.url().includes('/private-records/'))
@@ -193,6 +215,12 @@ test('two profiles with restored keys initialize one private settings revision',
       await open.getByRole('button', { name: 'Open' }).click()
       await expect(open.locator('pre')).toHaveText('Private numbering is ready')
       const readerSession = await (await reader.api.request.get('/api/v1/session')).json()
+      const counter = await reader.api.request.get('/api/v1/private-numbering/' + workspace + '/counter', {
+        headers: { 'X-Helvetly-Workspace': workspace, 'X-Helvetly-User': reader.id },
+      })
+      expect(counter.status()).toBe(200)
+      expect(counter.headers()['x-helvetly-counter-revision']).toBe('1')
+      expect((await counter.body())[0]).toBe(1)
       const deleted = await api.write('/workspace', { confirm: workspaceName }, 'DELETE')
       await expect(deleted).toBeOK()
       expect((await reader.api.request.get('/api/v1/session')).status()).toBe(401)

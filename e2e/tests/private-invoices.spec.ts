@@ -219,9 +219,9 @@ test('retrying a copied draft after lost acknowledgements keeps its original pri
   expect(new Set(addresses).size).toBe(1)
   const session = await (await api.request.get('/api/v1/session')).json()
   const pointer = JSON.stringify(['helvetly.private-draft-copy', session.workspace.id, session.user.id, draft.id])
-  const [record, revision] = new URL(addresses[0]).pathname.split('/').slice(-2)
+  const [record, revision] = new URL(addresses[0]!).pathname.split('/').slice(-2)
   await page.evaluate(([key, value]) => localStorage.setItem(key, value),
-    [pointer, JSON.stringify({ workspace: session.workspace.id, record, revision })])
+    [pointer, JSON.stringify({ workspace: session.workspace.id, record, revision })] as const)
   await picker.setInputFiles(key)
   await expect.poll(() => page.evaluate(key => localStorage.getItem(key), pointer)).toBeNull()
   expect(addresses).toHaveLength(3)
