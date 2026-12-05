@@ -94,8 +94,11 @@ async function localOperation(data) {
   const client = data.clientId
   if (client !== undefined && (typeof client !== 'string' || !/^[a-zA-Z0-9_-]+$/.test(client))) throw new Error('Invalid client ID')
   const upload = data.operation === 'uploadFile'
-  const grantFile = data.operation === 'grantFile'
-  const openGrant = data.operation === 'openGrantedFile'
+  const grantDocument = data.operation === 'grantDocumentMember'
+  const openDocument = data.operation === 'openGrantedMemberDocument'
+  const grantFile = data.operation === 'grantFile' || grantDocument
+  const portalGrant = data.operation === 'openGrantedFile'
+  const openGrant = portalGrant || openDocument
   const recoverConflict = data.operation === 'recoverInvoiceEdit'
   const grantResource = ({
     grantInvoiceRevision: 'invoice', openGrantedInvoiceRevision: 'invoice',
@@ -109,6 +112,9 @@ async function localOperation(data) {
     : openMember
       ? { author: data.author, member: data.user }
       : data.documentId
+  const fileAudience = grantDocument || openDocument
+    ? { document: data.documentId, author: grantDocument ? data.user : data.author, member: grantDocument ? data.member : data.user }
+    : audience
   const download = data.operation === 'downloadFile' || grantFile || openGrant
   let encryptionContext =
     upload || download ? { ...data.context, record: 'file:' + record } : data.context
@@ -434,7 +440,7 @@ async function localOperation(data) {
     openMember ||
     recoverConflict
   ) {
-    if (download && !openGrant) {
+    if (download && !portalGrant) {
       if (typeof data.documentId !== 'string' || !/^[a-zA-Z0-9_-]+$/.test(data.documentId))
         throw new Error('Invalid document ID')
       url = client
@@ -442,7 +448,7 @@ async function localOperation(data) {
           : '/api/v1/documents/' + data.documentId + '/content'
     }
     let response
-    if (!openGrant && !recoverConflict) {
+    if (!portalGrant && !recoverConflict) {
       response = await fetch(openMember ? url + '/' + grantResource + '-grant' : url, {
         redirect: 'error',
         cache: 'no-store',
@@ -457,7 +463,7 @@ async function localOperation(data) {
     }
     let bytes, packedGrant, conflictParent
     if (download) {
-      const file = openGrant ? data.encryptedFile : await readPrivateFile(response)
+      const file = portalGrant ? data.encryptedFile : await readPrivateFile(response)
       // Old envelopes carry their address in the upload name. New ones survive document renames.
       const fileRecord = file.record ?? record
       const fileRevision = file.revision ?? revision
@@ -499,7 +505,15 @@ async function localOperation(data) {
     )
       throw new Error('Invalid envelope')
     const payload = bytes.subarray(3310)
-    if (openGrant) {
+    const documentGrantURL = '/api/v1/documents/' + data.documentId + '/member-grant'
+    const scopeHeaders = { 'X-Helvetly-Workspace': workspace, 'X-Helvetly-User': data.user }
+    if (openDocument) {
+      const grant = await fetch(documentGrantURL, { headers: scopeHeaders, redirect: 'error', cache: 'no-store' })
+      if (!grant.ok) throw new Error('Document grant unavailable')
+      packedGrant = await readPrivateBytes(grant, 6432)
+      if (packedGrant.length !== 6432 || packedGrant[0] !== 2) throw new Error('Invalid document grant')
+    }
+    if (portalGrant) {
       if (typeof data.privateGrant !== 'string' || data.privateGrant.length !== 8576)
         throw new Error('Invalid private grant')
       packedGrant = Uint8Array.fromBase64(data.privateGrant)
@@ -534,7 +548,7 @@ async function localOperation(data) {
         keys.privateKey,
         recipient,
         signingKeys.privateKey,
-        audience,
+        fileAudience,
         encryptionContext,
         envelope,
       )
@@ -544,6 +558,15 @@ async function localOperation(data) {
       packed[0] = 2
       packed.set(new Uint8Array(sender), 1)
       packed.set(new Uint8Array(grant), 1975)
+      if (grantDocument) {
+        const response = await fetch(documentGrantURL + '?recipient=' + encodeURIComponent(data.member), {
+          method: 'PUT', redirect: 'error', cache: 'no-store',
+          headers: { ...scopeHeaders, 'Content-Type': 'application/octet-stream', 'X-CSRF-Token': data.csrfToken },
+          body: packed,
+        })
+        if (!response.ok) throw new Error('Document grant refused')
+        return { senderFingerprint: await crypto.subtle.digest('SHA-256', sender) }
+      }
       if (grantMember) {
         const put = () =>
           fetch(url + '/' + grantResource + '-grants/' + encodeURIComponent(data.member), {
@@ -570,7 +593,7 @@ async function localOperation(data) {
         ? await openGrantedFileRevision(
             keys.privateKey,
             verifier,
-            audience,
+            fileAudience,
             encryptionContext,
             packedGrant.subarray(1975),
             envelope,
@@ -1442,6 +1465,8 @@ self.onmessage = async ({ data, ports }) => {
       case 'openGrantedExpenseRevision':
       case 'grantInvoiceRevision':
       case 'openGrantedInvoiceRevision':
+      case 'grantDocumentMember':
+      case 'openGrantedMemberDocument':
       case 'grantFile':
       case 'openGrantedFile':
       case 'uploadFile':

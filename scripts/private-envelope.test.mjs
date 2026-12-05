@@ -101,6 +101,18 @@ test('a workspace member can open a granted invoice revision with an independent
   await assert.rejects(open(piotr.privateKey, { ...audience, author: 'outsider' }))
   await assert.rejects(open(piotr.privateKey, 'piotr'))
   await assert.rejects(open(piotr.privateKey, audience, { ...context, workspace: 'other' }))
+  const documentAudience = { ...audience, document: 'doc_1' }
+  const documentGrant = await grantFileRevision(
+    anna.privateKey, piotr.publicKey, signer.privateKey, documentAudience, context, envelope,
+  )
+  const openDocument = target => openGrantedFileRevision(
+    piotr.privateKey, signer.publicKey, target, context, documentGrant, envelope,
+  )
+  assert.deepEqual(new Uint8Array(await openDocument(documentAudience)), original)
+  await assert.rejects(openDocument({ ...documentAudience, document: 'doc_2' }))
+  await assert.rejects(openDocument({ ...documentAudience, member: 'outsider' }))
+  await assert.rejects(openDocument(audience))
+  await assert.rejects(openDocument('doc_1'))
 })
 
 test('private response limits count decoded chunks and cancel an oversized stream', async () => {

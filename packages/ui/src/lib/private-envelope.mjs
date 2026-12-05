@@ -83,7 +83,10 @@ async function grantMessage(audience, context, payload) {
   if (validId(audience)) {
     scope = ['helvetly/file-grant/v2', audience]
   } else if (validId(audience?.author) && validId(audience?.member)) {
-    scope = ['helvetly/member-revision-grant/v1', audience.author, audience.member]
+    if (audience.document !== undefined) {
+      if (!validId(audience.document)) throw new Error('Invalid grant document')
+      scope = ['helvetly/member-document-grant/v1', audience.author, audience.member, audience.document]
+    } else scope = ['helvetly/member-revision-grant/v1', audience.author, audience.member]
   } else throw new Error('Invalid grant audience')
   return new Blob([
     JSON.stringify(scope),
