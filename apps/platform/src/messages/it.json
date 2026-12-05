@@ -1,4 +1,5 @@
 {
+  "encryptedCopySourceAccess": "Dopo la creazione di una copia cifrata, il record originale e i relativi file restano accessibili al gestore del server.",
   "privateExpenseDirectory": "Cerca copie private delle spese",
   "copyIssuedInvoiceSnapshot": "Crea una copia privata della fattura emessa e del suo originale",
   "shareInvoiceSettings": "Condividi le impostazioni di fatturazione",

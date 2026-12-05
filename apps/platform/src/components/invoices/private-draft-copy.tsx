@@ -55,6 +55,7 @@ export function PrivateDraftCopy({ invoiceId }: { invoiceId: string }) {
   }
   return (
     <div>
+      <p>{translate('encryptedCopySourceAccess')}</p>
       <label>
         {translate('draftCopyUnlock')}
         <Input
@@ -100,6 +101,7 @@ function IssuedCopyForm({ workspace, user, invoiceId }: { workspace: string; use
     } catch { setFailed(true) } finally { setBusy(false) }
   }
   return <div>
+    <p>{translate('encryptedCopySourceAccess')}</p>
     <label>{translate('copyIssuedInvoiceSnapshot')}<Input type="file" disabled={busy} onChange={event => {
       const file = event.currentTarget.files?.[0]
       event.currentTarget.value = ''

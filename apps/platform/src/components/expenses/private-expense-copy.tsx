@@ -31,6 +31,7 @@ export function PrivateExpenseCopy({ expenseId }: { expenseId: string }) {
   }
   return <details className="px-4 py-2">
     <summary>{translate('copyEncryptedExpense')}</summary>
+    <p>{translate('encryptedCopySourceAccess')}</p>
     <label>{translate('unlockFile')}<Input type="file" disabled={busy || !session} onChange={event => {
       const key = event.currentTarget.files?.[0]
       event.currentTarget.value = ''

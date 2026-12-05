@@ -1,4 +1,5 @@
 {
+  "encryptedCopySourceAccess": "Après la création d’une copie chiffrée, l’enregistrement d’origine et ses fichiers restent accessibles à l’opérateur du serveur.",
   "privateExpenseDirectory": "Rechercher les copies privées de dépenses",
   "copyIssuedInvoiceSnapshot": "Créer une copie privée de la facture émise et de son original",
   "shareInvoiceSettings": "Partager les paramètres de facturation",

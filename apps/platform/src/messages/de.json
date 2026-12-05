@@ -1,4 +1,5 @@
 {
+  "encryptedCopySourceAccess": "Nach dem Erstellen einer verschlüsselten Kopie bleiben der ursprüngliche Datensatz und die zugehörigen Dateien für den Serverbetreiber zugänglich.",
   "privateExpenseDirectory": "Private Ausgabenkopien suchen",
   "copyIssuedInvoiceSnapshot": "Ausgestellte Rechnung und Original als private Kopie speichern",
   "shareInvoiceSettings": "Rechnungseinstellungen teilen",
