@@ -230,6 +230,58 @@ func TestPrivateRecordHTTP(t *testing.T) {
 	if !bytes.Equal(call(owner, "GET", "", 200, nil), append(bytes.Clone(grant), body...)) {
 		t.Fatal("incorrect settings grant bundle")
 	}
+	// The session still sees the committed owner role while the demotion holds the row.
+	t.Run("settings read waits for an in-flight demotion", func(t *testing.T) {
+		ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
+		defer cancel()
+		tx, err := raw.Begin(ctx)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer tx.Rollback(context.Background())
+		var blocker int
+		if err := tx.QueryRow(ctx, "UPDATE workspace_members SET role='member',scopes=ARRAY['read:invoices'] WHERE workspace_id=$1 AND user_id=$2 RETURNING pg_backend_pid()", ws, owner.userID).Scan(&blocker); err != nil {
+			t.Fatal(err)
+		}
+		req, err := http.NewRequestWithContext(ctx, "GET", path, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		req.Header.Set("X-Helvetly-User", owner.userID)
+		status := make(chan int, 1)
+		go func() {
+			res, err := owner.c.Do(req)
+			if err != nil {
+				status <- 0
+				return
+			}
+			res.Body.Close()
+			status <- res.StatusCode
+		}()
+		for {
+			var waiting bool
+			if err := raw.QueryRow(ctx, "SELECT EXISTS (SELECT FROM pg_stat_activity WHERE $1=ANY(pg_blocking_pids(pid)))", blocker).Scan(&waiting); err != nil {
+				t.Fatal(err)
+			}
+			if waiting {
+				break
+			}
+			select {
+			case early := <-status:
+				t.Fatalf("grant read completed before demotion: %d", early)
+			case <-time.After(5 * time.Millisecond):
+			}
+		}
+		if err := tx.Commit(ctx); err != nil {
+			t.Fatal(err)
+		}
+		if got := <-status; got != http.StatusForbidden {
+			t.Fatalf("grant read after demotion: %d", got)
+		}
+	})
+	if _, err := raw.Exec(t.Context(), "UPDATE workspace_members SET role='owner',scopes=NULL WHERE workspace_id=$1 AND user_id=$2", ws, owner.userID); err != nil {
+		t.Fatal(err)
+	}
 	path = settingsPath + "/invoice-settings-grants/" + owner.userID
 	call(member, "DELETE", member.csrf, 204, nil)
 	path = settingsPath + "/invoice-settings-grant"

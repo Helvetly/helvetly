@@ -288,13 +288,30 @@ func Register(mux *http.ServeMux, db *store.Store, authentication *auth.Service)
 				w.WriteHeader(403)
 				return
 			}
-			bundle, err := db.GrantedPrivateRevision(r.Context(), s.Workspace.ID, s.User.ID, r.PathValue("record"), r.PathValue("revision"), resource)
+			var bundle []byte
+			denied := false
+			err := db.Tx(r.Context(), func(q store.Q) error {
+				role, scopes, err := q.LockMemberAccess(r.Context(), s.Workspace.ID, s.User.ID)
+				if err != nil {
+					return err
+				}
+				if !permissions.Allows(role, scopes, "read:"+resource) {
+					denied = true
+					return nil
+				}
+				bundle, err = q.GrantedPrivateRevision(r.Context(), s.Workspace.ID, s.User.ID, r.PathValue("record"), r.PathValue("revision"), resource)
+				return err
+			})
 			if errors.Is(err, store.ErrNotFound) {
 				w.WriteHeader(404)
 				return
 			}
 			if err != nil {
 				w.WriteHeader(500)
+				return
+			}
+			if denied {
+				w.WriteHeader(http.StatusForbidden)
 				return
 			}
 			w.Header().Set("Content-Type", "application/octet-stream")
