@@ -284,6 +284,7 @@ export function DocumentsPage() {
   const { data: session, refetch: refreshSession } = useSession()
   const privateDocuments = session?.workspace.require_private_document_uploads ?? privateFileUploads
   const canDelete = canDeleteForever(session?.role)
+  const canRead = useCan('read:documents')
   const canWrite = useCan('write:documents')
 
   const folders = useFolders()
@@ -1220,15 +1221,15 @@ export function DocumentsPage() {
           }}
         />
       )}
-      {privateFileUploads && privateDocuments && canWrite && listing && (
+      {privateFileUploads && privateDocuments && (canRead || canWrite) && listing && (
         <label className="flex items-center gap-2 text-sm">
-          {translate('privateUnlockFile')}
+          {translate(canWrite ? 'privateUnlockFile' : 'unlockFile')}
           <input
             key={JSON.stringify([session?.workspace.id, session?.user.id])}
             ref={unlockPicker}
             onChange={(event) => {
               const key = event.target.files?.[0]
-              if (key && session)
+              if (key && session && canWrite)
                 void resumePrivateRevisions(key, session.workspace.id, session.user.id).catch(
                   (error) => toast.error(errorMessage(error)),
                 )

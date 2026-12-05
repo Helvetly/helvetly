@@ -34,6 +34,27 @@ test('a read-only member sees the workspace upload policy and cannot enable it',
     await requirePrivateUploads(api)
     const after = await reader.api.request.get('/api/v1/session')
     expect((await after.json()).workspace.require_private_document_uploads).toBe(true)
+    const role = (scopes: string[]) => api.write('/members/' + reader.id, { role: 'member', scopes }, 'PATCH')
+    await expect(await role(['read:documents', 'write:documents'])).toBeOK()
+    await reader.page.reload()
+    const key = { name: 'unlock.key', mimeType: 'application/octet-stream', buffer: randomBytes(32) }
+    const file = { name: 'notes.txt', mimeType: 'text/plain', buffer: randomBytes(64) }
+    await reader.page.getByLabel('Select your 32-byte unlock file for private uploads').setInputFiles(key)
+    await reader.page.locator('input[type=file][multiple]').first().setInputFiles(file)
+    const uploaded = reader.page.waitForResponse(r => r.url().endsWith('/api/v1/documents') && r.request().method() === 'POST')
+    await reader.page.getByRole('dialog').getByRole('button', { name: 'Upload', exact: true }).click()
+    expect((await uploaded).status()).toBe(201)
+    await expect(await role(['read:documents'])).toBeOK()
+    await reader.page.reload()
+    await reader.page.getByLabel('Unlock file', { exact: true }).setInputFiles(key)
+    const listing = await reader.api.request.get('/api/v1/documents')
+    const [saved] = (await listing.json()).data
+    await reader.page.getByText(saved.name, { exact: true }).first().click({ button: 'right' })
+    const downloaded = reader.page.waitForEvent('download')
+    await reader.page.getByRole('menuitem', { name: /Download/ }).click()
+    const item = await downloaded
+    expect(item.suggestedFilename()).toBe(file.name)
+    expect(await readFile((await item.path())!)).toEqual(file.buffer)
   } finally {
     await reader.context.close()
   }
