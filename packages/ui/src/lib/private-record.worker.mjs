@@ -286,10 +286,18 @@ async function localOperation(data) {
           'helvetly/device-key/v1', wrappingIdentity, workspace, addresses[i][2], fingerprint,
         ]))
         const algorithm = addresses[i][2]
-        await crypto.subtle.unwrapKey(
+        const privateKey = await crypto.subtle.unwrapKey(
           'pkcs8', row.wrapped, wrappingKey, { name: 'AES-GCM', iv: row.iv, additionalData },
           algorithm, false, [algorithm === 'ML-KEM-768' ? 'decapsulateKey' : 'sign'],
         )
+        const publicKey = await crypto.subtle.getPublicKey(privateKey, [
+          algorithm === 'ML-KEM-768' ? 'encapsulateKey' : 'verify',
+        ])
+        const spki = new Uint8Array(await crypto.subtle.exportKey('spki', publicKey))
+        const expected = new Uint8Array(row.spki)
+        if (spki.length !== expected.length || !spki.every((byte, index) => byte === expected[index])) {
+          throw new Error('Backup key pair mismatch')
+        }
       }
       try {
         await validate(targetIdentity)
