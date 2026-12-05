@@ -1,6 +1,7 @@
 import { randomBytes } from 'node:crypto'
 
 import { readFile } from 'node:fs/promises'
+import type { Request } from '@playwright/test'
 import { expect, portalPath, portalURL, signInToPortal, test, text } from './fixtures'
 
 test('private Documents upload requires an unlock file and downloads the original bytes', async ({
@@ -95,6 +96,19 @@ test('a portal recipient restores their keys and downloads the shared original i
   const key = { name: 'unlock.key', mimeType: 'application/octet-stream', buffer: randomBytes(32) }
   const original = { name: 'private-original.txt', mimeType: 'text/plain', buffer: randomBytes(1024) }
   const ownerKey = { ...key, buffer: randomBytes(32) }
+  const secrets = [Buffer.from(original.name), original.buffer, ownerKey.buffer, key.buffer].flatMap(
+    bytes => [bytes, Buffer.from(bytes.toString('base64')), Buffer.from(bytes.toString('hex'))],
+  )
+  const leaked: string[] = []
+  function checkRequest(request: Request) {
+    const url = new URL(request.url())
+    if (url.protocol !== 'http:' && url.protocol !== 'https:') return
+    const metadata = Buffer.from(decodeURI(url.href) + JSON.stringify(request.headers()))
+    const body = request.postDataBuffer()
+    if (secrets.some(secret => metadata.includes(secret) || body?.includes(secret)))
+      leaked.push(request.method())
+  }
+  owner.context().on('request', checkRequest)
   await owner.goto('/documents')
   await owner.getByLabel('Select your 32-byte unlock file for private uploads').setInputFiles(ownerKey)
   const uploaded = owner.waitForResponse(r => r.request().method() === 'POST' && new URL(r.url()).pathname === '/api/v1/documents')
@@ -111,6 +125,7 @@ test('a portal recipient restores their keys and downloads the shared original i
   let cookies: Awaited<ReturnType<import('@playwright/test').BrowserContext['cookies']>> = []
   for (const restore of [false, true]) {
     const context = await browser.newContext({ baseURL: portalURL, storageState: { cookies, origins: [] } })
+    context.on('request', checkRequest)
     try {
       const page = restore ? await context.newPage() : await signInToPortal(context, path, email)
       cookies = await context.cookies()
@@ -175,4 +190,5 @@ test('a portal recipient restores their keys and downloads the shared original i
       await context.close()
     }
   }
+  expect(leaked).toEqual([])
 })
