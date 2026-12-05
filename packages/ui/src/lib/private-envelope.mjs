@@ -140,9 +140,13 @@ export async function openGrantedFileRevision(
 
 // Devices unlocked with the same file must contend for the same initial settings revision.
 export async function initialSettingsAddress(file, workspace, user) {
-  if (!(file instanceof File) || file.size !== 32 || !workspace || !user) throw new Error('Invalid settings identity')
+  return privateCopyAddress(file, 'helvetly/settings-root/v1', workspace, user)
+}
+
+export async function privateCopyAddress(file, domain, workspace, user, ...parts) {
+  if (!(file instanceof File) || file.size !== 32 || !workspace || !user) throw new Error('Invalid copy identity')
   const key = await crypto.subtle.importKey('raw', await file.arrayBuffer(), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign'])
-  const scope = new TextEncoder().encode(JSON.stringify(['helvetly/settings-root/v1', workspace, user]))
+  const scope = new TextEncoder().encode(JSON.stringify([domain, workspace, user, ...parts]))
   const digest = new Uint8Array(await crypto.subtle.sign('HMAC', key, scope))
   function uuid(bytes) {
     bytes[6] = (bytes[6] & 15) | 64

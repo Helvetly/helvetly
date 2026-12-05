@@ -17,12 +17,11 @@ export function PrivateExpenseCopy({ expenseId }: { expenseId: string }) {
     setBusy(true)
     setFailed(false)
     setLink('')
-    const address = { record: crypto.randomUUID(), revision: crypto.randomUUID() }
     try {
-      await privateFileRequest(key, {
-        operation: 'copyExpense', context: { workspace: session.workspace.id, ...address },
+      const address = await privateFileRequest(key, {
+        operation: 'copyExpense', context: { workspace: session.workspace.id },
         user: session.user.id, expenseId, csrfToken: getCsrfToken(),
-      })
+      }) as { record: string; revision: string }
       setLink('/expenses/snapshot/#' + new URLSearchParams(address))
     } catch {
       setFailed(true)

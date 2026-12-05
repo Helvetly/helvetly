@@ -1,6 +1,7 @@
 import { readPrivateBytes, readPrivateFile } from './private-response.mjs'
 import {
   initialSettingsAddress,
+  privateCopyAddress,
   openRecord,
   sealRecord,
   grantFileRevision,
@@ -109,7 +110,7 @@ async function localOperation(data) {
     upload || download ? { ...data.context, record: 'file:' + record } : data.context
   const discoverDraft = data.operation === 'classifyDiscoveredDraft'
   const classifyDraft = discoverDraft || data.operation === 'classifyInvoiceDraft'
-  const remote = classifyDraft || ['push', 'pull', 'resumePush'].includes(data.operation)
+  const remote = classifyDraft || ['push', 'pull', 'resumePush', 'resumeExpenseCopy'].includes(data.operation)
   let url
   const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/
   if (remote || upload || download || grantMember || openMember) {
@@ -245,7 +246,7 @@ async function localOperation(data) {
       tx.onabort = () => reject(tx.error)
     })
     // Keep the losing edit locally without blocking unrelated queued writes on the next unlock.
-    if (response.status === 409)
+    if (response.status === 409 && !entry.expenseCopy)
       tx.objectStore('records').add(entry, ['conflicts', pendingId, crypto.randomUUID()])
     if (response.ok && !personal && uuid.test(entry.resolves)) {
       const conflict = ['conflicts', [pendingScope, record, entry.resolves]]
@@ -258,8 +259,10 @@ async function localOperation(data) {
   if (data.operation === 'pendingExpenseDraft') {
     return (await read('records', pendingId))?.newExpense === true
   }
-  if (data.operation === 'resumePush') {
+  if (data.operation === 'resumePush' || data.operation === 'resumeExpenseCopy') {
     const signed = await read('records', pendingId)
+    if (data.operation === 'resumeExpenseCopy' && !signed) return
+    if (data.operation === 'resumeExpenseCopy' && !signed.expenseCopy) throw new Error('Unexpected pending revision')
     await sendPending(signed)
     return
   }
@@ -687,7 +690,7 @@ async function localOperation(data) {
     const entry =
       data.parentRevision === undefined
         ? data.copyScope
-          ? { signed, scope: data.copyScope, newInvoice: data.newInvoice === true, copiedInvoice: data.copiedInvoice === true, newExpense: data.newExpense === true }
+          ? { signed, scope: data.copyScope, newInvoice: data.newInvoice === true, copiedInvoice: data.copiedInvoice === true, newExpense: data.newExpense === true, expenseCopy: data.expenseCopy === true }
           : signed
         : { parent: data.parentRevision, signed, resolves: data.conflictRevision }
     try {
@@ -715,6 +718,24 @@ async function migrationSource(data, path) {
     throw new Error('Migration source unavailable')
   return response
 }
+async function copyExpenseBytes(data, kind, bytes) {
+  const { workspace } = data.context
+  const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', bytes)).toHex()
+  const context = await privateCopyAddress(data.keyFile, 'helvetly/expense-copy/v1', workspace, data.user, data.expenseId, kind, digest)
+  // An interrupted PUT may already be queued locally or committed on another restored device.
+  try {
+    await localOperation({ ...data, context, operation: 'push', copyScope: 'expenses', expenseCopy: true, plaintext: bytes })
+  } catch (error) {
+    if (!(error instanceof RevisionConflict)) throw error
+    try { await localOperation({ ...data, context, operation: 'resumeExpenseCopy' }) }
+    catch (replay) { if (!(replay instanceof RevisionConflict)) throw replay }
+  }
+  const restored = new Uint8Array(await localOperation({ ...data, context, operation: 'pull' }))
+  if (restored.length !== bytes.length || !restored.every((byte, i) => byte === bytes[i]))
+    throw new Error('Expense copy verification failed')
+  return { record: context.record, revision: context.revision }
+}
+
 async function copyPrivateRevision(data, context, plaintext) {
   if (plaintext.byteLength + 4426 > 1048576) throw new Error('Record exceeds revision limit')
   await localOperation({
@@ -774,6 +795,11 @@ async function readPrivateFileParts(data, selected) {
 async function copyPrivateFileParts(data, bytes) {
   const parts = []
   for (let offset = 0; offset < bytes.length; offset += 512 * 1024) {
+    const chunk = bytes.subarray(offset, offset + 512 * 1024)
+    if (data.operation === 'copyExpense') {
+      parts.push(await copyExpenseBytes(data, 'receipt', chunk))
+      continue
+    }
     const address = { record: crypto.randomUUID(), revision: crypto.randomUUID() }
     await copyPrivateRevision(
       data,
@@ -1370,14 +1396,9 @@ self.onmessage = async ({ data, ports }) => {
           JSON.stringify((await (await source()).json()).data) !== JSON.stringify(expense)
         )
           throw new Error('Expense changed during copy')
-        await copyPrivateRevision(
-          data,
-          data.context,
-          new TextEncoder().encode(
-            JSON.stringify({ type: 'expense', version: 2, expense, receipts }),
-          ),
-        )
-        result = true
+        result = await copyExpenseBytes(data, 'manifest', new TextEncoder().encode(
+          JSON.stringify({ type: 'expense', version: 2, expense, receipts }),
+        ))
         break
       }
       case 'initialSettingsAddress':

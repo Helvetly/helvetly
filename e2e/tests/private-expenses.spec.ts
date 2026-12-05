@@ -408,8 +408,33 @@ test('copy a booked expense with a multipart receipt and reopen the verified sna
   await expect(copy.getByRole('alert')).toBeVisible()
   await expect(snapshot).toHaveCount(0)
   await page.context().unroute(receiptRoute)
+  const privateRoute = '**/api/v1/private-records/**'
+  const committed = new Set<string>()
+  let missingAck = ''
+  await page.context().route(privateRoute, async route => {
+    if (route.request().method() !== 'PUT') return route.continue()
+    const response = await route.fetch()
+    expect(response.ok()).toBe(true)
+    committed.add(route.request().url())
+    // This fixture has two receipt parts followed by the expense manifest.
+    if (committed.size === 3) {
+      missingAck = route.request().url()
+      return route.abort('internetdisconnected')
+    }
+    await route.fulfill({ response })
+  })
+  await copy.getByLabel('Unlock file').setInputFiles(key)
+  await expect(copy.getByRole('alert')).toBeVisible()
+  await expect.poll(() => missingAck).not.toBe('')
+  await page.context().unroute(privateRoute)
   await copy.getByLabel('Unlock file').setInputFiles(key)
   await expect(snapshot).toBeVisible()
+  const restoredLink = new URL(await snapshot.getAttribute('href') as string, page.url())
+  const restoredAddress = new URLSearchParams(restoredLink.hash.slice(1))
+  expect(missingAck.endsWith('/' + restoredAddress.get('record') + '/' + restoredAddress.get('revision'))).toBe(true)
+  const listing = await api.request.get(missingAck.split('/').slice(0, -2).join('/') + '?resource=expenses')
+  await expect(listing).toBeOK()
+  expect((await listing.json()).data).toHaveLength(3)
   await snapshot.click()
   await page.locator('input[name=key]').setInputFiles(key)
   await page.locator('form button[type=submit]').click()
