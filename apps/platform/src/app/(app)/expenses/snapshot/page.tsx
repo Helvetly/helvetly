@@ -1,0 +1,80 @@
+'use client'
+
+import { Button } from '@helvetly/ui/components/button'
+import { Input } from '@helvetly/ui/components/input'
+import { privateFileRequest, supportsPrivateInvoices } from '@helvetly/ui/lib/private-file-request'
+import { useEffect, useState, type FormEvent } from 'react'
+import { getCsrfToken } from '@/lib/api'
+import { translate } from '@/lib/i18n'
+import { useCan } from '@/lib/permissions'
+import { privateFileUploads } from '@/lib/private-file'
+import { useLoadedSession } from '@/lib/queries'
+
+export default function Page() {
+  const session = useLoadedSession()
+  const canRead = useCan('read:expenses')
+  if (!privateFileUploads || !session || !canRead) return null
+  return <Draft key={JSON.stringify([session.workspace.id, session.user.id])} workspace={session.workspace.id} user={session.user.id} />
+}
+
+function Draft({ workspace, user }: { workspace: string; user: string }) {
+  const canWrite = useCan('write:expenses')
+  const [supported, setSupported] = useState<boolean>()
+  const [draftAddress] = useState(() => ({ record: crypto.randomUUID(), revision: crypto.randomUUID() }))
+  const [busy, setBusy] = useState(false)
+  const [failed, setFailed] = useState(false)
+  const [saved, setSaved] = useState('')
+  useEffect(() => { void supportsPrivateInvoices().then(setSupported) }, [])
+
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (busy) return
+    const form = event.currentTarget
+    const values = new FormData(form)
+    const key = values.get('key')
+    if (!(key instanceof File) || !key.size) return
+    setBusy(true)
+    setFailed(false)
+    setSaved('')
+    try {
+      const address = new URLSearchParams(window.location.hash.slice(1))
+      const record = address.get('record') ?? draftAddress.record
+      const revision = address.get('revision') ?? draftAddress.revision
+      const context = { workspace, record, revision }
+      if (!address.has('record')) {
+        if (!canWrite) throw new Error()
+        const expense = { id: record, status: 'draft', supplier_name: values.get('supplier'),
+          currency: values.get('currency'), lines: [{ description: values.get('description'), amount: values.get('amount') }], receipts_count: 0 }
+        await privateFileRequest(key, { operation: 'createExpenseDraft', user, context, expense, csrfToken: getCsrfToken() })
+        window.history.replaceState(null, '', '#' + new URLSearchParams({ record, revision }))
+      }
+      const result = await privateFileRequest(key, { operation: 'readExpense', user, context, expenseId: record }) as { expense: unknown }
+      setSaved(JSON.stringify(result.expense, null, 2))
+      form.reset()
+    } catch {
+      setFailed(true)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  if (supported === undefined) return null
+  if (!supported) return <p role="alert">{translate('privateInvoiceCryptoUnavailable')}</p>
+  const existing = new URLSearchParams(window.location.hash.slice(1)).has('record')
+  if (!existing && !canWrite) return null
+  return <form onSubmit={submit}>
+    <h1>{translate('privateExpenses')}</h1>
+    <fieldset disabled={busy}>
+      {!existing && <>
+        <label>{translate('supplier')}<Input name="supplier" required /></label>
+        <label>{translate('description')}<Input name="description" /></label>
+        <label>{translate('amount')}<Input name="amount" required inputMode="decimal" pattern="[0-9]+([.][0-9]{1,2})?" /></label>
+        <label>{translate('currency')}<Input name="currency" required pattern="[A-Z]{3}" defaultValue="CHF" /></label>
+      </>}
+      <label>{translate('draftCopyUnlock')}<Input name="key" type="file" required /></label>
+      <Button type="submit">{translate(existing ? 'details' : 'saveDraft')}</Button>
+    </fieldset>
+    {failed && <p role="alert">{translate('draftCopyFailed')}</p>}
+    {saved && <pre>{saved}</pre>}
+  </form>
+}

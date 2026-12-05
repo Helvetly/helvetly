@@ -2,6 +2,7 @@
   "privateGrantRevoked": "Access to this revision has been revoked.",
   "verifiedSenderFingerprint": "Sender fingerprint confirmed through a separate channel",
   "sharedInvoiceLink": "Shared invoice link",
+  "privateExpenses": "Private expense drafts",
   "privateInvoices": "Private invoices",
   "privateInvoiceCryptoUnavailable": "This browser cannot run the cryptography required for private invoices.",
   "privateKeyBackupFailed": "Key backup operation failed.",

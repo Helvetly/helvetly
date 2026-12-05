@@ -69,6 +69,7 @@ export const NAV: { label?: string; items: NavItem[]; bottom?: boolean }[] = [
       { label: translate('invoices'), icon: ReceiptText, href: '/invoices' },
       ...(process.env.NEXT_PUBLIC_PRIVATE_FILE_UPLOADS === '1' ? [
         { label: translate('privateInvoices'), icon: FileLock2, href: '/invoices/snapshot' },
+        { label: translate('privateExpenses'), icon: FileLock2, href: '/expenses/snapshot', feature: 'expenses' as const },
       ] : []),
       { label: translate('productsServices'), icon: Package, href: '/products' },
       { label: translate('expenses'), icon: Wallet, href: '/expenses', feature: 'expenses' },
