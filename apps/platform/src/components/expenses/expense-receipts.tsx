@@ -532,7 +532,9 @@ function AddTile({ onFiles, disabled }: { onFiles: (files: File[]) => void; disa
       )}
     >
       <Plus className="size-4" />
-      <span className="max-w-full px-1 text-center text-caption leading-none">{translate('receiptAddShort')}</span>
+      <span className="max-w-full px-1 text-center text-caption leading-none">
+        {translate('receiptAddShort')}
+      </span>
       <input
         type="file"
         multiple
