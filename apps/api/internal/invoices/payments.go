@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"mime"
 	"net/http"
+	"net/url"
 	"slices"
 	"strconv"
 
@@ -279,6 +280,9 @@ func (s *Service) emails(w http.ResponseWriter, r *http.Request, sess store.Sess
 }
 
 func (s *Service) pdf(w http.ResponseWriter, r *http.Request, sess store.Session) error {
+	if !auth.PrivateReadScope(w, r, sess) {
+		return nil
+	}
 	ctx := r.Context()
 	inv, err := s.load(ctx, s.db.Q, sess, r.PathValue("id"), false)
 	if err != nil {
@@ -304,6 +308,9 @@ func (s *Service) pdf(w http.ResponseWriter, r *http.Request, sess store.Session
 		if out, err = s.files.Get(ctx, deref(inv.PDFKey)); err != nil {
 			return err
 		}
+	}
+	if r.Header.Get("X-Helvetly-Workspace") != "" {
+		w.Header().Set("X-Helvetly-Original-Name", url.PathEscape(name))
 	}
 	disposition := "inline"
 	if r.URL.Query().Get("download") == "1" {

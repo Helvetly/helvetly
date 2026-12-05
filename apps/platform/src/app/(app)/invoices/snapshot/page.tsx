@@ -1,0 +1,134 @@
+'use client'
+
+import { Input } from '@helvetly/ui/components/input'
+import { privateFileRequest, supportsPrivateInvoices } from '@helvetly/ui/lib/private-file-request'
+import { useEffect, useState } from 'react'
+
+import { PrivateRevisionShare } from '@/components/private-revision-share'
+import { PrivateWorkspaceRecipient } from '@/components/private-workspace-recipient'
+import { PrivateKeyBackup } from '@/components/invoices/private-key-backup'
+import { PrivateNewDraft } from '@/components/invoices/private-new-draft'
+import { InvoiceLineSummary } from '@/components/invoices/invoice-detail'
+import type { Invoice } from '@/lib/invoices'
+import { translate } from '@/lib/i18n'
+import { useCan } from '@/lib/permissions'
+import { privateFileUploads } from '@/lib/private-file'
+import { useLoadedSession } from '@/lib/queries'
+
+export default function Page() {
+  const session = useLoadedSession()
+  const canRead = useCan('read:invoices')
+  if (!session || !privateFileUploads || !canRead) return null
+  return <SupportedSnapshot key={JSON.stringify([session.workspace.id, session.user.id])} workspace={session.workspace.id} user={session.user.id} />
+}
+
+function SupportedSnapshot({ workspace, user }: { workspace: string; user: string }) {
+  const [supported, setSupported] = useState<boolean>()
+  useEffect(() => {
+    let active = true
+    void supportsPrivateInvoices().then(value => { if (active) setSupported(value) })
+    return () => { active = false }
+  }, [])
+  if (supported === undefined) return null
+  if (!supported) return <p role="alert">{translate('privateInvoiceCryptoUnavailable')}</p>
+  return <Snapshot workspace={workspace} user={user} />
+}
+
+function Snapshot({ workspace, user }: { workspace: string; user: string }) {
+  const canWrite = useCan('write:invoices')
+  const [created, setCreated] = useState('')
+  const [invoice, setInvoice] = useState<Invoice | null>(null)
+  const [ids, setIds] = useState<string[] | null>(null)
+  const [fingerprint, setFingerprint] = useState('')
+  const [shared, setShared] = useState(false)
+  const [selected, setSelected] = useState('')
+  const [failed, setFailed] = useState(false)
+  const [busy, setBusy] = useState(false)
+
+  async function open(file: File) {
+    setInvoice(null)
+    setIds(null)
+    setFailed(false)
+    setBusy(true)
+    try {
+      const invoiceId = selected || decodeURIComponent(window.location.hash.slice(1))
+      const grant = new URLSearchParams(invoiceId)
+      if (grant.has('author')) {
+        if (grant.get('workspace') !== workspace || !/^[0-9a-f]{64}$/i.test(fingerprint)) throw new Error()
+        const bytes = await privateFileRequest(file, {
+          operation: 'openGrantedInvoiceRevision', user, author: grant.get('author'),
+          context: { workspace, record: grant.get('record'), revision: grant.get('revision') },
+          expectedFingerprint: Uint8Array.from(fingerprint.match(/../g)!, byte => parseInt(byte, 16)),
+        }) as ArrayBuffer
+        const manifest = JSON.parse(new TextDecoder().decode(bytes))
+        if (manifest.type !== 'invoice-draft' || manifest.version !== 1 || manifest.invoice?.status !== 'draft' ||
+            !Array.isArray(manifest.invoice.lines)) throw new Error()
+        setShared(true)
+        setInvoice(manifest.invoice)
+        return
+      }
+      setShared(false)
+      const request = { user, invoiceId, context: { workspace } }
+      if (!invoiceId) {
+        const available = await privateFileRequest(file, { ...request, operation: 'listDraftSnapshots' })
+        setIds(available as string[])
+        return
+      }
+      const context = await privateFileRequest(file, { ...request, operation: 'draftSnapshotAddress' })
+      if (!context) throw new Error()
+      const draft = await privateFileRequest(file, { ...request, context, operation: 'readInvoiceDraft' })
+      setInvoice(draft as Invoice)
+    } catch {
+      setFailed(true)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <section>
+      <PrivateWorkspaceRecipient workspace={workspace} user={user} />
+      <PrivateKeyBackup workspace={workspace} user={user} />
+      {canWrite && <PrivateNewDraft key={created} workspace={workspace} user={user} onCreated={(id) => {
+        window.history.replaceState(null, '', '#' + id)
+        setCreated(id)
+        setSelected(id)
+        setIds(null)
+        setInvoice(null)
+        setFailed(false)
+      }} />}
+      {ids && (ids.length ? <select aria-label={translate('invoices')} value={selected}
+        onChange={(event) => setSelected(event.target.value)}>
+        <option value="">{translate('invoices')}</option>
+        {ids.map((id) => <option key={id} value={id}>{id}</option>)}
+      </select> : <p>{translate('noInvoicesYet')}</p>)}
+      {typeof window !== 'undefined' && new URLSearchParams(window.location.hash.slice(1)).has('author') &&
+        <label>{translate('verifiedSenderFingerprint')}<Input value={fingerprint} onChange={e => setFingerprint(e.target.value.trim())} /></label>}
+      <label>
+        {translate('openDraftSnapshot')}
+        <Input type="file" disabled={busy} onChange={(event) => {
+          const file = event.currentTarget.files?.[0]
+          event.currentTarget.value = ''
+          if (file) void open(file)
+        }} />
+      </label>
+      {failed && <p role="alert">{translate('draftCopyFailed')}</p>}
+      {invoice && <>
+        {invoice.buyer && <section>
+          <h2>{translate('billedTo')}</h2>
+          <p>{invoice.buyer.name}</p>
+          <p>{[invoice.buyer.street, invoice.buyer.street_number, invoice.buyer.apt].filter(Boolean).join(' ')}</p>
+          <p>{[invoice.buyer.zip, invoice.buyer.city, invoice.buyer.country].filter(Boolean).join(' ')}</p>
+          {invoice.buyer.vat_number && <p>{translate('vatNumber')} {invoice.buyer.vat_number}</p>}
+          {invoice.buyer.email && <p>{invoice.buyer.email}</p>}
+        </section>}
+        {canWrite && !shared && <PrivateRevisionShare key={invoice.id} workspace={workspace} user={user} invoiceId={invoice.id} />}
+        <InvoiceLineSummary invoice={invoice} />
+        <details>
+          <summary>{translate('details')}</summary>
+          <pre className="whitespace-pre-wrap break-words">{JSON.stringify(invoice, null, 2)}</pre>
+        </details>
+      </>}
+    </section>
+  )
+}

@@ -1,0 +1,177 @@
+'use client'
+
+import { Button } from '@helvetly/ui/components/button'
+import { Input } from '@helvetly/ui/components/input'
+import { privateFileRequest } from '@helvetly/ui/lib/private-file-request'
+import { useRef, useState } from 'react'
+
+import { translate } from '@/lib/i18n'
+import { portalDocumentUrl } from '@/lib/portal'
+
+import { usePortalSession } from './portal-shell'
+
+export function PrivateRecipientKey() {
+  const session = usePortalSession()
+  if (session.preview) return null
+  const account = JSON.stringify([session.client.id, session.email, session.participant?.id])
+  return (
+    <RecipientKey
+      key={JSON.stringify([session.workspace.id, account])}
+      workspace={session.workspace.id}
+      account={account}
+    />
+  )
+}
+
+function RecipientKey({ workspace, account }: { workspace: string; account: string }) {
+  const selection = useRef(0)
+  const [result, setResult] = useState<{ key: string; fingerprint: string }>()
+  const [failed, setFailed] = useState(false)
+  async function identify(file?: File) {
+    const current = ++selection.current
+    setResult(undefined)
+    setFailed(false)
+    if (!file) return
+    try {
+      const identity = (await privateFileRequest(file, {
+        operation: 'recipient',
+        portalAccount: account,
+        context: { workspace },
+      })) as { publicKey: ArrayBuffer; fingerprint: ArrayBuffer }
+      if (current === selection.current)
+        setResult({
+          key: btoa(
+            Array.from(new Uint8Array(identity.publicKey), (byte) =>
+              String.fromCharCode(byte),
+            ).join(''),
+          ),
+          fingerprint: Array.from(new Uint8Array(identity.fingerprint), (byte) =>
+            byte.toString(16).padStart(2, '0'),
+          ).join(''),
+        })
+    } catch {
+      if (current === selection.current) setFailed(true)
+    }
+  }
+  return (
+    <details>
+      <summary>{translate('privateRecipientKey')}</summary>
+      <label>
+        {translate('selectPrivateUnlockFile')}
+        <Input type="file" onChange={(event) => void identify(event.target.files?.[0])} />
+      </label>
+      {failed && <p role="alert">{translate('privateKeyUnavailable')}</p>}
+      {result && (
+        <>
+          <label>
+            {translate('privateRecipientKey')}
+            <textarea readOnly value={result.key} />
+          </label>
+          <p>
+            {translate('confirmPrivateKeyFingerprint')}{' '}
+            <code className="break-all">{result.fingerprint}</code>
+          </p>
+        </>
+      )}
+    </details>
+  )
+}
+
+export function PrivateDocumentDownload({ id }: { id: string }) {
+  const session = usePortalSession()
+  if (session.preview) return null
+  const account = JSON.stringify([session.client.id, session.email, session.participant?.id])
+  return (
+    <PrivateDownloadForm
+      key={JSON.stringify([id, account, session.workspace.id])}
+      id={id}
+      workspace={session.workspace.id}
+      account={account}
+    />
+  )
+}
+
+function PrivateDownloadForm({
+  id,
+  workspace,
+  account,
+}: {
+  id: string
+  workspace: string
+  account: string
+}) {
+  const [unlock, setUnlock] = useState<File>()
+  const [fingerprint, setFingerprint] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [failed, setFailed] = useState(false)
+  async function download() {
+    if (!unlock || !/^[0-9a-f]{64}$/i.test(fingerprint) || busy) return
+    setBusy(true)
+    setFailed(false)
+    try {
+      const url = portalDocumentUrl(id)
+      const options = { cache: 'no-store', redirect: 'error', credentials: 'include' } as const
+      const grant = await fetch(url + '?private_grant=1', options)
+      if (!grant.ok) throw new Error()
+      const privateGrant = (await grant.json()).data
+      const content = await fetch(url + '?private_content=1', options)
+      if (!content.ok) throw new Error()
+      const file = await privateFileRequest(unlock, {
+        operation: 'openGrantedFile',
+        documentId: id,
+        portalAccount: account,
+        context: { workspace },
+        privateGrant,
+        encryptedFile: await content.json(),
+        expectedFingerprint: Uint8Array.from(fingerprint.match(/../g)!, (pair) =>
+          parseInt(pair, 16),
+        ),
+      })
+      if (!(file instanceof File)) throw new Error()
+      const link = document.createElement('a')
+      link.href = URL.createObjectURL(file)
+      link.download = file.name
+      link.click()
+      setTimeout(() => URL.revokeObjectURL(link.href), 60000)
+    } catch {
+      setFailed(true)
+    } finally {
+      setBusy(false)
+    }
+  }
+  return (
+    <details>
+      <summary>{translate('decryptFile')}</summary>
+      <form
+        onSubmit={(e) => {
+          e.preventDefault()
+          void download()
+        }}
+      >
+        <label>
+          {translate('selectPrivateUnlockFile')}
+          <Input
+            type="file"
+            required
+            disabled={busy}
+            onChange={(e) => setUnlock(e.target.files?.[0])}
+          />
+        </label>
+        <label>
+          {translate('verifiedSenderFingerprint')}
+          <Input
+            required
+            pattern="[A-Fa-f0-9]{64}"
+            disabled={busy}
+            value={fingerprint}
+            onChange={(e) => setFingerprint(e.target.value.trim())}
+          />
+        </label>
+        <Button type="submit" disabled={busy}>
+          {translate('download')}
+        </Button>
+        {failed && <p role="alert">{translate('privateDownloadFailed')}</p>}
+      </form>
+    </details>
+  )
+}

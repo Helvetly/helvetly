@@ -69,7 +69,7 @@ export const Desktop: Story = {
           HttpResponse.json({
             ...portalSession,
             email: longEmail,
-            workspace: { name: longWorkspace },
+            workspace: { ...portalSession.workspace, name: longWorkspace },
             client: { id: 'cli_1', name: longClient },
             clients: [
               { id: 'cli_1', name: longClient, workspace_name: 'Muster GmbH' },
@@ -320,7 +320,7 @@ export const LongNamesPhone: Story = {
         http.get(`${P}/session`, () =>
           HttpResponse.json({
             ...portalSession,
-            workspace: { name: longWorkspace },
+            workspace: { ...portalSession.workspace, name: longWorkspace },
             client: { id: 'cli_1', name: longClient },
           }),
         ),
@@ -376,7 +376,10 @@ export const LongWorkspaceName: Story = {
     msw: {
       handlers: [
         http.get(`${P}/session`, () =>
-          HttpResponse.json({ ...portalSession, workspace: { name: longWorkspace } }),
+          HttpResponse.json({
+            ...portalSession,
+            workspace: { ...portalSession.workspace, name: longWorkspace },
+          }),
         ),
         ...portalHandlers,
       ],

@@ -1,4 +1,7 @@
 'use client'
+import { useQuery } from '@tanstack/react-query'
+import { privateFileUploads } from '@/lib/private-file'
+import { privateInvoicePreview } from '@/lib/private-invoice-preview'
 import { localizedHref } from '@helvetly/i18n'
 import { ActionMenuContent, type ActionMenuSpec } from '@helvetly/ui/components/action-menu'
 import { Button } from '@helvetly/ui/components/button'
@@ -512,7 +515,17 @@ function Editor({
     const timer = setTimeout(() => setPreviewInput(JSON.parse(previewJson)), 250)
     return () => clearTimeout(timer)
   }, [previewJson, previewValid])
-  const preview = useInvoicePreview(previewInput)
+  const [localTotals] = useState(() => privateFileUploads && typeof window !== 'undefined' &&
+    new URLSearchParams(window.location.search).get('localTotals') === '1')
+  const remotePreview = useInvoicePreview(localTotals ? null : previewInput)
+  const localPreview = useQuery({
+    queryKey: ['private-invoice-preview', previewInput],
+    queryFn: ({ signal }) => privateInvoicePreview(previewInput, signal),
+    enabled: localTotals,
+    retry: false,
+    gcTime: 0,
+  })
+  const preview = localTotals ? localPreview : remotePreview
   const totals = preview.data
   const amounts = totals?.lines.map((line) => line.amount)
   const previewFailed = preview.isError && !totals
@@ -725,7 +738,7 @@ function Editor({
       ? null
       : fromCents(toCents(payable) - toCents(prepaidTotal(values.prepayments)))
   const generated =
-    totals?.instalments?.items.map(({ due_date, amount }) => ({ due_date, amount })) ?? []
+    remotePreview.data?.instalments?.items.map(({ due_date, amount }) => ({ due_date, amount })) ?? []
   // Rows equal to the server's (a reopened draft) are generated: they follow the totals again.
   const schedule = values.instalments
   if (schedule?.items && JSON.stringify(schedule.items) === JSON.stringify(generated))
@@ -1080,8 +1093,8 @@ function Editor({
                     <PaymentNote
                       settings={settings}
                       ibanValid={iban.valid}
-                      qrBill={totals?.payment.qr_bill ?? false}
-                      revolutUrl={totals?.payment.revolut_url ?? null}
+                      qrBill={remotePreview.data?.payment.qr_bill ?? false}
+                      revolutUrl={remotePreview.data?.payment.revolut_url ?? null}
                     />
                     <div className="grid content-start gap-2.5 text-body-sm">
                       <span className={PARTY_LABEL}>{translate('details')}</span>

@@ -85,6 +85,7 @@ import {
   type InvoiceListItem,
 } from '@/lib/invoices'
 import { useCan } from '@/lib/permissions'
+import { privateFileUploads } from '@/lib/private-file'
 import { useSession } from '@/lib/queries'
 import { jurisdictionLabel, useSalesTaxEstimate } from '@/lib/sales-tax'
 
@@ -98,6 +99,7 @@ import { AttachPaymentFile, PaymentFileChips } from './payment-files'
 import { PaymentSummary } from './payment-methods'
 import { PdfView } from './pdf-view'
 import { PlanCard } from './plan-card'
+import { PrivateDraftCopy } from './private-draft-copy'
 import { TransmissionsCard } from './transmissions-card'
 
 type Run = (command: InvoiceCommand, invoice: InvoiceListItem) => void
@@ -616,82 +618,13 @@ function Detail({
       </header>
 
       <TabsContent value="overview" className="grid grid-cols-1 content-start gap-3 p-4 sm:p-5">
+        {privateFileUploads && invoice.status === 'draft' && (
+          <PrivateDraftCopy key={invoice.id} invoiceId={invoice.id} />
+        )}
         {showsApproval(approval) && (
           <ApprovalPanel target={{ doc: 'invoices', id: invoice.id }} approval={approval} />
         )}
-        <Panel title={credit ? translate('creditedLines') : translate('lines')}>
-          <ul className="divide-y divide-border/60">
-            {invoice.lines.map((line) => (
-              <li key={line.id} className="flex items-center gap-3 py-2 first:pt-0.5">
-                <span className="w-5 shrink-0 text-[12.5px] text-muted-foreground tabular-nums">
-                  {line.position}
-                </span>
-                <span className="grid min-w-0 flex-1">
-                  <span className="text-[14px] whitespace-pre-line">{line.description}</span>
-                  {!repeatsAmount(line, invoice.vat_mode) && (
-                    <span className="text-[12.5px] text-muted-foreground tabular-nums">
-                      {line.quantity}
-                      {line.unit && ` ${unitShort(line.unit)}`} ×{' '}
-                      {formatMoney(line.unit_price, invoice.currency)}
-                      {!isZero(line.discount_percent) && ` · −${line.discount_percent}%`}
-                      {invoice.vat_mode !== 'none' &&
-                        translate('vat3', {
-                          value1:
-                            line.vat_category === 'S' ? `${line.vat_rate}%` : line.vat_category,
-                        })}
-                    </span>
-                  )}
-                </span>
-                <Money value={line.amount} currency={invoice.currency} className="text-[14px]" />
-              </li>
-            ))}
-          </ul>
-          <dl className="mt-2 grid gap-1.5 border-t border-border/60 pt-3 text-[13.5px]">
-            <TotalRow
-              label={translate('subtotal')}
-              value={formatMoney(invoice.subtotal, invoice.currency)}
-            />
-            {!isZero(invoice.discount_amount) && (
-              <TotalRow
-                label={translate('discount', { discount_percent: invoice.discount_percent })}
-                value={`−${formatMoney(invoice.discount_amount, invoice.currency)}`}
-              />
-            )}
-            {invoice.vat_mode !== 'none' &&
-              invoice.vat_breakdown.map((group) => (
-                <TotalRow
-                  key={`${group.category}${group.rate}`}
-                  muted
-                  label={translate('vatOn2', {
-                    value1: group.category === 'S' ? `${group.rate}%` : group.category,
-                    value2: formatMoney(group.taxable_amount, invoice.currency),
-                  })}
-                  value={formatMoney(group.vat_amount, invoice.currency)}
-                />
-              ))}
-            <SalesTaxRows invoice={invoice} />
-            {!isZero(invoice.rounding_amount) && (
-              <TotalRow
-                muted
-                label={translate('rounding')}
-                value={formatMoney(invoice.rounding_amount, invoice.currency)}
-              />
-            )}
-            <TotalRow
-              strong
-              label={`Total ${invoice.vat_mode === 'exclusive' ? 'incl. VAT' : ''}`.trim()}
-              value={formatMoney(fromCents(payable), invoice.currency)}
-            />
-            {invoice.prepayments.map((prepayment) => (
-              <TotalRow
-                key={prepayment.id}
-                muted
-                label={`Prepayment ${prepayment.number ?? ''}`.trim()}
-                value={`−${formatMoney(prepayment.payable_total, invoice.currency)}`}
-              />
-            ))}
-          </dl>
-        </Panel>
+        <InvoiceLineSummary invoice={invoice} salesTax={<SalesTaxRows invoice={invoice} />} />
 
         <InstalmentSchedule invoice={invoice} />
         {invoice.plan && <PlanCard planId={invoice.plan.id} canManage={canWriteInvoices} />}
@@ -945,13 +878,21 @@ function SalesTaxRows({ invoice }: { invoice: Invoice }) {
         </dd>
       </div>
     )
-  const suffix = draft ? ` ${translate('salesTaxEstimate')}` : ''
+  return <TaxJurisdictions tax={tax} currency={invoice.currency} estimate={draft} />
+}
+
+function TaxJurisdictions({ tax, currency, estimate = false }: {
+  tax: NonNullable<Invoice['sales_tax']>
+  currency: string
+  estimate?: boolean
+}) {
+  const suffix = estimate ? ` ${translate('salesTaxEstimate')}` : ''
   if (tax.jurisdictions.length === 0)
     return (
       <TotalRow
         muted
         label={`${translate('salesTaxNone')}${suffix}`}
-        value={formatMoney('0.00', invoice.currency)}
+        value={formatMoney('0.00', currency)}
       />
     )
   // two taxes may share a name and rate (Los Angeles County's two transit measures): their count keeps them apart
@@ -965,7 +906,7 @@ function SalesTaxRows({ invoice }: { invoice: Invoice }) {
         key={`${base}|${nth}`}
         muted
         label={`${jurisdictionLabel(j)}${suffix}`}
-        value={formatMoney(j.amount, invoice.currency)}
+        value={formatMoney(j.amount, currency)}
       />
     )
   })
@@ -1308,5 +1249,83 @@ function PaymentProgress({
         </div>
       </dl>
     </div>
+  )
+}
+
+export function InvoiceLineSummary({ invoice, salesTax }: { invoice: Invoice; salesTax?: ReactNode }) {
+  return (
+    <Panel title={invoice.kind === 'credit_note' ? translate('creditedLines') : translate('lines')}>
+      <ul className="divide-y divide-border/60">
+        {invoice.lines.map((line) => (
+          <li key={line.id} className="flex items-center gap-3 py-2 first:pt-0.5">
+            <span className="w-5 shrink-0 text-[12.5px] text-muted-foreground tabular-nums">
+              {line.position}
+            </span>
+            <span className="grid min-w-0 flex-1">
+              <span className="text-[14px] whitespace-pre-line">{line.description}</span>
+              {!repeatsAmount(line, invoice.vat_mode) && (
+                <span className="text-[12.5px] text-muted-foreground tabular-nums">
+                  {line.quantity}
+                  {line.unit && ` ${unitShort(line.unit)}`} ×{' '}
+                  {formatMoney(line.unit_price, invoice.currency)}
+                  {!isZero(line.discount_percent) && ` · −${line.discount_percent}%`}
+                  {invoice.vat_mode !== 'none' &&
+                    translate('vat3', {
+                      value1:
+                        line.vat_category === 'S' ? `${line.vat_rate}%` : line.vat_category,
+                    })}
+                </span>
+              )}
+            </span>
+            <Money value={line.amount} currency={invoice.currency} className="text-[14px]" />
+          </li>
+        ))}
+      </ul>
+      <dl className="mt-2 grid gap-1.5 border-t border-border/60 pt-3 text-[13.5px]">
+        <TotalRow
+          label={translate('subtotal')}
+          value={formatMoney(invoice.subtotal, invoice.currency)}
+        />
+        {!isZero(invoice.discount_amount) && (
+          <TotalRow
+            label={translate('discount', { discount_percent: invoice.discount_percent })}
+            value={`−${formatMoney(invoice.discount_amount, invoice.currency)}`}
+          />
+        )}
+        {invoice.vat_mode !== 'none' &&
+          invoice.vat_breakdown.map((group) => (
+            <TotalRow
+              key={`${group.category}${group.rate}`}
+              muted
+              label={translate('vatOn2', {
+                value1: group.category === 'S' ? `${group.rate}%` : group.category,
+                value2: formatMoney(group.taxable_amount, invoice.currency),
+              })}
+              value={formatMoney(group.vat_amount, invoice.currency)}
+            />
+          ))}
+        {salesTax ?? (invoice.sales_tax && <TaxJurisdictions tax={invoice.sales_tax} currency={invoice.currency} />)}
+        {!isZero(invoice.rounding_amount) && (
+          <TotalRow
+            muted
+            label={translate('rounding')}
+            value={formatMoney(invoice.rounding_amount, invoice.currency)}
+          />
+        )}
+        <TotalRow
+          strong
+          label={`Total ${invoice.vat_mode === 'exclusive' ? 'incl. VAT' : ''}`.trim()}
+          value={formatMoney(fromCents(toCents(invoice.payable_total)), invoice.currency)}
+        />
+        {invoice.prepayments.map((prepayment) => (
+          <TotalRow
+            key={prepayment.id}
+            muted
+            label={`Prepayment ${prepayment.number ?? ''}`.trim()}
+            value={`−${formatMoney(prepayment.payable_total, invoice.currency)}`}
+          />
+        ))}
+      </dl>
+    </Panel>
   )
 }

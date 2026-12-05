@@ -43,8 +43,8 @@ import {
   ReceiptText,
 } from 'lucide-react'
 import Link from 'next/link'
-import { useRouter } from 'next/navigation'
-import { useEffect, useEffectEvent, useState, type ReactNode } from 'react'
+import { useRouter, useSearchParams } from 'next/navigation'
+import { Suspense, useEffect, useEffectEvent, useState, type ReactNode } from 'react'
 
 import { formatUid, TERM_PRESETS } from '@/components/clients/client-form-model'
 import {
@@ -105,10 +105,12 @@ import {
 } from '@/lib/invoices'
 import { legalFormOptions, suggestLegalForm, useLegalForms } from '@/lib/legal-forms'
 import { useCan } from '@/lib/permissions'
+import { privateFileUploads } from '@/lib/private-file'
 
 import { DunningSteps, stepErrors, timingProblems, type StepDraft } from './dunning-steps'
 import { SettingsNotice, SettingsPage, SettingsSection } from './layout'
 import { LogoDropzone } from './logo-upload'
+import { PrivateInvoiceText } from './private-invoice-text'
 import { SalesTaxSection } from './sales-tax'
 import { SettingsHeader } from './settings-tabs'
 import { UnitInput } from './unit-input'
@@ -567,7 +569,35 @@ export function CompanySettingsPage() {
 }
 
 export function DocumentDefaultsPage({ signature }: { signature: ReactNode }) {
-  return <SettingsPageFor page="documents" signature={signature} />
+  if (!privateFileUploads) return <SettingsPageFor page="documents" signature={signature} />
+  return (
+    <Suspense fallback={<Loader size="page" />}>
+      <PrivateDocumentDefaults signature={signature} />
+    </Suspense>
+  )
+}
+
+function PrivateDocumentDefaults({ signature }: { signature: ReactNode }) {
+  const params = useSearchParams()
+  const editing = params.get('privateTexts') === '1'
+  function switchMode() {
+    const url = new URL(window.location.href)
+    if (editing) url.searchParams.delete('privateTexts')
+    else url.searchParams.set('privateTexts', '1')
+    window.location.assign(url)
+  }
+  return (
+    <>
+      <Button variant="outline" onClick={switchMode}>
+        {translate(editing ? 'back' : 'privateInvoiceTextTitle')}
+      </Button>
+      {editing ? (
+        <PrivateInvoiceText />
+      ) : (
+        <SettingsPageFor page="documents" signature={signature} />
+      )}
+    </>
+  )
 }
 
 function SettingsPageFor({ page, signature }: { page: SettingsPageId; signature?: ReactNode }) {

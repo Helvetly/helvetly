@@ -22,6 +22,7 @@ import {
   TooltipTrigger,
 } from '@helvetly/ui/components/tooltip'
 import { formatSize } from '@helvetly/ui/lib/format'
+import { privateFileRequest } from '@helvetly/ui/lib/private-file-request'
 import { cn } from '@helvetly/ui/lib/utils'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import {
@@ -62,6 +63,8 @@ import {
   type Folder,
 } from '@/lib/documents'
 import { translate } from '@/lib/i18n'
+import { privateFileUploads } from '@/lib/private-file'
+import { useLoadedSession } from '@/lib/queries'
 import { folderLabel } from '@/lib/system-folders'
 
 import { FolderMark } from './folder-art'
@@ -141,16 +144,18 @@ export function ShareDialog(
               </div>
             </DialogDescription>
           </DialogHeader>
-          <Segmented
-            label={translate('documentShareTitle')}
-            value={mode}
-            fill
-            options={[
-              { value: 'client', label: translate('clientPortal') },
-              { value: 'link', label: translate('documentShareLinkMode') },
-            ]}
-            onChange={setMode}
-          />
+          {(!privateFileUploads || folder) && (
+            <Segmented
+              label={translate('documentShareTitle')}
+              value={mode}
+              fill
+              options={[
+                { value: 'client', label: translate('clientPortal') },
+                { value: 'link', label: translate('documentShareLinkMode') },
+              ]}
+              onChange={setMode}
+            />
+          )}
           {mode === 'client' ? (
             <ClientMode subject={subject} onClose={onClose} />
           ) : (
@@ -188,15 +193,54 @@ function ClientMode({ subject, onClose }: { subject: Subject; onClose: () => voi
   // Sharing with a client other than the one it belongs to waits for a yes.
   const [confirming, setConfirming] = useState<{ client: string; owner: string } | null>(null)
   // With a participant chosen, the file goes to that person of the company only (never expiring).
-  const add = useShareMutation(subject.id, (clientId: string) =>
-    participant
-      ? shareWithParticipant(subject.id, clientId, participant)
-      : shareDocument(
-          subject.id,
-          clientId,
-          expiryChoices().find((choice) => choice.value === expiry)?.seconds ?? undefined,
+  const session = useLoadedSession()
+  const workspace = session?.workspace.id
+  const privateShare = privateFileUploads && !subject.folder
+  const [unlock, setUnlock] = useState<File>()
+  const [publicKey, setPublicKey] = useState('')
+  const [fingerprint, setFingerprint] = useState('')
+  const [sender, setSender] = useState('')
+  function resetRecipient() {
+    setPublicKey('')
+    setFingerprint('')
+  }
+  const add = useShareMutation(subject.id, async (clientId: string) => {
+    let grant: string | undefined
+    let signer = ''
+    if (privateShare) {
+      if (
+        !session || !workspace ||
+        !unlock ||
+        !/^[0-9a-f]{64}$/i.test(fingerprint) ||
+        publicKey.length !== 1608
+      )
+        throw new Error(translate('privateRecipientCredentials'))
+      const result = (await privateFileRequest(unlock, {
+        operation: 'grantFile',
+        user: session.user.id,
+        documentId: subject.id,
+        context: { workspace },
+        publicKey: Uint8Array.from(atob(publicKey), (c) => c.charCodeAt(0)),
+        expectedFingerprint: Uint8Array.from(fingerprint.match(/../g)!, (pair) =>
+          parseInt(pair, 16),
         ),
-  )
+      })) as { privateGrant: string; senderFingerprint: ArrayBuffer }
+      grant = result.privateGrant
+      signer = Array.from(new Uint8Array(result.senderFingerprint), (byte) =>
+        byte.toString(16).padStart(2, '0'),
+      ).join('')
+    }
+    if (participant) await shareWithParticipant(subject.id, clientId, participant, grant)
+    else
+      await shareDocument(
+        subject.id,
+        clientId,
+        expiryChoices().find((choice) => choice.value === expiry)?.seconds ?? undefined,
+        grant,
+      )
+    setSender(signer)
+    resetRecipient()
+  })
   const blocked = unshareable(shares.error)
   const owned = new Set(owners.map((owner) => owner.client_id))
   const linked = new Set(subject.links.filter((link) => link.type === 'client').map((l) => l.id))
@@ -267,6 +311,37 @@ function ClientMode({ subject, onClose }: { subject: Subject; onClose: () => voi
         }}
       >
         <span className="text-body-sm font-medium">{translate('documentShareAddClient')}</span>
+        {privateShare && (
+          <>
+            <label>
+              {translate('privateUnlockFile')}
+              <Input
+                type="file"
+                required
+                disabled={disabled}
+                onChange={(e) => setUnlock(e.target.files?.[0])}
+              />
+            </label>
+            <label>
+              {translate('privateRecipientPublicKey')}
+              <Input
+                required
+                value={publicKey}
+                disabled={disabled}
+                onChange={(e) => setPublicKey(e.target.value.trim())}
+              />
+            </label>
+            <label>
+              {translate('privateRecipientFingerprint')}
+              <Input
+                required
+                value={fingerprint}
+                disabled={disabled}
+                onChange={(e) => setFingerprint(e.target.value.trim())}
+              />
+            </label>
+          </>
+        )}
         <div className="grid gap-2 sm:grid-cols-[minmax(0,1fr)_9.5rem_auto]">
           <Combobox
             label={translate('client')}
@@ -297,14 +372,25 @@ function ClientMode({ subject, onClose }: { subject: Subject; onClose: () => voi
             label={translate('schedParticipant')}
             value={participant}
             options={participantOptions}
-            onChange={setParticipant}
-            onClear={() => setParticipant('')}
+            onChange={(next) => {
+              resetRecipient()
+              setParticipant(next)
+            }}
+            onClear={() => {
+              resetRecipient()
+              setParticipant('')
+            }}
             clearLabel={translate('shareWithWholeCompany')}
             placeholder={translate('shareWithWholeCompany')}
             disabled={disabled}
           />
         )}
       </form>
+      {privateShare && sender && (
+        <p>
+          {translate('privateSenderFingerprint')} <code className="break-all">{sender}</code>
+        </p>
+      )}
       {confirming && (
         <ConfirmDialog
           tone="default"

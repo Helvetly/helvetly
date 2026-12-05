@@ -47,6 +47,9 @@ for (const spec of specs) {
     ],
     {
       ...process.env,
+      ...(['private-documents.spec.ts', 'private-invoices.spec.ts'].includes(spec)
+        ? { NEXT_PUBLIC_PRIVATE_FILE_UPLOADS: '1', HELVETLY_PRIVATE_RECORDS_EXPERIMENT: '1' }
+        : {}),
       PLAYWRIGHT_BLOB_OUTPUT_FILE: resolve(reports, `${name}.zip`),
     },
   )

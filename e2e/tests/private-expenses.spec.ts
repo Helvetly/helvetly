@@ -1,0 +1,249 @@
+import { createHash, randomBytes } from 'node:crypto'
+import { expect, join, test } from './fixtures'
+
+test('resume an encrypted expense after reloading a failed save', async ({ page, api }) => {
+  test.skip(process.env.NEXT_PUBLIC_PRIVATE_FILE_UPLOADS !== '1', 'Requires private workspace build')
+  await api.settings()
+  const supplier = 'Private supplier ' + randomBytes(8).toString('hex')
+  const key = { name: 'unlock.key', mimeType: 'application/octet-stream', buffer: randomBytes(32) }
+  const clearRequests: string[] = []
+  const context = page.context()
+  context.on('request', request => {
+    const path = new URL(request.url()).pathname
+    if (/^\/api\/v1\/expenses(?:\/|$)/.test(path) || request.postDataBuffer()?.includes(supplier))
+      clearRequests.push(path)
+  })
+
+  await page.goto('/expenses/snapshot/')
+  const receipt = { name: 'receipt-' + randomBytes(8).toString('hex') + '.txt', mimeType: 'text/plain', buffer: randomBytes(160) }
+  const receipts = [receipt, { ...receipt, buffer: randomBytes(268) }]
+  await page.locator('input[name=receipt]').setInputFiles(receipts)
+  await page.locator('input[name=supplier]').fill(supplier)
+  await page.locator('input[name=amount]').fill('108.10')
+  await page.locator('input[name=rate]').fill('8.1')
+  await page.locator('input[name=key]').setInputFiles(key)
+  await context.route('**/expense-draft', route => route.abort('internetdisconnected'))
+  await page.locator('form button[type=submit]').click()
+  await expect(page.locator('form [role=alert]')).toBeVisible()
+  const address = new URLSearchParams(new URL(page.url()).hash.slice(1))
+  expect(address.get('record')).toBeTruthy()
+  expect(address.get('revision')).toBeTruthy()
+
+  await context.unroute('**/expense-draft')
+  await page.reload()
+  await page.locator('input[name=key]').setInputFiles(key)
+  const written = context.waitForEvent('response', response =>
+    response.request().method() === 'PUT' && response.url().endsWith('/expense-draft'))
+  await page.locator('form button[type=submit]').click()
+  const response = await written
+  expect(response.status()).toBe(201)
+  const revision = new URL(response.url()).pathname.replace(/\/expense-draft$/, '')
+  expect(revision.endsWith('/' + address.get('record') + '/' + address.get('revision'))).toBe(true)
+  await expect(page.locator('pre')).toContainText(supplier)
+  const draft = JSON.parse(await page.locator('pre').innerText())
+  expect(draft.lines[0].amount).toBe('108.10')
+  expect(draft.net_total).toBe('100.00')
+  expect(draft.vat_total).toBe('8.10')
+  expect(draft.total).toBe('108.10')
+  const stored = await api.request.get(revision)
+  await expect(stored).toBeOK()
+  const bytes = await stored.body()
+  expect(bytes[0]).toBe(2)
+  expect(bytes.includes(supplier)).toBe(false)
+  expect(bytes.includes(receipt.name)).toBe(false)
+  expect(bytes.includes(receipt.buffer.toString('base64'))).toBe(false)
+  const links = page.getByRole('link', { name: receipt.name })
+  await expect(links).toHaveCount(receipts.length)
+  for (const [index, original] of receipts.entries()) {
+    const content = await links.nth(index).evaluate(async a => Array.from(new Uint8Array(await (await fetch((a as HTMLAnchorElement).href)).arrayBuffer())))
+    expect(Buffer.from(content)).toEqual(original.buffer)
+  }
+  expect(bytes.includes(key.buffer)).toBe(false)
+  await page.reload()
+  let revisionReads = 0
+  context.on('request', request => {
+    if (request.method() === 'GET' && new URL(request.url()).pathname === revision) revisionReads++
+  })
+  await page.locator('input[name=key]').setInputFiles(key)
+  await page.locator('form button[type=submit]').click()
+  await expect(links).toHaveCount(receipts.length)
+  expect(revisionReads).toBe(1)
+  expect(clearRequests).toEqual([])
+})
+
+for (const mode of ['gross', 'net']) {
+  test(`private ${mode} expense agrees with the standard expense preview`, async ({ page, api }) => {
+    test.skip(process.env.NEXT_PUBLIC_PRIVATE_FILE_UPLOADS !== '1', 'Requires private workspace build')
+    await api.settings()
+    const amount = '101.13'
+    const rate = '8.1'
+    const reference = await api.save('/expenses/preview', {
+      amount_mode: mode, deductible_percent: '37.5', currency: 'CHF', supplier_country: 'CH',
+      lines: [{ amount, vat_rate: rate }, { amount: '53.27', vat_rate: '2.6' }],
+    })
+    await page.goto('/expenses/snapshot/')
+    await page.locator('input[name=supplier]').fill('Private test supplier')
+    await page.locator('input[name=deductible]').fill('37.5')
+    await page.locator('select[name=amountMode]').selectOption(mode)
+    await page.locator('input[name=amount]').fill(amount)
+    await page.locator('input[name=rate]').fill(rate)
+    await page.getByRole('button', { name: 'Add line', exact: true }).click()
+    await page.locator('input[name=amount]').nth(1).fill('53.27')
+    await page.locator('input[name=rate]').nth(1).fill('2.6')
+    await page.locator('input[name=key]').setInputFiles({
+      name: 'unlock.key', mimeType: 'application/octet-stream', buffer: randomBytes(32),
+    })
+    await page.locator('form button[type=submit]').click()
+    await expect(page.locator('pre')).toBeVisible()
+    const draft = JSON.parse(await page.locator('pre').innerText())
+    expect(draft.lines.map((line: { vat_rate: string }) => line.vat_rate)).toEqual([rate, '2.6'])
+    const breakdown = reference.vat_breakdown as { rate: string; taxable_amount: string; vat_amount: string }[]
+    expect(breakdown).toHaveLength(2)
+    expect(draft.vat_breakdown).toEqual(breakdown)
+    expect(draft.deductible_vat).toBe(reference.deductible_vat)
+    expect(draft.input_tax).toBe(reference.input_tax)
+    expect(draft.amount_mode).toBe(mode)
+    for (const field of ['net_total', 'vat_total', 'total']) expect(draft[field]).toBe(reference[field])
+  })
+}
+
+test('expense permissions control the private draft page for workspace members', async ({ api, browser, baseURL }) => {
+  test.skip(process.env.NEXT_PUBLIC_PRIVATE_FILE_UPLOADS !== '1', 'Requires private workspace build')
+  const member = await join(api, browser, baseURL, 'Expense collaborator')
+  try {
+    const { page } = member
+    const navigation = page.getByRole('link', { name: 'Private expense drafts', exact: true })
+    const supplier = page.locator('input[name=supplier]')
+    for (const scope of ['read:expenses', 'write:expenses', 'read:invoices']) {
+      await expect(await api.write('/members/' + member.id, { role: 'member', scopes: [scope] }, 'PATCH')).toBeOK()
+      await page.goto('/account/')
+      await expect(navigation).toHaveCount(scope === 'read:invoices' ? 0 : 1)
+      await page.goto('/expenses/snapshot/')
+      if (scope === 'read:expenses') {
+        await expect(page.getByText(/Open the saved link/)).toBeVisible()
+        const card = page.locator('details').filter({ has: page.locator('summary', { hasText: 'Recipient public key' }) })
+        await card.locator('summary').click()
+        await card.getByLabel('Unlock file', { exact: true }).setInputFiles({
+          name: 'reader.key', mimeType: 'application/octet-stream', buffer: randomBytes(32),
+        })
+        const encoded = card.getByLabel('Recipient public key', { exact: true })
+        await expect(encoded).toBeVisible()
+        const identity = JSON.parse(await encoded.inputValue())
+        expect(identity.member).toBe(member.id)
+        const fingerprint = createHash('sha256').update(Buffer.from(identity.publicKey, 'base64')).digest('hex')
+        await expect(card.getByLabel(/Recipient fingerprint/)).toHaveValue(fingerprint)
+      }
+      if (scope === 'write:expenses') await expect(supplier).toBeVisible()
+      else await expect(supplier).toHaveCount(0)
+      if (scope === 'read:invoices') await expect(page.getByRole('heading', { name: 'Private expense drafts' })).toHaveCount(0)
+    }
+  } finally {
+    await member.context.close()
+  }
+})
+
+test('a workspace reader cannot open another member’s personal expense by its address', async ({ page, api, browser, baseURL }) => {
+  test.skip(process.env.NEXT_PUBLIC_PRIVATE_FILE_UPLOADS !== '1', 'Requires private workspace build')
+  await api.settings()
+  const reader = await join(api, browser, baseURL, 'Expense reader')
+  try {
+    await expect(await api.write('/members/' + reader.id, { role: 'member', scopes: ['read:expenses'] }, 'PATCH')).toBeOK()
+    await page.goto('/expenses/snapshot/')
+    await page.locator('input[name=supplier]').fill('Confidential supplier')
+    await page.locator('input[name=amount]').fill('10.00')
+    const key = { name: 'owner.key', mimeType: 'application/octet-stream', buffer: randomBytes(32) }
+    const readerKey = { ...key, buffer: randomBytes(32) }
+    await page.locator('input[name=key]').setInputFiles(key)
+    const receipt = { name: 'shared-receipt.txt', mimeType: 'text/plain', buffer: randomBytes(64) }
+    await page.locator('input[name=receipt]').setInputFiles(receipt)
+    const write = page.context().waitForEvent('response', r => r.url().endsWith('/expense-draft'))
+    await page.locator('form button[type=submit]').click()
+    const revision = new URL((await write).url()).pathname.replace(/\/expense-draft$/, '')
+    await expect(page.locator('pre')).toContainText('Confidential supplier')
+    await expect(await api.request.get(revision)).toBeOK()
+    expect((await reader.api.request.get(revision)).status()).toBe(404)
+
+    await reader.page.goto(page.url())
+    await reader.page.locator('input[name=key]').setInputFiles({
+      name: 'reader.key', mimeType: 'application/octet-stream', buffer: randomBytes(32),
+    })
+    await reader.page.locator('form button[type=submit]').click()
+    await expect(reader.page.locator('form [role=alert]')).toBeVisible()
+    await expect(reader.page.locator('pre')).toHaveCount(0)
+    const card = reader.page.locator('details')
+    await card.locator('summary').click()
+    await card.getByLabel('Unlock file').setInputFiles(readerKey)
+    const publicKey = card.getByLabel('Recipient public key', { exact: true })
+    await expect(publicKey).toBeVisible()
+    const share = page.locator('details').filter({ has: page.locator('summary', { hasText: /^Share$/ }) })
+    await share.locator('summary').click()
+    await share.getByLabel('Recipient public key').fill(await publicKey.inputValue())
+    let grantWrites = 0
+    page.context().on('request', request => {
+      if (request.method() === 'PUT' && request.url().includes('/expense-grants/')) grantWrites++
+    })
+    await share.getByLabel(/Recipient fingerprint/).fill('0'.repeat(64))
+    await share.getByLabel('Unlock file').setInputFiles(key)
+    await share.getByRole('button', { name: 'Share', exact: true }).click()
+    await expect(share.getByRole('alert')).toBeVisible()
+    expect(grantWrites).toBe(0)
+    await share.getByLabel(/Recipient fingerprint/).fill(await card.getByLabel(/Recipient fingerprint/).inputValue())
+    await share.getByRole('button', { name: 'Share', exact: true }).click()
+    const link = share.getByLabel('Shared expense link')
+    await expect(link).toBeVisible()
+    await reader.page.goto(await link.inputValue())
+    expect(grantWrites).toBe(1)
+    const unlock = async (fingerprint: string) => {
+      await reader.page.locator('input[name=fingerprint]').fill(fingerprint)
+      await reader.page.locator('input[name=key]').setInputFiles(readerKey)
+      await reader.page.locator('form button[type=submit]').click()
+    }
+    const sharedURL = await link.inputValue()
+    const originalWorkspace = new URLSearchParams(new URL(sharedURL).hash.slice(1)).get('workspace')
+    const other = await reader.api.write('/workspaces', { name: 'Other expense workspace', timezone: 'Europe/Zurich' })
+    await expect(other).toBeOK()
+    reader.api.csrf = (await other.json()).csrf_token
+    await reader.api.settings()
+    await reader.api.finishOnboarding()
+    let reads = 0
+    reader.context.on('request', request => { if (request.url().endsWith('/expense-grant')) reads++ })
+    await reader.page.reload()
+    await unlock(await share.getByLabel(/Give this fingerprint/).inputValue())
+    await expect(reader.page.locator('form [role=alert]')).toBeVisible()
+    expect(reads).toBe(0)
+    expect((await reader.api.request.get(revision + '/expense-grant', { headers: { 'X-Helvetly-User': reader.id } })).status()).toBe(404)
+    const switched = await reader.api.write('/session/workspace', { workspace_id: originalWorkspace })
+    await expect(switched).toBeOK()
+    reader.api.csrf = (await switched.json()).csrf_token
+    await reader.page.goto(sharedURL)
+    await unlock('0'.repeat(64))
+    await expect(reader.page.locator('form [role=alert]')).toBeVisible()
+    await expect(reader.page.locator('pre')).toHaveCount(0)
+    await expect(reader.page.getByRole('link', { name: receipt.name })).toHaveCount(0)
+    await unlock(await share.getByLabel(/Give this fingerprint/).inputValue())
+    await expect(reader.page.locator('pre')).toContainText('Confidential supplier')
+    const file = reader.page.getByRole('link', { name: receipt.name })
+    const content = await file.evaluate(async a => Array.from(new Uint8Array(await (await fetch((a as HTMLAnchorElement).href)).arrayBuffer())))
+    expect(Buffer.from(content)).toEqual(receipt.buffer)
+    const fingerprint = await share.getByLabel(/Give this fingerprint/).inputValue()
+    await expect(await api.write('/members/' + reader.id, { role: 'member', scopes: ['read:invoices'] }, 'PATCH')).toBeOK()
+    const denied = reader.context.waitForEvent('response', response => response.url().endsWith('/expense-grant'))
+    await unlock(fingerprint)
+    expect((await denied).status()).toBe(403)
+    await expect(reader.page.locator('form [role=alert]')).toBeVisible()
+    await expect(reader.page.locator('pre')).toHaveCount(0)
+    await expect(file).toHaveCount(0)
+    await share.getByRole('button', { name: 'Revoke', exact: true }).click()
+    await expect(share.getByRole('status')).toHaveText('Access to this revision has been revoked.')
+    await expect(await api.write('/members/' + reader.id, { role: 'member', scopes: ['read:expenses'] }, 'PATCH')).toBeOK()
+    await reader.page.reload()
+    const revoked = reader.context.waitForEvent('response', response => response.url().endsWith('/expense-grant'))
+    await unlock(fingerprint)
+    expect((await revoked).status()).toBe(404)
+    await expect(reader.page.locator('form [role=alert]')).toBeVisible()
+    await expect(file).toHaveCount(0)
+
+  } finally {
+    await reader.context.close()
+  }
+})

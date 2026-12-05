@@ -52,6 +52,14 @@ func (q Q) ListMembers(ctx context.Context, workspaceID string) ([]Member, error
 	return out, rows.Err()
 }
 
+// LockMemberAccess keeps the checked role and scopes stable until the caller's transaction commits.
+func (q Q) LockMemberAccess(ctx context.Context, workspace, user string) (string, []string, error) {
+	var role string
+	var scopes []string
+	err := q.db.QueryRow(ctx, `SELECT role,scopes FROM workspace_members WHERE workspace_id=$1 AND user_id=$2 FOR SHARE`, workspace, user).Scan(&role, &scopes)
+	return role, scopes, err
+}
+
 // MemberRole: ErrNotFound when the person is not a member.
 func (q Q) MemberRole(ctx context.Context, workspaceID, userID string) (string, error) {
 	var role string

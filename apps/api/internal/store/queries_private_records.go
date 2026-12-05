@@ -1,0 +1,150 @@
+package store
+
+import (
+	"context"
+	"crypto/sha256"
+	"encoding/hex"
+)
+
+// Personal writes may start a record or extend the author's own history. Serialize
+// the first revision so concurrent creators cannot claim the same record ID.
+func (s *Store) AddPrivateRevision(ctx context.Context, workspace, user, record, revision string, envelope []byte, resource string) (bool, error) {
+	var added bool
+	err := s.Tx(ctx, func(q Q) error {
+		var err error
+		added, err = q.AddPrivateRevisionTx(ctx, workspace, user, record, revision, envelope, resource)
+		return err
+	})
+	return added, err
+}
+
+func (q Q) AddPrivateRevisionTx(ctx context.Context, workspace, user, record, revision string, envelope []byte, resource string) (bool, error) {
+	if _, err := q.db.Exec(ctx, `SELECT pg_advisory_xact_lock(hashtextextended($1,0))`, "private-record/"+workspace+"/"+record); err != nil {
+		return false, err
+	}
+	tag, err := q.db.Exec(ctx, `INSERT INTO private_record_revisions (workspace_id,created_by,record_id,revision_id,envelope,read_resource)
+ SELECT $1,$2,$3,$4,$5,$6 WHERE NOT EXISTS (
+ SELECT 1 FROM private_record_revisions WHERE workspace_id=$1 AND record_id=$3 AND (created_by IS DISTINCT FROM $2 OR (read_resource <> '' AND read_resource <> $6)))
+ ON CONFLICT DO NOTHING`, workspace, user, record, revision, envelope, resource)
+	return tag.RowsAffected() == 1, err
+}
+
+// ReplayPrivateRevision only acknowledges identical ciphertext under the requested
+// scope. An authenticated author can tighten an unclassified legacy revision once.
+func (q Q) ReplayPrivateRevision(ctx context.Context, workspace, user, record, revision string, envelope []byte, resource string) (bool, error) {
+	var ok bool
+	err := q.db.QueryRow(ctx, `WITH tightened AS (
+ UPDATE private_record_revisions SET read_resource=$6
+ WHERE workspace_id=$1 AND created_by=$2 AND record_id=$3 AND revision_id=$4 AND envelope=$5 AND read_resource='' AND $6<>''
+ RETURNING 1)
+ SELECT EXISTS(SELECT FROM tightened) OR EXISTS(SELECT FROM private_record_revisions
+ WHERE workspace_id=$1 AND created_by=$2 AND record_id=$3 AND revision_id=$4 AND envelope=$5 AND read_resource=$6)`, workspace, user, record, revision, envelope, resource).Scan(&ok)
+	return ok, err
+}
+
+func (q Q) PrivateRevision(ctx context.Context, workspace, user, record, revision string, resources []string) ([]byte, error) {
+	var b []byte
+	err := q.db.QueryRow(ctx, `SELECT envelope FROM private_record_revisions WHERE workspace_id=$1 AND created_by=$2 AND record_id=$3 AND revision_id=$4 AND (read_resource='' OR read_resource=ANY($5::text[]))`, workspace, user, record, revision, resources).Scan(&b)
+	return b, err
+}
+
+type PrivateRevisionAddress struct {
+	Record   string `json:"record"`
+	Revision string `json:"revision"`
+}
+
+// Read the ordered addresses from one PostgreSQL snapshot, retaining only the running digest.
+func (q Q) PrivateRevisionDigest(ctx context.Context, workspace, user string, resources []string) (string, error) {
+	rows, err := q.db.Query(ctx, `SELECT record_id::text,revision_id::text FROM private_record_revisions WHERE workspace_id=$1 AND created_by=$2 AND (read_resource='' OR read_resource=ANY($3::text[])) ORDER BY record_id,revision_id`, workspace, user, resources)
+	if err != nil {
+		return "", err
+	}
+	defer rows.Close()
+	var digest [sha256.Size]byte
+	for rows.Next() {
+		var record, revision string
+		if err := rows.Scan(&record, &revision); err != nil {
+			return "", err
+		}
+		digest = sha256.Sum256(append(digest[:], record+revision...))
+	}
+	return hex.EncodeToString(digest[:]), rows.Err()
+}
+
+func (q Q) PrivateRevisionAddresses(ctx context.Context, workspace, user, afterRecord, afterRevision, selectedRecord string, resources []string) ([]PrivateRevisionAddress, error) {
+	query := `SELECT record_id::text, revision_id::text FROM private_record_revisions
+ WHERE workspace_id=$1 AND created_by=$2 AND (record_id,revision_id)>($3::uuid,$4::uuid)
+ `
+	args := []any{workspace, user, afterRecord, afterRevision, resources}
+	query += " AND (read_resource='' OR read_resource=ANY($5::text[]))"
+	if selectedRecord != "" {
+		query += " AND record_id=$6::uuid"
+		args = append(args, selectedRecord)
+	}
+	rows, err := q.db.Query(ctx, query+" ORDER BY record_id,revision_id LIMIT 100", args...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	addresses := []PrivateRevisionAddress{}
+	for rows.Next() {
+		var a PrivateRevisionAddress
+		if err := rows.Scan(&a.Record, &a.Revision); err != nil {
+			return nil, err
+		}
+		addresses = append(addresses, a)
+	}
+	return addresses, rows.Err()
+}
+
+// GrantPrivateRevision accepts retries of the same signed grant and only the revision author's writes.
+func (q Q) GrantPrivateRevision(ctx context.Context, workspace, author, record, revision, recipient, resource string, grant []byte) (bool, error) {
+	tag, err := q.db.Exec(ctx, `WITH granted AS (INSERT INTO private_revision_grants (workspace_id,record_id,revision_id,recipient_id,envelope)
+ SELECT r.workspace_id,r.record_id,r.revision_id,m.user_id,$6 FROM private_record_revisions r
+ JOIN workspace_members m ON m.workspace_id=r.workspace_id AND m.user_id=$5
+ WHERE r.workspace_id=$1 AND r.created_by=$2 AND r.record_id=$3 AND r.revision_id=$4 AND (r.read_resource=$7 OR (r.read_resource='' AND $7='invoices'))
+ ON CONFLICT (workspace_id,record_id,revision_id,recipient_id) DO UPDATE SET envelope=EXCLUDED.envelope
+ WHERE private_revision_grants.envelope=EXCLUDED.envelope RETURNING workspace_id,record_id,revision_id)
+ UPDATE private_record_revisions r SET read_resource=$7 FROM granted g WHERE (r.workspace_id,r.record_id,r.revision_id)=(g.workspace_id,g.record_id,g.revision_id)`, workspace, author, record, revision, recipient, grant, resource)
+	return tag.RowsAffected() == 1, err
+}
+func (q Q) GrantedPrivateRevision(ctx context.Context, workspace, recipient, record, revision, resource string) ([]byte, error) {
+	var bundle []byte
+	err := q.db.QueryRow(ctx, `SELECT g.envelope || r.envelope FROM private_revision_grants g
+ JOIN private_record_revisions r USING (workspace_id,record_id,revision_id)
+ WHERE g.workspace_id=$1 AND g.recipient_id=$2 AND g.record_id=$3 AND g.revision_id=$4 AND r.read_resource=$5`, workspace, recipient, record, revision, resource).Scan(&bundle)
+	return bundle, err
+}
+
+func (q Q) RevokePrivateRevisionGrant(ctx context.Context, workspace, author, record, revision, recipient, resource string) error {
+	_, err := q.db.Exec(ctx, `DELETE FROM private_revision_grants g USING private_record_revisions r
+ WHERE (r.workspace_id,r.record_id,r.revision_id)=(g.workspace_id,g.record_id,g.revision_id)
+ AND r.workspace_id=$1 AND r.created_by=$2 AND r.record_id=$3 AND r.revision_id=$4 AND g.recipient_id=$5 AND r.read_resource=$6`, workspace, author, record, revision, recipient, resource)
+	return err
+}
+
+// AppendGrantedInvoiceRevision serializes against revocation and uses the unique
+// parent index to resolve competing edits. Exact retries match the original parent.
+func (q Q) AppendGrantedInvoiceRevision(ctx context.Context, workspace, user, record, parent, revision string, envelope []byte) (bool, error) {
+	// An author can extend their own signed revision. For any other author,
+	// hold the grant lock until the new revision is committed.
+	var allowed bool
+	err := q.db.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM private_record_revisions WHERE workspace_id=$1 AND record_id=$3 AND revision_id=$4 AND created_by=$2 AND read_resource IN ('','invoices'))
+ OR EXISTS(SELECT 1 FROM private_revision_grants g
+		JOIN private_record_revisions r USING (workspace_id,record_id,revision_id)
+		WHERE g.workspace_id=$1 AND g.recipient_id=$2 AND g.record_id=$3 AND g.revision_id=$4
+			AND r.read_resource='invoices' FOR SHARE OF g)`, workspace, user, record, parent).Scan(&allowed)
+	if err != nil || !allowed {
+		return false, err
+	}
+	tag, err := q.db.Exec(ctx, `WITH appended AS (INSERT INTO private_record_revisions(workspace_id,created_by,record_id,parent_revision_id,revision_id,envelope,read_resource)
+ VALUES ($1,$2,$3,$4,$5,$6,'invoices') ON CONFLICT DO NOTHING RETURNING workspace_id,record_id,parent_revision_id)
+ UPDATE private_record_revisions r SET read_resource='invoices' FROM appended a WHERE (r.workspace_id,r.record_id,r.revision_id)=(a.workspace_id,a.record_id,a.parent_revision_id)`, workspace, user, record, parent, revision, envelope)
+	if err != nil || tag.RowsAffected() == 1 {
+		return tag.RowsAffected() == 1, err
+	}
+	var replay bool
+	err = q.db.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM private_record_revisions r
+ WHERE r.workspace_id=$1 AND r.created_by=$2 AND r.record_id=$3 AND r.parent_revision_id=$4 AND r.revision_id=$5 AND r.envelope=$6)`, workspace, user, record, parent, revision, envelope).Scan(&replay)
+	return replay, err
+}

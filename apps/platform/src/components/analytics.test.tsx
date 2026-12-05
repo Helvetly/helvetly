@@ -46,6 +46,23 @@ function renderWith(id: string, session?: unknown, billing?: Partial<Billing>) {
   return { initialize, send, set, view, client }
 }
 
+test('the private build keeps analytics out of the document before and after opening a private invoice', async () => {
+  vi.stubEnv('NEXT_PUBLIC_PRIVATE_FILE_UPLOADS', '1')
+  try {
+    nav.pathname = '/account'
+    const { initialize, send, view, client } = renderWith('G-TEST123')
+    nav.pathname = '/invoices/snapshot'
+    view.rerender(<QueryClientProvider client={client}><Analytics /></QueryClientProvider>)
+    await act(async () => {})
+    expect(client.getQueryCache().getAll()).toHaveLength(0)
+    expect(initialize).not.toHaveBeenCalled()
+    expect(send).not.toHaveBeenCalled()
+  } finally {
+    nav.pathname = '/invoices'
+    vi.unstubAllEnvs()
+  }
+})
+
 test('sends nothing when the server has no measurement id', async () => {
   const { initialize, send, client } = renderWith('')
 

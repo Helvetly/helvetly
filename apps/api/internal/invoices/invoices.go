@@ -219,6 +219,9 @@ func (s *Service) respond(w http.ResponseWriter, r *http.Request, sess store.Ses
 }
 
 func (s *Service) get(w http.ResponseWriter, r *http.Request, sess store.Session) error {
+	if !auth.PrivateReadScope(w, r, sess) {
+		return nil
+	}
 	return s.respond(w, r, sess, http.StatusOK, r.PathValue("id"))
 }
 

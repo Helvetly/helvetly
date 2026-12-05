@@ -1,0 +1,101 @@
+import assert from 'node:assert/strict'
+import test from 'node:test'
+
+import {
+  openRecord,
+  sealRecord,
+  grantFileRevision,
+  openGrantedFileRevision,
+} from '../packages/ui/src/lib/private-envelope.mjs'
+
+test('private record round trip binds recipient, workspace, record and revision', async () => {
+  const generate = () =>
+    crypto.subtle.generateKey('ML-KEM-768', false, ['encapsulateKey', 'decapsulateKey'])
+  const recipient = await generate()
+  const other = await generate()
+  const context = { workspace: 'a', record: 'b', revision: 'c' }
+  const original = new Uint8Array([0, 42, 255])
+  const envelope = await sealRecord(recipient.publicKey, context, original)
+  assert.deepEqual(
+    new Uint8Array(await openRecord(recipient.privateKey, context, envelope)),
+    original,
+  )
+  await assert.rejects(openRecord(other.privateKey, context, envelope))
+  for (const field of Object.keys(context)) {
+    await assert.rejects(
+      openRecord(recipient.privateKey, { ...context, [field]: 'changed' }, envelope),
+    )
+  }
+  new Uint8Array(envelope.ciphertext)[0] ^= 1
+  await assert.rejects(openRecord(recipient.privateKey, context, envelope))
+})
+
+test('portal grant opens only the selected ciphertext for the intended recipient and trusted issuer', async () => {
+  const kem = () =>
+    crypto.subtle.generateKey('ML-KEM-768', false, ['encapsulateKey', 'decapsulateKey'])
+  const signing = () => crypto.subtle.generateKey('ML-DSA-65', false, ['sign', 'verify'])
+  const [owner, recipient, other, issuer, unknown] = await Promise.all([
+    kem(),
+    kem(),
+    kem(),
+    signing(),
+    signing(),
+  ])
+  const context = { workspace: 'workspace', record: 'file:contract', revision: '1' }
+  const original = Uint8Array.of(0, 37, 255)
+  const file = await sealRecord(owner.publicKey, context, original)
+  const sibling = await sealRecord(owner.publicKey, context, original)
+  const grant = await grantFileRevision(
+    owner.privateKey,
+    recipient.publicKey,
+    issuer.privateKey,
+    'doc_a',
+    context,
+    file,
+  )
+  const open = (
+    key = recipient.privateKey,
+    signer = issuer.publicKey,
+    ctx = context,
+    bytes = grant,
+    env = file,
+  ) => openGrantedFileRevision(key, signer, 'doc_a', ctx, bytes, env)
+  assert.deepEqual(new Uint8Array(await open()), original)
+  await assert.rejects(open(other.privateKey))
+  await assert.rejects(open(recipient.privateKey, unknown.publicKey))
+  await assert.rejects(open(recipient.privateKey, issuer.publicKey, { ...context, revision: '2' }))
+  await assert.rejects(open(recipient.privateKey, issuer.publicKey, context, grant, sibling))
+  new Uint8Array(grant)[grant.byteLength - 1] ^= 1
+  await assert.rejects(open())
+})
+
+test('a workspace member can open a granted invoice revision with an independently pinned author key', async () => {
+  const kem = () =>
+    crypto.subtle.generateKey('ML-KEM-768', false, ['encapsulateKey', 'decapsulateKey'])
+  const [anna, piotr, outsider, signer] = await Promise.all([
+    kem(),
+    kem(),
+    kem(),
+    crypto.subtle.generateKey('ML-DSA-65', false, ['sign', 'verify']),
+  ])
+  const context = { workspace: 'company', record: 'invoice', revision: 'first' }
+  const audience = { author: 'anna', member: 'piotr' }
+  const original = new TextEncoder().encode('invoice amount 1081 CHF')
+  const envelope = await sealRecord(anna.publicKey, context, original)
+  const grant = await grantFileRevision(
+    anna.privateKey,
+    piotr.publicKey,
+    signer.privateKey,
+    audience,
+    context,
+    envelope,
+  )
+  const open = (key, target, address = context) =>
+    openGrantedFileRevision(key, signer.publicKey, target, address, grant, envelope)
+  assert.deepEqual(new Uint8Array(await open(piotr.privateKey, audience)), original)
+  await assert.rejects(open(outsider.privateKey, audience))
+  await assert.rejects(open(piotr.privateKey, { ...audience, member: 'outsider' }))
+  await assert.rejects(open(piotr.privateKey, { ...audience, author: 'outsider' }))
+  await assert.rejects(open(piotr.privateKey, 'piotr'))
+  await assert.rejects(open(piotr.privateKey, audience, { ...context, workspace: 'other' }))
+})

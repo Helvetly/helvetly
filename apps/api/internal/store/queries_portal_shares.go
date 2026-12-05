@@ -13,11 +13,12 @@ type DocumentShare struct {
 }
 
 type SharedDocument struct {
-	ID          string    `json:"id"`
-	Name        string    `json:"name"`
-	Size        int64     `json:"size"`
-	ContentType string    `json:"content_type"`
-	SharedAt    time.Time `json:"shared_at"`
+	PrivateGrant bool      `json:"has_private_grant,omitempty"`
+	ID           string    `json:"id"`
+	Name         string    `json:"name"`
+	Size         int64     `json:"size"`
+	ContentType  string    `json:"content_type"`
+	SharedAt     time.Time `json:"shared_at"`
 	// Quote names the quote revision whose PDF this is; nil for a file shared by hand.
 	Quote *SharedQuote `json:"quote"`
 }
@@ -51,7 +52,7 @@ func (q Q) ShareDocument(ctx context.Context, workspaceID, documentID, clientID,
 		WHERE d.workspace_id = $1 AND d.id = $2 AND d.deleted_at IS NULL AND NOT d.hr_private
 		  AND c.workspace_id = $1 AND c.id = $3 AND c.deleted_at IS NULL
 		ON CONFLICT (document_id, client_id) DO UPDATE
-		SET expires_at = EXCLUDED.expires_at, created_at = EXCLUDED.created_at, shared_by = EXCLUDED.shared_by, auto = false
+		SET expires_at = EXCLUDED.expires_at, created_at = EXCLUDED.created_at, shared_by = EXCLUDED.shared_by, auto = false, private_grant = NULL
 		WHERE document_shares.expires_at <= EXCLUDED.created_at`, workspaceID, documentID, clientID, userID, now, expiry)
 	if err != nil || tag.RowsAffected() > 0 {
 		return err
@@ -157,7 +158,8 @@ const sentQuotePDFs = `SELECT d.id, coalesce(qr.sent_at, qr.created_at) AS at, t
 // quotes sent to it, not in the Trash, newest first.
 func (q Q) SharedDocuments(ctx context.Context, workspaceID, clientID string) ([]SharedDocument, error) {
 	rows, err := q.db.Query(ctx, `WITH RECURSIVE `+folderTreeCTE(clientFolderRoots)+folderFilesCTE+` SELECT * FROM (
-		SELECT DISTINCT ON (d.id) d.id, d.name, d.size, d.content_type, x.at, x.number, x.revision
+		SELECT DISTINCT ON (d.id) d.id, d.name, d.size, d.content_type, x.at, x.number, x.revision,
+        EXISTS (SELECT 1 FROM document_shares s WHERE s.workspace_id=$1 AND s.client_id=$2 AND s.document_id=d.id AND s.private_grant IS NOT NULL AND (s.expires_at IS NULL OR s.expires_at > now()))
 		FROM (SELECT document_id AS id, created_at AS at, NULL AS number, NULL::integer AS revision
 			FROM document_shares WHERE workspace_id = $1 AND client_id = $2 AND (expires_at IS NULL OR expires_at > now())
 			UNION ALL `+sentQuotePDFs+`
@@ -175,7 +177,7 @@ func (q Q) SharedDocuments(ctx context.Context, workspaceID, clientID string) ([
 		var d SharedDocument
 		var number *string
 		var revision *int
-		if err := rows.Scan(&d.ID, &d.Name, &d.Size, &d.ContentType, &d.SharedAt, &number, &revision); err != nil {
+		if err := rows.Scan(&d.ID, &d.Name, &d.Size, &d.ContentType, &d.SharedAt, &number, &revision, &d.PrivateGrant); err != nil {
 			return nil, err
 		}
 		if number != nil && revision != nil {
@@ -335,7 +337,8 @@ func (q Q) DocumentParticipantShares(ctx context.Context, workspaceID, documentI
 // with them, not in the Trash, newest first.
 func (q Q) ParticipantSharedDocuments(ctx context.Context, workspaceID, clientID, contactID string) ([]SharedDocument, error) {
 	rows, err := q.db.Query(ctx, `WITH RECURSIVE `+folderTreeCTE(participantFolderRoots)+folderFilesCTE+` SELECT * FROM (
-		SELECT DISTINCT ON (d.id) d.id, d.name, d.size, d.content_type, x.at
+		SELECT DISTINCT ON (d.id) d.id, d.name, d.size, d.content_type, x.at,
+        EXISTS (SELECT 1 FROM document_participant_shares s WHERE s.workspace_id=$1 AND s.client_id=$2 AND s.document_id=d.id AND s.private_grant IS NOT NULL AND s.contact_id = $3)
 		FROM (SELECT document_id AS id, created_at AS at FROM document_participant_shares
 				WHERE workspace_id = $1 AND client_id = $2 AND contact_id = $3
 			UNION ALL SELECT id, at FROM folder_files) x
@@ -350,7 +353,7 @@ func (q Q) ParticipantSharedDocuments(ctx context.Context, workspaceID, clientID
 	out := []SharedDocument{}
 	for rows.Next() {
 		var d SharedDocument
-		if err := rows.Scan(&d.ID, &d.Name, &d.Size, &d.ContentType, &d.SharedAt); err != nil {
+		if err := rows.Scan(&d.ID, &d.Name, &d.Size, &d.ContentType, &d.SharedAt, &d.PrivateGrant); err != nil {
 			return nil, err
 		}
 		out = append(out, d)
@@ -370,4 +373,31 @@ func (q Q) ParticipantSharedDocument(ctx context.Context, workspaceID, clientID,
 				OR EXISTS (SELECT 1 FROM folder_files WHERE id = $4))`+documentAccessSQL(ctx, workspaceID), workspaceID, clientID, contactID, documentID).
 		Scan(&d.ID, &d.ObjectKey, &d.Name, &d.ContentType)
 	return d, err
+}
+
+// PortalPrivateGrant only returns the envelope of an active direct share for this exact recipient.
+func (q Q) PortalPrivateGrant(ctx context.Context, workspace, document, client, participant string, now time.Time) ([]byte, error) {
+	var grant []byte
+	query := `SELECT private_grant FROM document_shares WHERE workspace_id=$1 AND document_id=$2 AND client_id=$3 AND private_grant IS NOT NULL AND (expires_at IS NULL OR expires_at>$4)`
+	args := []any{workspace, document, client, now}
+	if participant != "" {
+		query = `SELECT private_grant FROM document_participant_shares WHERE workspace_id=$1 AND document_id=$2 AND client_id=$3 AND contact_id=$4 AND private_grant IS NOT NULL`
+		args[3] = participant
+	}
+	err := q.db.QueryRow(ctx, query, args...).Scan(&grant)
+	return grant, err
+}
+
+func (q Q) SetPrivateDocumentGrant(ctx context.Context, workspace, document, client, participant string, grant []byte) error {
+	query := `UPDATE document_shares SET private_grant=$4 WHERE workspace_id=$1 AND document_id=$2 AND client_id=$3`
+	args := []any{workspace, document, client, grant}
+	if participant != "" {
+		query = `UPDATE document_participant_shares SET private_grant=$4 WHERE workspace_id=$1 AND document_id=$2 AND client_id=$3 AND contact_id=$5`
+		args = append(args, participant)
+	}
+	tag, err := q.db.Exec(ctx, query, args...)
+	if err == nil && tag.RowsAffected() != 1 {
+		return ErrNotFound
+	}
+	return err
 }

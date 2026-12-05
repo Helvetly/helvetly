@@ -14,7 +14,7 @@ export type PortalSession = {
   /** The login's photo, "" when it has none. */
   avatar_url: string
   client: { id: string; name: string }
-  workspace: { name: string }
+  workspace: { id: string; name: string }
   csrf_token: string
   /** The logins this address may switch to: the client's own, or one participant of a company client. */
   clients: {
@@ -88,6 +88,7 @@ export type PortalEngagementPeriod = {
 }
 
 export type PortalDocument = {
+  has_private_grant?: boolean
   id: string
   name: string
   size: number

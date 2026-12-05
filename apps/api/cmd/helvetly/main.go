@@ -52,6 +52,7 @@ import (
 	"helvetly.com/api/internal/platform"
 	"helvetly.com/api/internal/portal"
 	"helvetly.com/api/internal/portalscope"
+	"helvetly.com/api/internal/privaterecords"
 	"helvetly.com/api/internal/products"
 	"helvetly.com/api/internal/quotes"
 	"helvetly.com/api/internal/retention"
@@ -422,6 +423,9 @@ func run() error {
 		templatesSvc.Register(mux)
 		billingSvc.Register(mux)
 		workspacesSvc.Register(mux)
+		if os.Getenv("HELVETLY_PRIVATE_RECORDS_EXPERIMENT") == "1" {
+			privaterecords.Register(mux, db, authSvc)
+		}
 		customDomainsSvc.Register(mux)
 		dashboardSvc.Register(mux)
 		statisticsSvc.Register(mux)

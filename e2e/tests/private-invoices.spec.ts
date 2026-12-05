@@ -1,0 +1,160 @@
+import { createHash, randomBytes } from 'node:crypto'
+
+import type { Request } from '@playwright/test'
+
+import { expect, join, test } from './fixtures'
+
+test('create and unlock a private invoice without sending clear invoice requests or buyer details', async ({ page, api, browser, baseURL }) => {
+  test.skip(process.env.NEXT_PUBLIC_PRIVATE_FILE_UPLOADS !== '1', 'Requires the private workspace build')
+  await api.settings()
+  const buyer = 'Private buyer ' + randomBytes(8).toString('hex')
+  const description = 'Private service ' + randomBytes(8).toString('hex')
+  const key = { name: 'unlock.key', mimeType: 'application/octet-stream', buffer: randomBytes(32) }
+  const leaks: string[] = []
+  const readerKey = { ...key, buffer: randomBytes(32) }
+  const origin = new URL(baseURL!).origin
+  function checkRequest(request: Request) {
+    const url = new URL(request.url())
+    const body = request.postDataBuffer()
+    const headers = JSON.stringify(request.headers())
+    if ((['http:', 'https:'].includes(url.protocol) && url.origin !== origin) ||
+        /^\/api\/v1\/invoices(?:\/|$)/.test(url.pathname) ||
+        [key.buffer, readerKey.buffer].some(secret => body?.includes(secret)) ||
+        [buyer, description].some(text => decodeURI(url.href).includes(text) || headers.includes(text) || body?.includes(Buffer.from(text)))) {
+      leaks.push(url.origin + url.pathname)
+    }
+  }
+  page.context().on('request', checkRequest)
+  await page.goto('/account/')
+  await page.getByRole('link', { name: 'Private invoices', exact: true }).click()
+  await page.getByText('New invoice', { exact: true }).click()
+  await page.getByRole('group', { name: 'Bill to' }).getByLabel('Name', { exact: true }).fill(buyer)
+  await page.getByLabel('Description', { exact: true }).fill(description)
+  await page.getByLabel('Quantity', { exact: true }).fill('10')
+  await page.getByLabel('Unit price', { exact: true }).fill('100')
+  await page.getByLabel('VAT rate', { exact: true }).fill('8.1')
+  await page.getByLabel(/Select your unlock file to create/).setInputFiles(key)
+  const writeResponse = page.context().waitForEvent('response', (response) =>
+    response.request().method() === 'PUT' && new URL(response.url()).pathname.endsWith('/invoice-draft'))
+  await page.getByRole('button', { name: 'Save draft' }).click()
+  await expect(page).toHaveURL(/\/invoices\/snapshot\/?#.+/)
+  const write = await writeResponse
+  expect(write.status()).toBe(201)
+  const revisionPath = new URL(write.url()).pathname.replace(/\/invoice-draft$/, '')
+  const recordId = new URL(page.url()).hash.slice(1)
+  expect(revisionPath.split('/').at(-2)).toBe(recordId)
+  const stored = await api.request.get(revisionPath)
+  await expect(stored).toBeOK()
+  const envelope = await stored.body()
+  expect(envelope.length).toBeGreaterThan(1 + 3309 + 1088 + 12 + 16)
+  expect(envelope[0]).toBe(2)
+  for (const secret of [Buffer.from(buyer), Buffer.from(description), key.buffer]) {
+    expect(envelope.includes(secret)).toBe(false)
+  }
+  expect((await api.request.get('/api/v1/invoices/' + recordId)).status()).toBe(404)
+  await page.reload()
+  await page.getByLabel('Open encrypted snapshot', { exact: true }).setInputFiles(key)
+  await expect(page.getByText(buyer, { exact: true })).toBeVisible()
+  await expect(page.getByText(description, { exact: true })).toBeVisible()
+  const invoice = JSON.parse(await page.locator('pre').textContent() ?? '')
+  expect(invoice.vat_total).toBe('81.00')
+  expect(invoice.total).toBe('1081.00')
+  const member = await join(api, browser, baseURL, 'Private invoice reader')
+  try {
+    member.context.on('request', checkRequest)
+    const reader = member.page
+    await reader.goto('/invoices/snapshot/')
+    const recipient = reader.locator('details').filter({ has: reader.locator('summary', { hasText: 'Recipient public key' }) })
+    await recipient.locator('summary').click()
+    await recipient.getByLabel('Unlock file', { exact: true }).setInputFiles(readerKey)
+    const publicKey = recipient.getByLabel('Recipient public key', { exact: true })
+    await expect(publicKey).toBeVisible()
+    const share = page.locator('details').filter({ has: page.locator('summary', { hasText: /^Share$/ }) })
+    await share.locator('summary').click()
+    await share.getByLabel('Recipient public key').fill(await publicKey.inputValue())
+    await share.getByLabel(/Recipient fingerprint/).fill('0'.repeat(64))
+    await share.getByLabel('Unlock file').setInputFiles(key)
+    let grants = 0
+    page.context().on('request', r => { if (r.method() === 'PUT' && r.url().includes('/invoice-grants/')) grants++ })
+    await share.getByRole('button', { name: 'Share' }).click()
+    await expect(share.getByRole('alert')).toBeVisible()
+    expect(grants).toBe(0)
+    await share.getByLabel(/Recipient fingerprint/).fill(await recipient.getByLabel(/Recipient fingerprint/).inputValue())
+    await share.getByRole('button', { name: 'Share' }).click()
+    await expect(share.getByLabel('Shared invoice link', { exact: true })).toBeVisible()
+    await reader.goto(await share.getByLabel('Shared invoice link', { exact: true }).inputValue())
+    await reader.getByLabel(/Sender fingerprint confirmed/).fill('0'.repeat(64))
+    await reader.getByLabel('Open encrypted snapshot', { exact: true }).setInputFiles(readerKey)
+    await expect(reader.getByRole('alert')).toBeVisible()
+    await expect(reader.getByText(buyer, { exact: true })).toHaveCount(0)
+    await reader.getByLabel(/Sender fingerprint confirmed/).fill(await share.getByLabel(/Give this fingerprint/).inputValue())
+    await reader.getByLabel('Open encrypted snapshot', { exact: true }).setInputFiles(readerKey)
+    await expect(reader.getByText(description, { exact: true })).toBeVisible()
+    await expect(reader.getByText(buyer, { exact: true })).toBeVisible()
+    expect(grants).toBe(1)
+    await share.getByRole('button', { name: 'Revoke', exact: true }).click()
+    await expect(share.getByRole('status')).toHaveText('Access to this revision has been revoked.')
+    await reader.getByLabel('Open encrypted snapshot', { exact: true }).setInputFiles(readerKey)
+    await expect(reader.getByRole('alert')).toBeVisible()
+    await expect(reader.getByText(buyer, { exact: true })).toHaveCount(0)
+  } finally {
+    await member.context.close()
+  }
+  let extraWrites = 0
+  page.context().on('request', (request) => {
+    if (request.method() === 'PUT' && new URL(request.url()).pathname.endsWith('/invoice-draft')) extraWrites++
+  })
+  await page.getByText('New invoice', { exact: true }).click()
+  await page.getByLabel('Description', { exact: true }).fill('Second draft')
+  await page.getByLabel('Unit price', { exact: true }).fill('99')
+  await page.getByLabel(/Select your unlock file to create/).setInputFiles({ ...key, buffer: randomBytes(32) })
+  await page.getByRole('button', { name: 'Save draft' }).click()
+  await expect(page.locator('form').filter({ has: page.getByRole('button', { name: 'Save draft' }) }).getByRole('alert')).toBeVisible()
+  expect(extraWrites).toBe(0)
+  await page.getByLabel(/Select your unlock file to create/).setInputFiles(key)
+  await page.getByRole('button', { name: 'Save draft' }).click()
+  await expect(page).not.toHaveURL(new RegExp(recordId + '$'))
+  expect(extraWrites).toBe(1)
+  expect(leaks).toEqual([])
+})
+
+test('workspace invoice permissions control the private navigation and creation form', async ({ api, browser, baseURL }) => {
+  test.skip(process.env.NEXT_PUBLIC_PRIVATE_FILE_UPLOADS !== '1', 'Requires the private workspace build')
+  const member = await join(api, browser, baseURL, 'Invoice collaborator')
+  try {
+    const { page } = member
+    const navigation = page.getByRole('link', { name: 'Private invoices', exact: true })
+    const creation = page.getByText('New invoice', { exact: true })
+    async function setScope(scope: string) {
+      await expect(await api.write('/members/' + member.id, { role: 'member', scopes: [scope] }, 'PATCH')).toBeOK()
+      await page.goto('/account/')
+      await expect(page.getByRole('link', { name: 'Private invoices', exact: true })).toHaveCount(scope === 'read:expenses' ? 0 : 1)
+    }
+    await setScope('read:invoices')
+    await navigation.click()
+    await expect(page.getByLabel('Open encrypted snapshot', { exact: true })).toBeVisible()
+    await expect(creation).toHaveCount(0)
+    const recipient = page.locator('details').filter({ has: page.locator('summary', { hasText: 'Recipient public key' }) })
+    await recipient.locator('summary').click()
+    await recipient.getByLabel('Unlock file', { exact: true }).setInputFiles({
+      name: 'member.key', mimeType: 'application/octet-stream', buffer: randomBytes(32),
+    })
+    const encoded = recipient.getByLabel('Recipient public key', { exact: true })
+    await expect(encoded).toBeVisible()
+    const identity = JSON.parse(await encoded.inputValue())
+    expect(identity.member).toBe(member.id)
+    const key = Buffer.from(identity.publicKey, 'base64')
+    await expect(recipient.getByLabel(/Recipient fingerprint/)).toHaveValue(createHash('sha256').update(key).digest('hex'))
+    await setScope('write:invoices')
+    await navigation.click()
+    await expect(creation).toBeVisible()
+    await setScope('read:expenses')
+    await page.goto('/invoices/snapshot/')
+    await expect(page.getByRole('link', { name: 'Expenses', exact: true })).toBeVisible()
+    await expect(navigation).toHaveCount(0)
+    await expect(creation).toHaveCount(0)
+    await expect(page.getByLabel('Open encrypted snapshot', { exact: true })).toHaveCount(0)
+  } finally {
+    await member.context.close()
+  }
+})

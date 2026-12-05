@@ -1,0 +1,536 @@
+// Run with the e2e workspace dependencies installed and Chrome available.
+import assert from 'node:assert/strict'
+import { once } from 'node:events'
+import { readFile } from 'node:fs/promises'
+import { createServer } from 'node:http'
+import { createRequire } from 'node:module'
+
+const require = createRequire(new URL('../e2e/package.json', import.meta.url))
+const { chromium } = require('@playwright/test')
+let uploaded
+let lostResponse
+let invoiceGrant
+let remoteEnvelope
+const server = createServer(async (request, response) => {
+  if (request.url === '/api/v1/documents' && request.method === 'POST') {
+    assert.equal(request.headers['x-helvetly-workspace'], 'firm')
+    const form = await new Response(request, {
+      headers: { 'content-type': request.headers['content-type'] },
+    }).formData()
+    const file = form.get('file')
+    assert.match(file.name, /^[0-9a-f-]+\.[0-9a-f-]+\.json$/)
+    uploaded = await file.text()
+    response.end(JSON.stringify({ data: { id: 'doc_test' } }))
+    return
+  }
+  if (request.url === '/api/v1/documents/doc_test/content') {
+    assert.equal(request.headers['x-helvetly-workspace'], 'firm')
+    response.end(uploaded)
+    return
+  }
+  if (request.url.endsWith('/invoice-grants/member-b')) {
+    assert.equal(request.method, 'PUT')
+    assert.equal(request.headers['x-helvetly-user'], 'member-a')
+    assert.equal(request.headers['x-csrf-token'], 'test')
+    const received = Buffer.from(await new Response(request).arrayBuffer())
+    assert.equal(received.length, 6432)
+    if (!invoiceGrant) {
+      invoiceGrant = received
+      response.destroy()
+      return
+    }
+    assert.deepEqual(received, invoiceGrant)
+    response.writeHead(204).end()
+    return
+  }
+  if (request.url.endsWith('/invoice-grant')) {
+    assert.equal(request.headers['x-helvetly-user'], 'member-b')
+    response.end(Buffer.concat([invoiceGrant, remoteEnvelope]))
+    return
+  }
+  if (request.url.startsWith('/api/v1/private-records/')) {
+    if (request.method === 'PUT' && request.headers['x-csrf-token'] === 'test') {
+      const chunks = []
+      for await (const chunk of request) chunks.push(chunk)
+      const received = Buffer.concat(chunks)
+      if (!lostResponse) {
+        lostResponse = received
+        response.destroy()
+        return
+      }
+      if (!remoteEnvelope) assert.deepEqual(received, lostResponse)
+      if (request.headers.cookie?.includes('offline=1')) {
+        response.writeHead(503).end()
+        return
+      }
+      remoteEnvelope = received
+      response.writeHead(201).end()
+    } else if (request.method === 'GET' && remoteEnvelope) {
+      const copy = Buffer.from(remoteEnvelope)
+      if (request.headers.cookie?.includes('tamper=signature')) copy[1] ^= 1
+      if (request.headers.cookie?.includes('tamper=version')) copy[0] = 1
+      response.end(copy)
+    } else {
+      response.writeHead(403).end()
+    }
+    return
+  }
+  if (request.url === '/') return response.end('<html></html>')
+  if (!['/private-record.worker.mjs', '/private-envelope.mjs'].includes(request.url)) {
+    response.writeHead(404).end()
+    return
+  }
+  const source = await readFile(new URL('../packages/ui/src/lib' + request.url, import.meta.url))
+  response.writeHead(200, { 'Content-Type': 'text/javascript' }).end(source)
+})
+server.listen(0, '127.0.0.1')
+await once(server, 'listening')
+try {
+  const browser = await chromium.launch({ channel: 'chrome' })
+  try {
+    const page = await browser.newPage()
+    page.setDefaultTimeout(10000)
+    await page.goto('http://127.0.0.1:' + server.address().port)
+    const unlock = Array.from(crypto.getRandomValues(new Uint8Array(32)))
+    const results = await page.evaluate(async (unlock) => {
+      const worker = new Worker('/private-record.worker.mjs', { type: 'module' })
+      const other = new Worker('/private-record.worker.mjs', { type: 'module' })
+      function call(target, data) {
+        const channel = new MessageChannel()
+        return new Promise((resolve, reject) => {
+          const timer = setTimeout(() => reject(new Error('Worker timed out')), 10000)
+          channel.port1.onmessage = ({ data }) => {
+            clearTimeout(timer)
+            channel.port1.close()
+            resolve(data)
+          }
+          target.postMessage(
+            { user: 'member-a', keyFile: new File([Uint8Array.from(unlock)], 'unlock'), ...data },
+            [channel.port2],
+          )
+        })
+      }
+      try {
+        const context = { workspace: 'firm', record: 'invoice', revision: '1' }
+        const { result: envelope } = await call(worker, {
+          operation: 'seal',
+          context,
+          plaintext: Uint8Array.of(42),
+        })
+        const saved = await call(worker, {
+          operation: 'save',
+          context,
+          plaintext: Uint8Array.of(73),
+        })
+        if (saved.error) throw new Error(saved.error)
+        const firstBackup = await call(worker, { operation: 'backup', context })
+        if (firstBackup.error || !firstBackup.result.byteLength)
+          throw new Error('Missing backup before first sync')
+        const remoteContext = {
+          workspace: 'firm',
+          record: crypto.randomUUID(),
+          revision: crypto.randomUUID(),
+        }
+        document.cookie = 'offline=1; Path=/'
+        const pushed = await call(worker, {
+          operation: 'push',
+          context: remoteContext,
+          csrfToken: 'test',
+          plaintext: new TextEncoder().encode('private-invoice-description'),
+        })
+        if (!pushed.error) throw new Error('Expected interrupted push')
+        document.cookie = 'offline=; Max-Age=0; Path=/'
+        const resumed = new Worker('/private-record.worker.mjs', { type: 'module' })
+        try {
+          if (
+            (
+              await call(resumed, {
+                operation: 'pendingPushes',
+                user: 'member-b',
+                context: remoteContext,
+              })
+            ).result.length ||
+            !(
+              await call(resumed, {
+                operation: 'resumePush',
+                user: 'member-b',
+                context: remoteContext,
+              })
+            ).error
+          )
+            throw new Error('Another member could resume the queue')
+          const pending = (
+            await call(resumed, { operation: 'pendingPushes', context: { workspace: 'firm' } })
+          ).result
+          if (
+            pending.length !== 1 ||
+            pending[0].record !== remoteContext.record ||
+            pending[0].revision !== remoteContext.revision
+          )
+            throw new Error('Missing pending revision')
+          const replay = await call(resumed, {
+            operation: 'resumePush',
+            context: remoteContext,
+            csrfToken: 'test',
+          })
+          if (
+            replay.error ||
+            (await call(resumed, { operation: 'pendingPushes', context: { workspace: 'firm' } }))
+              .result.length
+          )
+            throw new Error('Replay failed')
+        } finally {
+          resumed.terminate()
+        }
+        const sample = new Uint8Array(1_200_000).fill(71)
+        const file = new File([sample], 'private-receipt.pdf', {
+          type: 'application/pdf',
+          lastModified: 123456,
+        })
+        const storedFile = await call(worker, {
+          operation: 'uploadFile',
+          context: remoteContext,
+          csrfToken: 'test',
+          file,
+        })
+        const downloaded = (
+          await call(other, {
+            operation: 'downloadFile',
+            context: remoteContext,
+            documentId: storedFile.result,
+          })
+        ).result
+        if (
+          !(downloaded instanceof File) ||
+          downloaded.name !== file.name ||
+          downloaded.type !== file.type ||
+          downloaded.lastModified !== file.lastModified
+        )
+          throw new Error('Private file metadata mismatch')
+        const contents = new Uint8Array(await downloaded.arrayBuffer())
+        if (contents.length !== sample.length || !contents.every((byte) => byte === 71))
+          throw new Error('Private file mismatch')
+        const portalSecret = crypto.getRandomValues(new Uint8Array(32))
+        const portalIdentity = (
+          await call(other, {
+            operation: 'recipient',
+            context: remoteContext,
+            keyFile: new File([portalSecret], 'unlock'),
+            portalAccount: 'recipient-a',
+          })
+        ).result
+        const grant = (
+          await call(worker, {
+            operation: 'grantFile',
+            context: remoteContext,
+            documentId: storedFile.result,
+            publicKey: portalIdentity.publicKey,
+            expectedFingerprint: portalIdentity.fingerprint,
+          })
+        ).result
+        const encryptedFile = await (
+          await fetch('/api/v1/documents/doc_test/content', {
+            headers: { 'X-Helvetly-Workspace': 'firm' },
+          })
+        ).json()
+        const openGrant = {
+          operation: 'openGrantedFile',
+          documentId: storedFile.result,
+          context: remoteContext,
+          keyFile: new File([portalSecret], 'unlock'),
+          portalAccount: 'recipient-a',
+          encryptedFile,
+          ...grant,
+          expectedFingerprint: grant.senderFingerprint,
+        }
+        if (grant.privateGrant.length !== 8576) throw new Error('Wrong private grant size')
+        const wrongVersion = Uint8Array.fromBase64(grant.privateGrant)
+        wrongVersion[0] = 1
+        for (const invalid of [grant.privateGrant.slice(4), wrongVersion.toBase64()]) {
+          if (!(await call(other, { ...openGrant, privateGrant: invalid })).error)
+            throw new Error('Accepted malformed portal grant')
+        }
+        if (!(await call(other, { ...openGrant, documentId: 'doc_other' })).error)
+          throw new Error('Accepted grant under another document ID')
+        await call(other, { ...openGrant, operation: 'recipient', portalAccount: 'recipient-b' })
+        if (!(await call(other, { ...openGrant, portalAccount: 'recipient-b' })).error)
+          throw new Error('Another portal login opened the file with the same unlock file')
+        const fromPortal = (await call(other, openGrant)).result
+        if (
+          !(fromPortal instanceof File) ||
+          fromPortal.name !== file.name ||
+          fromPortal.size !== sample.length ||
+          !new Uint8Array(await fromPortal.arrayBuffer()).every((byte) => byte === 71)
+        )
+          throw new Error('Portal file mismatch')
+        if (
+          !(
+            await call(worker, {
+              ...openGrant,
+              keyFile: new File([Uint8Array.from(unlock)], 'unlock'),
+            })
+          ).error ||
+          !(await call(other, { ...openGrant, expectedFingerprint: new Uint8Array(32) })).error
+        )
+          throw new Error('Accepted an unauthorized portal read')
+        const pulled = await call(other, { operation: 'pull', context: remoteContext })
+        if (new TextDecoder().decode(pulled.result) !== 'private-invoice-description')
+          throw new Error('Remote round trip failed')
+        for (const mutation of ['signature', 'version']) {
+          document.cookie = 'tamper=' + mutation + '; Path=/'
+          const rejected = await call(other, { operation: 'pull', context: remoteContext })
+          if (!rejected.error) throw new Error('Accepted modified signed record')
+        }
+        document.cookie = 'tamper=; Max-Age=0; Path=/'
+        const receiverContext = { ...context, workspace: 'recipient-workspace' }
+        const receiver = (await call(other, { operation: 'recipient', context: receiverContext }))
+          .result
+        const sender = (await call(worker, { operation: 'recipient', context })).result
+        const share = {
+          operation: 'share',
+          context: receiverContext,
+          publicKey: receiver.publicKey,
+          expectedFingerprint: receiver.fingerprint,
+          plaintext: Uint8Array.of(7, 0, 255),
+        }
+        const shared = (await call(worker, share)).result
+        const sharedRequest = {
+          operation: 'openShared',
+          context: receiverContext,
+          envelope: shared,
+        }
+        const received = await call(other, sharedRequest)
+        const request = { operation: 'open', context, envelope }
+        const opened = await call(worker, request)
+        return {
+          backup: Array.from(new Uint8Array(firstBackup.result)),
+          remoteContext,
+          received: Array.from(new Uint8Array(received.result)),
+          wrongRecipient: await call(worker, {
+            operation: 'open',
+            context: receiverContext,
+            envelope: shared,
+          }),
+          substituted: await call(worker, { ...share, publicKey: sender.publicKey }),
+          locked: await call(other, { operation: 'load', context, keyFile: undefined }),
+          otherIdentity: await call(other, {
+            operation: 'load',
+            context,
+            keyFile: new File([crypto.getRandomValues(new Uint8Array(32))], 'unlock'),
+          }),
+          overwrite: await call(worker, {
+            operation: 'save',
+            context,
+            plaintext: Uint8Array.of(9),
+          }),
+          bytes: Array.from(new Uint8Array(opened.result)),
+          fields: Object.keys(envelope).sort(),
+          other: await call(other, request),
+          export: await call(worker, { operation: 'export' }),
+        }
+      } finally {
+        worker.terminate()
+        other.terminate()
+      }
+    }, unlock)
+    assert.deepEqual(Object.keys(JSON.parse(uploaded)), ['record', 'revision', 'envelope'])
+    assert.ok(!uploaded.includes('private-receipt.pdf') && !uploaded.includes('application/pdf'))
+    assert.ok(results.locked.error)
+    assert.ok(results.otherIdentity.error)
+    assert.equal(remoteEnvelope.length, 4426 + Buffer.byteLength('private-invoice-description'))
+    assert.equal(remoteEnvelope.includes('private-invoice-description'), false)
+    assert.deepEqual(results.received, [7, 0, 255])
+    assert.ok(results.wrongRecipient.error)
+    assert.ok(results.substituted.error)
+    assert.ok(results.overwrite.error)
+    assert.deepEqual(results.bytes, [42])
+    assert.deepEqual(results.fields, ['ciphertext', 'encapsulation', 'iv'])
+    assert.ok(results.other.error)
+    assert.ok(results.export.error)
+    const restoredProfile = await browser.newContext()
+    try {
+      const recovery = await restoredProfile.newPage()
+      await recovery.goto(page.url())
+      const recovered = await recovery.evaluate(
+        async ({ unlock, backup, context }) => {
+          const worker = new Worker('/private-record.worker.mjs', { type: 'module' })
+          async function call(data) {
+            const channel = new MessageChannel()
+            try {
+              return await new Promise((resolve, reject) => {
+                const timer = setTimeout(() => reject(new Error('Recovery timed out')), 10000)
+                channel.port1.onmessage = (event) => {
+                  clearTimeout(timer)
+                  resolve(event.data)
+                }
+                worker.postMessage(
+                  { context, keyFile: new File([Uint8Array.from(unlock)], 'unlock'), ...data },
+                  [channel.port2],
+                )
+              })
+            } finally {
+              channel.port1.close()
+            }
+          }
+          try {
+            const bytes = Uint8Array.from(backup)
+            const damaged = bytes.slice()
+            damaged[damaged.length - 1] ^= 1
+            for (const request of [
+              { operation: 'pull' },
+              { operation: 'restore', backup: damaged },
+              {
+                operation: 'restore',
+                backup: bytes,
+                keyFile: new File([crypto.getRandomValues(new Uint8Array(32))], 'unlock'),
+              },
+              {
+                operation: 'restore',
+                backup: bytes,
+                context: { ...context, workspace: 'elsewhere' },
+              },
+            ])
+              if (!(await call(request)).error) throw new Error('Unexpected recovery success')
+            if ((await call({ operation: 'restore', backup: bytes })).error)
+              throw new Error('Recovery failed')
+            if (!(await call({ operation: 'restore', backup: bytes })).error)
+              throw new Error('Overwrote existing keys')
+            return new TextDecoder().decode((await call({ operation: 'pull' })).result)
+          } finally {
+            worker.terminate()
+          }
+        },
+        { unlock, backup: results.backup, context: results.remoteContext },
+      )
+      assert.equal(recovered, 'private-invoice-description')
+    } finally {
+      await restoredProfile.close()
+    }
+    await page.reload()
+    const persisted = await page.evaluate(
+      (unlock) =>
+        new Promise((resolve, reject) => {
+          const worker = new Worker('/private-record.worker.mjs', { type: 'module' })
+          const channel = new MessageChannel()
+          const timer = setTimeout(() => reject(new Error('Reload timed out')), 10000)
+          channel.port1.onmessage = ({ data }) => {
+            clearTimeout(timer)
+            worker.terminate()
+            channel.port1.close()
+            resolve(Array.from(new Uint8Array(data.result)))
+          }
+          worker.postMessage(
+            {
+              operation: 'load',
+              keyFile: new File([Uint8Array.from(unlock)], 'unlock'),
+              context: { workspace: 'firm', record: 'invoice', revision: '1' },
+            },
+            [channel.port2],
+          )
+        }),
+      unlock,
+    )
+    assert.deepEqual(persisted, [73])
+    const recipientPage = await browser.newPage()
+    await recipientPage.goto(page.url())
+    const context = {
+      workspace: 'firm',
+      record: crypto.randomUUID(),
+      revision: crypto.randomUUID(),
+    }
+    async function invoke(profile, user, secret, operation, input = {}) {
+      return profile.evaluate(
+        async ({ user, secret, operation, input, context }) => {
+          const worker = new Worker('/private-record.worker.mjs', { type: 'module' })
+          const channel = new MessageChannel()
+          try {
+            const reply = new Promise((resolve, reject) => {
+              worker.onerror = reject
+              channel.port1.onmessage = ({ data }) => resolve(data)
+              channel.port1.onmessageerror = reject
+            })
+            for (const field of ['publicKey', 'expectedFingerprint', 'plaintext']) {
+              if (input[field]) input[field] = Uint8Array.from(input[field]).buffer
+            }
+            worker.postMessage(
+              {
+                operation,
+                context,
+                user,
+                keyFile: new File([Uint8Array.from(secret)], 'unlock'),
+                csrfToken: 'test',
+                ...input,
+              },
+              [channel.port2],
+            )
+            const { result, error } = await reply
+            if (error) return { error }
+            if (result instanceof ArrayBuffer) return Array.from(new Uint8Array(result))
+            if (result && typeof result === 'object')
+              return Object.fromEntries(
+                Object.entries(result).map(([k, v]) => [k, Array.from(new Uint8Array(v))]),
+              )
+            return result
+          } finally {
+            worker.terminate()
+            channel.port1.close()
+          }
+        },
+        { user, secret, operation, input, context },
+      )
+    }
+    const memberSecret = Array.from(crypto.getRandomValues(new Uint8Array(32)))
+    const owner = (op, input) => invoke(page, 'member-a', unlock, op, input)
+    const member = (op, input) => invoke(recipientPage, 'member-b', memberSecret, op, input)
+    const plaintext = Array.from(new TextEncoder().encode('CHF 1081'))
+    assert.equal(await owner('push', { plaintext }), undefined)
+    const recipient = await member('recipient')
+    const grant = await owner('grantInvoiceRevision', {
+      member: 'member-b',
+      publicKey: recipient.publicKey,
+      expectedFingerprint: recipient.fingerprint,
+    })
+    assert.equal(grant.senderFingerprint.length, 32)
+    assert.deepEqual(
+      await member('openGrantedInvoiceRevision', {
+        author: 'member-a',
+        expectedFingerprint: grant.senderFingerprint,
+      }),
+      plaintext,
+    )
+    assert.ok(
+      (
+        await member('openGrantedInvoiceRevision', {
+          author: 'member-a',
+          expectedFingerprint: Array(32).fill(0),
+        })
+      ).error,
+    )
+    await recipientPage.close()
+    const keyShapes = await page.evaluate(async () => {
+      function result(request) {
+        return new Promise((resolve, reject) => {
+          request.onsuccess = () => resolve(request.result)
+          request.onerror = () => reject(request.error)
+        })
+      }
+      const db = await result(indexedDB.open('helvetly-private-record-experiment'))
+      try {
+        const rows = await result(db.transaction('keys').objectStore('keys').getAll())
+        return rows.map((row) => ({
+          fields: Object.keys(row).sort(),
+          encryptedBytes: row.wrapped instanceof ArrayBuffer && row.wrapped.byteLength > 16,
+        }))
+      } finally {
+        db.close()
+      }
+    })
+    assert.ok(keyShapes.length >= 2)
+    for (const row of keyShapes)
+      assert.deepEqual(row, { fields: ['iv', 'spki', 'wrapped'], encryptedBytes: true })
+  } finally {
+    await browser.close()
+  }
+} finally {
+  server.close()
+}

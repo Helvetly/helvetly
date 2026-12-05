@@ -1,4 +1,5 @@
 {
+  "Invalid encrypted file grant.": "Autorizzazione del file cifrato non valida.",
   "A VAT band has no readable rate; check the amounts.": "Aliquota IVA illeggibile. Controlla gli importi.",
   "A VAT band's net and VAT do not add up to its gross.": "Il netto e l’IVA di questa fascia non corrispondono al lordo.",
   "A ZIP is already being prepared. We'll notify you when it's ready.": "È già in preparazione un file ZIP. Ti avviseremo quando sarà pronto.",

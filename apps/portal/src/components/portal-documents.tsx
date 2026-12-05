@@ -30,6 +30,7 @@ import {
 } from './portal-bits'
 import { usePortalParticipant } from './portal-shell'
 import { SignatureList } from './portal-signatures'
+import { PrivateDocumentDownload, PrivateRecipientKey } from './private-recipient-key'
 
 /** Above this many documents a search box helps. */
 const SEARCH_FROM = 7
@@ -96,11 +97,15 @@ export function PortalDocuments() {
                     {sharedText(doc.shared_at, today)}
                   </span>
                 </span>
-                <DownloadLink
-                  href={portalDocumentUrl(doc.id)}
-                  label={translate('download2', { name: documentTitle(doc) })}
-                  text={translate('download')}
-                />
+                {process.env.NEXT_PUBLIC_PRIVATE_FILE_UPLOADS === '1' && doc.has_private_grant ? (
+                  <PrivateDocumentDownload id={doc.id} />
+                ) : (
+                  <DownloadLink
+                    href={portalDocumentUrl(doc.id)}
+                    label={translate('download2', { name: documentTitle(doc) })}
+                    text={translate('download')}
+                  />
+                )}
               </li>
             ))}
           </ul>
@@ -130,6 +135,7 @@ export function PortalDocuments() {
       <PageHeader title={translate('documents')}>
         {translate('filesSharedWithYouAndDocumentsSentForSignature')}
       </PageHeader>
+      {process.env.NEXT_PUBLIC_PRIVATE_FILE_UPLOADS === '1' && <PrivateRecipientKey />}
       {canSign && signatures.isPending ? (
         <Loader className={cn(cardClass, 'min-h-28')} />
       ) : titled ? (

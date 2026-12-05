@@ -9,6 +9,9 @@
         "$TURBO_DEFAULT$",
         "!**/*.test.*",
         "!**/*_test.go",
+        "$TURBO_ROOT$/apps/api/cmd/private-invoice-preview/**",
+        "$TURBO_ROOT$/apps/api/internal/invoicecalc/*.go",
+        "$TURBO_ROOT$/apps/api/go.mod",
         "$TURBO_ROOT$/scripts/check-links.mjs",
         "$TURBO_ROOT$/scripts/language-homes.mjs"
       ],
@@ -32,6 +35,7 @@
         "DOCS_URL",
         "AUTH_DEV_SIGNIN",
         "S3_PROXY_DOWNLOADS",
+        "NEXT_PUBLIC_PRIVATE_FILE_UPLOADS",
         "NEXT_PUBLIC_PLATFORM_URL",
         "NEXT_PUBLIC_DOCS_URL",
         "NEXT_PUBLIC_GA_ID",

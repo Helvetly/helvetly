@@ -11,6 +11,8 @@ import (
 	"math"
 	"net/http"
 	"net/url"
+	"path"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -68,6 +70,10 @@ type handler func(http.ResponseWriter, *http.Request, store.Session) error
 func (s *Service) Register(mux *http.ServeMux) {
 	handle := func(pattern string, h handler) {
 		mux.HandleFunc(pattern, s.auth.SignedIn(func(w http.ResponseWriter, r *http.Request, sess store.Session) {
+			if expected := r.Header.Get("X-Helvetly-Workspace"); expected != "" && expected != sess.Workspace.ID {
+				s.auth.WriteError(w, r, auth.ErrNotFound)
+				return
+			}
 			r = r.WithContext(permissions.DocumentContext(r.Context(), r, sess))
 			if err := h(w, r, sess); err != nil {
 				if errors.Is(err, store.ErrNotFound) {
@@ -595,6 +601,25 @@ func (s *Service) placeFile(q store.Q, ctx context.Context, sess store.Session, 
 	return "", nameTaken("A file", existing, suggestion)
 }
 
+var privateFileObjectName = regexp.MustCompile(`^([0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12})[.]([0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12})[.]json$`)
+
+// The original storage key survives an earlier plaintext rename. Confirm the
+// worker envelope before applying private-file rules to an ordinary JSON upload.
+func (s *Service) hasPrivateFileEnvelope(ctx context.Context, key string) (bool, error) {
+	address := privateFileObjectName.FindStringSubmatch(path.Base(key))
+	if address == nil {
+		return false, nil
+	}
+	obj, err := s.files.Open(ctx, key)
+	if err != nil {
+		return false, err
+	}
+	defer obj.Close()
+	prefix := `{"record":"` + address[1] + `","revision":"` + address[2] + `","envelope":"`
+	data, err := io.ReadAll(io.LimitReader(obj, int64(len(prefix))))
+	return string(data) == prefix, err
+}
+
 func (s *Service) update(w http.ResponseWriter, r *http.Request, sess store.Session) error {
 	var body map[string]json.RawMessage
 	if !s.auth.Decode(w, r, &body) {
@@ -649,6 +674,13 @@ func (s *Service) update(w http.ResponseWriter, r *http.Request, sess store.Sess
 		}
 		name, folder := d.Name, d.FolderID
 		if raw, ok := body["name"]; ok {
+			private, err := s.hasPrivateFileEnvelope(r.Context(), d.ObjectKey)
+			if err != nil {
+				return err
+			}
+			if private {
+				return auth.Error(http.StatusConflict, "private_name_required", http.StatusText(http.StatusConflict), nil)
+			}
 			var typed string
 			if err := json.Unmarshal(raw, &typed); err != nil {
 				return validationFailed(map[string]string{"name": "Enter a name."})
@@ -689,7 +721,16 @@ func (s *Service) copy(w http.ResponseWriter, r *http.Request, sess store.Sessio
 		return errTrashed
 	}
 	id := auth.NewID("doc")
-	key := objectKey(sess, id, src.Name)
+	storageName := src.Name
+	private, err := s.hasPrivateFileEnvelope(r.Context(), src.ObjectKey)
+	if err != nil {
+		return err
+	}
+	if private {
+		// A copy's display name may have a conflict suffix. Keep the envelope address across generations.
+		storageName = path.Base(src.ObjectKey)
+	}
+	key := objectKey(sess, id, storageName)
 	if err := s.db.ReserveObject(r.Context(), sess.Workspace.ID, key, src.Size, true, s.now()); err != nil {
 		return err
 	}
@@ -732,6 +773,11 @@ func (s *Service) download(w http.ResponseWriter, r *http.Request, sess store.Se
 // content serves the bytes through the API (same origin, so pdf.js and thumbnails need no bucket CORS); PDF and
 // images inline, anything else as a download, never sniffed or run by the browser.
 func (s *Service) content(w http.ResponseWriter, r *http.Request, sess store.Session) error {
+	privateCopy := r.Header.Get("X-Helvetly-User") != ""
+	if privateCopy && !auth.PrivateReadScope(w, r, sess) {
+		return nil
+	}
+
 	d, err := s.db.Document(r.Context(), sess.Workspace.ID, r.PathValue("id"))
 	if err != nil {
 		return err
@@ -750,7 +796,9 @@ func (s *Service) content(w http.ResponseWriter, r *http.Request, sess store.Ses
 	h.Set("Content-Disposition", contentDisposition(disposition, d.Name))
 	h.Set("X-Content-Type-Options", "nosniff")
 	h.Set("Content-Security-Policy", "default-src 'none'; sandbox")
-	h.Set("Cache-Control", "private, max-age=300")
+	if !privateCopy {
+		h.Set("Cache-Control", "private, max-age=300")
+	}
 	if d.SHA256 != nil {
 		h.Set("ETag", `"`+*d.SHA256+`"`)
 	}

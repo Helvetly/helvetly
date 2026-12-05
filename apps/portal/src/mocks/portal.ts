@@ -26,7 +26,7 @@ export const portalSession: PortalSession = {
   email: 'anna@example.ch',
   avatar_url: '',
   client: { id: 'cli_1', name: 'Keller AG' },
-  workspace: { name: 'Muster GmbH' },
+  workspace: { id: 'wsp_a', name: 'Muster GmbH' },
   csrf_token: 'portal-csrf',
   clients: [{ id: 'cli_1', name: 'Keller AG', workspace_name: 'Muster GmbH' }],
 }

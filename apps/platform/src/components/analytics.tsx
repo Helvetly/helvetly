@@ -24,6 +24,8 @@ import { useAuthConfig, useLoadedSession } from '@/lib/queries'
  */
 export function Analytics() {
   const pathname = usePathname()
+  // A tag loaded on an earlier route would keep running when the user opens a private document.
+  if (process.env.NEXT_PUBLIC_PRIVATE_FILE_UPLOADS === '1') return null
   if (pathname === '/share' || pathname === '/share/') return null
   return <PageAnalytics pathname={pathname} />
 }

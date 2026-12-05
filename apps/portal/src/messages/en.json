@@ -1,4 +1,11 @@
 {
+  "decryptFile": "Decrypt file",
+  "verifiedSenderFingerprint": "Sender fingerprint confirmed through a separate channel",
+  "privateDownloadFailed": "Could not decrypt this file. Check your access, unlock file and sender fingerprint.",
+  "privateRecipientKey": "Recipient public key",
+  "selectPrivateUnlockFile": "Select your 32-byte unlock file",
+  "privateKeyUnavailable": "Could not open the recipient key.",
+  "confirmPrivateKeyFingerprint": "Confirm this fingerprint with the sender through a separate channel.",
   "accept": " Accept",
   "accepted": "accepted",
   "accountMenu": "Account menu",

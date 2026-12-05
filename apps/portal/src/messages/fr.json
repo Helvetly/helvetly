@@ -1,4 +1,11 @@
 {
+  "decryptFile": "Déchiffrer le fichier",
+  "verifiedSenderFingerprint": "Empreinte de l’expéditeur confirmée séparément",
+  "privateDownloadFailed": "Échec du déchiffrement. Vérifiez votre accès, le fichier de déverrouillage et l’empreinte.",
+  "privateRecipientKey": "Clé publique du destinataire",
+  "selectPrivateUnlockFile": "Sélectionnez votre fichier de déverrouillage de 32 octets",
+  "privateKeyUnavailable": "Impossible d’ouvrir la clé du destinataire.",
+  "confirmPrivateKeyFingerprint": "Confirmez cette empreinte avec l’expéditeur par un canal distinct.",
   "accept": " Accepter",
   "accepted": "accepté",
   "accountMenu": "Menu Compte",

@@ -289,7 +289,7 @@ func (s *Service) getSession(w http.ResponseWriter, r *http.Request, sess store.
 		"email":       sess.Email,
 		"avatar_url":  avatar,
 		"client":      map[string]string{"id": sess.ClientID, "name": sess.ClientName},
-		"workspace":   map[string]string{"name": sess.Workspace.Name},
+		"workspace":   map[string]string{"id": sess.Workspace.ID, "name": sess.Workspace.Name},
 		"csrf_token":  sess.CSRFToken,
 		"clients":     clients,
 		"preview":     preview,

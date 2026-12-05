@@ -1,0 +1,153 @@
+'use client'
+
+import { Button } from '@helvetly/ui/components/button'
+import { Input } from '@helvetly/ui/components/input'
+import { privateFileRequest, supportsPrivateInvoices } from '@helvetly/ui/lib/private-file-request'
+import { useEffect, useState, type FormEvent } from 'react'
+import { PrivateRevisionShare } from '@/components/private-revision-share'
+import { PrivateWorkspaceRecipient } from '@/components/private-workspace-recipient'
+import { getCsrfToken } from '@/lib/api'
+import { translate } from '@/lib/i18n'
+import { useCan } from '@/lib/permissions'
+import { privateInvoicePreview } from '@/lib/private-invoice-preview'
+import { privateFileUploads } from '@/lib/private-file'
+import { useLoadedSession } from '@/lib/queries'
+
+export default function Page() {
+  const session = useLoadedSession()
+  const canRead = useCan('read:expenses')
+  if (!privateFileUploads || !session || !canRead) return null
+  return <Draft key={JSON.stringify([session.workspace.id, session.user.id])} workspace={session.workspace.id} user={session.user.id} />
+}
+
+function Draft({ workspace, user }: { workspace: string; user: string }) {
+  const canWrite = useCan('write:expenses')
+  const [supported, setSupported] = useState<boolean>()
+  const [lineIds, setLineIds] = useState(() => [crypto.randomUUID()])
+  const [draftAddress] = useState(() => ({ record: crypto.randomUUID(), revision: crypto.randomUUID() }))
+  const [busy, setBusy] = useState(false)
+  const [failed, setFailed] = useState(false)
+  const [attachments, setAttachments] = useState<{ url: string; name: string }[]>([])
+  useEffect(() => () => { for (const file of attachments) URL.revokeObjectURL(file.url) }, [attachments])
+  const [ownRevision, setOwnRevision] = useState<{ workspace: string; record: string; revision: string }>()
+  const [saved, setSaved] = useState('')
+  useEffect(() => { void supportsPrivateInvoices().then(setSupported) }, [])
+
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (busy) return
+    const form = event.currentTarget
+    const values = new FormData(form)
+    const key = values.get('key')
+    if (!(key instanceof File) || !key.size) return
+    setBusy(true)
+    setFailed(false)
+    setOwnRevision(undefined)
+    setSaved('')
+    setAttachments([])
+    try {
+      const address = new URLSearchParams(window.location.hash.slice(1))
+      const record = address.get('record') ?? draftAddress.record
+      const revision = address.get('revision') ?? draftAddress.revision
+      const context = { workspace, record, revision }
+      if (!address.has('record')) {
+        if (!canWrite) throw new Error()
+        const receipts = values.getAll('receipt').filter((file): file is File => file instanceof File && file.name !== '')
+        const mode = values.get('amountMode') === 'net' ? 'net' : 'gross'
+        const descriptions = values.getAll('description')
+        const rates = values.getAll('rate')
+        const lines = values.getAll('amount').map((amount, index) => ({
+          amount: String(amount), description: String(descriptions[index]), vat_rate: String(rates[index]),
+        }))
+        const currency = String(values.get('currency'))
+        const percent = String(values.get('deductible'))
+        const totals = await privateInvoicePreview({
+          currency, vat_mode: mode === 'net' ? 'exclusive' : 'inclusive', discount_percent: '0',
+          lines: lines.map(({ description, amount, vat_rate: rate }) => ({ description, quantity: '1', unit_price: amount, unit: null, discount_percent: '0',
+            vat_category: Number(rate) > 0 ? 'S' : 'O', vat_rate: rate,
+            vat_exemption_code: null, vat_exemption_reason: null })),
+        }, new AbortController().signal, percent)
+        const expense = {
+          id: record, status: 'draft', supplier_name: values.get('supplier'), currency,
+          amount_mode: mode, lines,
+          net_total: totals.net_total, vat_total: totals.vat_total, total: totals.total,
+          deductible_percent: percent, deductible_vat: totals.deductible_vat,
+          input_tax: Number(percent) === 0 ? 'none' : Number(percent) === 100 ? 'full' : 'partial',
+          vat_breakdown: totals.vat_breakdown.map(({ rate, taxable_amount, vat_amount }, index) => ({ rate, taxable_amount, vat_amount, deductible_amount: totals.deductible_amounts?.[index] })),
+          receipts_count: receipts.length,
+        }
+        const remember = () => window.history.replaceState(null, '', '#' + new URLSearchParams({ record, revision }))
+        try {
+          await privateFileRequest(key, { operation: 'createExpenseDraft', user, context, expense, receipts, csrfToken: getCsrfToken() })
+        } catch (error) {
+          if (await privateFileRequest(key, { operation: 'pendingExpenseDraft', user, context })) remember()
+          throw error
+        }
+        remember()
+      } else if (!address.has('author') && await privateFileRequest(key, { operation: 'pendingExpenseDraft', user, context })) {
+        await privateFileRequest(key, { operation: 'resumePush', user, context, csrfToken: getCsrfToken() })
+      }
+      const author = address.get('author')
+      const fingerprint = String(values.get('fingerprint') ?? '').trim()
+      if (address.has('author') && (!author || address.get('workspace') !== workspace || !/^[a-f0-9]{64}$/i.test(fingerprint))) throw new Error()
+      const result = await privateFileRequest(key, {
+        operation: author ? 'readGrantedExpense' : 'readExpenseSnapshot', user, context, expenseId: record, includeFiles: true,
+        author, expectedFingerprint: author ? Uint8Array.from(fingerprint.match(/../g)!, pair => parseInt(pair, 16)) : undefined,
+      }) as { expense: unknown; files: File[] }
+      setAttachments(result.files.map(file => ({ url: URL.createObjectURL(file), name: file.name })))
+      if (!author && (result.expense as { id: string }).id === record) setOwnRevision(context)
+      setSaved(JSON.stringify(result.expense, null, 2))
+      form.reset()
+    } catch {
+      setFailed(true)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  if (supported === undefined) return null
+  if (!supported) return <p role="alert">{translate('privateInvoiceCryptoUnavailable')}</p>
+  const existing = new URLSearchParams(window.location.hash.slice(1)).has('record')
+  const recipient = <PrivateWorkspaceRecipient workspace={workspace} user={user} />
+  if (!existing && !canWrite) return <section>
+    <h1>{translate('privateExpenses')}</h1>
+    <p>{translate('openPrivateExpenseLink')}</p>
+    {recipient}
+  </section>
+  return <>
+  <form onSubmit={submit}>
+    <h1>{translate('privateExpenses')}</h1>
+    <fieldset disabled={busy}>
+      {!existing && <>
+        <label>{translate('receipt')} (Σ ≤ 750 kB)<Input name="receipt" type="file" multiple /></label>
+        <label>{translate('supplier')}<Input name="supplier" required /></label>
+        <label>{translate('amount')}<select name="amountMode" defaultValue="gross">
+          <option value="gross">{translate('gross')}</option>
+          <option value="net">{translate('net2')}</option>
+        </select></label>
+        {lineIds.map((id, index) => <div key={id}>
+          <label>{translate('description')}<Input name="description" /></label>
+          <label>{translate('amount')}<Input name="amount" required inputMode="decimal" pattern="[0-9]+([.][0-9]{1,2})?" /></label>
+          <label>{translate('vatRate')} (%)<Input name="rate" defaultValue="0" type="number" min="0" max="100" step="0.01" required /></label>
+          <Button type="button" disabled={lineIds.length === 1} onClick={() => setLineIds(ids => ids.filter(value => value !== id))}>
+            {translate('removeLine', { value1: String(index + 1) })}
+          </Button>
+        </div>)}
+        <Button type="button" disabled={lineIds.length >= 20} onClick={() => setLineIds(ids => [...ids, crypto.randomUUID()])}>
+          {translate('addLine')}
+        </Button>
+        <label>{translate('deductibleShareInPercent')}<Input name="deductible" type="number" min="0" max="100" step="0.01" defaultValue="0" required /></label>
+        <label>{translate('currency')}<Input name="currency" required pattern="[A-Z]{3}" defaultValue="CHF" /></label>
+      </>}
+      {new URLSearchParams(window.location.hash.slice(1)).has('author') && <label>{translate('verifiedSenderFingerprint')}<Input name="fingerprint" required pattern="[a-fA-F0-9]{64}" /></label>}
+      <label>{translate('draftCopyUnlock')}<Input name="key" type="file" required /></label>
+      <Button type="submit">{translate(existing ? 'details' : 'saveDraft')}</Button>
+    </fieldset>
+    {failed && <p role="alert">{translate('draftCopyFailed')}</p>}
+    {attachments.map(file => <a key={file.url} href={file.url} download={file.name}>{file.name}</a>)}
+    {saved && <pre>{saved}</pre>}
+  </form>
+  {ownRevision && canWrite && <PrivateRevisionShare workspace={workspace} user={user} expense={ownRevision} />}
+  {recipient}
+  </>
+}

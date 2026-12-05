@@ -142,6 +142,10 @@ func (s *Service) getLegalForms(w http.ResponseWriter, r *http.Request, sess sto
 }
 
 func (s *Service) getSettings(w http.ResponseWriter, r *http.Request, sess store.Session) error {
+	if !auth.PrivateReadScope(w, r, sess) {
+		return nil
+	}
+
 	set, err := loadSettings(r.Context(), s.db.Q, sess.Workspace.ID)
 	if err != nil {
 		return err

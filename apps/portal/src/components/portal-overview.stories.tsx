@@ -362,7 +362,7 @@ export const LongCompanyName: Story = {
           HttpResponse.json({
             ...portalSession,
             client: { id: 'cli_1', name: 'Keller Beratung und Treuhand AG mit einem langen Namen' },
-            workspace: { name: longSupplier },
+            workspace: { ...portalSession.workspace, name: longSupplier },
           }),
         ),
         http.get(`${P}/profile`, () =>
