@@ -391,3 +391,45 @@ test('copy a booked expense with a multipart receipt and reopen the verified sna
   })
   expect(Buffer.from(digest)).toEqual(createHash('sha256').update(receipt.buffer).digest())
 })
+
+test('leaving a private expense while its save is acknowledged preserves the new page address', async ({ page, api }) => {
+  test.skip(process.env.NEXT_PUBLIC_PRIVATE_FILE_UPLOADS !== '1', 'Requires private workspace build')
+  await api.settings()
+  await page.goto('/expenses/snapshot/')
+  await page.locator('input[name=supplier]').fill('Navigation test')
+  await page.locator('input[name=amount]').fill('10')
+  await page.locator('input[name=key]').setInputFiles({
+    name: 'unlock.key', mimeType: 'application/octet-stream', buffer: randomBytes(32),
+  })
+  await page.evaluate(() => {
+    const post = Worker.prototype.postMessage
+    Worker.prototype.postMessage = function (message, options?: Transferable[] | StructuredSerializeOptions) {
+      if (message.operation === 'createExpenseDraft') {
+        const terminate = this.terminate.bind(this)
+        this.terminate = () => {
+          terminate()
+          setTimeout(() => document.documentElement.dataset.expenseWorkerFinished = 'yes', 0)
+        }
+      }
+      post.call(this, message, Array.isArray(options) ? { transfer: options } : options)
+    }
+  })
+  const saved = Promise.withResolvers<void>()
+  const acknowledge = Promise.withResolvers<void>()
+  await page.context().route('**/expense-draft', async route => {
+    const response = await route.fetch()
+    saved.resolve()
+    await acknowledge.promise
+    await route.fulfill({ response })
+  })
+  try {
+    await page.locator('form button[type=submit]').click()
+    await saved.promise
+    await page.locator('a[href="/expenses"], a[href="/expenses/"]').filter({ visible: true }).first().click()
+    await expect(page).toHaveURL(/\/expenses\/?$/)
+  } finally {
+    acknowledge.resolve()
+  }
+  await expect(page.locator('html')).toHaveAttribute('data-expense-worker-finished', 'yes')
+  expect(new URL(page.url()).hash).toBe('')
+})
