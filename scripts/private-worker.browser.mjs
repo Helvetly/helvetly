@@ -304,6 +304,12 @@ try {
         const opened = await call(worker, request)
         return {
           portal: {
+          documentId: storedFile.result,
+          privateGrant: grant.privateGrant,
+          senderFingerprint: Array.from(new Uint8Array(grant.senderFingerprint)),
+          name: file.name,
+          size: file.size,
+          sha256: new Uint8Array(await crypto.subtle.digest('SHA-256', sample)).toHex(),
           secret: Array.from(portalSecret),
           fingerprint: Array.from(new Uint8Array(portalIdentity.fingerprint)),
           backup: Array.from(new Uint8Array((await call(other, {
@@ -390,6 +396,19 @@ try {
             const identity = await call({ ...account, operation: 'recipient', keyFile: portalRequest.keyFile })
             if (new Uint8Array(identity.result.fingerprint).toString() !== portal.fingerprint.toString())
               throw new Error('Portal recipient changed after restore')
+            const response = await fetch('/api/v1/documents/' + portal.documentId + '/content', {
+              headers: { 'X-Helvetly-Workspace': context.workspace },
+            })
+            if (!response.ok) throw new Error('Encrypted portal document unavailable')
+            const opened = await call({
+              ...account, operation: 'openGrantedFile', keyFile: portalRequest.keyFile,
+              documentId: portal.documentId, encryptedFile: await response.json(),
+              privateGrant: portal.privateGrant, expectedFingerprint: Uint8Array.from(portal.senderFingerprint),
+            })
+            const file = opened.result
+            if (!(file instanceof File) || file.name !== portal.name || file.size !== portal.size ||
+                new Uint8Array(await crypto.subtle.digest('SHA-256', await file.arrayBuffer())).toHex() !== portal.sha256)
+              throw new Error('Restored portal identity failed to recover original document')
             const bytes = Uint8Array.from(backup)
             const damaged = bytes.slice()
             damaged[damaged.length - 1] ^= 1
