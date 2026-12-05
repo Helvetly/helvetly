@@ -282,6 +282,7 @@ export function DocumentsPage() {
   const queryClient = useQueryClient()
   const pinned = usePinnedTabs()
   const session = useSession().data
+  const privateDocuments = session?.workspace.require_private_document_uploads ?? privateFileUploads
   const canDelete = canDeleteForever(session?.role)
   const canWrite = useCan('write:documents')
 
@@ -635,11 +636,11 @@ export function DocumentsPage() {
   }
 
   const upload = async (picked: File[], target: string | null) => {
-    if (!canWrite || picked.length === 0) return
+    if (!canWrite || !session || picked.length === 0) return
     try {
-      if (privateFileUploads) {
+      if (privateDocuments) {
         const key = unlockPicker.current?.files?.[0]
-        if (!key || key.size !== 32 || !session?.workspace.id) {
+        if (!privateFileUploads || !key || key.size !== 32 || !session?.workspace.id) {
           toast.error(translate('privateUnlockFile'))
           return
         }
@@ -660,9 +661,9 @@ export function DocumentsPage() {
   }
 
   const downloadSelected = async (ids: string[]) => {
-    if (!privateFileUploads) return downloadFiles(ids)
+    if (!privateDocuments) return downloadFiles(ids)
     const key = unlockPicker.current?.files?.[0]
-    if (!key || key.size !== 32 || !session?.workspace.id) {
+    if (!privateFileUploads || !key || key.size !== 32 || !session?.workspace.id) {
       toast.error(translate('privateUnlockFile'))
       return
     }
@@ -683,7 +684,7 @@ export function DocumentsPage() {
     try {
       if (folderId) await docsApi.updateFolder(folderId, { name })
       else if (fileId) {
-        if (privateFileUploads) {
+        if (privateDocuments) {
           toast.error(translate('privateRenameUnavailable'))
           return
         }
@@ -1182,7 +1183,7 @@ export function DocumentsPage() {
           event.target.value = ''
         }}
       />
-      {privateFileUploads && canWrite && listing && (
+      {privateFileUploads && privateDocuments && canWrite && listing && (
         <label className="flex items-center gap-2 text-sm">
           {translate('privateUnlockFile')}
           <input

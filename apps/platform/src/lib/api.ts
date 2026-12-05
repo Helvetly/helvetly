@@ -53,6 +53,7 @@ export type Session = {
     logo_url?: string | null
     country?: string
     number_format?: string | null
+    require_private_document_uploads?: boolean
   }
   role: string
   /** What the person may use (`read:clients`, `*:*`); missing until the API sends it: everything. */

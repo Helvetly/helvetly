@@ -83,7 +83,7 @@ func (q Q) CreatePortalSession(ctx context.Context, id, tokenHash, csrf, email, 
 // or a participant), changing the portal address or taking a participant's role ends the session at once.
 func (q Q) PortalSessionByToken(ctx context.Context, tokenHash string, now time.Time) (PortalSession, error) {
 	var s PortalSession
-	err := q.db.QueryRow(ctx, `SELECT s.id, s.csrf_token, s.email, c.id, c.name, w.id, w.name, w.timezone, w.onboarded_at IS NOT NULL, s.last_active_at, s.scoped,
+	err := q.db.QueryRow(ctx, `SELECT s.id, s.csrf_token, s.email, c.id, c.name, w.id, w.name, w.timezone, w.onboarded_at IS NOT NULL, w.require_private_document_uploads, s.last_active_at, s.scoped,
 			coalesce(s.preview_by, ''), coalesce(nullif(u.name, ''), u.email, ''), coalesce(k.id, ''), coalesce(k.name, ''),
 			c.documents_to = 'participants'
 		FROM portal_sessions s
@@ -96,7 +96,7 @@ func (q Q) PortalSessionByToken(ctx context.Context, tokenHash string, now time.
 				ELSE k.id IS NOT NULL AND lower(k.email) = s.email AND `+participantPortal+` END
 			AND c.deleted_at IS NULL AND w.deleted_at IS NULL`, tokenHash, now).
 		Scan(&s.ID, &s.CSRFToken, &s.Email, &s.ClientID, &s.ClientName,
-			&s.Workspace.ID, &s.Workspace.Name, &s.Workspace.Timezone, &s.Workspace.Onboarded, &s.LastActiveAt, &s.Scoped,
+			&s.Workspace.ID, &s.Workspace.Name, &s.Workspace.Timezone, &s.Workspace.Onboarded, &s.Workspace.RequirePrivateDocumentUploads, &s.LastActiveAt, &s.Scoped,
 			&s.PreviewBy, &s.PreviewByName, &s.ParticipantID, &s.ParticipantName, &s.ParticipantsMode)
 	return s, err
 }

@@ -12,7 +12,7 @@ import { usePortalSession } from './portal-shell'
 
 export function PrivateRecipientKey() {
   const session = usePortalSession()
-  if (session.preview) return null
+  if (session.preview || session.workspace.require_private_document_uploads === false) return null
   const account = JSON.stringify([session.client.id, session.email, session.participant?.id])
   return (
     <div key={JSON.stringify([session.workspace.id, account])}>

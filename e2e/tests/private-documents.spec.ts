@@ -2,7 +2,21 @@ import { randomBytes } from 'node:crypto'
 
 import { readFile } from 'node:fs/promises'
 import type { Request } from '@playwright/test'
-import { expect, portalPath, portalURL, signInToPortal, test, text } from './fixtures'
+import { type FinancialAPI, expect, portalPath, portalURL, signInToPortal, test, text } from './fixtures'
+
+async function requirePrivateUploads(api: FinancialAPI) {
+  const session = async () => {
+    const res = await api.request.get('/api/v1/session')
+    await expect(res).toBeOK()
+    return res.json()
+  }
+  const before = await session()
+  expect(before.workspace.require_private_document_uploads).toBe(false)
+  await expect(await api.request.put('/api/v1/private-records/' + before.workspace.id + '/document-upload-policy', {
+    headers: { 'X-CSRF-Token': api.csrf, 'X-Helvetly-User': before.user.id },
+  })).toBeOK()
+  expect((await session()).workspace.require_private_document_uploads).toBe(true)
+}
 
 test('private Documents upload requires an unlock file and downloads the original bytes', async ({
   page,
@@ -13,6 +27,7 @@ test('private Documents upload requires an unlock file and downloads the origina
     'Requires the private Documents build',
   )
   await api.settings()
+  await requirePrivateUploads(api)
   await page.goto('/documents')
   const key = page.getByLabel('Select your 32-byte unlock file for private uploads')
   await expect(key).toBeVisible()
@@ -108,8 +123,6 @@ test('private Documents upload requires an unlock file and downloads the origina
   const chunks: Buffer[] = []
   for await (const chunk of stream!) chunks.push(Buffer.from(chunk))
   expect(Buffer.concat(chunks)).toEqual(file.buffer)
-  const policy = '/api/v1/private-records/' + scoped['X-Helvetly-Workspace'] + '/document-upload-policy'
-  await expect(await api.request.put(policy, { headers: scoped })).toBeOK()
   const plainUpload = (path: string) => api.request.post('/api/v1/documents' + path, {
     headers: { 'X-CSRF-Token': api.csrf }, multipart: { file },
   })
@@ -118,12 +131,16 @@ test('private Documents upload requires an unlock file and downloads the origina
   const created = await api.write('/workspaces', { name: 'Standard uploads', timezone: 'Europe/Zurich' })
   await expect(created).toBeOK()
   api.csrf = (await created.json()).csrf_token
+  const standardWorkspace = (await (await api.request.get('/api/v1/session')).json()).workspace
+  expect(standardWorkspace.id).not.toBe(scoped['X-Helvetly-Workspace'])
+  expect(standardWorkspace.require_private_document_uploads).toBe(false)
   await expect(await plainUpload('')).toBeOK()
 })
 
 for (const recipient of ['client', 'participant']) test(`a portal ${recipient} restores their keys and downloads the shared original in a fresh profile`, async ({ api, browser, page: owner }) => {
-  test.skip(process.env.NEXT_PUBLIC_PRIVATE_FILE_UPLOADS !== '1', 'Requires private Documents build')
+  test.skip(process.env.NEXT_PUBLIC_PRIVATE_FILE_UPLOADS !== '1', 'Requires the experimental private records API')
   await api.settings()
+  await requirePrivateUploads(api)
   const client = await api.client()
   const email = 'recovery-' + randomBytes(8).toString('hex') + '@example.test'
   const participant = recipient === 'participant'

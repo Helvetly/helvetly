@@ -80,6 +80,14 @@ platform and portal with `NEXT_PUBLIC_PRIVATE_FILE_UPLOADS=1` and set
 files retain their original storage format. Copying an existing record leaves its source in place.
 Account emails, workspace membership, roles and session metadata remain readable by the service.
 
+For Documents, a workspace owner enables encrypted uploads with a signed-in
+`PUT /api/v1/private-records/{workspace}/document-upload-policy` carrying the session CSRF token
+and the owner's ID in `X-Helvetly-User`. The platform and portal read
+`workspace.require_private_document_uploads` from their own sessions. Other workspaces continue
+to use the standard uploader. On upgrade, the migration also enables the setting for workspaces
+with an existing document storage key matching the experimental worker's two-UUID filename.
+
+
 The Go server delivers the page that asks for the unlock file and the worker that uses it. An operator
 who controls that server can replace either before the user selects the file. For release inspection,
 run this from the repository root after building both static exports, using a publisher public key

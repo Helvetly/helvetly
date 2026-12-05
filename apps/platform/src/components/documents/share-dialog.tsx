@@ -89,6 +89,8 @@ export function ShareDialog(
   props: ({ file: ShareFile } | { folder: ShareFolder }) & { onClose: () => void },
 ) {
   const { onClose } = props
+  const session = useLoadedSession()
+  const privateShare = !('folder' in props) && (session?.workspace.require_private_document_uploads ?? privateFileUploads)
   const folder = 'folder' in props ? props.folder : null
   const file = 'file' in props ? props.file : null
   const subject: Subject = folder
@@ -144,7 +146,7 @@ export function ShareDialog(
               </div>
             </DialogDescription>
           </DialogHeader>
-          {(!privateFileUploads || folder) && (
+          {!privateShare && (
             <Segmented
               label={translate('documentShareTitle')}
               value={mode}
@@ -156,8 +158,8 @@ export function ShareDialog(
               onChange={setMode}
             />
           )}
-          {mode === 'client' ? (
-            <ClientMode subject={subject} onClose={onClose} />
+          {mode === 'client' || privateShare ? (
+            <ClientMode subject={subject} onClose={onClose} privateShare={privateShare} />
           ) : (
             <LinkMode subject={subject} />
           )}
@@ -181,7 +183,7 @@ function Unshareable() {
 /** What is shared: a file, or a whole folder (`folderShareId`). */
 type Subject = { id: string; folder: boolean; links: DocFile['links'] }
 
-function ClientMode({ subject, onClose }: { subject: Subject; onClose: () => void }) {
+function ClientMode({ subject, onClose, privateShare }: { subject: Subject; onClose: () => void; privateShare: boolean }) {
   const shares = useShares(subject.id)
   const participantShares = useParticipantShares(subject.id)
   const owners = useShareOwners(subject.id).data ?? []
@@ -195,7 +197,6 @@ function ClientMode({ subject, onClose }: { subject: Subject; onClose: () => voi
   // With a participant chosen, the file goes to that person of the company only (never expiring).
   const session = useLoadedSession()
   const workspace = session?.workspace.id
-  const privateShare = privateFileUploads && !subject.folder
   const [unlock, setUnlock] = useState<File>()
   const [publicKey, setPublicKey] = useState('')
   const [fingerprint, setFingerprint] = useState('')
