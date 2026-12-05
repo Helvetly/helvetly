@@ -19,14 +19,19 @@ func (s *Store) AddPrivateRevision(ctx context.Context, workspace, user, record,
 }
 
 func (q Q) AddPrivateRevisionTx(ctx context.Context, workspace, user, record, revision string, envelope []byte, resource string) (bool, error) {
-	if _, err := q.db.Exec(ctx, `SELECT pg_advisory_xact_lock(hashtextextended($1,0))`, "private-record/"+workspace+"/"+record); err != nil {
+	if err := q.lockPrivateRecord(ctx, workspace, record); err != nil {
 		return false, err
 	}
 	tag, err := q.db.Exec(ctx, `INSERT INTO private_record_revisions (workspace_id,created_by,record_id,revision_id,envelope,read_resource)
  SELECT $1,$2,$3,$4,$5,$6 WHERE NOT EXISTS (
- SELECT 1 FROM private_record_revisions WHERE workspace_id=$1 AND record_id=$3 AND (created_by IS DISTINCT FROM $2 OR (read_resource <> '' AND read_resource <> $6)))
+ SELECT 1 FROM private_record_revisions WHERE workspace_id=$1 AND record_id=$3 AND (invoice_number_tag IS NOT NULL OR created_by IS DISTINCT FROM $2 OR (read_resource <> '' AND read_resource <> $6)))
  ON CONFLICT DO NOTHING`, workspace, user, record, revision, envelope, resource)
 	return tag.RowsAffected() == 1, err
+}
+
+func (q Q) lockPrivateRecord(ctx context.Context, workspace, record string) error {
+	_, err := q.db.Exec(ctx, `SELECT pg_advisory_xact_lock(hashtextextended($1,0))`, "private-record/"+workspace+"/"+record)
+	return err
 }
 
 // ReplayPrivateRevision only acknowledges identical ciphertext under the requested
@@ -149,6 +154,9 @@ func (q Q) RevokePrivateRevisionGrant(ctx context.Context, workspace, author, re
 // AppendGrantedInvoiceRevision serializes against revocation and uses the unique
 // parent index to resolve competing edits. Exact retries match the original parent.
 func (q Q) AppendGrantedInvoiceRevision(ctx context.Context, workspace, user, record, parent, revision string, envelope, numberTag []byte) (bool, error) {
+	if err := q.lockPrivateRecord(ctx, workspace, record); err != nil {
+		return false, err
+	}
 	// An author can extend their own signed revision. For any other author,
 	// hold the grant lock until the new revision is committed.
 	var allowed bool
@@ -161,7 +169,9 @@ func (q Q) AppendGrantedInvoiceRevision(ctx context.Context, workspace, user, re
 		return false, err
 	}
 	tag, err := q.db.Exec(ctx, `WITH appended AS (INSERT INTO private_record_revisions(workspace_id,created_by,record_id,parent_revision_id,revision_id,envelope,read_resource,invoice_number_tag)
- VALUES ($1,$2,$3,$4,$5,$6,'invoices',$7) ON CONFLICT DO NOTHING RETURNING workspace_id,record_id,parent_revision_id)
+ SELECT $1,$2,$3,$4,$5,$6,'invoices',$7 WHERE NOT EXISTS (
+			SELECT 1 FROM private_record_revisions WHERE workspace_id=$1 AND record_id=$3 AND invoice_number_tag IS NOT NULL)
+		ON CONFLICT DO NOTHING RETURNING workspace_id,record_id,parent_revision_id)
  UPDATE private_record_revisions r SET read_resource='invoices' FROM appended a WHERE (r.workspace_id,r.record_id,r.revision_id)=(a.workspace_id,a.record_id,a.parent_revision_id)`, workspace, user, record, parent, revision, envelope, numberTag)
 	if err != nil || tag.RowsAffected() == 1 {
 		return tag.RowsAffected() == 1, err

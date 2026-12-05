@@ -276,6 +276,13 @@ func TestPrivateInvoiceClaimReplay(t *testing.T) {
 			t.Fatalf("claim %x: %t, %v", tc.tag, ok, err)
 		}
 	}
+	const later = "00000000-0000-4000-8000-000000000004"
+	if ok, err := q.AppendGrantedInvoiceRevision(ctx, "ws", "usr", record, child, later, envelope, nil); err != nil || ok {
+		t.Fatalf("edit after issue: %t, %v", ok, err)
+	}
+	if ok, err := q.AddPrivateRevisionTx(ctx, "ws", "usr", record, later, envelope, "invoices"); err != nil || ok {
+		t.Fatalf("personal write after issue: %t, %v", ok, err)
+	}
 }
 
 func TestConcurrentPrivateInvoiceNumberClaim(t *testing.T) {
