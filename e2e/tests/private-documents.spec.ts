@@ -46,7 +46,14 @@ test('a read-only member sees the workspace upload policy and cannot enable it',
     expect((await uploaded).status()).toBe(201)
     await expect(await role(['read:documents'])).toBeOK()
     await reader.page.reload()
-    await reader.page.getByLabel('Unlock file', { exact: true }).setInputFiles(key)
+    const backup = reader.page.locator('details').filter({ has: reader.page.locator('summary', { hasText: 'Encrypted key backup' }) })
+    await backup.locator('summary').click()
+    await backup.getByLabel('Unlock file', { exact: true }).setInputFiles(key)
+    const exported = reader.page.waitForEvent('download')
+    await backup.getByRole('button', { name: 'Download' }).click()
+    const keyBackup = await readFile((await (await exported).path())!)
+    await backup.locator('summary').click()
+    await reader.page.getByLabel('Unlock file', { exact: true }).first().setInputFiles(key)
     const listing = await reader.api.request.get('/api/v1/documents')
     const [saved] = (await listing.json()).data
     await reader.page.getByText(saved.name, { exact: true }).first().click({ button: 'right' })
@@ -55,6 +62,22 @@ test('a read-only member sees the workspace upload policy and cannot enable it',
     const item = await downloaded
     expect(item.suggestedFilename()).toBe(file.name)
     expect(await readFile((await item.path())!)).toEqual(file.buffer)
+    const fresh = await browser.newContext({ baseURL, storageState: { cookies: await reader.context.cookies(), origins: [] } })
+    try {
+      const restoredPage = await fresh.newPage()
+      await restoredPage.goto('/documents')
+      const restore = restoredPage.locator('details').filter({ has: restoredPage.locator('summary', { hasText: 'Encrypted key backup' }) })
+      await restore.locator('summary').click()
+      await restore.getByLabel('Unlock file', { exact: true }).setInputFiles(key)
+      await restore.getByLabel('Encrypted key backup', { exact: true }).setInputFiles({ ...key, buffer: keyBackup })
+      await restore.getByRole('button', { name: 'Restore' }).click()
+      await expect(restore.getByRole('status')).toHaveText('Done')
+      await restoredPage.getByLabel('Unlock file', { exact: true }).first().setInputFiles(key)
+      await restoredPage.getByText(saved.name, { exact: true }).first().click({ button: 'right' })
+      const recovered = restoredPage.waitForEvent('download')
+      await restoredPage.getByRole('menuitem', { name: /Download/ }).click()
+      expect(await readFile((await (await recovered).path())!)).toEqual(file.buffer)
+    } finally { await fresh.close() }
     const document = '/api/v1/documents/' + saved.id
     for (const path of [document + '/download', document + '/content']) {
       const allowed = await reader.api.request.get(path, { maxRedirects: 0 })

@@ -95,6 +95,7 @@ import { FillTemplateDrawer } from '@/components/templates/fill-drawer'
 import { TemplateEditor } from '@/components/templates/template-editor'
 import { TemplatesView } from '@/components/templates/templates-view'
 import { useAI } from '@/lib/ai'
+import { PrivateKeyBackup } from '@/components/invoices/private-key-backup'
 import { ApiError, errorMessage, getCsrfToken } from '@/lib/api'
 import {
   ACCEPT,
@@ -1237,6 +1238,10 @@ export function DocumentsPage() {
             type="file"
           />
         </label>
+      )}
+      {privateFileUploads && privateDocuments && session && (canRead || canWrite) && listing && (
+        <PrivateKeyBackup key={JSON.stringify([session.workspace.id, session.user.id])}
+          workspace={session.workspace.id} user={session.user.id} scanInvoices={false} />
       )}
       <PageHeader
         tabs={[translate('allFiles'), ...headerTabs.map(tabLabel)]}
