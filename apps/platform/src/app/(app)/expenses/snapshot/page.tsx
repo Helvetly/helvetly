@@ -6,6 +6,7 @@ import { privateFileRequest, supportsPrivateInvoices } from '@helvetly/ui/lib/pr
 import { useEffect, useState, type FormEvent } from 'react'
 import { PrivateRevisionShare } from '@/components/private-revision-share'
 import { PrivateWorkspaceRecipient } from '@/components/private-workspace-recipient'
+import { RATE_SOURCES } from '@/lib/expenses'
 import { getCsrfToken } from '@/lib/api'
 import { translate } from '@/lib/i18n'
 import { useCan } from '@/lib/permissions'
@@ -62,6 +63,8 @@ function Draft({ workspace, user }: { workspace: string; user: string }) {
         const currency = String(values.get('currency'))
         const baseCurrency = String(values.get('baseCurrency'))
         const paid = currency === baseCurrency ? undefined : String(values.get('paidBaseTotal') || '') || undefined
+        const documentDate = values.get('documentDate') || null
+        const rateDate = values.get('rateDate') || (paid ? documentDate : null)
         const exchangeRate = currency === baseCurrency ? '1' : String(values.get('exchangeRate'))
         const percent = String(values.get('deductible'))
         const totals = await privateInvoicePreview({
@@ -72,6 +75,9 @@ function Draft({ workspace, user }: { workspace: string; user: string }) {
         }, new AbortController().signal, percent, exchangeRate, paid)
         const expense = {
           id: record, status: 'draft', supplier_name: values.get('supplier'), currency,
+          document_date: documentDate,
+          exchange_rate_source: currency === baseCurrency ? null : paid ? 'paid_amount' : values.get('rateSource'),
+          exchange_rate_date: currency === baseCurrency ? null : rateDate,
           exchange_rate: totals.exchange_rate, paid_base_total: paid ?? null, base: { ...totals.base, currency: baseCurrency },
           amount_mode: mode, lines,
           net_total: totals.net_total, vat_total: totals.vat_total, total: totals.total,
@@ -124,6 +130,7 @@ function Draft({ workspace, user }: { workspace: string; user: string }) {
     <fieldset disabled={busy}>
       {!existing && <>
         <label>{translate('receipt')} (Σ ≤ 750 kB)<Input name="receipt" type="file" multiple /></label>
+        <label>{translate('receiptDate')}<Input name="documentDate" type="date" /></label>
         <label>{translate('supplier')}<Input name="supplier" required /></label>
         <label>{translate('amount')}<select name="amountMode" defaultValue="gross">
           <option value="gross">{translate('gross')}</option>
@@ -144,6 +151,10 @@ function Draft({ workspace, user }: { workspace: string; user: string }) {
         <label>{translate('currency')}<Input name="currency" required pattern="[A-Z]{3}" defaultValue="CHF" /></label>
         <label>{translate('expenseBaseCurrency')}<Input name="baseCurrency" required pattern="[A-Z]{3}" defaultValue="CHF" /></label>
         <label>{translate('exchangeRate')}<Input name="exchangeRate" required pattern="[0-9]+([.][0-9]{1,6})?" defaultValue="1" /></label>
+        <label>{translate('rateDate')}<Input name="rateDate" type="date" /></label>
+        <label>{translate('source')}<select name="rateSource" defaultValue="manual">
+          {RATE_SOURCES.map(source => <option key={source.value} value={source.value}>{source.label}</option>)}
+        </select></label>
         <label>{translate('amountPaidBaseCurrency')}<Input name="paidBaseTotal" inputMode="decimal" pattern="[0-9]+([.][0-9]{1,2})?" /></label>
       </>}
       {new URLSearchParams(window.location.hash.slice(1)).has('author') && <label>{translate('verifiedSenderFingerprint')}<Input name="fingerprint" required pattern="[a-fA-F0-9]{64}" /></label>}
