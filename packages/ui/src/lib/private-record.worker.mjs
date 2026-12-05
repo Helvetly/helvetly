@@ -647,7 +647,8 @@ async function localOperation(data) {
     return openRecord(keys.privateKey, data.context, data.envelope)
   }
   if (data.operation === 'load') {
-    return openRecord(keys.privateKey, data.context, await read('records', id))
+    const stored = await read('records', id) ?? (memberRecord && await read('records', legacyAddress))
+    return openRecord(keys.privateKey, data.context, stored)
   }
   let plaintext = data.plaintext
   if (upload) {
