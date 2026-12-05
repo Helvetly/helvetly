@@ -1,4 +1,4 @@
-import { randomBytes } from 'node:crypto'
+import { randomBytes, randomUUID } from 'node:crypto'
 import { readFile } from 'node:fs/promises'
 import { expect, join, signIn, test, text } from './fixtures'
 
@@ -232,8 +232,13 @@ test('two profiles with restored keys initialize one private settings revision',
       const { data: [series] } = await historical.json()
       expect(series).toMatchObject({ series: 'invoice', sequence: '1' })
       const workerURL = (await recipientWorker).url()
+      const draft = { workspace, record: randomUUID(), revision: randomUUID() }
+      await reader.page.evaluate(runNumberingWorker, { workerURL, bytes: Array.from(readerKey.buffer), message: {
+        operation: 'createInvoiceDraft', context: draft, user: reader.id, csrfToken: reader.api.csrf, invoiceId: draft.record,
+        invoice: { ...legacyDraft, id: draft.record },
+      } })
       const advance = () => reader.page.evaluate(runNumberingWorker, { workerURL,
-        bytes: Array.from(readerKey.buffer), message: { operation: 'openGrantedCounterAdvance', issueDate: text(legacyDraft.issue_date),
+        bytes: Array.from(readerKey.buffer), message: { operation: 'openGrantedCounterAdvance', draft, invoiceId: draft.record, issueDate: '2099-12-01',
           context: { workspace, record, revision }, user: reader.id, author: ownerSession.user.id,
           expectedFingerprint: Array.from(Buffer.from(sender, 'hex')), series: series.series, year: series.year } })
       expect(await advance()).toMatchObject({ sequence: '2', revision: '2', closedMonths: [] })

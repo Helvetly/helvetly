@@ -760,14 +760,27 @@ try {
     const counters = await owner('initializeCounterState', { context: numbering })
     assert.equal(counters.revision, '1')
     currentCounter = counters
-    const fromAPI = await member('openGrantedCounterAdvance', { ...memberTagInput, series: 'invoice', year: 0 })
+    async function numberingDraft(profile, issue_date) {
+      const draft = { workspace: 'firm', record: crypto.randomUUID(), revision: crypto.randomUUID() }
+      const invoice = { id: draft.record, status: 'draft', lines: [], issue_date }
+      const prior = remoteEnvelope
+      assert.equal(await profile('push', { context: draft, plaintext: Array.from(new TextEncoder().encode(
+        JSON.stringify({ type: 'invoice-draft', version: 1, invoice }))) }), undefined)
+      settingsRoots.set('/api/v1/private-records/firm/' + draft.record + '/' + draft.revision, { bytes: remoteEnvelope })
+      remoteEnvelope = prior
+      return { draft, invoiceId: invoice.id }
+    }
+    const openDraft = await numberingDraft(member, '2026-02-01')
+    const closedDraft = await numberingDraft(member, '2026-01-31')
+    const fromAPI = await member('openGrantedCounterAdvance', { ...memberTagInput, ...openDraft, series: 'invoice', year: 0 })
     assert.deepEqual(fromAPI.closedMonths, ['2026-01'])
-    assert.ok((await member('openGrantedCounterAdvance', { ...memberTagInput, series: 'invoice', year: 0, issueDate: '2026-01-31' })).error)
+    assert.ok((await member('openGrantedCounterAdvance', { ...memberTagInput, ...openDraft, series: 'invoice', year: 0, ...closedDraft, issueDate: '2026-02-01' })).error)
+    assert.ok((await member('openGrantedCounterAdvance', { ...memberTagInput, ...openDraft, series: 'invoice', year: 2025 })).error)
     assert.equal(fromAPI.sequence, '9007199254740994')
     currentCounter = { ...counters, revision: '2' }
-    assert.ok((await member('openGrantedCounterAdvance', { ...memberTagInput, series: 'invoice', year: 0 })).error)
+    assert.ok((await member('openGrantedCounterAdvance', { ...memberTagInput, ...openDraft, series: 'invoice', year: 0 })).error)
     currentCounter = fromAPI
-    const nextCounter = await owner('advanceCounterState', { ...tagInput, issueDate: '2026-02-01', series: 'invoice', year: 2026 })
+    const nextCounter = await owner('advanceCounterState', { ...tagInput, ...await numberingDraft(owner, '2026-02-01'), series: 'invoice', year: 2026 })
     assert.equal(nextCounter.sequence, '1')
     const third = await browser.newPage()
     try {
