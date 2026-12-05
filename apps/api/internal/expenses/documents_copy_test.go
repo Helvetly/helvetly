@@ -74,6 +74,11 @@ func TestReceiptIsCopiedToDocumentsAndFollowsCategoryChange(t *testing.T) {
 	if linked != 1 {
 		t.Fatalf("links: %d", linked)
 	}
+	var originMatches bool
+	if err := e.raw.QueryRow(t.Context(), `SELECT EXISTS (SELECT FROM documents d JOIN expense_receipts r
+		ON r.id=d.receipt_origin_id WHERE d.id=$1 AND r.expense_id=$2)`, list[0].ID, x.ID).Scan(&originMatches); err != nil || !originMatches {
+		t.Fatalf("automatic copy lacks its receipt origin: %v", err)
+	}
 
 	e.do(b, "PATCH", "/api/v1/expenses/"+x.ID, map[string]any{"document_date": "2026-02-15"}, 200, nil)
 	if got := e.docs(ws)[0]; got.Name != list[0].Name || !slices.Equal(got.Folder, list[0].Folder) || !slices.Contains(got.Tags, "year-2026-02") || slices.Contains(got.Tags, "year-2026-11") {
@@ -196,6 +201,10 @@ func TestReceiptReusesExistingDocument(t *testing.T) {
 	}
 	if len(e.files.receiptKeys()) != 1 {
 		t.Fatalf("the receipt object is the expense's own: %v", e.files.keys())
+	}
+	var origin *string
+	if err := e.raw.QueryRow(t.Context(), `SELECT receipt_origin_id FROM documents WHERE id=$1`, id).Scan(&origin); err != nil || origin != nil {
+		t.Fatalf("reused document acquired a receipt origin: %v, %v", origin, err)
 	}
 	// Deleting the receipt keeps the Document and only drops the link.
 	var rc struct{ Data []struct{ ID string } }

@@ -13,7 +13,7 @@ import (
 	"helvetly.com/api/internal/store"
 )
 
-func expenseDraftETag(ctx context.Context, q store.Q, expense store.Expense) (string, error) {
+func expenseDraftETag(ctx context.Context, q store.Q, workspace string, expense store.Expense) (string, error) {
 	receipts, err := q.Receipts(ctx, expense.ID)
 	if err != nil {
 		return "", err
@@ -27,10 +27,15 @@ func expenseDraftETag(ctx context.Context, q store.Q, expense store.Expense) (st
 	for _, file := range receipts {
 		versions = append(versions, receiptVersion{Receipt: file, Digest: file.SHA256, Key: file.ObjectKey})
 	}
+	documents, err := q.ExpenseDocuments(ctx, workspace, expense.ID)
+	if err != nil {
+		return "", err
+	}
 	encoded, err := json.Marshal(struct {
-		Expense  store.Expense
-		Receipts []receiptVersion
-	}{expense, versions})
+		Expense   store.Expense
+		Receipts  []receiptVersion
+		Documents []store.ExpenseDocument
+	}{expense, versions, documents})
 	if err != nil {
 		return "", err
 	}
@@ -90,7 +95,7 @@ func (s *Service) migrateDraft(w http.ResponseWriter, r *http.Request, sess stor
 			return err
 		}
 		localize(language(r), expense.Category)
-		version, err := expenseDraftETag(ctx, q, expense)
+		version, err := expenseDraftETag(ctx, q, workspace, expense)
 		if err != nil {
 			return err
 		}

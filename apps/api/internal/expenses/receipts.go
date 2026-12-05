@@ -358,7 +358,8 @@ func (s *Service) fileCopy(ctx context.Context, q store.Q, sess store.Session, e
 	sum := u.receipt.SHA256
 	// One timestamp for file and link marks this copy as made with the receipt (see ExpenseDocument.OwnCopy).
 	if err := q.CreateDocument(ctx, ws, sess.User.ID, store.Document{ID: u.docID, Name: name, FolderID: &folder,
-		Size: u.receipt.Size, ContentType: u.receipt.ContentType, SHA256: &sum, ObjectKey: u.docKey(ws), CreatedAt: now}); err != nil {
+		Size: u.receipt.Size, ContentType: u.receipt.ContentType, SHA256: &sum, ObjectKey: u.docKey(ws), CreatedAt: now,
+		ReceiptOriginID: u.receipt.ID}); err != nil {
 		return "", err
 	}
 	if err := q.AddDocumentLink(ctx, ws, u.docID, "expense", e.ID, sess.User.ID, now); err != nil {

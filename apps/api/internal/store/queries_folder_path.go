@@ -57,11 +57,15 @@ type ExpenseDocument struct {
 	FolderID *string
 	Tags     []string
 	OwnCopy  bool // made with the receipt itself: its link and the file share one timestamp
+
+	ReceiptOriginID *string
+	ObjectKey       string
 }
 
 // ExpenseDocuments: the live, non-HR files linked to the expense.
 func (q Q) ExpenseDocuments(ctx context.Context, workspaceID, expenseID string) ([]ExpenseDocument, error) {
-	rows, err := q.db.Query(ctx, `SELECT d.id, d.name, d.sha256, d.folder_id, d.tags, l.created_at = d.created_at FROM documents d
+	rows, err := q.db.Query(ctx, `SELECT d.id, d.name, d.sha256, d.folder_id, d.tags, l.created_at = d.created_at,
+		d.receipt_origin_id, d.object_key FROM documents d
 		JOIN document_links l ON l.document_id = d.id AND l.target_type = 'expense' AND l.target_id = $2
 		WHERE d.workspace_id = $1 AND d.deleted_at IS NULL AND NOT d.hr_private ORDER BY d.id`, workspaceID, expenseID)
 	if err != nil {
@@ -71,7 +75,7 @@ func (q Q) ExpenseDocuments(ctx context.Context, workspaceID, expenseID string) 
 	var out []ExpenseDocument
 	for rows.Next() {
 		var d ExpenseDocument
-		if err := rows.Scan(&d.ID, &d.Name, &d.SHA256, &d.FolderID, &d.Tags, &d.OwnCopy); err != nil {
+		if err := rows.Scan(&d.ID, &d.Name, &d.SHA256, &d.FolderID, &d.Tags, &d.OwnCopy, &d.ReceiptOriginID, &d.ObjectKey); err != nil {
 			return nil, err
 		}
 		out = append(out, d)

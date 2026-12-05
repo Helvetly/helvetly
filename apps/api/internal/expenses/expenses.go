@@ -175,7 +175,7 @@ func (s *Service) respond(w http.ResponseWriter, r *http.Request, sess store.Ses
 	}
 	localize(language(r), e.Category)
 	if e.Status == "draft" && r.Method == http.MethodGet {
-		version, err := expenseDraftETag(r.Context(), s.db.Q, e)
+		version, err := expenseDraftETag(r.Context(), s.db.Q, sess.Workspace.ID, e)
 		if err != nil {
 			return err
 		}

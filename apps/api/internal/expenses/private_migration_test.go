@@ -103,7 +103,13 @@ func TestPrivateExpenseDraftMigration(t *testing.T) {
 	if err := e.raw.QueryRow(ctx, `DELETE FROM document_links WHERE target_type='expense' AND target_id=$1 RETURNING document_id`, attached.ID).Scan(&document); err != nil {
 		t.Fatal(err)
 	}
+	finalize(owner, attachedVersion, http.StatusPreconditionFailed)
+	attachedVersion = version()
 	finalize(owner, attachedVersion, http.StatusConflict) // an unlinked copy still exists
+	if _, err := e.raw.Exec(ctx, `UPDATE documents SET sha256=repeat('a',64) WHERE id=$1`, document); err != nil {
+		t.Fatal(err)
+	}
+	finalize(owner, attachedVersion, http.StatusConflict) // the copy retains its receipt origin
 	var copyKey string
 	if err := e.raw.QueryRow(ctx, `DELETE FROM documents WHERE workspace_id=$1 AND id=$2 RETURNING object_key`, owner.workspace, document).Scan(&copyKey); err != nil {
 		t.Fatal(err)
@@ -158,5 +164,13 @@ func TestExpenseDraftVersionBindsReceiptDigest(t *testing.T) {
 	}
 	if got := after.Header.Get("ETag"); got == "" || got == beforeTag {
 		t.Fatalf("draft version did not change with the receipt digest: %s", got)
+	}
+	if _, err := e.raw.Exec(t.Context(), `UPDATE documents SET object_key=object_key || '.replaced'
+		WHERE receipt_origin_id IN (SELECT id FROM expense_receipts WHERE expense_id=$1)`, draft.ID); err != nil {
+		t.Fatal(err)
+	}
+	changed, updated := e.send(owner, "GET", route, nil, "")
+	if got := changed.Header.Get("ETag"); changed.StatusCode != http.StatusOK || !bytes.Equal(original, updated) || got == "" || got == after.Header.Get("ETag") {
+		t.Fatalf("replacing the linked object did not only change the draft version: %d %s %s", changed.StatusCode, got, updated)
 	}
 }

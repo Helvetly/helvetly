@@ -649,7 +649,8 @@ func (q Q) DeleteMigratedExpenseDraft(ctx context.Context, workspace, owner, exp
 		AND e.status='draft' AND e.deleted_at IS NULL
   AND NOT EXISTS (SELECT FROM originals f WHERE e.source<>'manual' OR f.workspace_id<>$1 OR f.sha256 IS NULL
     OR NOT starts_with(f.object_key, 'workspaces/' || $1 || '/expenses/' || e.id || '/' || f.id || '/')
-    OR EXISTS (SELECT FROM documents d WHERE d.object_key=f.object_key OR (d.workspace_id=$1 AND d.sha256=f.sha256))
+    OR EXISTS (SELECT FROM documents d WHERE d.receipt_origin_id=f.id OR d.object_key=f.object_key
+       OR (d.workspace_id=$1 AND d.sha256=f.sha256))
     OR EXISTS (SELECT FROM object_retention r WHERE r.object_key=f.object_key
        AND (greatest(r.requested_until,r.locked_until) IS NULL OR greatest(r.requested_until,r.locked_until)>$5)))
 		AND NOT EXISTS (SELECT FROM document_links WHERE workspace_id=$1 AND target_type='expense' AND target_id=e.id)
