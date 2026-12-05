@@ -427,7 +427,7 @@ async function localOperation(data) {
           grantMember || openMember || classifyDraft
             ? { 'X-Helvetly-User': data.user }
             : download
-              ? { 'X-Helvetly-Workspace': workspace }
+              ? { 'X-Helvetly-Workspace': workspace, 'X-Helvetly-User': data.user }
               : {},
       })
       if (!response.ok) throw new Error('Private record read failed')
@@ -656,7 +656,7 @@ async function localOperation(data) {
       const response = await fetch('/api/v1/documents', {
         method: 'POST',
         redirect: 'error',
-        headers: { 'X-CSRF-Token': data.csrfToken, 'X-Helvetly-Workspace': workspace },
+        headers: { 'X-CSRF-Token': data.csrfToken, 'X-Helvetly-Workspace': workspace, 'X-Helvetly-User': data.user },
         body: form,
       })
       if (!response.ok) throw new Error('Private upload failed')

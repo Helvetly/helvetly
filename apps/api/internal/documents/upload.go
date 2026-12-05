@@ -22,6 +22,9 @@ func contentDisposition(kind, name string) string {
 
 // upload hashes the spooled multipart file before storing it; matching uploads serialize across APIs and instances.
 func (s *Service) upload(w http.ResponseWriter, r *http.Request, sess store.Session) error {
+	if r.Header.Get("X-Helvetly-User") != "" && !auth.PrivateReadScope(w, r, sess) {
+		return nil
+	}
 	form, h, err := s.parseUpload(w, r)
 	if form != nil {
 		defer func() { _ = form.RemoveAll() }()

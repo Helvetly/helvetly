@@ -48,6 +48,16 @@ test('private Documents upload requires an unlock file and downloads the origina
   await picker.setInputFiles(file)
   const response = await uploaded
   expect(response.status()).toBe(201)
+  const uploadHeaders = response.request().headers()
+  expect(uploadHeaders['x-helvetly-user']).toBeTruthy()
+  const wrongAccount = {
+    'X-CSRF-Token': api.csrf,
+    'X-Helvetly-Workspace': uploadHeaders['x-helvetly-workspace']!,
+    'X-Helvetly-User': 'another-member',
+  }
+  expect((await api.request.post('/api/v1/documents', { headers: wrongAccount, multipart: {
+    file: { name: 'wrong-account.txt', mimeType: 'text/plain', buffer: Buffer.from('different account') },
+  } })).status()).toBe(403)
   expect(writes).toBe(1)
   const listing = await api.request.get('/api/v1/documents')
   await expect(listing).toBeOK()
@@ -55,6 +65,7 @@ test('private Documents upload requires an unlock file and downloads the origina
   const entries = records.filter((entry) => /^[0-9a-f-]{36}\.[0-9a-f-]{36}\.json$/.test(entry.name))
   expect(entries).toHaveLength(1)
   const id = entries[0]!.id
+  expect((await api.request.get('/api/v1/documents/' + id + '/content', { headers: wrongAccount })).status()).toBe(403)
   const stored = await api.request.get('/api/v1/documents/' + id + '/content')
   await expect(stored).toBeOK()
   const encoded = await stored.json()
