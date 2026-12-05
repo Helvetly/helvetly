@@ -595,20 +595,59 @@ self.onmessage = async ({ data, ports }) => {
         const { workspace } = data.context
         if (typeof data.expenseId !== 'string' || !/^[a-zA-Z0-9_-]+$/.test(data.expenseId))
           throw new Error('Invalid expense ID')
-        const response = await fetch('/api/v1/expenses/' + data.expenseId, {
-          cache: 'no-store',
-          redirect: 'error',
-          headers: { 'X-Helvetly-Workspace': workspace, 'X-Helvetly-User': data.user },
-        })
-        if (!response.ok || response.headers.get('X-Helvetly-Workspace') !== workspace)
-          throw new Error('Expense unavailable')
-        const expense = (await response.json()).data
-        if (expense?.id !== data.expenseId || expense.receipts_count !== 0)
-          throw new Error('Expense requires receipt migration')
+        const base = '/api/v1/expenses/' + data.expenseId
+        async function source(suffix = '') {
+          const response = await fetch(base + suffix, {
+            cache: 'no-store',
+            redirect: 'error',
+            headers: { 'X-Helvetly-Workspace': workspace, 'X-Helvetly-User': data.user },
+          })
+          if (!response.ok || response.headers.get('X-Helvetly-Workspace') !== workspace)
+            throw new Error('Expense unavailable')
+          return response
+        }
+        const expense = (await (await source()).json()).data
+        const list = async () => (await (await source('/receipts')).json()).data
+        const files = await list()
+        if (
+          expense?.id !== data.expenseId ||
+          !Array.isArray(files) ||
+          files.length !== expense.receipts_count
+        )
+          throw new Error('Expense receipts changed')
+        const receipts = []
+        for (const file of files) {
+          if (typeof file.id !== 'string' || !/^[a-zA-Z0-9_-]+$/.test(file.id))
+            throw new Error('Invalid receipt')
+          const response = await source('/receipts/' + file.id)
+          const bytes = new Uint8Array(await response.arrayBuffer())
+          const sha256 = new Uint8Array(await crypto.subtle.digest('SHA-256', bytes)).toHex()
+          const expected = response.headers.get('X-Helvetly-Receipt-SHA256')
+          if (bytes.length !== file.size || (expected && expected !== sha256))
+            throw new Error('Receipt verification failed')
+          const parts = []
+          for (let offset = 0; offset < bytes.length; offset += 512 * 1024) {
+            const address = { record: crypto.randomUUID(), revision: crypto.randomUUID() }
+            await copyPrivateRevision(
+              data,
+              { workspace, ...address },
+              bytes.subarray(offset, offset + 512 * 1024),
+            )
+            parts.push(address)
+          }
+          receipts.push({ file, sha256, parts })
+        }
+        if (
+          JSON.stringify(await list()) !== JSON.stringify(files) ||
+          JSON.stringify((await (await source()).json()).data) !== JSON.stringify(expense)
+        )
+          throw new Error('Expense changed during copy')
         await copyPrivateRevision(
           data,
           data.context,
-          new TextEncoder().encode(JSON.stringify({ type: 'expense', version: 1, expense })),
+          new TextEncoder().encode(
+            JSON.stringify({ type: 'expense', version: 2, expense, receipts }),
+          ),
         )
         result = true
         break

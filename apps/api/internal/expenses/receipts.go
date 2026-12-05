@@ -85,6 +85,9 @@ func (s *Service) expense(r *http.Request, sess store.Session) (store.Expense, e
 }
 
 func (s *Service) listReceipts(w http.ResponseWriter, r *http.Request, sess store.Session) error {
+	if !auth.PrivateReadScope(w, r, sess) {
+		return nil
+	}
 	e, err := s.expense(r, sess)
 	if err != nil {
 		return err
@@ -375,6 +378,9 @@ func (s *Service) put(r *http.Request, u upload, key string) error {
 // downloadReceipt redirects to a short-lived link; ?inline=1 serves the bytes for the in-app preview (the stored
 // objects download as attachments, which an <iframe> would not show).
 func (s *Service) downloadReceipt(w http.ResponseWriter, r *http.Request, sess store.Session) error {
+	if !auth.PrivateReadScope(w, r, sess) {
+		return nil
+	}
 	e, err := s.expense(r, sess)
 	if err != nil {
 		return err
@@ -382,6 +388,10 @@ func (s *Service) downloadReceipt(w http.ResponseWriter, r *http.Request, sess s
 	f, err := s.db.Receipt(r.Context(), e.ID, r.PathValue("receipt_id"))
 	if err != nil {
 		return err
+	}
+	if r.Header.Get("X-Helvetly-Workspace") != "" {
+		w.Header().Set("X-Helvetly-Receipt-SHA256", f.SHA256)
+		return storage.ServeDirect(w, r, s.files, f.ObjectKey, f.Name, f.ContentType)
 	}
 	w.Header().Set("Cache-Control", "private, no-store")
 	if r.URL.Query().Get("inline") == "1" {
