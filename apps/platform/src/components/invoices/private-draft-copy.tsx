@@ -20,28 +20,28 @@ export function PrivateDraftCopy({ invoiceId }: { invoiceId: string }) {
     const user = session.user.id
     const pointer = JSON.stringify(['helvetly.private-draft-copy', workspace, user, invoiceId])
     try {
-      await navigator.locks.request(pointer, async () => {
-        const saved = localStorage.getItem(pointer)
-        const context = saved
-          ? JSON.parse(saved)
-          : { workspace, record: crypto.randomUUID(), revision: crypto.randomUUID() }
+      await navigator.locks.request(JSON.stringify(['draft snapshots', workspace, user]), async () => {
+        const request = { context: { workspace }, user, invoiceId }
+        const stored = await privateFileRequest(file, { ...request, operation: 'draftSnapshotAddress' })
+        const legacy = localStorage.getItem(pointer)
+        const context = stored ?? (legacy ? JSON.parse(legacy) : {
+          workspace, record: crypto.randomUUID(), revision: crypto.randomUUID(),
+        })
         if (context.workspace !== workspace) throw new Error()
-        if (!saved) {
-          await privateFileRequest(file, {
-            operation: 'copyInvoiceDraft',
-            context,
-            user,
-            invoiceId,
-            csrfToken: getCsrfToken(),
-          })
-          localStorage.setItem(pointer, JSON.stringify(context))
-        } else {
-          await privateFileRequest(file, {
-            operation: 'readInvoiceDraft',
-            context,
-            user,
-            invoiceId,
-          })
+        await privateFileRequest(file, {
+          ...request, context, operation: stored || legacy ? 'readInvoiceDraft' : 'copyInvoiceDraft',
+          csrfToken: getCsrfToken(),
+        })
+        if (!stored) {
+          await privateFileRequest(file, { ...request, context, operation: 'rememberDraftSnapshot' })
+          const verified = await privateFileRequest(file, { ...request, operation: 'draftSnapshotAddress' }) as typeof context
+          if (verified.record !== context.record || verified.revision !== context.revision) throw new Error()
+        }
+        if (legacy) {
+          const previous = JSON.parse(legacy)
+          if (previous.workspace !== workspace || previous.record !== context.record ||
+              previous.revision !== context.revision) throw new Error()
+          localStorage.removeItem(pointer)
         }
         setMessage(translate('draftCopyVerified'))
       })
