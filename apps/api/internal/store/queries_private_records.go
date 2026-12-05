@@ -284,7 +284,9 @@ func (s *Store) CommitPrivateInvoiceNumber(ctx context.Context, workspace, user,
 		}
 		var authorized bool
 		if err := q.db.QueryRow(ctx, `SELECT EXISTS(SELECT FROM private_record_revisions r JOIN workspace_members m ON m.workspace_id=r.workspace_id AND m.user_id=$2
-			WHERE r.workspace_id=$1 AND r.read_resource='invoice-numbering' AND `+privateNumberingAccess+` FOR SHARE OF m)`, workspace, user).Scan(&authorized); err != nil {
+			WHERE r.workspace_id=$1 AND r.read_resource='invoice-numbering'
+			AND (m.role IN ('owner','admin') OR m.scopes && ARRAY['write:invoices','*:invoices','write:*','*:*'])
+			AND `+privateNumberingAccess+` FOR SHARE OF m)`, workspace, user).Scan(&authorized); err != nil {
 			return err
 		}
 		if !authorized {

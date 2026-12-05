@@ -347,6 +347,15 @@ func TestConcurrentPrivateInvoiceNumberClaim(t *testing.T) {
 	if ok, err := db.GrantPrivateRevision(ctx, "ws", "alice", root, parent, "bob", "invoice-numbering", grant); err != nil || !ok {
 		t.Fatalf("restore grant: %t %v", ok, err)
 	}
+	if _, err := pool.Exec(ctx, `UPDATE workspace_members SET role='member', scopes=ARRAY['read:invoices'] WHERE workspace_id='ws' AND user_id='bob'`); err != nil {
+		t.Fatal(err)
+	}
+	if ok, err := db.CommitPrivateInvoiceNumber(ctx, "ws", "bob", drafts[1].record, parent, child, envelope, tag, 1, envelope); err != nil || ok {
+		t.Fatalf("issue with read-only membership and active grant: %t %v", ok, err)
+	}
+	if _, err := pool.Exec(ctx, `UPDATE workspace_members SET scopes=ARRAY['write:invoices'] WHERE workspace_id='ws' AND user_id='bob'`); err != nil {
+		t.Fatal(err)
+	}
 	if _, err := db.CommitPrivateInvoiceNumber(ctx, "ws", drafts[0].author, drafts[0].record, parent, child, envelope, tag, 1, []byte{1}); err == nil {
 		t.Fatal("invalid counter envelope accepted")
 	}
