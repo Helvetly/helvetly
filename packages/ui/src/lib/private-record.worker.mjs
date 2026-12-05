@@ -194,6 +194,7 @@ async function localOperation(data) {
     const signed = personal ? entry : entry.signed
     let destination = url
     if (entry.newInvoice) destination += '/invoice-draft'
+    else if (entry.newExpense) destination += '/expense-draft'
     else if (entry.parent) destination += '/invoice-parent/' + entry.parent
     const put = () =>
       fetch(destination, {
@@ -651,7 +652,7 @@ async function localOperation(data) {
     const entry =
       data.parentRevision === undefined
         ? data.copyScope
-          ? { signed, scope: data.copyScope, newInvoice: data.newInvoice === true }
+          ? { signed, scope: data.copyScope, newInvoice: data.newInvoice === true, newExpense: data.newExpense === true }
           : signed
         : { parent: data.parentRevision, signed, resolves: data.conflictRevision }
     try {
@@ -685,11 +686,13 @@ async function copyPrivateRevision(data, context, plaintext) {
     context,
     operation: 'push',
     newInvoice: data.operation === 'createInvoiceDraft',
+    newExpense: data.operation === 'createExpenseDraft',
     copyScope: {
       createInvoiceDraft: 'invoices',
       copyIssuedInvoice: 'invoices',
       copyInvoiceDraft: 'invoices',
       copyExpense: 'expenses',
+      createExpenseDraft: 'expenses',
       copyInvoiceSettings: 'invoice-settings',
     }[data.operation],
     plaintext,
@@ -1213,6 +1216,25 @@ self.onmessage = async ({ data, ports }) => {
         const selected = receipts.find(({ file }) => file.id === data.receiptId)
         if (!selected) throw new Error('Receipt unavailable')
         result = await readPrivateFileParts(data, selected)
+        break
+      }
+      case 'createExpenseDraft': {
+        const expense = data.expense
+        if (
+          expense?.id !== data.context.record ||
+          expense.status !== 'draft' ||
+          !Array.isArray(expense.lines) ||
+          expense.receipts_count !== 0
+        )
+          throw new Error('Invalid draft expense')
+        await copyPrivateRevision(
+          data,
+          data.context,
+          new TextEncoder().encode(
+            JSON.stringify({ type: 'expense', version: 2, expense, receipts: [] }),
+          ),
+        )
+        result = true
         break
       }
       case 'copyExpense': {
