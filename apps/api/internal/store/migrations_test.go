@@ -267,6 +267,15 @@ func TestPrivateInvoiceClaimReplay(t *testing.T) {
 	tag := make([]byte, 32)
 	other := make([]byte, 32)
 	other[0] = 1
+	for range 2 {
+		if ok, err := q.ReserveLegacyInvoiceNumber(ctx, "ws", other); err != nil || !ok {
+			t.Fatalf("historical reservation: %t, %v", ok, err)
+		}
+	}
+	if ok, err := q.AppendGrantedInvoiceRevision(ctx, "ws", "usr", record, parent, child, envelope, other); err != nil || ok {
+		t.Fatalf("historical collision: %t, %v", ok, err)
+	}
+
 	for _, tc := range []struct {
 		tag []byte
 		ok  bool
@@ -275,6 +284,9 @@ func TestPrivateInvoiceClaimReplay(t *testing.T) {
 		if err != nil || ok != tc.ok {
 			t.Fatalf("claim %x: %t, %v", tc.tag, ok, err)
 		}
+	}
+	if ok, err := q.ReserveLegacyInvoiceNumber(ctx, "ws", tag); err != nil || ok {
+		t.Fatalf("private collision: %t, %v", ok, err)
 	}
 	const later = "00000000-0000-4000-8000-000000000004"
 	if ok, err := q.AppendGrantedInvoiceRevision(ctx, "ws", "usr", record, child, later, envelope, nil); err != nil || ok {
