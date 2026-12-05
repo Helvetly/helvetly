@@ -10,7 +10,7 @@ import { translate } from '@/lib/i18n'
 type Address = { workspace: string; record: string; revision: string }
 
 export function PrivateRevisionShare({ workspace, user, ...source }: { workspace: string; user: string } & (
-  { documentId: string } | { invoiceId: string } | { expense: Address } | { settings: Address } | { numbering: Address }
+{ documentId: string } | { invoiceId: string; canPinReviewer: boolean } | { expense: Address } | { settings: Address } | { numbering: Address }
 )) {
   const [busy, setBusy] = useState(false)
   const [failed, setFailed] = useState(false)
@@ -20,7 +20,8 @@ export function PrivateRevisionShare({ workspace, user, ...source }: { workspace
     event.preventDefault()
     if (busy) return
     const fields = new FormData(event.currentTarget)
-    const revoke = ((event.nativeEvent as SubmitEvent).submitter as HTMLButtonElement | null)?.value === 'revoke'
+    const action = ((event.nativeEvent as SubmitEvent).submitter as HTMLButtonElement | null)?.value
+    const revoke = action === 'revoke'
     setBusy(true)
     setRevoked(false)
     setFailed(false)
@@ -47,6 +48,24 @@ export function PrivateRevisionShare({ workspace, user, ...source }: { workspace
         setRevoked(true)
         return
       }
+      let requestId: string | undefined
+      if (action === 'review' && 'invoiceId' in source && context) {
+        const reviewFingerprint = String(fields.get('reviewFingerprint') ?? '').trim()
+        if (reviewFingerprint) {
+          if (!source.canPinReviewer || !/^[a-f0-9]{64}$/i.test(reviewFingerprint)) throw new Error()
+          const response = await fetch(`/api/v1/private-records/${workspace}/reviewers/${recipient.member}/fingerprint`, {
+            method: 'PUT', redirect: 'error',
+            headers: { 'Content-Type': 'application/octet-stream', 'X-CSRF-Token': getCsrfToken(),
+              'X-Helvetly-User': user, 'X-Helvetly-Workspace': workspace },
+            body: Uint8Array.from(reviewFingerprint.match(/../g)!, byte => parseInt(byte, 16)),
+          })
+          if (response.status !== 204) throw new Error()
+        }
+        const request = await privateFileRequest(file, {
+          operation: 'openInvoiceReviewRequest', invoiceId: source.invoiceId, context, user, csrfToken: getCsrfToken(),
+        }) as { requestId: string }
+        requestId = request.requestId
+      }
       const result = await privateFileRequest(file, {
         operation: 'documentId' in source ? 'grantDocumentMember' : resource === 'invoice-numbering' ? 'grantNumberingRevision' : resource === 'invoice-settings' ? 'grantSettingsRevision' : resource === 'expense' ? 'grantExpenseRevision' : 'grantInvoiceRevision', context: context ?? { workspace }, ...('documentId' in source && { documentId: source.documentId }), user, member: recipient.member,
         expectedFingerprint: Uint8Array.from(fingerprint.match(/../g)!, byte => parseInt(byte, 16)),
@@ -55,6 +74,7 @@ export function PrivateRevisionShare({ workspace, user, ...source }: { workspace
       let url: string | undefined
       if (context) {
         const fragment = new URLSearchParams({ workspace, record: context.record, revision: context.revision, author: user })
+        if (requestId) fragment.set('review', requestId)
         if (resource === 'invoice-numbering') fragment.set('purpose', 'invoice-numbering')
         url = location.origin + (resource === 'invoice-settings' || resource === 'invoice-numbering' ? '/settings/documents/?privateTexts=shared#' : '/' + resource + 's/snapshot/#') + fragment
       }
@@ -68,8 +88,11 @@ export function PrivateRevisionShare({ workspace, user, ...source }: { workspace
       <fieldset disabled={busy}>
         <label>{translate('privateRecipientPublicKey')}<Input required name="recipient" /></label>
         <label>{translate('privateRecipientFingerprint')}<Input required name="fingerprint" pattern="[A-Fa-f0-9]{64}" /></label>
+      {'invoiceId' in source && source.canPinReviewer &&
+        <label>{translate('privateReviewPin')}<Input name="reviewFingerprint" /></label>}
         <label>{translate('unlockFile')}<Input required type="file" name="key" /></label>
         <Button type="submit">{translate('share')}</Button>
+      {'invoiceId' in source && <Button type="submit" value="review" variant="outline">{translate('approvalSubmit')}</Button>}
         <Button type="submit" value="revoke" formNoValidate variant="outline">{translate('revoke')}</Button>
       </fieldset>
     </form>

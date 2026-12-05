@@ -181,11 +181,6 @@ test('two profiles with restored keys initialize one private settings revision',
       const readerKey = { ...key, buffer: randomBytes(32) }
       await recipient.getByLabel('Unlock file').setInputFiles(readerKey)
       const readerReviewFingerprint = await recipient.getByLabel(/Review signing key fingerprint/).inputValue()
-      const pinReviewKey = await api.request.put('/api/v1/private-records/' + workspace + '/reviewers/' + reader.id + '/fingerprint', {
-        headers: { 'Content-Type': 'application/octet-stream', 'X-CSRF-Token': api.csrf, 'X-Helvetly-User': ownerSession.user.id },
-        data: Buffer.from(readerReviewFingerprint, 'hex'),
-      })
-      expect(pinReviewKey.status()).toBe(204)
       const share = page.locator('details').filter({ has: page.locator('summary', { hasText: 'Share invoice settings' }) })
       await share.locator('summary').click()
       await share.getByLabel('Recipient public key').fill(await recipient.getByLabel('Recipient public key', { exact: true }).inputValue())
@@ -308,12 +303,25 @@ test('two profiles with restored keys initialize one private settings revision',
       })
       expect(reserveTag.status()).toBe(204)
       expect(await prepare()).toMatchObject({ number: '2025-003', sequence: '3', revision: '2', counterParent: '1', approvalRequired: true, reviewedDraft })
-      const recipientKey = JSON.parse(await numberingShare.getByLabel('Recipient public key').inputValue())
-      await page.evaluate(runNumberingWorker, { workerURL: ownerWorkerURL, bytes: Array.from(key.buffer), message: {
-        operation: 'grantInvoiceRevision', context: draft, user: ownerSession.user.id, csrfToken: api.csrf, member: reader.id,
-        publicKey: Array.from(Buffer.from(recipientKey.publicKey, 'base64')),
-        expectedFingerprint: Array.from(Buffer.from(await numberingShare.getByLabel(/Recipient fingerprint/).inputValue(), 'hex')),
-      } })
+      const reviewerPublicKey = await numberingShare.getByLabel('Recipient public key').inputValue()
+      const reviewerFingerprint = await numberingShare.getByLabel(/Recipient fingerprint/).inputValue()
+      await page.evaluate(runNumberingWorker, {
+        workerURL: ownerWorkerURL, bytes: Array.from(key.buffer), message: {
+          operation: 'rememberDraftSnapshot', context: draft, user: ownerSession.user.id, invoiceId: draft.record,
+        },
+      })
+      await page.goto('/invoices/snapshot/#' + draft.record)
+      await page.getByLabel('Open encrypted snapshot').setInputFiles(key)
+      const draftShare = page.locator('details').filter({ has: page.locator('summary', { hasText: /^Share$/ }) })
+      await draftShare.locator('summary').click()
+      await draftShare.getByLabel('Recipient public key').fill(reviewerPublicKey)
+      await draftShare.getByLabel(/Recipient fingerprint/).fill(reviewerFingerprint)
+      await draftShare.getByLabel(/Review signing key fingerprint/).fill(readerReviewFingerprint)
+      await draftShare.getByLabel('Unlock file').setInputFiles(key)
+      await draftShare.getByRole('button', { name: 'Submit for approval' }).click()
+      const reviewLink = draftShare.getByLabel('Shared invoice link')
+      await expect(reviewLink).toHaveValue(new RegExp('review=' + requestId))
+      const reviewURL = await reviewLink.inputValue()
       const advance = (draftFingerprint = sender) => reader.page.evaluate(runNumberingWorker, { workerURL,
         bytes: Array.from(readerKey.buffer), message: { operation: 'openGrantedCounterAdvance', draft, draftGrant: { author: ownerSession.user.id, expectedFingerprint: Array.from(Buffer.from(draftFingerprint, 'hex')) }, invoiceId: draft.record, issueDate: '2099-12-01',
           context: { workspace, record, revision }, user: reader.id, author: ownerSession.user.id,
@@ -331,9 +339,9 @@ test('two profiles with restored keys initialize one private settings revision',
       expect(await verifyOwnerReview({})).toBe(true)
       await expect(verifyOwnerReview({ reviewerFingerprint: Array(32).fill(0) })).rejects.toThrow()
       await expect(verifyOwnerReview({ reviewer: reader.id })).rejects.toThrow()
-      const reviewShared = (fingerprint = fingerprintBytes, decision = 'reject', operation = 'signInvoiceReview') => reader.page.evaluate(runNumberingWorker, {
+      const reviewShared = (fingerprint = fingerprintBytes, decision = 'reject') => reader.page.evaluate(runNumberingWorker, {
         workerURL, bytes: Array.from(readerKey.buffer), message: {
-          operation, csrfToken: reader.api.csrf, context: draft, invoiceId: draft.record, user: reader.id,
+          operation: 'signInvoiceReview', context: draft, invoiceId: draft.record, user: reader.id,
           draftGrant: { author: ownerSession.user.id, expectedFingerprint: fingerprint },
           requestId, decision, reviewedDigest: reviewedDraft.digest,
         },
@@ -348,7 +356,12 @@ test('two profiles with restored keys initialize one private settings revision',
       })
       expect((await submitReview('0'.repeat(64))).status()).toBe(409)
       const recorded = reader.page.waitForRequest(req => req.url().endsWith('/review-decision'))
-      expect(await reviewShared(fingerprintBytes, 'reject', 'submitInvoiceReview')).toBe(true)
+      await reader.page.goto(reviewURL)
+      await expect(reader.page.getByRole('button', { name: 'Request changes' })).toHaveCount(0)
+      await reader.page.getByLabel(/Sender fingerprint confirmed/).fill(sender)
+      await reader.page.getByLabel('Open encrypted snapshot').setInputFiles(readerKey)
+      await reader.page.getByRole('button', { name: 'Request changes' }).click()
+      await expect(reader.page.getByRole('status')).toHaveText('Review decision recorded.')
       const wire = (await recorded).postDataJSON()
       expect(Object.keys(wire).sort()).toEqual(['commitment', 'publicKey', 'requestId', 'signature'])
       expect(wire.commitment).toBe(Buffer.from(readerReview.commitment, 'hex').toString('base64'))

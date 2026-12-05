@@ -1,5 +1,6 @@
 'use client'
 
+import { Button } from '@helvetly/ui/components/button'
 import { Input } from '@helvetly/ui/components/input'
 import { privateFileRequest, supportsPrivateInvoices } from '@helvetly/ui/lib/private-file-request'
 import { useEffect, useState } from 'react'
@@ -9,6 +10,7 @@ import { PrivateWorkspaceRecipient } from '@/components/private-workspace-recipi
 import { PrivateKeyBackup } from '@/components/invoices/private-key-backup'
 import { PrivateNewDraft } from '@/components/invoices/private-new-draft'
 import { InvoiceLineSummary } from '@/components/invoices/invoice-detail'
+import { getCsrfToken } from '@/lib/api'
 import type { Invoice } from '@/lib/invoices'
 import { translate } from '@/lib/i18n'
 import { privateDraftPDF } from '@/lib/private-invoice-preview'
@@ -20,10 +22,12 @@ export default function Page() {
   const session = useLoadedSession()
   const canRead = useCan('read:invoices')
   if (!session || !privateFileUploads || !canRead) return null
-  return <SupportedSnapshot key={JSON.stringify([session.workspace.id, session.user.id])} workspace={session.workspace.id} user={session.user.id} />
+  return <SupportedSnapshot key={JSON.stringify([session.workspace.id, session.user.id])} workspace={session.workspace.id} user={session.user.id} canPinReviewer={session.role === 'owner'} />
 }
 
-function SupportedSnapshot({ workspace, user }: { workspace: string; user: string }) {
+type Scope = { workspace: string; user: string; canPinReviewer: boolean }
+
+function SupportedSnapshot(scope: Scope) {
   const [addressVersion, setAddressVersion] = useState(0)
   useEffect(() => {
     const changed = () => setAddressVersion(version => version + 1)
@@ -38,7 +42,7 @@ function SupportedSnapshot({ workspace, user }: { workspace: string; user: strin
   }, [])
   if (supported === undefined) return null
   if (!supported) return <p role="alert">{translate('privateInvoiceCryptoUnavailable')}</p>
-  return <Snapshot key={addressVersion} workspace={workspace} user={user} />
+  return <Snapshot key={addressVersion} {...scope} />
 }
 
 function downloadFile(file: File) {
@@ -50,7 +54,7 @@ function downloadFile(file: File) {
   setTimeout(() => URL.revokeObjectURL(url), 60000)
 }
 
-function Snapshot({ workspace, user }: { workspace: string; user: string }) {
+function Snapshot({ workspace, user, canPinReviewer }: Scope) {
   const canWrite = useCan('write:invoices')
   const [created, setCreated] = useState('')
   const [invoice, setInvoice] = useState<Invoice | null>(null)
@@ -61,12 +65,40 @@ function Snapshot({ workspace, user }: { workspace: string; user: string }) {
   const [selected, setSelected] = useState('')
   const [failed, setFailed] = useState(false)
   const [busy, setBusy] = useState(false)
+  const [review, setReview] = useState<{
+    file: File
+    context: { workspace: string; record: string; revision: string }
+    draftGrant: { author: string; expectedFingerprint: Uint8Array }
+    reviewedDigest: string
+    requestId: string
+  }>()
+  const [reviewStatus, setReviewStatus] = useState<'saved' | 'error'>()
+
+  async function submitReview(decision: 'approve' | 'reject') {
+    if (!review || !invoice || busy) return
+    const { file, ...request } = review
+    setBusy(true)
+    setReviewStatus(undefined)
+    try {
+      await privateFileRequest(file, {
+        ...request, operation: 'submitInvoiceReview', invoiceId: invoice.id, user, decision, csrfToken: getCsrfToken(),
+      })
+      setReview(undefined)
+      setReviewStatus('saved')
+    } catch {
+      setReviewStatus('error')
+    } finally {
+      setBusy(false)
+    }
+  }
 
   async function open(file: File) {
     setInvoice(null)
     setOriginal(undefined)
     setIds(null)
     setFailed(false)
+    setReview(undefined)
+    setReviewStatus(undefined)
     setBusy(true)
     try {
       const invoiceId = selected || decodeURIComponent(window.location.hash.slice(1))
@@ -82,15 +114,19 @@ function Snapshot({ workspace, user }: { workspace: string; user: string }) {
         return
       }
       if (grant.has('author')) {
-        if (grant.get('workspace') !== workspace || !/^[0-9a-f]{64}$/i.test(fingerprint)) throw new Error()
-        const bytes = await privateFileRequest(file, {
-          operation: 'openGrantedInvoiceRevision', user, author: grant.get('author'),
-          context: { workspace, record: grant.get('record'), revision: grant.get('revision') },
-          expectedFingerprint: Uint8Array.from(fingerprint.match(/../g)!, byte => parseInt(byte, 16)),
-        }) as ArrayBuffer
-        const manifest = JSON.parse(new TextDecoder().decode(bytes))
+        const author = grant.get('author'), record = grant.get('record'), revision = grant.get('revision')
+        if (grant.get('workspace') !== workspace || !author || !record || !revision ||
+            !/^[0-9a-f]{64}$/i.test(fingerprint)) throw new Error()
+        const context = { workspace, record, revision }
+        const draftGrant = { author, expectedFingerprint: Uint8Array.from(fingerprint.match(/../g)!, byte => parseInt(byte, 16)) }
+        const { plaintext, digest } = await privateFileRequest(file, {
+          operation: 'openGrantedInvoiceRevision', user, context, ...draftGrant, includeDraftDigest: true,
+        }) as { plaintext: ArrayBuffer; digest: string }
+        const manifest = JSON.parse(new TextDecoder().decode(plaintext))
         if (manifest.type !== 'invoice-draft' || manifest.version !== 1 || manifest.invoice?.status !== 'draft' ||
             !Array.isArray(manifest.invoice.lines)) throw new Error()
+        const requestId = grant.get('review')
+        if (requestId && author !== user) setReview({ file, context, draftGrant, reviewedDigest: digest, requestId })
         setShared(true)
         setInvoice(manifest.invoice)
         return
@@ -123,6 +159,8 @@ function Snapshot({ workspace, user }: { workspace: string; user: string }) {
         setSelected(id)
         setIds(null)
         setInvoice(null)
+      setReview(undefined)
+      setReviewStatus(undefined)
         setFailed(false)
       }} />}
       {ids && (ids.length ? <select aria-label={translate('invoices')} value={selected}
@@ -131,7 +169,12 @@ function Snapshot({ workspace, user }: { workspace: string; user: string }) {
         {ids.map(({ value, label }) => <option key={value} value={value}>{label}</option>)}
       </select> : <p>{translate('noInvoicesYet')}</p>)}
       {typeof window !== 'undefined' && new URLSearchParams(window.location.hash.slice(1)).has('author') &&
-        <label>{translate('verifiedSenderFingerprint')}<Input value={fingerprint} onChange={e => setFingerprint(e.target.value.trim())} /></label>}
+      <label>{translate('verifiedSenderFingerprint')}<Input value={fingerprint} disabled={busy} onChange={e => {
+        setFingerprint(e.target.value.trim())
+        setInvoice(null)
+        setReview(undefined)
+        setReviewStatus(undefined)
+      }} /></label>}
       <label>
         {translate(new URLSearchParams(window.location.hash.slice(1)).has('issued') ? 'unlockFile' : 'openDraftSnapshot')}
         <Input type="file" disabled={busy} onChange={(event) => {
@@ -151,7 +194,7 @@ function Snapshot({ workspace, user }: { workspace: string; user: string }) {
           {invoice.buyer.vat_number && <p>{translate('vatNumber')} {invoice.buyer.vat_number}</p>}
           {invoice.buyer.email && <p>{invoice.buyer.email}</p>}
         </section>}
-        {canWrite && !shared && !original && <PrivateRevisionShare key={invoice.id} workspace={workspace} user={user} invoiceId={invoice.id} />}
+      {canWrite && !shared && !original && <PrivateRevisionShare key={invoice.id} workspace={workspace} user={user} invoiceId={invoice.id} canPinReviewer={canPinReviewer} />}
         {original && <>
           <button type="button" onClick={() => downloadFile(original.file)}>{translate('download')} · {original.file.name}</button>
           {[...(invoice.payments ?? []), ...(invoice.refunds ?? [])].map(movement =>
@@ -185,6 +228,12 @@ function Snapshot({ workspace, user }: { workspace: string; user: string }) {
         }}>{translate('pdfPreview')}</button>}
         <InvoiceLineSummary invoice={invoice} />
         {invoice.footer && <p className="whitespace-pre-wrap">{invoice.footer}</p>}
+      {review && <div className="flex gap-2">
+        <Button disabled={busy} onClick={() => void submitReview('approve')}>{translate('approvalApprove')}</Button>
+        <Button disabled={busy} variant="outline" onClick={() => void submitReview('reject')}>{translate('approvalReject')}</Button>
+      </div>}
+      {reviewStatus === 'saved' && <p role="status">{translate('privateReviewRecorded')}</p>}
+      {reviewStatus === 'error' && <p role="alert">{translate('privateReviewFailed')}</p>}
         <details>
           <summary>{translate('details')}</summary>
           <pre className="whitespace-pre-wrap break-words">{JSON.stringify(invoice, null, 2)}</pre>
