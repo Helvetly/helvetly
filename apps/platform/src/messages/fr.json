@@ -5189,7 +5189,7 @@
   "auditTypeEmployees": "Employés et salaires",
   "auditTypeSettings": "Paramètres et sécurité",
   "auditDraftLabel": "brouillon",
-  "auditSentenceInvoiceIssued": "{doc, select, credit_note {Avoir} other {Facture}} {record} émis{doc, select, credit_note {} other {e}}{party, select, none {} other { à {party}}}",
+  "auditSentenceInvoiceIssued": "{doc, select, credit_note {Avoir} other {Facture}} {record} : émission{party, select, none {} other { à {party}}}",
   "auditSentenceXmlArchived": "XML de la facture électronique {record} archivé",
   "auditSentenceInvoiceVoided": "Facture {record} annulée",
   "auditSentenceInvoiceReplaced": "Facture {record} remplacée par {replacement}",
