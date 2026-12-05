@@ -90,8 +90,10 @@ async function localOperation(data) {
   const grantFile = data.operation === 'grantFile'
   const openGrant = data.operation === 'openGrantedFile'
   const recoverConflict = data.operation === 'recoverInvoiceEdit'
-  const grantMember = data.operation === 'grantInvoiceRevision'
-  const openMember = data.operation === 'openGrantedInvoiceRevision'
+  const expenseGrant = ['grantExpenseRevision', 'openGrantedExpenseRevision'].includes(data.operation)
+  const grantResource = expenseGrant ? 'expense' : 'invoice'
+  const grantMember = data.operation === 'grantInvoiceRevision' || data.operation === 'grantExpenseRevision'
+  const openMember = data.operation === 'openGrantedInvoiceRevision' || data.operation === 'openGrantedExpenseRevision'
   const audience = grantMember
     ? { author: data.user, member: data.member }
     : openMember
@@ -410,7 +412,7 @@ async function localOperation(data) {
     }
     let response
     if (!openGrant && !recoverConflict) {
-      response = await fetch(openMember ? url + '/invoice-grant' : url, {
+      response = await fetch(openMember ? url + '/' + grantResource + '-grant' : url, {
         redirect: 'error',
         cache: 'no-store',
         headers:
@@ -513,7 +515,7 @@ async function localOperation(data) {
       packed.set(new Uint8Array(grant), 1975)
       if (grantMember) {
         const put = () =>
-          fetch(url + '/invoice-grants/' + encodeURIComponent(data.member), {
+          fetch(url + '/' + grantResource + '-grants/' + encodeURIComponent(data.member), {
             method: 'PUT',
             redirect: 'error',
             headers: {
@@ -1350,6 +1352,8 @@ self.onmessage = async ({ data, ports }) => {
       }
       case 'invoiceEditConflicts':
       case 'recoverInvoiceEdit':
+      case 'grantExpenseRevision':
+      case 'openGrantedExpenseRevision':
       case 'grantInvoiceRevision':
       case 'openGrantedInvoiceRevision':
       case 'grantFile':
