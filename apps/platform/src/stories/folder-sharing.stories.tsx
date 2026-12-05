@@ -138,8 +138,10 @@ export const NoOwner: Story = {
   play: async () => {
     const view = await dialog()
     await expect(await view.findByText(/No client sees this folder yet/)).toBeVisible()
+    const picker = view.getByRole('button', { name: /^Client/ })
+    await waitFor(() => expect(picker).toBeEnabled())
     await expect(view.getByRole('button', { name: 'Share' })).toBeDisabled()
-    await userEvent.click(view.getByRole('button', { name: /^Client/ }))
+    await userEvent.click(picker)
     await userEvent.click(await body().findByRole('option', { name: /Meier GmbH/ }))
     await userEvent.click(view.getByRole('button', { name: 'Share' }))
     await waitFor(() => expect(calls).toEqual([{ method: 'POST', body: { client_id: 'cli_2' } }]))

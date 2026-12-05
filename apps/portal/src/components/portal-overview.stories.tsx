@@ -385,8 +385,12 @@ export const LongCompanyName: Story = {
     await expect(subtitle).toHaveTextContent(
       'John Doe John Doe John Doe John Doe Cons… shares your invoices, work and documents here.',
     )
-    const heading = canvas.getByRole('heading', { level: 1 })
-    await expect(heading).toHaveTextContent(/Keller Beratung und Treuhand AG mit eine…$/)
+    await expect(
+      await canvas.findByRole('heading', {
+        level: 1,
+        name: /^Good (morning|afternoon|evening), Keller Beratung und Treuhand AG mit eine…$/,
+      }),
+    ).toBeVisible()
   },
 }
 
