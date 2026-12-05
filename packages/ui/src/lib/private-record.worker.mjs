@@ -231,9 +231,12 @@ async function localOperation(data) {
       workspace,
       algorithm,
     ])
-    const additionalData = new TextEncoder().encode(
-      JSON.stringify(['helvetly/key-backup/v1', identity, workspace]),
-    )
+    if (typeof data.user !== 'string' || !data.user.length) throw new Error('Missing backup owner')
+    const backupContext = version => new TextEncoder().encode(JSON.stringify(
+      version === 1
+        ? ['helvetly/key-backup/v1', identity, workspace]
+        : ['helvetly/key-backup/v2', identity, workspace, data.user],
+    ))
     if (data.operation === 'backup') {
       // A local-only workspace already has an encryption key; include the signer it will use on first sync.
       await devicePair('ML-KEM-768', 'encapsulateKey', 'decapsulateKey', false)
@@ -245,17 +248,17 @@ async function localOperation(data) {
       )
       const iv = crypto.getRandomValues(new Uint8Array(12))
       const ciphertext = await crypto.subtle.encrypt(
-        { name: 'AES-GCM', iv, additionalData },
+        { name: 'AES-GCM', iv, additionalData: backupContext(2) },
         wrappingKey,
         new TextEncoder().encode(JSON.stringify(encoded)),
       )
-      return new Blob([Uint8Array.of(1), iv, ciphertext]).arrayBuffer()
+      return new Blob([Uint8Array.of(2), iv, ciphertext]).arrayBuffer()
     }
     const bytes = new Uint8Array(data.backup)
-    if (bytes.length < 29 || bytes.length > 65536 || bytes[0] !== 1)
+    if (bytes.length < 29 || bytes.length > 65536 || ![1, 2].includes(bytes[0]))
       throw new Error('Invalid backup')
     const plaintext = await crypto.subtle.decrypt(
-      { name: 'AES-GCM', iv: bytes.subarray(1, 13), additionalData },
+      { name: 'AES-GCM', iv: bytes.subarray(1, 13), additionalData: backupContext(bytes[0]) },
       wrappingKey,
       bytes.subarray(13),
     )
