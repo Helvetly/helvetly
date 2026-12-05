@@ -316,6 +316,18 @@ test('copy a booked expense with a multipart receipt and reopen the verified sna
   const copy = page.locator('details').filter({ hasText: 'Create encrypted copy of this expense' })
   await copy.locator('summary').click()
   const snapshot = copy.getByRole('link', { name: 'Open encrypted snapshot' })
+  const sourceRoute = '**/api/v1' + path
+  let sourceUser = ''
+  await page.context().route(sourceRoute, async route => {
+    const response = await route.fetch()
+    sourceUser = response.headers()['x-helvetly-user'] ?? ''
+    await route.fulfill({ response, headers: { ...response.headers(), 'x-helvetly-user': 'another-member' } })
+  })
+  await copy.getByLabel('Unlock file').setInputFiles(key)
+  await expect.poll(() => sourceUser).not.toBe('')
+  await expect(copy.getByRole('alert')).toBeVisible()
+  await expect(snapshot).toHaveCount(0)
+  await page.context().unroute(sourceRoute)
   const receiptRoute = '**/api/v1' + path + '/receipts/*'
   await page.context().route(receiptRoute, route => route.abort('internetdisconnected'))
   await copy.getByLabel('Unlock file').setInputFiles(key)
