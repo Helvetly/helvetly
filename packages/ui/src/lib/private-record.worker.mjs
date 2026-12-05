@@ -110,7 +110,7 @@ async function localOperation(data) {
     upload || download ? { ...data.context, record: 'file:' + record } : data.context
   const discoverDraft = data.operation === 'classifyDiscoveredDraft'
   const classifyDraft = discoverDraft || data.operation === 'classifyInvoiceDraft'
-  const remote = classifyDraft || ['push', 'pull', 'resumePush', 'resumeExpenseCopy'].includes(data.operation)
+  const remote = classifyDraft || ['push', 'pull', 'resumePush', 'resumeSnapshotCopy'].includes(data.operation)
   let url
   const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/
   if (remote || upload || download || grantMember || openMember) {
@@ -246,7 +246,7 @@ async function localOperation(data) {
       tx.onabort = () => reject(tx.error)
     })
     // Keep the losing edit locally without blocking unrelated queued writes on the next unlock.
-    if (response.status === 409 && !entry.expenseCopy)
+    if (response.status === 409 && !entry.snapshotCopy && !entry.expenseCopy)
       tx.objectStore('records').add(entry, ['conflicts', pendingId, crypto.randomUUID()])
     if (response.ok && !personal && uuid.test(entry.resolves)) {
       const conflict = ['conflicts', [pendingScope, record, entry.resolves]]
@@ -259,10 +259,10 @@ async function localOperation(data) {
   if (data.operation === 'pendingExpenseDraft') {
     return (await read('records', pendingId))?.newExpense === true
   }
-  if (data.operation === 'resumePush' || data.operation === 'resumeExpenseCopy') {
+  if (data.operation === 'resumePush' || data.operation === 'resumeSnapshotCopy') {
     const signed = await read('records', pendingId)
-    if (data.operation === 'resumeExpenseCopy' && !signed) return
-    if (data.operation === 'resumeExpenseCopy' && !signed.expenseCopy) throw new Error('Unexpected pending revision')
+    if (data.operation === 'resumeSnapshotCopy' && !signed) return
+    if (data.operation === 'resumeSnapshotCopy' && !signed.snapshotCopy && !signed.expenseCopy) throw new Error('Unexpected pending revision')
     await sendPending(signed)
     return
   }
@@ -690,7 +690,7 @@ async function localOperation(data) {
     const entry =
       data.parentRevision === undefined
         ? data.copyScope
-          ? { signed, scope: data.copyScope, newInvoice: data.newInvoice === true, copiedInvoice: data.copiedInvoice === true, newExpense: data.newExpense === true, expenseCopy: data.expenseCopy === true }
+          ? { signed, scope: data.copyScope, newInvoice: data.newInvoice === true, copiedInvoice: data.copiedInvoice === true, newExpense: data.newExpense === true, snapshotCopy: data.snapshotCopy === true }
           : signed
         : { parent: data.parentRevision, signed, resolves: data.conflictRevision }
     try {
@@ -718,21 +718,25 @@ async function migrationSource(data, path) {
     throw new Error('Migration source unavailable')
   return response
 }
-async function copyExpenseBytes(data, kind, bytes) {
+async function copySnapshotBytes(data, kind, bytes) {
+  if (bytes.byteLength + 4426 > 1048576) throw new Error('Record exceeds revision limit')
   const { workspace } = data.context
   const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', bytes)).toHex()
-  const context = await privateCopyAddress(data.keyFile, 'helvetly/expense-copy/v1', workspace, data.user, data.expenseId, kind, digest)
+  const expense = data.operation === 'copyExpense'
+  const context = await privateCopyAddress(data.keyFile,
+    expense ? 'helvetly/expense-copy/v1' : 'helvetly/issued-invoice-copy/v1', workspace, data.user,
+    expense ? data.expenseId : data.invoiceId, kind, digest)
   // An interrupted PUT may already be queued locally or committed on another restored device.
   try {
-    await localOperation({ ...data, context, operation: 'push', copyScope: 'expenses', expenseCopy: true, plaintext: bytes })
+    await localOperation({ ...data, context, operation: 'push', copyScope: expense ? 'expenses' : 'invoices', snapshotCopy: true, plaintext: bytes })
   } catch (error) {
     if (!(error instanceof RevisionConflict)) throw error
-    try { await localOperation({ ...data, context, operation: 'resumeExpenseCopy' }) }
+    try { await localOperation({ ...data, context, operation: 'resumeSnapshotCopy' }) }
     catch (replay) { if (!(replay instanceof RevisionConflict)) throw replay }
   }
   const restored = new Uint8Array(await localOperation({ ...data, context, operation: 'pull' }))
   if (restored.length !== bytes.length || !restored.every((byte, i) => byte === bytes[i]))
-    throw new Error('Expense copy verification failed')
+    throw new Error('Snapshot copy verification failed')
   return { record: context.record, revision: context.revision }
 }
 
@@ -747,9 +751,7 @@ async function copyPrivateRevision(data, context, plaintext) {
     newExpense: data.operation === 'createExpenseDraft',
     copyScope: {
       createInvoiceDraft: 'invoices',
-      copyIssuedInvoice: 'invoices',
       copyInvoiceDraft: 'invoices',
-      copyExpense: 'expenses',
       createExpenseDraft: 'expenses',
       copyInvoiceSettings: 'invoice-settings',
     }[data.operation],
@@ -796,17 +798,7 @@ async function copyPrivateFileParts(data, bytes) {
   const parts = []
   for (let offset = 0; offset < bytes.length; offset += 512 * 1024) {
     const chunk = bytes.subarray(offset, offset + 512 * 1024)
-    if (data.operation === 'copyExpense') {
-      parts.push(await copyExpenseBytes(data, 'receipt', chunk))
-      continue
-    }
-    const address = { record: crypto.randomUUID(), revision: crypto.randomUUID() }
-    await copyPrivateRevision(
-      data,
-      { workspace: data.context.workspace, ...address },
-      bytes.subarray(offset, offset + 512 * 1024),
-    )
-    parts.push(address)
+    parts.push(await copySnapshotBytes(data, data.operation === 'copyExpense' ? 'receipt' : 'file', chunk))
   }
   return parts
 }
@@ -1166,21 +1158,12 @@ self.onmessage = async ({ data, ports }) => {
           JSON.stringify(invoice)
         )
           throw new Error('Invoice changed during copy')
-        await copyPrivateRevision(
-          data,
-          data.context,
-          new TextEncoder().encode(
-            JSON.stringify({
-              type: 'issued-invoice',
-              version: 2,
-              invoice,
-              original,
-              attachments: [...attachments.values()],
-            }),
-          ),
-        )
-        await localOperation({ ...data, operation: 'rememberIssuedSnapshot', number: invoice.number })
-        result = true
+        const address = await copySnapshotBytes(data, 'manifest', new TextEncoder().encode(
+          JSON.stringify({ type: 'issued-invoice', version: 2, invoice, original, attachments: [...attachments.values()] }),
+        ))
+        const context = { workspace: data.context.workspace, ...address }
+        await localOperation({ ...data, context, operation: 'rememberIssuedSnapshot', number: invoice.number })
+        result = context
         break
       }
       case 'readInvoicePaymentDocument':
@@ -1396,7 +1379,7 @@ self.onmessage = async ({ data, ports }) => {
           JSON.stringify((await (await source()).json()).data) !== JSON.stringify(expense)
         )
           throw new Error('Expense changed during copy')
-        result = await copyExpenseBytes(data, 'manifest', new TextEncoder().encode(
+        result = await copySnapshotBytes(data, 'manifest', new TextEncoder().encode(
           JSON.stringify({ type: 'expense', version: 2, expense, receipts }),
         ))
         break

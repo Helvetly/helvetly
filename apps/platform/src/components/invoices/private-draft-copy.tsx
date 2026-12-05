@@ -93,10 +93,9 @@ function IssuedCopyForm({ workspace, user, invoiceId }: { workspace: string; use
     setLink('')
     setFailed(false)
     try {
-      const context = { workspace, record: crypto.randomUUID(), revision: crypto.randomUUID() }
-      await privateFileRequest(file, {
-        operation: 'copyIssuedInvoice', invoiceId, context, user, csrfToken: getCsrfToken(),
-      })
+      const context = await privateFileRequest(file, {
+        operation: 'copyIssuedInvoice', invoiceId, context: { workspace }, user, csrfToken: getCsrfToken(),
+      }) as { workspace: string; record: string; revision: string }
       setLink('/invoices/snapshot/#' + new URLSearchParams({ issued: invoiceId, ...context }))
     } catch { setFailed(true) } finally { setBusy(false) }
   }

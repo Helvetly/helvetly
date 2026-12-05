@@ -277,9 +277,33 @@ test('opening a private copy of an issued invoice recovers its original PDF', as
   const key = { name: 'unlock.key', mimeType: 'application/octet-stream', buffer: randomBytes(32) }
   await page.goto('/invoices?id=' + draft.id)
   const copy = page.getByLabel('Copy issued invoice and original to a private snapshot')
+  const writes = new Set<string>()
+  const revisionPath = '**/api/v1/private-records/**'
+  const expectedCount = Math.ceil((await pdf.body()).length / (512 * 1024)) + attachments.length + 1
+  let lostAddress = ''
+  await page.context().route(revisionPath, async route => {
+    if (route.request().method() !== 'PUT') return route.continue()
+    const response = await route.fetch()
+    expect(response.ok()).toBe(true)
+    writes.add(route.request().url())
+    if (writes.size === expectedCount) {
+      lostAddress = route.request().url()
+      return route.abort('internetdisconnected')
+    }
+    await route.fulfill({ response })
+  })
+  await copy.setInputFiles(key)
+  await expect(copy.locator('..').locator('..').getByRole('alert')).toBeVisible()
+  expect(lostAddress).not.toBe('')
+  await page.context().unroute(revisionPath)
   await copy.setInputFiles(key)
   const link = copy.locator('..').locator('..').getByRole('link', { name: 'Open' })
   await expect(link).toBeVisible()
+  const restored = new URLSearchParams(new URL((await link.getAttribute('href'))!, page.url()).hash.slice(1))
+  expect(lostAddress.endsWith('/' + restored.get('record') + '/' + restored.get('revision'))).toBe(true)
+  const listing = await api.request.get(lostAddress.split('/').slice(0, -2).join('/') + '?resource=invoices')
+  await expect(listing).toBeOK()
+  expect((await listing.json()).data).toHaveLength(expectedCount)
   const sourceReads: string[] = []
   await page.context().route('**/api/v1/invoices/' + draft.id + '**', async route => {
     sourceReads.push(route.request().url())
