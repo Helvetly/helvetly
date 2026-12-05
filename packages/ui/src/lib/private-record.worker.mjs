@@ -685,6 +685,7 @@ async function localOperation(data) {
     const file = data.file
     if ((client || receiptExpense) && file.size > 25 * 1024 * 1024) throw new Error('File exceeds 25 MiB')
     if (!(file instanceof File)) throw new Error('Missing private file')
+    let type = file.type
     if (receiptExpense) {
       const head = String.fromCharCode(...new Uint8Array(await file.slice(0, 16).arrayBuffer()))
       const ext = file.name.toLowerCase().split('.').pop()
@@ -695,9 +696,10 @@ async function localOperation(data) {
         (['heic', 'heif'].includes(ext) && head.slice(4, 8) === 'ftyp' &&
           ['heic', 'heix', 'heim', 'heis', 'hevc', 'mif1', 'msf1'].includes(head.slice(8, 12)))
       if (!valid) throw new Error('Invalid receipt file')
+      type = { pdf: 'application/pdf', png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', webp: 'image/webp', heic: 'image/heic', heif: 'image/heic' }[ext]
     }
     const meta = new TextEncoder().encode(
-      JSON.stringify({ name: file.name, type: file.type, lastModified: file.lastModified }),
+      JSON.stringify({ name: file.name, type, lastModified: file.lastModified }),
     )
     if (4 + meta.length + file.size + 4426 > 32 * 1024 * 1024)
       throw new Error('Private file too large')

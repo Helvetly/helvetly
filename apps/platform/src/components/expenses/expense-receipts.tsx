@@ -75,17 +75,17 @@ export function useReceiptUploads() {
     }
     return added
   }
-  async function downloadReceipt(expenseId: string, documentId: string) {
-    try {
-      const key = keyInput.current?.files?.[0]
-      if (!session || key?.size !== 32) throw new Error(translate('privateUnlockFile'))
-      savePrivateFile(await privateFileRequest(key, {
-        operation: 'downloadFile', receiptExpense: expenseId, documentId, user: session.user.id,
-        context: { workspace: session.workspace.id },
-      }))
-    } catch (error) { toast.error(errorMessage(error)) }
+  async function openReceipt(expenseId: string, documentId: string) {
+    const key = keyInput.current?.files?.[0]
+    if (!session || key?.size !== 32) throw new Error(translate('privateUnlockFile'))
+    const file = await privateFileRequest(key, {
+      operation: 'downloadFile', receiptExpense: expenseId, documentId, user: session.user.id,
+      context: { workspace: session.workspace.id },
+    })
+    if (!(file instanceof File)) throw new Error(translate('privateUnlockFile'))
+    return file
   }
-  return { sendReceipts, downloadReceipt, unlock }
+  return { sendReceipts, openReceipt, unlock, identity: session && session.workspace.id + ':' + session.user.id }
 }
 
 /** Browsers show these inline; HEIC (iPhone photos) downloads instead. */
@@ -303,7 +303,7 @@ export function ExpenseReceipts({
   uploadable: boolean
 }) {
   const queryClient = useQueryClient()
-  const { sendReceipts, downloadReceipt, unlock } = useReceiptUploads()
+  const { sendReceipts, openReceipt, unlock, identity } = useReceiptUploads()
   const receipts = useReceipts(expenseId)
   const remove = useDeleteReceipt(expenseId)
   const [chosen, setChosen] = useState<string | null>(null)
@@ -364,7 +364,7 @@ export function ExpenseReceipts({
     )
 
   const encrypted = shown.content_type === 'application/json'
-  const index = list.indexOf(shown)
+  const plainReceipts = list.filter(receipt => receipt.content_type !== 'application/json')
   return (
     <div className="grid gap-2.5">
       {unlock}
@@ -385,9 +385,8 @@ export function ExpenseReceipts({
           </span>
           <span className="flex shrink-0 items-center">
             {encrypted ? (
-              <IconAction label={translate('download2', { name: shown.name })} onClick={() => void downloadReceipt(expenseId, shown.id)}>
-                <Download />
-              </IconAction>
+              <PrivateReceiptActions key={identity + ':' + expenseId + ':' + shown.id}
+                receipt={shown} expenseId={expenseId} open={() => openReceipt(expenseId, shown.id)} />
             ) : <>
             <IconAction label={translate('receiptViewFullSize')} onClick={() => setViewing(true)}>
               <Maximize2 />
@@ -437,12 +436,12 @@ export function ExpenseReceipts({
         </ul>
       )}
 
-      {viewing && (
+      {viewing && !encrypted && (
         <ReceiptViewer
           expenseId={expenseId}
-          receipts={list}
-          index={index}
-          onIndex={(next) => setChosen(list[next]?.id ?? null)}
+          receipts={plainReceipts}
+          index={plainReceipts.indexOf(shown)}
+          onIndex={(next) => setChosen(plainReceipts[next]?.id ?? null)}
           onClose={() => setViewing(false)}
         />
       )}
@@ -649,16 +648,49 @@ function UploadProgress({ upload }: { upload: Upload }) {
   )
 }
 
+function PrivateReceiptActions({ receipt, expenseId, open }: {
+  receipt: Receipt; expenseId: string; open: () => Promise<File>
+}) {
+  const [file, setFile] = useState<File>()
+  const [url, setUrl] = useState<string>()
+  const [busy, setBusy] = useState(false)
+  useEffect(() => {
+    if (!file) return
+    const type = isPhoto(file.type) || isPdf(file.type) ? file.type : 'application/octet-stream'
+    const local = URL.createObjectURL(file.slice(0, file.size, type))
+    setUrl(local)
+    return () => URL.revokeObjectURL(local)
+  }, [file])
+  async function unlock(preview: boolean) {
+    setBusy(true)
+    try {
+      const opened = await open()
+      if (preview) setFile(opened)
+      else savePrivateFile(opened)
+    } catch (error) { toast.error(errorMessage(error)) }
+    finally { setBusy(false) }
+  }
+  return <>
+    <IconAction label={translate('receiptViewFullSize')} disabled={busy} onClick={() => void unlock(true)}><Maximize2 /></IconAction>
+    <IconAction label={translate('download2', { name: receipt.name })} disabled={busy} onClick={() => void unlock(false)}><Download /></IconAction>
+    {file && url && <ReceiptViewer expenseId={expenseId} localURL={url}
+      receipts={[{ ...receipt, name: file.name, content_type: file.type, size: file.size }]}
+      index={0} onIndex={() => {}} onClose={() => { setUrl(undefined); setFile(undefined) }} />}
+  </>
+}
+
 const ZOOMS = [1, 1.5, 2, 3]
 
 /** Full size over the page: zoom (buttons, or a click on the photo), arrows between receipts, download. */
 function ReceiptViewer({
+  localURL,
   expenseId,
   receipts,
   index,
   onIndex,
   onClose,
 }: {
+  localURL?: string
   expenseId: string
   receipts: Receipt[]
   index: number
@@ -718,7 +750,7 @@ function ReceiptViewer({
             </>
           )}
           <IconAction label={translate('download2', { name: receipt.name })} asChild>
-            <a href={localizedHref(receiptUrl(expenseId, receipt.id))}>
+            <a href={localURL ?? localizedHref(receiptUrl(expenseId, receipt.id))} download={localURL ? receipt.name : undefined}>
               <Download />
             </a>
           </IconAction>
@@ -730,7 +762,7 @@ function ReceiptViewer({
           <div className="absolute inset-0 overflow-auto">
             {isPdf(receipt.content_type) ? (
               <PdfView
-                src={receiptUrl(expenseId, receipt.id, true)}
+                src={localURL ?? receiptUrl(expenseId, receipt.id, true)}
                 title={receipt.name}
                 className="h-full"
               />
@@ -747,7 +779,7 @@ function ReceiptViewer({
               >
                 <Image
                   key={receipt.id}
-                  src={receiptUrl(expenseId, receipt.id, true)}
+                  src={localURL ?? receiptUrl(expenseId, receipt.id, true)}
                   alt={receipt.name}
                   fill
                   unoptimized
