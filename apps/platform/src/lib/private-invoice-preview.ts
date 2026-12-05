@@ -1,6 +1,7 @@
 import { fromCents, toCents, type InvoiceInput, type Totals } from './invoices'
 
 type Calculation = {
+  Base?: { total: string; vat_total: string; net_total: string; deductible_vat: string }
   Shares?: string[]
   DeductibleVAT?: string
   Amounts: string[]
@@ -13,7 +14,7 @@ type Calculation = {
   RoundingAmount: string
 }
 
-export async function privateInvoicePreview(input: Partial<InvoiceInput>, signal: AbortSignal, deductiblePercent?: string) {
+export async function privateInvoicePreview(input: Partial<InvoiceInput>, signal: AbortSignal, deductiblePercent?: string, exchangeRate = '1') {
   const worker = new Worker('/private-invoice-preview/worker.js')
   const channel = new MessageChannel()
   const result = new Promise<Calculation>((resolve, reject) => {
@@ -25,14 +26,14 @@ export async function privateInvoicePreview(input: Partial<InvoiceInput>, signal
   try {
     signal.throwIfAborted()
     worker.postMessage({
-      deductible_percent: deductiblePercent,
+      deductible_percent: deductiblePercent, exchange_rate: exchangeRate,
       currency: input.currency, vat_mode: input.vat_mode, discount_percent: input.discount_percent,
       lines: input.lines?.map(({ quantity, unit_price, discount_percent, vat_category, vat_rate }) =>
         ({ quantity, unit_price, discount_percent, vat_category, vat_rate })),
     }, [channel.port2])
     const t = await result
     return {
-      deductible_vat: t.DeductibleVAT, deductible_amounts: t.Shares,
+      base: t.Base, deductible_vat: t.DeductibleVAT, deductible_amounts: t.Shares,
       subtotal: t.Subtotal, discount_amount: t.DiscountAmount, net_total: t.NetTotal,
       vat_breakdown: t.Breakdown, vat_total: t.VATTotal, total: t.Total,
       rounding_amount: t.RoundingAmount, payable_total: fromCents(toCents(t.Total) + toCents(t.RoundingAmount)),

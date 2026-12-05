@@ -78,11 +78,13 @@ for (const mode of ['gross', 'net']) {
     const amount = '101.13'
     const rate = '8.1'
     const reference = await api.save('/expenses/preview', {
-      amount_mode: mode, deductible_percent: '37.5', currency: 'CHF', supplier_country: 'CH',
+      amount_mode: mode, deductible_percent: '37.5', currency: 'EUR', exchange_rate: '0.9412', supplier_country: 'CH',
       lines: [{ amount, vat_rate: rate }, { amount: '53.27', vat_rate: '2.6' }],
     })
     await page.goto('/expenses/snapshot/')
     await page.locator('input[name=supplier]').fill('Private test supplier')
+    await page.locator('input[name=currency]').fill('EUR')
+    await page.locator('input[name=exchangeRate]').fill('0.9412')
     await page.locator('input[name=deductible]').fill('37.5')
     await page.locator('select[name=amountMode]').selectOption(mode)
     await page.locator('input[name=amount]').fill(amount)
@@ -102,6 +104,7 @@ for (const mode of ['gross', 'net']) {
     expect(draft.vat_breakdown).toEqual(breakdown)
     expect(draft.deductible_vat).toBe(reference.deductible_vat)
     expect(draft.input_tax).toBe(reference.input_tax)
+    expect(draft.base).toEqual(reference.base)
     expect(draft.amount_mode).toBe(mode)
     for (const field of ['net_total', 'vat_total', 'total']) expect(draft[field]).toBe(reference[field])
   })

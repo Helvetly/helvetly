@@ -4,6 +4,7 @@
   "sharedExpenseLink": "Shared expense link",
   "sharedInvoiceLink": "Shared invoice link",
   "openPrivateExpenseLink": "Open the saved link to your encrypted expense draft and select your unlock file.",
+  "expenseBaseCurrency": "Base currency",
   "privateExpenses": "Private expense drafts",
   "privateInvoices": "Private invoices",
   "privateInvoiceCryptoUnavailable": "This browser cannot run the cryptography required for private invoices.",

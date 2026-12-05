@@ -14,11 +14,12 @@ func preview(_ js.Value, args []js.Value) any {
 		return nil
 	}
 	var input struct {
-		Mode       string               `json:"vat_mode"`
-		Currency   string               `json:"currency"`
-		Deductible *invoicecalc.Percent `json:"deductible_percent"`
-		Discount   invoicecalc.Percent  `json:"discount_percent"`
-		Lines      []struct {
+		Mode         string               `json:"vat_mode"`
+		Currency     string               `json:"currency"`
+		ExchangeRate string               `json:"exchange_rate"`
+		Deductible   *invoicecalc.Percent `json:"deductible_percent"`
+		Discount     invoicecalc.Percent  `json:"discount_percent"`
+		Lines        []struct {
 			Quantity invoicecalc.Quantity `json:"quantity"`
 			Price    invoicecalc.Money    `json:"unit_price"`
 			Discount invoicecalc.Percent  `json:"discount_percent"`
@@ -56,11 +57,21 @@ func preview(_ js.Value, args []js.Value) any {
 			shares[i] = invoicecalc.Share(group.VATAmount, *percent)
 			sum += shares[i]
 		}
+		rate, ok := invoicecalc.ParseRate(input.ExchangeRate)
+		if !ok {
+			return nil
+		}
+		baseTotal := invoicecalc.Convert(result.Total, rate)
+		baseVAT := invoicecalc.Convert(result.VATTotal, rate)
 		output = struct {
 			invoicecalc.Totals
 			DeductibleVAT invoicecalc.Money
 			Shares        []invoicecalc.Money
-		}{result, sum, shares}
+			Base          map[string]invoicecalc.Money
+		}{result, sum, shares, map[string]invoicecalc.Money{
+			"total": baseTotal, "vat_total": baseVAT, "net_total": baseTotal - baseVAT,
+			"deductible_vat": invoicecalc.Convert(sum, rate),
+		}}
 	}
 	b, err := json.Marshal(output)
 	if err != nil {
