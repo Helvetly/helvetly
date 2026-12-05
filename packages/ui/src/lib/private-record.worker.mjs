@@ -421,17 +421,46 @@ self.onmessage = async ({ data, ports }) => {
         const settings = (await response.json()).data
         if (!settings || typeof settings !== 'object' || Array.isArray(settings))
           throw new Error('Invalid settings')
-        const plaintext = new TextEncoder().encode(
-          JSON.stringify({ type: 'invoice-settings', version: 1, settings }),
+        async function copy(context, plaintext) {
+          if (plaintext.byteLength + 4426 > 1048576)
+            throw new Error('Settings exceed revision limit')
+          await localOperation({ ...data, context, operation: 'push', plaintext })
+          const restored = new Uint8Array(
+            await localOperation({ ...data, context, operation: 'pull' }),
+          )
+          if (
+            restored.length !== plaintext.length ||
+            !restored.every((byte, i) => byte === plaintext[i])
+          )
+            throw new Error('Settings verification failed')
+        }
+        const logo = []
+        if (settings.logo_file_id) {
+          const image = await fetch(
+            '/api/v1/invoice-settings/logo?file_id=' + encodeURIComponent(settings.logo_file_id),
+            {
+              cache: 'no-store',
+              redirect: 'error',
+              headers: { 'X-Helvetly-Workspace': workspace, 'X-Helvetly-User': data.user },
+            },
+          )
+          if (!image.ok || image.headers.get('X-Helvetly-Workspace') !== workspace)
+            throw new Error('Settings logo unavailable')
+          const bytes = new Uint8Array(await image.arrayBuffer())
+          if (!bytes.length || bytes.length > 2 * 1024 * 1024)
+            throw new Error('Invalid settings logo')
+          for (let offset = 0; offset < bytes.length; offset += 512 * 1024) {
+            const address = { record: crypto.randomUUID(), revision: crypto.randomUUID() }
+            await copy({ workspace, ...address }, bytes.subarray(offset, offset + 512 * 1024))
+            logo.push(address)
+          }
+        }
+        await copy(
+          data.context,
+          new TextEncoder().encode(
+            JSON.stringify({ type: 'invoice-settings', version: 2, settings, logo }),
+          ),
         )
-        if (plaintext.byteLength + 4426 > 1048576) throw new Error('Settings exceed revision limit')
-        await localOperation({ ...data, operation: 'push', plaintext })
-        const restored = new Uint8Array(await localOperation({ ...data, operation: 'pull' }))
-        if (
-          restored.length !== plaintext.length ||
-          !restored.every((byte, i) => byte === plaintext[i])
-        )
-          throw new Error('Settings verification failed')
         result = true
         break
       }

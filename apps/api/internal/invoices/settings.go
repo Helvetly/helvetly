@@ -141,14 +141,22 @@ func (s *Service) getLegalForms(w http.ResponseWriter, r *http.Request, sess sto
 	return nil
 }
 
-func (s *Service) getSettings(w http.ResponseWriter, r *http.Request, sess store.Session) error {
+func privateSettingsScope(w http.ResponseWriter, r *http.Request, sess store.Session) bool {
 	if expected := r.Header.Get("X-Helvetly-Workspace"); expected != "" {
 		if expected != sess.Workspace.ID || r.Header.Get("X-Helvetly-User") != sess.User.ID {
 			w.WriteHeader(http.StatusForbidden)
-			return nil
+			return false
 		}
 		w.Header().Set("X-Helvetly-Workspace", sess.Workspace.ID)
 		w.Header().Set("Cache-Control", "no-store")
+	}
+
+	return true
+}
+
+func (s *Service) getSettings(w http.ResponseWriter, r *http.Request, sess store.Session) error {
+	if !privateSettingsScope(w, r, sess) {
+		return nil
 	}
 
 	set, err := loadSettings(r.Context(), s.db.Q, sess.Workspace.ID)

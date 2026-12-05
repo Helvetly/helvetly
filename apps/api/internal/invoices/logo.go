@@ -173,12 +173,23 @@ func (s *Service) removeLogo(ctx context.Context, sess store.Session, id *string
 }
 
 func (s *Service) getLogo(w http.ResponseWriter, r *http.Request, sess store.Session) error {
+	if !privateSettingsScope(w, r, sess) {
+		return nil
+	}
+
 	set, err := loadSettings(r.Context(), s.db.Q, sess.Workspace.ID)
 	if err != nil {
 		return err
 	}
 	if set.LogoFileID == nil {
 		return store.ErrNotFound
+	}
+	if r.Header.Get("X-Helvetly-Workspace") != "" {
+		if r.URL.Query().Get("file_id") != *set.LogoFileID {
+			w.WriteHeader(http.StatusConflict)
+			return nil
+		}
+		return storage.ServeDirect(w, r, s.files, logoKey(sess.Workspace.ID, *set.LogoFileID), "logo", "")
 	}
 	return storage.Serve(w, r, s.files, "", logoKey(sess.Workspace.ID, *set.LogoFileID), "logo", "")
 }
