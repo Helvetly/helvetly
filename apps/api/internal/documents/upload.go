@@ -2,7 +2,6 @@ package documents
 
 import (
 	"context"
-	"encoding/base64"
 	"errors"
 	"fmt"
 	"io"
@@ -39,7 +38,7 @@ func (s *Service) upload(w http.ResponseWriter, r *http.Request, sess store.Sess
 		return err
 	}
 	if r.Header.Get("X-Helvetly-User") != "" {
-		if err := checkPrivateUpload(h); err != nil {
+		if err := uploads.CheckPrivateUpload(h); err != nil {
 			return err
 		}
 	}
@@ -68,39 +67,6 @@ func (s *Service) upload(w http.ResponseWriter, r *http.Request, sess store.Sess
 		}
 	}
 	return s.storeUpload(w, r, sess, h, uploadTarget{folder: folder, clientID: clientID, mode: mode})
-}
-
-// Validate the worker framing before the upload can create a document or storage object.
-func checkPrivateUpload(h *multipart.FileHeader) error {
-	invalid := auth.Error(http.StatusBadRequest, "invalid_private_upload", http.StatusText(http.StatusBadRequest), nil)
-	prefix := privateFilePrefix(h.Filename)
-	encodedSize := h.Size - int64(len(prefix)) - 2
-	if prefix == "" || encodedSize < int64(base64.StdEncoding.EncodedLen(4426)) || encodedSize > int64(base64.StdEncoding.EncodedLen(32<<20)) || encodedSize%4 != 0 {
-		return invalid
-	}
-	f, err := h.Open()
-	if err != nil {
-		return err
-	}
-	defer f.Close()
-	header := make([]byte, len(prefix))
-	if _, err := io.ReadFull(f, header); err != nil || string(header) != prefix {
-		return invalid
-	}
-	payload := base64.NewDecoder(base64.StdEncoding.Strict(), io.LimitReader(f, encodedSize))
-	var version [1]byte
-	if _, err := io.ReadFull(payload, version[:]); err != nil || version[0] != 2 {
-		return invalid
-	}
-	n, err := io.Copy(io.Discard, payload)
-	if err != nil || n+1 < 4426 || n+1 > 32<<20 || int64(base64.StdEncoding.EncodedLen(int(n+1))) != encodedSize {
-		return invalid
-	}
-	var suffix [2]byte
-	if _, err := io.ReadFull(f, suffix[:]); err != nil || string(suffix[:]) != `"}` {
-		return invalid
-	}
-	return nil
 }
 
 // parseUpload reads the one multipart file of the request; the caller removes the form's spooled files.

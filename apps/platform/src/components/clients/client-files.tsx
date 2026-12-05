@@ -29,6 +29,8 @@ import {
   type ClientFile,
 } from '@/lib/clients'
 import { translate } from '@/lib/i18n'
+import { useSession } from '@/lib/queries'
+import { privateFileUploads, uploadPrivateFile } from '@/lib/private-file'
 import { useCan } from '@/lib/permissions'
 
 const ACCEPT = '.pdf,.png,.jpg,.jpeg,.webp,.xlsx,.xls,.csv,.doc,.docx,.txt'
@@ -125,6 +127,8 @@ export function ClientFiles({ clientId }: { clientId: string }) {
   const remove = useDeleteClientFile(clientId)
   // Uploading and deleting a client's files is editing the client (write:clients in the API).
   const canWrite = useCan('write:clients')
+  const { data: session, refetch: refreshSession } = useSession()
+  const unlock = useRef<HTMLInputElement>(null)
   const picker = useRef<HTMLInputElement>(null)
   // dragenter/dragleave fire for every child; a depth count keeps the overlay from flickering.
   const depth = useRef(0)
@@ -139,9 +143,18 @@ export function ClientFiles({ clientId }: { clientId: string }) {
     const batch = picked.slice(0, MAX_FILES)
     setUpload({ names: batch.map((file) => file.name), progress: 0 })
     // Sizes and same-batch duplicates are checked first; the server checks types and says what it refused.
-    uploadClientFiles(clientId, batch, (progress) =>
-      setUpload((current) => current && { ...current, progress }),
-    )
+    const sendBatch = async () => {
+      const current = (await refreshSession({ throwOnError: true })).data
+      if (!current || current.workspace.id !== session?.workspace.id || current.user.id !== session.user.id) throw new Error(translate('privateUnlockFile'))
+      if (current.workspace.require_private_document_uploads || session.workspace.require_private_document_uploads) {
+        const key = unlock.current?.files?.[0]
+        if (!privateFileUploads || key?.size !== 32) throw new Error(translate('privateUnlockFile'))
+        for (const file of batch) await uploadPrivateFile(file, current.workspace.id, current.user.id, null, key, clientId)
+        return batch
+      }
+      return uploadClientFiles(clientId, batch, progress => setUpload(current => current && { ...current, progress }))
+    }
+    sendBatch()
       .then((added) => {
         toast.success(
           added.length === 1
@@ -206,6 +219,9 @@ export function ClientFiles({ clientId }: { clientId: string }) {
               <span className="text-caption text-muted-foreground max-sm:hidden">
                 {translate('orDropFilesHere')}
               </span>
+              {privateFileUploads && session?.workspace.require_private_document_uploads && (
+                <label>{translate('privateUnlockFile')}<input ref={unlock} type="file" /></label>
+              )}
               <Tip label={TYPES_HINT}>
                 <Button
                   variant="outline"

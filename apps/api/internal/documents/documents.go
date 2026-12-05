@@ -12,7 +12,6 @@ import (
 	"net/http"
 	"net/url"
 	"path"
-	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -617,20 +616,10 @@ func (s *Service) placeFile(q store.Q, ctx context.Context, sess store.Session, 
 	return "", nameTaken("A file", existing, suggestion)
 }
 
-var privateFileObjectName = regexp.MustCompile(`^([0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12})[.]([0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12})[.]json$`)
-
-func privateFilePrefix(name string) string {
-	address := privateFileObjectName.FindStringSubmatch(name)
-	if address == nil {
-		return ""
-	}
-	return `{"record":"` + address[1] + `","revision":"` + address[2] + `","envelope":"`
-}
-
 // The original storage key survives an earlier plaintext rename. Confirm the
 // worker envelope before applying private-file rules to an ordinary JSON upload.
 func (s *Service) hasPrivateFileEnvelope(ctx context.Context, key string) (bool, error) {
-	prefix := privateFilePrefix(path.Base(key))
+	prefix := uploads.PrivateFilePrefix(path.Base(key))
 	if prefix == "" {
 		return false, nil
 	}

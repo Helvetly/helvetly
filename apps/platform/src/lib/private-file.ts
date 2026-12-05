@@ -10,6 +10,7 @@ export async function uploadPrivateFile(
   user: string,
   folderId: string | null,
   keyFile: File,
+  clientId?: string,
 ) {
   await privateFileRequest(keyFile, {
     csrfToken: getCsrfToken(),
@@ -17,6 +18,7 @@ export async function uploadPrivateFile(
     user,
     file,
     folderId,
+    clientId,
     context: { workspace, record: crypto.randomUUID(), revision: crypto.randomUUID() },
   })
 }

@@ -673,22 +673,25 @@ async function localOperation(data) {
     const signature = await crypto.subtle.sign('ML-DSA-65', signingKeys.privateKey, payload)
     const signed = new Blob([Uint8Array.of(2), signature, payload])
     if (upload) {
+      const client = data.clientId
+      if (client !== undefined && (typeof client !== 'string' || !/^[a-zA-Z0-9_-]+$/.test(client))) throw new Error('Invalid client ID')
       const form = new FormData()
       const envelope = new Uint8Array(await signed.arrayBuffer()).toBase64()
       if (data.folderId) form.append('folder_id', data.folderId)
       form.append(
-        'file',
+        client ? 'files[]' : 'file',
         new Blob([JSON.stringify({ record, revision, envelope })], { type: 'application/json' }),
         record + '.' + revision + '.json',
       )
-      const response = await fetch('/api/v1/documents', {
+      const response = await fetch(client ? '/api/v1/clients/' + client + '/files' : '/api/v1/documents', {
         method: 'POST',
         redirect: 'error',
         headers: { 'X-CSRF-Token': data.csrfToken, 'X-Helvetly-Workspace': workspace, 'X-Helvetly-User': data.user },
         body: form,
       })
       if (!response.ok) throw new Error('Private upload failed')
-      return (await response.json()).data.id
+      const { data: stored } = await response.json()
+      return client ? stored[0].id : stored.id
     }
     const entry =
       data.parentRevision === undefined
