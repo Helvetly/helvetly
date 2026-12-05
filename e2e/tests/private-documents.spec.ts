@@ -18,37 +18,59 @@ async function requirePrivateUploads(api: FinancialAPI) {
   expect((await session()).workspace.require_private_document_uploads).toBe(true)
 }
 
-test('private client attachment is stored encrypted and linked to the selected client', async ({ api, page }) => {
+test('private client attachment is stored encrypted and linked to the selected client', async ({ api, browser, baseURL }) => {
   test.skip(process.env.NEXT_PUBLIC_PRIVATE_FILE_UPLOADS !== '1', 'Requires the private Documents build')
   await requirePrivateUploads(api)
   const client = await api.client()
-  await page.goto('/clients?id=' + client.id)
-  await page.getByRole('tab', { name: /^Files/ }).click()
-  const file = { name: 'private-engagement.txt', mimeType: 'text/plain', buffer: Buffer.from('private client attachment content') }
-  await page.getByLabel('Select your 32-byte unlock file for private uploads').setInputFiles({
-    name: 'unlock.key', mimeType: 'application/octet-stream', buffer: randomBytes(32),
-  })
-  const path = '/api/v1/clients/' + client.id + '/files'
-  const upload = page.waitForResponse(r => r.url().endsWith(path) && r.request().method() === 'POST')
-  await page.getByLabel('Upload files', { exact: true }).setInputFiles(file)
-  const response = await upload
-  expect(response.status()).toBe(201)
-  const listing = await api.request.get(path)
-  await expect(listing).toBeOK()
-  const [stored] = (await listing.json()).data
-  const content = await api.request.get('/api/v1/documents/' + stored.id + '/content')
-  await expect(content).toBeOK()
-  const ciphertext = Buffer.from((await content.json()).envelope, 'base64')
-  expect(ciphertext.length).toBeGreaterThan(file.buffer.length)
-  expect(ciphertext.includes(file.name)).toBe(false)
-  expect(ciphertext.includes(file.buffer)).toBe(false)
-  expect(stored.name).toMatch(/^[0-9a-f-]{36}\.[0-9a-f-]{36}\.json$/)
-  await expect(page.getByText(stored.name, { exact: true }).first()).toBeVisible()
-  const downloaded = page.waitForEvent('download')
-  await page.getByRole('button', { name: stored.name, exact: true }).click()
-  const result = await downloaded
-  expect(result.suggestedFilename()).toBe(file.name)
-  expect(await readFile((await result.path())!)).toEqual(file.buffer)
+  const member = await join(api, browser, baseURL, 'Client attachment author')
+  const role = (scopes: string[]) => api.write('/members/' + member.id, { role: 'member', scopes }, 'PATCH')
+  const { page } = member
+  try {
+    await expect(await role(['read:clients', 'write:clients'])).toBeOK()
+    await page.goto('/clients?id=' + client.id)
+    await page.getByRole('tab', { name: /^Files/ }).click()
+    const file = { name: 'private-engagement.txt', mimeType: 'text/plain', buffer: Buffer.from('private client attachment content') }
+    const key = {
+      name: 'unlock.key', mimeType: 'application/octet-stream', buffer: randomBytes(32),
+    }
+    await page.getByLabel('Select your 32-byte unlock file for private uploads').setInputFiles(key)
+    const path = '/api/v1/clients/' + client.id + '/files'
+    const upload = page.waitForResponse(r => r.url().endsWith(path) && r.request().method() === 'POST')
+    await page.getByLabel('Upload files', { exact: true }).setInputFiles(file)
+    const response = await upload
+    expect(response.status()).toBe(201)
+    const listing = await api.request.get(path)
+    await expect(listing).toBeOK()
+    const [stored] = (await listing.json()).data
+    const content = await api.request.get('/api/v1/documents/' + stored.id + '/content')
+    await expect(content).toBeOK()
+    const ciphertext = Buffer.from((await content.json()).envelope, 'base64')
+    expect(ciphertext.length).toBeGreaterThan(file.buffer.length)
+    expect(ciphertext.includes(file.name)).toBe(false)
+    expect(ciphertext.includes(file.buffer)).toBe(false)
+    expect(stored.name).toMatch(/^[0-9a-f-]{36}\.[0-9a-f-]{36}\.json$/)
+    await expect(page.getByText(stored.name, { exact: true }).first()).toBeVisible()
+    await expect(await role(['read:clients'])).toBeOK()
+    expect((await member.api.request.get('/api/v1/documents/' + stored.id + '/content')).status()).toBe(403)
+    const attachment = path + '/' + stored.id
+    expect((await member.api.request.delete(attachment, {
+      headers: { 'X-CSRF-Token': member.api.csrf },
+    })).status()).toBe(403)
+    expect((await member.api.request.get(attachment, {
+      headers: { 'X-Helvetly-User': member.id, 'X-Helvetly-Workspace': 'different-workspace' },
+    })).status()).toBe(403)
+    await page.reload()
+    await page.getByRole('tab', { name: /^Files/ }).click()
+    await expect(page.getByLabel('Upload files', { exact: true })).toHaveCount(0)
+    await page.getByLabel('Select your 32-byte unlock file for private uploads').setInputFiles(key)
+    const downloaded = page.waitForEvent('download')
+    await page.getByRole('button', { name: stored.name, exact: true }).click()
+    const result = await downloaded
+    expect(result.suggestedFilename()).toBe(file.name)
+    expect(await readFile((await result.path())!)).toEqual(file.buffer)
+  } finally {
+    await member.context.close()
+  }
 })
 
 test('a read-only member sees the workspace upload policy and cannot enable it', async ({ api, browser, baseURL }) => {
