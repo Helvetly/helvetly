@@ -9,6 +9,7 @@ import { PrivateKeyBackup } from '@/components/invoices/private-key-backup'
 import { PrivateWorkspaceRecipient } from '@/components/private-workspace-recipient'
 import { todayIn } from '@/lib/timezone'
 import { PAYMENT_METHODS } from '@/lib/invoices'
+import { deductionCategoryOptions } from '@/lib/deduction-categories'
 import { RATE_SOURCES } from '@/lib/expenses'
 import { getCsrfToken } from '@/lib/api'
 import { translate } from '@/lib/i18n'
@@ -72,6 +73,7 @@ function Draft({ workspace, user }: { workspace: string; user: string }) {
   const canWrite = useCan('write:expenses')
   const [supported, setSupported] = useState<boolean>()
   const [lineIds, setLineIds] = useState(() => [crypto.randomUUID()])
+  const [deduction, setDeduction] = useState(false)
   const [receiptDate, setReceiptDate] = useState('')
   const [hasPaymentDate, setHasPaymentDate] = useState(false)
   const [draftAddress] = useState(() => ({ record: crypto.randomUUID(), revision: crypto.randomUUID() }))
@@ -109,7 +111,7 @@ function Draft({ workspace, user }: { workspace: string; user: string }) {
         const descriptions = values.getAll('description')
         const rates = values.getAll('rate')
         const lines = values.getAll('amount').map((amount, index) => ({
-          amount: String(amount), description: String(descriptions[index]).trim() || null, vat_rate: String(rates[index]),
+          amount: String(amount), description: String(descriptions[index]).trim() || null, vat_rate: deduction ? '0' : String(rates[index]),
         }))
         const currency = String(values.get('currency'))
         const baseCurrency = String(values.get('baseCurrency'))
@@ -118,7 +120,7 @@ function Draft({ workspace, user }: { workspace: string; user: string }) {
         const paidOn = values.get('paidOn') || null
         const rateDate = values.get('rateDate') || (paid ? paidOn || documentDate : null)
         const exchangeRate = currency === baseCurrency ? '1' : String(values.get('exchangeRate'))
-        const percent = String(values.get('deductible'))
+        const percent = deduction ? '0' : String(values.get('deductible'))
         const totals = await privateInvoicePreview({
           currency, vat_mode: mode === 'net' ? 'exclusive' : 'inclusive', discount_percent: '0',
           lines: lines.map(({ description, amount, vat_rate: rate }) => ({ description: description ?? '', quantity: '1', unit_price: amount, unit: null, discount_percent: '0',
@@ -127,7 +129,8 @@ function Draft({ workspace, user }: { workspace: string; user: string }) {
         }, new AbortController().signal, percent, exchangeRate, paid)
         if (!form.isConnected) return
         const expense = {
-          id: record, status: 'draft', supplier_name: String(values.get('supplier')).trim() || null, currency,
+          id: record, status: 'draft', kind: deduction ? 'private' : 'business',
+          deduction_category: deduction ? values.get('deductionCategory') : null, supplier_name: String(values.get('supplier')).trim() || null, currency,
           description: String(values.get('expenseDescription') ?? '').trim() || null,
           reference: String(values.get('reference') ?? '').trim() || null,
           note: String(values.get('note') ?? '').trim() || null,
@@ -197,6 +200,14 @@ function Draft({ workspace, user }: { workspace: string; user: string }) {
     <h1>{translate('privateExpenses')}</h1>
     <fieldset disabled={busy}>
       {!existing && <>
+        <label>{translate('expenseKind')}<select value={deduction ? 'private' : 'business'} onChange={event => setDeduction(event.target.value === 'private')}>
+          <option value="business">{translate('kindBusiness')}</option>
+          <option value="private">{translate('privateDeduction')}</option>
+        </select></label>
+        {deduction && <label>{translate('deductionCategory')}<select name="deductionCategory" defaultValue="" required>
+          <option value="">—</option>
+          {deductionCategoryOptions(undefined).map(option => <option key={option.value} value={option.value}>{option.label}</option>)}
+        </select></label>}
         <label>{translate('receipt')} (Σ ≤ 750 kB)<Input name="receipt" type="file" multiple /></label>
         <label>{translate('paidOn')}<Input name="paidOn" type="date" max={todayIn()} onChange={event => setHasPaymentDate(Boolean(event.target.value))} /></label>
         <label>{translate('howItWasPaid')}<select name="paymentMethod" disabled={!hasPaymentDate} defaultValue="">
@@ -204,7 +215,7 @@ function Draft({ workspace, user }: { workspace: string; user: string }) {
           {PAYMENT_METHODS.map(method => <option key={method.value} value={method.value}>{method.label}</option>)}
         </select></label>
         <label>{translate('receiptDate')}<Input name="documentDate" type="date" onChange={event => setReceiptDate(event.target.value)} /></label>
-        <label>{translate('dueDate')}<Input name="dueDate" type="date" min={receiptDate || undefined} /></label>
+        <label>{translate('dueDate')}<Input name="dueDate" disabled={deduction} type="date" min={receiptDate || undefined} /></label>
         <label>{translate('description')}<Input name="expenseDescription" maxLength={500} /></label>
         <label>{translate('reference')}<Input name="reference" maxLength={100} /></label>
         <label>{translate('note')}<textarea name="note" maxLength={1000} /></label>
@@ -216,7 +227,7 @@ function Draft({ workspace, user }: { workspace: string; user: string }) {
         {lineIds.map((id, index) => <div key={id}>
           <label>{translate('lineDescription', { value1: String(index + 1) })}<Input name="description" maxLength={200} /></label>
           <label>{translate('amount')}<Input name="amount" required inputMode="decimal" pattern="[0-9]+([.][0-9]{1,2})?" /></label>
-          <label>{translate('vatRate')} (%)<Input name="rate" defaultValue="0" type="number" min="0" max="100" step="0.01" required /></label>
+          <label>{translate('vatRate')} (%)<Input name="rate" disabled={deduction} defaultValue="0" type="number" min="0" max="100" step="0.01" required /></label>
           <Button type="button" disabled={lineIds.length === 1} onClick={() => setLineIds(ids => ids.filter(value => value !== id))}>
             {translate('removeLine', { value1: String(index + 1) })}
           </Button>
@@ -224,7 +235,7 @@ function Draft({ workspace, user }: { workspace: string; user: string }) {
         <Button type="button" disabled={lineIds.length >= 20} onClick={() => setLineIds(ids => [...ids, crypto.randomUUID()])}>
           {translate('addLine')}
         </Button>
-        <label>{translate('deductibleShareInPercent')}<Input name="deductible" type="number" min="0" max="100" step="0.01" defaultValue="0" required /></label>
+        <label>{translate('deductibleShareInPercent')}<Input name="deductible" disabled={deduction} type="number" min="0" max="100" step="0.01" defaultValue="0" required /></label>
         <label>{translate('currency')}<Input name="currency" required pattern="[A-Z]{3}" defaultValue="CHF" /></label>
         <label>{translate('expenseBaseCurrency')}<Input name="baseCurrency" required pattern="[A-Z]{3}" defaultValue="CHF" /></label>
         <label>{translate('exchangeRate')}<Input name="exchangeRate" required pattern="[0-9]+([.][0-9]{1,6})?" defaultValue="1" /></label>

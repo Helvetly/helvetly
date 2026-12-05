@@ -637,3 +637,26 @@ test('an encrypted copy preserves a tax deduction without its source API', async
   const content = await file.evaluate(async a => Array.from(new Uint8Array(await (await fetch((a as HTMLAnchorElement).href)).arrayBuffer())))
   expect(Buffer.from(content)).toEqual(receipt.buffer)
 })
+
+test('create a tax deduction directly in encrypted storage', async ({ page, api }) => {
+  test.skip(process.env.NEXT_PUBLIC_PRIVATE_FILE_UPLOADS !== '1', 'Requires private workspace build')
+  await api.settings()
+  const supplier = 'Confidential course ' + randomBytes(8).toString('hex')
+  const exposed: string[] = []
+  page.context().on('request', request => {
+    if (/\/api\/v1\/expenses(?:\/|$)/.test(new URL(request.url()).pathname) || request.postDataBuffer()?.includes(supplier))
+      exposed.push(request.url())
+  })
+  await page.goto('/expenses/snapshot/')
+  await page.getByLabel('Kind of expense').selectOption('private')
+  await page.getByLabel('Deduction category').selectOption('training')
+  await page.locator('input[name=supplier]').fill(supplier)
+  await page.locator('input[name=amount]').fill('179.35')
+  await page.locator('input[name=key]').setInputFiles({ name: 'unlock.key', mimeType: 'application/octet-stream', buffer: randomBytes(32) })
+  await page.locator('form button[type=submit]').click()
+  await expect(page.locator('pre')).toContainText(supplier)
+  expect(JSON.parse(await page.locator('pre').innerText())).toMatchObject({
+    kind: 'private', deduction_category: 'training', total: '179.35', vat_total: '0.00', input_tax: 'none', due_date: null,
+  })
+  expect(exposed).toEqual([])
+})
