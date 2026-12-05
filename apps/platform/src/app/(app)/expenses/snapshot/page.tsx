@@ -48,19 +48,20 @@ function Draft({ workspace, user }: { workspace: string; user: string }) {
       if (!address.has('record')) {
         if (!canWrite) throw new Error()
         const receipts = values.getAll('receipt').filter((file): file is File => file instanceof File && file.name !== '')
+        const mode = values.get('amountMode') === 'net' ? 'net' : 'gross'
         const amount = String(values.get('amount'))
         const rate = String(values.get('rate'))
         const description = String(values.get('description'))
         const currency = String(values.get('currency'))
         const totals = await privateInvoicePreview({
-          currency, vat_mode: 'inclusive', discount_percent: '0',
+          currency, vat_mode: mode === 'net' ? 'exclusive' : 'inclusive', discount_percent: '0',
           lines: [{ description, quantity: '1', unit_price: amount, unit: null, discount_percent: '0',
             vat_category: Number(rate) > 0 ? 'S' : 'O', vat_rate: rate,
             vat_exemption_code: null, vat_exemption_reason: null }],
         }, new AbortController().signal)
         const expense = {
           id: record, status: 'draft', supplier_name: values.get('supplier'), currency,
-          amount_mode: 'gross', lines: [{ description, amount, vat_rate: rate }],
+          amount_mode: mode, lines: [{ description, amount, vat_rate: rate }],
           net_total: totals.net_total, vat_total: totals.vat_total, total: totals.total,
           receipts_count: receipts.length,
         }
@@ -99,6 +100,10 @@ function Draft({ workspace, user }: { workspace: string; user: string }) {
         <label>{translate('receipt')} (Σ ≤ 750 kB)<Input name="receipt" type="file" multiple /></label>
         <label>{translate('supplier')}<Input name="supplier" required /></label>
         <label>{translate('description')}<Input name="description" /></label>
+        <label>{translate('amount')}<select name="amountMode" defaultValue="gross">
+          <option value="gross">{translate('gross')}</option>
+          <option value="net">{translate('net2')}</option>
+        </select></label>
         <label>{translate('amount')}<Input name="amount" required inputMode="decimal" pattern="[0-9]+([.][0-9]{1,2})?" /></label>
         <label>{translate('vatRate')} (%)<Input name="rate" defaultValue="0" type="number" min="0" max="100" step="0.01" required /></label>
         <label>{translate('currency')}<Input name="currency" required pattern="[A-Z]{3}" defaultValue="CHF" /></label>

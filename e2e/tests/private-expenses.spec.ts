@@ -70,3 +70,29 @@ test('resume an encrypted expense after reloading a failed save', async ({ page,
   expect(revisionReads).toBe(1)
   expect(clearRequests).toEqual([])
 })
+
+for (const mode of ['gross', 'net']) {
+  test(`private ${mode} expense agrees with the standard expense preview`, async ({ page, api }) => {
+    test.skip(process.env.NEXT_PUBLIC_PRIVATE_FILE_UPLOADS !== '1', 'Requires private workspace build')
+    await api.settings()
+    const amount = '101.13'
+    const rate = '8.1'
+    const reference = await api.save('/expenses/preview', {
+      amount_mode: mode, currency: 'CHF', supplier_country: 'CH',
+      lines: [{ amount, vat_rate: rate }],
+    })
+    await page.goto('/expenses/snapshot/')
+    await page.locator('input[name=supplier]').fill('Private test supplier')
+    await page.locator('select[name=amountMode]').selectOption(mode)
+    await page.locator('input[name=amount]').fill(amount)
+    await page.locator('input[name=rate]').fill(rate)
+    await page.locator('input[name=key]').setInputFiles({
+      name: 'unlock.key', mimeType: 'application/octet-stream', buffer: randomBytes(32),
+    })
+    await page.locator('form button[type=submit]').click()
+    await expect(page.locator('pre')).toBeVisible()
+    const draft = JSON.parse(await page.locator('pre').innerText())
+    expect(draft.amount_mode).toBe(mode)
+    for (const field of ['net_total', 'vat_total', 'total']) expect(draft[field]).toBe(reference[field])
+  })
+}
