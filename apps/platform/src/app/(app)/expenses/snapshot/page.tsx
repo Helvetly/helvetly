@@ -66,6 +66,7 @@ function Draft({ workspace, user }: { workspace: string; user: string }) {
           id: record, status: 'draft', supplier_name: values.get('supplier'), currency,
           amount_mode: mode, lines,
           net_total: totals.net_total, vat_total: totals.vat_total, total: totals.total,
+          vat_breakdown: totals.vat_breakdown.map(({ rate, taxable_amount, vat_amount }) => ({ rate, taxable_amount, vat_amount })),
           receipts_count: receipts.length,
         }
         const remember = () => window.history.replaceState(null, '', '#' + new URLSearchParams({ record, revision }))

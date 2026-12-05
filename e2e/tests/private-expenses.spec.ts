@@ -96,6 +96,11 @@ for (const mode of ['gross', 'net']) {
     await expect(page.locator('pre')).toBeVisible()
     const draft = JSON.parse(await page.locator('pre').innerText())
     expect(draft.lines.map((line: { vat_rate: string }) => line.vat_rate)).toEqual([rate, '2.6'])
+    const breakdown = reference.vat_breakdown as { rate: string; taxable_amount: string; vat_amount: string }[]
+    expect(breakdown).toHaveLength(2)
+    expect(draft.vat_breakdown).toEqual(breakdown.map(({ rate, taxable_amount, vat_amount }) => ({
+      rate, taxable_amount, vat_amount,
+    })))
     expect(draft.amount_mode).toBe(mode)
     for (const field of ['net_total', 'vat_total', 'total']) expect(draft[field]).toBe(reference[field])
   })
