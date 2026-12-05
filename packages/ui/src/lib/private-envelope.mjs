@@ -46,7 +46,7 @@ export async function grantFileRevision(
   ownerPrivateKey,
   recipientPublicKey,
   signer,
-  documentId,
+  audience,
   context,
   envelope,
 ) {
@@ -73,15 +73,20 @@ export async function grantFileRevision(
     additionalData,
   })
   const payload = await new Blob([encapsulation, iv, wrapped]).arrayBuffer()
-  const signed = await fileGrantMessage(documentId, additionalData, payload)
+  const signed = await grantMessage(audience, additionalData, payload)
   return new Blob([await crypto.subtle.sign('ML-DSA-65', signer, signed), payload]).arrayBuffer()
 }
 
-async function fileGrantMessage(documentId, context, payload) {
-  if (typeof documentId !== 'string' || !/^[a-zA-Z0-9_-]+$/.test(documentId))
-    throw new Error('Invalid document ID')
+async function grantMessage(audience, context, payload) {
+  const validId = (value) => typeof value === 'string' && /^[a-zA-Z0-9_-]+$/.test(value)
+  let scope
+  if (validId(audience)) {
+    scope = ['helvetly/file-grant/v2', audience]
+  } else if (validId(audience?.author) && validId(audience?.member)) {
+    scope = ['helvetly/member-revision-grant/v1', audience.author, audience.member]
+  } else throw new Error('Invalid grant audience')
   return new Blob([
-    JSON.stringify(['helvetly/file-grant/v2', documentId]),
+    JSON.stringify(scope),
     await crypto.subtle.digest('SHA-256', context),
     payload,
   ]).arrayBuffer()
@@ -91,7 +96,7 @@ async function fileGrantMessage(documentId, context, payload) {
 export async function openGrantedFileRevision(
   recipientPrivateKey,
   signer,
-  documentId,
+  audience,
   context,
   grant,
   envelope,
@@ -105,7 +110,7 @@ export async function openGrantedFileRevision(
       'ML-DSA-65',
       signer,
       bytes.subarray(0, 3309),
-      await fileGrantMessage(documentId, additionalData, payload),
+      await grantMessage(audience, additionalData, payload),
     ))
   )
     throw new Error('Invalid file grant signature')

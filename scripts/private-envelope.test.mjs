@@ -68,3 +68,34 @@ test('portal grant opens only the selected ciphertext for the intended recipient
   new Uint8Array(grant)[grant.byteLength - 1] ^= 1
   await assert.rejects(open())
 })
+
+test('a workspace member can open a granted invoice revision with an independently pinned author key', async () => {
+  const kem = () =>
+    crypto.subtle.generateKey('ML-KEM-768', false, ['encapsulateKey', 'decapsulateKey'])
+  const [anna, piotr, outsider, signer] = await Promise.all([
+    kem(),
+    kem(),
+    kem(),
+    crypto.subtle.generateKey('ML-DSA-65', false, ['sign', 'verify']),
+  ])
+  const context = { workspace: 'company', record: 'invoice', revision: 'first' }
+  const audience = { author: 'anna', member: 'piotr' }
+  const original = new TextEncoder().encode('invoice amount 1081 CHF')
+  const envelope = await sealRecord(anna.publicKey, context, original)
+  const grant = await grantFileRevision(
+    anna.privateKey,
+    piotr.publicKey,
+    signer.privateKey,
+    audience,
+    context,
+    envelope,
+  )
+  const open = (key, target, address = context) =>
+    openGrantedFileRevision(key, signer.publicKey, target, address, grant, envelope)
+  assert.deepEqual(new Uint8Array(await open(piotr.privateKey, audience)), original)
+  await assert.rejects(open(outsider.privateKey, audience))
+  await assert.rejects(open(piotr.privateKey, { ...audience, member: 'outsider' }))
+  await assert.rejects(open(piotr.privateKey, { ...audience, author: 'outsider' }))
+  await assert.rejects(open(piotr.privateKey, 'piotr'))
+  await assert.rejects(open(piotr.privateKey, audience, { ...context, workspace: 'other' }))
+})
