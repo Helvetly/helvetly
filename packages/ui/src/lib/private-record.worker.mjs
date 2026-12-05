@@ -682,8 +682,29 @@ async function localOperation(data, verifiedReceipt, expenseParent) {
           closedMonths.some(month => typeof month !== 'string' || !/^\d{4}-(0[1-9]|1[0-2])$/.test(month)) ||
           closedMonths.includes(issueDate.slice(0, 7))) throw new Error('Invalid or closed issue period')
         if (counterRevision === '0') throw new Error('Counter not initialized')
-        const next = await prepareInvoiceCounter(secret, workspace, counterRevision, undefined, counterEnvelope, data.series, data.year)
-        return { ...next, closedMonths }
+        let series
+        switch (invoice.kind) {
+          case 'invoice': case 'partial': case 'prepayment': case 'debit_note': case 'corrected':
+            series = 'invoice'
+            break
+          case 'proforma': case 'self_billed':
+            series = invoice.kind
+            break
+          case 'credit_note': {
+            const original = data.creditedSnapshot
+            if (original?.workspace !== workspace || !uuid.test(original.record) || !uuid.test(original.revision) ||
+              !invoice.credited_invoice?.id) throw new Error('Missing credited invoice')
+            const credited = await runOperation({ operation: 'readIssuedInvoice', context: original,
+              user: data.user, keyFile: data.keyFile, invoiceId: invoice.credited_invoice.id })
+            if (!credited.number || credited.number !== invoice.credited_invoice.number || credited.status === 'draft' ||
+              typeof credited.kind !== 'string') throw new Error('Invalid credited invoice')
+            series = credited.kind === 'self_billed' ? 'self_billed' : 'credit_note'
+            break
+          }
+          default: throw new Error('Unknown invoice kind')
+        }
+        const next = await prepareInvoiceCounter(secret, workspace, counterRevision, undefined, counterEnvelope, series, data.year)
+        return { ...next, series, closedMonths }
       } finally { secret.fill(0) }
     }
     if (data.operation === 'legacyNumberTags') {

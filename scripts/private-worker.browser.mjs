@@ -760,9 +760,9 @@ try {
     const counters = await owner('initializeCounterState', { context: numbering })
     assert.equal(counters.revision, '1')
     currentCounter = counters
-    async function numberingDraft(profile, issue_date) {
+    async function numberingDraft(profile, issue_date, kind = 'invoice', credited_invoice) {
       const draft = { workspace: 'firm', record: crypto.randomUUID(), revision: crypto.randomUUID() }
-      const invoice = { id: draft.record, status: 'draft', lines: [], issue_date }
+      const invoice = { id: draft.record, status: 'draft', lines: [], issue_date, kind, credited_invoice }
       const prior = remoteEnvelope
       assert.equal(await profile('push', { context: draft, plaintext: Array.from(new TextEncoder().encode(
         JSON.stringify({ type: 'invoice-draft', version: 1, invoice }))) }), undefined)
@@ -774,6 +774,25 @@ try {
     const closedDraft = await numberingDraft(member, '2026-01-31')
     const fromAPI = await member('openGrantedCounterAdvance', { ...memberTagInput, ...openDraft, series: 'invoice', year: 0 })
     assert.deepEqual(fromAPI.closedMonths, ['2026-01'])
+    for (const [kind, series] of [['prepayment', 'invoice'], ['corrected', 'invoice'], ['proforma', 'proforma'], ['self_billed', 'self_billed']]) {
+      const input = await numberingDraft(member, '2026-02-01', kind)
+      const result = await member('openGrantedCounterAdvance', { ...memberTagInput, ...input, series: 'credit_note', year: 0 })
+      assert.equal(result.series, series)
+    }
+    for (const [kind, expectedSeries] of [['invoice', 'credit_note'], ['self_billed', 'self_billed']]) {
+      const creditedSnapshot = { workspace: 'firm', record: crypto.randomUUID(), revision: crypto.randomUUID() }
+      const previous = remoteEnvelope
+      const original = { id: creditedSnapshot.record, number: 'original-1', status: 'open', kind }
+      assert.equal(await member('push', { context: creditedSnapshot, plaintext: Array.from(new TextEncoder().encode(
+        JSON.stringify({ type: 'issued-invoice', version: 2, invoice: original }))) }), undefined)
+      settingsRoots.set('/api/v1/private-records/firm/' + creditedSnapshot.record + '/' + creditedSnapshot.revision, { bytes: remoteEnvelope })
+      remoteEnvelope = previous
+      const credit = await numberingDraft(member, '2026-02-01', 'credit_note', { id: original.id, number: original.number })
+      const creditInput = { ...memberTagInput, ...credit, year: 0 }
+      assert.ok((await member('openGrantedCounterAdvance', creditInput)).error)
+      assert.equal((await member('openGrantedCounterAdvance', { ...creditInput, creditedSnapshot })).series, expectedSeries)
+    }
+
     assert.ok((await member('openGrantedCounterAdvance', { ...memberTagInput, ...openDraft, series: 'invoice', year: 0, ...closedDraft, issueDate: '2026-02-01' })).error)
     assert.ok((await member('openGrantedCounterAdvance', { ...memberTagInput, ...openDraft, series: 'invoice', year: 2025 })).error)
     assert.equal(fromAPI.sequence, '9007199254740994')
