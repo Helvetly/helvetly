@@ -10,7 +10,7 @@ const { chromium } = require('@playwright/test')
 let uploaded
 let lostResponse
 let numberingEnvelope
-let numberingGrant
+const numberingGrants = new Map()
 let numberingPath
 let settingsGrant
 let invoiceGrant
@@ -41,16 +41,16 @@ const server = createServer(async (request, response) => {
     response.end(JSON.stringify({ data: numberingPath ? [{ record, revision }] : [] }))
     return
   }
-  if (numberingPath && request.url === numberingPath + '/invoice-numbering-grants/member-b') {
+  if (numberingPath && request.url.startsWith(numberingPath + '/invoice-numbering-grants/')) {
     assert.equal(request.method, 'PUT')
-    assert.equal(request.headers['x-helvetly-user'], 'member-a')
-    numberingGrant = Buffer.from(await new Response(request).arrayBuffer())
+    const member = request.url.split('/').at(-1)
+    assert.equal(request.headers['x-helvetly-user'], member === 'member-b' ? 'member-a' : 'member-b')
+    numberingGrants.set(member, Buffer.from(await new Response(request).arrayBuffer()))
     response.writeHead(204).end()
     return
   }
   if (numberingPath && request.url === numberingPath + '/invoice-numbering-grant') {
-    assert.equal(request.headers['x-helvetly-user'], 'member-b')
-    response.end(Buffer.concat([numberingGrant, numberingEnvelope]))
+    response.end(Buffer.concat([numberingGrants.get(request.headers['x-helvetly-user']), numberingEnvelope]))
     return
   }
   if (request.url.endsWith('/invoice-settings-grants/member-b')) {
@@ -588,7 +588,7 @@ try {
               channel.port1.onmessage = ({ data }) => resolve(data)
               channel.port1.onmessageerror = reject
             })
-            for (const field of ['publicKey', 'expectedFingerprint', 'plaintext', 'backup']) {
+            for (const field of ['publicKey', 'expectedFingerprint', 'plaintext', 'backup', 'rootPublicKey', 'rootFingerprint', 'recipientFingerprint']) {
               if (input[field]) input[field] = Uint8Array.from(input[field]).buffer
             }
             worker.postMessage(
@@ -678,6 +678,22 @@ try {
     const memberTagInput = { ...tagInput, author: 'member-a', expectedFingerprint: sharedNumbering.senderFingerprint }
     assert.deepEqual(await member('openGrantedNumberTag', memberTagInput), tag)
     assert.ok((await member('openGrantedNumberTag', { ...memberTagInput, expectedFingerprint: Array(32).fill(0) })).error)
+    const third = await browser.newPage()
+    try {
+      await third.goto(page.url())
+      const thirdSecret = Array.from(crypto.getRandomValues(new Uint8Array(32)))
+      const next = (op, input) => invoke(third, 'member-c', thirdSecret, op, input)
+      const nextIdentity = await next('recipient')
+      const forwarded = await member('forwardInvoiceNumbering', { ...memberTagInput, member: 'member-c',
+        publicKey: nextIdentity.publicKey, recipientFingerprint: nextIdentity.fingerprint })
+      assert.equal(forwarded.senderFingerprint?.length, 32, JSON.stringify(forwarded))
+      const nextInput = { ...tagInput, author: 'member-b', expectedFingerprint: forwarded.senderFingerprint,
+        rootPublicKey: sharedNumbering.rootPublicKey, rootFingerprint: sharedNumbering.senderFingerprint }
+      assert.deepEqual(await next('openGrantedNumberTag', nextInput), tag)
+      assert.ok((await next('openGrantedNumberTag', { ...nextInput, rootFingerprint: Array(32).fill(0) })).error)
+    } finally {
+      await third.close()
+    }
     const substituted = await owner('recipient')
     assert.notDeepEqual(substituted.publicKey, recipient.publicKey)
     const rejected = await owner('grantInvoiceRevision', {

@@ -6,6 +6,7 @@ import {
   openRecord,
   sealRecord,
   grantFileRevision,
+  forwardNumberingGrant,
   openGrantedFileRevision,
 } from './private-envelope.mjs'
 
@@ -104,14 +105,15 @@ async function localOperation(data, verifiedReceipt, expenseParent) {
   const portalGrant = data.operation === 'openGrantedFile'
   const openGrant = portalGrant || openDocument
   const recoverConflict = data.operation === 'recoverInvoiceEdit'
+  const forwarding = data.operation === 'forwardInvoiceNumbering'
   const grantResource = ({
-    grantNumberingRevision: 'invoice-numbering', openGrantedNumberTag: 'invoice-numbering',
+    forwardInvoiceNumbering: 'invoice-numbering', grantNumberingRevision: 'invoice-numbering', openGrantedNumberTag: 'invoice-numbering',
     grantInvoiceRevision: 'invoice', openGrantedInvoiceRevision: 'invoice',
     grantExpenseRevision: 'expense', openGrantedExpenseRevision: 'expense',
     grantSettingsRevision: 'invoice-settings', openGrantedSettingsRevision: 'invoice-settings',
   })[data.operation]
   const grantMember = Boolean(grantResource) && data.operation.startsWith('grant')
-  const openMember = Boolean(grantResource) && data.operation.startsWith('openGranted')
+  const openMember = forwarding || Boolean(grantResource) && data.operation.startsWith('openGranted')
   const audience = grantMember
     ? { author: data.user, member: data.member }
     : openMember
@@ -448,8 +450,8 @@ async function localOperation(data, verifiedReceipt, expenseParent) {
     ['push', 'save', 'recipient', 'uploadFile'].includes(data.operation),
   )
   const signingKeys =
-    remote || upload || grantMember || recoverConflict || (download && !openGrant)
-      ? await devicePair('ML-DSA-65', 'verify', 'sign', data.operation === 'push' || upload)
+    remote || upload || grantMember || forwarding || recoverConflict || (download && !openGrant)
+      ? await devicePair('ML-DSA-65', 'verify', 'sign', data.operation === 'push' || upload || forwarding)
       : undefined
   if (
     ownerNumberTag || data.operation === 'pull' ||
@@ -551,22 +553,28 @@ async function localOperation(data, verifiedReceipt, expenseParent) {
             'verify',
           )
         : signingKeys.publicKey
-    if (!(await crypto.subtle.verify('ML-DSA-65', verifier, bytes.subarray(1, 3310), payload)))
+    const rootVerifier = grantResource === 'invoice-numbering' && data.rootPublicKey !== undefined
+      ? await pinnedKey(data.rootPublicKey, data.rootFingerprint, 'ML-DSA-65', 'verify')
+      : verifier
+    if (!(await crypto.subtle.verify('ML-DSA-65', rootVerifier, bytes.subarray(1, 3310), payload)))
       throw new Error('Invalid record signature')
     const envelope = {
       encapsulation: payload.subarray(0, 1088),
       iv: payload.subarray(1088, 1100),
       ciphertext: payload.subarray(1100),
     }
-    if (grantFile || grantMember) {
+    if (grantFile || grantMember || forwarding) {
       const recipient = await pinnedKey(
         data.publicKey,
-        data.expectedFingerprint,
+        forwarding ? data.recipientFingerprint : data.expectedFingerprint,
         'ML-KEM-768',
         'encapsulateKey',
       )
       const sender = await crypto.subtle.exportKey('spki', signingKeys.publicKey)
-      const grant = await grantFileRevision(
+      const grant = forwarding
+        ? await forwardNumberingGrant(keys.privateKey, verifier, audience, encryptionContext, packedGrant.subarray(1975),
+          recipient, signingKeys.privateKey, data.member)
+        : await grantFileRevision(
         keys.privateKey,
         recipient,
         signingKeys.privateKey,
@@ -589,7 +597,7 @@ async function localOperation(data, verifiedReceipt, expenseParent) {
         if (!response.ok) throw new Error('Document grant refused')
         return { senderFingerprint: await crypto.subtle.digest('SHA-256', sender) }
       }
-      if (grantMember) {
+      if (grantMember || forwarding) {
         if (expenseParent) return packed.toBase64()
         let body = packed
         let contentType = 'application/octet-stream'
@@ -623,6 +631,10 @@ async function localOperation(data, verifiedReceipt, expenseParent) {
           })
         const response = await put().catch(put)
         if (!response.ok) throw new Error('Member grant refused')
+        if (grantResource === 'invoice-numbering') {
+          return { rootPublicKey: forwarding ? (data.rootPublicKey ?? packedGrant.slice(1, 1975).buffer) : sender,
+            senderFingerprint: await crypto.subtle.digest('SHA-256', sender) }
+        }
         return { senderFingerprint: await crypto.subtle.digest('SHA-256', sender) }
       }
       return {
@@ -1582,6 +1594,7 @@ async function runOperation(data) {
       case 'grantExpenseRevision':
       case 'openGrantedExpenseRevision':
       case 'ownerInvoiceNumberTag':
+      case 'forwardInvoiceNumbering':
       case 'grantNumberingRevision':
       case 'openGrantedNumberTag':
       case 'grantInvoiceRevision':
