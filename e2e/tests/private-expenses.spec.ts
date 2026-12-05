@@ -600,3 +600,31 @@ test('leaving a private expense while its save is acknowledged preserves the new
   await expect(page.locator('html')).toHaveAttribute('data-expense-worker-finished', 'yes')
   expect(new URL(page.url()).hash).toBe('')
 })
+
+test('an encrypted copy preserves a tax deduction without its source API', async ({ api, page }) => {
+  test.skip(process.env.NEXT_PUBLIC_PRIVATE_FILE_UPLOADS !== '1', 'Requires private workspace build')
+  await api.settings()
+  const supplier = 'Training provider ' + randomBytes(8).toString('hex')
+  const expense = await api.save('/expenses', {
+    kind: 'private', deduction_category: 'training', document_date: '2026-12-05',
+    currency: 'CHF', supplier_name: supplier, lines: [{ amount: '179.35' }],
+  })
+  const path = '/api/v1/expenses/' + expense.id
+  const source = await api.request.get(path)
+  await expect(source).toBeOK()
+  const expected = (await source.json()).data
+  expect(expected).toMatchObject({ kind: 'private', deduction_category: 'training', supplier_name: supplier })
+  const key = { name: 'unlock.key', mimeType: 'application/octet-stream', buffer: randomBytes(32) }
+  await page.goto('/expenses/?id=' + expense.id)
+  const copy = page.locator('details').filter({ hasText: 'Create encrypted copy of this expense' })
+  await copy.locator('summary').click()
+  await copy.getByLabel('Unlock file').setInputFiles(key)
+  const link = copy.getByRole('link', { name: 'Open encrypted snapshot' })
+  await expect(link).toBeVisible()
+  await page.context().route('**' + path + '**', route => route.abort())
+  await link.click()
+  await page.locator('input[name=key]').setInputFiles(key)
+  await page.locator('form button[type=submit]').click()
+  await expect(page.locator('pre')).toContainText(supplier)
+  expect(JSON.parse(await page.locator('pre').innerText())).toEqual(expected)
+})
