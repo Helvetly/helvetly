@@ -1,4 +1,5 @@
 import {
+  cancellationAction,
   clientEngagementOrder,
   entriesExportUrl,
   exportUrl,
@@ -6,6 +7,7 @@ import {
   progressOf,
   reportUrl,
 } from './engagements'
+import { getWorkspaceTimezone, setWorkspaceTimezone } from './timezone'
 
 const row = (
   id: string,
@@ -20,6 +22,25 @@ const row = (
   cancelled_on: more.cancelled_on ?? null,
   done_on: more.done_on ?? null,
   created_at,
+})
+
+describe('cancellationAction', () => {
+  it('offers resume through the last day in the workspace timezone', () => {
+    vi.useFakeTimers()
+    const previous = getWorkspaceTimezone()
+    try {
+      setWorkspaceTimezone('Europe/Zurich')
+      vi.setSystemTime(new Date('2026-12-04T23:30:00Z'))
+      expect(cancellationAction({ status: 'active', cancelled_on: '2026-12-05' })).toBe('resume')
+      expect(cancellationAction({ status: 'scheduled', cancelled_on: '2026-12-06' })).toBe('resume')
+      expect(cancellationAction({ status: 'cancelled', cancelled_on: '2026-12-04' })).toBeNull()
+      expect(cancellationAction({ status: 'active', cancelled_on: null })).toBe('cancel')
+      expect(cancellationAction({ status: 'ended', cancelled_on: null })).toBeNull()
+    } finally {
+      setWorkspaceTimezone(previous)
+      vi.useRealTimers()
+    }
+  })
 })
 
 describe('clientEngagementOrder', () => {

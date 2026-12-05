@@ -83,3 +83,38 @@ test('Log delivery in the detail opens a dialog that logs a delivery, with clien
   await expect(page.getByText(/Logged 10/)).toBeVisible()
   expect(await count()).toBe(2)
 })
+
+test('an owner can undo a pending engagement cancellation in both menus', async ({ page, api }) => {
+  const client = await api.client()
+  const title = uniqueName('Cancellation')
+  const engagement = await api.save('/engagements', {
+    client_id: text(client.id),
+    title,
+    quantity: '5',
+    unit: 'hour',
+    unit_price: '80',
+    start_date: today(),
+    recurrence: 'monthly',
+  })
+  const path = `/engagements/${text(engagement.id)}`
+  await page.goto('/engagements')
+  const actions = page.getByRole('button', { name: `Actions for ${title}` })
+  await actions.click()
+  await page.getByRole('menuitem', { name: 'Cancel engagement', exact: true }).click()
+  await expect.poll(async () => (await api.read(path)).cancelled_on).not.toBeNull()
+
+  await page.reload()
+  await actions.click()
+  await expect(page.getByRole('menuitem', { name: 'Resume', exact: true })).toBeVisible()
+  await expect(page.getByRole('menuitem', { name: 'Cancel engagement' })).toHaveCount(0)
+  await page.keyboard.press('Escape')
+  await page.goto(`/engagements?id=${text(engagement.id)}`)
+  await page.getByRole('button', { name: 'Change status: Active' }).click()
+  await page.getByRole('menuitem', { name: 'Resume', exact: true }).click()
+  await expect.poll(async () => (await api.read(path)).cancelled_on).toBeNull()
+
+  await page.reload()
+  await page.getByRole('button', { name: 'Change status: Active' }).click()
+  await expect(page.getByRole('menuitem', { name: 'Cancel engagement' })).toBeVisible()
+  await expect(page.getByRole('menuitem', { name: 'Resume', exact: true })).toHaveCount(0)
+})

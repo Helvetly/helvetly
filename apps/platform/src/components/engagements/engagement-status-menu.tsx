@@ -6,7 +6,7 @@ import { STATUS_TONES } from '@helvetly/ui/lib/status-tones'
 import { cn } from '@helvetly/ui/lib/utils'
 import { Ban, CircleCheck, ChevronDown, RotateCcw } from 'lucide-react'
 
-import type { Engagement } from '@/lib/engagements'
+import { cancellationAction, type Engagement } from '@/lib/engagements'
 import { translate } from '@/lib/i18n'
 
 import { EngagementStatusBadge, STATUS_LABELS, Tip } from './engagement-bits'
@@ -23,13 +23,13 @@ export function EngagementStatusMenu({
   pending,
   onChange,
 }: {
-  engagement: Pick<Engagement, 'number' | 'status' | 'client'>
+  engagement: Pick<Engagement, 'number' | 'status' | 'client' | 'cancelled_on'>
   privileged: boolean
   pending: boolean
   onChange: (change: StatusChange) => void
 }) {
   const { status } = engagement
-  const cancellable = status === 'active' || status === 'scheduled'
+  const cancellation = cancellationAction(engagement)
   const actions = [
     (status === 'active' || status === 'ended') && {
       id: 'complete',
@@ -49,14 +49,14 @@ export function EngagementStatusMenu({
       onSelect: () => onChange('reopen'),
     },
     privileged &&
-      (cancellable || status === 'cancelled') && {
-        id: cancellable ? 'cancel' : 'resume',
+      cancellation !== null && {
+        id: cancellation,
         group: 'status' as const,
-        tone: cancellable ? ('destructive' as const) : ('success' as const),
-        icon: cancellable ? <Ban /> : <RotateCcw />,
-        label: cancellable ? translate('cancelEngagement') : translate('resume'),
+        tone: cancellation === 'cancel' ? ('destructive' as const) : ('success' as const),
+        icon: cancellation === 'cancel' ? <Ban /> : <RotateCcw />,
+        label: cancellation === 'cancel' ? translate('cancelEngagement') : translate('resume'),
         disabled: pending,
-        onSelect: () => onChange(cancellable ? 'cancel' : 'resume'),
+        onSelect: () => onChange(cancellation),
       },
   ].filter((action) => action !== false)
   if (actions.length === 0) return <EngagementStatusBadge status={status} />
