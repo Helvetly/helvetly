@@ -10,6 +10,7 @@
   "privateKeyBackupFailed": "Key backup operation failed.",
   "encryptedKeyBackup": "Encrypted key backup",
   "unlockFile": "Unlock file",
+  "copyEncryptedExpense": "Create encrypted copy of this expense",
   "openDraftSnapshot": "Open encrypted snapshot",
   "draftCopyUnlock": "Select your unlock file to create or verify an encrypted snapshot of this draft",
   "draftCopyVerified": "Encrypted snapshot verified.",

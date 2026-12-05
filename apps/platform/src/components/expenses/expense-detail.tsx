@@ -65,6 +65,8 @@ import { translate } from '@/lib/i18n'
 import { formatDay, formatMoney, PAYMENT_METHODS } from '@/lib/invoices'
 import { folderLabel } from '@/lib/system-folders'
 
+import { privateFileUploads } from '@/lib/private-file'
+import { PrivateExpenseCopy } from './private-expense-copy'
 import { postingPreview } from './expense-postings'
 import { ExpenseReceipts, RECEIPT_INPUT_ID } from './expense-receipts'
 import { ExpenseReread } from './expense-reread'
@@ -328,6 +330,7 @@ function Detail({
           </Button>
         </div>
       </header>
+      {privateFileUploads && <PrivateExpenseCopy key={expense.id} expenseId={expense.id} />}
 
       <div className="grid gap-7 px-6 pt-6 pb-8">
         <div className="grid gap-2">
