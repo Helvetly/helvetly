@@ -541,9 +541,24 @@ func TestPrivateRecordHTTP(t *testing.T) {
 		t.Fatal("database envelope mismatch", err)
 	}
 
+	// A successor keeps their grant and can revoke other holders after the author is deleted.
+	successor := join(t, db, srv.URL, ws, "owner")
+	path = numbering + "/invoice-numbering-grants/" + successor.userID
+	call(owner, "PUT", owner.csrf, 204, grant)
+	setScopes([]string{"write:invoices"})
+	path = numbering + "/invoice-numbering-grants/" + member.userID
+	call(owner, "PUT", owner.csrf, 204, grant)
 	if _, err := raw.Exec(t.Context(), "DELETE FROM users WHERE id=$1", owner.userID); err != nil {
 		t.Fatal(err)
 	}
+	path = numbering + "/invoice-numbering-grant"
+	call(successor, "GET", "", 200, nil)
+	call(member, "GET", "", 200, nil)
+	path = numbering + "/invoice-numbering-grants/" + member.userID
+	call(successor, "DELETE", successor.csrf, 204, nil)
+	path = numbering + "/invoice-numbering-grant"
+	call(member, "GET", "", 404, nil)
+	call(successor, "GET", "", 200, nil)
 	var exportQuery string
 	for _, table := range store.WorkspaceExportTables {
 		if table.Name == "private_record_revisions" {

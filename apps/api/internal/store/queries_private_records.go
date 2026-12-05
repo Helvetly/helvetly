@@ -149,10 +149,12 @@ func (q Q) GrantedPrivateExpensePart(ctx context.Context, workspace, recipient, 
 	return bundle, err
 }
 
-func (q Q) RevokePrivateRevisionGrant(ctx context.Context, workspace, author, record, revision, recipient, resource string) error {
+func (q Q) RevokePrivateRevisionGrant(ctx context.Context, workspace, actor, record, revision, recipient, resource string) error {
 	_, err := q.db.Exec(ctx, `DELETE FROM private_revision_grants g USING private_record_revisions r
  WHERE (r.workspace_id,r.record_id,r.revision_id)=(g.workspace_id,g.record_id,g.revision_id)
- AND r.workspace_id=$1 AND r.created_by=$2 AND r.record_id=$3 AND r.revision_id=$4 AND g.recipient_id=$5 AND r.read_resource=$6`, workspace, author, record, revision, recipient, resource)
+ AND r.workspace_id=$1 AND (r.created_by=$2 OR ($6='invoice-numbering' AND EXISTS (
+		SELECT 1 FROM workspace_members m WHERE m.workspace_id=r.workspace_id AND m.user_id=$2 AND m.role='owner')))
+		AND r.record_id=$3 AND r.revision_id=$4 AND g.recipient_id=$5 AND r.read_resource=$6`, workspace, actor, record, revision, recipient, resource)
 	return err
 }
 
