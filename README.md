@@ -89,7 +89,12 @@ obtained independently of the operator:
 node scripts/private-client-manifest.mjs --verify-signed MANIFEST SIGNATURE TRUSTED_PUBLIC_KEY
 ```
 
-This checks the local export files against the ML-DSA-65 signed manifest. Protecting a live session
+An independent publisher can stage both exports under a private directory it owns:
+`node scripts/stage-private-client.mjs MANIFEST SIGNATURE TRUSTED_PUBLIC_KEY STAGING_DIRECTORY`.
+The command prints the new release directory only after verifying its copies. Serve the platform
+and portal from the respective `apps/<app>/out` directories of that release.
+
+The verifier checks the local export files against the ML-DSA-65 signed manifest. Protecting a live session
 against client replacement requires a trusted delivery path for the platform and portal that the API
 operator cannot modify. The experimental build currently relies on the operator for that delivery.
 

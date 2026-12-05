@@ -1,7 +1,7 @@
 import { generateKeyPairSync, sign } from 'node:crypto'
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
-import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'node:test'
@@ -27,6 +27,12 @@ test('verify both exports against an independently supplied inventory', async t 
   await writeFile(join(cwd, 'publisher.pem'), pem(publisher.publicKey))
   await writeFile(join(cwd, 'signature'), sign(null, Buffer.from(manifest.stdout), publisher.privateKey))
   const signed = () => run('--verify-signed', 'trusted.json', 'signature', 'publisher.pem').status
+  const staging = join(cwd, 'staging')
+  await mkdir(staging)
+  const stageScript = fileURLToPath(new URL('./stage-private-client.mjs', import.meta.url))
+  const stage = () => spawnSync(process.execPath, [stageScript, 'trusted.json', 'signature', 'publisher.pem', staging], { cwd, encoding: 'utf8' })
+  const release = stage()
+  assert.equal(release.status, 0, release.stderr)
   assert.equal(signed(), 0)
   await writeFile(join(cwd, 'publisher.pem'), pem(generateKeyPairSync('ml-dsa-65').publicKey))
   assert.equal(signed(), 1)
@@ -35,6 +41,9 @@ test('verify both exports against an independently supplied inventory', async t 
   assert.equal(verify(), 0)
   await writeFile(join(cwd, 'apps/platform/out/index.html'), 'changed')
   assert.equal(signed(), 1)
+  assert.equal(stage().status, 1)
+  assert.equal((await readdir(staging)).length, 1)
+  assert.equal(await readFile(join(release.stdout.trim(), 'apps/platform/out/index.html'), 'utf8'), 'platform')
   assert.equal(verify(), 1)
   await writeFile(join(cwd, 'apps/platform/out/index.html'), 'platform')
   await writeFile(join(cwd, 'apps/portal/out/extra.js'), 'extra')
