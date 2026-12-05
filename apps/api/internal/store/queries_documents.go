@@ -780,6 +780,25 @@ func (q Q) LinkTargetExists(ctx context.Context, workspaceID, targetType, id str
 }
 
 func (q Q) AddDocumentLink(ctx context.Context, workspaceID, documentID, targetType, targetID, userID string, now time.Time) error {
+	if targetType == "invoice" {
+		// Prevent attaching a document to a draft being removed by private migration.
+		var exists bool
+		err := q.db.QueryRow(ctx, `WITH target AS MATERIALIZED (
+			SELECT id FROM invoices WHERE workspace_id=$2 AND id=$3 FOR KEY SHARE
+		), inserted AS (
+			INSERT INTO document_links (document_id,workspace_id,target_type,target_id,created_by,created_at)
+			SELECT $1,$2,'invoice',id,nullif($4,''),$5 FROM target ON CONFLICT DO NOTHING
+		)
+		SELECT EXISTS(SELECT FROM target)`, documentID, workspaceID, targetID, userID, now).Scan(&exists)
+		if err != nil {
+			return err
+		}
+		if !exists {
+			return ErrNotFound
+		}
+		return q.AutoTag(ctx, workspaceID, documentID, now)
+	}
+
 	_, err := q.db.Exec(ctx, `INSERT INTO document_links (document_id, workspace_id, target_type, target_id, created_by, created_at)
 		VALUES ($1, $2, $3, $4, nullif($5, ''), $6) ON CONFLICT DO NOTHING`, documentID, workspaceID, targetType, targetID, userID, now)
 	if err != nil {

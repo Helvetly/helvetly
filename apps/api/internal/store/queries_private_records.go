@@ -578,3 +578,34 @@ func (q Q) RecordPrivateReviewDecision(ctx context.Context, workspace, reviewer,
 		workspace, record, revision, d.Request, reviewer, d.Commitment, d.PublicKey).Scan(&ok)
 	return ok, err
 }
+
+// PrivateDraftSourceRemovable checks the encrypted head and the legacy relationships under the caller's draft lock.
+func (q Q) PrivateDraftSourceRemovable(ctx context.Context, workspace, owner, invoice, record, revision string, digest []byte) (bool, error) {
+	if err := q.lockPrivateRecord(ctx, workspace, record); err != nil {
+		return false, err
+	}
+	var ready bool
+	err := q.db.QueryRow(ctx, `SELECT EXISTS (
+		SELECT FROM private_record_revisions r WHERE r.workspace_id=$1 AND r.created_by=$2
+		AND r.record_id=$4 AND r.revision_id=$5 AND r.read_resource='invoices'
+		AND r.invoice_number_tag IS NULL AND sha256(r.envelope)=$6
+		AND NOT EXISTS (SELECT FROM private_record_revisions c WHERE c.workspace_id=r.workspace_id
+			AND c.record_id=r.record_id AND c.parent_revision_id=r.revision_id)
+		FOR SHARE OF r)
+		AND NOT EXISTS (SELECT FROM approval_requests WHERE workspace_id=$1 AND doc_id=$3)
+		AND NOT EXISTS (SELECT FROM approval_authors WHERE workspace_id=$1 AND doc_id=$3 AND user_id<>$2)
+		AND NOT EXISTS (SELECT FROM document_links WHERE workspace_id=$1 AND target_type='invoice' AND target_id=$3)
+		AND NOT EXISTS (SELECT FROM financial_events WHERE workspace_id=$1 AND subject_type='invoice' AND subject_id=$3)
+		AND NOT EXISTS (SELECT FROM engagement_invoices WHERE invoice_id=$3)
+		AND NOT EXISTS (SELECT FROM engagement_entry_allocations WHERE invoice_id=$3)
+		AND NOT EXISTS (SELECT FROM engagement_notices WHERE invoice_id=$3)
+		AND NOT EXISTS (SELECT FROM instalment_plans WHERE source_invoice_id=$3)
+		AND NOT EXISTS (SELECT FROM instalment_plan_items WHERE invoice_id=$3)
+		AND NOT EXISTS (SELECT FROM scheduling_occurrences WHERE invoice_id=$3)
+		AND NOT EXISTS (SELECT FROM invoice_deliveries WHERE invoice_id=$3)
+		AND NOT EXISTS (SELECT FROM invoice_payment_requests WHERE invoice_id=$3)
+		AND NOT EXISTS (SELECT FROM payment_confirmations WHERE invoice_id=$3)
+		AND NOT EXISTS (SELECT FROM invoice_xml_exports WHERE invoice_id=$3)`,
+		workspace, owner, invoice, record, revision, digest).Scan(&ready)
+	return ready, err
+}
