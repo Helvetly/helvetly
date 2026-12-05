@@ -5438,6 +5438,8 @@
   "schedDayOffMoveTitle": "Move onto a day off?",
   "schedDayOffMoveText": "{day} is a day off ({name}). Move the session there anyway as a special request?",
   "schedDayOffMove": "Move anyway",
+  "schedUnavailable": "Not available",
+  "schedUnavailableHint": "{name} is not available",
   "schedNewSessionOn": "New session on {day}",
   "schedSessionsCount": "{count, plural, one {# session} other {# sessions}}",
   "schedOpenCount": "{count} still open",

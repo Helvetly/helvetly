@@ -381,6 +381,8 @@ export type SchedulingState = {
   revokedOutside?: boolean
   /** The workspace's days off (`GET /scheduling/holidays`). */
   holidays?: { date: string; name: string }[]
+  /** The host's own exceptions (`GET /scheduling/hosts/:id`); no hours is the day off. */
+  overrides?: { date: string; start?: string | null; end?: string | null }[]
 }
 
 export const sampleState = (over: Partial<SchedulingState> = {}): SchedulingState => ({
@@ -867,7 +869,13 @@ export function schedulingHandlers(state: SchedulingState = sampleState(), now =
     http.get('/api/v1/scheduling/event-types', () => HttpResponse.json({ data: state.eventTypes })),
     http.get<{ id: string }>('/api/v1/scheduling/hosts/:id', () =>
       HttpResponse.json({
-        data: { time_zone: ZONE, bookable: true, color: null, weekly: [], overrides: [] },
+        data: {
+          time_zone: ZONE,
+          bookable: true,
+          color: null,
+          weekly: [],
+          overrides: state.overrides ?? [],
+        },
       }),
     ),
     http.post('/api/v1/scheduling/calendars/check', async () => {

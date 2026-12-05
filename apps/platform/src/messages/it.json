@@ -5437,6 +5437,8 @@
   "schedDayOffMoveTitle": "Spostare su un giorno libero?",
   "schedDayOffMoveText": "{day} è un giorno libero ({name}). Spostare comunque la sessione lì come richiesta speciale?",
   "schedDayOffMove": "Sposta comunque",
+  "schedUnavailable": "Non disponibile",
+  "schedUnavailableHint": "{name} non è disponibile",
   "schedNewSessionOn": "Nuova sessione il {day}",
   "schedSessionsCount": "{count, plural, one {# sessione} other {# sessioni}}",
   "schedOpenCount": "{count} ancora aperte",

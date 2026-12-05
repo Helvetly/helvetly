@@ -5438,6 +5438,8 @@
   "schedDayOffMoveTitle": "Přesunout na volný den?",
   "schedDayOffMoveText": "{day} je volný den ({name}). Přesunout sem schůzku přesto jako zvláštní požadavek?",
   "schedDayOffMove": "Přesunout přesto",
+  "schedUnavailable": "Není k dispozici",
+  "schedUnavailableHint": "{name} není k dispozici",
   "schedNewSessionOn": "Nová schůzka {day}",
   "schedSessionsCount": "{count, plural, one {# schůzka} few {# schůzky} other {# schůzek}}",
   "schedOpenCount": "Ještě otevřeno: {count}",

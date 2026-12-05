@@ -6,7 +6,7 @@ import { useState } from 'react'
 
 import { translate } from '@/lib/i18n'
 import { dayLabel, zoned, type EventInput, type Occurrence } from '@/lib/scheduling'
-import { useHolidays } from '@/lib/scheduling-settings'
+import { useHolidays, type Override } from '@/lib/scheduling-settings'
 
 /** Days off: a soft amber tint with lines the other way from the past hatch, so the two never read alike. */
 export const DAY_OFF_TINT =
@@ -21,6 +21,52 @@ export function useDaysOff(): DaysOff {
 
 /** "Day off: no bookings (Christmas Day)", for a tooltip or an accessible name. */
 export const dayOffHint = (name: string) => `${translate('schedDayOffHint')} (${name})`
+
+/** How the calendar marks a day: its label, tooltip, list line and (screen readers) what kind of day it is. */
+export type DayMark = { label: string; hint: string; line: string; kind?: string }
+export type DayMarks = ReadonlyMap<string, DayMark>
+
+/** The dates a host's exceptions take off whole (a day with no hours of its own). */
+export function wholeDaysOff(overrides: readonly Pick<Override, 'date' | 'start' | 'end'>[]) {
+  const withHours = new Set(overrides.filter((one) => one.start && one.end).map((one) => one.date))
+  return overrides.map((one) => one.date).filter((date) => !withHours.has(date))
+}
+
+/**
+ * Whose exceptions mark the calendar: the one host picked (another's only for owners and admins, who may read their
+ * hours), else the viewer's own while their sessions are shown.
+ */
+export function markedHost(
+  mode: string,
+  picked: readonly string[],
+  me: string | undefined,
+  manages: boolean,
+) {
+  if (mode !== 'pick' || picked.length === 0) return me
+  if (picked.length === 1) return picked[0] === me || manages ? picked[0] : undefined
+  return me && picked.includes(me) ? me : undefined
+}
+
+/**
+ * The calendar's marked days: the workspace's days off, and the days the host is not available; a day off wins,
+ * since it says more (it also asks before a session is moved onto it).
+ */
+export function dayMarks(daysOff: DaysOff, unavailable: readonly string[], host: string): DayMarks {
+  const marks = new Map<string, DayMark>()
+  const hint = host
+    ? translate('schedUnavailableHint', { name: host })
+    : translate('schedUnavailable')
+  for (const date of unavailable)
+    marks.set(date, { label: translate('schedUnavailable'), hint, line: hint })
+  for (const [date, name] of daysOff)
+    marks.set(date, {
+      label: name,
+      hint: dayOffHint(name),
+      line: translate('schedDayOffLine', { name }),
+      kind: translate('schedDayOff'),
+    })
+  return marks
+}
 
 /** The new-session form's warning: a session on a day off is a special request, confirmed before it can be scheduled. */
 export function DayOffWarning({
@@ -91,22 +137,22 @@ export function useDayOffMove(daysOff: DaysOff, zone: string, move: Move) {
   return { move: guarded, dialog }
 }
 
-/** The list's day groups with each day off added (a day off without sessions too), by date. */
-export function withDaysOff<T>(groups: Map<string, T[]>, daysOff: DaysOff | undefined) {
+/** The list's day groups with each marked day added (one without sessions too), by date. */
+export function withDaysOff<T>(groups: Map<string, T[]>, daysOff: DayMarks | undefined) {
   const all = new Map(groups)
   for (const date of daysOff?.keys() ?? []) if (!all.has(date)) all.set(date, [])
   return [...all.entries()].toSorted(([a], [b]) => a.localeCompare(b))
 }
 
-/** "Day off · Christmas Day" under a date in the list. */
-export function DayOffLine({ name }: { name: string }) {
+/** "Day off · Christmas Day" (or "Anna is not available") under a date in the list. */
+export function DayOffLine({ mark }: { mark: DayMark }) {
   return (
-    <p
-      data-day-off-line
-      title={dayOffHint(name)}
-      className="px-1 text-body-sm text-muted-foreground"
-    >
-      {translate('schedDayOffLine', { name })}
+    <p data-day-off-line title={mark.hint} className="px-1 text-body-sm text-muted-foreground">
+      {mark.line}
     </p>
   )
 }
+
+/** The kind of day for screen readers, before its label ("Day off: Christmas Day"). */
+export const DayKind = ({ mark }: { mark: DayMark }) =>
+  mark.kind ? <span className="sr-only">{mark.kind}: </span> : null

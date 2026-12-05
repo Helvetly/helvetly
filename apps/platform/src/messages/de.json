@@ -5437,6 +5437,8 @@
   "schedDayOffMoveTitle": "Auf einen freien Tag verschieben?",
   "schedDayOffMoveText": "{day} ist ein freier Tag ({name}). Den Termin trotzdem als Sonderwunsch dorthin verschieben?",
   "schedDayOffMove": "Trotzdem verschieben",
+  "schedUnavailable": "Nicht verfügbar",
+  "schedUnavailableHint": "{name} ist nicht verfügbar",
   "schedNewSessionOn": "Neuer Termin am {day}",
   "schedSessionsCount": "{count, plural, one {# Termin} other {# Termine}}",
   "schedOpenCount": "{count} noch offen",

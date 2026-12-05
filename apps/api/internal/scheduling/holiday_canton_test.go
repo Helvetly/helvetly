@@ -2,6 +2,7 @@ package scheduling
 
 import (
 	"context"
+	"slices"
 	"testing"
 
 	"helvetly.com/api/internal/store"
@@ -48,9 +49,11 @@ func TestHolidayCantonFollowsAddressUntilChosen(t *testing.T) {
 	if response.Data.Canton == nil || *response.Data.Canton != "BE" {
 		t.Fatalf("days-only save discarded the canton: %+v", response.Data)
 	}
+	// Federal only keeps the owner's days and adds the federal public holidays of this year and the next.
 	e.do(b, "PUT", path, map[string]string{"canton": ""}, 200, &response)
-	if response.Data.Canton == nil || *response.Data.Canton != "" || len(response.Data.Days) != 1 || response.Data.Days[0] != days[0] {
-		t.Fatalf("federal-only save changed the days or lost the selection: %+v", response.Data)
+	if response.Data.Canton == nil || *response.Data.Canton != "" || !slices.Contains(response.Data.Days, days[0]) ||
+		!slices.Contains(response.Data.Days, store.SchedHoliday{Day: "2027-08-01", Name: "Swiss National Day"}) {
+		t.Fatalf("federal-only save lost the days or the selection: %+v", response.Data)
 	}
 	setAddress("CH", "1201", "Genève")
 	get()

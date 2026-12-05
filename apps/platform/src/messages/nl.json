@@ -5438,6 +5438,8 @@
   "schedDayOffMoveTitle": "Verplaatsen naar een vrije dag?",
   "schedDayOffMoveText": "{day} is een vrije dag ({name}). De sessie toch daarheen verplaatsen als speciaal verzoek?",
   "schedDayOffMove": "Toch verplaatsen",
+  "schedUnavailable": "Niet beschikbaar",
+  "schedUnavailableHint": "{name} is niet beschikbaar",
   "schedNewSessionOn": "Nieuwe sessie op {day}",
   "schedSessionsCount": "{count, plural, one {# sessie} other {# sessies}}",
   "schedOpenCount": "{count} nog open",
