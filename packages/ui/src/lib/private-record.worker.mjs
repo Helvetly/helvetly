@@ -518,6 +518,9 @@ async function localOperation(data) {
         body: bytes,
       })
       if (confirmed.status !== 204) throw new Error('Invoice classification not confirmed')
+      if (discoverDraft && manifest.invoice.id === record && manifest.previous_revision === undefined) {
+        await localOperation({ ...data, operation: 'rememberDraftSnapshot', invoiceId: record })
+      }
       return true
     }
     if (!download) return plaintext
