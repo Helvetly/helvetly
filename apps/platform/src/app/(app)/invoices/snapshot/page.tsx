@@ -4,6 +4,7 @@ import { Input } from '@helvetly/ui/components/input'
 import { privateFileRequest } from '@helvetly/ui/lib/private-file-request'
 import { useState } from 'react'
 
+import { PrivateNewDraft } from '@/components/invoices/private-new-draft'
 import { InvoiceLineSummary } from '@/components/invoices/invoice-detail'
 import type { Invoice } from '@/lib/invoices'
 import { translate } from '@/lib/i18n'
@@ -19,6 +20,8 @@ export default function Page() {
 }
 
 function Snapshot({ workspace, user }: { workspace: string; user: string }) {
+  const canWrite = useCan('write:invoices')
+  const [created, setCreated] = useState('')
   const [invoice, setInvoice] = useState<Invoice | null>(null)
   const [ids, setIds] = useState<string[] | null>(null)
   const [selected, setSelected] = useState('')
@@ -51,6 +54,14 @@ function Snapshot({ workspace, user }: { workspace: string; user: string }) {
 
   return (
     <section>
+      {canWrite && <PrivateNewDraft key={created} workspace={workspace} user={user} onCreated={(id) => {
+        window.history.replaceState(null, '', '#' + id)
+        setCreated(id)
+        setSelected(id)
+        setIds(null)
+        setInvoice(null)
+        setFailed(false)
+      }} />}
       {ids && (ids.length ? <select aria-label={translate('invoices')} value={selected}
         onChange={(event) => setSelected(event.target.value)}>
         <option value="">{translate('invoices')}</option>
