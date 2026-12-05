@@ -49,5 +49,20 @@ test('create and unlock a private invoice without sending clear invoice requests
   const invoice = JSON.parse(await page.locator('pre').textContent() ?? '')
   expect(invoice.vat_total).toBe('81.00')
   expect(invoice.total).toBe('1081.00')
+  let extraWrites = 0
+  page.context().on('request', (request) => {
+    if (request.method() === 'PUT' && new URL(request.url()).pathname.endsWith('/invoice-draft')) extraWrites++
+  })
+  await page.getByText('New invoice', { exact: true }).click()
+  await page.getByLabel('Description', { exact: true }).fill('Second draft')
+  await page.getByLabel('Unit price', { exact: true }).fill('99')
+  await page.locator('form input[type=file]').setInputFiles({ ...key, buffer: randomBytes(32) })
+  await page.getByRole('button', { name: 'Save draft' }).click()
+  await expect(page.locator('form').getByRole('alert')).toBeVisible()
+  expect(extraWrites).toBe(0)
+  await page.locator('form input[type=file]').setInputFiles(key)
+  await page.getByRole('button', { name: 'Save draft' }).click()
+  await expect(page).not.toHaveURL(new RegExp(recordId + '$'))
+  expect(extraWrites).toBe(1)
   expect(leaks).toEqual([])
 })

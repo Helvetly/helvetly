@@ -106,7 +106,7 @@ async function localOperation(data) {
     url = `/api/v1/private-records/${workspace}/${record}/${revision}`
   }
   const read = (store, key) => requestResult(db.transaction(store).objectStore(store).get(key))
-  if (['listDraftSnapshots', 'draftSnapshotAddress', 'rememberDraftSnapshot'].includes(data.operation)) {
+  if (['initializeDraftDirectory', 'listDraftSnapshots', 'draftSnapshotAddress', 'rememberDraftSnapshot'].includes(data.operation)) {
     if (!data.user || (!data.invoiceId && data.operation !== 'listDraftSnapshots')) throw new Error('Missing draft identity')
     const scope = JSON.stringify(['draft snapshots', workspace, data.user])
     const additionalData = new TextEncoder().encode(scope)
@@ -125,7 +125,11 @@ async function localOperation(data) {
       if (saved.workspace === workspace && saved.record === record && saved.revision === revision) return true
       throw new Error('Draft address already saved')
     }
-    entries.push([data.invoiceId, { workspace, record, revision }])
+    if (data.operation === 'initializeDraftDirectory') {
+      if (directory) return true
+    } else {
+      entries.push([data.invoiceId, { workspace, record, revision }])
+    }
     const iv = crypto.getRandomValues(new Uint8Array(12))
     const bytes = await crypto.subtle.encrypt(
       { name: 'AES-GCM', iv, additionalData }, wrappingKey, new TextEncoder().encode(JSON.stringify(entries)),
@@ -1041,6 +1045,8 @@ self.onmessage = async ({ data, ports }) => {
         let invoice
         if (data.operation === 'createInvoiceDraft') {
           if (data.invoiceId !== data.context.record) throw new Error('Invalid new invoice address')
+          // Verify or establish the local directory key before queuing a remote write.
+          await localOperation({ ...data, operation: 'initializeDraftDirectory' })
           invoice = data.invoice
         } else {
           const response = await migrationSource(data, '/api/v1/invoices/' + data.invoiceId)
