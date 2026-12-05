@@ -100,6 +100,18 @@ func TestPrivateRecordHTTP(t *testing.T) {
 	path = srv.URL + "/api/v1/private-migration/" + ws + "/invoice-numbers"
 	call(owner, "GET", "", 200, nil)
 	call(member, "GET", "", 403, nil)
+	tags := bytes.Repeat([]byte{7}, 64)
+	call(member, "PUT", member.csrf, 403, tags)
+	call(owner, "PUT", "", 403, tags)
+	call(owner, "PUT", owner.csrf, 400, tags[:31])
+	call(owner, "PUT", owner.csrf, 415, tags, "text/plain")
+	for range 2 {
+		call(owner, "PUT", owner.csrf, 204, tags)
+	}
+	var claims int
+	if err := raw.QueryRow(t.Context(), "SELECT count(*) FROM private_legacy_invoice_numbers WHERE workspace_id=$1", ws).Scan(&claims); err != nil || claims != 1 {
+		t.Fatalf("historical claims: %d, %v", claims, err)
+	}
 	path = recordPath
 	call(owner, "PUT", "", 403, body)
 	call(owner, "PUT", owner.csrf, 400, body[:12])

@@ -2,6 +2,7 @@
 package privaterecords
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -84,12 +85,31 @@ func Register(mux *http.ServeMux, db *store.Store, authentication *auth.Service)
 		}
 		w.WriteHeader(http.StatusNoContent)
 	}))
-	mux.Handle("GET /api/v1/private-migration/{workspace}/invoice-numbers", authentication.SignedIn(func(w http.ResponseWriter, r *http.Request, s store.Session) {
+	migrationNumbers := authentication.SignedIn(func(w http.ResponseWriter, r *http.Request, s store.Session) {
 		w.Header().Set("Cache-Control", "no-store")
 		if r.PathValue("workspace") != s.Workspace.ID || r.Header.Get("X-Helvetly-User") != s.User.ID {
 			w.WriteHeader(http.StatusForbidden)
 			return
 		}
+		var tags [][]byte
+		if r.Method == http.MethodPut {
+			if r.Header.Get("Content-Type") != "application/octet-stream" {
+				w.WriteHeader(http.StatusUnsupportedMediaType)
+				return
+			}
+			body, err := io.ReadAll(http.MaxBytesReader(w, r.Body, 32*100))
+			if err != nil || len(body) == 0 || len(body)%32 != 0 {
+				w.WriteHeader(http.StatusBadRequest)
+				return
+			}
+			for len(body) > 0 {
+				tags = append(tags, body[:32])
+				body = body[32:]
+			}
+			// Take number locks in the same order across concurrent imports.
+			slices.SortFunc(tags, bytes.Compare)
+		}
+		conflict := errors.New("historical number already issued privately")
 		var numbers []store.LegacyInvoiceNumber
 		var digest string
 		digestOnly := r.URL.Query().Get("digest") == "1"
@@ -100,6 +120,18 @@ func Register(mux *http.ServeMux, db *store.Store, authentication *auth.Service)
 			}
 			if role != "owner" {
 				return errReadDenied
+			}
+			if len(tags) > 0 {
+				for _, tag := range tags {
+					ok, err := q.ReserveLegacyInvoiceNumber(r.Context(), s.Workspace.ID, tag)
+					if err != nil {
+						return err
+					}
+					if !ok {
+						return conflict
+					}
+				}
+				return nil
 			}
 			if digestOnly {
 				digest, err = q.LegacyInvoiceNumberDigest(r.Context(), s.Workspace.ID)
@@ -112,8 +144,16 @@ func Register(mux *http.ServeMux, db *store.Store, authentication *auth.Service)
 			w.WriteHeader(http.StatusForbidden)
 			return
 		}
+		if errors.Is(err, conflict) {
+			w.WriteHeader(http.StatusConflict)
+			return
+		}
 		if err != nil {
 			w.WriteHeader(http.StatusInternalServerError)
+			return
+		}
+		if len(tags) > 0 {
+			w.WriteHeader(http.StatusNoContent)
 			return
 		}
 		if digestOnly {
@@ -121,7 +161,9 @@ func Register(mux *http.ServeMux, db *store.Store, authentication *auth.Service)
 			return
 		}
 		auth.WriteJSON(w, http.StatusOK, map[string]any{"data": numbers})
-	}))
+	})
+	mux.Handle("GET /api/v1/private-migration/{workspace}/invoice-numbers", migrationNumbers)
+	mux.Handle("PUT /api/v1/private-migration/{workspace}/invoice-numbers", migrationNumbers)
 	mux.Handle("GET /api/v1/private-records/{workspace}", authentication.SignedIn(func(w http.ResponseWriter, r *http.Request, s store.Session) {
 		w.Header().Set("Cache-Control", "no-store")
 		if expected := r.Header.Get("X-Helvetly-User"); expected != "" && expected != s.User.ID {

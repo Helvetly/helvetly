@@ -126,7 +126,7 @@ async function localOperation(data, verifiedReceipt, expenseParent) {
   const download = data.operation === 'downloadFile' || grantFile || openGrant
   let encryptionContext =
     upload || download ? { ...data.context, record: 'file:' + record } : data.context
-  const ownerNumberTag = data.operation === 'ownerInvoiceNumberTag'
+  const ownerNumberTag = data.operation === 'ownerInvoiceNumberTag' || data.operation === 'legacyNumberTags'
   if (ownerNumberTag || grantResource === 'invoice-numbering' || (data.operation === 'push' && data.copyScope === 'invoice-numbering')) {
     encryptionContext = { ...data.context, record: 'invoice-numbering:' + record }
   }
@@ -653,6 +653,12 @@ async function localOperation(data, verifiedReceipt, expenseParent) {
             envelope,
           )
         : await openRecord(keys.privateKey, encryptionContext, envelope)
+    if (data.operation === 'legacyNumberTags') {
+      const secret = new Uint8Array(plaintext)
+      try {
+        return await Promise.all(data.numbers.map(number => privateInvoiceNumberTag(secret, workspace, number)))
+      } finally { secret.fill(0) }
+    }
     if (ownerNumberTag || data.operation === 'openGrantedNumberTag') {
       return privateInvoiceNumberTag(new Uint8Array(plaintext), workspace, data.number)
     }
@@ -1560,6 +1566,7 @@ async function runOperation(data) {
         result = true
         break
       }
+      case 'reserveLegacyInvoiceNumbers':
       case 'verifyLegacyInvoiceNumbers': {
         const { workspace } = data.context
         if (!/^[a-zA-Z0-9_-]+$/.test(workspace) || !data.user) throw new Error('Missing scope')
@@ -1569,6 +1576,7 @@ async function runOperation(data) {
         ))
         const snapshot = (await read('?digest=1')).digest
         let digest = new Uint8Array(32)
+        const tags = []
         let count = 0
         let after = ''
         for (;;) {
@@ -1585,10 +1593,24 @@ async function runOperation(data) {
             after = id
             count++
           }
+          if (data.operation === 'reserveLegacyInvoiceNumbers' && rows.length) {
+            tags.push(...await localOperation({ ...data, operation: 'legacyNumberTags', numbers: rows.map(row => row.number) }))
+          }
           if (rows.length < 100) break
         }
         if (digest.toHex() !== snapshot || (await read('?digest=1')).digest !== snapshot)
           throw new Error('Invoice number inventory changed')
+        // Send in tag order so the reservation stream does not disclose the source row order.
+        tags.sort((a, b) => {
+          for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return a[i] - b[i]
+          return 0
+        })
+        for (let i = 0; i < tags.length; i += 100) {
+          const response = await fetch(path, { method: 'PUT', redirect: 'error', cache: 'no-store',
+            headers: { 'Content-Type': 'application/octet-stream', 'X-Helvetly-User': data.user,
+              'X-CSRF-Token': data.csrfToken }, body: new Blob(tags.slice(i, i + 100)) })
+          if (!response.ok) throw new Error('Historical number reservation failed')
+        }
         result = { count, digest: snapshot }
         break
       }

@@ -25,9 +25,17 @@ const legacyNumbers = Array.from({ length: 101 }, (_, index) => ({
 }))
 const legacyDigest = legacyNumbers.reduce((previous, row) =>
   createHash('sha256').update(previous).update(row.id + '\0' + row.number + '\0').digest(), Buffer.alloc(32)).toString('hex')
+const reservedNumbers = []
 let inventoryMode = 'stable'
 let inventoryPages = 0
 const server = createServer(async (request, response) => {
+  if (request.method === 'PUT' && request.url === '/api/v1/private-migration/firm/invoice-numbers') {
+    const bytes = Buffer.from(await new Response(request).arrayBuffer())
+    assert.ok(bytes.length && bytes.length <= 3200 && bytes.length % 32 === 0)
+    for (let i = 0; i < bytes.length; i += 32) reservedNumbers.push(bytes.subarray(i, i + 32).toString('hex'))
+    response.writeHead(204).end()
+    return
+  }
   if (request.url.startsWith('/api/v1/private-migration/firm/invoice-numbers?')) {
     response.setHeader('X-Helvetly-Workspace', 'firm')
     response.setHeader('X-Helvetly-User', 'member-a')
@@ -650,6 +658,10 @@ try {
     }
     const numbering = { workspace: 'firm', record: crypto.randomUUID(), revision: crypto.randomUUID() }
     assert.equal(await owner('initializeInvoiceNumbering', { context: numbering }), true)
+    inventoryMode = 'stable'
+    assert.deepEqual(await owner('reserveLegacyInvoiceNumbers', { context: numbering }), { count: 101, digest: legacyDigest })
+    assert.equal(new Set(reservedNumbers).size, 101)
+    assert.deepEqual(reservedNumbers, [...reservedNumbers].sort())
     const recoveredPage = await browser.newPage()
     try {
       await recoveredPage.goto(page.url())
