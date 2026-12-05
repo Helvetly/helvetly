@@ -66,6 +66,9 @@ export function PrivateDraftCopy({ invoiceId }: { invoiceId: string }) {
         />
       </label>
       <p role="status">{message}</p>
+      <a href={`/invoices/snapshot/#${encodeURIComponent(invoiceId)}`}>
+        {translate('openDraftSnapshot')}
+      </a>
     </div>
   )
 }

@@ -1,4 +1,5 @@
 {
+  "openDraftSnapshot": "Open encrypted snapshot",
   "draftCopyUnlock": "Select your unlock file to create or verify an encrypted snapshot of this draft",
   "draftCopyVerified": "Encrypted snapshot verified.",
   "draftCopyFailed": "Could not create or verify the encrypted snapshot.",

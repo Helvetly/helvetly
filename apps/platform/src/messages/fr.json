@@ -1,4 +1,5 @@
 {
+  "openDraftSnapshot": "Ouvrir la copie chiffrée",
   "draftCopyUnlock": "Sélectionnez votre fichier de déverrouillage pour créer ou vérifier une copie chiffrée du brouillon",
   "draftCopyVerified": "Copie chiffrée vérifiée.",
   "draftCopyFailed": "Impossible de créer ou de vérifier la copie chiffrée.",

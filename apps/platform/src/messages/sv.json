@@ -1,4 +1,5 @@
 {
+  "openDraftSnapshot": "Öppna krypterad ögonblicksbild",
   "draftCopyUnlock": "Välj din upplåsningsfil för att skapa eller verifiera en krypterad kopia av utkastet",
   "draftCopyVerified": "Krypterad kopia verifierad.",
   "draftCopyFailed": "Den krypterade kopian kunde inte skapas eller verifieras.",

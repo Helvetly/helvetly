@@ -1,4 +1,5 @@
 {
+  "openDraftSnapshot": "Apri la copia cifrata",
   "draftCopyUnlock": "Seleziona il file di sblocco per creare o verificare una copia cifrata della bozza",
   "draftCopyVerified": "Copia cifrata verificata.",
   "draftCopyFailed": "Impossibile creare o verificare la copia cifrata.",

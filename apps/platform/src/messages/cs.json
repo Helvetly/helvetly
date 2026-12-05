@@ -1,4 +1,5 @@
 {
+  "openDraftSnapshot": "Otevřít zašifrovaný snímek",
   "draftCopyUnlock": "Vyberte odemykací soubor pro vytvoření nebo ověření šifrované kopie konceptu",
   "draftCopyVerified": "Šifrovaná kopie ověřena.",
   "draftCopyFailed": "Šifrovanou kopii se nepodařilo vytvořit nebo ověřit.",
