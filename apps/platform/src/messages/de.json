@@ -1,4 +1,5 @@
 {
+  "copyIssuedInvoiceSnapshot": "Ausgestellte Rechnung und Original als private Kopie speichern",
   "shareInvoiceSettings": "Rechnungseinstellungen teilen",
   "sharedSettingsLink": "Link zu den geteilten Einstellungen",
   "privateGrantRevoked": "Der Zugriff auf diese Version wurde entzogen.",

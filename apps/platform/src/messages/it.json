@@ -1,4 +1,5 @@
 {
+  "copyIssuedInvoiceSnapshot": "Crea una copia privata della fattura emessa e del suo originale",
   "shareInvoiceSettings": "Condividi le impostazioni di fatturazione",
   "sharedSettingsLink": "Link alle impostazioni condivise",
   "privateGrantRevoked": "L’accesso a questa versione è stato revocato.",

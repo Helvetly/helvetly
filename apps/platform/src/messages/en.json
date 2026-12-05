@@ -1,4 +1,5 @@
 {
+  "copyIssuedInvoiceSnapshot": "Copy issued invoice and original to a private snapshot",
   "privateGrantRevoked": "Access to this revision has been revoked.",
   "verifiedSenderFingerprint": "Sender fingerprint confirmed through a separate channel",
   "shareInvoiceSettings": "Share invoice settings",

@@ -250,3 +250,30 @@ test('retrying a copied draft after lost acknowledgements keeps its original pri
     await fresh.close()
   }
 })
+
+test('opening a private copy of an issued invoice recovers its original PDF', async ({ api, page }) => {
+  test.skip(process.env.NEXT_PUBLIC_PRIVATE_FILE_UPLOADS !== '1', 'Requires private workspace build')
+  await api.settings()
+  const draft = await api.draft(await api.client())
+  const issued = await api.save('/invoices/' + draft.id + '/issue')
+  const pdf = await api.request.get('/api/v1/invoices/' + draft.id + '/pdf')
+  await expect(pdf).toBeOK()
+  const key = { name: 'unlock.key', mimeType: 'application/octet-stream', buffer: randomBytes(32) }
+  await page.goto('/invoices?id=' + draft.id)
+  const copy = page.getByLabel('Copy issued invoice and original to a private snapshot')
+  await copy.setInputFiles(key)
+  const link = copy.locator('..').locator('..').getByRole('link', { name: 'Open' })
+  await expect(link).toBeVisible()
+  const sourceReads: string[] = []
+  await page.context().route('**/api/v1/invoices/' + draft.id + '**', async route => {
+    sourceReads.push(route.request().url())
+    await route.abort()
+  })
+  await link.click()
+  await page.locator('label').filter({ hasText: /^Unlock file$/ }).locator('input:visible').setInputFiles(key)
+  await expect(page.locator('details pre')).toContainText(String(issued.number))
+  const downloaded = page.waitForEvent('download')
+  await page.getByRole('button', { name: /Download ·/ }).click()
+  expect(await readFile((await (await downloaded).path())!)).toEqual(await pdf.body())
+  expect(sourceReads).toEqual([])
+})

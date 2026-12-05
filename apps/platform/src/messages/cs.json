@@ -1,4 +1,5 @@
 {
+  "copyIssuedInvoiceSnapshot": "Vytvořit soukromou kopii vystavené faktury a originálu",
   "shareInvoiceSettings": "Sdílet nastavení faktur",
   "sharedSettingsLink": "Odkaz na sdílená nastavení",
   "privateGrantRevoked": "Přístup k této verzi byl odebrán.",

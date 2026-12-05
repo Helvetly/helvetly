@@ -1,4 +1,5 @@
 {
+  "copyIssuedInvoiceSnapshot": "Skapa en privat kopia av den utfärdade fakturan och originalet",
   "shareInvoiceSettings": "Dela fakturainställningar",
   "sharedSettingsLink": "Länk till delade inställningar",
   "privateGrantRevoked": "Åtkomsten till den här versionen har återkallats.",

@@ -40,6 +40,7 @@ function Snapshot({ workspace, user }: { workspace: string; user: string }) {
   const [invoice, setInvoice] = useState<Invoice | null>(null)
   const [ids, setIds] = useState<string[] | null>(null)
   const [fingerprint, setFingerprint] = useState('')
+  const [original, setOriginal] = useState<File>()
   const [shared, setShared] = useState(false)
   const [selected, setSelected] = useState('')
   const [failed, setFailed] = useState(false)
@@ -47,12 +48,22 @@ function Snapshot({ workspace, user }: { workspace: string; user: string }) {
 
   async function open(file: File) {
     setInvoice(null)
+    setOriginal(undefined)
     setIds(null)
     setFailed(false)
     setBusy(true)
     try {
       const invoiceId = selected || decodeURIComponent(window.location.hash.slice(1))
       const grant = new URLSearchParams(invoiceId)
+      if (grant.has('issued') && !grant.has('author')) {
+        if (grant.get('workspace') !== workspace) throw new Error()
+        const request = { user, invoiceId: grant.get('issued'), context: { workspace, record: grant.get('record'), revision: grant.get('revision') } }
+        const issued = await privateFileRequest(file, { ...request, operation: 'readIssuedInvoice' }) as Invoice
+        const document = await privateFileRequest(file, { ...request, operation: 'readIssuedInvoiceOriginal' }) as File
+        setOriginal(document)
+        setInvoice(issued)
+        return
+      }
       if (grant.has('author')) {
         if (grant.get('workspace') !== workspace || !/^[0-9a-f]{64}$/i.test(fingerprint)) throw new Error()
         const bytes = await privateFileRequest(file, {
@@ -105,7 +116,7 @@ function Snapshot({ workspace, user }: { workspace: string; user: string }) {
       {typeof window !== 'undefined' && new URLSearchParams(window.location.hash.slice(1)).has('author') &&
         <label>{translate('verifiedSenderFingerprint')}<Input value={fingerprint} onChange={e => setFingerprint(e.target.value.trim())} /></label>}
       <label>
-        {translate('openDraftSnapshot')}
+        {translate(new URLSearchParams(window.location.hash.slice(1)).has('issued') ? 'unlockFile' : 'openDraftSnapshot')}
         <Input type="file" disabled={busy} onChange={(event) => {
           const file = event.currentTarget.files?.[0]
           event.currentTarget.value = ''
@@ -122,7 +133,15 @@ function Snapshot({ workspace, user }: { workspace: string; user: string }) {
           {invoice.buyer.vat_number && <p>{translate('vatNumber')} {invoice.buyer.vat_number}</p>}
           {invoice.buyer.email && <p>{invoice.buyer.email}</p>}
         </section>}
-        {canWrite && !shared && <PrivateRevisionShare key={invoice.id} workspace={workspace} user={user} invoiceId={invoice.id} />}
+        {canWrite && !shared && !original && <PrivateRevisionShare key={invoice.id} workspace={workspace} user={user} invoiceId={invoice.id} />}
+        {original && <button type="button" onClick={() => {
+          const url = URL.createObjectURL(original)
+          const link = document.createElement('a')
+          link.href = url
+          link.download = original.name
+          link.click()
+          setTimeout(() => URL.revokeObjectURL(url), 60000)
+        }}>{translate('download')} · {original.name}</button>}
         <InvoiceLineSummary invoice={invoice} />
         <details>
           <summary>{translate('details')}</summary>

@@ -74,3 +74,39 @@ export function PrivateDraftCopy({ invoiceId }: { invoiceId: string }) {
     </div>
   )
 }
+
+export function PrivateIssuedInvoiceCopy({ invoiceId }: { invoiceId: string }) {
+  const session = useLoadedSession()
+  if (!session) return null
+  const workspace = session.workspace.id
+  const user = session.user.id
+  return <IssuedCopyForm key={JSON.stringify([workspace, user, invoiceId])} {...{ workspace, user, invoiceId }} />
+}
+
+function IssuedCopyForm({ workspace, user, invoiceId }: { workspace: string; user: string; invoiceId: string }) {
+  const [link, setLink] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [failed, setFailed] = useState(false)
+  async function copy(file: File) {
+    if (busy) return
+    setBusy(true)
+    setLink('')
+    setFailed(false)
+    try {
+      const context = { workspace, record: crypto.randomUUID(), revision: crypto.randomUUID() }
+      await privateFileRequest(file, {
+        operation: 'copyIssuedInvoice', invoiceId, context, user, csrfToken: getCsrfToken(),
+      })
+      setLink('/invoices/snapshot/#' + new URLSearchParams({ issued: invoiceId, ...context }))
+    } catch { setFailed(true) } finally { setBusy(false) }
+  }
+  return <div>
+    <label>{translate('copyIssuedInvoiceSnapshot')}<Input type="file" disabled={busy} onChange={event => {
+      const file = event.currentTarget.files?.[0]
+      event.currentTarget.value = ''
+      if (file) void copy(file)
+    }} /></label>
+    {link && <a href={link}>{translate('open')}</a>}
+    {failed && <p role="alert">{translate('draftCopyFailed')}</p>}
+  </div>
+}
