@@ -15,6 +15,16 @@ import (
 
 var uuid = regexp.MustCompile("^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$")
 
+func readableResources(s store.Session) []string {
+	var allowed []string
+	for _, resource := range []string{"invoices", "expenses"} {
+		if permissions.Allows(s.Role, s.Scopes, "read:"+resource) {
+			allowed = append(allowed, resource)
+		}
+	}
+	return allowed
+}
+
 func Register(mux *http.ServeMux, db *store.Store, authentication *auth.Service) {
 	mux.Handle("GET /api/v1/private-records/{workspace}", authentication.SignedIn(func(w http.ResponseWriter, r *http.Request, s store.Session) {
 		w.Header().Set("Cache-Control", "no-store")
@@ -39,7 +49,7 @@ func Register(mux *http.ServeMux, db *store.Store, authentication *auth.Service)
 			w.WriteHeader(400)
 			return
 		}
-		addresses, err := db.PrivateRevisionAddresses(r.Context(), s.Workspace.ID, s.User.ID, record, revision, selected, permissions.Allows(s.Role, s.Scopes, "read:invoices"))
+		addresses, err := db.PrivateRevisionAddresses(r.Context(), s.Workspace.ID, s.User.ID, record, revision, selected, readableResources(s))
 		if err != nil {
 			w.WriteHeader(500)
 			return
@@ -113,21 +123,21 @@ func Register(mux *http.ServeMux, db *store.Store, authentication *auth.Service)
 				return
 			}
 			scope := r.Header.Get("X-Helvetly-Revision-Scope")
-			if scope != "" && scope != "invoices" {
+			if scope != "" && scope != "invoices" && scope != "expenses" {
 				w.WriteHeader(400)
 				return
 			}
-			if scope == "invoices" && !permissions.Allows(s.Role, s.Scopes, "read:invoices") {
+			if scope != "" && !permissions.Allows(s.Role, s.Scopes, "read:"+scope) {
 				w.WriteHeader(403)
 				return
 			}
-			ok, err := db.AddPrivateRevision(r.Context(), s.Workspace.ID, s.User.ID, record, revision, b, scope == "invoices")
+			ok, err := db.AddPrivateRevision(r.Context(), s.Workspace.ID, s.User.ID, record, revision, b, scope)
 			if err != nil {
 				w.WriteHeader(500)
 				return
 			}
 			if !ok {
-				stored, err := db.PrivateRevision(r.Context(), s.Workspace.ID, s.User.ID, record, revision, permissions.Allows(s.Role, s.Scopes, "read:invoices"))
+				stored, err := db.PrivateRevision(r.Context(), s.Workspace.ID, s.User.ID, record, revision, readableResources(s))
 				if err == nil && bytes.Equal(stored, b) {
 					w.WriteHeader(http.StatusNoContent)
 					return
@@ -142,7 +152,7 @@ func Register(mux *http.ServeMux, db *store.Store, authentication *auth.Service)
 			w.WriteHeader(201)
 			return
 		}
-		b, err := db.PrivateRevision(r.Context(), s.Workspace.ID, s.User.ID, record, revision, permissions.Allows(s.Role, s.Scopes, "read:invoices"))
+		b, err := db.PrivateRevision(r.Context(), s.Workspace.ID, s.User.ID, record, revision, readableResources(s))
 		if errors.Is(err, store.ErrNotFound) {
 			w.WriteHeader(404)
 			return

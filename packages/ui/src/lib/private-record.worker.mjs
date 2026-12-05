@@ -135,7 +135,7 @@ async function localOperation(data) {
     const personal = entry instanceof Blob
     if (
       !personal &&
-      ((entry?.scope !== 'invoices' && !uuid.test(entry?.parent)) ||
+      ((!['expenses', 'invoices'].includes(entry?.scope) && !uuid.test(entry?.parent)) ||
         !(entry.signed instanceof Blob))
     )
       throw new Error('Invalid pending revision')
@@ -147,8 +147,7 @@ async function localOperation(data) {
         redirect: 'error',
         headers: {
           'Content-Type': 'application/octet-stream',
-          ...(!personal &&
-            entry.scope === 'invoices' && { 'X-Helvetly-Revision-Scope': 'invoices' }),
+          ...(!personal && entry.scope && { 'X-Helvetly-Revision-Scope': entry.scope }),
           'X-CSRF-Token': data.csrfToken,
           'X-Helvetly-User': data.user,
         },
@@ -496,8 +495,8 @@ async function localOperation(data) {
     }
     const entry =
       data.parentRevision === undefined
-        ? data.invoiceCopy
-          ? { signed, scope: 'invoices' }
+        ? data.copyScope
+          ? { signed, scope: data.copyScope }
           : signed
         : { parent: data.parentRevision, signed, resolves: data.conflictRevision }
     try {
@@ -530,7 +529,11 @@ async function copyPrivateRevision(data, context, plaintext) {
     ...data,
     context,
     operation: 'push',
-    invoiceCopy: ['copyIssuedInvoice', 'copyInvoiceDraft'].includes(data.operation),
+    copyScope: {
+      copyIssuedInvoice: 'invoices',
+      copyInvoiceDraft: 'invoices',
+      copyExpense: 'expenses',
+    }[data.operation],
     plaintext,
   })
   const restored = new Uint8Array(await localOperation({ ...data, context, operation: 'pull' }))

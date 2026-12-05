@@ -100,7 +100,7 @@ func TestPrivateRecordHTTP(t *testing.T) {
 	for revision, author := range map[string]string{"651f3ea4-4158-4f8e-9130-5e13102010d1": owner.userID, "6fe031a0-deab-4b07-b4c5-cd5cd4ee505a": member.userID} {
 		go func() {
 			<-start
-			ok, err := db.AddPrivateRevision(t.Context(), ws, author, "880d1d38-6795-4533-9d32-2834c8e51750", revision, body, false)
+			ok, err := db.AddPrivateRevision(t.Context(), ws, author, "880d1d38-6795-4533-9d32-2834c8e51750", revision, body, "")
 			if err != nil {
 				t.Error(err)
 			}
@@ -161,6 +161,17 @@ func TestPrivateRecordHTTP(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
+	expenseID := "168d2730-7fa3-4b97-b888-8730c1412c8c"
+	if ok, err := db.AddPrivateRevision(t.Context(), ws, member.userID, expenseID, address.Revision, body, "expenses"); err != nil || !ok {
+		t.Fatal("expense insert", err)
+	}
+	path = base + "/" + expenseID + "/" + address.Revision
+	setScopes([]string{"read:expenses"})
+	call(member, "GET", "", 200, nil)
+	setScopes([]string{"write:invoices"})
+	call(member, "GET", "", 404, nil)
+	path += "/invoice-grants/" + owner.userID
+	call(member, "PUT", member.csrf, 409, grant)
 	setScopes([]string{"read:expenses"})
 	path = itemPath + "/invoice-grants/" + member.userID
 	call(owner, "PUT", owner.csrf, 409, grant)
@@ -194,7 +205,7 @@ func TestPrivateRecordHTTP(t *testing.T) {
 	path = strings.Split(child, "/invoice-parent/")[0]
 	call(member, "GET", "", 404, nil)
 	path = base
-	if err := json.Unmarshal(call(member, "GET", "", 200, nil), &listing); err != nil || len(listing.Data) != 0 {
+	if err := json.Unmarshal(call(member, "GET", "", 200, nil), &listing); err != nil || len(listing.Data) != 1 || listing.Data[0].Record != expenseID {
 		t.Fatal("invoice revision listed without scope", err)
 	}
 	path = itemPath + "/invoice-grant"
