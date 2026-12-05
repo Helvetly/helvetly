@@ -159,6 +159,10 @@ async function localOperation(data) {
     // Keep the losing edit locally without blocking unrelated queued writes on the next unlock.
     if (response.status === 409)
       tx.objectStore('records').add(entry, ['conflicts', pendingId, crypto.randomUUID()])
+    if (response.ok && !personal && uuid.test(entry.resolves)) {
+      const conflict = ['conflicts', [pendingScope, record, entry.resolves]]
+      tx.objectStore('records').delete(IDBKeyRange.bound(conflict, [...conflict, []]))
+    }
     tx.objectStore('records').delete(pendingId)
     await done
     if (response.status === 409) throw new RevisionConflict({ workspace, record, revision })
@@ -485,7 +489,9 @@ async function localOperation(data) {
       return (await response.json()).data.id
     }
     const entry =
-      data.parentRevision === undefined ? signed : { parent: data.parentRevision, signed }
+      data.parentRevision === undefined
+        ? signed
+        : { parent: data.parentRevision, signed, resolves: data.conflictRevision }
     try {
       await storeOnce(db, 'records', pendingId, entry)
     } catch (error) {
@@ -878,6 +884,14 @@ self.onmessage = async ({ data, ports }) => {
           [...data.footer].length > 800
         )
           throw new Error('Invalid private invoice edit')
+        if (data.conflictRevision !== undefined) {
+          const recovered = await localOperation({
+            ...data,
+            operation: 'recoverInvoiceEdit',
+            context: { ...data.context, revision: data.conflictRevision },
+          })
+          if ((recovered.footer ?? '') !== data.footer) throw new Error('Recovered footer mismatch')
+        }
         manifest.invoice.footer = data.footer.trim() || null
         manifest.previous_revision = data.context.revision
         const context = { ...data.context, revision: crypto.randomUUID() }
