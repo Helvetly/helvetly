@@ -96,6 +96,11 @@ func TestPrivateRecordHTTP(t *testing.T) {
 		}
 		return out
 	}
+	recordPath := path
+	path = srv.URL + "/api/v1/private-migration/" + ws + "/invoice-numbers"
+	call(owner, "GET", "", 200, nil)
+	call(member, "GET", "", 403, nil)
+	path = recordPath
 	call(owner, "PUT", "", 403, body)
 	call(owner, "PUT", owner.csrf, 400, body[:12])
 	call(owner, "PUT", owner.csrf, 201, body)

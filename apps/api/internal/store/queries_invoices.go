@@ -704,6 +704,21 @@ func (q Q) ImportedInvoiceNumbers(ctx context.Context, workspaceID string) ([]Im
 	})
 }
 
+// LegacyInvoiceNumbers pages every numbered document that standard issuing treats as occupied.
+type LegacyInvoiceNumber struct {
+	ID     string `json:"id"`
+	Number string `json:"number"`
+}
+
+func (q Q) LegacyInvoiceNumbers(ctx context.Context, workspace, after string) ([]LegacyInvoiceNumber, error) {
+	rows, err := q.db.Query(ctx, `SELECT id, number FROM invoices
+		WHERE workspace_id=$1 AND number IS NOT NULL AND id>$2 ORDER BY id LIMIT 100`, workspace, after)
+	if err != nil {
+		return nil, err
+	}
+	return pgx.CollectRows(rows, pgx.RowToStructByPos[LegacyInvoiceNumber])
+}
+
 // InvoiceNumberUsed: a document of the workspace, of any kind, already carries the number (one imported as issued
 // elsewhere keeps its own, which the workspace's series may reach later).
 func (q Q) InvoiceNumberUsed(ctx context.Context, workspaceID, number string) (bool, error) {

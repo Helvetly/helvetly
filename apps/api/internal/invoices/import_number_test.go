@@ -26,4 +26,22 @@ func TestIssueSkipsNumberTakenByImportedInvoice(t *testing.T) {
 	if got := e.invoice(b, "GET", path(first.ID), nil, http.StatusOK); got.Status != "open" {
 		t.Fatalf("status %s", got.Status)
 	}
+	numbers, err := e.st.LegacyInvoiceNumbers(t.Context(), b.workspace, "")
+	if err != nil || len(numbers) != 4 {
+		t.Fatalf("legacy migration inventory: %+v, %v", numbers, err)
+	}
+	seen := map[string]bool{}
+	for _, row := range numbers {
+		seen[row.Number] = true
+	}
+	for _, suffix := range []string{"-001", "-002", "-003", "-004"} {
+		if !seen[year+suffix] {
+			t.Fatal("missing legacy number", year+suffix)
+		}
+	}
+	next, err := e.st.LegacyInvoiceNumbers(t.Context(), b.workspace, numbers[2].ID)
+	if err != nil || len(next) != 1 || next[0] != numbers[3] {
+		t.Fatalf("legacy cursor: %+v, %v", next, err)
+	}
+
 }

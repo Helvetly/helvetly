@@ -84,6 +84,34 @@ func Register(mux *http.ServeMux, db *store.Store, authentication *auth.Service)
 		}
 		w.WriteHeader(http.StatusNoContent)
 	}))
+	mux.Handle("GET /api/v1/private-migration/{workspace}/invoice-numbers", authentication.SignedIn(func(w http.ResponseWriter, r *http.Request, s store.Session) {
+		w.Header().Set("Cache-Control", "no-store")
+		if r.PathValue("workspace") != s.Workspace.ID || r.Header.Get("X-Helvetly-User") != s.User.ID {
+			w.WriteHeader(http.StatusForbidden)
+			return
+		}
+		var numbers []store.LegacyInvoiceNumber
+		err := db.Tx(r.Context(), func(q store.Q) error {
+			role, _, err := q.LockMemberAccess(r.Context(), s.Workspace.ID, s.User.ID)
+			if err != nil {
+				return err
+			}
+			if role != "owner" {
+				return errReadDenied
+			}
+			numbers, err = q.LegacyInvoiceNumbers(r.Context(), s.Workspace.ID, r.URL.Query().Get("after"))
+			return err
+		})
+		if errors.Is(err, errReadDenied) || errors.Is(err, store.ErrNotFound) {
+			w.WriteHeader(http.StatusForbidden)
+			return
+		}
+		if err != nil {
+			w.WriteHeader(http.StatusInternalServerError)
+			return
+		}
+		auth.WriteJSON(w, http.StatusOK, map[string]any{"data": numbers})
+	}))
 	mux.Handle("GET /api/v1/private-records/{workspace}", authentication.SignedIn(func(w http.ResponseWriter, r *http.Request, s store.Session) {
 		w.Header().Set("Cache-Control", "no-store")
 		if expected := r.Header.Get("X-Helvetly-User"); expected != "" && expected != s.User.ID {
