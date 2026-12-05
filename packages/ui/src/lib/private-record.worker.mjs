@@ -494,7 +494,13 @@ self.onmessage = async ({ data, ports }) => {
         const { workspace } = data.context
         if (typeof workspace !== 'string' || !/^[A-Za-z0-9_-]+$/.test(workspace))
           throw new Error('Invalid workspace')
-        const heads = new Map(),
+        const checkpoint = data.checkpoint
+        if (
+          checkpoint &&
+          (checkpoint.workspace !== workspace || !checkpoint.record || !checkpoint.revision)
+        )
+          throw new Error('Invalid settings checkpoint')
+        const history = new Map(),
           parents = new Set()
         let cursor = ''
         do {
@@ -508,6 +514,7 @@ self.onmessage = async ({ data, ports }) => {
           if (!Array.isArray(addresses) || addresses.length > 100)
             throw new Error('Invalid revision listing')
           for (const { record, revision } of addresses) {
+            if (checkpoint && record !== checkpoint.record) continue
             const context = { workspace, record, revision }
             const bytes = await localOperation({ ...data, context, operation: 'pull' })
             let manifest
@@ -517,7 +524,12 @@ self.onmessage = async ({ data, ports }) => {
               continue
             }
             if (manifest?.type !== 'invoice-settings') continue
-            heads.set(record + '/' + revision, context)
+            const address = record + '/' + revision
+            if (history.has(address)) throw new Error('Duplicate settings revision')
+            history.set(address, {
+              context,
+              parent: manifest.previous_revision && record + '/' + manifest.previous_revision,
+            })
             if (manifest.previous_revision) parents.add(record + '/' + manifest.previous_revision)
           }
           const last = addresses.at(-1)
@@ -529,12 +541,19 @@ self.onmessage = async ({ data, ports }) => {
           if (next && next <= cursor) throw new Error('Invalid revision cursor')
           cursor = next
         } while (cursor)
-        for (const parent of parents) {
-          if (!heads.delete(parent)) throw new Error('Incomplete settings history')
+        if (checkpoint && !history.has(checkpoint.record + '/' + checkpoint.revision))
+          throw new Error('Missing previously verified settings revision')
+        const tips = [...history.keys()].filter((address) => !parents.has(address))
+        if (history.size && tips.length !== 1) throw new Error('Ambiguous private settings history')
+        let address = tips[0]
+        result = history.get(address)?.context ?? null
+        while (address) {
+          const node = history.get(address)
+          if (!node) throw new Error('Incomplete settings history')
+          history.delete(address)
+          address = node.parent
         }
-        if (heads.size > 1 || (parents.size && !heads.size))
-          throw new Error('Ambiguous private settings history')
-        result = heads.values().next().value ?? null
+        if (history.size) throw new Error('Disconnected settings history')
         break
       }
       case 'readInvoiceText':

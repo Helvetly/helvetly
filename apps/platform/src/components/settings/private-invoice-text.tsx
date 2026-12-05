@@ -54,13 +54,12 @@ function Editor({ workspace, user }: { workspace: string; user: string }) {
     try {
       await navigator.locks.request(storageKey, async () => {
         const saved = localStorage.getItem(storageKey)
-        const existing: Address | null = saved
-          ? JSON.parse(saved)
-          : ((await privateFileRequest(file, {
-              operation: 'findInvoiceSettings',
-              context: { workspace },
-              user,
-            })) as Address | null)
+        const existing = (await privateFileRequest(file, {
+          operation: 'findInvoiceSettings',
+          context: { workspace },
+          checkpoint: saved ? JSON.parse(saved) : undefined,
+          user,
+        })) as Address | null
         const context = existing ?? {
           workspace,
           record: crypto.randomUUID(),
