@@ -1,5 +1,6 @@
 import { createHash, randomBytes } from 'node:crypto'
 
+import { readFile } from 'node:fs/promises'
 import type { Request } from '@playwright/test'
 
 import { expect, join, test } from './fixtures'
@@ -59,6 +60,33 @@ test('create and unlock a private invoice without sending clear invoice requests
   const invoice = JSON.parse(await page.locator('pre').textContent() ?? '')
   expect(invoice.vat_total).toBe('81.00')
   expect(invoice.total).toBe('1081.00')
+  const backupCard = page.locator('details').filter({ has: page.locator('summary', { hasText: /^Encrypted key backup$/ }) })
+  await backupCard.locator('summary').click()
+  await backupCard.getByLabel('Unlock file').setInputFiles(key)
+  const downloading = page.waitForEvent('download')
+  await backupCard.getByRole('button', { name: 'Download' }).click()
+  const backup = await downloading
+  const backupBytes = await readFile((await backup.path())!)
+  const fresh = await browser.newContext({ baseURL, storageState: { cookies: await page.context().cookies(), origins: [] } })
+  try {
+    fresh.on('request', checkRequest)
+    const restored = await fresh.newPage()
+    await restored.goto('/invoices/snapshot/')
+    const card = restored.locator('details').filter({ has: restored.locator('summary', { hasText: /^Encrypted key backup$/ }) })
+    await card.locator('summary').click()
+    await card.getByLabel('Unlock file').setInputFiles(key)
+    await card.getByLabel('Encrypted key backup', { exact: true }).setInputFiles({
+      name: backup.suggestedFilename(), mimeType: 'application/octet-stream', buffer: backupBytes,
+    })
+    await card.getByRole('button', { name: 'Restore' }).click()
+    await expect(card.getByRole('status')).toHaveText('Draft revisions verified: 1.')
+    await restored.goto('/invoices/snapshot/#' + recordId)
+    await restored.getByLabel('Open encrypted snapshot', { exact: true }).setInputFiles(key)
+    await expect(restored.getByText(buyer, { exact: true })).toBeVisible()
+    await expect(restored.getByText(description, { exact: true })).toBeVisible()
+  } finally {
+    await fresh.close()
+  }
   const member = await join(api, browser, baseURL, 'Private invoice reader')
   try {
     member.context.on('request', checkRequest)
