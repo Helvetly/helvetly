@@ -1,10 +1,15 @@
 import { randomBytes } from 'node:crypto'
 import { readFile } from 'node:fs/promises'
-import { expect, join, test } from './fixtures'
+import { expect, join, signIn, test } from './fixtures'
 
 test('two profiles with restored keys initialize one private settings revision', async ({ api, page, browser, baseURL }) => {
   test.skip(process.env.NEXT_PUBLIC_PRIVATE_FILE_UPLOADS !== '1', 'Requires private workspace build')
+  const workspaceName = 'Private restore ' + randomBytes(8).toString('hex')
+  const created = await api.write('/workspaces', { name: workspaceName, timezone: 'Europe/Zurich' })
+  await expect(created).toBeOK()
+  api.csrf = (await created.json()).csrf_token
   await api.settings()
+  await api.finishOnboarding()
   const logo = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAEAAAABACAIAAAAlC+aJAAAA5UlEQVR42u3PhUECAAAAQea0u7u727d7BJDuThHGcgQX+NvgAj10e+n20emnM8DvIL9DtIdpj/Azys8YrXFaEzQnaU7RmKYxQ32W+hy1eWoLVBepLlFZprJCeZXyGqV1ShsUNyluUdimsEN+l/weuX1yB2QPyR6ROSZzQvqU9Bmpc1IXJC9JXpG4JnFD/JY4xO6I3RN9IPpI5InIM+EXwq98v/H9TuiD0CfBL4IBAwYMGDBgwIABAwYMGDBgwIABAwYMGDBgwIABAwYMGDBgwIABAwYMGDBgwIABAwYMGDBgwMB/gT+jseGWU2gTOAAAAABJRU5ErkJggg==', 'base64')
   await expect(await api.request.put('/api/v1/invoice-settings/logo', {
     headers: { 'X-CSRF-Token': api.csrf },
@@ -108,6 +113,24 @@ test('two profiles with restored keys initialize one private settings revision',
       await open.getByRole('button', { name: 'Open' }).click()
       await expect(open.getByRole('alert')).toBeVisible()
       await expect(open.locator('pre')).toHaveCount(0)
+      await share.getByRole('button', { name: 'Share', exact: true }).click()
+      const sharedUrl = await share.getByLabel('Shared settings link').inputValue()
+      const sender = await share.getByLabel(/Give this fingerprint/).inputValue()
+      const readerSession = await (await reader.api.request.get('/api/v1/session')).json()
+      const deleted = await api.write('/workspace', { confirm: workspaceName }, 'DELETE')
+      await expect(deleted).toBeOK()
+      expect((await reader.api.request.get('/api/v1/session')).status()).toBe(401)
+      await page.goto('/account')
+      const deletedSection = page.getByRole('region', { name: 'Deleted workspaces' })
+      await expect(deletedSection.getByText(workspaceName, { exact: true })).toBeVisible()
+      await deletedSection.getByRole('button', { name: 'Restore' }).click()
+      await expect(page).toHaveURL('/')
+      await signIn(reader.context.request, readerSession.user.email)
+      await reader.page.goto(sharedUrl)
+      await open.getByLabel(/Sender fingerprint confirmed/).fill(sender)
+      await open.getByLabel('Unlock file').setInputFiles(readerKey)
+      await open.getByRole('button', { name: 'Open' }).click()
+      await expect(open.locator('pre')).toContainText(footer)
     } finally { await reader.context.close() }
 
   } finally {
