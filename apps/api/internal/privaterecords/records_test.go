@@ -177,6 +177,15 @@ func TestPrivateRecordHTTP(t *testing.T) {
 	call(member, "PUT", member.csrf, 409, body)
 	setScopes([]string{"read:expenses"})
 	call(member, "GET", "", 404, nil)
+	path = base + "/aa983f73-b8d6-413b-895c-d3ba98fbe632/" + address.Revision + "/invoice-draft"
+	scopeHeader = "invoices"
+	setScopes([]string{"read:invoices"})
+	call(member, "PUT", member.csrf, 403, body)
+	setScopes([]string{"write:invoices"})
+	call(member, "PUT", member.csrf, 201, body)
+	call(member, "PUT", member.csrf, 204, body)
+	setScopes([]string{"read:invoices"})
+	call(member, "PUT", member.csrf, 403, body)
 	settingsPath := base + "/651f3ea4-4158-4f8e-9130-5e13102010d1/" + address.Revision
 	path = settingsPath
 	scopeHeader = "invoice-settings"

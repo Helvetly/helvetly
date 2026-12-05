@@ -139,29 +139,48 @@ func Register(mux *http.ServeMux, db *store.Store, authentication *auth.Service)
 			if scope == "invoice-settings" {
 				action = "write:"
 			}
-			if scope != "" && !permissions.Allows(s.Role, s.Scopes, action+scope) {
-				w.WriteHeader(403)
-				return
-			}
-			ok, err := db.AddPrivateRevision(r.Context(), s.Workspace.ID, s.User.ID, record, revision, b, scope)
-			if err != nil {
-				w.WriteHeader(500)
-				return
-			}
-			if !ok {
-				replayed, err := db.ReplayPrivateRevision(r.Context(), s.Workspace.ID, s.User.ID, record, revision, b, scope)
-				if err == nil && replayed {
-					w.WriteHeader(http.StatusNoContent)
+			if r.Pattern == "PUT /api/v1/private-records/{workspace}/{record}/{revision}/invoice-draft" {
+				if scope != "invoices" {
+					w.WriteHeader(http.StatusBadRequest)
 					return
 				}
+				action = "write:"
+			}
+			status := http.StatusForbidden
+			ctx := r.Context()
+			err = db.Tx(ctx, func(q store.Q) error {
+				role, scopes, err := q.LockMemberAccess(ctx, s.Workspace.ID, s.User.ID)
+				if errors.Is(err, store.ErrNotFound) {
+					return nil
+				}
+				if err != nil {
+					return err
+				}
+				if scope != "" && !permissions.Allows(role, scopes, action+scope) {
+					return nil
+				}
+				added, err := q.AddPrivateRevisionTx(ctx, s.Workspace.ID, s.User.ID, record, revision, b, scope)
+				if err != nil {
+					return err
+				}
+				if added {
+					status = http.StatusCreated
+					return nil
+				}
+				replayed, err := q.ReplayPrivateRevision(ctx, s.Workspace.ID, s.User.ID, record, revision, b, scope)
 				if err != nil && !errors.Is(err, store.ErrNotFound) {
-					w.WriteHeader(500)
-					return
+					return err
 				}
-				w.WriteHeader(409)
-				return
+				status = http.StatusConflict
+				if replayed {
+					status = http.StatusNoContent
+				}
+				return nil
+			})
+			if err != nil {
+				status = http.StatusInternalServerError
 			}
-			w.WriteHeader(201)
+			w.WriteHeader(status)
 			return
 		}
 		b, err := db.PrivateRevision(r.Context(), s.Workspace.ID, s.User.ID, record, revision, readableResources(s))
@@ -258,5 +277,6 @@ func Register(mux *http.ServeMux, db *store.Store, authentication *auth.Service)
 	}))
 	mux.Handle("GET /api/v1/private-records/{workspace}/{record}/{revision}", handle)
 	mux.Handle("PUT /api/v1/private-records/{workspace}/{record}/{revision}", handle)
+	mux.Handle("PUT /api/v1/private-records/{workspace}/{record}/{revision}/invoice-draft", handle)
 	mux.Handle("PUT /api/v1/private-records/{workspace}/{record}/{revision}/invoice-parent/{parent}", handle)
 }
