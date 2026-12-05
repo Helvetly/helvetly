@@ -181,6 +181,12 @@ var unguarded = []string{"/api/v1/auth/", "/api/v1/session", "/api/v1/account/",
 // filter each resource, chat checks the requested business action, and transcripts belong to a user.
 // Their package tests verify scoped data and actions; enumerate methods and paths to catch new routes.
 var scopedInHandler = []string{
+	// Personal revisions are author-scoped. Invoice grant handlers also check the invoice scope.
+	"GET /api/v1/private-records/x",
+	"GET /api/v1/private-records/x/x/x",
+	"PUT /api/v1/private-records/x/x/x",
+	"PUT /api/v1/private-records/x/x/x/invoice-grants/x",
+	"GET /api/v1/private-records/x/x/x/invoice-grant",
 	"GET /api/v1/reports/key-figures",
 	"GET /api/v1/reports/active-clients",
 	"GET /api/v1/reports/statistics",

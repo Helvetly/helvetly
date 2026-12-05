@@ -111,8 +111,7 @@ func Register(mux *http.ServeMux, db *store.Store, authentication *auth.Service)
 		w.Header().Set("X-Content-Type-Options", "nosniff")
 		w.Write(b)
 	})
-	const path = "/api/v1/private-records/{workspace}/{record}/{revision}"
-	mux.Handle("PUT "+path+"/invoice-grants/{recipient}", authentication.SignedIn(func(w http.ResponseWriter, r *http.Request, s store.Session) {
+	mux.Handle("PUT /api/v1/private-records/{workspace}/{record}/{revision}/invoice-grants/{recipient}", authentication.SignedIn(func(w http.ResponseWriter, r *http.Request, s store.Session) {
 		w.Header().Set("Cache-Control", "no-store")
 		if r.PathValue("workspace") != s.Workspace.ID || !uuid.MatchString(r.PathValue("record")) || !uuid.MatchString(r.PathValue("revision")) {
 			w.WriteHeader(404)
@@ -131,7 +130,22 @@ func Register(mux *http.ServeMux, db *store.Store, authentication *auth.Service)
 			w.WriteHeader(400)
 			return
 		}
-		ok, err := db.GrantPrivateRevision(r.Context(), s.Workspace.ID, s.User.ID, r.PathValue("record"), r.PathValue("revision"), r.PathValue("recipient"), grant)
+		recipient := r.PathValue("recipient")
+		var ok bool
+		err = db.Tx(r.Context(), func(q store.Q) error {
+			role, scopes, err := q.LockMemberAccess(r.Context(), s.Workspace.ID, recipient)
+			if errors.Is(err, store.ErrNotFound) {
+				return nil
+			}
+			if err != nil {
+				return err
+			}
+			if !permissions.Allows(role, scopes, "read:invoices") {
+				return nil
+			}
+			ok, err = q.GrantPrivateRevision(r.Context(), s.Workspace.ID, s.User.ID, r.PathValue("record"), r.PathValue("revision"), recipient, grant)
+			return err
+		})
 		if err != nil {
 			w.WriteHeader(500)
 			return
@@ -142,7 +156,7 @@ func Register(mux *http.ServeMux, db *store.Store, authentication *auth.Service)
 		}
 		w.WriteHeader(204)
 	}))
-	mux.Handle("GET "+path+"/invoice-grant", authentication.SignedIn(func(w http.ResponseWriter, r *http.Request, s store.Session) {
+	mux.Handle("GET /api/v1/private-records/{workspace}/{record}/{revision}/invoice-grant", authentication.SignedIn(func(w http.ResponseWriter, r *http.Request, s store.Session) {
 		w.Header().Set("Cache-Control", "no-store")
 		if r.PathValue("workspace") != s.Workspace.ID || !uuid.MatchString(r.PathValue("record")) || !uuid.MatchString(r.PathValue("revision")) {
 			w.WriteHeader(404)
@@ -165,6 +179,6 @@ func Register(mux *http.ServeMux, db *store.Store, authentication *auth.Service)
 		w.Header().Set("X-Content-Type-Options", "nosniff")
 		w.Write(bundle)
 	}))
-	mux.Handle("GET "+path, handle)
-	mux.Handle("PUT "+path, handle)
+	mux.Handle("GET /api/v1/private-records/{workspace}/{record}/{revision}", handle)
+	mux.Handle("PUT /api/v1/private-records/{workspace}/{record}/{revision}", handle)
 }

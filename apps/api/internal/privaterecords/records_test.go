@@ -141,6 +141,9 @@ func TestPrivateRecordHTTP(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
+	setScopes([]string{"read:expenses"})
+	path = itemPath + "/invoice-grants/" + member.userID
+	call(owner, "PUT", owner.csrf, 409, grant)
 	setScopes([]string{"read:invoices"})
 	path = itemPath + "/invoice-grant"
 	call(member, "GET", "", 404, nil)
