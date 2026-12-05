@@ -191,7 +191,7 @@ test('workspace invoice permissions control the private navigation and creation 
   }
 })
 
-test('retrying a copied draft after lost acknowledgements keeps its original private revision', async ({ page, api }) => {
+test('retrying a copied draft after lost acknowledgements keeps its original private revision', async ({ page, api, browser, baseURL }) => {
   test.skip(process.env.NEXT_PUBLIC_PRIVATE_FILE_UPLOADS !== '1', 'Requires private workspace build')
   await api.settings()
   const draft = await api.draft(await api.client())
@@ -217,4 +217,31 @@ test('retrying a copied draft after lost acknowledgements keeps its original pri
   await expect(page.getByText('Encrypted snapshot verified.')).toBeVisible()
   expect(addresses).toHaveLength(3)
   expect(new Set(addresses).size).toBe(1)
+  await page.getByRole('link', { name: 'Open encrypted snapshot' }).click()
+  const backupCard = page.locator('details').filter({ has: page.locator('summary', { hasText: /^Encrypted key backup$/ }) })
+  await backupCard.locator('summary').click()
+  await backupCard.getByLabel('Unlock file').setInputFiles(key)
+  const download = page.waitForEvent('download')
+  await backupCard.getByRole('button', { name: 'Download' }).click()
+  const backup = await download
+  const fresh = await browser.newContext({ baseURL, storageState: { cookies: await page.context().cookies(), origins: [] } })
+  try {
+    const restored = await fresh.newPage()
+    await restored.goto('/invoices/snapshot/')
+    const card = restored.locator('details').filter({ has: restored.locator('summary', { hasText: /^Encrypted key backup$/ }) })
+    await card.locator('summary').click()
+    await card.getByLabel('Unlock file').setInputFiles(key)
+    await card.getByLabel('Encrypted key backup', { exact: true }).setInputFiles({
+      name: backup.suggestedFilename(), mimeType: 'application/octet-stream', buffer: await readFile((await backup.path())!),
+    })
+    await card.getByRole('button', { name: 'Restore' }).click()
+    await expect(card.getByRole('status')).toHaveText('Draft revisions verified: 1.')
+    await restored.goto('/invoices/snapshot/#' + draft.id)
+    await restored.getByLabel('Open encrypted snapshot', { exact: true }).setInputFiles(key)
+    await restored.locator('summary').filter({ hasText: /^Details$/ }).click()
+    await expect(restored.locator('pre')).toBeVisible()
+    expect(JSON.parse(await restored.locator('pre').innerText()).id).toBe(draft.id)
+  } finally {
+    await fresh.close()
+  }
 })
