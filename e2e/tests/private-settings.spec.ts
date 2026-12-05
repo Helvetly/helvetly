@@ -186,3 +186,46 @@ test('two profiles with restored keys initialize one private settings revision',
     await fresh.close()
   }
 })
+
+test('a delayed settings save preserves the newer revision verified in another tab', async ({ api, page }) => {
+  test.skip(process.env.NEXT_PUBLIC_PRIVATE_FILE_UPLOADS !== '1', 'Requires private workspace build')
+  await api.settings()
+  const key = { name: 'unlock.key', mimeType: 'application/octet-stream', buffer: randomBytes(32) }
+  const url = '/settings/documents/?privateTexts=1'
+  await page.goto(url)
+  await page.getByLabel(/Select your unlock file/).setInputFiles(key)
+  const footer = page.getByRole('textbox', { name: 'Footer', exact: true })
+  await footer.fill('First edit')
+  const persisted = Promise.withResolvers<void>()
+  const release = Promise.withResolvers<void>()
+  let held = false
+  await page.context().route('**/api/v1/private-records/**', async route => {
+    if (held || route.request().method() !== 'PUT') return route.continue()
+    held = true
+    const response = await route.fetch()
+    persisted.resolve()
+    await release.promise
+    await route.fulfill({ response })
+  })
+  const snapshotKey = await page.evaluate(() => Object.keys(localStorage).find(k => k.startsWith('["helvetly.private-invoice-text"'))!)
+  const tab = await page.context().newPage()
+  try {
+    await page.getByRole('button', { name: 'Save', exact: true }).click()
+    await persisted.promise
+    await tab.goto(url)
+    await tab.getByLabel(/Select your unlock file/).setInputFiles(key)
+    const secondFooter = tab.getByRole('textbox', { name: 'Footer', exact: true })
+    await expect(secondFooter).toHaveValue('First edit')
+    const previous = await tab.evaluate(k => localStorage.getItem(k), snapshotKey)
+    await secondFooter.fill('Second edit')
+    await tab.getByRole('button', { name: 'Save', exact: true }).click()
+    await expect.poll(() => tab.evaluate(k => localStorage.getItem(k), snapshotKey)).not.toBe(previous)
+    const latest = await tab.evaluate(k => localStorage.getItem(k), snapshotKey)
+    release.resolve()
+    await expect(footer).toBeEnabled()
+    expect(await page.evaluate(k => localStorage.getItem(k), snapshotKey)).toBe(latest)
+  } finally {
+    release.resolve()
+    await tab.close()
+  }
+})

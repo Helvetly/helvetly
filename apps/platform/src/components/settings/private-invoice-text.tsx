@@ -190,6 +190,15 @@ function Editor({ workspace, user, canWrite }: { workspace: string; user: string
       Object.entries(draft).filter(([k, v]) => v !== base[k as keyof Texts]),
     )
     if (!Object.keys(patch).length) return
+    const parent = address
+    async function remember(next: Address) {
+      await navigator.locks.request(storageKey, () => {
+        const saved = localStorage.getItem(storageKey)
+        const checkpoint: Address | null = saved ? JSON.parse(saved) : null
+        if (!checkpoint || (checkpoint.workspace === workspace && checkpoint.record === parent.record &&
+            checkpoint.revision === parent.revision)) localStorage.setItem(storageKey, JSON.stringify(next))
+      })
+    }
     setBusy(true)
     setError(false)
     try {
@@ -201,7 +210,7 @@ function Editor({ workspace, user, canWrite }: { workspace: string; user: string
         csrfToken: getCsrfToken(),
       })) as Address
       const values = await read(key, next, address.revision)
-      localStorage.setItem(storageKey, JSON.stringify(next))
+      await remember(next)
       setAddress(next)
       setBase(values)
       setDraft(values)
@@ -210,12 +219,7 @@ function Editor({ workspace, user, canWrite }: { workspace: string; user: string
       if (e instanceof PrivateRevisionConflict) {
         try {
           const current = await read(key, e.address, address.revision)
-          await navigator.locks.request(storageKey, () => {
-            const saved = localStorage.getItem(storageKey)
-            const checkpoint: Address | null = saved ? JSON.parse(saved) : null
-            if (!checkpoint || (checkpoint.workspace === workspace && checkpoint.record === address.record &&
-                checkpoint.revision === address.revision)) localStorage.setItem(storageKey, JSON.stringify(e.address))
-          })
+          await remember(e.address)
           setBase(current)
           setDraft({ ...current, ...patch })
           setAddress(e.address)
