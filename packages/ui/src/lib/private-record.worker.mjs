@@ -660,7 +660,8 @@ async function localOperation(data, verifiedReceipt, expenseParent) {
         if (data.operation === 'initializeCounterState') {
           const response = await migrationSource(data, '/api/v1/private-migration/' + workspace + '/invoice-numbers?counters=1')
           const { data: rows } = JSON.parse(new TextDecoder().decode(await readPrivateBytes(response, 1048576)))
-          return await prepareInvoiceCounter(secret, workspace, '0', rows)
+          const initial = await prepareInvoiceCounter(secret, workspace, '0', rows)
+          return { ...initial, counters: rows }
         }
         let { counterRevision, counterEnvelope } = data
         if (counterRevision === undefined && counterEnvelope === undefined) {
@@ -1586,6 +1587,7 @@ async function runOperation(data) {
         result = true
         break
       }
+      case 'cutoverInvoiceNumbers':
       case 'reserveLegacyInvoiceNumbers':
       case 'verifyLegacyInvoiceNumbers': {
         const { workspace } = data.context
@@ -1613,7 +1615,7 @@ async function runOperation(data) {
             after = id
             count++
           }
-          if (data.operation === 'reserveLegacyInvoiceNumbers' && rows.length) {
+          if (data.operation !== 'verifyLegacyInvoiceNumbers' && rows.length) {
             tags.push(...await localOperation({ ...data, operation: 'legacyNumberTags', numbers: rows.map(row => row.number) }))
           }
           if (rows.length < 100) break
@@ -1634,6 +1636,20 @@ async function runOperation(data) {
         }
         if (tags.length && (await read('?digest=1')).digest !== snapshot)
           throw new Error('Invoice number inventory changed during reservation')
+        if (data.operation === 'cutoverInvoiceNumbers') {
+          const initial = await localOperation({ ...data, operation: 'initializeCounterState' })
+          const request = { method: 'POST', redirect: 'error', cache: 'no-store',
+            headers: { 'Content-Type': 'application/json', 'X-Helvetly-User': data.user,
+              'X-Helvetly-Workspace': workspace, 'X-CSRF-Token': data.csrfToken },
+            body: JSON.stringify({ digest: snapshot, tags: tags.map(tag => tag.toBase64()),
+              counters: initial.counters, envelope: new Uint8Array(initial.envelope).toBase64() }),
+          }
+          // The transaction may already have committed when the connection drops.
+          const send = () => fetch(path + '/cutover', request)
+          const response = await send().catch(send)
+          if (response.status !== 204 || response.headers.get('X-Helvetly-Workspace') !== workspace ||
+            response.headers.get('X-Helvetly-User') !== data.user) throw new Error('Invoice numbering cutover unconfirmed')
+        }
         result = { count, digest: snapshot }
         break
       }

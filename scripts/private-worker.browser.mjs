@@ -29,7 +29,25 @@ const legacyDigest = legacyNumbers.reduce((previous, row) =>
 const reservedNumbers = []
 let inventoryMode = 'stable'
 let inventoryPages = 0
+let committedCutover
 const server = createServer(async (request, response) => {
+  if (request.method === 'POST' && request.url === '/api/v1/private-migration/firm/invoice-numbers/cutover') {
+    const payload = await new Response(request).json()
+    assert.deepEqual(payload.counters, [{ series: 'invoice', year: 0, sequence: '9007199254740993' }])
+    assert.equal(payload.digest, legacyDigest)
+    assert.deepEqual(payload.tags.map(tag => Buffer.from(tag, 'base64').toString('hex')), reservedNumbers.slice(-101))
+    assert.equal(Buffer.from(payload.envelope, 'base64')[0], 1)
+    if (!committedCutover) {
+      committedCutover = payload
+      response.destroy()
+      return
+    }
+    assert.deepEqual(payload, committedCutover)
+    response.setHeader('X-Helvetly-Workspace', 'firm')
+    response.setHeader('X-Helvetly-User', 'member-a')
+    response.writeHead(204).end()
+    return
+  }
   if (request.method === 'PUT' && request.url === '/api/v1/private-migration/firm/invoice-numbers') {
     const bytes = Buffer.from(await new Response(request).arrayBuffer())
     assert.ok(bytes.length && bytes.length <= 3200 && bytes.length % 32 === 0)
@@ -679,6 +697,7 @@ try {
     assert.deepEqual(await owner('reserveLegacyInvoiceNumbers', { context: numbering }), { count: 101, digest: legacyDigest })
     assert.equal(new Set(reservedNumbers).size, 101)
     assert.deepEqual(reservedNumbers, [...reservedNumbers].sort())
+    assert.deepEqual(await owner('cutoverInvoiceNumbers', { context: numbering }), { count: 101, digest: legacyDigest })
     for (inventoryMode of ['changeOnWrite', 'wrongUser']) {
       inventoryPages = 0
       assert.ok((await owner('reserveLegacyInvoiceNumbers', { context: numbering })).error)
