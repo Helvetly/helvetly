@@ -277,3 +277,70 @@ func TestPrivateInvoiceClaimReplay(t *testing.T) {
 		}
 	}
 }
+
+func TestConcurrentPrivateInvoiceNumberClaim(t *testing.T) {
+	ctx := context.Background()
+	p, pool := migrationProvider(t)
+	if _, err := p.Up(ctx); err != nil {
+		t.Fatal(err)
+	}
+	_, err := pool.Exec(ctx, `INSERT INTO workspaces (id,name,created_at) VALUES ('ws','A',now());
+		INSERT INTO users (id,email,name,created_at,updated_at) VALUES
+		('alice','alice@example.org','Alice',now(),now()),('bob','bob@example.org','Bob',now(),now());
+		INSERT INTO workspace_members (workspace_id,user_id,role,created_at)
+		VALUES ('ws','alice','owner',now()),('ws','bob','admin',now())`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	db := Store{Q: Q{db: pool}, pool: pool}
+	drafts := []struct{ author, record string }{
+		{"alice", "00000000-0000-4000-8000-000000000001"},
+		{"bob", "00000000-0000-4000-8000-000000000002"},
+	}
+	const parent = "00000000-0000-4000-8000-000000000003"
+	const child = "00000000-0000-4000-8000-000000000004"
+	envelope := make([]byte, 4410)
+	tag := make([]byte, 32)
+	for _, d := range drafts {
+		ok, err := db.AddPrivateRevision(ctx, "ws", d.author, d.record, parent, envelope, "invoices")
+		if err != nil || !ok {
+			t.Fatalf("draft: %t, %v", ok, err)
+		}
+	}
+	type result struct {
+		accepted bool
+		err      error
+	}
+	results := make(chan result, len(drafts))
+	start := make(chan struct{})
+	for _, d := range drafts {
+		go func() {
+			<-start
+			var accepted bool
+			err := db.Tx(ctx, func(q Q) error {
+				var err error
+				accepted, err = q.AppendGrantedInvoiceRevision(ctx, "ws", d.author, d.record, parent, child, envelope, tag)
+				return err
+			})
+			results <- result{accepted, err}
+		}()
+	}
+	close(start)
+	winners := 0
+	for range drafts {
+		r := <-results
+		if r.err != nil {
+			t.Fatal(r.err)
+		}
+		if r.accepted {
+			winners++
+		}
+	}
+	if winners != 1 {
+		t.Fatalf("accepted %d conflicting claims", winners)
+	}
+	var children int
+	if err := pool.QueryRow(ctx, "SELECT count(*) FROM private_record_revisions WHERE workspace_id='ws' AND parent_revision_id IS NOT NULL").Scan(&children); err != nil || children != 1 {
+		t.Fatalf("persisted %d child revisions, err %v", children, err)
+	}
+}
