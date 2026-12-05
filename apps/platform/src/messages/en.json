@@ -5438,6 +5438,8 @@
   "schedDayOffMoveTitle": "Move onto a day off?",
   "schedDayOffMoveText": "{day} is a day off ({name}). Move the session there anyway as a special request?",
   "schedDayOffMove": "Move anyway",
+  "schedUnavailable": "Not available",
+  "schedUnavailableHint": "{name} is not available",
   "schedNewSessionOn": "New session on {day}",
   "schedSessionsCount": "{count, plural, one {# session} other {# sessions}}",
   "schedOpenCount": "{count} still open",
@@ -7098,5 +7100,17 @@
   "attachFromDocuments": "From Documents",
   "attachmentsTooLargeForEmail": "These files add up to {size}; one email can carry at most {max}. Remove some, or download them to send yourself.",
   "sendNowTip": "Emails it to the client now, with its PDF and the usual message. To change the email or add files, use the paperclip.",
-  "aiApprovalAccept": "I have read what Helvetly sends to the AI provider and agree to use the AI features in this workspace."
+  "aiApprovalAccept": "I have read what Helvetly sends to the AI provider and agree to use the AI features in this workspace.",
+  "kindBusiness": "Business",
+  "kindPrivate": "Private",
+  "expenseKindTip": "Business expenses go into the books, with their receipts in Expenses. Private deductions are your own costs for your tax return, with their receipts in Tax Documents.",
+  "expenseKindLocked": "This expense is booked, so it stays a business expense. To treat it as private, void it and record it again as a private deduction.",
+  "makePrivateTitle": "Make this a private deduction?",
+  "makePrivateText": "It leaves the business expenses and is never booked. Its receipts move to Tax Documents › {year} › Private Deductions.",
+  "makeBusinessTitle": "Make this a business expense?",
+  "makeBusinessText": "It becomes a draft to book. Its receipts move to Expenses › {year} › its category. Check its VAT before you book it.",
+  "makePrivate": "Make private",
+  "makeBusiness": "Make business expense",
+  "expenseKindChanged": "Expense kind changed",
+  "auditSentenceExpenseKindChanged": "Expense {record} made {kind, select, private {a private deduction} other {a business expense}}"
 }

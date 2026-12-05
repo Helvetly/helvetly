@@ -329,6 +329,7 @@ function ExpenseFormBody({
         registered,
         countrySaved,
         baseCurrency,
+        vatRate: newRate,
         currencyOk: (code) => currencyOptions.some((option) => option.value === code),
       })
       setValues(result.values)
@@ -407,6 +408,7 @@ function ExpenseFormBody({
   const newRate = registered ? defaultRate : '0'
   const setKind = (kind: FormValues['kind']) => {
     touched.current.add('lines')
+    touched.current.add('kind')
     setValues((current) => withKind(current, kind, newRate))
     setErrors({})
   }
@@ -1415,7 +1417,9 @@ function ExpenseFormBody({
         <SheetDescription className="sr-only">{translate('expenseDetails')}</SheetDescription>
         {step === 'start' ? (
           <ExpenseStart
-            onRead={(files, kind) => {
+            onRead={(files, kind, chosen) => {
+              // The person's own choice of kind stands; else the reading's kind does.
+              if (chosen) touched.current.add('kind')
               // The reading merges into the latest values: the kind must be there before it starts.
               latest.current = withKind(latest.current, kind, newRate)
               setValues(latest.current)

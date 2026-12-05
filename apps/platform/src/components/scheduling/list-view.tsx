@@ -28,7 +28,7 @@ import {
 } from '@/lib/scheduling'
 
 import { StatusBadge } from './bits'
-import { DayOffLine, withDaysOff, type DaysOff } from './day-off'
+import { DayOffLine, withDaysOff, type DayMarks } from './day-off'
 
 export type Filter = { statuses: Status[]; client: string[]; engagement: string[] }
 export const NO_FILTER: Filter = { statuses: [], client: [], engagement: [] }
@@ -147,7 +147,7 @@ export function ListView({
   zone: string
   occurrences: Occurrence[]
   /** The range's days off, each shown on its date. */
-  daysOff?: DaysOff
+  daysOff?: DayMarks
   now: Date
   onOpen: (occurrence: Occurrence) => void
   filter: Filter
@@ -212,6 +212,7 @@ export function ListView({
             const previous = days[index - 1]
             const newMonth = crossesMonths && previous?.slice(0, 7) !== date.slice(0, 7)
             const past = date < today
+            const mark = daysOff?.get(date)
             return (
               <Fragment key={date}>
                 {newMonth && (
@@ -245,9 +246,9 @@ export function ListView({
                     </span>
                   </h3>
                   <ul className="grid min-w-0 flex-1 gap-0.5">
-                    {daysOff?.has(date) && (
+                    {mark && (
                       <li className="py-2">
-                        <DayOffLine name={daysOff.get(date) ?? ''} />
+                        <DayOffLine mark={mark} />
                       </li>
                     )}
                     {(groups.get(date) ?? []).map((occurrence) => (

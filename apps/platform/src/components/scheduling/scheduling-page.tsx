@@ -16,7 +16,7 @@ import { FeatureLockNotice, useFeatureLock } from '@/components/billing/feature-
 import { LoadProblem } from '@/components/data/load-problem'
 import { PageHeader } from '@/components/shell/page-header'
 import { translate } from '@/lib/i18n'
-import { useMembers } from '@/lib/members'
+import { canManage, useMembers } from '@/lib/members'
 import { useCan } from '@/lib/permissions'
 import { useSession } from '@/lib/queries'
 import {
@@ -43,7 +43,7 @@ import {
 import { civilDate, getWorkspaceTimezone } from '@/lib/timezone'
 import { setUrlQuery } from '@/lib/url-query'
 
-import { useDayOffMove, useDaysOff } from './day-off'
+import { dayMarks, markedHost, useDayOffMove, useDaysOff, wholeDaysOff } from './day-off'
 import { FULL_DAY, saveHours, storedHours, workingHours, type HoursChoice } from './hours-menu'
 import { downloadCsv, filterOccurrences, ListView, NO_FILTER, type Filter } from './list-view'
 import { MonthView } from './month-view'
@@ -198,7 +198,8 @@ export function SchedulingPage({ now: fixedNow }: { now?: Date }) {
   const dayOffMove = useDayOffMove(daysOff, zone, change.move)
   const weekdaysShown = weekdaysOnly && view === 'week' && layout === 'calendar'
   const shownDays = daysOf(view, date, weekdaysShown)
-  const daysOffShown = new Map([...daysOff].filter(([day]) => shownDays.includes(day)))
+  const markedId = markedHost(hostMode, picked, me, canManage(session?.role ?? ''))
+  const markedHours = useHostProfile(markedId).data
 
   const list: Occurrence[] = toMark ? (unmarked.data ?? []) : (occurrences.data ?? [])
   const listed = layout === 'list' || toMark
@@ -233,6 +234,12 @@ export function SchedulingPage({ now: fixedNow }: { now?: Date }) {
         ? [...seen.values()].toSorted((a, b) => a.name.localeCompare(b.name))
         : []
   const lanes = laneHosts.length > 1 && laneHosts.length <= MAX_LANES ? laneHosts : null
+  const marks = dayMarks(
+    daysOff,
+    markedId ? wholeDaysOff(markedHours?.overrides ?? []) : [],
+    hostOptions.find((option) => option.value === markedId)?.label ?? '',
+  )
+  const marksShown = new Map([...marks].filter(([day]) => shownDays.includes(day)))
 
   const today = zoned(now, zone).date
   const newAt = (day: string, minutes?: number, hostId?: string) => {
@@ -407,7 +414,7 @@ export function SchedulingPage({ now: fixedNow }: { now?: Date }) {
           <ListView
             zone={zone}
             occurrences={list}
-            daysOff={toMark ? undefined : daysOffShown}
+            daysOff={toMark ? undefined : marksShown}
             now={now}
             onOpen={(entry) => openSession(entry.id)}
             filter={listFilter}
@@ -424,7 +431,7 @@ export function SchedulingPage({ now: fixedNow }: { now?: Date }) {
             zone={zone}
             today={today}
             occurrences={onCalendar}
-            daysOff={daysOff}
+            daysOff={marks}
             canWrite={canWrite}
             onOpen={(entry) => openSession(entry.id)}
             onCreate={(day) => newAt(day)}
@@ -435,7 +442,7 @@ export function SchedulingPage({ now: fixedNow }: { now?: Date }) {
             days={shownDays}
             zone={zone}
             occurrences={onCalendar}
-            daysOff={daysOff}
+            daysOff={marks}
             busy={busy.data ?? []}
             lanes={lanes}
             now={now}

@@ -282,6 +282,7 @@ func run() error {
 	bg.Go(ctx, "delivery", deliverySvc.Run) // every minute: queued e-invoice transmissions
 	expensesSvc := expenses.New(db, authSvc, files, slog.Default())
 	expensesSvc.SetApprovals(approvalsSvc)
+	bg.Go(ctx, "file imported receipts", expensesSvc.FileImportedReceipts) // once: imported receipts without a Document
 	documentsSvc := documents.New(db, authSvc, files, cfg.DocumentsMaxUpload, slog.Default())
 	documentsSvc.SetStorageCapacity(billingSvc.StorageCapacity)
 	employeesSvc := employees.New(db, authSvc, documentsSvc, cfg.SecretKey, slog.Default())

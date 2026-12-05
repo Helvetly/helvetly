@@ -859,6 +859,42 @@ export const ListDayOff: Story = {
   },
 }
 
+const unavailableHeading = () => document.querySelector('[data-day-heading="2026-12-04"]')
+
+/** The host's own day off (an exception without hours) is tinted like a day off; one with hours of its own is not. */
+export const WeekUnavailable: Story = {
+  parameters: withState(
+    sampleState({
+      overrides: [
+        { date: '2026-12-04', start: null, end: null },
+        { date: '2026-12-03', start: '09:00', end: '12:00' },
+      ],
+    }),
+  ),
+  play: async () => {
+    await waitFor(() => expect(unavailableHeading()).toHaveTextContent('Not available'))
+    await expect(unavailableHeading()).toHaveAttribute('data-day-off', 'true')
+    await waitFor(() =>
+      expect(document.querySelector('[data-day-column="2026-12-04"]')).toHaveAttribute(
+        'title',
+        'Anna Muster is not available',
+      ),
+    )
+    await expect(dayOffHeading()).not.toHaveAttribute('data-day-off')
+  },
+}
+
+/** The list names the host's day off on its date too. */
+export const ListUnavailable: Story = {
+  parameters: withState(
+    sampleState({ overrides: [{ date: '2026-12-04', start: null, end: null }] }),
+    { layout: 'list' },
+  ),
+  play: async () => {
+    await expect(await body().findByText('Anna Muster is not available')).toBeVisible()
+  },
+}
+
 /** Moving a session onto a day off (Alt+→ here, a drag alike) asks first, then moves it as a special request. */
 export const MoveOntoDayOff: Story = {
   parameters: withState(withDayOff('2026-12-03', 'Company outing')),

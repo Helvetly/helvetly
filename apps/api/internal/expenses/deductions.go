@@ -3,6 +3,7 @@ package expenses
 import (
 	_ "embed"
 	"encoding/json"
+	"strings"
 )
 
 // A private deduction's category: data, never rules; nothing here says what any country lets a person deduct.
@@ -25,7 +26,8 @@ var deductionCategories = func() []deductionCategory {
 	return list
 }()
 
-func deductionIDs() []string {
+// DeductionIDs are the deduction categories' keys, in the app's order.
+func DeductionIDs() []string {
 	ids := make([]string, len(deductionCategories))
 	for i, c := range deductionCategories {
 		ids[i] = c.ID
@@ -40,4 +42,13 @@ func deductionLabel(id string) string {
 		}
 	}
 	return id
+}
+
+// DeductionPrompt lists the deduction categories for a model's instructions on one line ("key = name; …").
+func DeductionPrompt() string {
+	items := make([]string, len(deductionCategories))
+	for i, c := range deductionCategories {
+		items[i] = c.ID + " = " + c.Label
+	}
+	return "The deduction categories (key = name): " + strings.Join(items, "; ") + "."
 }

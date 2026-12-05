@@ -28,6 +28,8 @@ export const recognizedLabel = (field: string) =>
     paid_base_total: translate('amountPaid'),
     payment: translate('payment'),
     category_id: translate('category'),
+    kind: translate('expenseKind'),
+    deduction_category: translate('deductionCategory'),
   })[field] ?? field
 
 export type RereadField = TextField | 'category_id' | 'amounts' | 'payment'

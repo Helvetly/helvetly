@@ -145,6 +145,33 @@ func (q Q) SaveSchedulingHolidayCanton(ctx context.Context, workspaceID, canton 
 	return err
 }
 
+// SchedulingHolidayFill is the workspace's saved canton choice (nil: none) and the last year whose public holidays
+// were added by themselves (nil: never).
+func (q Q) SchedulingHolidayFill(ctx context.Context, workspaceID string) (canton *string, filled *int, err error) {
+	err = q.db.QueryRow(ctx, `SELECT (SELECT holiday_canton FROM scheduling_settings WHERE workspace_id = $1),
+		(SELECT holidays_filled_through FROM scheduling_settings WHERE workspace_id = $1)`, workspaceID).Scan(&canton, &filled)
+	return canton, filled, err
+}
+
+// ClaimSchedulingHolidayFill moves the filled year from `from` to through; false when another request moved it first.
+func (q Q) ClaimSchedulingHolidayFill(ctx context.Context, workspaceID string, from *int, through int, now time.Time) (bool, error) {
+	tag, err := q.db.Exec(ctx, `INSERT INTO scheduling_settings (workspace_id, holidays_filled_through, updated_at)
+		VALUES ($1, $3, $4) ON CONFLICT (workspace_id) DO UPDATE SET holidays_filled_through = $3
+		WHERE scheduling_settings.holidays_filled_through IS NOT DISTINCT FROM $2::smallint`, workspaceID, from, through, now)
+	return tag.RowsAffected() == 1, err
+}
+
+// AddSchedulingHolidays adds days the workspace does not have yet; a day it has keeps its name.
+func (q Q) AddSchedulingHolidays(ctx context.Context, workspaceID string, days []SchedHoliday) error {
+	dates, names := make([]string, len(days)), make([]string, len(days))
+	for i, d := range days {
+		dates[i], names[i] = d.Day, d.Name
+	}
+	_, err := q.db.Exec(ctx, `INSERT INTO scheduling_holidays (workspace_id, day, name)
+		SELECT $1, d::date, n FROM unnest($2::text[], $3::text[]) AS h(d, n) ON CONFLICT DO NOTHING`, workspaceID, dates, names)
+	return err
+}
+
 // SchedulingHolidays lists the workspace's holidays by day, from and to inclusive ("" = no bound).
 func (q Q) SchedulingHolidays(ctx context.Context, workspaceID, from, to string) ([]SchedHoliday, error) {
 	rows, err := q.db.Query(ctx, `SELECT day::text, name FROM scheduling_holidays WHERE workspace_id = $1

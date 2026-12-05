@@ -17,7 +17,7 @@ import {
 } from '@/lib/scheduling'
 
 import { HostDot, PAST_HATCH } from './bits'
-import { DAY_OFF_TINT, dayOffHint, type DaysOff } from './day-off'
+import { DAY_OFF_TINT, DayKind, type DayMarks } from './day-off'
 
 /** The month's weeks: each day a compact count, its sessions in a popover; a day from today on adds a session. */
 export function MonthView({
@@ -37,7 +37,7 @@ export function MonthView({
   zone: string
   today: string
   occurrences: Occurrence[]
-  daysOff: DaysOff
+  daysOff: DayMarks
   canWrite: boolean
   onOpen: (occurrence: Occurrence) => void
   /** A new session on the day; a day off goes through the form's special-request warning. */
@@ -73,7 +73,7 @@ export function MonthView({
               data-day-cell={day}
               data-past={past || undefined}
               data-day-off={dayOff ? true : undefined}
-              title={dayOff && !canAdd ? dayOffHint(dayOff) : undefined}
+              title={dayOff && !canAdd ? dayOff.hint : undefined}
               className={cn(
                 'group/day relative min-h-20 border-b border-l p-1.5 sm:min-h-24',
                 weekdayOf(day) === 1 && 'border-l-0',
@@ -88,8 +88,8 @@ export function MonthView({
                   {/* The whole cell adds (Enter from the keyboard); the content above lets clicks through. */}
                   <button
                     type="button"
-                    aria-label={dayOff ? `${addLabel}. ${dayOffHint(dayOff)}` : addLabel}
-                    title={dayOff ? dayOffHint(dayOff) : undefined}
+                    aria-label={dayOff ? `${addLabel}. ${dayOff.hint}` : addLabel}
+                    title={dayOff?.hint}
                     onClick={() => onCreate(day)}
                     className="absolute inset-0 cursor-pointer rounded-md transition-shadow group-hover/day:ring-1 group-hover/day:ring-primary/40 group-hover/day:ring-inset focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring/60"
                   />
@@ -123,8 +123,8 @@ export function MonthView({
               </span>
               {dayOff && (
                 <span className="pointer-events-none relative mt-1 block w-fit max-w-full truncate rounded-sm bg-warning-surface px-1.5 py-0.5 text-caption text-warning">
-                  <span className="sr-only">{translate('schedDayOff')}: </span>
-                  {dayOff}
+                  <DayKind mark={dayOff} />
+                  {dayOff.label}
                 </span>
               )}
               {sessions.length > 0 && (
