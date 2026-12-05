@@ -79,6 +79,7 @@ async function localOperation(data) {
   const upload = data.operation === 'uploadFile'
   const grantFile = data.operation === 'grantFile'
   const openGrant = data.operation === 'openGrantedFile'
+  const recoverConflict = data.operation === 'recoverInvoiceEdit'
   const grantMember = data.operation === 'grantInvoiceRevision'
   const openMember = data.operation === 'openGrantedInvoiceRevision'
   const audience = grantMember
@@ -254,17 +255,17 @@ async function localOperation(data) {
     ['push', 'save', 'recipient', 'uploadFile'].includes(data.operation),
   )
   const signingKeys =
-    remote || upload || grantMember || (download && !openGrant)
+    remote || upload || grantMember || recoverConflict || (download && !openGrant)
       ? await devicePair('ML-DSA-65', 'verify', 'sign', data.operation === 'push' || upload)
       : undefined
-  if (data.operation === 'pull' || download || grantMember || openMember) {
+  if (data.operation === 'pull' || download || grantMember || openMember || recoverConflict) {
     if (download && !openGrant) {
       if (typeof data.documentId !== 'string' || !/^[a-zA-Z0-9_-]+$/.test(data.documentId))
         throw new Error('Invalid document ID')
       url = '/api/v1/documents/' + data.documentId + '/content'
     }
     let response
-    if (!openGrant) {
+    if (!openGrant && !recoverConflict) {
       response = await fetch(openMember ? url + '/invoice-grant' : url, {
         redirect: 'error',
         cache: 'no-store',
@@ -292,6 +293,18 @@ async function localOperation(data) {
         throw new Error('Invalid private file address')
       encryptionContext = { workspace, record: 'file:' + fileRecord, revision: fileRevision }
       bytes = Uint8Array.fromBase64(file.envelope)
+    } else if (recoverConflict) {
+      const range = IDBKeyRange.bound(['conflicts', pendingId], ['conflicts', pendingId, []])
+      const entries = await requestResult(
+        db.transaction('records').objectStore('records').getAll(range, 2),
+      )
+      if (
+        entries.length !== 1 ||
+        !(entries[0].signed instanceof Blob) ||
+        entries[0].parent !== data.parentRevision
+      )
+        throw new Error('Missing invoice edit')
+      bytes = new Uint8Array(await entries[0].signed.arrayBuffer())
     } else {
       bytes = new Uint8Array(await response.arrayBuffer())
       if (openMember) {
@@ -384,6 +397,18 @@ async function localOperation(data) {
             envelope,
           )
         : await openRecord(keys.privateKey, encryptionContext, envelope)
+    if (recoverConflict) {
+      const manifest = JSON.parse(new TextDecoder().decode(plaintext))
+      if (
+        manifest.type !== 'invoice-draft' ||
+        manifest.version !== 1 ||
+        manifest.invoice?.id !== data.invoiceId ||
+        manifest.previous_revision !== data.parentRevision ||
+        manifest.invoice.status !== 'draft'
+      )
+        throw new Error('Invalid stored edit')
+      return { footer: manifest.invoice.footer }
+    }
     if (!download) return plaintext
     const view = new DataView(plaintext)
     const offset = 4 + view.getUint32(0)
@@ -974,6 +999,7 @@ self.onmessage = async ({ data, ports }) => {
         result = true
         break
       }
+      case 'recoverInvoiceEdit':
       case 'grantInvoiceRevision':
       case 'openGrantedInvoiceRevision':
       case 'grantFile':
