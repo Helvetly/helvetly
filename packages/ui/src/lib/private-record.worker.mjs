@@ -647,6 +647,9 @@ self.onmessage = async ({ data, ports }) => {
         )
           throw new Error('Missing scope')
         const query = new URLSearchParams()
+        const visited = data.after?.visited ?? 0
+        if (!Number.isSafeInteger(visited) || visited < 0 || (data.after && !visited))
+          throw new Error('Invalid migration cursor')
         if (data.after) {
           query.set('after_record', data.after.record)
           query.set('after_revision', data.after.revision)
@@ -679,10 +682,25 @@ self.onmessage = async ({ data, ports }) => {
             classified++
           previous = { record, revision }
         }
+        const total = visited + addresses.length
+        if (addresses.length < 100) {
+          const countResponse = await fetch('/api/v1/private-records/' + workspace + '?count=1', {
+            cache: 'no-store',
+            redirect: 'error',
+            headers: { 'X-Helvetly-User': data.user },
+          })
+          if (!countResponse.ok) throw new Error('Migration count unavailable')
+          const { count } = await countResponse.json()
+          if (!Number.isSafeInteger(count) || count < 0) throw new Error('Invalid migration count')
+          if (count !== total) {
+            result = { checked: addresses.length, classified, restart: true, after: null }
+            break
+          }
+        }
         result = {
           checked: addresses.length,
           classified,
-          after: addresses.length === 100 ? previous : null,
+          after: addresses.length === 100 ? { ...previous, visited: total } : null,
         }
         break
       }

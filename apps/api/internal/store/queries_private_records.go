@@ -44,6 +44,12 @@ type PrivateRevisionAddress struct {
 	Revision string `json:"revision"`
 }
 
+func (q Q) CountReadablePrivateRevisions(ctx context.Context, workspace, user string, resources []string) (int64, error) {
+	var count int64
+	err := q.db.QueryRow(ctx, `SELECT count(*) FROM private_record_revisions WHERE workspace_id=$1 AND created_by=$2 AND (read_resource='' OR read_resource=ANY($3::text[]))`, workspace, user, resources).Scan(&count)
+	return count, err
+}
+
 func (q Q) PrivateRevisionAddresses(ctx context.Context, workspace, user, afterRecord, afterRevision, selectedRecord string, resources []string) ([]PrivateRevisionAddress, error) {
 	query := `SELECT record_id::text, revision_id::text FROM private_record_revisions
  WHERE workspace_id=$1 AND created_by=$2 AND (record_id,revision_id)>($3::uuid,$4::uuid)
