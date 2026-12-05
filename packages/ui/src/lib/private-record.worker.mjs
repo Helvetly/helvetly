@@ -174,7 +174,9 @@ async function localOperation(data) {
     )
       throw new Error('Invalid pending revision')
     const signed = personal ? entry : entry.signed
-    const destination = !personal && entry.parent ? url + '/invoice-parent/' + entry.parent : url
+    let destination = url
+    if (entry.newInvoice) destination += '/invoice-draft'
+    else if (entry.parent) destination += '/invoice-parent/' + entry.parent
     const put = () =>
       fetch(destination, {
         method: 'PUT',
@@ -570,7 +572,7 @@ async function localOperation(data) {
     const entry =
       data.parentRevision === undefined
         ? data.copyScope
-          ? { signed, scope: data.copyScope }
+          ? { signed, scope: data.copyScope, newInvoice: data.newInvoice === true }
           : signed
         : { parent: data.parentRevision, signed, resolves: data.conflictRevision }
     try {
@@ -603,7 +605,9 @@ async function copyPrivateRevision(data, context, plaintext) {
     ...data,
     context,
     operation: 'push',
+    newInvoice: data.operation === 'createInvoiceDraft',
     copyScope: {
+      createInvoiceDraft: 'invoices',
       copyIssuedInvoice: 'invoices',
       copyInvoiceDraft: 'invoices',
       copyExpense: 'expenses',
@@ -1022,11 +1026,18 @@ self.onmessage = async ({ data, ports }) => {
             : await readPrivateFileParts(data, manifest.original)
         break
       }
+      case 'createInvoiceDraft':
       case 'copyInvoiceDraft': {
         if (typeof data.invoiceId !== 'string' || !/^[a-zA-Z0-9_-]+$/.test(data.invoiceId))
           throw new Error('Invalid invoice ID')
-        const response = await migrationSource(data, '/api/v1/invoices/' + data.invoiceId)
-        const invoice = (await response.json()).data
+        let invoice
+        if (data.operation === 'createInvoiceDraft') {
+          if (data.invoiceId !== data.context.record) throw new Error('Invalid new invoice address')
+          invoice = data.invoice
+        } else {
+          const response = await migrationSource(data, '/api/v1/invoices/' + data.invoiceId)
+          invoice = (await response.json()).data
+        }
         if (
           invoice?.id !== data.invoiceId ||
           invoice.status !== 'draft' ||
