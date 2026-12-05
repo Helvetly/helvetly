@@ -39,7 +39,9 @@ var expensesKind = Kind{
 		"(a card slip's or statement's conversion such as \"USD 152.00 = CHF 132.56\", a charged or billed amount), " +
 		"charged_amount is that amount and charged_currency its ISO 4217 code; else both are null. supplier_country is the supplier's ISO 3166 alpha-2 code. reverse_charge is " +
 		"true only when the invoice says the recipient owes the VAT (reverse charge, Bezugsteuer). Guess nothing: a field " +
-		"the document does not carry is null. category is what the expense was for: pick from the listed categories.",
+		"the document does not carry is null. category is what the expense was for: pick from the listed categories. " +
+		"private_deduction is true when the expense is private (see kind) and false when it is a business one." +
+		" kind (private_deduction) is business when the expense is a cost of the business (what it buys, uses or resells, its rent, insurance, fees and services, travel and meals for work) and private when it is the person's own cost that only their personal tax return may take into account (such as health costs, private insurance premiums, private pension contributions, donations, childcare, a commute, training paid privately, their own home); decide from what was bought and whom the document is addressed to, and choose business when it is unclear. deduction_category is, for a private one, the key of the listed deduction category it belongs to, else null.",
 	PlacesDocument: true,
 	Context: func(ctx context.Context, q store.Q, workspaceID string) (string, error) {
 		if err := q.SeedExpenseCategories(ctx, workspaceID, func() string { return auth.NewID("exc") }, time.Now().UTC()); err != nil {
@@ -56,7 +58,7 @@ var expensesKind = Kind{
 		for i, c := range list {
 			names[i] = strings.Join(strings.Fields(c.Name), " ") // one line: a name never starts a new instruction
 		}
-		return "The categories for category: " + strings.Join(names, "; ") + ".", nil
+		return "The categories for category: " + strings.Join(names, "; ") + ". " + expenses.DeductionPrompt(), nil
 	},
 	Schema: record(map[string]any{
 		"supplier_name":       nullable("string", "Who was paid"),
@@ -76,6 +78,8 @@ var expensesKind = Kind{
 		"charged_currency":    nullable("string", "ISO 4217 code of charged_amount"),
 		"category": nullable("string", "One of the listed categories, exactly as written; when none fits, a short new "+
 			"category name (Title Case, like the listed ones)"),
+		"private_deduction":  nullable("boolean", "true when it is the person's own cost for their tax return, not the business's"),
+		"deduction_category": deductionEnum(),
 	}),
 	Check: func(ctx context.Context, q store.Q, workspaceID string, data Data) (map[string]string, error) {
 		_, invalid, err := checkExpense(ctx, q, workspaceID, store.User{}, time.Now().UTC().Format(time.DateOnly), data)
@@ -135,6 +139,9 @@ var expensesKind = Kind{
 				return "", err
 			}
 			folder := func() (string, error) {
+				if e.Kind == "private" {
+					return q.PrivateDeductionsFolder(ctx, sess.Workspace.ID, store.ExpenseYear(e.DocumentDate, sess.Workspace.Today(now)), sess.User.ID, now)
+				}
 				return q.ExpenseYearFolder(ctx, sess.Workspace.ID, e.CategoryID, store.ExpenseYear(e.DocumentDate, sess.Workspace.Today(now)), sess.User.ID, now)
 			}
 			if err := placeDocument(ctx, q, sess, *docID, folder, nil, now); err != nil {
@@ -175,6 +182,16 @@ func checkExpense(ctx context.Context, q store.Q, workspaceID string, user store
 			body["reverse_charge"] = json.RawMessage(v)
 		} else {
 			invalid["reverse_charge"] = "Choose yes or no."
+		}
+	}
+	if raw, ok := data["private_deduction"]; ok {
+		if v, ok := yesNo(raw); !ok {
+			invalid["private_deduction"] = "Choose yes or no."
+		} else if v == "true" { // a private deduction: no expense category, its deduction category instead
+			body["kind"] = json.RawMessage(`"private"`)
+			if raw, ok := data["deduction_category"]; ok {
+				body["deduction_category"] = raw
+			}
 		}
 	}
 	// A charge in the workspace's currency converts the expense by what was paid; one in a third currency is no use.
@@ -220,7 +237,7 @@ func checkExpense(ctx context.Context, q store.Q, workspaceID string, user store
 			invalid[field] = msg
 		}
 	}
-	if name := rawText(data["category"]); name != "" && invalid["category"] == "" {
+	if name := rawText(data["category"]); name != "" && invalid["category"] == "" && e.Kind != "private" {
 		list, err := q.ExpenseCategories(ctx, workspaceID, false)
 		if err != nil {
 			return e, nil, err
@@ -317,7 +334,8 @@ const receiptPrompt = "Read the one expense document the attached files show (se
 	"when it asks for payment, else unknown. reverse_charge is true only when the document says the recipient owes the " +
 	"VAT (reverse charge, Bezugsteuer). category.key is the key of the listed category the expense belongs to, with " +
 	"your confidence from 0 to 1 and a short reason; null when none fits. An item's category is a listed key or null. " +
-	"confidence rates how clearly each part could be read. Guess nothing: what the document does not carry is null."
+	"confidence rates how clearly each part could be read. Guess nothing: what the document does not carry is null." +
+	" kind is business when the expense is a cost of the business (what it buys, uses or resells, its rent, insurance, fees and services, travel and meals for work) and private when it is the person's own cost that only their personal tax return may take into account (such as health costs, private insurance premiums, private pension contributions, donations, childcare, a commute, training paid privately, their own home); decide from what was bought and whom the document is addressed to, and choose business when it is unclear. deduction_category is, for a private one, the key of the listed deduction category it belongs to, else null."
 
 var (
 	receiptLevel  = map[string]any{"type": "string", "enum": []string{"high", "medium", "low"}}
@@ -366,6 +384,9 @@ var (
 			"charged_currency": nullable("string", "ISO 4217 code of charged_amount"),
 		}),
 		"reverse_charge": map[string]any{"type": "boolean", "description": "true when the recipient owes the VAT"},
+		"kind": map[string]any{"type": "string", "enum": []string{"business", "private"},
+			"description": "business: a cost of the business; private: the person's own cost for their tax return"},
+		"deduction_category": deductionEnum(),
 		"category": record(map[string]any{
 			"key":        nullable("string", "Key of the listed category"),
 			"confidence": map[string]any{"type": "number", "description": "0 to 1"},
@@ -380,6 +401,16 @@ var (
 		}()),
 	})
 )
+
+// deductionEnum: a private expense's deduction category, one of expenses/deductions.json's keys, or null.
+func deductionEnum() map[string]any {
+	keys := []any{}
+	for _, id := range expenses.DeductionIDs() {
+		keys = append(keys, id)
+	}
+	return map[string]any{"type": []string{"string", "null"}, "enum": append(keys, nil),
+		"description": "For a private expense, the key of the listed deduction category; else null"}
+}
 
 // receiptCategories lists the workspace's active categories for the prompt (key, name, account) and returns them for
 // resolving the answer. The key is the catalogue preset when the category has one, else its id.
@@ -406,7 +437,7 @@ func receiptCategories(ctx context.Context, q store.Q, workspaceID string) ([]re
 		// one line each: a name never starts a new instruction
 		b.WriteString("\n- " + key + " | " + strings.Join(strings.Fields(c.Name), " ") + " | " + c.AccountCode)
 	}
-	return out, b.String(), nil
+	return out, b.String() + "\n\n" + expenses.DeductionPrompt(), nil
 }
 
 type receiptCategory struct {

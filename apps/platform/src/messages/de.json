@@ -7098,5 +7098,17 @@
   "attachFromDocuments": "Aus Dokumente",
   "attachmentsTooLargeForEmail": "Diese Dateien ergeben zusammen {size}; eine E-Mail kann höchstens {max} tragen. Entfernen Sie einige, oder laden Sie sie herunter und senden Sie sie selbst.",
   "sendNowTip": "Sendet es jetzt per E-Mail an den Kunden, mit dem PDF und der üblichen Nachricht. Um die E-Mail zu ändern oder Dateien anzuhängen, verwenden Sie die Büroklammer.",
-  "aiApprovalAccept": "Ich habe gelesen, was Helvetly an den KI-Anbieter sendet, und stimme der Nutzung der KI-Funktionen in diesem Arbeitsbereich zu."
+  "aiApprovalAccept": "Ich habe gelesen, was Helvetly an den KI-Anbieter sendet, und stimme der Nutzung der KI-Funktionen in diesem Arbeitsbereich zu.",
+  "kindBusiness": "Geschäftlich",
+  "kindPrivate": "Privat",
+  "expenseKindTip": "Geschäftsausgaben kommen in die Buchhaltung, ihre Belege unter Ausgaben. Private Abzüge sind Ihre eigenen Kosten für die Steuererklärung, ihre Belege unter Steuerunterlagen.",
+  "expenseKindLocked": "Diese Ausgabe ist verbucht und bleibt eine Geschäftsausgabe. Um sie privat zu behandeln, stornieren Sie sie und erfassen Sie sie neu als privaten Abzug.",
+  "makePrivateTitle": "Als privaten Abzug führen?",
+  "makePrivateText": "Sie zählt nicht mehr zu den Geschäftsausgaben und wird nie verbucht. Ihre Belege kommen nach Steuerunterlagen › {year} › Private Abzüge.",
+  "makeBusinessTitle": "Als Geschäftsausgabe führen?",
+  "makeBusinessText": "Sie wird ein Entwurf zum Verbuchen. Ihre Belege kommen nach Ausgaben › {year} › ihre Kategorie. Prüfen Sie die MWST vor dem Verbuchen.",
+  "makePrivate": "Privat führen",
+  "makeBusiness": "Als Geschäftsausgabe führen",
+  "expenseKindChanged": "Art der Ausgabe geändert",
+  "auditSentenceExpenseKindChanged": "Ausgabe {record} {kind, select, private {als privater Abzug geführt} other {als Geschäftsausgabe geführt}}"
 }

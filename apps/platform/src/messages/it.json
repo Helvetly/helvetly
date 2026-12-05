@@ -7098,5 +7098,17 @@
   "attachFromDocuments": "Da Documenti",
   "attachmentsTooLargeForEmail": "Questi file sommano {size}; un'e-mail può contenerne al massimo {max}. Rimuovetene alcuni, oppure scaricateli e inviateli voi stessi.",
   "sendNowTip": "Lo invia ora per e-mail al cliente, con il PDF e il messaggio abituale. Per modificare l'e-mail o allegare file, usate la graffetta.",
-  "aiApprovalAccept": "Ho letto cosa Helvetly invia al fornitore di IA e accetto di usare le funzioni di IA in questo spazio di lavoro."
+  "aiApprovalAccept": "Ho letto cosa Helvetly invia al fornitore di IA e accetto di usare le funzioni di IA in questo spazio di lavoro.",
+  "kindBusiness": "Aziendale",
+  "kindPrivate": "Privata",
+  "expenseKindTip": "Le spese aziendali entrano nella contabilità, con i giustificativi in Spese. Le deduzioni private sono costi tuoi per la dichiarazione d’imposta, con i giustificativi in Documenti fiscali.",
+  "expenseKindLocked": "Questa spesa è contabilizzata e resta una spesa aziendale. Per trattarla come privata, annullala e registrala di nuovo come deduzione privata.",
+  "makePrivateTitle": "Renderla una deduzione privata?",
+  "makePrivateText": "Esce dalle spese aziendali e non viene mai contabilizzata. I suoi giustificativi passano in Documenti fiscali › {year} › Deduzioni private.",
+  "makeBusinessTitle": "Renderla una spesa aziendale?",
+  "makeBusinessText": "Diventa una bozza da contabilizzare. I suoi giustificativi passano in Spese › {year} › la sua categoria. Controlla l’IVA prima di contabilizzarla.",
+  "makePrivate": "Rendi privata",
+  "makeBusiness": "Rendi spesa aziendale",
+  "expenseKindChanged": "Tipo di spesa modificato",
+  "auditSentenceExpenseKindChanged": "Spesa {record} {kind, select, private {resa deduzione privata} other {resa spesa aziendale}}"
 }

@@ -68,6 +68,7 @@ const options = {
   registered: true,
   countrySaved: false,
   baseCurrency: 'CHF',
+  vatRate: '8.1',
   currencyOk: (code: string) => ['CHF', 'EUR'].includes(code),
 }
 const blank = () => emptyValues('CHF', '8.1', true)
@@ -434,4 +435,48 @@ test('a private deduction takes the supplier, date, description, currency and to
     confidence: { ...reading.confidence, totals: 'low' },
   })
   expect(unsure.applied).not.toContain('amounts')
+})
+
+test('the model decides the kind: a private reading turns an untouched business form into a deduction', () => {
+  const { values, applied } = run(
+    blank(),
+    new Set(),
+    suggest(
+      { supplier_name: 'Dr. Meier', currency: 'CHF', amount: '240.00', vat_rate: '8.1' },
+      {
+        kind: 'private',
+        deduction_category: 'health-costs',
+        totals: { net: null, vat: null, gross: '240.00' },
+      },
+    ),
+  )
+  expect(values).toMatchObject({ kind: 'private', deduction_category: 'health-costs' })
+  expect(values.lines).toHaveLength(1)
+  expect(values.lines[0]).toMatchObject({ amount: '240.00', vat_rate: '0' })
+  expect(applied).toEqual(expect.arrayContaining(['kind', 'deduction_category', 'supplier_name']))
+})
+
+test("the person's own choice of kind stands against the model's", () => {
+  const { values, kept, applied } = run(
+    blank(),
+    new Set(['kind']),
+    suggest(
+      { supplier_name: 'Dr. Meier' },
+      { kind: 'private', deduction_category: 'health-costs' },
+    ),
+  )
+  expect(values.kind).toBe('business')
+  expect(values.deduction_category).toBe('')
+  expect(kept).toContain('kind')
+  expect(applied).not.toContain('deduction_category')
+})
+
+test('a business reading turns an untouched private form back into a business expense', () => {
+  const { values, applied } = run(
+    { ...blank(), kind: 'private', deduction_category: 'commute' },
+    new Set(),
+    suggest({ supplier_name: 'Swisscom' }, { kind: 'business' }),
+  )
+  expect(values).toMatchObject({ kind: 'business', deduction_category: '' })
+  expect(applied).toContain('kind')
 })

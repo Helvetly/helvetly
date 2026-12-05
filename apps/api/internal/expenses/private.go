@@ -68,7 +68,7 @@ func (s *Service) deductionYear(r *http.Request, sess store.Session) (deductionR
 		rep.Totals[i].Amount += amount
 		rep.Totals[i].Count++
 	}
-	ids := deductionIDs()
+	ids := DeductionIDs()
 	slices.SortFunc(rep.Totals, func(a, b deductionTotal) int {
 		return cmp.Or(cmp.Compare(slices.Index(ids, a.DeductionCategory), slices.Index(ids, b.DeductionCategory)),
 			strings.Compare(a.Currency, b.Currency))

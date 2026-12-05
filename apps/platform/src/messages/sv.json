@@ -7098,5 +7098,17 @@
   "attachFromDocuments": "Från Dokument",
   "attachmentsTooLargeForEmail": "Filerna är sammanlagt {size}; ett e-postmeddelande kan bära högst {max}. Ta bort några, eller ladda ned dem och skicka dem själv.",
   "sendNowTip": "Skickar det nu med e-post till kunden, med PDF:en och det vanliga meddelandet. Använd gemet för att ändra e-postmeddelandet eller bifoga filer.",
-  "aiApprovalAccept": "Jag har läst vad Helvetly skickar till AI-leverantören och godkänner att AI-funktionerna används i den här arbetsytan."
+  "aiApprovalAccept": "Jag har läst vad Helvetly skickar till AI-leverantören och godkänner att AI-funktionerna används i den här arbetsytan.",
+  "kindBusiness": "Affär",
+  "kindPrivate": "Privat",
+  "expenseKindTip": "Affärsutgifter bokförs, med kvittona under Utgifter. Privata avdrag är dina egna kostnader för deklarationen, med kvittona under Skattedokument.",
+  "expenseKindLocked": "Utgiften är bokförd och förblir en affärsutgift. Vill du behandla den som privat, makulera den och registrera den igen som privat avdrag.",
+  "makePrivateTitle": "Gör den till ett privat avdrag?",
+  "makePrivateText": "Den lämnar affärsutgifterna och bokförs aldrig. Kvittona flyttas till Skattedokument › {year} › Privata avdrag.",
+  "makeBusinessTitle": "Gör den till en affärsutgift?",
+  "makeBusinessText": "Den blir ett utkast att bokföra. Kvittona flyttas till Utgifter › {year} › dess kategori. Kontrollera momsen innan du bokför.",
+  "makePrivate": "Gör privat",
+  "makeBusiness": "Gör till affärsutgift",
+  "expenseKindChanged": "Typ av utgift ändrad",
+  "auditSentenceExpenseKindChanged": "Utgift {record} {kind, select, private {blev ett privat avdrag} other {blev en affärsutgift}}"
 }
