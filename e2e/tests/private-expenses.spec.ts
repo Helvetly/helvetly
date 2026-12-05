@@ -2,7 +2,7 @@ import { execFileSync } from 'node:child_process'
 import { createHash, randomBytes } from 'node:crypto'
 import { readFile, writeFile } from 'node:fs/promises'
 
-import type { Page } from '@playwright/test'
+import type { BrowserContext, Page } from '@playwright/test'
 
 import { expect, join, test } from './fixtures'
 
@@ -623,6 +623,146 @@ test('migrate an expense draft after checking recovery and reopen it from the pr
     await expect(recovered.locator('form [role=status]')).toHaveText(
       'Original draft and its queued receipt files removed.',
     )
+  } finally {
+    await fresh.close()
+  }
+})
+
+test('migrate a receipt document in the worker and reopen it with a restored key', async ({
+  page,
+  api,
+  browser,
+  baseURL,
+}) => {
+  test.skip(
+    process.env.NEXT_PUBLIC_PRIVATE_FILE_UPLOADS !== '1',
+    'Requires the private workspace build',
+  )
+  const expense = await api.save('/expenses', { supplier_name: 'Receipt migration' })
+  const original = Buffer.concat([Buffer.from('%PDF-1.4\n'), randomBytes(128)])
+  const filename = 'source-' + randomBytes(8).toString('hex') + '.pdf'
+  const upload = await api.request.post(`/api/v1/expenses/${expense.id}/receipts`, {
+    headers: { 'X-CSRF-Token': api.csrf },
+    multipart: { 'files[]': { name: filename, mimeType: 'application/pdf', buffer: original } },
+  })
+  await expect(upload).toBeOK()
+  const list = await api.request.get('/api/v1/documents?search=' + filename)
+  await expect(list).toBeOK()
+  const [document] = (await list.json()).data
+  expect(document.name).toBe(filename)
+  const sessionResponse = await api.request.get('/api/v1/session')
+  await expect(sessionResponse).toBeOK()
+  const session = await sessionResponse.json()
+  const serveWorker = (context: BrowserContext) =>
+    context.route(
+      /\/__receipt_worker\/private-(record\.worker|envelope|response)\.mjs$/,
+      async (route) => {
+        const filename = new URL(route.request().url()).pathname.split('/').at(-1)
+        await route.fulfill({
+          contentType: 'text/javascript',
+          body: await readFile(new URL('../../packages/ui/src/lib/' + filename, import.meta.url)),
+        })
+      },
+    )
+  const unlock = Array.from(randomBytes(32))
+  const run = (target: Page, input: Record<string, unknown>) =>
+    target.evaluate(
+      async ({ scope, bytes, operation }) => {
+        const worker = new Worker('/__receipt_worker/private-record.worker.mjs', { type: 'module' })
+        const channel = new MessageChannel()
+        try {
+          return await new Promise((resolve, reject) => {
+            worker.addEventListener('error', reject, { once: true })
+            channel.port1.addEventListener(
+              'message',
+              async ({ data }) => {
+                if (data.error) return reject(new Error(data.error))
+                const result = data.result
+                resolve(
+                  result instanceof File
+                    ? {
+                        name: result.name,
+                        bytes: Array.from(new Uint8Array(await result.arrayBuffer())),
+                      }
+                    : result instanceof ArrayBuffer
+                      ? Array.from(new Uint8Array(result))
+                      : result,
+                )
+              },
+              { once: true },
+            )
+            channel.port1.start()
+            worker.postMessage(
+              {
+                ...scope,
+                ...operation,
+                ...(Array.isArray(operation.backup)
+                  ? { backup: Uint8Array.from(operation.backup).buffer }
+                  : {}),
+                keyFile: new File([Uint8Array.from(bytes)], 'unlock.key'),
+              },
+              [channel.port2],
+            )
+          })
+        } finally {
+          channel.port1.close()
+          worker.terminate()
+        }
+      },
+      {
+        scope: { context: { workspace: session.workspace.id }, user: session.user.id },
+        bytes: unlock,
+        operation: input,
+      },
+    )
+  await serveWorker(page.context())
+  await page.goto('/expenses/')
+  await run(page, { operation: 'recipient' })
+  const backup = (await run(page, { operation: 'backup' })) as number[]
+  const migration = {
+    operation: 'migrateReceiptDocument',
+    documentId: document.id,
+    csrfToken: api.csrf,
+  }
+  const damaged = backup.with(backup.length - 1, backup[backup.length - 1]! ^ 1)
+  await expect(run(page, { ...migration, backup: damaged })).rejects.toThrow()
+  expect((await api.read('/documents/' + document.id)).name).toBe(filename)
+  const storage = page.waitForResponse(
+    (response) =>
+      response.request().method() === 'POST' && response.url().endsWith('/private-migration'),
+  )
+  const result = (await run(page, { ...migration, backup })) as {
+    record: string
+    revision: string
+    cleanupPending: boolean
+  }
+  const replacement = await storage
+  expect(replacement.status()).toBe(202)
+  expect(replacement.request().postDataBuffer()?.includes(original)).toBe(false)
+  expect(result.cleanupPending).toBe(true)
+  const updated = await api.read('/documents/' + document.id)
+  expect(updated.folder_id).toBe(document.folder_id)
+  expect(updated.links).toEqual(document.links)
+  expect(updated.name).toBe(`${result.record}.${result.revision}.json`)
+  const fresh = await browser.newContext({
+    baseURL,
+    storageState: { cookies: await page.context().cookies(), origins: [] },
+  })
+  try {
+    await serveWorker(fresh)
+    const recovered = await fresh.newPage()
+    await recovered.goto('/expenses/')
+    await run(recovered, { operation: 'restore', backup })
+    const opened = await run(recovered, {
+      operation: 'downloadFile',
+      documentId: document.id,
+      context: {
+        workspace: session.workspace.id,
+        record: result.record,
+        revision: result.revision,
+      },
+    })
+    expect(opened).toEqual({ name: filename, bytes: Array.from(original) })
   } finally {
     await fresh.close()
   }

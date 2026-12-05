@@ -523,6 +523,13 @@ func TestDownloadAndContent(t *testing.T) {
 	e := newEnv(t)
 	b := e.workspace()
 	d := e.uploaded(b, "Grüezi.pdf", pdf)
+	metadata := "/api/v1/documents/" + d.ID
+	if res, _ := e.send(b, "GET", metadata, nil, "", "X-Helvetly-Workspace", b.workspace, "X-Helvetly-User", b.user); res.StatusCode != 200 || res.Header.Get("X-Helvetly-User") != b.user || res.Header.Get("Cache-Control") != "no-store" {
+		t.Fatalf("scoped metadata: %d %v", res.StatusCode, res.Header)
+	}
+	if res, _ := e.send(b, "GET", metadata, nil, "", "X-Helvetly-Workspace", b.workspace, "X-Helvetly-User", "wrong-user"); res.StatusCode != 403 {
+		t.Fatalf("metadata accepted the wrong member: %d", res.StatusCode)
+	}
 	resp, _ := e.send(b, "GET", "/api/v1/documents/"+d.ID+"/download", nil, "")
 	want := "https://s3.test/workspaces/" + b.workspace + "/documents/" + d.ID + "/Gr_ezi.pdf?ttl=5m0s&name=Gr%C3%BCezi.pdf"
 	if resp.StatusCode != 302 || resp.Header.Get("Location") != want {

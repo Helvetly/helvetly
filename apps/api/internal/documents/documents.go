@@ -548,6 +548,9 @@ func (s *Service) writeDocument(w http.ResponseWriter, r *http.Request, sess sto
 }
 
 func (s *Service) get(w http.ResponseWriter, r *http.Request, sess store.Session) error {
+	if r.Header.Get("X-Helvetly-User") != "" && !auth.PrivateReadScope(w, r, sess) {
+		return nil
+	}
 	if r.URL.Query().Get("file_format") != "1" {
 		return s.writeDocument(w, r, sess, http.StatusOK, r.PathValue("id"))
 	}

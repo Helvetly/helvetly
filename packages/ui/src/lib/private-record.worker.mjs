@@ -1467,6 +1467,17 @@ async function localOperation(data, verifiedReceipt, expenseParent) {
     const signature = await crypto.subtle.sign('ML-DSA-65', signingKeys.privateKey, payload)
     const signed = new Blob([Uint8Array.of(2), signature, payload])
     if (upload) {
+      if (data.receiptDocumentVersion) {
+        const restored = new Uint8Array(
+          await openRecord(keys.privateKey, encryptionContext, envelope),
+        )
+        const original = new Uint8Array(plaintext)
+        if (
+          restored.length !== original.length ||
+          !restored.every((byte, i) => byte === original[i])
+        )
+          throw new Error('Encrypted document did not round trip')
+      }
       const form = new FormData()
       const encodedFile = new Uint8Array(await signed.arrayBuffer()).toBase64()
       if (data.folderId) form.append('folder_id', data.folderId)
@@ -1481,17 +1492,31 @@ async function localOperation(data, verifiedReceipt, expenseParent) {
         ? '/api/v1/expenses/' + receiptExpense + '/receipts'
         : client
           ? '/api/v1/clients/' + client + '/files'
-          : '/api/v1/documents'
-      const response = await fetch(endpoint, {
+          : data.receiptDocumentVersion
+            ? '/api/v1/documents/' + data.documentId + '/private-migration'
+            : '/api/v1/documents'
+      const request = {
         method: 'POST',
         redirect: 'error',
         headers: {
           'X-CSRF-Token': data.csrfToken,
           'X-Helvetly-Workspace': workspace,
           'X-Helvetly-User': data.user,
+          ...(data.receiptDocumentVersion ? { 'If-Match': data.receiptDocumentVersion } : {}),
         },
         body: form,
-      })
+      }
+      const send = () => fetch(endpoint, request)
+      const response = data.receiptDocumentVersion ? await send().catch(send) : await send()
+      if (data.receiptDocumentVersion) {
+        if (
+          ![202, 204].includes(response.status) ||
+          response.headers.get('X-Helvetly-Workspace') !== workspace ||
+          response.headers.get('X-Helvetly-User') !== data.user
+        )
+          throw new Error('Receipt document migration not confirmed')
+        return { record, revision, cleanupPending: response.status === 202 }
+      }
       if (!response.ok) throw new Error('Private upload failed')
       const { data: stored } = await response.json()
       return receiptExpense ? stored[0] : client ? stored[0].id : stored.id
@@ -1741,6 +1766,48 @@ async function runOperation(data) {
   ]))
   let result
   switch (data.operation) {
+    case 'migrateReceiptDocument': {
+      const { workspace } = data.context
+      if (typeof data.documentId !== 'string' || !/^doc_[A-Za-z0-9_-]+$/.test(data.documentId))
+        throw new Error('Invalid receipt document')
+      await localOperation({ ...data, operation: 'verifyKeyBackup' })
+      const path = '/api/v1/documents/' + data.documentId
+      const version = async () =>
+        (await migrationSource(data, path + '/private-migration')).headers.get('ETag')
+      const receiptDocumentVersion = await version()
+      if (!/^"[a-f0-9]{64}"$/.test(receiptDocumentVersion ?? ''))
+        throw new Error('Missing document version')
+      const { data: source } = await (await migrationSource(data, path)).json()
+      if (
+        source?.id !== data.documentId ||
+        typeof source.name !== 'string' ||
+        !['application/pdf', 'image/jpeg', 'image/png', 'image/webp', 'image/heic'].includes(
+          source.content_type,
+        ) ||
+        !Number.isSafeInteger(source.size) ||
+        source.size < 1 ||
+        source.size > 25 * 1024 * 1024 ||
+        !/^[a-f0-9]{64}$/.test(source.sha256 ?? '')
+      )
+        throw new Error('Invalid receipt document source')
+      const response = await migrationSource(data, path + '/content')
+      const bytes = await readPrivateBytes(response, source.size)
+      const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', bytes)).toHex()
+      if (
+        bytes.length !== source.size ||
+        digest !== source.sha256 ||
+        (await version()) !== receiptDocumentVersion
+      )
+        throw new Error('Receipt document changed during verification')
+      result = await localOperation({
+        ...data,
+        operation: 'uploadFile',
+        context: { workspace, record: crypto.randomUUID(), revision: crypto.randomUUID() },
+        file: new File([bytes], source.name, { type: source.content_type }),
+        receiptDocumentVersion,
+      })
+      break
+    }
     case 'checkInvoiceCrypto': {
       const signing = await crypto.subtle.generateKey('ML-DSA-65', false, ['sign', 'verify'])
       await crypto.subtle.getPublicKey(keys.privateKey, ['encapsulateKey'])
