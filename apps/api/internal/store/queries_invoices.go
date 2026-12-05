@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -744,14 +745,32 @@ func (q Q) LegacyInvoiceNumberDigest(ctx context.Context, workspace string) (str
 	return hex.EncodeToString(digest[:]), rows.Err()
 }
 
+type LegacyInvoiceCounter struct {
+	Series   string `json:"series"`
+	Year     int    `json:"year"`
+	Sequence string `json:"sequence"`
+}
+
+func (q Q) LegacyInvoiceCounters(ctx context.Context, workspace string) ([]LegacyInvoiceCounter, error) {
+	rows, err := q.db.Query(ctx, `SELECT kind,year,seq::text FROM invoice_counters WHERE workspace_id=$1 ORDER BY kind,year`, workspace)
+	if err != nil {
+		return nil, err
+	}
+	return pgx.CollectRows(rows, pgx.RowToStructByPos[LegacyInvoiceCounter])
+}
+
 // The trusted client derives the tags. Check coverage and membership while legacy writes are locked.
-func (q Q) CloseLegacyNumbering(ctx context.Context, workspace, expectedDigest string, expectedTags [][]byte) (bool, error) {
+func (q Q) CloseLegacyNumbering(ctx context.Context, workspace, expectedDigest string, expectedTags [][]byte, expectedCounters []LegacyInvoiceCounter) (bool, error) {
 	var id string
 	if err := q.db.QueryRow(ctx, `SELECT id FROM workspaces WHERE id=$1 FOR UPDATE`, workspace).Scan(&id); err != nil {
 		return false, err
 	}
 	actual, err := q.LegacyInvoiceNumberDigest(ctx, workspace)
 	if err != nil || actual != expectedDigest {
+		return false, err
+	}
+	counters, err := q.LegacyInvoiceCounters(ctx, workspace)
+	if err != nil || !slices.Equal(counters, expectedCounters) {
 		return false, err
 	}
 	var complete bool

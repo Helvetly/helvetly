@@ -113,6 +113,8 @@ func Register(mux *http.ServeMux, db *store.Store, authentication *auth.Service)
 			slices.SortFunc(tags, bytes.Compare)
 		}
 		conflict := errors.New("historical number already issued privately")
+		var counters []store.LegacyInvoiceCounter
+		countersOnly := r.URL.Query().Get("counters") == "1"
 		var numbers []store.LegacyInvoiceNumber
 		var digest string
 		digestOnly := r.URL.Query().Get("digest") == "1"
@@ -136,6 +138,10 @@ func Register(mux *http.ServeMux, db *store.Store, authentication *auth.Service)
 				}
 				return nil
 			}
+			if countersOnly {
+				counters, err = q.LegacyInvoiceCounters(r.Context(), s.Workspace.ID)
+				return err
+			}
 			if digestOnly {
 				digest, err = q.LegacyInvoiceNumberDigest(r.Context(), s.Workspace.ID)
 				return err
@@ -157,6 +163,10 @@ func Register(mux *http.ServeMux, db *store.Store, authentication *auth.Service)
 		}
 		if len(tags) > 0 {
 			w.WriteHeader(http.StatusNoContent)
+			return
+		}
+		if countersOnly {
+			auth.WriteJSON(w, http.StatusOK, map[string]any{"data": counters})
 			return
 		}
 		if digestOnly {

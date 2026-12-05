@@ -81,6 +81,17 @@ func TestIssueSkipsNumberTakenByImportedInvoice(t *testing.T) {
 	if err := writer.Rollback(t.Context()); err != nil {
 		t.Fatal(err)
 	}
+	oldCounters, err := e.st.LegacyInvoiceCounters(t.Context(), b.workspace)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := e.st.RaiseInvoiceCounter(t.Context(), b.workspace, "invoice", 0, 9007199254740993); err != nil {
+		t.Fatal(err)
+	}
+	counters, err := e.st.LegacyInvoiceCounters(t.Context(), b.workspace)
+	if err != nil || len(counters) == 0 || counters[0].Sequence != "9007199254740993" {
+		t.Fatalf("legacy counters: %+v, %v", counters, err)
+	}
 	var tags [][]byte
 	for _, row := range numbers {
 		tag := sha256.Sum256([]byte(row.Number))
@@ -104,7 +115,13 @@ func TestIssueSkipsNumberTakenByImportedInvoice(t *testing.T) {
 					}
 				}
 			}
-			ok, err := q.CloseLegacyNumbering(t.Context(), b.workspace, tc.digest, tc.tags)
+			if tc.ok {
+				ok, err := q.CloseLegacyNumbering(t.Context(), b.workspace, tc.digest, tc.tags, oldCounters)
+				if err != nil || ok {
+					t.Fatalf("stale counters: %t, %v", ok, err)
+				}
+			}
+			ok, err := q.CloseLegacyNumbering(t.Context(), b.workspace, tc.digest, tc.tags, counters)
 			if ok != tc.ok {
 				t.Errorf("cutover with digest %s: %t", tc.digest, ok)
 			}
@@ -117,6 +134,9 @@ func TestIssueSkipsNumberTakenByImportedInvoice(t *testing.T) {
 	var constraint *pgconn.PgError
 	if !errors.As(err, &constraint) || constraint.Code != "23514" {
 		t.Fatalf("legacy number after cutover: %v", err)
+	}
+	if err := e.st.RaiseInvoiceCounter(t.Context(), b.workspace, "invoice", 0, 9007199254740994); !errors.As(err, &constraint) || constraint.Code != "23514" {
+		t.Fatalf("counter after cutover: %v", err)
 	}
 
 }
