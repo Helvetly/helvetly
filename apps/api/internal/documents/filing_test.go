@@ -221,6 +221,31 @@ func TestAIFilingWaitsForAReadingImport(t *testing.T) {
 	}
 }
 
+func TestAIFilingSkipsEncryptedDocument(t *testing.T) {
+	e := newEnv(t)
+	b := e.workspace()
+	model := e.filer(nil)
+	e.approveAI(b)
+	const record = "c05c93f1-f4d1-47db-b4db-b256a563df18"
+	const revision = "9ad82ea0-0cb2-48ca-8de5-4a96912bf1b8"
+	d := e.uploaded(b, record+"."+revision+".json", `{"record":"`+record+`","revision":"`+revision+`","envelope":"ciphertext"}`)
+	e.fileDue()
+	got := e.get(b, d.ID)
+	if len(model.asked()) != 0 || got.AIFiling == nil || got.AIFiling.Status != "skipped" {
+		t.Fatalf("encrypted filing: %d model requests, status %+v", len(model.asked()), got.AIFiling)
+	}
+	var out struct {
+		Data struct {
+			Considered int
+			Proposals  []proposal
+		}
+	}
+	e.do(b, "POST", "/api/v1/documents/organize", map[string]any{}, 200, &out)
+	if out.Data.Considered != 0 || len(out.Data.Proposals) != 0 || len(model.asked()) != 0 {
+		t.Fatalf("encrypted organize: %d model requests, result %+v", len(model.asked()), out.Data)
+	}
+}
+
 func TestAIFilingNeverSendsHRFiles(t *testing.T) {
 	e := newEnv(t)
 	b := e.workspace()

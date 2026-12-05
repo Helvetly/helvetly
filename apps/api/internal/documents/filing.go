@@ -260,6 +260,13 @@ func (s *Service) fileOne(ctx context.Context, j store.FilingJob) error {
 	if err != nil {
 		return err
 	}
+	private, err := s.hasPrivateFileEnvelope(ctx, doc.ObjectKey)
+	if err != nil {
+		return err
+	}
+	if private {
+		return errSkip
+	}
 	mayMove := j.MayMove && doc.FolderID == nil
 	var data []byte
 	if doc.Size <= filingFileBytes {

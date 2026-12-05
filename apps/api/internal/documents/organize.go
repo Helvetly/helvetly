@@ -127,12 +127,23 @@ func (s *Service) organize(w http.ResponseWriter, r *http.Request, sess store.Se
 // the number of documents considered. New folders are named in the asker's language (lang).
 func (s *Service) propose(ctx context.Context, sess store.Session, lang string, docs []store.Document, folders []store.Folder) ([]proposal, int, error) {
 	ws := sess.Workspace
+	eligible := make([]store.Document, 0, len(docs))
+	for _, doc := range docs {
+		private, err := s.hasPrivateFileEnvelope(ctx, doc.ObjectKey)
+		if err != nil {
+			return nil, 0, err
+		}
+		if !private {
+			eligible = append(eligible, doc)
+		}
+	}
+	docs = eligible
+	if len(docs) == 0 {
+		return []proposal{}, 0, nil
+	}
 	names, err := s.recordNames(ctx, ws.ID)
 	if err != nil {
 		return nil, 0, err
-	}
-	if len(docs) == 0 {
-		return []proposal{}, 0, nil
 	}
 	used, err := s.db.DocumentTags(ctx, ws.ID, 50)
 	if err != nil {
