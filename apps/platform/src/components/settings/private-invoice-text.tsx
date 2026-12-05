@@ -6,25 +6,66 @@ import { Textarea } from '@helvetly/ui/components/textarea'
 import { privateFileRequest, PrivateRevisionConflict } from '@helvetly/ui/lib/private-file-request'
 import { useEffect, useRef, useState } from 'react'
 
+import { PrivateRevisionShare } from '@/components/private-revision-share'
+import { PrivateWorkspaceRecipient } from '@/components/private-workspace-recipient'
+import { useCan } from '@/lib/permissions'
 import { getCsrfToken } from '@/lib/api'
 import { translate } from '@/lib/i18n'
 import { useLoadedSession } from '@/lib/queries'
 
 type Address = { workspace: string; record: string; revision: string }
 type Texts = { intro: string; footer: string }
-export function PrivateInvoiceText() {
+export function PrivateInvoiceText({ shared = false }: { shared?: boolean }) {
   const session = useLoadedSession()
-  return (
-    session && (
-      <Editor
-        key={JSON.stringify([session.workspace.id, session.user.id])}
-        workspace={session.workspace.id}
-        user={session.user.id}
-      />
-    )
-  )
+  const canWrite = useCan('write:invoice-settings')
+  if (!session) return null
+  const { workspace, user } = session
+  const identity = JSON.stringify([workspace.id, user.id])
+  return <div key={identity}>
+    <PrivateWorkspaceRecipient workspace={workspace.id} user={user.id} />
+    {shared ? <SharedSettings workspace={workspace.id} user={user.id} /> :
+      <Editor workspace={workspace.id} user={user.id} canWrite={canWrite} />}
+  </div>
 }
-function Editor({ workspace, user }: { workspace: string; user: string }) {
+function SharedSettings({ workspace, user }: { workspace: string; user: string }) {
+  const [settings, setSettings] = useState<string>()
+  const [failed, setFailed] = useState(false)
+  useEffect(() => {
+    const reset = () => { setSettings(undefined); setFailed(false) }
+    window.addEventListener('hashchange', reset)
+    return () => window.removeEventListener('hashchange', reset)
+  }, [])
+  return <form onSubmit={async event => {
+    event.preventDefault()
+    const form = event.currentTarget
+    const fields = new FormData(form)
+    const fragment = location.hash
+    const grant = new URLSearchParams(fragment.slice(1))
+    setSettings(undefined)
+    setFailed(false)
+    try {
+      const key = fields.get('key')
+      const fingerprint = String(fields.get('fingerprint')).trim()
+      if (!(key instanceof File) || !/^[a-f0-9]{64}$/i.test(fingerprint) || grant.get('workspace') !== workspace) throw new Error()
+      const bytes = await privateFileRequest(key, {
+        operation: 'openGrantedSettingsRevision', user, author: grant.get('author'),
+        context: { workspace, record: grant.get('record'), revision: grant.get('revision') },
+        expectedFingerprint: Uint8Array.from(fingerprint.match(/../g)!, byte => parseInt(byte, 16)),
+      }) as ArrayBuffer
+      const manifest = JSON.parse(new TextDecoder().decode(bytes))
+      if (manifest.type !== 'invoice-settings' || ![1, 2].includes(manifest.version) || !manifest.settings || typeof manifest.settings !== 'object') throw new Error()
+      if (form.isConnected && fragment === location.hash) setSettings(JSON.stringify(manifest.settings, null, 2))
+    } catch { setFailed(true) }
+  }}>
+    <label>{translate('verifiedSenderFingerprint')}<Input required name="fingerprint" pattern="[A-Fa-f0-9]{64}" /></label>
+    <label>{translate('unlockFile')}<Input required type="file" name="key" /></label>
+    <Button type="submit">{translate('open')}</Button>
+    {failed && <p role="alert">{translate('privateInvoiceTextError')}</p>}
+    {settings && <pre>{settings}</pre>}
+  </form>
+}
+
+function Editor({ workspace, user, canWrite }: { workspace: string; user: string; canWrite: boolean }) {
   const storageKey = JSON.stringify(['helvetly.private-invoice-text', workspace, user])
   const [key, setKey] = useState<File>()
   const [address, setAddress] = useState<Address>()
@@ -98,6 +139,7 @@ function Editor({ workspace, user }: { workspace: string; user: string }) {
           checkpoint: saved ? JSON.parse(saved) : undefined,
           user,
         })) as Address | null
+        if (!existing && !canWrite) throw new Error()
         const context = existing ?? await privateFileRequest(file, {
           operation: 'initialSettingsAddress', context: { workspace }, user,
         }) as Address
@@ -125,7 +167,7 @@ function Editor({ workspace, user }: { workspace: string; user: string }) {
     }
   }
   async function save() {
-    if (!key || !address || !draft || !base) return
+    if (!canWrite || !key || !address || !draft || !base) return
     const patch = Object.fromEntries(
       Object.entries(draft).filter(([k, v]) => v !== base[k as keyof Texts]),
     )
@@ -181,6 +223,7 @@ function Editor({ workspace, user }: { workspace: string; user: string }) {
               {translate(k)}
               <Textarea
                 aria-label={translate(k)}
+                readOnly={!canWrite}
                 disabled={busy}
                 value={draft[k]}
                 onChange={(e) => setDraft({ ...draft, [k]: e.target.value })}
@@ -202,7 +245,7 @@ function Editor({ workspace, user }: { workspace: string; user: string }) {
           )}
           <Button
             type="submit"
-            disabled={busy || (base?.intro === draft.intro && base?.footer === draft.footer)}
+            disabled={!canWrite || busy || (base?.intro === draft.intro && base?.footer === draft.footer)}
           >
             {translate('save')}
           </Button>
@@ -219,6 +262,7 @@ function Editor({ workspace, user }: { workspace: string; user: string }) {
         </Button>
       )}
       <div role="status">{scanStatus}</div>
+      {canWrite && address && draft && <PrivateRevisionShare key={address.revision} workspace={workspace} user={user} settings={address} />}
       {error && <p role="alert">{translate('privateInvoiceTextError')}</p>}
     </section>
   )

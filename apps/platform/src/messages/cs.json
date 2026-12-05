@@ -1,4 +1,6 @@
 {
+  "shareInvoiceSettings": "Sdílet nastavení faktur",
+  "sharedSettingsLink": "Odkaz na sdílená nastavení",
   "privateGrantRevoked": "Přístup k této verzi byl odebrán.",
   "verifiedSenderFingerprint": "Otisk odesílatele potvrzený jiným kanálem",
   "sharedInvoiceLink": "Odkaz na sdílenou fakturu",

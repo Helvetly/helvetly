@@ -1,6 +1,6 @@
 import { randomBytes } from 'node:crypto'
 import { readFile } from 'node:fs/promises'
-import { expect, test } from './fixtures'
+import { expect, join, test } from './fixtures'
 
 test('two profiles with restored keys initialize one private settings revision', async ({ api, page, browser, baseURL }) => {
   test.skip(process.env.NEXT_PUBLIC_PRIVATE_FILE_UPLOADS !== '1', 'Requires private workspace build')
@@ -57,6 +57,33 @@ test('two profiles with restored keys initialize one private settings revision',
     await other.getByLabel(/Select your unlock file/).setInputFiles(key)
     await expect(other.getByRole('textbox', { name: 'Footer', exact: true })).toHaveValue(footer)
     expect((await api.read('/invoice-settings')).footer).not.toBe(footer)
+    const reader = await join(api, browser, baseURL, 'Settings reader')
+    try {
+      await expect(await api.write('/members/' + reader.id, { role: 'member', scopes: ['read:invoice-settings'] }, 'PATCH')).toBeOK()
+      await reader.page.goto('/settings/documents/?privateTexts=1')
+      const recipient = reader.page.locator('details').filter({ has: reader.page.getByText('Recipient public key', { exact: true }) })
+      await recipient.locator('summary').click()
+      const readerKey = { ...key, buffer: randomBytes(32) }
+      await recipient.getByLabel('Unlock file').setInputFiles(readerKey)
+      const share = page.locator('details').filter({ has: page.locator('summary', { hasText: 'Share invoice settings' }) })
+      await share.locator('summary').click()
+      await share.getByLabel('Recipient public key').fill(await recipient.getByLabel('Recipient public key', { exact: true }).inputValue())
+      await share.getByLabel(/Recipient fingerprint/).fill(await recipient.getByLabel(/Confirm this fingerprint/).inputValue())
+      await share.getByLabel('Unlock file').setInputFiles(key)
+      await share.getByRole('button', { name: 'Share', exact: true }).click()
+      await reader.page.goto(await share.getByLabel('Shared settings link').inputValue())
+      const open = reader.page.locator('form').filter({ has: reader.page.getByLabel(/Sender fingerprint confirmed/) })
+      await open.getByLabel(/Sender fingerprint confirmed/).fill(await share.getByLabel(/Give this fingerprint/).inputValue())
+      await open.getByLabel('Unlock file').setInputFiles(readerKey)
+      await open.getByRole('button', { name: 'Open' }).click()
+      await expect(open.locator('pre')).toContainText(footer)
+      await share.getByRole('button', { name: 'Revoke' }).click()
+      await expect(share.getByRole('status')).toBeVisible()
+      await open.getByRole('button', { name: 'Open' }).click()
+      await expect(open.getByRole('alert')).toBeVisible()
+      await expect(open.locator('pre')).toHaveCount(0)
+    } finally { await reader.context.close() }
+
   } finally {
     ready.resolve()
     await fresh.close()

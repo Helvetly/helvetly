@@ -1,4 +1,6 @@
 {
+  "shareInvoiceSettings": "Factuurinstellingen delen",
+  "sharedSettingsLink": "Link naar gedeelde instellingen",
   "privateGrantRevoked": "De toegang tot deze versie is ingetrokken.",
   "verifiedSenderFingerprint": "Apart bevestigde vingerafdruk van de afzender",
   "sharedInvoiceLink": "Link naar gedeelde factuur",

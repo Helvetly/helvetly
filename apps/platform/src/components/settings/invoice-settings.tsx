@@ -579,7 +579,8 @@ export function DocumentDefaultsPage({ signature }: { signature: ReactNode }) {
 
 function PrivateDocumentDefaults({ signature }: { signature: ReactNode }) {
   const params = useSearchParams()
-  const editing = params.get('privateTexts') === '1'
+  const shared = params.get('privateTexts') === 'shared'
+  const editing = shared || params.get('privateTexts') === '1'
   function switchMode() {
     const url = new URL(window.location.href)
     if (editing) url.searchParams.delete('privateTexts')
@@ -592,7 +593,7 @@ function PrivateDocumentDefaults({ signature }: { signature: ReactNode }) {
         {translate(editing ? 'back' : 'privateInvoiceTextTitle')}
       </Button>
       {editing ? (
-        <PrivateInvoiceText />
+        <PrivateInvoiceText shared={shared} />
       ) : (
         <SettingsPageFor page="documents" signature={signature} />
       )}

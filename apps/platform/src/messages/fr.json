@@ -1,4 +1,6 @@
 {
+  "shareInvoiceSettings": "Partager les paramètres de facturation",
+  "sharedSettingsLink": "Lien vers les paramètres partagés",
   "privateGrantRevoked": "L’accès à cette version a été révoqué.",
   "verifiedSenderFingerprint": "Empreinte de l’expéditeur confirmée séparément",
   "sharedInvoiceLink": "Lien de la facture partagée",
