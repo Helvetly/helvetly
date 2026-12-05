@@ -3,7 +3,7 @@
 import { Button } from '@helvetly/ui/components/button'
 import { Input } from '@helvetly/ui/components/input'
 import { privateFileRequest } from '@helvetly/ui/lib/private-file-request'
-import { useRef, useState } from 'react'
+import { useLayoutEffect, useRef, useState } from 'react'
 
 import { translate } from '@/lib/i18n'
 import { portalDocumentUrl } from '@/lib/portal'
@@ -104,13 +104,23 @@ function PrivateDownloadForm({
   const [fingerprint, setFingerprint] = useState('')
   const [busy, setBusy] = useState(false)
   const [failed, setFailed] = useState(false)
+  const activeDownload = useRef<AbortController | null>(null)
+  useLayoutEffect(() => () => activeDownload.current?.abort(), [])
+
   async function download() {
     if (!unlock || !/^[0-9a-f]{64}$/i.test(fingerprint) || busy) return
+    const controller = new AbortController()
+    activeDownload.current = controller
     setBusy(true)
     setFailed(false)
     try {
       const url = portalDocumentUrl(id)
-      const options = { cache: 'no-store', redirect: 'error', credentials: 'include' } as const
+      const options = {
+        cache: 'no-store',
+        redirect: 'error',
+        credentials: 'include',
+        signal: controller.signal,
+      } as const
       const grant = await fetch(url + '?private_grant=1', options)
       if (!grant.ok) throw new Error()
       const privateGrant = (await grant.json()).data
@@ -127,6 +137,7 @@ function PrivateDownloadForm({
           parseInt(pair, 16),
         ),
       })
+      controller.signal.throwIfAborted()
       if (!(file instanceof File)) throw new Error()
       const link = document.createElement('a')
       link.href = URL.createObjectURL(file)
