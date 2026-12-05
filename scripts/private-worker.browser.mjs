@@ -13,6 +13,7 @@ let settingsGrant
 let invoiceGrant
 let settingsReads = 0
 const settingsRoots = new Map()
+const expenseRows = new Map()
 let remoteEnvelope
 const server = createServer(async (request, response) => {
   if (request.url === '/api/v1/documents' && request.method === 'POST') {
@@ -60,6 +61,17 @@ const server = createServer(async (request, response) => {
   if (request.url.endsWith('/invoice-grant')) {
     assert.equal(request.headers['x-helvetly-user'], 'member-b')
     response.end(Buffer.concat([invoiceGrant, remoteEnvelope]))
+    return
+  }
+  if (request.url.startsWith('/api/v1/private-records/firm?resource=expenses')) {
+    const query = new URL(request.url, 'http://localhost').searchParams
+    const cursor = query.get('after_revision') ?? ''
+    const rows = [...expenseRows.values()].map(row => row.context).filter(row => row.revision > cursor)
+    response.end(JSON.stringify({ data: rows.slice(0, 100) }))
+    return
+  }
+  if (request.method === 'GET' && expenseRows.has(request.url)) {
+    response.end(expenseRows.get(request.url).bytes)
     return
   }
   if (request.url === '/api/v1/private-records/firm?resource=invoice-settings') {
@@ -532,7 +544,7 @@ try {
             if (result instanceof ArrayBuffer) return Array.from(new Uint8Array(result))
             if (result && typeof result === 'object')
               return Object.fromEntries(
-                Object.entries(result).map(([k, v]) => [k, Array.from(new Uint8Array(v))]),
+                Object.entries(result).map(([k, v]) => [k, v instanceof ArrayBuffer ? Array.from(new Uint8Array(v)) : v]),
               )
             return result
           } finally {
@@ -557,6 +569,21 @@ try {
       if (root === checkpoint) assert.ok(found && !found.error)
       else assert.ok(found.error)
     }
+    for (let i = 1; i <= 101; i++) {
+      const revision = '00000000-0000-4000-8000-' + String(i).padStart(12, '0')
+      const address = { ...context, revision }
+      const expense = { id: 'expense-' + i, supplier_name: 'Supplier ' + i }
+      assert.equal(await owner('push', { context: address, copyScope: 'expenses',
+        plaintext: Array.from(new TextEncoder().encode(JSON.stringify({ type: 'expense', version: 2, expense }))),
+      }), undefined)
+      expenseRows.set('/api/v1/private-records/firm/' + address.record + '/' + revision, { context: address, bytes: remoteEnvelope })
+    }
+    const firstExpenses = await owner('listExpenseSnapshotPage')
+    assert.equal(firstExpenses.items.length, 100)
+    assert.equal(firstExpenses.items.at(-1).label, 'Supplier 100')
+    const lastExpenses = await owner('listExpenseSnapshotPage', { after: firstExpenses.after })
+    assert.deepEqual(lastExpenses.items.map(row => row.label), ['Supplier 101'])
+    assert.equal(lastExpenses.after, null)
     const beforeSettingsCopy = remoteEnvelope
     assert.ok((await owner('copyInvoiceSettings', {})).error)
     assert.equal(settingsReads, 2)

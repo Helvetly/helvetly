@@ -63,7 +63,7 @@ function ExpenseDirectory({ workspace, user }: { workspace: string; user: string
     {items && <ul>{items.map(({ record, revision, label }) => <li key={record + revision}>
       <a href={'#' + new URLSearchParams({ record, revision })}>{label} · {revision}</a>
     </li>)}</ul>}
-    {after && key && <Button disabled={busy} onClick={() => void load(key, after)}>{translate('next')}</Button>}
+    {(after || failed) && key && <Button type="button" disabled={busy} onClick={() => void load(key, after)}>{translate(failed ? 'retry' : 'next')}</Button>}
     {failed && <p role="alert">{translate('draftCopyFailed')}</p>}
   </details>
 }
