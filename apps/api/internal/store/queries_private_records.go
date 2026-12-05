@@ -282,6 +282,14 @@ func (s *Store) CommitPrivateInvoiceNumber(ctx context.Context, workspace, user,
 		if !enabled {
 			return conflict
 		}
+		var authorized bool
+		if err := q.db.QueryRow(ctx, `SELECT EXISTS(SELECT FROM private_record_revisions r JOIN workspace_members m ON m.workspace_id=r.workspace_id AND m.user_id=$2
+			WHERE r.workspace_id=$1 AND r.read_resource='invoice-numbering' AND `+privateNumberingAccess+` FOR SHARE OF m)`, workspace, user).Scan(&authorized); err != nil {
+			return err
+		}
+		if !authorized {
+			return conflict
+		}
 		var replay bool
 		if err := q.db.QueryRow(ctx, `SELECT EXISTS(SELECT FROM private_record_revisions WHERE workspace_id=$1 AND record_id=$2 AND revision_id=$3 AND counter_receipt=$4)`, workspace, record, revision, receipt).Scan(&replay); err != nil {
 			return err
@@ -326,14 +334,16 @@ type PrivateInvoiceCounter struct {
 	Envelope []byte
 }
 
+const privateNumberingAccess = `(
+			(r.created_by=$2 AND EXISTS (SELECT FROM workspace_members WHERE workspace_id=r.workspace_id AND user_id=$2 AND role='owner'))
+			OR EXISTS (SELECT FROM private_revision_grants g WHERE (g.workspace_id,g.record_id,g.revision_id)=(r.workspace_id,r.record_id,r.revision_id)
+				AND g.recipient_id=$2 FOR SHARE OF g))`
+
 // The role is locked by memberRead. Hold the grant lock through the read as well.
 func (q Q) PrivateInvoiceCounter(ctx context.Context, workspace, user string) (PrivateInvoiceCounter, error) {
 	var state PrivateInvoiceCounter
 	err := q.db.QueryRow(ctx, `SELECT w.private_counter_revision::text,w.private_counter_envelope
 		FROM workspaces w JOIN private_record_revisions r ON r.workspace_id=w.id AND r.read_resource='invoice-numbering'
-		WHERE w.id=$1 AND w.private_numbering_only AND w.private_counter_revision>0 AND (
-			(r.created_by=$2 AND EXISTS (SELECT FROM workspace_members WHERE workspace_id=w.id AND user_id=$2 AND role='owner'))
-			OR EXISTS (SELECT FROM private_revision_grants g WHERE (g.workspace_id,g.record_id,g.revision_id)=(r.workspace_id,r.record_id,r.revision_id)
-				AND g.recipient_id=$2 FOR SHARE OF g))`, workspace, user).Scan(&state.Revision, &state.Envelope)
+		WHERE w.id=$1 AND w.private_numbering_only AND w.private_counter_revision>0 AND `+privateNumberingAccess, workspace, user).Scan(&state.Revision, &state.Envelope)
 	return state, err
 }

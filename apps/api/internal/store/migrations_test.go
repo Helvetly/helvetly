@@ -329,6 +329,24 @@ func TestConcurrentPrivateInvoiceNumberClaim(t *testing.T) {
 	if _, err := pool.Exec(ctx, "UPDATE workspaces SET private_numbering_only=true,private_counter_revision=1,private_counter_envelope=$1 WHERE id='ws'", envelope); err != nil {
 		t.Fatal(err)
 	}
+	const root = "00000000-0000-4000-8000-000000000005"
+	if ok, err := db.AddPrivateRevision(ctx, "ws", "alice", root, parent, envelope, "invoice-numbering"); err != nil || !ok {
+		t.Fatalf("numbering root: %t %v", ok, err)
+	}
+	grant := make([]byte, 6432)
+	grant[0] = 2
+	if ok, err := db.GrantPrivateRevision(ctx, "ws", "alice", root, parent, "bob", "invoice-numbering", grant); err != nil || !ok {
+		t.Fatalf("grant: %t %v", ok, err)
+	}
+	if err := db.RevokePrivateRevisionGrant(ctx, "ws", "alice", root, parent, "bob", "invoice-numbering"); err != nil {
+		t.Fatal(err)
+	}
+	if ok, err := db.CommitPrivateInvoiceNumber(ctx, "ws", "bob", drafts[1].record, parent, child, envelope, tag, 1, envelope); err != nil || ok {
+		t.Fatalf("issue after revoked numbering grant: %t %v", ok, err)
+	}
+	if ok, err := db.GrantPrivateRevision(ctx, "ws", "alice", root, parent, "bob", "invoice-numbering", grant); err != nil || !ok {
+		t.Fatalf("restore grant: %t %v", ok, err)
+	}
 	if _, err := db.CommitPrivateInvoiceNumber(ctx, "ws", drafts[0].author, drafts[0].record, parent, child, envelope, tag, 1, []byte{1}); err == nil {
 		t.Fatal("invalid counter envelope accepted")
 	}
