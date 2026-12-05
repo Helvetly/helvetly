@@ -10,6 +10,7 @@ const { chromium } = require('@playwright/test')
 let uploaded
 let lostResponse
 let invoiceGrant
+let settingsReads = 0
 let remoteEnvelope
 const server = createServer(async (request, response) => {
   if (request.url === '/api/v1/documents' && request.method === 'POST') {
@@ -73,6 +74,11 @@ const server = createServer(async (request, response) => {
     } else {
       response.writeHead(403).end()
     }
+    return
+  }
+  if (request.url === '/api/v1/invoice-settings') {
+    response.writeHead(200, { 'X-Helvetly-Workspace': 'firm', 'X-Helvetly-User': 'member-a' })
+    response.end(JSON.stringify({ data: { footer: ++settingsReads === 1 ? 'before' : 'after' } }))
     return
   }
   if (request.url === '/') return response.end('<html></html>')
@@ -519,6 +525,10 @@ try {
     const memberSecret = Array.from(crypto.getRandomValues(new Uint8Array(32)))
     const owner = (op, input) => invoke(page, 'member-a', unlock, op, input)
     const member = (op, input) => invoke(recipientPage, 'member-b', memberSecret, op, input)
+    const beforeSettingsCopy = remoteEnvelope
+    assert.ok((await owner('copyInvoiceSettings', {})).error)
+    assert.equal(settingsReads, 2)
+    assert.equal(remoteEnvelope, beforeSettingsCopy)
     const plaintext = Array.from(new TextEncoder().encode('CHF 1081'))
     assert.equal(await owner('push', { plaintext }), undefined)
     const recipient = await member('recipient')

@@ -1331,8 +1331,8 @@ self.onmessage = async ({ data, ports }) => {
       }
       case 'copyInvoiceSettings': {
         const workspace = data.context.workspace
-        const response = await migrationSource(data, '/api/v1/invoice-settings')
-        const settings = (await response.json()).data
+        const source = async () => (await (await migrationSource(data, '/api/v1/invoice-settings')).json()).data
+        const settings = await source()
         if (!settings || typeof settings !== 'object' || Array.isArray(settings))
           throw new Error('Invalid settings')
         const logo = []
@@ -1353,6 +1353,8 @@ self.onmessage = async ({ data, ports }) => {
             logo.push(address)
           }
         }
+        if (JSON.stringify(await source()) !== JSON.stringify(settings))
+          throw new Error('Invoice settings changed during copy')
         await copyPrivateRevision(
           data,
           data.context,
