@@ -151,9 +151,11 @@ test('a workspace reader cannot open another member’s personal expense by its 
     await page.goto('/expenses/snapshot/')
     await page.locator('input[name=supplier]').fill('Confidential supplier')
     await page.locator('input[name=amount]').fill('10.00')
-    await page.locator('input[name=key]').setInputFiles({
-      name: 'owner.key', mimeType: 'application/octet-stream', buffer: randomBytes(32),
-    })
+    const key = { name: 'owner.key', mimeType: 'application/octet-stream', buffer: randomBytes(32) }
+    const readerKey = { ...key, buffer: randomBytes(32) }
+    await page.locator('input[name=key]').setInputFiles(key)
+    const receipt = { name: 'shared-receipt.txt', mimeType: 'text/plain', buffer: randomBytes(64) }
+    await page.locator('input[name=receipt]').setInputFiles(receipt)
     const write = page.context().waitForEvent('response', r => r.url().endsWith('/expense-draft'))
     await page.locator('form button[type=submit]').click()
     const revision = new URL((await write).url()).pathname.replace(/\/expense-draft$/, '')
@@ -168,6 +170,40 @@ test('a workspace reader cannot open another member’s personal expense by its 
     await reader.page.locator('form button[type=submit]').click()
     await expect(reader.page.locator('form [role=alert]')).toBeVisible()
     await expect(reader.page.locator('pre')).toHaveCount(0)
+    const card = reader.page.locator('details')
+    await card.locator('summary').click()
+    await card.getByLabel('Unlock file').setInputFiles(readerKey)
+    const publicKey = card.getByLabel('Recipient public key', { exact: true })
+    await expect(publicKey).toBeVisible()
+    const share = page.locator('details').filter({ has: page.locator('summary', { hasText: /^Share$/ }) })
+    await share.locator('summary').click()
+    await share.getByLabel('Recipient public key').fill(await publicKey.inputValue())
+    await share.getByLabel(/Recipient fingerprint/).fill(await card.getByLabel(/Recipient fingerprint/).inputValue())
+    await share.getByLabel('Unlock file').setInputFiles(key)
+    await share.getByRole('button', { name: 'Share', exact: true }).click()
+    const link = share.getByLabel('Shared expense link')
+    await expect(link).toBeVisible()
+    await reader.page.goto(await link.inputValue())
+    const unlock = async () => {
+      await reader.page.locator('input[name=fingerprint]').fill(await share.getByLabel(/Give this fingerprint/).inputValue())
+      await reader.page.locator('input[name=key]').setInputFiles(readerKey)
+      await reader.page.locator('form button[type=submit]').click()
+    }
+    await unlock()
+    await expect(reader.page.locator('pre')).toContainText('Confidential supplier')
+    const file = reader.page.getByRole('link', { name: receipt.name })
+    const content = await file.evaluate(async a => Array.from(new Uint8Array(await (await fetch((a as HTMLAnchorElement).href)).arrayBuffer())))
+    expect(Buffer.from(content)).toEqual(receipt.buffer)
+    const fingerprint = await share.getByLabel(/Give this fingerprint/).inputValue()
+    await share.getByRole('button', { name: 'Revoke', exact: true }).click()
+    await expect(share.getByRole('status')).toHaveText('Access to this revision has been revoked.')
+    await reader.page.reload()
+    await reader.page.locator('input[name=fingerprint]').fill(fingerprint)
+    await reader.page.locator('input[name=key]').setInputFiles(readerKey)
+    await reader.page.locator('form button[type=submit]').click()
+    await expect(reader.page.locator('form [role=alert]')).toBeVisible()
+    await expect(file).toHaveCount(0)
+
   } finally {
     await reader.context.close()
   }

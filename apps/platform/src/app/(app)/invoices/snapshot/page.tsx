@@ -4,7 +4,7 @@ import { Input } from '@helvetly/ui/components/input'
 import { privateFileRequest, supportsPrivateInvoices } from '@helvetly/ui/lib/private-file-request'
 import { useEffect, useState } from 'react'
 
-import { PrivateInvoiceShare } from '@/components/invoices/private-invoice-share'
+import { PrivateRevisionShare } from '@/components/private-revision-share'
 import { PrivateWorkspaceRecipient } from '@/components/private-workspace-recipient'
 import { PrivateKeyBackup } from '@/components/invoices/private-key-backup'
 import { PrivateNewDraft } from '@/components/invoices/private-new-draft'
@@ -122,7 +122,7 @@ function Snapshot({ workspace, user }: { workspace: string; user: string }) {
           {invoice.buyer.vat_number && <p>{translate('vatNumber')} {invoice.buyer.vat_number}</p>}
           {invoice.buyer.email && <p>{invoice.buyer.email}</p>}
         </section>}
-        {canWrite && !shared && <PrivateInvoiceShare key={invoice.id} workspace={workspace} user={user} invoiceId={invoice.id} />}
+        {canWrite && !shared && <PrivateRevisionShare key={invoice.id} workspace={workspace} user={user} invoiceId={invoice.id} />}
         <InvoiceLineSummary invoice={invoice} />
         <details>
           <summary>{translate('details')}</summary>

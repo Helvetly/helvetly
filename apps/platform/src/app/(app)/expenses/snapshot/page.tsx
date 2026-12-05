@@ -4,6 +4,7 @@ import { Button } from '@helvetly/ui/components/button'
 import { Input } from '@helvetly/ui/components/input'
 import { privateFileRequest, supportsPrivateInvoices } from '@helvetly/ui/lib/private-file-request'
 import { useEffect, useState, type FormEvent } from 'react'
+import { PrivateRevisionShare } from '@/components/private-revision-share'
 import { PrivateWorkspaceRecipient } from '@/components/private-workspace-recipient'
 import { getCsrfToken } from '@/lib/api'
 import { translate } from '@/lib/i18n'
@@ -28,6 +29,7 @@ function Draft({ workspace, user }: { workspace: string; user: string }) {
   const [failed, setFailed] = useState(false)
   const [attachments, setAttachments] = useState<{ url: string; name: string }[]>([])
   useEffect(() => () => { for (const file of attachments) URL.revokeObjectURL(file.url) }, [attachments])
+  const [ownRevision, setOwnRevision] = useState<{ workspace: string; record: string; revision: string }>()
   const [saved, setSaved] = useState('')
   useEffect(() => { void supportsPrivateInvoices().then(setSupported) }, [])
 
@@ -40,6 +42,7 @@ function Draft({ workspace, user }: { workspace: string; user: string }) {
     if (!(key instanceof File) || !key.size) return
     setBusy(true)
     setFailed(false)
+    setOwnRevision(undefined)
     setSaved('')
     setAttachments([])
     try {
@@ -81,13 +84,18 @@ function Draft({ workspace, user }: { workspace: string; user: string }) {
           throw error
         }
         remember()
-      } else if (await privateFileRequest(key, { operation: 'pendingExpenseDraft', user, context })) {
+      } else if (!address.has('author') && await privateFileRequest(key, { operation: 'pendingExpenseDraft', user, context })) {
         await privateFileRequest(key, { operation: 'resumePush', user, context, csrfToken: getCsrfToken() })
       }
+      const author = address.get('author')
+      const fingerprint = String(values.get('fingerprint') ?? '').trim()
+      if (address.has('author') && (!author || address.get('workspace') !== workspace || !/^[a-f0-9]{64}$/i.test(fingerprint))) throw new Error()
       const result = await privateFileRequest(key, {
-        operation: 'readExpense', user, context, expenseId: record, includeFiles: true,
+        operation: author ? 'readGrantedExpense' : 'readExpense', user, context, expenseId: record, includeFiles: true,
+        author, expectedFingerprint: author ? Uint8Array.from(fingerprint.match(/../g)!, pair => parseInt(pair, 16)) : undefined,
       }) as { expense: unknown; files: File[] }
       setAttachments(result.files.map(file => ({ url: URL.createObjectURL(file), name: file.name })))
+      if (!author) setOwnRevision(context)
       setSaved(JSON.stringify(result.expense, null, 2))
       form.reset()
     } catch {
@@ -131,6 +139,7 @@ function Draft({ workspace, user }: { workspace: string; user: string }) {
         <label>{translate('deductibleShareInPercent')}<Input name="deductible" type="number" min="0" max="100" step="0.01" defaultValue="0" required /></label>
         <label>{translate('currency')}<Input name="currency" required pattern="[A-Z]{3}" defaultValue="CHF" /></label>
       </>}
+      {new URLSearchParams(window.location.hash.slice(1)).has('author') && <label>{translate('verifiedSenderFingerprint')}<Input name="fingerprint" required pattern="[a-fA-F0-9]{64}" /></label>}
       <label>{translate('draftCopyUnlock')}<Input name="key" type="file" required /></label>
       <Button type="submit">{translate(existing ? 'details' : 'saveDraft')}</Button>
     </fieldset>
@@ -138,6 +147,7 @@ function Draft({ workspace, user }: { workspace: string; user: string }) {
     {attachments.map(file => <a key={file.url} href={file.url} download={file.name}>{file.name}</a>)}
     {saved && <pre>{saved}</pre>}
   </form>
+  {ownRevision && canWrite && <PrivateRevisionShare workspace={workspace} user={user} expense={ownRevision} />}
   {recipient}
   </>
 }

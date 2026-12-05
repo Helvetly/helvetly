@@ -7,7 +7,9 @@ import { useState, type FormEvent } from 'react'
 import { getCsrfToken } from '@/lib/api'
 import { translate } from '@/lib/i18n'
 
-export function PrivateInvoiceShare({ workspace, user, invoiceId }: { workspace: string; user: string; invoiceId: string }) {
+export function PrivateRevisionShare({ workspace, user, ...source }: { workspace: string; user: string } & (
+  { invoiceId: string } | { expense: { workspace: string; record: string; revision: string } }
+)) {
   const [busy, setBusy] = useState(false)
   const [failed, setFailed] = useState(false)
   const [revoked, setRevoked] = useState(false)
@@ -28,11 +30,12 @@ export function PrivateInvoiceShare({ workspace, user, invoiceId }: { workspace:
       if (!(file instanceof File) || recipient.workspace !== workspace ||
           typeof recipient.member !== 'string' || !/^[a-z0-9_-]+$/i.test(recipient.member) ||
           (!revoke && (typeof recipient.publicKey !== 'string' || recipient.publicKey.length !== 1608 || !/^[a-f0-9]{64}$/i.test(fingerprint)))) throw new Error()
-      const context = await privateFileRequest(file, {
-        operation: 'draftSnapshotAddress', user, invoiceId, context: { workspace },
+      const resource = 'expense' in source ? 'expense' : 'invoice'
+      const context = 'expense' in source ? source.expense : await privateFileRequest(file, {
+        operation: 'draftSnapshotAddress', user, invoiceId: source.invoiceId, context: { workspace },
       }) as { workspace: string; record: string; revision: string }
       if (revoke) {
-        const response = await fetch(`/api/v1/private-records/${workspace}/${context.record}/${context.revision}/invoice-grants/${recipient.member}`, {
+        const response = await fetch(`/api/v1/private-records/${workspace}/${context.record}/${context.revision}/${resource}-grants/${recipient.member}`, {
           method: 'DELETE', redirect: 'error', headers: { 'X-CSRF-Token': getCsrfToken(), 'X-Helvetly-User': user },
         })
         if (!response.ok) throw new Error()
@@ -40,12 +43,12 @@ export function PrivateInvoiceShare({ workspace, user, invoiceId }: { workspace:
         return
       }
       const result = await privateFileRequest(file, {
-        operation: 'grantInvoiceRevision', context, user, member: recipient.member,
+        operation: resource === 'expense' ? 'grantExpenseRevision' : 'grantInvoiceRevision', context, user, member: recipient.member,
         expectedFingerprint: Uint8Array.from(fingerprint.match(/../g)!, byte => parseInt(byte, 16)),
         publicKey: Uint8Array.from(atob(recipient.publicKey), ch => ch.charCodeAt(0)), csrfToken: getCsrfToken(),
       }) as { senderFingerprint: ArrayBuffer }
       const fragment = new URLSearchParams({ workspace, record: context.record, revision: context.revision, author: user })
-      setGrant({ url: location.origin + '/invoices/snapshot/#' + fragment,
+      setGrant({ url: location.origin + '/' + resource + 's/snapshot/#' + fragment,
         fingerprint: Array.from(new Uint8Array(result.senderFingerprint), byte => byte.toString(16).padStart(2, '0')).join('') })
     } catch { setFailed(true) } finally { setBusy(false) }
   }
@@ -63,7 +66,7 @@ export function PrivateInvoiceShare({ workspace, user, invoiceId }: { workspace:
     {revoked && <p role="status">{translate('privateGrantRevoked')}</p>}
     {failed && <p role="alert">{translate('privateRecipientCredentials')}</p>}
     {grant && <>
-      <label>{translate('sharedInvoiceLink')}<Input readOnly value={grant.url} /></label>
+      <label>{translate('expense' in source ? 'sharedExpenseLink' : 'sharedInvoiceLink')}<Input readOnly value={grant.url} /></label>
       <label>{translate('privateSenderFingerprint')}<Input readOnly value={grant.fingerprint} /></label>
     </>}
   </details>

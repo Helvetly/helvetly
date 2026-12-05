@@ -1200,9 +1200,11 @@ self.onmessage = async ({ data, ports }) => {
         result = manifest.invoice
         break
       }
+      case 'readGrantedExpense':
       case 'readExpense':
       case 'readExpenseReceipt': {
-        const pull = (context) => localOperation({ ...data, operation: 'pull', context })
+        const shared = data.operation === 'readGrantedExpense'
+        const pull = (context) => localOperation({ ...data, operation: shared ? 'openGrantedExpenseRevision' : 'pull', context })
         const manifest = JSON.parse(new TextDecoder().decode(await pull(data.context)))
         if (
           manifest.type !== 'expense' ||
@@ -1220,7 +1222,8 @@ self.onmessage = async ({ data, ports }) => {
           if (bytes.length !== selected.file.size) throw new Error('Invalid receipt size')
           return new File([bytes], selected.file.name, { type: selected.file.type })
         }
-        if (data.operation === 'readExpense') {
+        if (shared && manifest.version !== 3 && receipts.length) throw new Error('Receipt requires a separate grant')
+        if (shared || data.operation === 'readExpense') {
           result = { expense: manifest.expense, receipts: receipts.map(({ file }) => file) }
           if (data.includeFiles) {
             result.files = []
