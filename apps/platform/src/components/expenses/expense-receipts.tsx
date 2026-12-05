@@ -34,7 +34,7 @@ import { toast } from 'sonner'
 import { promptUpgrade, toastError } from '@/components/billing/upgrade-prompt'
 import { MetaLine } from '@/components/clients/client-files'
 import { PdfView } from '@/components/invoices/pdf-view'
-import { errorMessage } from '@/lib/api'
+import { getCsrfToken, errorMessage } from '@/lib/api'
 import {
   RECEIPT_ACCEPT,
   RECEIPT_MAX_FILES,
@@ -45,7 +45,48 @@ import {
   useReceipts,
   type Receipt,
 } from '@/lib/expenses'
+import { privateFileRequest } from '@helvetly/ui/lib/private-file-request'
+import { privateFileUploads, savePrivateFile } from '@/lib/private-file'
+import { useSession } from '@/lib/queries'
 import { translate } from '@/lib/i18n'
+
+export function useReceiptUploads() {
+  const { data: session, refetch } = useSession()
+  const keyInput = useRef<HTMLInputElement>(null)
+  const unlock = privateFileUploads && session?.workspace.require_private_document_uploads && (
+    <label>{translate('privateUnlockFile')}<input type="file" key={session.workspace.id + ':' + session.user.id} ref={keyInput} /></label>
+  )
+  async function sendReceipts(expenseId: string, files: File[], progress: (value: number) => void) {
+    const current = (await refetch({ throwOnError: true })).data
+    if (!current || current.workspace.id !== session?.workspace.id || current.user.id !== session.user.id)
+      throw new Error(translate('privateUnlockFile'))
+    if (!current.workspace.require_private_document_uploads && !session.workspace.require_private_document_uploads)
+      return uploadReceipts(expenseId, files, progress)
+    const key = keyInput.current?.files?.[0]
+    if (!privateFileUploads || key?.size !== 32) throw new Error(translate('privateUnlockFile'))
+    const added: Receipt[] = []
+    for (const file of files) {
+      const receipt = await privateFileRequest(key, {
+        operation: 'uploadFile', receiptExpense: expenseId, user: current.user.id, csrfToken: getCsrfToken(), file,
+        context: { workspace: current.workspace.id, record: crypto.randomUUID(), revision: crypto.randomUUID() },
+      }) as Receipt
+      added.push(receipt)
+      progress(added.length / files.length)
+    }
+    return added
+  }
+  async function downloadReceipt(expenseId: string, documentId: string) {
+    try {
+      const key = keyInput.current?.files?.[0]
+      if (!session || key?.size !== 32) throw new Error(translate('privateUnlockFile'))
+      savePrivateFile(await privateFileRequest(key, {
+        operation: 'downloadFile', receiptExpense: expenseId, documentId, user: session.user.id,
+        context: { workspace: session.workspace.id },
+      }))
+    } catch (error) { toast.error(errorMessage(error)) }
+  }
+  return { sendReceipts, downloadReceipt, unlock }
+}
 
 /** Browsers show these inline; HEIC (iPhone photos) downloads instead. */
 const isPhoto = (type: string) => /^image\/(png|jpeg|webp)$/.test(type)
@@ -262,6 +303,7 @@ export function ExpenseReceipts({
   uploadable: boolean
 }) {
   const queryClient = useQueryClient()
+  const { sendReceipts, downloadReceipt, unlock } = useReceiptUploads()
   const receipts = useReceipts(expenseId)
   const remove = useDeleteReceipt(expenseId)
   const [chosen, setChosen] = useState<string | null>(null)
@@ -274,7 +316,7 @@ export function ExpenseReceipts({
   const send = (files: File[]) => {
     if (upload) return
     setUpload({ names: files.map((file) => file.name), progress: 0 })
-    uploadReceipts(expenseId, files, (progress) =>
+    sendReceipts(expenseId, files, (progress) =>
       setUpload((current) => current && { ...current, progress }),
     )
       .then((added) => {
@@ -313,6 +355,7 @@ export function ExpenseReceipts({
   if (!shown)
     return uploadable ? (
       <div className="grid gap-3">
+        {unlock}
         <ReceiptDrop onFiles={send} disabled={upload !== null} />
         {upload && <UploadProgress upload={upload} />}
       </div>
@@ -320,14 +363,16 @@ export function ExpenseReceipts({
       <p className="text-body-sm text-muted-foreground">{translate('receiptNone')}</p>
     )
 
+  const encrypted = shown.content_type === 'application/json'
   const index = list.indexOf(shown)
   return (
     <div className="grid gap-2.5">
+      {unlock}
       <figure
         data-testid="receipt-card"
         className="overflow-hidden rounded-xl bg-card ring-1 ring-border"
       >
-        <ReceiptStage expenseId={expenseId} receipt={shown} onOpen={() => setViewing(true)} />
+        {!encrypted && <ReceiptStage expenseId={expenseId} receipt={shown} onOpen={() => setViewing(true)} />}
         <figcaption className="flex items-center gap-3 border-t border-border/60 py-2 pr-2 pl-3">
           <FileBadge type={shown.content_type} />
           <span className="grid min-w-0 flex-1 leading-tight">
@@ -339,6 +384,11 @@ export function ExpenseReceipts({
             </span>
           </span>
           <span className="flex shrink-0 items-center">
+            {encrypted ? (
+              <IconAction label={translate('download2', { name: shown.name })} onClick={() => void downloadReceipt(expenseId, shown.id)}>
+                <Download />
+              </IconAction>
+            ) : <>
             <IconAction label={translate('receiptViewFullSize')} onClick={() => setViewing(true)}>
               <Maximize2 />
             </IconAction>
@@ -347,6 +397,7 @@ export function ExpenseReceipts({
                 <Download />
               </a>
             </IconAction>
+            </>}
             {editable && (
               <IconAction
                 label={translate('delete2', { name: shown.name })}

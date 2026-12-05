@@ -68,7 +68,6 @@ import {
   receiptsChanged,
   recognizeReceipt,
   refreshExpenses,
-  uploadReceipts,
   useExpenseCategories,
   useExpensePreview,
   useSaveExpense,
@@ -106,7 +105,7 @@ import {
 } from './expense-form-model'
 import { applyRecognition, type Applied } from './expense-form-recognition'
 import { readFailure, ReadFailureAlert, type ReadFailure } from './expense-read-failure'
-import { AddReceiptFiles, addStaged, ReceiptDrop, StagedReceipts } from './expense-receipts'
+import { useReceiptUploads, AddReceiptFiles, addStaged, ReceiptDrop, StagedReceipts } from './expense-receipts'
 import { recognizedLabel } from './expense-reread-model'
 import {
   ExpenseReading,
@@ -189,6 +188,7 @@ function ExpenseFormBody({
   onSaved,
 }: ExpenseFormProps) {
   const settings = useInvoiceSettings().data
+  const { sendReceipts, unlock } = useReceiptUploads()
   const { data: session, refetch: refreshSession } = useSession()
   const categories = useExpenseCategories()
   const baseCurrency = expense?.base.currency ?? settings?.currency ?? 'CHF'
@@ -438,7 +438,7 @@ function ExpenseFormBody({
       })
       if (!expense && !isPrivate) remember('expense', values, EXPENSE_HABITS)
       if (staged.length) {
-        await uploadReceipts(saved.id, staged, () => {}).catch((error: unknown) =>
+        await sendReceipts(saved.id, staged, () => {}).catch((error: unknown) =>
           toast.error(
             translate('savedButTheReceiptWasnTUploaded', { value1: errorMessage(error) }),
           ),
@@ -992,7 +992,8 @@ function ExpenseFormBody({
                 title={translate('receipt')}
                 description={translate('attachItNowOrLaterBookingNeedsOne')}
               >
-                {staged.length ? (
+                {unlock}
+      {staged.length ? (
                   <>
                     <StagedReceipts
                       files={staged}

@@ -93,6 +93,9 @@ async function localOperation(data) {
   const id = memberRecord ? ['member-record', data.user, ...legacyAddress] : legacyAddress
   const client = data.clientId
   if (client !== undefined && (typeof client !== 'string' || !/^[a-zA-Z0-9_-]+$/.test(client))) throw new Error('Invalid client ID')
+  const receiptExpense = data.receiptExpense
+  if (receiptExpense !== undefined && (client !== undefined || typeof receiptExpense !== 'string' || !/^[a-zA-Z0-9_-]+$/.test(receiptExpense)))
+    throw new Error('Invalid receipt expense')
   const upload = data.operation === 'uploadFile'
   const grantDocument = data.operation === 'grantDocumentMember'
   const openDocument = data.operation === 'openGrantedMemberDocument'
@@ -443,7 +446,7 @@ async function localOperation(data) {
     if (download && !portalGrant) {
       if (typeof data.documentId !== 'string' || !/^[a-zA-Z0-9_-]+$/.test(data.documentId))
         throw new Error('Invalid document ID')
-      url = client
+      url = receiptExpense ? '/api/v1/expenses/' + receiptExpense + '/receipts/' + data.documentId : client
           ? '/api/v1/clients/' + client + '/files/' + data.documentId
           : '/api/v1/documents/' + data.documentId + '/content'
     }
@@ -680,8 +683,19 @@ async function localOperation(data) {
   let plaintext = data.plaintext
   if (upload) {
     const file = data.file
-    if (client && file.size > 25 * 1024 * 1024) throw new Error('File exceeds 25 MiB')
+    if ((client || receiptExpense) && file.size > 25 * 1024 * 1024) throw new Error('File exceeds 25 MiB')
     if (!(file instanceof File)) throw new Error('Missing private file')
+    if (receiptExpense) {
+      const head = String.fromCharCode(...new Uint8Array(await file.slice(0, 16).arrayBuffer()))
+      const ext = file.name.toLowerCase().split('.').pop()
+      const valid = (ext === 'pdf' && head.startsWith('%PDF-')) ||
+        (ext === 'png' && head.startsWith('\x89PNG\r\n\x1a\n')) ||
+        (['jpg', 'jpeg'].includes(ext) && head.startsWith('\xff\xd8\xff')) ||
+        (ext === 'webp' && head.startsWith('RIFF') && head.slice(8, 14) === 'WEBPVP') ||
+        (['heic', 'heif'].includes(ext) && head.slice(4, 8) === 'ftyp' &&
+          ['heic', 'heix', 'heim', 'heis', 'hevc', 'mif1', 'msf1'].includes(head.slice(8, 12)))
+      if (!valid) throw new Error('Invalid receipt file')
+    }
     const meta = new TextEncoder().encode(
       JSON.stringify({ name: file.name, type: file.type, lastModified: file.lastModified }),
     )
@@ -706,11 +720,13 @@ async function localOperation(data) {
       const envelope = new Uint8Array(await signed.arrayBuffer()).toBase64()
       if (data.folderId) form.append('folder_id', data.folderId)
       form.append(
-        client ? 'files[]' : 'file',
+        (client || receiptExpense) ? 'files[]' : 'file',
         new Blob([JSON.stringify({ record, revision, envelope })], { type: 'application/json' }),
         record + '.' + revision + '.json',
       )
-      const response = await fetch(client ? '/api/v1/clients/' + client + '/files' : '/api/v1/documents', {
+      const endpoint = receiptExpense ? '/api/v1/expenses/' + receiptExpense + '/receipts'
+        : client ? '/api/v1/clients/' + client + '/files' : '/api/v1/documents'
+      const response = await fetch(endpoint, {
         method: 'POST',
         redirect: 'error',
         headers: { 'X-CSRF-Token': data.csrfToken, 'X-Helvetly-Workspace': workspace, 'X-Helvetly-User': data.user },
@@ -718,7 +734,7 @@ async function localOperation(data) {
       })
       if (!response.ok) throw new Error('Private upload failed')
       const { data: stored } = await response.json()
-      return client ? stored[0].id : stored.id
+      return receiptExpense ? stored[0] : client ? stored[0].id : stored.id
     }
     const entry =
       data.parentRevision === undefined
