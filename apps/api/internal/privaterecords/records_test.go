@@ -325,6 +325,17 @@ func TestPrivateRecordHTTP(t *testing.T) {
 	if _, err := db.GrantedPrivateRevision(t.Context(), ws, member.userID, address.Record, address.Revision); !errors.Is(err, store.ErrNotFound) {
 		t.Fatal("grant survived membership removal", err)
 	}
+	// Rejoining restores the member's invoice permission but requires a fresh grant for this revision.
+	if _, err := raw.Exec(t.Context(), `INSERT INTO workspace_members (workspace_id,user_id,role,created_at,scopes)
+		VALUES ($1,$2,'member',now(),ARRAY['read:invoices'])`, ws, member.userID); err != nil {
+		t.Fatal(err)
+	}
+	path = itemPath + "/invoice-grant"
+	call(member, "GET", "", 404, nil)
+	path = itemPath + "/invoice-grants/" + member.userID
+	call(owner, "PUT", owner.csrf, 204, grant)
+	path = itemPath + "/invoice-grant"
+	call(member, "GET", "", 200, nil)
 	path = itemPath
 	var stored []byte
 	if err := raw.QueryRow(t.Context(), "SELECT envelope FROM private_record_revisions WHERE created_by=$1", owner.userID).Scan(&stored); err != nil || !bytes.Equal(stored, body) {
