@@ -79,7 +79,7 @@ test('two profiles with restored keys initialize one private settings revision',
       await expect(profile.getByText('Private numbering is ready')).toBeVisible()
     }
     expect(writes.filter(url => url.endsWith('/invoice-numbering'))).toHaveLength(1)
-    const legacyDraft = await api.draft(await api.client())
+    const legacyDraft = await api.draft(await api.client(), { issue_date: '2025-01-15', due_date: '2025-02-15' })
     await api.save('/invoices/' + text(legacyDraft.id) + '/issue')
     const workerStarted = page.waitForEvent('worker')
     for (const profile of profiles) {
@@ -231,11 +231,16 @@ test('two profiles with restored keys initialize one private settings revision',
       expect(historical.status()).toBe(200)
       const { data: [series] } = await historical.json()
       expect(series).toMatchObject({ series: 'invoice', sequence: '1' })
-      const next = await reader.page.evaluate(runNumberingWorker, { workerURL: (await recipientWorker).url(),
-        bytes: Array.from(readerKey.buffer), message: { operation: 'openGrantedCounterAdvance',
+      const workerURL = (await recipientWorker).url()
+      const advance = () => reader.page.evaluate(runNumberingWorker, { workerURL,
+        bytes: Array.from(readerKey.buffer), message: { operation: 'openGrantedCounterAdvance', issueDate: text(legacyDraft.issue_date),
           context: { workspace, record, revision }, user: reader.id, author: ownerSession.user.id,
           expectedFingerprint: Array.from(Buffer.from(sender, 'hex')), series: series.series, year: series.year } })
-      expect(next).toMatchObject({ sequence: '2', revision: '2' })
+      expect(await advance()).toMatchObject({ sequence: '2', revision: '2', closedMonths: [] })
+      await api.save('/periods', { month: text(legacyDraft.issue_date).slice(0, 7) })
+      await expect(advance()).rejects.toThrow()
+      await api.save('/periods/2025-01/reopen', { reason: 'Verify restored numbering access' })
+      expect(await advance()).toMatchObject({ sequence: '2', revision: '2', closedMonths: [] })
       const deleted = await api.write('/workspace', { confirm: workspaceName }, 'DELETE')
       await expect(deleted).toBeOK()
       expect((await reader.api.request.get('/api/v1/session')).status()).toBe(401)

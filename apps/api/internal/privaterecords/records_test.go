@@ -274,6 +274,15 @@ func TestPrivateRecordHTTP(t *testing.T) {
 	if got := call(member, "GET", "", 200, nil); !bytes.Equal(got, initialCounter) {
 		t.Fatal("incorrect counter ciphertext")
 	}
+	if _, err := raw.Exec(t.Context(), `INSERT INTO closed_periods(workspace_id,month,closed_at,closed_by) VALUES ($1,'2026-01',now(),$2)`, ws, owner.userID); err != nil {
+		t.Fatal(err)
+	}
+	path = counterPath + "?snapshot=1"
+	var snapshot store.PrivateInvoiceCounter
+	bodyJSON := call(member, "GET", "", 200, nil)
+	if err := json.Unmarshal(bodyJSON, &snapshot); err != nil || len(snapshot.ClosedMonths) != 1 || snapshot.ClosedMonths[0] != "2026-01" || bytes.Contains(bodyJSON, []byte(owner.userID)) {
+		t.Fatalf("unexpected private period snapshot: months=%v err=%v", snapshot.ClosedMonths, err)
+	}
 	setScopes([]string{"read:invoices"})
 	call(member, "GET", "", 403, nil)
 	path = numbering + "/invoice-numbering-grant"

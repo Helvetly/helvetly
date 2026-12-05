@@ -101,6 +101,10 @@ func Register(mux *http.ServeMux, db *store.Store, authentication *auth.Service)
 			w.WriteHeader(status)
 			return
 		}
+		if r.URL.Query().Get("snapshot") == "1" {
+			auth.WriteJSON(w, http.StatusOK, counter)
+			return
+		}
 		w.Header().Set("Content-Type", "application/octet-stream")
 		w.Header().Set("X-Helvetly-Counter-Revision", counter.Revision)
 		w.Write(counter.Envelope)

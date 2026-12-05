@@ -58,11 +58,11 @@ const server = createServer(async (request, response) => {
     response.writeHead(204).end()
     return
   }
-  if (request.url === '/api/v1/private-numbering/firm/counter') {
+  if (request.url === '/api/v1/private-numbering/firm/counter?snapshot=1') {
     response.setHeader('X-Helvetly-Workspace', 'firm')
-    response.setHeader('X-Helvetly-User', 'member-b')
+    response.setHeader('X-Helvetly-User', request.headers['x-helvetly-user'])
     response.setHeader('X-Helvetly-Counter-Revision', currentCounter.revision)
-    response.end(Buffer.from(currentCounter.envelope))
+    response.end(JSON.stringify({ revision: currentCounter.revision, envelope: Buffer.from(currentCounter.envelope).toString('base64'), closedMonths: ['2026-01'] }))
     return
   }
   if (request.url === '/api/v1/private-migration/firm/invoice-numbers?counters=1') {
@@ -754,20 +754,20 @@ try {
       context: numbering, member: 'member-b', publicKey: recipient.publicKey, expectedFingerprint: recipient.fingerprint,
     })
     assert.equal(sharedNumbering.senderFingerprint.length, 32)
-    const memberTagInput = { ...tagInput, author: 'member-a', expectedFingerprint: sharedNumbering.senderFingerprint }
+    const memberTagInput = { ...tagInput, issueDate: '2026-02-01', closedMonths: [], author: 'member-a', expectedFingerprint: sharedNumbering.senderFingerprint }
     assert.deepEqual(await member('openGrantedNumberTag', memberTagInput), tag)
     assert.ok((await member('openGrantedNumberTag', { ...memberTagInput, expectedFingerprint: Array(32).fill(0) })).error)
     const counters = await owner('initializeCounterState', { context: numbering })
     assert.equal(counters.revision, '1')
-    const advance = { ...memberTagInput, counterRevision: '1', counterEnvelope: counters.envelope, series: 'invoice', year: 0 }
     currentCounter = counters
     const fromAPI = await member('openGrantedCounterAdvance', { ...memberTagInput, series: 'invoice', year: 0 })
+    assert.deepEqual(fromAPI.closedMonths, ['2026-01'])
+    assert.ok((await member('openGrantedCounterAdvance', { ...memberTagInput, series: 'invoice', year: 0, issueDate: '2026-01-31' })).error)
     assert.equal(fromAPI.sequence, '9007199254740994')
-    const candidate = await member('openGrantedCounterAdvance', advance)
-    assert.equal(candidate.sequence, '9007199254740994')
-    assert.ok((await member('openGrantedCounterAdvance', { ...advance, counterRevision: '2' })).error)
-    const nextCounter = await owner('advanceCounterState', { ...tagInput, counterRevision: '2',
-      counterEnvelope: candidate.envelope, series: 'invoice', year: 2026 })
+    currentCounter = { ...counters, revision: '2' }
+    assert.ok((await member('openGrantedCounterAdvance', { ...memberTagInput, series: 'invoice', year: 0 })).error)
+    currentCounter = fromAPI
+    const nextCounter = await owner('advanceCounterState', { ...tagInput, issueDate: '2026-02-01', series: 'invoice', year: 2026 })
     assert.equal(nextCounter.sequence, '1')
     const third = await browser.newPage()
     try {

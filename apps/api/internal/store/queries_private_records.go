@@ -352,8 +352,9 @@ func (s *Store) CommitPrivateInvoiceNumber(ctx context.Context, workspace, user,
 }
 
 type PrivateInvoiceCounter struct {
-	Revision string
-	Envelope []byte
+	Revision     string   `json:"revision"`
+	Envelope     []byte   `json:"envelope"`
+	ClosedMonths []string `json:"closedMonths"`
 }
 
 const privateNumberingAccess = `(
@@ -364,8 +365,9 @@ const privateNumberingAccess = `(
 // The role is locked by memberRead. Hold the grant lock through the read as well.
 func (q Q) PrivateInvoiceCounter(ctx context.Context, workspace, user string) (PrivateInvoiceCounter, error) {
 	var state PrivateInvoiceCounter
-	err := q.db.QueryRow(ctx, `SELECT w.private_counter_revision::text,w.private_counter_envelope
+	err := q.db.QueryRow(ctx, `SELECT w.private_counter_revision::text,w.private_counter_envelope,
+		ARRAY(SELECT month FROM closed_periods WHERE workspace_id=w.id ORDER BY month DESC)
 		FROM workspaces w JOIN private_record_revisions r ON r.workspace_id=w.id AND r.read_resource='invoice-numbering'
-		WHERE w.id=$1 AND w.private_numbering_only AND w.private_counter_revision>0 AND `+privateNumberingAccess, workspace, user).Scan(&state.Revision, &state.Envelope)
+		WHERE w.id=$1 AND w.private_numbering_only AND w.private_counter_revision>0 AND `+privateNumberingAccess, workspace, user).Scan(&state.Revision, &state.Envelope, &state.ClosedMonths)
 	return state, err
 }

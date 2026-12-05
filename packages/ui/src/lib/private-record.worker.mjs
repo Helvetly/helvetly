@@ -663,15 +663,19 @@ async function localOperation(data, verifiedReceipt, expenseParent) {
           const initial = await prepareInvoiceCounter(secret, workspace, '0', rows)
           return { ...initial, counters: rows }
         }
-        let { counterRevision, counterEnvelope } = data
-        if (counterRevision === undefined && counterEnvelope === undefined) {
-          const response = await migrationSource(data, '/api/v1/private-numbering/' + workspace + '/counter')
-          counterRevision = response.headers.get('X-Helvetly-Counter-Revision')
-          counterEnvelope = await readPrivateBytes(response, 1048576)
-        }
+        const response = await migrationSource(data, '/api/v1/private-numbering/' + workspace + '/counter?snapshot=1')
+        const { revision: counterRevision, envelope, closedMonths } = JSON.parse(
+          new TextDecoder().decode(await readPrivateBytes(response, 4 * 1024 * 1024)),
+        )
+        const counterEnvelope = Uint8Array.fromBase64(envelope)
+        const { issueDate } = data
+        if (typeof issueDate !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(issueDate) ||
+          new Date(issueDate).toISOString().slice(0, 10) !== issueDate || !Array.isArray(closedMonths) ||
+          closedMonths.some(month => typeof month !== 'string' || !/^\d{4}-(0[1-9]|1[0-2])$/.test(month)) ||
+          closedMonths.includes(issueDate.slice(0, 7))) throw new Error('Invalid or closed issue period')
         if (counterRevision === '0') throw new Error('Counter not initialized')
-        return await prepareInvoiceCounter(secret, workspace, counterRevision, undefined,
-          counterEnvelope, data.series, data.year)
+        const next = await prepareInvoiceCounter(secret, workspace, counterRevision, undefined, counterEnvelope, data.series, data.year)
+        return { ...next, closedMonths }
       } finally { secret.fill(0) }
     }
     if (data.operation === 'legacyNumberTags') {
