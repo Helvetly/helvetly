@@ -94,6 +94,26 @@ func TestPrivateRecordHTTP(t *testing.T) {
 	call(owner, "PUT", owner.csrf, 400, body[:12])
 	call(owner, "PUT", owner.csrf, 201, body)
 	call(owner, "PUT", owner.csrf, 204, body)
+	// Two authors race to create distinct revisions under one previously unused record.
+	start := make(chan struct{})
+	results := make(chan bool, 2)
+	for revision, author := range map[string]string{"651f3ea4-4158-4f8e-9130-5e13102010d1": owner.userID, "6fe031a0-deab-4b07-b4c5-cd5cd4ee505a": member.userID} {
+		go func() {
+			<-start
+			ok, err := db.AddPrivateRevision(t.Context(), ws, author, "880d1d38-6795-4533-9d32-2834c8e51750", revision, body)
+			if err != nil {
+				t.Error(err)
+			}
+			results <- ok
+		}()
+	}
+	close(start)
+	if first, second := <-results, <-results; first == second {
+		t.Fatal("expected exactly one creator")
+	}
+	if _, err := raw.Exec(t.Context(), "DELETE FROM private_record_revisions WHERE workspace_id=$1 AND record_id='880d1d38-6795-4533-9d32-2834c8e51750'", ws); err != nil {
+		t.Fatal(err)
+	}
 	changed := bytes.Clone(body)
 	changed[len(changed)-1] ^= 1
 	call(owner, "PUT", owner.csrf, 409, changed)
@@ -154,6 +174,11 @@ func TestPrivateRecordHTTP(t *testing.T) {
 	if !bytes.Equal(call(member, "GET", "", 200, nil), append(bytes.Clone(grant), body...)) {
 		t.Fatal("incorrect grant bundle")
 	}
+	// A read grant must not authorize a fresh revision through the personal-write route.
+	path = strings.TrimSuffix(itemPath, address.Revision) + "2d1680ea-d9ed-45fa-bbaa-ea202261d3aa"
+	call(member, "PUT", member.csrf, 409, body)
+	call(owner, "PUT", owner.csrf, 201, body)
+	path = itemPath + "/invoice-grant"
 	setScopes([]string{"read:expenses"})
 	call(member, "GET", "", 403, nil)
 	setScopes([]string{"write:invoices"})
