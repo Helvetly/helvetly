@@ -16,7 +16,8 @@ test('create and unlock a private invoice without sending clear invoice requests
       leaks.push(url.pathname)
     }
   })
-  await page.goto('/invoices/snapshot/')
+  await page.goto('/account/')
+  await page.getByRole('link', { name: 'Private invoices', exact: true }).click()
   await page.getByText('New invoice', { exact: true }).click()
   await page.getByRole('group', { name: 'Bill to' }).getByLabel('Name', { exact: true }).fill(buyer)
   await page.getByLabel('Description', { exact: true }).fill(description)

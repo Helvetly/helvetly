@@ -1,4 +1,5 @@
 {
+  "privateInvoices": "Privéfacturen",
   "privateInvoiceCryptoUnavailable": "Deze browser ondersteunt de vereiste cryptografie voor privéfacturen niet.",
   "privateKeyBackupFailed": "Bewerking voor sleutelback-up mislukt.",
   "encryptedKeyBackup": "Versleutelde sleutelback-up",

@@ -1,4 +1,5 @@
 {
+  "privateInvoices": "Private invoices",
   "privateInvoiceCryptoUnavailable": "This browser cannot run the cryptography required for private invoices.",
   "privateKeyBackupFailed": "Key backup operation failed.",
   "encryptedKeyBackup": "Encrypted key backup",

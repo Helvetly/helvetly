@@ -9,6 +9,7 @@ import {
   FileUp,
   IdCard,
   LayoutGrid,
+  FileLock2,
   Package,
   PlugZap,
   ReceiptText,
@@ -66,6 +67,9 @@ export const NAV: { label?: string; items: NavItem[]; bottom?: boolean }[] = [
       { label: translate('quotes'), icon: ScrollText, href: '/quotes' },
       { label: translate('engagements'), icon: ClipboardCheck, href: '/engagements' },
       { label: translate('invoices'), icon: ReceiptText, href: '/invoices' },
+      ...(process.env.NEXT_PUBLIC_PRIVATE_FILE_UPLOADS === '1' ? [
+        { label: translate('privateInvoices'), icon: FileLock2, href: '/invoices/snapshot' },
+      ] : []),
       { label: translate('productsServices'), icon: Package, href: '/products' },
       { label: translate('expenses'), icon: Wallet, href: '/expenses', feature: 'expenses' },
       {
