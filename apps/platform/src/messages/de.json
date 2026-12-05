@@ -1,4 +1,7 @@
 {
+  "draftCopyUnlock": "Entsperrdatei zum Erstellen oder Prüfen einer verschlüsselten Kopie dieses Entwurfs auswählen",
+  "draftCopyVerified": "Verschlüsselte Kopie geprüft.",
+  "draftCopyFailed": "Die verschlüsselte Kopie konnte nicht erstellt oder geprüft werden.",
   "draftScanAction": "Zugriff auf verschlüsselte Rechnungsentwürfe prüfen",
   "draftScanRunning": "Verschlüsselte Versionen werden geprüft…",
   "draftScanDone": "Geprüfte Entwurfsversionen: {count}.",

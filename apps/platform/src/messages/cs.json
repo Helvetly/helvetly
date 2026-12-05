@@ -1,4 +1,7 @@
 {
+  "draftCopyUnlock": "Vyberte odemykací soubor pro vytvoření nebo ověření šifrované kopie konceptu",
+  "draftCopyVerified": "Šifrovaná kopie ověřena.",
+  "draftCopyFailed": "Šifrovanou kopii se nepodařilo vytvořit nebo ověřit.",
   "draftScanAction": "Zkontrolovat přístup k šifrovaným konceptům faktur",
   "draftScanRunning": "Kontrola šifrovaných verzí…",
   "draftScanDone": "Počet ověřených verzí konceptů: {count}.",

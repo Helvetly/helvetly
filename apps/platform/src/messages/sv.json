@@ -1,4 +1,7 @@
 {
+  "draftCopyUnlock": "Välj din upplåsningsfil för att skapa eller verifiera en krypterad kopia av utkastet",
+  "draftCopyVerified": "Krypterad kopia verifierad.",
+  "draftCopyFailed": "Den krypterade kopian kunde inte skapas eller verifieras.",
   "draftScanAction": "Kontrollera åtkomst till krypterade fakturautkast",
   "draftScanRunning": "Kontrollerar krypterade versioner…",
   "draftScanDone": "Verifierade utkastversioner: {count}.",

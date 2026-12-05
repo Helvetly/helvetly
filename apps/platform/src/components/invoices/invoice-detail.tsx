@@ -85,6 +85,7 @@ import {
   type InvoiceListItem,
 } from '@/lib/invoices'
 import { useCan } from '@/lib/permissions'
+import { privateFileUploads } from '@/lib/private-file'
 import { useSession } from '@/lib/queries'
 import { jurisdictionLabel, useSalesTaxEstimate } from '@/lib/sales-tax'
 
@@ -98,6 +99,7 @@ import { AttachPaymentFile, PaymentFileChips } from './payment-files'
 import { PaymentSummary } from './payment-methods'
 import { PdfView } from './pdf-view'
 import { PlanCard } from './plan-card'
+import { PrivateDraftCopy } from './private-draft-copy'
 import { TransmissionsCard } from './transmissions-card'
 
 type Run = (command: InvoiceCommand, invoice: InvoiceListItem) => void
@@ -616,6 +618,9 @@ function Detail({
       </header>
 
       <TabsContent value="overview" className="grid grid-cols-1 content-start gap-3 p-4 sm:p-5">
+        {privateFileUploads && invoice.status === 'draft' && (
+          <PrivateDraftCopy key={invoice.id} invoiceId={invoice.id} />
+        )}
         {showsApproval(approval) && (
           <ApprovalPanel target={{ doc: 'invoices', id: invoice.id }} approval={approval} />
         )}

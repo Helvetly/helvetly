@@ -1,4 +1,7 @@
 {
+  "draftCopyUnlock": "Seleziona il file di sblocco per creare o verificare una copia cifrata della bozza",
+  "draftCopyVerified": "Copia cifrata verificata.",
+  "draftCopyFailed": "Impossibile creare o verificare la copia cifrata.",
   "draftScanAction": "Verifica accesso alle bozze di fattura cifrate",
   "draftScanRunning": "Verifica delle revisioni cifrate…",
   "draftScanDone": "Revisioni delle bozze verificate: {count}.",

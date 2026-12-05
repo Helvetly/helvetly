@@ -1,4 +1,7 @@
 {
+  "draftCopyUnlock": "Selecteer je ontgrendelbestand om een versleutelde kopie van dit concept te maken of te controleren",
+  "draftCopyVerified": "Versleutelde kopie gecontroleerd.",
+  "draftCopyFailed": "De versleutelde kopie kon niet worden gemaakt of gecontroleerd.",
   "draftScanAction": "Toegang tot versleutelde conceptfacturen controleren",
   "draftScanRunning": "Versleutelde versies worden gecontroleerd…",
   "draftScanDone": "Gecontroleerde conceptversies: {count}.",

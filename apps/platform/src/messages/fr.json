@@ -1,4 +1,7 @@
 {
+  "draftCopyUnlock": "Sélectionnez votre fichier de déverrouillage pour créer ou vérifier une copie chiffrée du brouillon",
+  "draftCopyVerified": "Copie chiffrée vérifiée.",
+  "draftCopyFailed": "Impossible de créer ou de vérifier la copie chiffrée.",
   "draftScanAction": "Vérifier l’accès aux brouillons de factures chiffrés",
   "draftScanRunning": "Vérification des versions chiffrées…",
   "draftScanDone": "Versions de brouillons vérifiées : {count}.",

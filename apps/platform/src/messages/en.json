@@ -1,4 +1,7 @@
 {
+  "draftCopyUnlock": "Select your unlock file to create or verify an encrypted snapshot of this draft",
+  "draftCopyVerified": "Encrypted snapshot verified.",
+  "draftCopyFailed": "Could not create or verify the encrypted snapshot.",
   "draftScanAction": "Check access to encrypted invoice drafts",
   "draftScanRunning": "Checking encrypted revisions…",
   "draftScanDone": "Draft revisions verified: {count}.",
