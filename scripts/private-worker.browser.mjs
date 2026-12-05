@@ -455,8 +455,20 @@ try {
             const bytes = Uint8Array.from(backup)
             const damaged = bytes.slice()
             damaged[damaged.length - 1] ^= 1
+            if (!(await call({ operation: 'pull' })).error) throw new Error('Opened a revision before key recovery')
+            const db = await new Promise((resolve, reject) => {
+              const open = indexedDB.open('helvetly-private-record-experiment')
+              open.onsuccess = () => resolve(open.result)
+              open.onerror = () => reject(open.error)
+            })
+            const keyCount = () => new Promise((resolve, reject) => {
+              const count = db.transaction('keys').objectStore('keys').count()
+              count.onsuccess = () => resolve(count.result)
+              count.onerror = () => reject(count.error)
+            })
+            const before = await keyCount()
             for (const request of [
-              { operation: 'pull' },
+              { operation: 'restore', user: 'member-b', backup: bytes },
               { operation: 'restore', backup: damaged },
               {
                 operation: 'restore',
@@ -470,6 +482,8 @@ try {
               },
             ])
               if (!(await call(request)).error) throw new Error('Unexpected recovery success')
+            if (await keyCount() !== before) throw new Error('Rejected restore left keys in IndexedDB')
+            db.close()
             if ((await call({ operation: 'restore', backup: bytes })).error)
               throw new Error('Recovery failed')
             if ((await call({ operation: 'restore', backup: bytes })).error)
