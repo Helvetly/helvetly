@@ -9,6 +9,8 @@ import (
 // EnableAdminAlerts must be called at startup before running queries.
 func (s *Store) EnableAdminAlerts() { s.adminAlerts = true }
 
+func (q Q) AdminAlertsEnabled() bool { return q.adminAlerts }
+
 func (q Q) QueueAdminAlert(ctx context.Context, message string) error {
 	if !q.adminAlerts {
 		return nil

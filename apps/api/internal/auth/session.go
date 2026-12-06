@@ -207,6 +207,9 @@ func (s *Service) finishOnboarding(w http.ResponseWriter, r *http.Request, sess 
 		if err := q.SetWorkspaceOnboarded(ctx, ws.ID, sess.User.ID, onboardingTermsVersion, now); err != nil {
 			return err
 		}
+		if !q.AdminAlertsEnabled() {
+			return nil
+		}
 		who, err := q.AlertWorkspace(ctx, ws.ID)
 		if err != nil {
 			return err

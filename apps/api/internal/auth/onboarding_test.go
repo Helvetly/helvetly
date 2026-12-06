@@ -89,6 +89,24 @@ func TestOnboarding(t *testing.T) {
 
 // The welcome cannot be finished around its company step: the server checks the stored details before it marks the
 // workspace done, refuses when it cannot check, and leaves a workspace that is already done alone.
+func TestOnboardingWithoutAdminAlertsDoesNotReadInvoiceSettings(t *testing.T) {
+	e := newEnv(t)
+	owner := e.emailSignIn("private-owner@example.com")
+	workspace := e.session(owner).Workspace.ID
+	acceptance := onboardingAcceptance(e, owner)
+	if _, err := e.db.Exec(t.Context(), "ALTER TABLE invoice_settings RENAME TO unused_invoice_settings"); err != nil {
+		t.Fatal(err)
+	}
+	e.svc.CompleteOnboarding = func(ctx context.Context, _ string, mark func(q store.Q) error) error {
+		return e.svc.db.Tx(ctx, mark)
+	}
+	e.do(owner, "POST", "/api/v1/session/onboarded", acceptance, 204, nil)
+	var onboarded bool
+	if err := e.db.QueryRow(t.Context(), "SELECT onboarded_at IS NOT NULL FROM workspaces WHERE id=$1", workspace).Scan(&onboarded); err != nil || !onboarded {
+		t.Fatalf("workspace onboarding completed=%t: %v", onboarded, err)
+	}
+}
+
 func TestOnboardingNeedsTheCompanyDetails(t *testing.T) {
 	e := newEnv(t)
 	owner := e.emailSignIn("owner@example.com")
