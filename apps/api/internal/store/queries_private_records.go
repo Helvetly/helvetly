@@ -246,6 +246,13 @@ func (q Q) PrivateDocumentUploadsRequired(ctx context.Context, workspace string)
 	return required, err
 }
 
+// LockPrivateDocumentUploadsPolicy serializes plaintext import writes with policy activation.
+func (q Q) LockPrivateDocumentUploadsPolicy(ctx context.Context, workspace string) (bool, error) {
+	var required bool
+	err := q.db.QueryRow(ctx, "SELECT require_private_document_uploads FROM workspaces WHERE id=$1 FOR NO KEY UPDATE", workspace).Scan(&required)
+	return required, err
+}
+
 func (q Q) RequirePrivateDocumentUploads(ctx context.Context, workspace string) error {
 	_, err := q.db.Exec(ctx, "UPDATE workspaces SET require_private_document_uploads=true WHERE id=$1 AND NOT require_private_document_uploads", workspace)
 	return err

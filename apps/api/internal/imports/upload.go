@@ -235,6 +235,9 @@ func (s *Service) store(ctx context.Context, sess store.Session, kind Kind, clie
 	}
 	batch := store.ImportBatch{ID: auth.NewID("imp"), WorkspaceID: sess.Workspace.ID, UserID: sess.User.ID, Kind: kind.Name, ClientID: clientID}
 	err = s.db.Tx(ctx, func(q store.Q) error {
+		if err := uploads.LockPlainDocumentUpload(ctx, q, sess.Workspace.ID); err != nil {
+			return err
+		}
 		if err := s.admit(ctx, q, sess, list, kind.Private); err != nil {
 			return err
 		}

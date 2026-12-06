@@ -17,8 +17,17 @@ import (
 	"helvetly.com/api/internal/store"
 )
 
-func AllowPlainDocumentUpload(ctx context.Context, db *store.Store, workspace string) error {
-	required, err := db.PrivateDocumentUploadsRequired(ctx, workspace)
+func AllowPlainDocumentUpload(ctx context.Context, db interface {
+	PrivateDocumentUploadsRequired(context.Context, string) (bool, error)
+}, workspace string) error {
+	return plainUploadPolicy(db.PrivateDocumentUploadsRequired(ctx, workspace))
+}
+
+func LockPlainDocumentUpload(ctx context.Context, q store.Q, workspace string) error {
+	return plainUploadPolicy(q.LockPrivateDocumentUploadsPolicy(ctx, workspace))
+}
+
+func plainUploadPolicy(required bool, err error) error {
 	if err != nil {
 		return err
 	}

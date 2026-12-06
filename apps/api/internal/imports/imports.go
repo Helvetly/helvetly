@@ -18,6 +18,7 @@ import (
 	"helvetly.com/api/internal/auth"
 	"helvetly.com/api/internal/permissions"
 	"helvetly.com/api/internal/store"
+	"helvetly.com/api/internal/uploads"
 )
 
 type Auth interface {
@@ -123,6 +124,9 @@ func scopesFor(k Kind) []string {
 // uploaderGate is gate for queued reading: the person who started the import must still be a member holding the
 // upload's scopes, with their own approval; nobody else's approval or access stands in for theirs.
 func (s *Service) uploaderGate(ctx context.Context, q store.Q, workspaceID, userID string, k Kind) error {
+	if err := uploads.AllowPlainDocumentUpload(ctx, q, workspaceID); err != nil {
+		return err
+	}
 	role, err := q.MemberRole(ctx, workspaceID, userID)
 	if errors.Is(err, store.ErrNotFound) {
 		return auth.Error(http.StatusForbidden, "forbidden", "Whoever started this import is no longer a member of this workspace. Nothing more was sent to the AI model.", nil)

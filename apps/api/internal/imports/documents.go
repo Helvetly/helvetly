@@ -67,7 +67,12 @@ func (s *Service) fromDocuments(w http.ResponseWriter, r *http.Request, sess sto
 		return err
 	}
 	batch := store.ImportBatch{ID: auth.NewID("imp"), WorkspaceID: sess.Workspace.ID, UserID: sess.User.ID, Kind: autoKind.Name}
-	err := s.db.Tx(ctx, func(q store.Q) error { return q.CreateImportBatch(ctx, batch, importFiles(list), s.now()) })
+	err := s.db.Tx(ctx, func(q store.Q) error {
+		if err := uploads.LockPlainDocumentUpload(ctx, q, sess.Workspace.ID); err != nil {
+			return err
+		}
+		return q.CreateImportBatch(ctx, batch, importFiles(list), s.now())
+	})
 	if err != nil {
 		return err
 	}

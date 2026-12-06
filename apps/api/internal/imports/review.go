@@ -143,6 +143,9 @@ func review(ctx context.Context, q store.Q, k Kind, workspaceID, batchID string,
 }
 
 func (s *Service) edit(w http.ResponseWriter, r *http.Request, sess store.Session) error {
+	if err := uploads.AllowPlainDocumentUpload(r.Context(), s.db, sess.Workspace.ID); err != nil {
+		return err
+	}
 	var body struct {
 		Data map[string]json.RawMessage `json:"data"`
 	}
@@ -155,6 +158,9 @@ func (s *Service) edit(w http.ResponseWriter, r *http.Request, sess store.Sessio
 	ctx := r.Context()
 	var rec store.ImportRecord
 	err := s.db.Tx(ctx, func(q store.Q) error {
+		if err := uploads.LockPlainDocumentUpload(ctx, q, sess.Workspace.ID); err != nil {
+			return err
+		}
 		b, _, err := s.batch(ctx, q, sess, r.PathValue("id"), "write")
 		if err != nil {
 			return err
@@ -215,6 +221,9 @@ type errorBody struct {
 }
 
 func (s *Service) commit(w http.ResponseWriter, r *http.Request, sess store.Session) error {
+	if err := uploads.AllowPlainDocumentUpload(r.Context(), s.db, sess.Workspace.ID); err != nil {
+		return err
+	}
 	var body struct {
 		RecordIDs   []string          `json:"record_ids"`
 		Resolutions map[string]string `json:"resolutions"`
@@ -268,6 +277,9 @@ func (s *Service) commitOne(ctx context.Context, sess store.Session, batchID, id
 	var refusal *errorBody
 	var kept []string // copies Create stored; deleted again when the transaction fails
 	err := s.db.Tx(ctx, func(q store.Q) error {
+		if err := uploads.LockPlainDocumentUpload(ctx, q, sess.Workspace.ID); err != nil {
+			return err
+		}
 		rec, err := q.LockImportRecord(ctx, batchID, id)
 		if err != nil {
 			return err

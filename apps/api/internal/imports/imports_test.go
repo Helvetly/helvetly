@@ -256,6 +256,91 @@ func TestPrivateWorkspaceRejectsPlainImportSources(t *testing.T) {
 	}
 }
 
+func TestPrivateWorkspaceStopsExistingPlainImports(t *testing.T) {
+	e := newEnv(t)
+	e.consent("ws_a", "usr_a")
+	start := func(kind, name string) store.ImportBatch {
+		t.Helper()
+		w := e.upload(kind, map[string][]byte{name: []byte(clientsCSV)})
+		if w.Code != http.StatusCreated {
+			t.Fatalf("start import: %d %s", w.Code, w.Body)
+		}
+		return decode[store.ImportBatch](t, w)
+	}
+	b := e.extracted(start("clients", "review.csv").ID)
+	if len(b.Records) == 0 {
+		t.Fatal("missing review records")
+	}
+	queued := start("auto", "queued.csv")
+	calls, counted := e.model.calls.Load(), e.model.counted.Load()
+	if err := e.db.RequirePrivateDocumentUploads(t.Context(), "ws_a"); err != nil {
+		t.Fatal(err)
+	}
+	path := "/api/v1/imports/" + b.ID
+	record := b.Records[0].ID
+	for _, w := range []*httptest.ResponseRecorder{
+		e.do(http.MethodPatch, path+"/records/"+record, map[string]any{"data": map[string]string{"name": "After cutover"}}),
+		e.do(http.MethodPost, path+"/commit", map[string]any{"record_ids": []string{record}}),
+	} {
+		if w.Code != http.StatusConflict || code(w) != "private_upload_required" {
+			t.Errorf("plaintext import mutation: %d %s", w.Code, w.Body)
+		}
+	}
+	if after := e.extracted(queued.ID); len(after.Records) != 0 || after.Files[0].Status != "failed" {
+		t.Errorf("queued source processed after cutover: %+v", after)
+	}
+	if e.model.calls.Load() != calls || e.model.counted.Load() != counted {
+		t.Error("queued source reached the model after cutover")
+	}
+	view := e.do(http.MethodGet, path, nil)
+	if view.Code != http.StatusOK {
+		t.Fatalf("view existing import: %d %s", view.Code, view.Body)
+	}
+	if after := decode[store.ImportBatch](t, view); after.Records[0].Status != b.Records[0].Status ||
+		!bytes.Equal(after.Records[0].Data["name"], b.Records[0].Data["name"]) {
+		t.Error("cutover did not preserve the existing review")
+	}
+	if w := e.do(http.MethodDelete, path, nil); w.Code != http.StatusNoContent {
+		t.Fatalf("discard existing import: %d %s", w.Code, w.Body)
+	}
+}
+
+func TestPrivateWorkspaceDiscardsUploadRacingPolicyActivation(t *testing.T) {
+	e := newEnv(t)
+	e.consent("ws_a", "usr_a")
+	e.files.afterPut = func() {
+		if err := e.db.RequirePrivateDocumentUploads(t.Context(), "ws_a"); err != nil {
+			t.Fatal(err)
+		}
+	}
+	w := e.upload("clients", map[string][]byte{"clients.csv": []byte(clientsCSV)})
+	if w.Code != http.StatusConflict || code(w) != "private_upload_required" {
+		t.Fatalf("upload finishing after cutover: %d %s", w.Code, w.Body)
+	}
+	if len(e.files.objects) != 0 {
+		t.Fatal("refused import left a source object")
+	}
+}
+
+func TestPrivateWorkspaceDiscardsImportAnswerAlreadyInFlight(t *testing.T) {
+	e := newEnv(t)
+	e.consent("ws_a", "usr_a")
+	e.model.replies = []func(aimodel.Request) (aimodel.Reply, error){func(req aimodel.Request) (aimodel.Reply, error) {
+		if err := e.db.RequirePrivateDocumentUploads(t.Context(), "ws_a"); err != nil {
+			return aimodel.Reply{}, err
+		}
+		return answer(`{"document_type":"client_list","clients":[{"name":"Legacy source"}]}`)(req)
+	}}
+	w := e.upload("auto", map[string][]byte{"clients.csv": []byte(clientsCSV)})
+	if w.Code != http.StatusCreated {
+		t.Fatalf("start import: %d %s", w.Code, w.Body)
+	}
+	if b := e.extracted(decode[store.ImportBatch](t, w).ID); len(b.Records) != 0 ||
+		b.Files[0].Status != "failed" || e.model.calls.Load() != 1 {
+		t.Fatalf("an in-flight answer bypassed cutover: files=%+v records=%+v calls=%d", b.Files, b.Records, e.model.calls.Load())
+	}
+}
+
 func TestUploadGateAndPermissions(t *testing.T) {
 	e := newEnv(t)
 	csv := map[string][]byte{"clients.csv": []byte(clientsCSV)}

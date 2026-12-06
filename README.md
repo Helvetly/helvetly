@@ -109,8 +109,10 @@ and the owner's ID in `X-Helvetly-User`. The platform and portal read
 `workspace.require_private_document_uploads` from their own sessions. Other workspaces continue
 to use the standard uploader. On upgrade, the migration also enables the setting for workspaces
 with an existing document storage key matching the experimental worker's two-UUID filename.
-The policy also refuses server-side file imports and employee document uploads. These entry points
-still need encrypted equivalents. Existing records remain available under their current permissions.
+The policy also refuses server-side file imports and plaintext employee document uploads. Queued
+import sources stop processing when the policy becomes active. Existing import batches can be
+viewed or discarded. The policy blocks editing and committing their records. Use the private
+expense CSV import to review a UTF-8 file locally and save encrypted drafts.
 
 To share encrypted files with a guest, choose **Share encrypted files only** in the folder's link
 dialog, select the unlock file, and choose **Review files**. The browser decrypts the file names and
