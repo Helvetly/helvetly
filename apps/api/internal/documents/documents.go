@@ -723,7 +723,8 @@ func (s *Service) copy(w http.ResponseWriter, r *http.Request, sess store.Sessio
 	if !s.auth.Decode(w, r, &body) {
 		return nil
 	}
-	src, err := s.db.Document(r.Context(), sess.Workspace.ID, r.PathValue("id"))
+	ctx, workspace := r.Context(), sess.Workspace.ID
+	src, err := s.db.Document(ctx, workspace, r.PathValue("id"))
 	if err != nil {
 		return err
 	}
@@ -731,38 +732,47 @@ func (s *Service) copy(w http.ResponseWriter, r *http.Request, sess store.Sessio
 		return errTrashed
 	}
 	id := auth.NewID("doc")
-	storageName := src.Name
-	private, err := s.hasPrivateFileEnvelope(r.Context(), src.ObjectKey)
+	name := src.Name
+	private, err := s.hasPrivateFileEnvelope(ctx, src.ObjectKey)
 	if err != nil {
 		return err
 	}
 	if private {
-		// A copy's display name may have a conflict suffix. Keep the envelope address across generations.
-		storageName = path.Base(src.ObjectKey)
+		// Use the envelope address even if the source has an older display name.
+		name = path.Base(src.ObjectKey)
 	}
-	key := objectKey(sess, id, storageName)
-	if err := s.db.ReserveObject(r.Context(), sess.Workspace.ID, key, src.Size, true, s.now()); err != nil {
-		return err
-	}
-	if err := s.files.Copy(r.Context(), src.ObjectKey, key); err != nil {
-		return err
-	}
-	err = s.db.Tx(r.Context(), func(q store.Q) error {
-		folder := src.FolderID
-		if body.FolderID != nil {
-			if folder, err = container(q, r.Context(), sess, body.FolderID, "folder_id"); err != nil {
+	key := objectKey(sess, id, name)
+	startedCopy := false
+	err = s.db.Tx(ctx, func(q store.Q) error {
+		if !private {
+			if err := uploads.LockPlainDocumentUpload(ctx, q, workspace); err != nil {
 				return err
 			}
 		}
-		name, err := s.placeFile(q, r.Context(), sess, "", src.Name, folder, "keep_both")
+		folder := src.FolderID
+		if body.FolderID != nil {
+			if folder, err = container(q, ctx, sess, body.FolderID, "folder_id"); err != nil {
+				return err
+			}
+		}
+		if err := q.ReserveObject(ctx, workspace, key, src.Size, true, s.now()); err != nil {
+			return err
+		}
+		name, err := s.placeFile(q, ctx, sess, "", name, folder, "keep_both")
 		if err != nil {
 			return err
 		}
-		return q.CreateDocument(r.Context(), sess.Workspace.ID, sess.User.ID, store.Document{ID: id, FolderID: folder, Name: name,
+		startedCopy = true
+		if err := s.files.Copy(ctx, src.ObjectKey, key); err != nil {
+			return err
+		}
+		return q.CreateDocument(ctx, workspace, sess.User.ID, store.Document{ID: id, FolderID: folder, Name: name,
 			Size: src.Size, ContentType: src.ContentType, SHA256: src.SHA256, ObjectKey: key, CreatedAt: s.now()})
 	})
 	if err != nil {
-		s.removeObjects(r.Context(), key)
+		if startedCopy {
+			s.removeObjects(ctx, key)
+		}
 		return err
 	}
 	return s.writeDocument(w, r, sess, http.StatusCreated, id)

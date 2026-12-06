@@ -18,6 +18,38 @@ import (
 	"helvetly.com/api/internal/uploads"
 )
 
+func TestPrivateUploadPolicyRejectsPlainDocumentCopies(t *testing.T) {
+	e := newEnv(t)
+	owner := e.workspace()
+	plain := e.uploaded(owner, "legacy.pdf", pdf)
+	path := "/api/v1/documents/" + plain.ID + "/copy"
+	body := map[string]any{}
+	e.do(owner, "POST", path, body, http.StatusCreated, nil)
+
+	const name = "c05c93f1-f4d1-47db-b4db-b256a563df18.9ad82ea0-0cb2-48ca-8de5-4a96912bf1b8.json"
+	payload := make([]byte, 4427)
+	payload[0] = 2
+	envelope := uploads.PrivateFilePrefix(name) + base64.StdEncoding.EncodeToString(payload) + `"}`
+	sealed := e.uploaded(owner, name, envelope)
+	if err := e.st.RequirePrivateDocumentUploads(t.Context(), owner.workspace); err != nil {
+		t.Fatal(err)
+	}
+	before := e.files.count()
+	e.fails(owner, "POST", path, body, http.StatusConflict, "private_upload_required")
+	if e.files.count() != before || e.list(owner, "").Meta.Total != before {
+		t.Fatal("refused copy left a document or an object")
+	}
+	if _, err := e.raw.Exec(t.Context(), "UPDATE documents SET name='legacy private label.json' WHERE id=$1", sealed.ID); err != nil {
+		t.Fatal(err)
+	}
+	var copied one[store.Document]
+	e.do(owner, "POST", "/api/v1/documents/"+sealed.ID+"/copy", body, http.StatusCreated, &copied)
+	got := e.get(owner, copied.Data.ID)
+	if got.ID == sealed.ID || got.Name != name || got.SHA256 == nil || sealed.SHA256 == nil || *got.SHA256 != *sealed.SHA256 {
+		t.Fatalf("encrypted copy changed the envelope: %+v", got)
+	}
+}
+
 func TestPrivateDocumentRejectsPlainMetadataChanges(t *testing.T) {
 	e := newEnv(t)
 	owner := e.workspace()

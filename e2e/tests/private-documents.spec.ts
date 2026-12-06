@@ -469,6 +469,9 @@ test('private Documents upload requires an unlock file and downloads the origina
   await expect(tagsPanel).toBeVisible()
   await expect(tagsPanel.getByRole('button', { name: 'Edit' })).toHaveCount(0)
   const legacyID = records.find((entry) => entry.name === legacy.name)!.id
+  const refusedCopy = await api.write('/documents/' + legacyID + '/copy')
+  expect(refusedCopy.status()).toBe(409)
+  expect((await refusedCopy.json()).error.code).toBe('private_upload_required')
   await page.goto('/documents?file=' + legacyID)
   await expect(tagsPanel.getByRole('button', { name: 'Edit' })).toBeVisible()
   let source = id
