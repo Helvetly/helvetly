@@ -43,31 +43,47 @@ it('wholeDaysOff keeps the exception days without hours of their own', () => {
       { date: '2027-01-07', start: '09:00', end: '10:00' },
       { date: '2027-01-07', start: '14:00', end: '15:00' },
     ]),
-  ).toEqual(['2027-01-04', '2027-01-05'])
+  ).toEqual([
+    { date: '2027-01-04', start: null, end: null },
+    { date: '2027-01-05', start: null, end: null },
+  ])
 })
 
 describe('dayMarks', () => {
   it('marks a host’s days off and lets a workspace day off win', () => {
     const marks = dayMarks(
       new Map([['2027-01-01', 'New Year’s Day']]),
-      ['2027-01-01', '2027-01-04'],
+      [{ date: '2027-01-01' }, { date: '2027-01-04' }],
       'Anna',
     )
     expect(marks.get('2027-01-01')).toEqual({
       label: 'New Year’s Day',
       hint: 'Day off: no bookings (New Year’s Day)',
       line: 'Day off · New Year’s Day',
+      tip: 'New Year’s Day: a day off for the whole workspace, such as a public holiday. Sessions can’t be booked that day unless you allow it.',
       kind: 'Day off',
     })
     expect(marks.get('2027-01-04')).toEqual({
       label: 'Not available',
       hint: 'Anna is not available',
       line: 'Anna is not available',
+      tip: 'Anna is not available that day: a day off in their exceptions under Settings → Scheduling. Clients can’t book them then.',
     })
   })
 
+  it('labels a host’s day off with its note and adds it to the tooltip', () => {
+    const mark = dayMarks(new Map(), [{ date: '2027-01-04', note: 'Vacation' }], 'Anna').get(
+      '2027-01-04',
+    )
+    expect(mark?.label).toBe('Vacation')
+    expect(mark?.hint).toBe('Anna is not available (Vacation)')
+    expect(mark?.tip).toMatch(/Clients can’t book them then\. Note: Vacation$/)
+  })
+
   it('says only "Not available" until the host’s name is known', () => {
-    expect(dayMarks(new Map(), ['2027-01-04'], '').get('2027-01-04')?.hint).toBe('Not available')
+    const mark = dayMarks(new Map(), [{ date: '2027-01-04' }], '').get('2027-01-04')
+    expect(mark?.hint).toBe('Not available')
+    expect(mark?.tip).toMatch(/^The host is not available/)
   })
 })
 

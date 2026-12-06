@@ -31,7 +31,7 @@ import {
 
 import { hasStarted, HostDot, PAST_HATCH } from './bits'
 import { BusyBlock } from './busy-block'
-import { DAY_OFF_TINT, DayKind, type DayMarks } from './day-off'
+import { DAY_OFF_TINT, DayMarkLabel, type DayMarks } from './day-off'
 import type { Hours } from './hours-menu'
 import { clipToDay, fittedHour, layoutDay, notPast, snapMinutes } from './layout'
 import { SessionPeek } from './session-peek'
@@ -270,10 +270,7 @@ export function TimeGrid({
                   {dayLabel(day)}
                 </span>
                 {dayOff && (
-                  <span title={dayOff.hint} className="truncate text-caption text-warning">
-                    <DayKind mark={dayOff} />
-                    {dayOff.label}
-                  </span>
+                  <DayMarkLabel mark={dayOff} className="truncate text-caption text-warning" />
                 )}
                 {canWrite && day >= today.date && (
                   <Tooltip>
@@ -367,7 +364,6 @@ export function TimeGrid({
               ref={index === 0 ? firstDay : undefined}
               data-day-column={day}
               data-day-off={daysOff.has(day) || undefined}
-              title={daysOff.get(day)?.hint}
               className={cn('relative grid border-l', day === today.date && 'bg-brand/5')}
               style={{ gridTemplateColumns: `repeat(${laneList.length}, minmax(0, 1fr))` }}
             >

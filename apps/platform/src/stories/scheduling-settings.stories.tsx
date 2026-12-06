@@ -1315,6 +1315,9 @@ export const ExceptionRanges: Story = {
     await expect(await popover.findByText('14 Dec – 23 Dec 2026')).toBeVisible()
     await userEvent.click(popover.getByRole('button', { name: 'Add' }))
     await expect(await within(list).findByText('14 Dec – 24 Dec 2026')).toBeVisible()
+    // An optional note for the whole range; the calendar shows it instead of "Not available".
+    await userEvent.type(canvas.getByLabelText('Note for 14 Dec – 24 Dec 2026'), 'Vacation')
+    await expect(canvas.getByLabelText('Note for 14 Dec – 24 Dec 2026')).toHaveValue('Vacation')
 
     await pick('20th')
     await expect(
@@ -1345,6 +1348,7 @@ export const ExceptionRanges: Story = {
       date: `2026-12-${String(14 + i)}`,
       start: null,
       end: null,
+      note: 'Vacation',
     }))
     await expect(savedHours().overrides).toEqual([
       ...off,

@@ -139,6 +139,18 @@ describe('exceptions', () => {
         },
       ],
     ],
+    [
+      'days off with another note apart; the note kept on each day',
+      [
+        { ...off('2026-12-23'), note: 'Vacation' },
+        { ...off('2026-12-24'), note: 'Vacation' },
+        off('2026-12-25'),
+      ],
+      [
+        { from: '2026-12-23', until: '2026-12-24', ranges: [], note: 'Vacation' },
+        { from: '2026-12-25', until: '2026-12-25', ranges: [] },
+      ],
+    ],
   ])('groups %s', (_, overrides, want) => {
     expect(exceptionsOf(overrides)).toEqual(want)
     expect(overridesOf(exceptionsOf(overrides))).toEqual(overrides)

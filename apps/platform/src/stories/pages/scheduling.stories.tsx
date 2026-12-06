@@ -777,6 +777,12 @@ const fieldValue = (id: string) => {
   return field instanceof HTMLInputElement ? field.value : null
 }
 const dayOffHeading = () => document.querySelector('[data-day-heading="2026-12-03"]')
+/** The day heading's label, whose tooltip explains the marked day. */
+const markLabel = (date: string) => {
+  const mark = document.querySelector(`[data-day-heading="${date}"] [data-day-mark]`)
+  if (!mark) throw new Error(`No day label on ${date}`)
+  return mark
+}
 const scheduleButton = () => within(document.body).getByRole('button', { name: 'Schedule' })
 
 /** A day off in the month: its name as a chip on a calm amber tint; past days add nothing, other days open the form there. */
@@ -821,10 +827,15 @@ export const WeekDayOff: Story = {
     const page = body()
     await waitFor(() => expect(dayOffHeading()).toHaveTextContent('Company outing'))
     await expect(dayOffHeading()).toHaveAttribute('data-day-off', 'true')
-    await expect(document.querySelector('[data-day-column="2026-12-03"]')).toHaveAttribute(
+    // Hovering the heading's label explains the day off in the shared tooltip, not a native title.
+    await expect(document.querySelector('[data-day-column="2026-12-03"]')).not.toHaveAttribute(
       'title',
-      'Day off: no bookings (Company outing)',
     )
+    await userEvent.hover(markLabel('2026-12-03'))
+    await expect(
+      await page.findByRole('tooltip', { name: /a day off for the whole workspace/ }),
+    ).toBeInTheDocument()
+    await userEvent.unhover(markLabel('2026-12-03'))
     // The heading's "+" opens the form that day; Schedule waits for the special-request box.
     await userEvent.click(
       page.getByRole('button', { name: /^New session on Thursday, 3 December 2026/ }),
@@ -874,13 +885,29 @@ export const WeekUnavailable: Story = {
   play: async () => {
     await waitFor(() => expect(unavailableHeading()).toHaveTextContent('Not available'))
     await expect(unavailableHeading()).toHaveAttribute('data-day-off', 'true')
-    await waitFor(() =>
-      expect(document.querySelector('[data-day-column="2026-12-04"]')).toHaveAttribute(
-        'title',
-        'Anna Muster is not available',
-      ),
-    )
+    await userEvent.hover(markLabel('2026-12-04'))
+    await expect(
+      await body().findByRole('tooltip', {
+        name: /^Anna Muster is not available that day: a day off in their exceptions/,
+      }),
+    ).toBeInTheDocument()
     await expect(dayOffHeading()).not.toHaveAttribute('data-day-off')
+  },
+}
+
+/** A host's day off with a note: the heading shows the note, its tooltip names the host and the note. */
+export const WeekUnavailableNote: Story = {
+  parameters: withState(
+    sampleState({ overrides: [{ date: '2026-12-04', start: null, end: null, note: 'Vacation' }] }),
+  ),
+  play: async () => {
+    await waitFor(() => expect(unavailableHeading()).toHaveTextContent('Vacation'))
+    await userEvent.hover(markLabel('2026-12-04'))
+    await expect(
+      await body().findByRole('tooltip', {
+        name: /^Anna Muster is not available.*Note: Vacation$/,
+      }),
+    ).toBeInTheDocument()
   },
 }
 

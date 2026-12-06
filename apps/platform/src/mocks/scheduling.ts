@@ -382,7 +382,7 @@ export type SchedulingState = {
   /** The workspace's days off (`GET /scheduling/holidays`). */
   holidays?: { date: string; name: string }[]
   /** The host's own exceptions (`GET /scheduling/hosts/:id`); no hours is the day off. */
-  overrides?: { date: string; start?: string | null; end?: string | null }[]
+  overrides?: { date: string; start?: string | null; end?: string | null; note?: string | null }[]
 }
 
 export const sampleState = (over: Partial<SchedulingState> = {}): SchedulingState => ({

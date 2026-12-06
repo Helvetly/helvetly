@@ -85,12 +85,13 @@ export function clockOptions(value: string): string[] {
   return all.toSorted()
 }
 
-/** Days off or other hours from `from` to `until` (inclusive) alike; no ranges is days off. */
-export type Exception = { from: string; until: string; ranges: Range[] }
+/** Days off or other hours from `from` to `until` (inclusive) alike; no ranges is days off. `note` is the reason. */
+export type Exception = { from: string; until: string; ranges: Range[]; note?: string }
 
 /** The longest exception, and how many saved days and time ranges a host may have (the API's caps). */
 export const MAX_EXCEPTION_DAYS = 366
 export const MAX_OVERRIDES = 400
+export const MAX_EXCEPTION_NOTE = 100
 
 const shiftDay = (date: string, days: number) => {
   const next = new Date(`${date}T00:00:00Z`)
@@ -110,31 +111,37 @@ const sameRanges = (a: readonly Range[], b: readonly Range[]) =>
   a.length === b.length &&
   a.every((range, i) => range.start === b[i]?.start && range.end === b[i]?.end)
 
-/** The saved per-day overrides as exceptions, by start: consecutive days with the same ranges are one. */
+/** The saved per-day overrides as exceptions, by start: consecutive days with the same ranges and note are one. */
 export function exceptionsOf(overrides: readonly Override[]): Exception[] {
-  const byDate = new Map<string, Range[]>()
+  const byDate = new Map<string, { ranges: Range[]; note: string }>()
   for (const one of overrides) {
-    const ranges = byDate.get(one.date) ?? []
-    if (one.start && one.end) ranges.push({ start: one.start, end: one.end })
-    byDate.set(one.date, ranges)
+    const day = byDate.get(one.date) ?? { ranges: [], note: one.note ?? '' }
+    if (one.start && one.end) day.ranges.push({ start: one.start, end: one.end })
+    byDate.set(one.date, day)
   }
   const out: Exception[] = []
   for (const date of [...byDate.keys()].toSorted()) {
-    const ranges = byDate.get(date) ?? []
+    const { ranges, note } = byDate.get(date) ?? { ranges: [], note: '' }
     const last = out.at(-1)
-    if (last && shiftDay(last.until, 1) === date && sameRanges(last.ranges, ranges))
+    if (
+      last &&
+      shiftDay(last.until, 1) === date &&
+      sameRanges(last.ranges, ranges) &&
+      (last.note ?? '') === note
+    )
       last.until = date
-    else out.push({ from: date, until: date, ranges })
+    else out.push({ from: date, until: date, ranges, ...(note ? { note } : {}) })
   }
   return out
 }
 
 /** The exceptions back as the API's overrides: a row per day, or per time range of a day. */
 export const overridesOf = (exceptions: readonly Exception[]): Override[] =>
-  exceptions.flatMap(({ from, until, ranges }) =>
+  exceptions.flatMap(({ from, until, ranges, note }) =>
     daysOf(from, until).flatMap<Override>((date) =>
-      ranges.length > 0
+      (ranges.length > 0
         ? ranges.map((range) => ({ date, start: range.start, end: range.end }))
-        : [{ date, start: null, end: null }],
+        : [{ date, start: null, end: null }]
+      ).map((one) => (note ? { ...one, note } : one)),
     ),
   )

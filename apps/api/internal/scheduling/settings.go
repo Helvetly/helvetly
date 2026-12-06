@@ -7,7 +7,9 @@ import (
 	"regexp"
 	"slices"
 	"strconv"
+	"strings"
 	"time"
+	"unicode/utf8"
 
 	"helvetly.com/api/internal/addresses"
 	"helvetly.com/api/internal/auth"
@@ -716,6 +718,16 @@ func (s *Service) putHost(w http.ResponseWriter, r *http.Request, sess store.Ses
 	if len(in.Overrides) > maxOverrides {
 		f.fail("overrides", "Use at most 400 exception days (each window of a day counts): shorten a range or remove past exceptions.")
 	}
+	for i, o := range in.Overrides {
+		if o.Note == nil {
+			continue
+		}
+		if note := strings.TrimSpace(*o.Note); note == "" {
+			in.Overrides[i].Note = nil
+		} else {
+			in.Overrides[i].Note = &note
+		}
+	}
 	for i, problem := range overrideProblems(in.Overrides) {
 		if problem != "" {
 			f.fail("overrides."+strconv.Itoa(i), problem)
@@ -751,6 +763,8 @@ func overrideProblems(overrides []store.SchedOverride) []string {
 		switch {
 		case err != nil:
 			out[i] = "Enter a date (YYYY-MM-DD)."
+		case o.Note != nil && utf8.RuneCountInString(*o.Note) > 100:
+			out[i] = "Use at most 100 characters."
 		case (o.Start == nil) != (o.End == nil) || o.Start != nil &&
 			(!clockRe.MatchString(*o.Start) || !clockRe.MatchString(*o.End) || *o.Start >= *o.End):
 			out[i] = "Enter a start before the end (HH:MM), or neither for the day off."

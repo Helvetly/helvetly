@@ -209,11 +209,12 @@ type SchedWindow struct {
 }
 
 // SchedOverride is one window of a host's own hours on a day (several make several windows); no start and end is
-// the day off.
+// the day off. Note is the host's reason ("Vacation"), nil without one.
 type SchedOverride struct {
 	Day   string  `json:"date"`
 	Start *string `json:"start"`
 	End   *string `json:"end"`
+	Note  *string `json:"note"`
 }
 
 // SchedHost is a member's scheduling profile: their zone (nil = the workspace's), whether clients may book them,
@@ -250,7 +251,7 @@ func (q Q) schedulingHosts(ctx context.Context, workspaceID, userID string) ([]S
 			'end', to_char(a.ends, 'HH24:MI')) ORDER BY a.weekday, a.starts)
 			FROM scheduling_availability a WHERE a.workspace_id = h.workspace_id AND a.user_id = h.user_id), '[]'),
 		coalesce((SELECT jsonb_agg(jsonb_build_object('date', o.day::text, 'start', to_char(o.starts, 'HH24:MI'),
-			'end', to_char(o.ends, 'HH24:MI')) ORDER BY o.day, o.starts)
+			'end', to_char(o.ends, 'HH24:MI'), 'note', o.note) ORDER BY o.day, o.starts)
 			FROM scheduling_availability_overrides o WHERE o.workspace_id = h.workspace_id AND o.user_id = h.user_id), '[]')
 		FROM scheduling_hosts h WHERE h.workspace_id = $1 AND ($2 = '' OR h.user_id = $2) ORDER BY h.user_id`, workspaceID, userID)
 	if err != nil {
@@ -286,13 +287,14 @@ func (q Q) SaveSchedulingHost(ctx context.Context, workspaceID string, h SchedHo
 			workspaceID, h.UserID, days, starts, ends); err != nil {
 			return err
 		}
-		dates, oStarts, oEnds := make([]string, len(h.Overrides)), make([]*string, len(h.Overrides)), make([]*string, len(h.Overrides))
+		n := len(h.Overrides)
+		dates, oStarts, oEnds, notes := make([]string, n), make([]*string, n), make([]*string, n), make([]*string, n)
 		for i, o := range h.Overrides {
-			dates[i], oStarts[i], oEnds[i] = o.Day, o.Start, o.End
+			dates[i], oStarts[i], oEnds[i], notes[i] = o.Day, o.Start, o.End, o.Note
 		}
-		_, err := q.db.Exec(ctx, `INSERT INTO scheduling_availability_overrides (workspace_id, user_id, day, starts, ends)
-			SELECT $1, $2, d::date, s::time, e::time FROM unnest($3::text[], $4::text[], $5::text[]) AS o(d, s, e)`,
-			workspaceID, h.UserID, dates, oStarts, oEnds)
+		_, err := q.db.Exec(ctx, `INSERT INTO scheduling_availability_overrides (workspace_id, user_id, day, starts, ends, note)
+			SELECT $1, $2, d::date, s::time, e::time, n FROM unnest($3::text[], $4::text[], $5::text[], $6::text[]) AS o(d, s, e, n)`,
+			workspaceID, h.UserID, dates, oStarts, oEnds, notes)
 		return err
 	})
 }
