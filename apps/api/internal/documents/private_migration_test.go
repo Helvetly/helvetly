@@ -173,6 +173,11 @@ func testMigrateReceiptDocument(t *testing.T, source string, legacy bool) {
 	if err := e.st.AddDocumentLink(ctx, owner.workspace, id, "expense", expense.ID, owner.user, now); err != nil {
 		t.Fatal(err)
 	}
+	if _, err := e.raw.Exec(ctx, `UPDATE documents SET tags=ARRAY['manual','customer-name','receipt'],
+		auto_tags=ARRAY['customer-name','receipt'], removed_auto_tags=ARRAY['former-customer'],
+		locked_tags=ARRAY['receipt'], filed_kind='receipt' WHERE id=$1`, id); err != nil {
+		t.Fatal(err)
+	}
 	if err := e.files.Put(ctx, key, bytes.NewBufferString(pdf), int64(len(pdf)), "application/pdf", receipt.Name); err != nil {
 		t.Fatal(err)
 	}
@@ -397,6 +402,11 @@ func testMigrateReceiptDocument(t *testing.T, source string, legacy bool) {
 	got, err := e.st.Document(ctx, owner.workspace, id)
 	if err != nil || got.Name != name || got.FolderID == nil || *got.FolderID != folder.ID || got.ObjectKey == key || len(got.Links) != 1 || got.Links[0].ID != expense.ID {
 		t.Fatalf("migrated document lost identity, placement or link: %+v (%v)", got, err)
+	}
+	var clean bool
+	if err := e.raw.QueryRow(ctx, `SELECT tags=ARRAY['manual'] AND auto_tags='{}' AND removed_auto_tags='{}'
+		AND locked_tags='{}' AND filed_kind IS NULL FROM documents WHERE id=$1`, id).Scan(&clean); err != nil || !clean {
+		t.Fatalf("migrated receipt retained automatic metadata: clean=%t (%v)", clean, err)
 	}
 	if err := e.raw.QueryRow(ctx, `SELECT receipt_origin_id FROM documents WHERE id=$1`, id).Scan(&origin); err != nil || origin != receiptID {
 		t.Fatalf("stored source receipt: %q (%v)", origin, err)

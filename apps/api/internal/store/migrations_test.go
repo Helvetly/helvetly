@@ -110,6 +110,37 @@ func TestMarkExistingPrivateDocumentEnvelopes(t *testing.T) {
 	}
 }
 
+func TestRemovePrivateDocumentAutomaticMetadata(t *testing.T) {
+	p, db := migrationProvider(t)
+	ctx := t.Context()
+	if _, err := p.UpTo(ctx, 20261206091542); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := db.Exec(ctx, `
+		INSERT INTO workspaces(id,name,created_at) VALUES ('ws','Workspace',now());
+		INSERT INTO documents(id,workspace_id,name,size,content_type,object_key,created_at,updated_at,
+			private_envelope,tags,auto_tags,removed_auto_tags,locked_tags,filed_kind)
+		SELECT id,'ws','opaque.json',32,'application/json',id,now(),now(),private,
+			ARRAY['manual','customer-name','receipt'],ARRAY['customer-name'],ARRAY['former-customer'],ARRAY['receipt'],'receipt'
+		FROM (VALUES ('doc_private',true),('doc_plain',false)) AS files(id,private);
+	`); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := p.Up(ctx); err != nil {
+		t.Fatal(err)
+	}
+	var privateClean, plainUnchanged bool
+	err := db.QueryRow(ctx, `SELECT
+		(SELECT tags=ARRAY['manual'] AND auto_tags='{}' AND removed_auto_tags='{}' AND locked_tags='{}' AND filed_kind IS NULL
+			FROM documents WHERE id='doc_private'),
+		(SELECT tags=ARRAY['manual','customer-name','receipt'] AND auto_tags=ARRAY['customer-name']
+			AND removed_auto_tags=ARRAY['former-customer'] AND locked_tags=ARRAY['receipt'] AND filed_kind='receipt'
+			FROM documents WHERE id='doc_plain')`).Scan(&privateClean, &plainUnchanged)
+	if err != nil || !privateClean || !plainUnchanged {
+		t.Fatalf("private clean=%t, plain unchanged=%t: %v", privateClean, plainUnchanged, err)
+	}
+}
+
 // TestDownUp: the squashed migration's Down removes everything its Up made, so Up runs again on the same schema.
 func TestDownUp(t *testing.T) {
 	ctx := context.Background()

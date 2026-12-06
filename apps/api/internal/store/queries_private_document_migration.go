@@ -160,7 +160,11 @@ func (q Q) ReplaceReceiptDocumentObject(ctx context.Context, workspace, expense 
     AND starts_with(f.object_key,'workspaces/' || $1 || '/expenses/' || f.expense_id || '/' || f.id || '/')
 ), moved AS (
   UPDATE documents d SET object_key=$4,name=$5,content_type='application/json',sha256=$6,size=$7,updated_at=$8,receipt_origin_id=origin.id,
-    private_envelope=true
+    private_envelope=true,
+    tags=ARRAY(SELECT t FROM unnest(d.tags) WITH ORDINALITY AS a(t,position)
+      WHERE NOT (t=ANY(d.auto_tags) OR t=ANY(d.locked_tags)) ORDER BY position),
+    auto_tags='{}',removed_auto_tags='{}',locked_tags='{}',filed_kind=NULL,
+    auto_tagged_at=NULL,record_tags_current=false
   FROM origin
   WHERE d.workspace_id=$1 AND d.id=$2 AND d.object_key=$3 AND d.deleted_at IS NULL AND NOT d.hr_private
   AND NOT `+recordFileSQL+`
