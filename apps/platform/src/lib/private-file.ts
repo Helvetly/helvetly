@@ -53,21 +53,68 @@ export function savePrivateFile(file: unknown) {
   setTimeout(() => URL.revokeObjectURL(url), 60000)
 }
 
+export async function runPrivateFileBatch<T>(
+  files: readonly T[],
+  run: (file: T) => Promise<void | false>,
+) {
+  let pending: Promise<void | false> = Promise.resolve()
+  for (const file of files) {
+    pending = pending.then((previous) => (previous === false ? false : run(file)))
+  }
+  await pending
+}
+
+function* repeatPrivateRequest<T>(request: () => Promise<T>) {
+  for (;;) yield request()
+}
+
+type DraftScanCursor = { record: string; revision: string; digest: string }
+
+export async function scanPrivateInvoiceDrafts(
+  key: File,
+  workspace: string,
+  user: string,
+  signal?: AbortSignal,
+) {
+  let after: DraftScanCursor | null = null
+  let count = 0
+  const next = async () =>
+    (await privateFileRequest(key, {
+      context: { workspace },
+      user,
+      operation: 'classifyInvoiceDraftPage',
+      csrfToken: getCsrfToken(),
+      after,
+    })) as { after: DraftScanCursor | null; classified: number; restart?: boolean }
+
+  for await (const page of repeatPrivateRequest(next)) {
+    if (signal?.aborted) return null
+    if (page.restart) return { count, restart: true }
+    count += page.classified
+    after = page.after
+    if (!after) return { count, restart: false }
+  }
+  return null
+}
+
 export async function resumePrivateRevisions(key: File, workspace: string, user: string) {
-  for (;;) {
+  const resumeNextPage = async () => {
     const pending = (await privateFileRequest(key, {
       operation: 'pendingPushes',
       context: { workspace },
       user,
     })) as { record: string; revision: string }[]
-    for (const address of pending) {
+    await runPrivateFileBatch(pending, async (address) => {
       await privateFileRequest(key, {
         operation: 'resumePush',
         context: { workspace, ...address },
         user,
         csrfToken: getCsrfToken(),
       })
-    }
-    if (pending.length < 100) return
+    })
+    return pending.length
+  }
+  for await (const count of repeatPrivateRequest(resumeNextPage)) {
+    if (count < 100) return
   }
 }

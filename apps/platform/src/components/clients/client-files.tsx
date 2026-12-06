@@ -30,7 +30,12 @@ import {
 } from '@/lib/clients'
 import { translate } from '@/lib/i18n'
 import { useCan } from '@/lib/permissions'
-import { downloadPrivateFile, privateFileUploads, uploadPrivateFile } from '@/lib/private-file'
+import {
+  downloadPrivateFile,
+  privateFileUploads,
+  runPrivateFileBatch,
+  uploadPrivateFile,
+} from '@/lib/private-file'
 import { useSession } from '@/lib/queries'
 
 const ACCEPT = '.pdf,.png,.jpg,.jpeg,.webp,.xlsx,.xls,.csv,.doc,.docx,.txt'
@@ -195,8 +200,9 @@ export function ClientFiles({ clientId }: { clientId: string }) {
       ) {
         const key = unlock.current?.files?.[0]
         if (!privateFileUploads || key?.size !== 32) throw new Error(translate('privateUnlockFile'))
-        for (const file of batch)
-          await uploadPrivateFile(file, current.workspace.id, current.user.id, null, key, clientId)
+        await runPrivateFileBatch(batch, (file) =>
+          uploadPrivateFile(file, current.workspace.id, current.user.id, null, key, clientId),
+        )
         return batch
       }
       return uploadClientFiles(clientId, batch, (progress) =>

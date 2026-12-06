@@ -12,6 +12,7 @@ import { PrivateWorkspaceRecipient } from '@/components/private-workspace-recipi
 import { getCsrfToken } from '@/lib/api'
 import { translate } from '@/lib/i18n'
 import { useCan } from '@/lib/permissions'
+import { scanPrivateInvoiceDrafts } from '@/lib/private-file'
 import { useLoadedSession } from '@/lib/queries'
 
 type Address = { workspace: string; record: string; revision: string }
@@ -211,26 +212,13 @@ function Editor({
     setBusy(true)
     setScanStatus(translate('draftScanRunning'))
     try {
-      type Cursor = { record: string; revision: string; digest: string }
-      let after: Cursor | null = null
-      let classified = 0
-      do {
-        const page = (await privateFileRequest(key, {
-          operation: 'classifyInvoiceDraftPage',
-          context: { workspace },
-          user,
-          csrfToken: getCsrfToken(),
-          after,
-        })) as { classified: number; after: Cursor | null; restart?: boolean }
-        if (controller.signal.aborted) return
-        if (page.restart) {
-          setScanStatus(translate('draftScanChanged'))
-          return
-        }
-        classified += page.classified
-        after = page.after
-      } while (after)
-      setScanStatus(translate('draftScanDone', { count: classified }))
+      const result = await scanPrivateInvoiceDrafts(key, workspace, user, controller.signal)
+      if (!result || controller.signal.aborted) return
+      setScanStatus(
+        result.restart
+          ? translate('draftScanChanged')
+          : translate('draftScanDone', { count: result.count }),
+      )
     } catch {
       if (!controller.signal.aborted) setScanStatus(translate('draftScanFailed'))
     } finally {

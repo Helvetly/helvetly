@@ -49,10 +49,10 @@ export async function exportDeductionYear(data, run) {
   const rows = []
   const seen = new Set()
   let after = null
-  do {
+  const appendNextPage = async () => {
     const page = await run({ ...data, operation: 'listExpenseSnapshotPage', after })
-    for (const item of page.items) {
-      if (item.deductionYear !== year) continue
+    await Array.fromAsync(page.items, async (item) => {
+      if (item.deductionYear !== year) return
       const { expense: e, files } = await run({
         ...data,
         operation: 'readExpenseSnapshot',
@@ -62,15 +62,19 @@ export async function exportDeductionYear(data, run) {
       if (seen.has(e.id)) throw new Error('Ambiguous deduction revisions')
       seen.add(e.id)
       const paths = []
-      for (const [index, file] of files.entries()) {
+      await Array.fromAsync(files.entries(), async ([index, file]) => {
         const safe =
-          file.name.replace(/[/\\\u0000-\u001f]/g, '-').replace(/^[. ]+|[. ]+$/g, '') || 'receipt'
+          Array.from(file.name, (char) =>
+            char === '/' || char === '\\' || char.charCodeAt(0) < 32 ? '-' : char,
+          )
+            .join('')
+            .replace(/^[. ]+|[. ]+$/g, '') || 'receipt'
         const path = 'receipts/' + (e.number || item.record) + '-' + (index + 1) + '-' + safe
         if (!/^[a-zA-Z0-9_-]+$/.test(String(e.number || item.record)))
           throw new Error('Invalid receipt path')
         await append(path, file)
         paths.push(path)
-      }
+      })
       rows.push([
         e.number,
         e.document_date,
@@ -87,9 +91,16 @@ export async function exportDeductionYear(data, run) {
         e.receipt_missing_reason,
         paths.join('; '),
       ])
-    }
-    after = page.after
-  } while (after)
+    })
+    return page.after
+  }
+  function* pages() {
+    for (;;) yield appendNextPage()
+  }
+  for await (const next of pages()) {
+    after = next
+    if (!after) break
+  }
   rows.sort((a, b) => a[1].localeCompare(b[1]) || (a[0] ?? 0) - (b[0] ?? 0))
   const name = 'private-deductions-' + year
   await append(

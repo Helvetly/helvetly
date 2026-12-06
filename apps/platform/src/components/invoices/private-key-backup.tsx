@@ -5,8 +5,8 @@ import { Input } from '@helvetly/ui/components/input'
 import { privateFileRequest } from '@helvetly/ui/lib/private-file-request'
 import { useState } from 'react'
 
-import { getCsrfToken } from '@/lib/api'
 import { translate } from '@/lib/i18n'
+import { scanPrivateInvoiceDrafts } from '@/lib/private-file'
 
 export function PrivateKeyBackup({
   workspace,
@@ -62,24 +62,13 @@ export function PrivateKeyBackup({
           setStatus(translate('done'))
           return
         }
-        type Cursor = { record: string; revision: string; digest: string }
-        let after: Cursor | null = null
-        let count = 0
-        do {
-          const page = (await privateFileRequest(key, {
-            ...request,
-            operation: 'classifyInvoiceDraftPage',
-            csrfToken: getCsrfToken(),
-            after,
-          })) as { after: Cursor | null; classified: number; restart?: boolean }
-          if (page.restart) {
-            setStatus(translate('draftScanChanged'))
-            return
-          }
-          count += page.classified
-          after = page.after
-        } while (after)
-        setStatus(translate('draftScanDone', { count }))
+        const scan = await scanPrivateInvoiceDrafts(key, workspace, user)
+        if (scan)
+          setStatus(
+            scan.restart
+              ? translate('draftScanChanged')
+              : translate('draftScanDone', { count: scan.count }),
+          )
       } else {
         const saved = localStorage.getItem(storageKey)
         const bytes = (await privateFileRequest(key, {

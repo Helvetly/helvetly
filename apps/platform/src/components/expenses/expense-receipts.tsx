@@ -54,7 +54,7 @@ import {
   type Receipt,
 } from '@/lib/expenses'
 import { translate } from '@/lib/i18n'
-import { privateFileUploads, savePrivateFile } from '@/lib/private-file'
+import { privateFileUploads, runPrivateFileBatch, savePrivateFile } from '@/lib/private-file'
 import { useSession } from '@/lib/queries'
 
 export function useReceiptUploads() {
@@ -82,7 +82,7 @@ export function useReceiptUploads() {
     const key = keyInput.current?.files?.[0]
     if (!privateFileUploads || key?.size !== 32) throw new Error(translate('privateUnlockFile'))
     const added: Receipt[] = []
-    for (const file of files) {
+    await runPrivateFileBatch(files, async (file) => {
       const receipt = (await privateFileRequest(key, {
         operation: 'uploadFile',
         receiptExpense: expenseId,
@@ -97,7 +97,7 @@ export function useReceiptUploads() {
       })) as Receipt
       added.push(receipt)
       progress(added.length / files.length)
-    }
+    })
     return added
   }
   async function openReceipt(expenseId: string, documentId: string) {

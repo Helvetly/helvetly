@@ -13,6 +13,14 @@ import {
 } from './private-envelope.mjs'
 import { privateFileLimit, readPrivateBytes, readPrivateFile } from './private-response.mjs'
 
+function* chunkOffsets(length, size) {
+  for (let offset = 0; offset < length; offset += size) yield offset
+}
+
+function* repeatAsync(operation) {
+  for (;;) yield operation()
+}
+
 function matchingKeyBackup(saved, incoming) {
   return ['spki', 'iv', 'wrapped'].every((field) => {
     const a = new Uint8Array(saved[field])
@@ -551,7 +559,7 @@ async function localOperation(data, verifiedReceipt, expenseParent) {
     const targetIdentity = bindLegacy
       ? JSON.stringify(['member', identity, data.user])
       : keyIdentity
-    for (const [i, row] of rows.entries()) {
+    await Array.fromAsync(rows.entries(), async ([i, row]) => {
       const fingerprint = new Uint8Array(await crypto.subtle.digest('SHA-256', row.spki)).toHex()
       const validate = async (wrappingIdentity) => {
         const additionalData = new TextEncoder().encode(
@@ -592,7 +600,7 @@ async function localOperation(data, verifiedReceipt, expenseParent) {
         await validate(identity)
         row.legacyWrap = true
       }
-    }
+    })
     if (data.operation === 'verifyKeyBackup') {
       const saved = await Promise.all(addresses.map((address) => read('keys', address)))
       if (saved.some((row, index) => !row || !matchingKeyBackup(row, rows[index])))
@@ -1124,20 +1132,23 @@ async function localOperation(data, verifiedReceipt, expenseParent) {
           if (manifest.type !== 'expense' || ![1, 2, 3].includes(manifest.version))
             throw new Error('Invalid expense')
           const parts = {}
-          for (const receipt of manifest.version === 2 ? manifest.receipts : []) {
-            for (const part of receipt.parts) {
-              const address = part.record + '/' + part.revision
-              if (!Object.hasOwn(parts, address))
-                parts[address] = await localOperation(
-                  {
-                    ...data,
-                    context: { workspace, record: part.record, revision: part.revision },
-                  },
-                  undefined,
-                  data.context,
-                )
-            }
-          }
+          await Array.fromAsync(
+            manifest.version === 2 ? manifest.receipts : [],
+            async (receipt) => {
+              await Array.fromAsync(receipt.parts, async (part) => {
+                const address = part.record + '/' + part.revision
+                if (!Object.hasOwn(parts, address))
+                  parts[address] = await localOperation(
+                    {
+                      ...data,
+                      context: { workspace, record: part.record, revision: part.revision },
+                    },
+                    undefined,
+                    data.context,
+                  )
+              })
+            },
+          )
           if (Object.keys(parts).length) {
             body = JSON.stringify({ grant: packed.toBase64(), parts })
             contentType = 'application/json'
@@ -1877,7 +1888,7 @@ async function readPrivateFileParts(data, selected) {
   )
     throw new Error('Invalid receipt size')
   const bytes = new Uint8Array(file.size)
-  for (const [i, { record, revision }] of parts.entries()) {
+  await Array.fromAsync(parts.entries(), async ([i, { record, revision }]) => {
     const chunk = new Uint8Array(
       await localOperation(
         {
@@ -1894,7 +1905,7 @@ async function readPrivateFileParts(data, selected) {
     if (chunk.length !== Math.min(chunkSize, file.size - offset))
       throw new Error('Incomplete receipt')
     bytes.set(chunk, offset)
-  }
+  })
   if (new Uint8Array(await crypto.subtle.digest('SHA-256', bytes)).toHex() !== sha256)
     throw new Error('Receipt verification failed')
   return new File([bytes], file.name, {
@@ -1904,12 +1915,12 @@ async function readPrivateFileParts(data, selected) {
 }
 async function copyPrivateFileParts(data, bytes) {
   const parts = []
-  for (let offset = 0; offset < bytes.length; offset += 512 * 1024) {
+  await Array.fromAsync(chunkOffsets(bytes.length, 512 * 1024), async (offset) => {
     const chunk = bytes.subarray(offset, offset + 512 * 1024)
     parts.push(
       await copySnapshotBytes(data, data.operation === 'copyExpense' ? 'receipt' : 'file', chunk),
     )
-  }
+  })
   return parts
 }
 async function privateNumberUsed(data, tag) {
@@ -2102,7 +2113,7 @@ async function runOperation(data) {
         throw new Error('Invalid revision listing')
       let classified = 0
       let previous = data.after
-      for (const { record, revision } of addresses) {
+      await Array.fromAsync(addresses, async ({ record, revision }) => {
         if (
           previous &&
           (record < previous.record ||
@@ -2124,7 +2135,7 @@ async function runOperation(data) {
           ),
         )
         previous = { record, revision }
-      }
+      })
       if (addresses.length < 100) {
         const digestResponse = await fetch('/api/v1/private-records/' + workspace + '?digest=1', {
           cache: 'no-store',
@@ -2172,7 +2183,7 @@ async function runOperation(data) {
       if (!Array.isArray(rows) || rows.length > 100) throw new Error('Invalid expense listing')
       const items = []
       let previous = data.after
-      for (const { record, revision } of rows) {
+      await Array.fromAsync(rows, async ({ record, revision }) => {
         if (
           previous &&
           (record < previous.record ||
@@ -2189,9 +2200,9 @@ async function runOperation(data) {
         try {
           manifest = JSON.parse(new TextDecoder().decode(bytes))
         } catch {
-          continue
+          return
         }
-        if (manifest?.type !== 'expense') continue
+        if (manifest?.type !== 'expense') return
         if (![1, 2, 3].includes(manifest.version) || typeof manifest.expense?.id !== 'string')
           throw new Error('Invalid expense')
         const expense = manifest.expense
@@ -2200,7 +2211,7 @@ async function runOperation(data) {
             ? expense.document_date.slice(0, 4)
             : null
         items.push({ record, revision, label: expense.supplier_name || expense.id, deductionYear })
-      }
+      })
       result = { items, after: rows.length === 100 ? previous : null }
       break
     }
@@ -2217,7 +2228,7 @@ async function runOperation(data) {
       const history = new Map(),
         parents = new Set()
       let cursor = ''
-      do {
+      for await (const more of repeatAsync(async () => {
         const query = new URLSearchParams(cursor)
         query.set('resource', 'invoice-settings')
         const response = await fetch('/api/v1/private-records/' + workspace + '?' + query, {
@@ -2229,16 +2240,16 @@ async function runOperation(data) {
         const { data: addresses } = await response.json()
         if (!Array.isArray(addresses) || addresses.length > 100)
           throw new Error('Invalid revision listing')
-        for (const { record, revision } of addresses) {
+        await Array.fromAsync(addresses, async ({ record, revision }) => {
           const context = { workspace, record, revision }
           const bytes = await localOperation({ ...data, context, operation: 'pull' })
           let manifest
           try {
             manifest = JSON.parse(new TextDecoder().decode(bytes))
           } catch {
-            continue
+            return
           }
-          if (manifest?.type !== 'invoice-settings') continue
+          if (manifest?.type !== 'invoice-settings') return
           const address = record + '/' + revision
           if (history.has(address)) throw new Error('Duplicate settings revision')
           history.set(address, {
@@ -2246,7 +2257,7 @@ async function runOperation(data) {
             parent: manifest.previous_revision && record + '/' + manifest.previous_revision,
           })
           if (manifest.previous_revision) parents.add(record + '/' + manifest.previous_revision)
-        }
+        })
         const last = addresses.at(-1)
         const next =
           addresses.length === 100
@@ -2255,7 +2266,10 @@ async function runOperation(data) {
             : ''
         if (next && next <= cursor) throw new Error('Invalid revision cursor')
         cursor = next
-      } while (cursor)
+        return cursor
+      })) {
+        if (!more) break
+      }
       if (
         [checkpoint, data.otherCheckpoint].some(
           (anchor) =>
@@ -2395,14 +2409,14 @@ async function runOperation(data) {
         break
       }
       const parts = []
-      for (const { record, revision } of addresses) {
+      await Array.fromAsync(addresses, async ({ record, revision }) => {
         const bytes = new Uint8Array(
           await pull({ workspace: data.context.workspace, record, revision }),
         )
         if (!bytes.length || bytes.length > 512 * 1024)
           throw new Error('Invalid settings logo part')
         parts.push(bytes)
-      }
+      })
       let logo = null
       if (parts.length) {
         const header = parts[0]
@@ -2438,35 +2452,38 @@ async function runOperation(data) {
         parts: await copyPrivateFileParts(data, bytes),
       }
       const attachments = new Map()
-      for (const payment of [...(invoice.payments ?? []), ...(invoice.refunds ?? [])]) {
-        for (const doc of payment.documents ?? []) {
-          if (attachments.has(doc.id)) continue
-          if (
-            typeof doc.id !== 'string' ||
-            !/^[a-zA-Z0-9_-]+$/.test(doc.id) ||
-            !Number.isSafeInteger(doc.size) ||
-            doc.size < 1 ||
-            doc.size > 25 * 1024 * 1024
-          )
-            throw new Error('Invalid payment document')
-          const attachmentResponse = await migrationSource(
-            data,
-            '/api/v1/documents/' + doc.id + '/content',
-          )
-          const attachmentBytes = await readPrivateBytes(attachmentResponse, doc.size)
-          const sha256 = new Uint8Array(
-            await crypto.subtle.digest('SHA-256', attachmentBytes),
-          ).toHex()
-          const etag = attachmentResponse.headers.get('ETag')
-          if (attachmentBytes.length !== doc.size || (etag && etag !== '"' + sha256 + '"'))
-            throw new Error('Payment document changed')
-          attachments.set(doc.id, {
-            file: { ...doc, created_at: payment.created_at },
-            sha256,
-            parts: await copyPrivateFileParts(data, attachmentBytes),
+      await Array.fromAsync(
+        [...(invoice.payments ?? []), ...(invoice.refunds ?? [])],
+        async (payment) => {
+          await Array.fromAsync(payment.documents ?? [], async (doc) => {
+            if (attachments.has(doc.id)) return
+            if (
+              typeof doc.id !== 'string' ||
+              !/^[a-zA-Z0-9_-]+$/.test(doc.id) ||
+              !Number.isSafeInteger(doc.size) ||
+              doc.size < 1 ||
+              doc.size > 25 * 1024 * 1024
+            )
+              throw new Error('Invalid payment document')
+            const attachmentResponse = await migrationSource(
+              data,
+              '/api/v1/documents/' + doc.id + '/content',
+            )
+            const attachmentBytes = await readPrivateBytes(attachmentResponse, doc.size)
+            const sha256 = new Uint8Array(
+              await crypto.subtle.digest('SHA-256', attachmentBytes),
+            ).toHex()
+            const etag = attachmentResponse.headers.get('ETag')
+            if (attachmentBytes.length !== doc.size || (etag && etag !== '"' + sha256 + '"'))
+              throw new Error('Payment document changed')
+            attachments.set(doc.id, {
+              file: { ...doc, created_at: payment.created_at },
+              sha256,
+              parts: await copyPrivateFileParts(data, attachmentBytes),
+            })
           })
-        }
-      }
+        },
+      )
       if (
         JSON.stringify((await (await migrationSource(data, base)).json()).data) !==
         JSON.stringify(invoice)
@@ -2795,7 +2812,7 @@ async function runOperation(data) {
         const files = await sourceReceipts()
         if (!Array.isArray(files) || files.length !== manifest.receipts.length)
           throw new Error('Expense receipts changed since copy')
-        for (const [index, file] of files.entries()) {
+        await Array.fromAsync(files.entries(), async ([index, file]) => {
           const restored = manifest.receipts[index]
           const original = await readExpenseReceiptSource(data, path, file)
           if (
@@ -2805,7 +2822,7 @@ async function runOperation(data) {
             throw new Error('Expense receipt changed since copy')
           await readPrivateFileParts(data, restored)
           receiptDigests.set(file.id, original.sha256)
-        }
+        })
         const latest = await migrationSource(data, path)
         if (
           JSON.stringify(await sourceReceipts()) !== JSON.stringify(files) ||
@@ -2882,7 +2899,7 @@ async function runOperation(data) {
           })
           senderFingerprint = signer.reviewFingerprint
         }
-        for (const [index, document] of documents.entries()) {
+        await Array.fromAsync(documents.entries(), async ([index, document]) => {
           const expectedReceiptDigest = receiptDigests.get(document.receipt)
           if (!document.migrated)
             await runOperation({
@@ -2916,7 +2933,7 @@ async function runOperation(data) {
             }),
           )
           rotatedLinks.push(...recovered)
-        }
+        })
         version = await runOperation({
           ...data,
           operation: 'verifyExpenseDraftCopy',
@@ -2995,7 +3012,9 @@ async function runOperation(data) {
         }
         if (data.includeFiles) {
           result.files = []
-          for (const receipt of receipts) result.files.push(await readReceipt(receipt))
+          await Array.fromAsync(receipts, async (receipt) => {
+            result.files.push(await readReceipt(receipt))
+          })
         }
         break
       }
@@ -3063,7 +3082,7 @@ async function runOperation(data) {
       }
       const approvalTrail = await readTrail()
       const receipts = []
-      for (const file of files) {
+      await Array.fromAsync(files, async (file) => {
         const {
           file: original,
           bytes,
@@ -3072,7 +3091,7 @@ async function runOperation(data) {
         } = await readExpenseReceiptSource(data, base, file)
         const parts = await copyPrivateFileParts(data, bytes)
         receipts.push({ file: original, sha256, parts, sourceDigestVerified })
-      }
+      })
       if (
         JSON.stringify(await readTrail()) !== JSON.stringify(approvalTrail) ||
         JSON.stringify(await list()) !== JSON.stringify(files) ||
@@ -3107,14 +3126,14 @@ async function runOperation(data) {
         const bytes = await readPrivateBytes(image, 2 * 1024 * 1024)
         if (!bytes.length || bytes.length > 2 * 1024 * 1024)
           throw new Error('Invalid settings logo')
-        for (let offset = 0; offset < bytes.length; offset += 512 * 1024) {
+        await Array.fromAsync(chunkOffsets(bytes.length, 512 * 1024), async (offset) => {
           const address = await copySnapshotBytes(
             { ...data, logoFileId: settings.logo_file_id },
             'logo',
             bytes.subarray(offset, offset + 512 * 1024),
           )
           logo.push(address)
-        }
+        })
       }
       if (data.startEmpty !== true && JSON.stringify(await source()) !== JSON.stringify(settings))
         throw new Error('Invoice settings changed during copy')
@@ -3153,11 +3172,11 @@ async function runOperation(data) {
       const tags = []
       let count = 0
       let after = ''
-      for (;;) {
+      for await (const more of repeatAsync(async () => {
         const { data: rows } = await read('?after=' + encodeURIComponent(after))
         if (!Array.isArray(rows) || rows.length > 100)
           throw new Error('Invalid numbering inventory')
-        for (const { id, number } of rows) {
+        await Array.fromAsync(rows, async ({ id, number }) => {
           if (
             typeof id !== 'string' ||
             !/^[a-zA-Z0-9_-]+$/.test(id) ||
@@ -3173,7 +3192,7 @@ async function runOperation(data) {
           digest = new Uint8Array(await crypto.subtle.digest('SHA-256', input))
           after = id
           count++
-        }
+        })
         if (data.operation !== 'verifyLegacyInvoiceNumbers' && rows.length) {
           tags.push(
             ...(await localOperation({
@@ -3183,7 +3202,9 @@ async function runOperation(data) {
             })),
           )
         }
-        if (rows.length < 100) break
+        return rows.length === 100
+      })) {
+        if (!more) break
       }
       if (digest.toHex() !== snapshot || (await read('?digest=1')).digest !== snapshot)
         throw new Error('Invoice number inventory changed')
@@ -3192,7 +3213,7 @@ async function runOperation(data) {
         for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return a[i] - b[i]
         return 0
       })
-      for (let i = 0; i < tags.length; i += 100) {
+      await Array.fromAsync(chunkOffsets(tags.length, 100), async (i) => {
         const response = await fetch(path, {
           method: 'PUT',
           redirect: 'error',
@@ -3211,7 +3232,7 @@ async function runOperation(data) {
           response.headers.get('X-Helvetly-User') !== data.user
         )
           throw new Error('Historical number reservation failed')
-      }
+      })
       if (tags.length && (await read('?digest=1')).digest !== snapshot)
         throw new Error('Invoice number inventory changed during reservation')
       if (data.operation === 'cutoverInvoiceNumbers') {

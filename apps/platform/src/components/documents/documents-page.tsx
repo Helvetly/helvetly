@@ -156,6 +156,7 @@ import {
   downloadPrivateFile,
   privateFileUploads,
   resumePrivateRevisions,
+  runPrivateFileBatch,
   uploadPrivateFile,
 } from '@/lib/private-file'
 import { authConfigQuery, useSession } from '@/lib/queries'
@@ -691,18 +692,18 @@ export function DocumentsPage() {
     if (!privateDocuments) return downloadFiles(ids)
     const key = unlockPicker.current?.files?.[0]
     try {
-      for (const id of ids) {
+      await runPrivateFileBatch(ids, async (id) => {
         const file = (await docsApi.downloadInfo(id)).data
         if (file.private_envelope === false) {
           downloadFiles([id])
-          continue
+          return
         }
         if (!privateFileUploads || !key || key.size !== 32 || !session?.workspace.id) {
           toast.error(translate('privateUnlockFile'))
-          return
+          return false
         }
         await downloadPrivateFile(id, file.name, session.workspace.id, session.user.id, key)
-      }
+      })
     } catch (error) {
       docError(error)
     }
@@ -1868,14 +1869,15 @@ export function DocumentsPage() {
               setPrivateBatch(null)
               if (!approved || !canWrite) return
               try {
-                for (const file of privateBatch.files)
-                  await uploadPrivateFile(
+                await runPrivateFileBatch(privateBatch.files, (file) =>
+                  uploadPrivateFile(
                     file,
                     privateBatch.workspace,
                     privateBatch.user,
                     privateBatch.target,
                     privateBatch.key,
-                  )
+                  ),
+                )
               } catch (error) {
                 docError(error)
               } finally {
