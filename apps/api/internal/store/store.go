@@ -33,14 +33,14 @@ var ErrNotFound = pgx.ErrNoRows
 // Store runs queries on the pool (the embedded Q) or in a transaction (Tx).
 type Store struct {
 	Q
-	pool        *pgxpool.Pool
-	privateOnly bool
+	pool *pgxpool.Pool
 }
 
-func (s *Store) PrivateOnly() bool { return s.privateOnly }
+func (q Q) PrivateOnly() bool { return q.privateOnly }
 
 // Q runs the queries on a pool or a transaction.
 type Q struct {
+	privateOnly bool
 	db          dbtx
 	adminAlerts bool
 	admission   Admission
@@ -112,7 +112,7 @@ func open(ctx context.Context, url string, privateOnly bool) (*Store, error) {
 		pool.Close()
 		return nil, err
 	}
-	return &Store{Q: Q{db: pool}, pool: pool, privateOnly: privateOnly}, nil
+	return &Store{Q: Q{db: pool, privateOnly: privateOnly}, pool: pool}, nil
 }
 
 // The numbered migrations 00001 to lastLegacyVersion were squashed into the migration baselineVersion, which creates

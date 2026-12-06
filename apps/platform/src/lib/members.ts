@@ -35,7 +35,7 @@ export type InvitationPreview = {
   invited_by: string
   email: string
   role: string
-  status: 'open' | 'expired' | 'used'
+  status: 'open' | 'expired' | 'used' | 'accepted'
 }
 export type WorkspaceItem = {
   id: string

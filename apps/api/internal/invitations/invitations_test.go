@@ -22,6 +22,8 @@ import (
 	"helvetly.com/api/internal/auth"
 	"helvetly.com/api/internal/config"
 	hmail "helvetly.com/api/internal/mail"
+	"helvetly.com/api/internal/members"
+	"helvetly.com/api/internal/permissions"
 	"helvetly.com/api/internal/store"
 	"helvetly.com/api/internal/store/storetest"
 )
@@ -64,6 +66,11 @@ func newEnv(t *testing.T, withMail bool) *env {
 	t.Helper()
 	t.Parallel()
 	st, _ := storetest.New(t)
+	return testEnv(t, st, withMail)
+}
+
+func testEnv(t *testing.T, st *store.Store, withMail bool) *env {
+	t.Helper()
 	discard := slog.New(slog.NewTextHandler(io.Discard, nil))
 	a, err := auth.New(config.Config{PublicURL: "https://helvetly.example.com", SecretKey: bytes.Repeat([]byte{7}, 32),
 		SessionTTL: time.Hour}, st, discard)
@@ -76,11 +83,20 @@ func newEnv(t *testing.T, withMail bool) *env {
 		m = e.mail
 	}
 	mux := http.NewServeMux()
-	a.Register(mux)
+	if st.PrivateOnly() {
+		a.RegisterPrivate(mux)
+		members.New(st, a, discard).Register(mux)
+	} else {
+		a.Register(mux)
+	}
 	svc := New(st, a, m, "https://helvetly.example.com", discard)
 	svc.SetSeats(e.seats)
 	svc.Register(mux)
-	e.srv = httptest.NewServer(mux)
+	var handler http.Handler = mux
+	if st.PrivateOnly() {
+		handler = permissions.Guard(a, handler)
+	}
+	e.srv = httptest.NewServer(handler)
 	t.Cleanup(e.srv.Close)
 	return e
 }

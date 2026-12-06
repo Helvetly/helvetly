@@ -214,8 +214,13 @@ export const billingKeys = {
 export const fetchBilling = async () =>
   (await request<{ data: Billing }>(withZone('/billing'))).data
 
-export function useBilling(refetchInterval: number | false = false) {
-  return useQuery({ queryKey: billingKeys.overview, queryFn: fetchBilling, refetchInterval })
+export function useBilling(refetchInterval: number | false = false, enabled = true) {
+  return useQuery({
+    queryKey: billingKeys.overview,
+    queryFn: fetchBilling,
+    refetchInterval,
+    enabled,
+  })
 }
 
 /** The offer on sale, as the public pricing page reads it: plans, prices, features and allowances for one person. */

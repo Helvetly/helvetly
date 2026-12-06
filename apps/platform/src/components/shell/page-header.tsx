@@ -13,7 +13,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@helvetly/ui/components/dropdown-menu'
-import { SidebarTrigger } from '@helvetly/ui/components/sidebar'
+import { SidebarTrigger, useSidebarIfAny } from '@helvetly/ui/components/sidebar'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@helvetly/ui/components/tooltip'
 import { ariaKeyShortcuts } from '@helvetly/ui/lib/shortcuts'
 import { cn } from '@helvetly/ui/lib/utils'
@@ -201,6 +201,7 @@ export function PageHeader({
   // A person who cannot change this page's records gets no "New …" button.
   const writable = useCanWriteHere()
   const apple = useApple()
+  const sidebar = useSidebarIfAny()
   const runPrimary = onPrimary ?? soon(translate('dynamicIs', { primary: primary }))
   usePublishPrimary(primary && writable ? primary : undefined, runPrimary)
   const saveView = (
@@ -239,19 +240,21 @@ export function PageHeader({
     >
       {/* Collapses the sidebar to an icon rail (also ⌘B / Ctrl+B). Hidden where it can't act: phones
           use Menu in the bottom bar, and tablets (the layout's RAIL range, 768–1023px) are always a rail. */}
-      <Tooltip>
-        <TooltipTrigger asChild>
-          <SidebarTrigger
-            data-header-fixed
-            aria-label={translate('toggleSidebar')}
-            aria-keyshortcuts={ariaKeyShortcuts(SHORTCUTS.sidebar.keys, apple)}
-            className="-ml-1 shrink-0 text-muted-foreground hover:text-foreground max-lg:hidden [&_svg]:size-[18px]! [&_svg]:stroke-[1.5]"
-          />
-        </TooltipTrigger>
-        <TooltipContent side="bottom">
-          <WithShortcut label={translate('toggleSidebar')} id="sidebar" />
-        </TooltipContent>
-      </Tooltip>
+      {sidebar && (
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <SidebarTrigger
+              data-header-fixed
+              aria-label={translate('toggleSidebar')}
+              aria-keyshortcuts={ariaKeyShortcuts(SHORTCUTS.sidebar.keys, apple)}
+              className="-ml-1 shrink-0 text-muted-foreground hover:text-foreground max-lg:hidden [&_svg]:size-[18px]! [&_svg]:stroke-[1.5]"
+            />
+          </TooltipTrigger>
+          <TooltipContent side="bottom">
+            <WithShortcut label={translate('toggleSidebar')} id="sidebar" />
+          </TooltipContent>
+        </Tooltip>
+      )}
       {/* One tab is no choice and needs no label: the sidebar already says where you are. The name
           stays for screen readers. */}
       {title !== undefined && <h1 className="sr-only">{title}</h1>}
@@ -376,7 +379,7 @@ export function PageHeader({
         {actions}
         {primary && writable && (
           // On phones the bottom bar's "+" is this button.
-          <span className="contents max-md:hidden">
+          <span className={cn('contents', sidebar && 'max-md:hidden')}>
             <PrimaryButton label={primary} onClick={runPrimary} menu={primaryMenu} />
           </span>
         )}

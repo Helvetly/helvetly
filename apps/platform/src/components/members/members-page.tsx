@@ -77,13 +77,14 @@ export function MembersPage() {
   const filter = parseTeamFilter(query)
   const tab = filter.invited ? 1 : 0
   const [search, setSearch] = useState(filter.search)
-  const role = useSession().data?.role ?? ''
+  const session = useSession().data
+  const role = session?.role ?? ''
   const manager = canManage(role)
   const members = useMembers()
   const invitations = useInvitations()
   const changeRole = useChangeRole()
   const remove = useRemoveMember()
-  const billing = useBilling().data
+  const billing = useBilling(false, !session?.private_preview).data
   const resend = useResendInvitation()
   const revoke = useRevokeInvitation()
   const [inviting, setInviting] = useState(false)
@@ -268,6 +269,7 @@ export function MembersPage() {
       {inviting && (
         <InviteDialog
           actorRole={role}
+          privatePreview={session?.private_preview}
           onClose={() => setInviting(false)}
           onInvited={(created) =>
             setLinks((current) => ({ ...current, [created.id]: created.url }))

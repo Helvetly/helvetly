@@ -287,7 +287,7 @@ func (s *Service) revoke(w http.ResponseWriter, r *http.Request, sess store.Sess
 	return nil
 }
 
-func (s *Service) preview(w http.ResponseWriter, r *http.Request, _ store.Session) error {
+func (s *Service) preview(w http.ResponseWriter, r *http.Request, sess store.Session) error {
 	inv, err := s.db.InvitationByToken(r.Context(), hash(r.URL.Query().Get("token")))
 	if err != nil {
 		return err
@@ -299,6 +299,13 @@ func (s *Service) preview(w http.ResponseWriter, r *http.Request, _ store.Sessio
 	status := "open"
 	if inv.AcceptedAt != nil || inv.RevokedAt != nil {
 		status = "used"
+		if s.db.PrivateOnly() && inv.RevokedAt == nil && inv.AcceptedBy == sess.User.ID {
+			if _, err := s.db.MemberRole(r.Context(), inv.WorkspaceID, sess.User.ID); err == nil {
+				status = "accepted"
+			} else if !errors.Is(err, store.ErrNotFound) {
+				return err
+			}
+		}
 	} else if !inv.ExpiresAt.After(time.Now()) {
 		status = "expired"
 	}

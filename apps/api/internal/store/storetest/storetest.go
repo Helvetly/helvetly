@@ -28,6 +28,17 @@ var (
 // New returns a store on a fresh database, and a pool on the same database for raw SQL in the test.
 func New(t *testing.T) (*store.Store, *pgxpool.Pool) {
 	t.Helper()
+	return newDatabase(t, false)
+}
+
+// NewPrivate returns a fresh database migrated with the compact schema.
+func NewPrivate(t *testing.T) (*store.Store, *pgxpool.Pool) {
+	t.Helper()
+	return newDatabase(t, true)
+}
+
+func newDatabase(t *testing.T, privateOnly bool) (*store.Store, *pgxpool.Pool) {
+	t.Helper()
 	ctx := context.Background()
 	base := os.Getenv("HELVETLY_TEST_DATABASE_URL")
 	if base == "" {
@@ -46,12 +57,18 @@ func New(t *testing.T) (*store.Store, *pgxpool.Pool) {
 		t.Fatal(err)
 	}
 	t.Cleanup(admin.Close)
-	templateOnce.Do(func() { templateName, templateErr = migratedTemplate(ctx, admin, *u) })
-	if templateErr != nil {
-		t.Fatalf("test template database (is Postgres up? `pnpm infra:up`): %v", templateErr)
-	}
 	name := randomName("test_")
-	if _, err := admin.Exec(ctx, "CREATE DATABASE "+name+" TEMPLATE "+templateName); err != nil {
+	create := "CREATE DATABASE " + name
+	open := store.OpenPrivate
+	if !privateOnly {
+		templateOnce.Do(func() { templateName, templateErr = migratedTemplate(ctx, admin, *u) })
+		if templateErr != nil {
+			t.Fatalf("test template database (is Postgres up? `pnpm infra:up`): %v", templateErr)
+		}
+		create += " TEMPLATE " + templateName
+		open = store.Open
+	}
+	if _, err := admin.Exec(ctx, create); err != nil {
 		t.Fatalf("create test database: %v", err)
 	}
 	// Registered before the pools below, so it runs after they close; FORCE ends any connection still open.
@@ -64,7 +81,7 @@ func New(t *testing.T) (*store.Store, *pgxpool.Pool) {
 	u.Path = "/" + name
 	q.Set("pool_max_conns", "2")
 	u.RawQuery = q.Encode()
-	s, err := store.Open(ctx, u.String())
+	s, err := open(ctx, u.String())
 	if err != nil {
 		t.Fatal(err)
 	}

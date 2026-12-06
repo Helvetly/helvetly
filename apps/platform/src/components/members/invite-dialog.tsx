@@ -43,10 +43,12 @@ const ROLE_TEXT: Record<Role, string> = {
  */
 export function InviteDialog({
   actorRole,
+  privatePreview = false,
   onClose,
   onInvited,
 }: {
   actorRole: string
+  privatePreview?: boolean
   onClose: () => void
   onInvited?: (created: InvitationCreated) => void
 }) {
@@ -59,7 +61,7 @@ export function InviteDialog({
   const [problem, setProblem] = useState<string | null>(null)
   const [created, setCreated] = useState<InvitationCreated | null>(null)
   const invite = useInvite()
-  const billing = useBilling().data
+  const billing = useBilling(false, !privatePreview).data
   const cost = billing && seatCostLabel(billing)
 
   const submit = (event: FormEvent) => {

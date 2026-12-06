@@ -99,7 +99,11 @@ func (q Q) SetMemberRole(ctx context.Context, workspaceID, userID, role string, 
 // RemoveMember also ends the person's sessions and API tokens in that workspace (a token would come back to life if
 // they were invited again).
 func (q Q) RemoveMember(ctx context.Context, workspaceID, userID string) error {
-	for _, table := range []string{"sessions", "api_tokens"} {
+	tables := []string{"sessions"}
+	if !q.PrivateOnly() {
+		tables = append(tables, "api_tokens")
+	}
+	for _, table := range tables {
 		if _, err := q.db.Exec(ctx, `DELETE FROM `+table+` WHERE workspace_id = $1 AND user_id = $2`, workspaceID, userID); err != nil {
 			return err
 		}
@@ -109,14 +113,17 @@ func (q Q) RemoveMember(ctx context.Context, workspaceID, userID string) error {
 }
 
 func (q Q) UserWorkspaces(ctx context.Context, userID string) ([]WorkspaceRole, error) {
-	rows, err := q.db.Query(ctx, `SELECT w.id, w.name, m.role, w.logo_file_id,
-			CASE WHEN b.workspace_id IS NULL THEN NULL
+	plan, billing := "NULL::text", ""
+	if !q.PrivateOnly() {
+		plan = `CASE WHEN b.workspace_id IS NULL THEN NULL
 			     WHEN b.status IN ('active', 'trialing', 'past_due') AND b.plan <> ''
 			          AND (b.plan_expires_at IS NULL OR now() < b.plan_expires_at) THEN b.plan
-			     ELSE '' END
-		FROM workspace_members m JOIN workspaces w ON w.id = m.workspace_id
-		LEFT JOIN workspace_billing b ON b.workspace_id = w.id
-		WHERE m.user_id = $1 ORDER BY lower(w.name), w.id`, userID)
+			     ELSE '' END`
+		billing = " LEFT JOIN workspace_billing b ON b.workspace_id = w.id"
+	}
+	rows, err := q.db.Query(ctx, `SELECT w.id, w.name, m.role, w.logo_file_id, `+plan+`
+		FROM workspace_members m JOIN workspaces w ON w.id = m.workspace_id`+billing+`
+		WHERE m.user_id = $1 AND w.deleted_at IS NULL ORDER BY lower(w.name), w.id`, userID)
 	if err != nil {
 		return nil, err
 	}

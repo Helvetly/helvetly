@@ -50,6 +50,22 @@ export function AcceptInvitation() {
         action={null}
       />
     )
+  } else if (invitation.status === 'accepted') {
+    body = (
+      <State
+        icon={<UserPlus />}
+        title={invitation.workspace_name}
+        text={error ? errorMessage(error) : ''}
+        action={
+          <Button
+            disabled={accept.isPending}
+            onClick={() => accept.mutate(token, { onSuccess: () => router.replace('/') })}
+          >
+            {translate('continue')}
+          </Button>
+        }
+      />
+    )
   } else {
     body = (
       <State

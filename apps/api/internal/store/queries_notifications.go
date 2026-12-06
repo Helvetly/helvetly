@@ -44,6 +44,10 @@ type EventDefaults struct{ Bell, Email, EmailOffered bool }
 // Notify writes the event for each recipient who has the bell or (when the event emails) the email on, in the
 // caller's transaction. An email that is off or not offered is marked done at once.
 func (q Q) Notify(ctx context.Context, workspaceID, event string, data map[string]any, d EventDefaults, to NotifyTo, now time.Time) error {
+	// Compact workspaces have no server-side notification log.
+	if q.PrivateOnly() {
+		return nil
+	}
 	_, err := q.db.Exec(ctx, `
 		WITH r AS (
 			SELECT u.id,
