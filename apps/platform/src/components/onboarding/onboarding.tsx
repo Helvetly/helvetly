@@ -42,6 +42,7 @@ import {
   inputClass,
 } from '@/components/clients/fields'
 import { useHeidi } from '@/components/heidi/heidi-provider'
+import { PrivateDevicePanel } from '@/components/private-device-panel'
 import { BankFields } from '@/components/settings/bank-fields'
 import { HelpTip } from '@/components/settings/help-tip'
 import { NumberFormatField } from '@/components/settings/number-format-field'
@@ -139,6 +140,7 @@ export function WelcomePage({ session }: { session: Session }) {
   const heading = useRef<HTMLHeadingElement>(null)
   const scroller = useRef<HTMLDivElement>(null)
   const [chosenTarget, setTarget] = useState<string | null>(null)
+  const [recoveryFile, setRecoveryFile] = useState<File>()
   const target = session.plan_choice_required
     ? PLAN_PICKER_PATH
     : (chosenTarget ?? safeNextPath(searchParams.get('next')))
@@ -376,10 +378,19 @@ export function WelcomePage({ session }: { session: Session }) {
                   <Button
                     type="button"
                     variant="outline"
-                    onClick={() => savePrivateFile(createPrivateRecoveryFile())}
+                    onClick={() => {
+                      const key = recoveryFile ?? createPrivateRecoveryFile()
+                      setRecoveryFile(key)
+                      savePrivateFile(key)
+                    }}
                   >
                     {translate('privateRecoveryCodeDownload')}
                   </Button>
+                  <PrivateDevicePanel
+                    key={session.user.id}
+                    user={session.user.id}
+                    file={recoveryFile}
+                  />
                 </div>
               )}
               {step === 'company' && (

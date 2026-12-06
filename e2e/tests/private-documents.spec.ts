@@ -395,7 +395,27 @@ test('private Documents upload requires an unlock file and downloads the origina
   const legacyItem = await legacyDownload
   expect(legacyItem.suggestedFilename()).toBe(legacy.name)
   expect(await readFile((await legacyItem.path())!)).toEqual(legacy.buffer)
+  const device = await page.context().newCDPSession(page)
+  await device.send('WebAuthn.enable')
+  await device.send('WebAuthn.addVirtualAuthenticator', {
+    options: {
+      protocol: 'ctap2',
+      ctap2Version: 'ctap2_1',
+      transport: 'internal',
+      hasResidentKey: true,
+      hasUserVerification: true,
+      hasPrf: true,
+      isUserVerified: true,
+      automaticPresenceSimulation: true,
+    },
+  })
+  const pin = '62540791'
+  const devicePIN = page.getByLabel('Device PIN (8–32 digits)', { exact: true })
   await key.setInputFiles(keyFile)
+  await devicePIN.fill(pin)
+  await page.getByLabel('Confirm device PIN').fill(pin)
+  await page.getByRole('button', { name: 'Set PIN with passkey' }).click()
+  await expect(page.getByText('Device PIN saved.', { exact: false })).toBeVisible()
   const review = page.getByRole('dialog', { name: 'Upload files' })
   await picker.setInputFiles(file)
   await expect(review.getByText(file.name, { exact: true })).toBeVisible()
@@ -490,7 +510,12 @@ test('private Documents upload requires an unlock file and downloads the origina
     expect(renamed.status()).toBe(409)
   })
   await page.goto('/documents')
-  await key.setInputFiles(keyFile)
+  await devicePIN.fill('99999999')
+  await page.getByRole('button', { name: 'Unlock with PIN and passkey' }).click()
+  await expect(page.getByRole('alert').filter({ hasText: 'Could not unlock' })).toBeVisible()
+  await devicePIN.fill(pin)
+  await page.getByRole('button', { name: 'Unlock with PIN and passkey' }).click()
+  await expect(page.getByText('Private documents unlocked on this page.')).toBeVisible()
   await page.getByText(entries[0]!.name, { exact: true }).first().click({ button: 'right' })
   const download = page.waitForEvent('download')
   await page.getByRole('menuitem', { name: /Download/ }).click()

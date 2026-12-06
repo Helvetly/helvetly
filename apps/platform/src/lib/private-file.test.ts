@@ -7,7 +7,9 @@ test('creates independent 32-byte recovery files compatible with existing unlock
   const second = createPrivateRecoveryFile()
   expect(first.name).toBe('helvetly-recovery.key')
   expect(first.size).toBe(32)
-  expect(await first.arrayBuffer()).not.toEqual(await second.arrayBuffer())
+  expect([...new Uint8Array(await first.arrayBuffer())]).not.toEqual([
+    ...new Uint8Array(await second.arrayBuffer()),
+  ])
 })
 
 test('private batch waits for each file and stops when the current file is refused', async () => {

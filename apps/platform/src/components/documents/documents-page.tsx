@@ -88,6 +88,7 @@ import { useImportAction, useImportDrawer } from '@/components/import/import-but
 import { ImportDrawer } from '@/components/import/import-drawer'
 import { useFileDrop } from '@/components/import/page-drop'
 import { PrivateKeyBackup } from '@/components/invoices/private-key-backup'
+import { PrivateDevicePanel } from '@/components/private-device-panel'
 import { PrivateWorkspaceRecipient } from '@/components/private-workspace-recipient'
 import { PageHeader } from '@/components/shell/page-header'
 import { CreateSignatureDrawer } from '@/components/signatures/create-drawer'
@@ -357,7 +358,22 @@ export function DocumentsPage() {
   const uploads = useUploads()
   useAIFilingToast(uploads.uploads, uploads.clear)
   const importDrawer = useImportDrawer()
-  const unlockPicker = useRef<HTMLInputElement>(null)
+  const [unlocked, setUnlocked] = useState<{ user: string; workspace: string; key: File }>()
+  const unlockFile =
+    unlocked && unlocked.user === session?.user.id && unlocked.workspace === session?.workspace.id
+      ? unlocked.key
+      : undefined
+  const useUnlockFile = (key: File | undefined) => {
+    if (!session || key?.size !== 32) {
+      setUnlocked(undefined)
+      return
+    }
+    setUnlocked({ user: session.user.id, workspace: session.workspace.id, key })
+    if (canWrite)
+      void resumePrivateRevisions(key, session.workspace.id, session.user.id).catch((error) =>
+        toast.error(errorMessage(error)),
+      )
+  }
   const [policyWorkspace, setPolicyWorkspace] = useState<string>()
   const [privateBatch, setPrivateBatch] = useState<{
     files: File[]
@@ -664,7 +680,7 @@ export function DocumentsPage() {
         return
       }
       if (privateDocuments || activeSession.workspace.require_private_document_uploads) {
-        const key = unlockPicker.current?.files?.[0]
+        const key = unlockFile
         if (!privateFileUploads || !key || key.size !== 32 || !session?.workspace.id) {
           toast.error(translate('privateUnlockFile'))
           return
@@ -693,7 +709,7 @@ export function DocumentsPage() {
 
   const downloadSelected = async (ids: string[]) => {
     if (!privateDocuments) return downloadFiles(ids)
-    const key = unlockPicker.current?.files?.[0]
+    const key = unlockFile
     try {
       await runPrivateFileBatch(ids, async (id) => {
         const file = (await docsApi.downloadInfo(id)).data
@@ -1259,14 +1275,7 @@ export function DocumentsPage() {
             {translate(canWrite ? 'privateUnlockFile' : 'unlockFile')}
             <input
               key={JSON.stringify([session?.workspace.id, session?.user.id])}
-              ref={unlockPicker}
-              onChange={(event) => {
-                const key = event.target.files?.[0]
-                if (key && session && canWrite)
-                  void resumePrivateRevisions(key, session.workspace.id, session.user.id).catch(
-                    (error) => toast.error(errorMessage(error)),
-                  )
-              }}
+              onChange={(event) => useUnlockFile(event.target.files?.[0])}
               type="file"
             />
           </label>
@@ -1277,6 +1286,14 @@ export function DocumentsPage() {
           >
             {translate('privateRecoveryCodeDownload')}
           </Button>
+          {session && (
+            <PrivateDevicePanel
+              key={JSON.stringify([session.workspace.id, session.user.id])}
+              user={session.user.id}
+              file={unlockFile}
+              onUnlock={useUnlockFile}
+            />
+          )}
         </div>
       )}
       {privateFileUploads && privateDocuments && session && (canRead || canWrite) && listing && (
