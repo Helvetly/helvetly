@@ -1,6 +1,7 @@
 package store
 
 import (
+	"bytes"
 	"context"
 	"crypto/rand"
 	"crypto/sha256"
@@ -463,6 +464,54 @@ func TestConcurrentPrivateInvoiceNumberClaim(t *testing.T) {
 		WHERE u.workspace_id='ws' AND u.resource='invoices_per_month')`).Scan(&linked); err != nil || linked {
 		t.Fatalf("usage operation includes private record address: %t %v", linked, err)
 	}
+	// An edit that already holds the record lock may update the parent while issue waits.
+	const editingRecord = "00000000-0000-4000-8000-000000000006"
+	const editRevision = "00000000-0000-4000-8000-000000000007"
+	if ok, err := db.AddPrivateRevision(ctx, "ws", "alice", editingRecord, parent, envelope, "invoices"); err != nil || !ok {
+		t.Fatalf("create draft for concurrent edit: %t %v", ok, err)
+	}
+	raceCtx, cancel := context.WithTimeout(ctx, 8*time.Second)
+	defer cancel()
+	racingIssue := make(chan result, 1)
+	if err := db.Tx(raceCtx, func(q Q) error {
+		if err := q.lockPrivateRecord(raceCtx, "ws", editingRecord); err != nil {
+			return err
+		}
+		var editorPID int32
+		if err := q.db.QueryRow(raceCtx, "SELECT pg_backend_pid()").Scan(&editorPID); err != nil {
+			return err
+		}
+		go func() {
+			accepted, err := db.CommitPrivateInvoiceNumber(raceCtx, "ws", "alice", editingRecord, parent, child,
+				envelope, bytes.Repeat([]byte{1}, 32), 3, envelope, []string{"2025-12"}, defaultDigest, reviewed[:])
+			racingIssue <- result{accepted, err}
+		}()
+		for {
+			var waiting bool
+			err := q.db.QueryRow(raceCtx, `SELECT EXISTS (
+				SELECT FROM pg_locks WHERE locktype='advisory' AND NOT granted
+				AND $1=ANY(pg_blocking_pids(pid))
+			)`, editorPID).Scan(&waiting)
+			if err != nil || waiting {
+				if err != nil {
+					return err
+				}
+				break
+			}
+			time.Sleep(10 * time.Millisecond)
+		}
+		ok, err := q.AppendGrantedInvoiceRevision(raceCtx, "ws", "alice", editingRecord, parent, editRevision, envelope, nil)
+		if err != nil || !ok {
+			t.Fatalf("edit while issue waits: %t %v", ok, err)
+		}
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if issue := <-racingIssue; issue.accepted || issue.err != nil {
+		t.Fatalf("issue with superseded parent: %t %v", issue.accepted, issue.err)
+	}
+
 }
 
 func TestPrivateCounterConcurrentAdvance(t *testing.T) {

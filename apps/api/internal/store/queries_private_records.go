@@ -306,6 +306,10 @@ func (s *Store) CommitPrivateInvoiceNumber(ctx context.Context, workspace, user,
 		if err := q.LockAdmission(ctx, workspace, "invoices_per_month"); err != nil {
 			return err
 		}
+		// An editor holds the record lock before updating the parent or inserting a revision.
+		if err := q.lockPrivateRecord(ctx, workspace, record); err != nil {
+			return err
+		}
 		var current int64
 		var enabled bool
 		if err := q.db.QueryRow(ctx, `SELECT private_counter_revision,private_numbering_only FROM workspaces WHERE id=$1 FOR UPDATE`, workspace).Scan(&current, &enabled); err != nil {
