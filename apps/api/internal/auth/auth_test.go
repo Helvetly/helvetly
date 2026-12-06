@@ -277,11 +277,12 @@ type sessionOut struct {
 		ID, Email, Name string
 		AvatarURL       string `json:"avatar_url"`
 	} `json:"user"`
-	Workspace struct{ ID, Name, Country string } `json:"workspace"`
-	Role      string                             `json:"role"`
-	Onboarded bool                               `json:"onboarded"`
-	CSRF      string                             `json:"csrf_token"`
-	Analytics struct {
+	Workspace      struct{ ID, Name, Country string } `json:"workspace"`
+	Role           string                             `json:"role"`
+	Onboarded      bool                               `json:"onboarded"`
+	PrivatePreview *bool                              `json:"private_preview"`
+	CSRF           string                             `json:"csrf_token"`
+	Analytics      struct {
 		UserID      string `json:"user_id"`
 		WorkspaceID string `json:"workspace_id"`
 	} `json:"analytics"`
@@ -386,7 +387,9 @@ func TestSessionAndCSRF(t *testing.T) {
 	if e.cookie(b, sessionCookie) != "" {
 		t.Fatal("logout left the cookie")
 	}
-	e.session(other)
+	if got := e.session(other).PrivatePreview; got == nil || *got {
+		t.Fatal("standard session must report private_preview=false")
+	}
 
 	// Sessions end after SESSION_TTL.
 	e.clock.add(time.Hour + time.Second)

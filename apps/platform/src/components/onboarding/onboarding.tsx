@@ -1354,7 +1354,7 @@ function DoneStep({
   )
 }
 
-function termsAgreement() {
+export function termsAgreement() {
   const message = translate('onboardingTermsAgreement', {
     termsLink: '{termsLink}',
     privacyLink: '{privacyLink}',

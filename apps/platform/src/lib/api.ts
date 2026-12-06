@@ -61,6 +61,7 @@ export type Session = {
   /** Finished the welcome (components/onboarding); false shows it. */
   onboarded: boolean
   onboarding_terms_version?: string
+  private_preview?: boolean
   /** Billing is enabled and this workspace still needs its first plan choice. */
   plan_choice_required?: boolean
   csrf_token: string

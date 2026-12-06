@@ -74,6 +74,9 @@ func TestRegistrationWithPrivateSchema(t *testing.T) {
 
 	owner := e.emailSignIn("private-owner@example.com")
 	session := e.session(owner)
+	if session.PrivatePreview == nil || !*session.PrivatePreview {
+		t.Fatal("compact session must report private_preview=true")
+	}
 	if session.Role != "owner" || session.Onboarded {
 		t.Fatalf("first session: %+v", session)
 	}

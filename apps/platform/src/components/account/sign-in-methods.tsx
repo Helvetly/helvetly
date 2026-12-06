@@ -125,7 +125,7 @@ export function SignInMethods({ email }: { email: string }) {
   )
 }
 
-function Passkeys() {
+export function Passkeys() {
   const queryClient = useQueryClient()
   const passkeys = usePasskeys()
   const supported = useSyncExternalStore(subscribeNever, passkeysSupported, () => false)

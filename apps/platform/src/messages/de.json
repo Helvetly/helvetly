@@ -80,7 +80,7 @@
   "privateDeviceSaved": "Geräte-PIN gespeichert. Bewahren Sie die Schlüsseldatei und die verschlüsselte Sicherung auf.",
   "privateDeviceUnlocked": "Private Daten sind auf dieser Seite entsperrt.",
   "privateRecoveryCodeDownload": "Neue Schlüsseldatei erstellen",
-  "privateRecoveryCodeHelp": "Bewahren Sie diese Datei sicher auf. Um Ihre verschlüsselten Daten auf einem anderen Gerät wiederherzustellen, brauchen Sie auch die verschlüsselte Schlüsselsicherung aus Dokumente.",
+  "privateRecoveryCodeHelp": "Bewahren Sie diese Datei sicher auf. Um Ihre verschlüsselten Daten auf einem anderen Gerät wiederherzustellen, brauchen Sie auch die verschlüsselte Schlüsselsicherung.",
   "privateUnlockFile": "32-Byte-Schlüsseldatei für private Uploads auswählen",
   "ein": "EIN",
   "einTip": "Ihre Employer Identification Number (EIN) vom IRS, z. B. 12-3456789.",

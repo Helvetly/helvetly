@@ -80,7 +80,7 @@
   "privateDeviceSaved": "PIN uložen. Uschovejte odemykací soubor a aktualizovanou šifrovanou zálohu.",
   "privateDeviceUnlocked": "Soukromá data jsou na této stránce odemčená.",
   "privateRecoveryCodeDownload": "Vygenerovat nový odemykací soubor",
-  "privateRecoveryCodeHelp": "Uložte tento soubor na bezpečné místo. K obnovení šifrovaných dat na jiném zařízení potřebujete také šifrovanou zálohu klíčů, kterou si můžete stáhnout v Dokumentech.",
+  "privateRecoveryCodeHelp": "Uložte tento soubor na bezpečné místo. K obnovení šifrovaných dat na jiném zařízení potřebujete také šifrovanou zálohu klíčů.",
   "privateUnlockFile": "Vyberte 32bajtový soubor klíče pro soukromé nahrávání",
   "ein": "EIN",
   "einTip": "Vaše identifikační číslo zaměstnavatele od IRS, např. 12-3456789.",

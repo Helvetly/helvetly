@@ -80,7 +80,7 @@
   "privateDeviceSaved": "Device PIN saved. Keep your unlock file and encrypted key backup.",
   "privateDeviceUnlocked": "Private data unlocked on this page.",
   "privateRecoveryCodeDownload": "Generate a new unlock file",
-  "privateRecoveryCodeHelp": "Keep this file safe. To recover your encrypted data on another device, you also need the encrypted key backup you can download in Documents.",
+  "privateRecoveryCodeHelp": "Keep this file safe. To recover your encrypted data on another device, you also need the encrypted key backup.",
   "privateUnlockFile": "Select your 32-byte unlock file for private uploads",
   "ein": "EIN",
   "einTip": "Your Employer Identification Number from the IRS, e.g. 12-3456789.",

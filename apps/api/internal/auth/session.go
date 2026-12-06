@@ -168,6 +168,7 @@ func (s *Service) getSession(w http.ResponseWriter, r *http.Request, sess store.
 		// false shows the welcome: only to the owner of a workspace that isn't set up yet.
 		"onboarded":                sess.Workspace.Onboarded || sess.Role != "owner",
 		"onboarding_terms_version": onboardingTermsVersion,
+		"private_preview":          s.db.PrivateOnly(),
 		"plan_choice_required":     s.cfg.BillingEnabled() && sess.Workspace.PlanChoiceRequired && (sess.Workspace.Onboarded || sess.Role == "owner"),
 		"csrf_token":               sess.CSRFToken,
 		// Pseudonyms for the platform's Google Analytics: Google never gets our ids, and they cannot be reversed.

@@ -10,6 +10,7 @@ import { isActivating } from '@/components/billing/activating'
 import { HeidiPanel } from '@/components/heidi/heidi-panel'
 import { HeidiProvider } from '@/components/heidi/heidi-provider'
 import { isWelcome, OnboardingRedirect } from '@/components/onboarding/onboarding-redirect'
+import { PrivatePreview } from '@/components/private-preview'
 import { RecordDrawers } from '@/components/record-drawers'
 import { AccessGate } from '@/components/shell/access-gate'
 import { AppSidebar } from '@/components/shell/app-sidebar'
@@ -64,46 +65,55 @@ export default function SignedInLayout({ children }: { children: ReactNode }) {
 
   return (
     <AuthGate>
-      {(session) => (
-        <OnboardingRedirect session={session}>
-          {/* Above the shell, so Heidi opened from the welcome is still open after it. */}
-          <AIApprovalProvider>
-            <HeidiProvider
-              key={`${session.user.id}:${session.workspace.id}`}
-              scope={`${session.user.id}:${session.workspace.id}`}
-            >
-              {bare ? (
-                children
-              ) : (
-                // Without an active plan every page sends to the plan picker (components/shell/plan-gate).
-                <PlanGate>
-                  {/* Below the smallest phone the page scrolls sideways instead of squeezing. */}
-                  <div className="h-svh min-w-[320px] bg-background">
-                    <SidebarProvider
-                      open={open && !rail}
-                      onOpenChange={toggle}
-                      // ⌘B is registered with the platform's other shortcuts (AppSidebar).
-                      keyboardShortcut={false}
-                      className="relative h-full min-h-0 overflow-hidden bg-background"
-                    >
-                      <PrimaryActionProvider>
-                        <RecordDrawers>
-                          <AppSidebar session={session} />
-                          <SidebarInset className="@container min-w-0 overflow-y-auto bg-background pb-[calc(4rem+env(safe-area-inset-bottom))] md:pb-0 md:peer-data-[variant=inset]:my-2 md:peer-data-[variant=inset]:mr-2 md:peer-data-[variant=inset]:rounded-b-[14px] md:peer-data-[variant=inset]:shadow-none [&>header+*]:rounded-t-[14px] [&>header~*]:bg-card [&>header~*:last-child]:flex-1">
-                            <AccessGate>{children}</AccessGate>
-                          </SidebarInset>
-                          <HeidiPanel />
-                          <MobileTabBar />
-                        </RecordDrawers>
-                      </PrimaryActionProvider>
-                    </SidebarProvider>
-                  </div>
-                </PlanGate>
-              )}
-            </HeidiProvider>
-          </AIApprovalProvider>
-        </OnboardingRedirect>
-      )}
+      {(session) =>
+        session.private_preview ? (
+          <PrivatePreview
+            key={JSON.stringify([session.workspace.id, session.user.id])}
+            session={session}
+          >
+            {children}
+          </PrivatePreview>
+        ) : (
+          <OnboardingRedirect session={session}>
+            {/* Above the shell, so Heidi opened from the welcome is still open after it. */}
+            <AIApprovalProvider>
+              <HeidiProvider
+                key={`${session.user.id}:${session.workspace.id}`}
+                scope={`${session.user.id}:${session.workspace.id}`}
+              >
+                {bare ? (
+                  children
+                ) : (
+                  // Without an active plan every page sends to the plan picker (components/shell/plan-gate).
+                  <PlanGate>
+                    {/* Below the smallest phone the page scrolls sideways instead of squeezing. */}
+                    <div className="h-svh min-w-[320px] bg-background">
+                      <SidebarProvider
+                        open={open && !rail}
+                        onOpenChange={toggle}
+                        // ⌘B is registered with the platform's other shortcuts (AppSidebar).
+                        keyboardShortcut={false}
+                        className="relative h-full min-h-0 overflow-hidden bg-background"
+                      >
+                        <PrimaryActionProvider>
+                          <RecordDrawers>
+                            <AppSidebar session={session} />
+                            <SidebarInset className="@container min-w-0 overflow-y-auto bg-background pb-[calc(4rem+env(safe-area-inset-bottom))] md:pb-0 md:peer-data-[variant=inset]:my-2 md:peer-data-[variant=inset]:mr-2 md:peer-data-[variant=inset]:rounded-b-[14px] md:peer-data-[variant=inset]:shadow-none [&>header+*]:rounded-t-[14px] [&>header~*]:bg-card [&>header~*:last-child]:flex-1">
+                              <AccessGate>{children}</AccessGate>
+                            </SidebarInset>
+                            <HeidiPanel />
+                            <MobileTabBar />
+                          </RecordDrawers>
+                        </PrimaryActionProvider>
+                      </SidebarProvider>
+                    </div>
+                  </PlanGate>
+                )}
+              </HeidiProvider>
+            </AIApprovalProvider>
+          </OnboardingRedirect>
+        )
+      }
     </AuthGate>
   )
 }

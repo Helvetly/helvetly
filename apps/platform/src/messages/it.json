@@ -80,7 +80,7 @@
   "privateDeviceSaved": "PIN salvato. Conserva il file di sblocco e il backup cifrato.",
   "privateDeviceUnlocked": "Dati privati sbloccati su questa pagina.",
   "privateRecoveryCodeDownload": "Genera un nuovo file di sblocco",
-  "privateRecoveryCodeHelp": "Conserva questo file al sicuro. Per recuperare i dati cifrati su un altro dispositivo serve anche il backup cifrato delle chiavi, scaricabile da Documenti.",
+  "privateRecoveryCodeHelp": "Conserva questo file al sicuro. Per recuperare i dati cifrati su un altro dispositivo serve anche il backup cifrato delle chiavi.",
   "privateUnlockFile": "Seleziona il file chiave di 32 byte per i caricamenti privati",
   "ein": "EIN",
   "einTip": "Il suo Employer Identification Number (EIN) rilasciato dall’IRS, ad es. 12-3456789.",

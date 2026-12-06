@@ -80,7 +80,7 @@
   "privateDeviceSaved": "PIN-koden har sparats. Behåll upplåsningsfilen och den krypterade säkerhetskopian.",
   "privateDeviceUnlocked": "Privata uppgifter är upplåsta på den här sidan.",
   "privateRecoveryCodeDownload": "Skapa en ny upplåsningsfil",
-  "privateRecoveryCodeHelp": "Förvara filen på en säker plats. Om du vill återställa dina krypterade data på en annan enhet behöver du också den krypterade säkerhetskopian av nycklarna från Dokument.",
+  "privateRecoveryCodeHelp": "Förvara filen på en säker plats. Om du vill återställa dina krypterade data på en annan enhet behöver du också den krypterade säkerhetskopian av nycklarna.",
   "privateUnlockFile": "Välj din 32 byte långa nyckelfil för privata uppladdningar",
   "ein": "EIN",
   "einTip": "Ditt Employer Identification Number från IRS, t.ex. 12-3456789.",
