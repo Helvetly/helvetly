@@ -125,11 +125,11 @@ func (q Q) DeleteEmptyFiledFolder(ctx context.Context, workspaceID, id string) (
 }
 
 // OrganizeDocuments: up to limit live files for AI organizing, within folderIDs when not nil; files without a folder or
-// tags first, oldest first.
-func (q Q) OrganizeDocuments(ctx context.Context, workspaceID string, folderIDs []string, limit int, today string) ([]Document, error) {
+// tags first, oldest first; only documentIDs when not nil.
+func (q Q) OrganizeDocuments(ctx context.Context, workspaceID string, folderIDs, documentIDs []string, limit int, today string) ([]Document, error) {
 	rows, err := q.db.Query(ctx, documentSelect+`WHERE d.workspace_id = $1 AND d.deleted_at IS NULL AND NOT d.hr_private
-		AND NOT `+retainedSQL("$4")+` AND ($2::text[] IS NULL OR d.folder_id = ANY($2))`+documentAccessSQL(ctx, workspaceID)+`
-		ORDER BY (d.folder_id IS NULL OR cardinality(d.tags) = 0) DESC, d.created_at, d.id LIMIT $3`, workspaceID, folderIDs, limit, today)
+		AND NOT `+retainedSQL("$4")+` AND ($2::text[] IS NULL OR d.folder_id = ANY($2)) AND ($5::text[] IS NULL OR d.id = ANY($5))`+documentAccessSQL(ctx, workspaceID)+`
+		ORDER BY (d.folder_id IS NULL OR cardinality(d.tags) = 0) DESC, d.created_at, d.id LIMIT $3`, workspaceID, folderIDs, limit, today, documentIDs)
 	if err != nil {
 		return nil, err
 	}

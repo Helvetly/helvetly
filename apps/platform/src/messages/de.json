@@ -7118,5 +7118,10 @@
   "makePrivate": "Privat führen",
   "makeBusiness": "Als Geschäftsausgabe führen",
   "expenseKindChanged": "Art der Ausgabe geändert",
-  "auditSentenceExpenseKindChanged": "Ausgabe {record} {kind, select, private {als privater Abzug geführt} other {als Geschäftsausgabe geführt}}"
+  "auditSentenceExpenseKindChanged": "Ausgabe {record} {kind, select, private {als privater Abzug geführt} other {als Geschäftsausgabe geführt}}",
+  "moveSuggest": "Vorschlagen",
+  "moveSuggestTip": "Heidi fragen, in welchen Ordner diese Dateien gehören",
+  "moveSuggestNone": "Heidi hat keinen Vorschlag für diese Dateien.",
+  "moveSuggestNew": "Vorgeschlagener neuer Ordner: {path}.",
+  "moveSuggestCreate": "Erstellen und verschieben"
 }

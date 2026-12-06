@@ -7118,5 +7118,10 @@
   "makePrivate": "Rendi privata",
   "makeBusiness": "Rendi spesa aziendale",
   "expenseKindChanged": "Tipo di spesa modificato",
-  "auditSentenceExpenseKindChanged": "Spesa {record} {kind, select, private {resa deduzione privata} other {resa spesa aziendale}}"
+  "auditSentenceExpenseKindChanged": "Spesa {record} {kind, select, private {resa deduzione privata} other {resa spesa aziendale}}",
+  "moveSuggest": "Suggerisci",
+  "moveSuggestTip": "Chiedi a Heidi in quale cartella vanno questi file",
+  "moveSuggestNone": "Heidi non ha suggerimenti per questi file.",
+  "moveSuggestNew": "Nuova cartella suggerita: {path}.",
+  "moveSuggestCreate": "Crea e sposta"
 }

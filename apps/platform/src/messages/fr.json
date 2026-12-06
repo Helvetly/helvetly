@@ -7118,5 +7118,10 @@
   "makePrivate": "Rendre privée",
   "makeBusiness": "En faire une dépense professionnelle",
   "expenseKindChanged": "Type de dépense modifié",
-  "auditSentenceExpenseKindChanged": "Dépense {record} {kind, select, private {passée en déduction privée} other {passée en dépense professionnelle}}"
+  "auditSentenceExpenseKindChanged": "Dépense {record} {kind, select, private {passée en déduction privée} other {passée en dépense professionnelle}}",
+  "moveSuggest": "Suggérer",
+  "moveSuggestTip": "Demander à Heidi dans quel dossier ranger ces fichiers",
+  "moveSuggestNone": "Heidi n’a pas de suggestion pour ces fichiers.",
+  "moveSuggestNew": "Nouveau dossier suggéré : {path}.",
+  "moveSuggestCreate": "Créer et déplacer"
 }

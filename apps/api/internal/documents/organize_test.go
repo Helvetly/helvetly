@@ -179,6 +179,48 @@ func TestOrganizeProposes(t *testing.T) {
 	e.do(b, "POST", "/api/v1/documents/organize", map[string]any{"folder_id": "fld_nope"}, 422, nil)
 }
 
+func TestOrganizeDocumentIDs(t *testing.T) {
+	e := newEnv(t)
+	b, other := e.workspace(), e.workspace()
+	e.filer(nil)
+	e.approveAI(b)
+	inv := e.uploaded(b, "invoice-acme.txt", "Invoice 42 from Acme")
+	contract := e.uploaded(b, "contract baker.txt", "Contract between Baker and us")
+	foreign := e.uploaded(other, "invoice-other.txt", "Invoice 7")
+	many := make([]string, organizeMax+1)
+	for i := range many {
+		many[i] = inv.ID
+	}
+	for _, tc := range []struct {
+		name   string
+		ids    []string
+		status int
+		want   []string
+	}{
+		{name: "one file", ids: []string{inv.ID}, status: 200, want: []string{inv.ID}},
+		{name: "both", ids: []string{contract.ID, inv.ID}, status: 200, want: []string{inv.ID, contract.ID}},
+		{name: "none", ids: []string{}, status: 200, want: []string{}},
+		{name: "another workspace's", ids: []string{foreign.ID}, status: 200, want: []string{}},
+		{name: "unknown", ids: []string{"doc_nope"}, status: 200, want: []string{}},
+		{name: "too many", ids: many, status: 422},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			var out organizeAnswer
+			e.do(b, "POST", "/api/v1/documents/organize", map[string]any{"document_ids": tc.ids}, tc.status, &out)
+			if tc.status != 200 {
+				return
+			}
+			got := []string{}
+			for _, p := range out.Data.Proposals {
+				got = append(got, p.DocumentID)
+			}
+			if !slices.Equal(got, tc.want) || out.Data.Considered != len(tc.want) {
+				t.Fatalf("got %v (considered %d), want %v", got, out.Data.Considered, tc.want)
+			}
+		})
+	}
+}
+
 func TestOrganizeGate(t *testing.T) {
 	for _, tc := range []struct {
 		name      string

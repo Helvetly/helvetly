@@ -7,7 +7,7 @@ import { Sheet, SheetContent, SheetDescription, SheetTitle } from '@helvetly/ui/
 import { Switch } from '@helvetly/ui/components/switch'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@helvetly/ui/components/tooltip'
 import { cn } from '@helvetly/ui/lib/utils'
-import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { useMutation, useQueryClient, type QueryClient } from '@tanstack/react-query'
 import { ArrowRight, Circle, CircleCheck, Info, LoaderCircle, X } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { toast } from 'sonner'
@@ -21,6 +21,7 @@ import {
   useFolders,
   type DocFile,
   type OrganizeProposal,
+  type OrganizeUndo,
   type StagedFile,
 } from '@/lib/documents'
 import { translate } from '@/lib/i18n'
@@ -47,6 +48,27 @@ export type StagedFiled = { documents: DocFile[]; paths: Record<string, string> 
 /** A path as people read it: "Invoices › 2025", or "Top level". */
 export const readablePath = (path: string | null) =>
   path ? pathLabel(path).split('/').join(' › ') : translate('organizeTopLevel')
+
+/** After an organize apply: refreshes the lists and says how many moved, with an undo in the toast. */
+export function announceApplied(
+  queryClient: QueryClient,
+  result: { moved: number; undo: OrganizeUndo },
+) {
+  refreshDocuments(queryClient)
+  toast.success(translate('organizeApplied', { count: result.moved }), {
+    action: {
+      label: translate('undo'),
+      onClick: () =>
+        void docsApi
+          .organizeUndo(result.undo)
+          .then(() => {
+            refreshDocuments(queryClient)
+            toast.success(translate('organizeUndone'))
+          })
+          .catch((error: unknown) => toast.error(errorMessage(error))),
+    },
+  })
+}
 
 /**
  * Organize with AI: Heidi looks at the documents, unsorted ones first, and proposes a folder (new ones too, like
@@ -84,7 +106,7 @@ export function OrganizeDrawer({
   })
   const analyse = useMutation({
     mutationFn: async () => {
-      if (!staged) return (await docsApi.organize(folderId ?? undefined)).data
+      if (!staged) return (await docsApi.organize({ folderId: folderId ?? undefined })).data
       const done = new Set(answered.current.proposals.map((proposal) => proposal.document_id))
       const left = staged.files.filter((entry) => !done.has(entry.id)).map((entry) => entry.id)
       const chunks = Array.from({ length: Math.ceil(left.length / STAGED_CHUNK) }, (_, i) =>
@@ -147,21 +169,8 @@ export function OrganizeDrawer({
   const apply = useMutation({
     mutationFn: async (items: Row[]) => (await docsApi.organizeApply(itemsOf(items))).data,
     onSuccess: (result) => {
-      refreshDocuments(queryClient)
       onClose()
-      toast.success(translate('organizeApplied', { count: result.moved }), {
-        action: {
-          label: translate('undo'),
-          onClick: () =>
-            void docsApi
-              .organizeUndo(result.undo)
-              .then(() => {
-                refreshDocuments(queryClient)
-                toast.success(translate('organizeUndone'))
-              })
-              .catch((error: unknown) => toast.error(errorMessage(error))),
-        },
-      })
+      announceApplied(queryClient, result)
     },
   })
 
