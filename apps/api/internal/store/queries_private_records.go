@@ -33,7 +33,7 @@ func (q Q) AddPrivateRevisionTx(ctx context.Context, workspace, user, record, re
 	}
 	tag, err := q.db.Exec(ctx, `INSERT INTO private_record_revisions (workspace_id,created_by,record_id,revision_id,envelope,read_resource)
  SELECT $1,$2,$3,$4,$5,$6 WHERE NOT EXISTS (
- SELECT 1 FROM private_record_revisions WHERE workspace_id=$1 AND record_id=$3 AND ($6='invoice-numbering' OR invoice_number_tag IS NOT NULL OR created_by IS DISTINCT FROM $2 OR (read_resource <> '' AND read_resource <> $6)))
+		SELECT 1 FROM private_record_revisions WHERE workspace_id=$1 AND record_id=$3 AND ($6 IN ('invoice-numbering','invoices') OR invoice_number_tag IS NOT NULL OR created_by IS DISTINCT FROM $2 OR (read_resource <> '' AND read_resource <> $6)))
  ON CONFLICT DO NOTHING`, workspace, user, record, revision, envelope, resource)
 	return tag.RowsAffected() == 1, err
 }
@@ -41,6 +41,16 @@ func (q Q) AddPrivateRevisionTx(ctx context.Context, workspace, user, record, re
 func (q Q) lockPrivateRecord(ctx context.Context, workspace, record string) error {
 	_, err := q.db.Exec(ctx, `SELECT pg_advisory_xact_lock(hashtextextended($1,0))`, "private-record/"+workspace+"/"+record)
 	return err
+}
+
+// Legacy writes may have left parallel roots. An invoice must have a single history to advance or review it.
+func (q Q) privateInvoiceHasOneRoot(ctx context.Context, workspace, record string) (bool, error) {
+	var one bool
+	err := q.db.QueryRow(ctx, `SELECT count(*)=1 FROM (
+		SELECT 1 FROM private_record_revisions WHERE workspace_id=$1 AND record_id=$2
+		AND parent_revision_id IS NULL LIMIT 2
+	) roots`, workspace, record).Scan(&one)
+	return one, err
 }
 
 // ReplayPrivateRevision only acknowledges identical ciphertext under the requested
@@ -195,6 +205,9 @@ func (q Q) ReserveLegacyInvoiceNumber(ctx context.Context, workspace string, tag
 // parent index to resolve competing edits. Exact retries match the original parent.
 func (q Q) AppendGrantedInvoiceRevision(ctx context.Context, workspace, user, record, parent, revision string, envelope, numberTag []byte) (bool, error) {
 	if err := q.lockPrivateRecord(ctx, workspace, record); err != nil {
+		return false, err
+	}
+	if one, err := q.privateInvoiceHasOneRoot(ctx, workspace, record); err != nil || !one {
 		return false, err
 	}
 	// An author can extend their own signed revision. For any other author,
@@ -490,6 +503,11 @@ func (q Q) OpenPrivateInvoiceReview(ctx context.Context, workspace, user, record
 	if err := q.lockPrivateRecord(ctx, workspace, record); err != nil {
 		return "", err
 	}
+	if one, err := q.privateInvoiceHasOneRoot(ctx, workspace, record); err != nil {
+		return "", err
+	} else if !one {
+		return "", ErrNotFound
+	}
 	var request string
 	err := q.db.QueryRow(ctx, `UPDATE private_record_revisions r SET review_request_id=COALESCE(review_request_id,gen_random_uuid())
 		WHERE workspace_id=$1 AND created_by=$2 AND record_id=$3 AND revision_id=$4 AND read_resource='invoices'
@@ -531,6 +549,9 @@ func (q Q) RecordPrivateReviewDecision(ctx context.Context, workspace, reviewer,
 		return false, nil
 	}
 	if err := q.lockPrivateRecord(ctx, workspace, record); err != nil {
+		return false, err
+	}
+	if one, err := q.privateInvoiceHasOneRoot(ctx, workspace, record); err != nil || !one {
 		return false, err
 	}
 	fingerprint := sha256.Sum256(d.PublicKey)

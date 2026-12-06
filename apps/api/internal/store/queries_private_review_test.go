@@ -7,6 +7,7 @@ import (
 	"crypto/x509"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"testing"
 )
 
@@ -40,6 +41,21 @@ func TestPrivateInvoiceReviewExcludesPreviousAuthors(t *testing.T) {
 		t.Fatalf("grant edit: %t %v", ok, err)
 	}
 	digest := sha256.Sum256(envelope)
+	const legacyRoot = "00000000-0000-4000-8000-000000000004"
+	if _, err := pool.Exec(ctx, `INSERT INTO private_record_revisions
+		(workspace_id,created_by,record_id,revision_id,envelope,read_resource)
+		VALUES ('ws','alice',$1,$2,$3,'invoices')`, record, legacyRoot, envelope); err != nil {
+		t.Fatal(err)
+	}
+	if err := db.Tx(ctx, func(q Q) error {
+		_, err := q.OpenPrivateInvoiceReview(ctx, "ws", "alice", record, parent, digest[:])
+		return err
+	}); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("opened a review for a draft with two legacy roots: %v", err)
+	}
+	if _, err := pool.Exec(ctx, "DELETE FROM private_record_revisions WHERE workspace_id='ws' AND record_id=$1 AND revision_id=$2", record, legacyRoot); err != nil {
+		t.Fatal(err)
+	}
 	var request string
 	if err := db.Tx(ctx, func(q Q) error {
 		ok, err := q.AppendGrantedInvoiceRevision(ctx, "ws", "bob", record, parent, revision, envelope, nil)
