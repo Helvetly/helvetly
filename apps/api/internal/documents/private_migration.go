@@ -3,6 +3,7 @@ package documents
 import (
 	"context"
 	"crypto/sha256"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -72,13 +73,34 @@ func (s *Service) migrateReceiptDocument(w http.ResponseWriter, r *http.Request,
 	if err := uploads.CheckPrivateUpload(file); err != nil {
 		return err
 	}
+	grantJSON := formValue(form, "grants")
+	var grants []store.ReceiptDocumentGrant
+	if grantJSON != "" {
+		if len(grantJSON) > 1<<20 || json.Unmarshal([]byte(grantJSON), &grants) != nil {
+			w.WriteHeader(http.StatusBadRequest)
+			return nil
+		}
+		seen := make(map[[2]string]bool, len(grants))
+		for _, grant := range grants {
+			recipient := [2]string{grant.Client, grant.Participant}
+			if grant.Client == "" || len(grant.Envelope) != 6432 || grant.Envelope[0] != 2 || seen[recipient] {
+				w.WriteHeader(http.StatusBadRequest)
+				return nil
+			}
+			seen[recipient] = true
+		}
+	}
 	sum, err := uploads.Hash(file)
 	if err != nil {
 		return err
 	}
 	match := r.Header.Get("If-Match")
 	base := workspace + "/documents/" + id
-	receipt := sha256.Sum256([]byte("helvetly/receipt-document-migration/v1\x00" + workspace + "\x00" + id + "\x00" + match + "\x00" + sum))
+	proof := "helvetly/receipt-document-migration/v1\x00" + workspace + "\x00" + id + "\x00" + match + "\x00" + sum
+	if grantJSON != "" {
+		proof += "\x00" + grantJSON
+	}
+	receipt := sha256.Sum256([]byte(proof))
 	prefix := fmt.Sprintf("%s/private-documents/%s/%x/", workspace, id, receipt)
 	if match != "" && strings.HasPrefix(source.ObjectKey, prefix) && source.Name == file.Filename && nullableString(source.SHA256) == sum {
 		pending, err := s.db.PrivateReceiptPurgePending(ctx, workspace, receipt[:])
@@ -158,12 +180,16 @@ func (s *Service) migrateReceiptDocument(w http.ResponseWriter, r *http.Request,
 			return nil
 		}
 		changed, err := q.ReplaceReceiptDocumentObject(ctx, workspace, expense, current,
-			store.Document{ObjectKey: key, Name: file.Filename, SHA256: &sum, Size: file.Size}, receipt[:], s.now())
+			store.Document{ObjectKey: key, Name: file.Filename, SHA256: &sum, Size: file.Size}, receipt[:], grants, s.now())
 		if changed {
 			status = http.StatusAccepted
 		}
 		return err
 	})
+	if errors.Is(err, store.ErrReceiptDocumentRecipientsChanged) {
+		w.WriteHeader(http.StatusConflict)
+		return nil
+	}
 	if err != nil {
 		return err
 	}

@@ -2,8 +2,15 @@ package store
 
 import (
 	"context"
+	"errors"
 	"time"
 )
+
+type ReceiptDocumentGrant struct {
+	Client      string `json:"client"`
+	Participant string `json:"participant"`
+	Envelope    []byte `json:"envelope"`
+}
 
 // The old automatic filing path reused the document ID as its key and wrote the link at the document's creation time.
 const legacyReceiptOriginSQL = `(SELECT min(r.id) FROM expense_receipts r
@@ -29,9 +36,20 @@ func (q Q) LockReceiptDocumentExpense(ctx context.Context, workspace, document s
 
 // ReplaceReceiptDocumentObject retains the document row and queues the plaintext object in the same transaction.
 // The caller holds the expense and document locks and has checked the source version and stored envelope.
-func (q Q) ReplaceReceiptDocumentObject(ctx context.Context, workspace, expense string, source, encrypted Document, receipt []byte, now time.Time) (bool, error) {
+func (q Q) ReplaceReceiptDocumentObject(ctx context.Context, workspace, expense string, source, encrypted Document, receipt []byte, grants []ReceiptDocumentGrant, now time.Time) (bool, error) {
+	var recipients int
+	err := q.db.QueryRow(ctx, `WITH clients AS MATERIALIZED (
+		SELECT client_id FROM document_shares WHERE workspace_id=$1 AND document_id=$2
+			AND (expires_at IS NULL OR expires_at>$3) FOR UPDATE
+	), participants AS MATERIALIZED (
+		SELECT contact_id FROM document_participant_shares WHERE workspace_id=$1 AND document_id=$2 FOR UPDATE
+	)
+	SELECT (SELECT count(*) FROM clients) + (SELECT count(*) FROM participants)`, workspace, source.ID, now).Scan(&recipients)
+	if err != nil || recipients != len(grants) {
+		return false, err
+	}
 	var changed bool
-	err := q.db.QueryRow(ctx, `WITH RECURSIVE ancestors AS (
+	err = q.db.QueryRow(ctx, `WITH RECURSIVE ancestors AS (
   SELECT id,parent_id FROM document_folders WHERE workspace_id=$1 AND id=$9
   UNION SELECT f.id,f.parent_id FROM document_folders f JOIN ancestors a ON a.parent_id=f.id WHERE f.workspace_id=$1
 ), origin AS MATERIALIZED (
@@ -47,8 +65,6 @@ func (q Q) ReplaceReceiptDocumentObject(ctx context.Context, workspace, expense 
   WHERE d.workspace_id=$1 AND d.id=$2 AND d.object_key=$3 AND d.deleted_at IS NULL AND NOT d.hr_private
   AND NOT `+recordFileSQL+`
   AND NOT EXISTS (SELECT FROM document_links l WHERE l.document_id=d.id AND (l.target_type,l.target_id)<>('expense',$10))
-  AND NOT EXISTS (SELECT FROM document_shares s WHERE s.document_id=d.id)
-  AND NOT EXISTS (SELECT FROM document_participant_shares s WHERE s.document_id=d.id)
   AND NOT EXISTS (SELECT FROM document_share_links s WHERE s.document_id=d.id)
   AND NOT EXISTS (SELECT FROM private_document_member_grants s WHERE s.document_id=d.id)
   AND NOT EXISTS (SELECT FROM folder_shares s JOIN ancestors a ON a.id=s.folder_id WHERE s.workspace_id=$1)
@@ -69,5 +85,28 @@ func (q Q) ReplaceReceiptDocumentObject(ctx context.Context, workspace, expense 
 )
 SELECT EXISTS(SELECT FROM queued)`, workspace, source.ID, source.ObjectKey, encrypted.ObjectKey, encrypted.Name,
 		encrypted.SHA256, encrypted.Size, now, source.FolderID, expense, receipt).Scan(&changed)
-	return changed, err
+	if err != nil || !changed {
+		return changed, err
+	}
+	for _, grant := range grants {
+		query := `UPDATE document_shares SET private_grant=$4 WHERE workspace_id=$1 AND document_id=$2 AND client_id=$3
+			AND (expires_at IS NULL OR expires_at>$5)`
+		args := []any{workspace, source.ID, grant.Client, grant.Envelope, now}
+		if grant.Participant != "" {
+			query = `UPDATE document_participant_shares SET private_grant=$4
+				WHERE workspace_id=$1 AND document_id=$2 AND client_id=$3 AND contact_id=$5`
+			args[4] = grant.Participant
+		}
+		tag, err := q.db.Exec(ctx, query, args...)
+		if err != nil {
+			return false, err
+		}
+		if tag.RowsAffected() != 1 {
+			return false, ErrReceiptDocumentRecipientsChanged
+		}
+	}
+	return true, nil
 }
+
+// ErrReceiptDocumentRecipientsChanged rolls back the object swap if the supplied recipient set is stale.
+var ErrReceiptDocumentRecipientsChanged = errors.New("receipt document recipients changed")

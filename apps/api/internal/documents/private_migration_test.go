@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"crypto/sha256"
 	"encoding/base64"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"mime/multipart"
@@ -71,6 +72,7 @@ func testMigrateReceiptDocument(t *testing.T, legacy bool) {
 	payload := make([]byte, 4427)
 	payload[0] = 2
 	encrypted := uploads.PrivateFilePrefix(name) + base64.StdEncoding.EncodeToString(payload) + `"}`
+	var grants []store.ReceiptDocumentGrant
 	finalize := func(version string, want int) {
 		t.Helper()
 		var body bytes.Buffer
@@ -81,6 +83,15 @@ func testMigrateReceiptDocument(t *testing.T, legacy bool) {
 		}
 		if _, err := part.Write([]byte(encrypted)); err != nil {
 			t.Fatal(err)
+		}
+		if len(grants) != 0 {
+			data, err := json.Marshal(grants)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if err := form.WriteField("grants", string(data)); err != nil {
+				t.Fatal(err)
+			}
 		}
 		if err := form.Close(); err != nil {
 			t.Fatal(err)
@@ -136,8 +147,36 @@ func testMigrateReceiptDocument(t *testing.T, legacy bool) {
 	if got := readVersion(); got != version || e.files.count() != 1 {
 		t.Fatal("failed storage readback changed the source or left a staged object")
 	}
+	expiry := now.Add(time.Hour).Truncate(time.Second)
+	if err := e.st.ShareDocument(ctx, owner.workspace, id, client, owner.user, now, &expiry); err != nil {
+		t.Fatal(err)
+	}
+	participant := auth.NewID("contact")
+	if _, err := e.raw.Exec(ctx, `INSERT INTO client_contacts (id, client_id, workspace_id,name,roles,created_at,updated_at)
+		VALUES ($1,$2,$3,'A recipient',ARRAY['participant'],$4,$4)`, participant, client, owner.workspace, now); err != nil {
+		t.Fatal(err)
+	}
+	if err := e.st.ShareDocumentWithParticipant(ctx, owner.workspace, id, client, participant, owner.user, now); err != nil {
+		t.Fatal(err)
+	}
+	grants = []store.ReceiptDocumentGrant{
+		{Client: client, Envelope: bytes.Repeat([]byte{2}, 6432)},
+		{Client: client, Participant: "wrong-participant", Envelope: append([]byte{2}, bytes.Repeat([]byte{3}, 6431)...)},
+	}
+	finalize(version, http.StatusConflict)
+	if got := readVersion(); got != version || e.files.count() != 1 {
+		t.Fatal("wrong recipient did not roll back the object swap")
+	}
+	var written bool
+	if err := e.raw.QueryRow(ctx, `SELECT private_grant IS NOT NULL FROM document_shares WHERE document_id=$1`, id).Scan(&written); err != nil || written {
+		t.Fatalf("wrong recipient left a grant: %v %v", written, err)
+	}
+	grants[1].Participant = participant
 	finalize(version, http.StatusAccepted)
 	finalize(version, http.StatusAccepted)
+	grants[1].Envelope[1] ^= 1
+	finalize(version, http.StatusPreconditionFailed)
+	grants[1].Envelope[1] ^= 1
 	finalize(`"stale"`, http.StatusPreconditionFailed)
 	got, err := e.st.Document(ctx, owner.workspace, id)
 	if err != nil || got.Name != name || got.FolderID == nil || *got.FolderID != folder.ID || got.ObjectKey == key || len(got.Links) != 1 || got.Links[0].ID != expense.ID {
@@ -145,6 +184,19 @@ func testMigrateReceiptDocument(t *testing.T, legacy bool) {
 	}
 	if err := e.raw.QueryRow(ctx, `SELECT receipt_origin_id FROM documents WHERE id=$1`, id).Scan(&origin); err != nil || origin != receiptID {
 		t.Fatalf("stored source receipt: %q (%v)", origin, err)
+	}
+	for _, grant := range grants {
+		envelope, err := e.st.PortalPrivateGrant(ctx, owner.workspace, id, client, grant.Participant, got.ObjectKey, now)
+		if err != nil || !bytes.Equal(envelope, grant.Envelope) {
+			t.Fatalf("grant for %q: %v", grant.Participant, err)
+		}
+		if _, err := e.st.PortalPrivateGrant(ctx, owner.workspace, id, client, grant.Participant, key, now); !errors.Is(err, store.ErrNotFound) {
+			t.Fatalf("new grant authorized plaintext for %q: %v", grant.Participant, err)
+		}
+	}
+	var after time.Time
+	if err := e.raw.QueryRow(ctx, `SELECT expires_at FROM document_shares WHERE document_id=$1`, id).Scan(&after); err != nil || !after.Equal(expiry) {
+		t.Fatalf("share expiry changed to %s: %v", after, err)
 	}
 	res, raw := e.send(owner, "GET", "/api/v1/documents/"+id+"/content", nil, "")
 	if res.StatusCode != http.StatusOK || string(raw) != encrypted {
