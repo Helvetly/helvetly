@@ -78,7 +78,7 @@
   "privateDeviceSetup": "Nastavit PIN pomocí passkey",
   "privateDeviceFailed": "Zařízení se nepodařilo nastavit nebo odemknout. Zkontrolujte PIN a použijte passkey s podporou PRF.",
   "privateDeviceSaved": "PIN uložen. Uschovejte odemykací soubor a aktualizovanou šifrovanou zálohu.",
-  "privateDeviceUnlocked": "Soukromé dokumenty jsou na této stránce odemčené.",
+  "privateDeviceUnlocked": "Soukromá data jsou na této stránce odemčená.",
   "privateRecoveryCodeDownload": "Vygenerovat nový odemykací soubor",
   "privateRecoveryCodeHelp": "Uložte tento soubor na bezpečné místo. K obnovení šifrovaných dat na jiném zařízení potřebujete také šifrovanou zálohu klíčů, kterou si můžete stáhnout v Dokumentech.",
   "privateUnlockFile": "Vyberte 32bajtový soubor klíče pro soukromé nahrávání",

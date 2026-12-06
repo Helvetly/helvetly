@@ -288,6 +288,116 @@ for (const mode of ['gross', 'net']) {
   })
 }
 
+test('device PIN unlocks private expenses across reloads and directory navigation', async ({
+  api,
+  page,
+}) => {
+  test.skip(
+    process.env.NEXT_PUBLIC_PRIVATE_FILE_UPLOADS !== '1',
+    'Requires private workspace build',
+  )
+  await api.settings()
+  const authenticator = await page.context().newCDPSession(page)
+  await authenticator.send('WebAuthn.enable')
+  await authenticator.send('WebAuthn.addVirtualAuthenticator', {
+    options: {
+      protocol: 'ctap2',
+      ctap2Version: 'ctap2_1',
+      transport: 'internal',
+      hasResidentKey: true,
+      hasUserVerification: true,
+      hasPrf: true,
+      isUserVerified: true,
+      automaticPresenceSimulation: true,
+    },
+  })
+  const pin = '62540791'
+  const wrongPin = '99999999'
+  const key = randomBytes(32)
+  const supplier = 'PIN supplier ' + randomBytes(8).toString('hex')
+  const secrets = [key, Buffer.from(pin), Buffer.from(wrongPin), Buffer.from(supplier)]
+  const exposed: string[] = []
+  page.context().on('request', (request) => {
+    const body = request.postDataBuffer()
+    if (body && secrets.some((value) => body.includes(value)))
+      exposed.push(new URL(request.url()).pathname)
+  })
+  const devicePin = page.getByLabel('Device PIN (8–32 digits)', { exact: true })
+  await page.goto('/documents')
+  const activate = { name: 'Require encrypted document uploads' }
+  await page.getByRole('button', activate).click()
+  await page.getByRole('dialog').getByRole('button', activate).click()
+  await page.getByLabel(/32-byte unlock file/).setInputFiles({
+    name: 'local.key',
+    mimeType: 'application/octet-stream',
+    buffer: key,
+  })
+  await devicePin.fill(pin)
+  await page.getByLabel('Confirm device PIN').fill(pin)
+  await page.getByRole('button', { name: 'Set PIN with passkey' }).click()
+  await expect(page.getByText('Device PIN saved.', { exact: false })).toBeVisible()
+
+  await page.goto('/expenses/snapshot/')
+  const unlock = page.getByRole('button', { name: 'Unlock with PIN and passkey' })
+  const file = page.locator('input[name=key]')
+  await expect(devicePin).toBeVisible()
+  await devicePin.fill(wrongPin)
+  await unlock.click()
+  await expect(
+    page.getByText('Could not unlock or set up this device.', { exact: false }),
+  ).toBeVisible()
+  await expect(file).toHaveAttribute('required', '')
+  await devicePin.fill(pin)
+  await unlock.click()
+  await expect(file).not.toHaveAttribute('required', '')
+  await expect(file).toHaveValue('')
+  await page.locator('input[name=supplier]').fill(supplier)
+  await page.locator('input[name=amount]').fill('42.50')
+  await page.getByRole('button', { name: 'Save draft', exact: true }).click()
+  await expect(page.locator('pre')).toContainText(supplier)
+
+  await page.reload()
+  await expect(file).toHaveAttribute('required', '')
+  await devicePin.fill(pin)
+  await unlock.click()
+  await expect(file).not.toHaveAttribute('required', '')
+  const directory = page.locator('details').filter({
+    has: page.locator('summary', { hasText: 'Find private expense snapshots' }),
+  })
+  await directory.locator('summary').click()
+  await directory.getByRole('button', { name: 'Open', exact: true }).click()
+  await directory.getByRole('link', { name: new RegExp(supplier) }).click()
+  await expect(file).not.toHaveAttribute('required', '')
+  await page.getByRole('button', { name: 'Details', exact: true }).click()
+  await expect(page.locator('pre')).toContainText(supplier)
+  await page.goto('/expenses/snapshot/?import=1')
+  await devicePin.fill(pin)
+  await unlock.click()
+  const csv = page.locator('input[name=csv]')
+  await csv.setInputFiles({
+    name: 'expenses.csv',
+    mimeType: 'text/csv',
+    buffer: Buffer.from(
+      'supplier_name;amount;currency;document_date\n' + supplier + ';21.35;CHF;2026-01-12',
+    ),
+  })
+  await page.getByRole('button', { name: 'Review CSV' }).click()
+  await expect(page.getByRole('checkbox', { name: new RegExp(supplier) })).toBeChecked()
+  const imported = page.waitForResponse(
+    (response) =>
+      response.request().method() === 'PUT' && response.url().endsWith('/expense-draft'),
+  )
+  await page.getByRole('button', { name: 'Save selected drafts' }).click()
+  const response = await imported
+  expect(response.ok()).toBe(true)
+  test.info().annotations.push({
+    type: 'expected-api-404',
+    description: new URL(response.url()).pathname.replace(/\/expense-draft$/, ''),
+  })
+  await expect(page.getByRole('link', { name: 'Open saved draft' })).toBeVisible()
+  expect(exposed).toEqual([])
+})
+
 test('expense permissions control the private draft page for workspace members', async ({
   api,
   browser,

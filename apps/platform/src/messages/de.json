@@ -78,7 +78,7 @@
   "privateDeviceSetup": "PIN mit Passkey einrichten",
   "privateDeviceFailed": "Das Gerät konnte nicht eingerichtet oder entsperrt werden. Prüfen Sie die PIN und verwenden Sie einen Passkey mit PRF.",
   "privateDeviceSaved": "Geräte-PIN gespeichert. Bewahren Sie die Schlüsseldatei und die verschlüsselte Sicherung auf.",
-  "privateDeviceUnlocked": "Private Dokumente sind auf dieser Seite entsperrt.",
+  "privateDeviceUnlocked": "Private Daten sind auf dieser Seite entsperrt.",
   "privateRecoveryCodeDownload": "Neue Schlüsseldatei erstellen",
   "privateRecoveryCodeHelp": "Bewahren Sie diese Datei sicher auf. Um Ihre verschlüsselten Daten auf einem anderen Gerät wiederherzustellen, brauchen Sie auch die verschlüsselte Schlüsselsicherung aus Dokumente.",
   "privateUnlockFile": "32-Byte-Schlüsseldatei für private Uploads auswählen",

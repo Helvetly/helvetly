@@ -78,7 +78,7 @@
   "privateDeviceSetup": "Imposta il PIN con passkey",
   "privateDeviceFailed": "Impossibile configurare o sbloccare il dispositivo. Controlla il PIN e usa una passkey compatibile con PRF.",
   "privateDeviceSaved": "PIN salvato. Conserva il file di sblocco e il backup cifrato.",
-  "privateDeviceUnlocked": "Documenti privati sbloccati su questa pagina.",
+  "privateDeviceUnlocked": "Dati privati sbloccati su questa pagina.",
   "privateRecoveryCodeDownload": "Genera un nuovo file di sblocco",
   "privateRecoveryCodeHelp": "Conserva questo file al sicuro. Per recuperare i dati cifrati su un altro dispositivo serve anche il backup cifrato delle chiavi, scaricabile da Documenti.",
   "privateUnlockFile": "Seleziona il file chiave di 32 byte per i caricamenti privati",

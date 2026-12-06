@@ -118,10 +118,20 @@ async function prepareExpense(v: Row['values'], base: string) {
   }
 }
 
-export function PrivateExpenseCSV({ workspace, user }: { workspace: string; user: string }) {
-  const [key, setKey] = useState<File>()
+export function PrivateExpenseCSV({
+  workspace,
+  user,
+  deviceKey,
+}: {
+  workspace: string
+  user: string
+  deviceKey?: File
+}) {
+  const [selectedKey, setSelectedKey] = useState<File>()
+  const key = selectedKey ?? deviceKey
   const [base, setBase] = useState('CHF')
-  const [inventory, setInventory] = useState<Inventory>()
+  const [reviewed, setReviewed] = useState<{ inventory: Inventory; key: File }>()
+  const inventory = reviewed && reviewed.key === key ? reviewed.inventory : undefined
   const [selected, setSelected] = useState<ReadonlySet<number>>(() => new Set())
   const [results, setResults] = useState<Record<number, Address | 'failed'>>({})
   const [busy, setBusy] = useState(false)
@@ -141,7 +151,7 @@ export function PrivateExpenseCSV({ workspace, user }: { workspace: string; user
     if (!(file instanceof File) || !file.size) return
     setBusy(true)
     setFailed(false)
-    setInventory(undefined)
+    setReviewed(undefined)
     setSelected(new Set())
     setResults({})
     try {
@@ -149,7 +159,7 @@ export function PrivateExpenseCSV({ workspace, user }: { workspace: string; user
         operation: 'readExpenseCSV',
         file,
       })) as Inventory
-      setInventory(parsed)
+      setReviewed({ inventory: parsed, key })
       setSelected(
         new Set(parsed.rows.filter((row) => !checkRow(row, base).length).map((row) => row.row)),
       )
@@ -197,10 +207,10 @@ export function PrivateExpenseCSV({ workspace, user }: { workspace: string; user
             {translate('unlockFile')}
             <Input
               type="file"
-              required
+              required={!deviceKey}
               onChange={(event) => {
-                setKey(event.target.files?.[0])
-                setInventory(undefined)
+                setSelectedKey(event.target.files?.[0])
+                setReviewed(undefined)
               }}
             />
           </label>
@@ -221,7 +231,7 @@ export function PrivateExpenseCSV({ workspace, user }: { workspace: string; user
               type="file"
               name="csv"
               required
-              onChange={() => setInventory(undefined)}
+              onChange={() => setReviewed(undefined)}
               accept=".csv,.tsv,text/csv,text/tab-separated-values"
             />
           </label>

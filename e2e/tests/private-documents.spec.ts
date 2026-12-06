@@ -516,7 +516,7 @@ test('private Documents upload requires an unlock file and downloads the origina
   await expect(page.getByRole('alert').filter({ hasText: 'Could not unlock' })).toBeVisible()
   await devicePIN.fill(pin)
   await page.getByRole('button', { name: 'Unlock with PIN and passkey' }).click()
-  await expect(page.getByText('Private documents unlocked on this page.')).toBeVisible()
+  await expect(page.getByText('Private data unlocked on this page.')).toBeVisible()
   await page.getByText(entries[0]!.name, { exact: true }).first().click({ button: 'right' })
   const download = page.waitForEvent('download')
   await page.getByRole('menuitem', { name: /Download/ }).click()

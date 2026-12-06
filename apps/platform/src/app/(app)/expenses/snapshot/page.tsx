@@ -7,6 +7,7 @@ import { useEffect, useState, type FormEvent } from 'react'
 
 import { PrivateExpenseCSV } from '@/components/expenses/private-expense-csv'
 import { PrivateKeyBackup } from '@/components/invoices/private-key-backup'
+import { PrivateDevicePanel } from '@/components/private-device-panel'
 import { PrivateRevisionShare } from '@/components/private-revision-share'
 import { PrivateWorkspaceRecipient } from '@/components/private-workspace-recipient'
 import { getCsrfToken } from '@/lib/api'
@@ -23,20 +24,36 @@ import { todayIn } from '@/lib/timezone'
 export default function Page() {
   const session = useLoadedSession()
   const canRead = useCan('read:expenses')
+  if (!privateFileUploads || !session || !canRead) return null
+  return (
+    <PrivateExpenses
+      key={JSON.stringify([session.workspace.id, session.user.id])}
+      workspace={session.workspace.id}
+      user={session.user.id}
+    />
+  )
+}
+
+type ExpenseAccess = { workspace: string; user: string; deviceKey?: File }
+
+function PrivateExpenses({ workspace, user }: ExpenseAccess) {
   const [fragment, setFragment] = useState('')
+  const [deviceKey, setDeviceKey] = useState<File>()
+  const [supported, setSupported] = useState<boolean>()
   useEffect(() => {
     const changed = () => setFragment(location.hash)
     changed()
     window.addEventListener('hashchange', changed)
+    void supportsPrivateInvoices().then(setSupported)
     return () => window.removeEventListener('hashchange', changed)
   }, [])
-  if (!privateFileUploads || !session || !canRead) return null
+  if (supported === undefined) return null
+  if (!supported) return <p role="alert">{translate('privateInvoiceCryptoUnavailable')}</p>
   return (
-    <Draft
-      key={JSON.stringify([session.workspace.id, session.user.id, fragment])}
-      workspace={session.workspace.id}
-      user={session.user.id}
-    />
+    <>
+      <PrivateDevicePanel user={user} onUnlock={setDeviceKey} />
+      <Draft key={fragment} workspace={workspace} user={user} deviceKey={deviceKey} />
+    </>
   )
 }
 
@@ -49,7 +66,7 @@ const migrationMessages = {
 } as const
 type ExpenseEntry = Revision & { label: string; deductionYear: string | null }
 
-function ExpenseDirectory({ workspace, user }: { workspace: string; user: string }) {
+function ExpenseDirectory({ workspace, user, deviceKey }: ExpenseAccess) {
   const [taxYear, setTaxYear] = useState('')
   const [items, setItems] = useState<ExpenseEntry[]>()
   const [after, setAfter] = useState<Revision | null>(null)
@@ -82,6 +99,18 @@ function ExpenseDirectory({ workspace, user }: { workspace: string; user: string
   return (
     <details>
       <summary>{translate('privateExpenseDirectory')}</summary>
+      {deviceKey && key !== deviceKey && (
+        <Button
+          type="button"
+          disabled={busy}
+          onClick={() => {
+            setKey(deviceKey)
+            void load(deviceKey, null)
+          }}
+        >
+          {translate('open')}
+        </Button>
+      )}
       <label>
         {translate('unlockFile')}
         <Input
@@ -154,9 +183,8 @@ function ExpenseDirectory({ workspace, user }: { workspace: string; user: string
   )
 }
 
-function Draft({ workspace, user }: { workspace: string; user: string }) {
+function Draft({ workspace, user, deviceKey }: ExpenseAccess) {
   const canWrite = useCan('write:expenses')
-  const [supported, setSupported] = useState<boolean>()
   const [lineIds, setLineIds] = useState(() => [crypto.randomUUID()])
   const [deduction, setDeduction] = useState(false)
   const [receiptDate, setReceiptDate] = useState('')
@@ -182,17 +210,15 @@ function Draft({ workspace, user }: { workspace: string; user: string }) {
   const [saved, setSaved] = useState('')
   const [migrationStatus, setMigrationStatus] = useState<keyof typeof migrationMessages>()
   const [approvalTrail, setApprovalTrail] = useState('')
-  useEffect(() => {
-    void supportsPrivateInvoices().then(setSupported)
-  }, [])
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     if (busy) return
     const form = event.currentTarget
     const values = new FormData(form)
-    const key = values.get('key')
-    if (!(key instanceof File) || !key.size) return
+    const selected = values.get('key')
+    const key = selected instanceof File && selected.size ? selected : deviceKey
+    if (!key?.size) return
     setBusy(true)
     setFailed(false)
     setOwnRevision(undefined)
@@ -364,12 +390,10 @@ function Draft({ workspace, user }: { workspace: string; user: string }) {
     }
   }
 
-  if (supported === undefined) return null
-  if (!supported) return <p role="alert">{translate('privateInvoiceCryptoUnavailable')}</p>
   const existing = new URLSearchParams(window.location.hash.slice(1)).has('record')
   const recipient = (
     <>
-      <ExpenseDirectory workspace={workspace} user={user} />
+      <ExpenseDirectory workspace={workspace} user={user} deviceKey={deviceKey} />
       <PrivateWorkspaceRecipient workspace={workspace} user={user} />
       <PrivateKeyBackup workspace={workspace} user={user} scanInvoices={false} />
     </>
@@ -378,7 +402,7 @@ function Draft({ workspace, user }: { workspace: string; user: string }) {
     return (
       <section>
         <h1>{translate('privateExpenses')}</h1>
-        <PrivateExpenseCSV workspace={workspace} user={user} />
+        <PrivateExpenseCSV workspace={workspace} user={user} deviceKey={deviceKey} />
       </section>
     )
   if (!existing && !canWrite)
@@ -584,8 +608,8 @@ function Draft({ workspace, user }: { workspace: string; user: string }) {
             </label>
           )}
           <label>
-            {translate('draftCopyUnlock')}
-            <Input name="key" type="file" required />
+            {translate(deviceKey ? 'unlockFile' : 'draftCopyUnlock')}
+            <Input name="key" type="file" required={!deviceKey} />
           </label>
           <Button type="submit">{translate(existing ? 'details' : 'saveDraft')}</Button>
         </fieldset>

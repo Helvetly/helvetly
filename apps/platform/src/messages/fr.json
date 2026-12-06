@@ -78,7 +78,7 @@
   "privateDeviceSetup": "Configurer le PIN avec une passkey",
   "privateDeviceFailed": "Impossible de configurer ou de déverrouiller cet appareil. Vérifiez le PIN et utilisez une passkey compatible PRF.",
   "privateDeviceSaved": "PIN enregistré. Conservez le fichier de déverrouillage et la sauvegarde chiffrée.",
-  "privateDeviceUnlocked": "Documents privés déverrouillés sur cette page.",
+  "privateDeviceUnlocked": "Données privées déverrouillées sur cette page.",
   "privateRecoveryCodeDownload": "Générer un nouveau fichier de déverrouillage",
   "privateRecoveryCodeHelp": "Conservez ce fichier en lieu sûr. Pour récupérer vos données chiffrées sur un autre appareil, vous aurez aussi besoin de la sauvegarde chiffrée des clés, disponible dans Documents.",
   "privateUnlockFile": "Sélectionnez votre fichier de clé de 32 octets pour les envois privés",

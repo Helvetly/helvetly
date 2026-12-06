@@ -78,7 +78,7 @@
   "privateDeviceSetup": "Set PIN with passkey",
   "privateDeviceFailed": "Could not unlock or set up this device. Check your PIN and use a passkey that supports PRF.",
   "privateDeviceSaved": "Device PIN saved. Keep your unlock file and encrypted key backup.",
-  "privateDeviceUnlocked": "Private documents unlocked on this page.",
+  "privateDeviceUnlocked": "Private data unlocked on this page.",
   "privateRecoveryCodeDownload": "Generate a new unlock file",
   "privateRecoveryCodeHelp": "Keep this file safe. To recover your encrypted data on another device, you also need the encrypted key backup you can download in Documents.",
   "privateUnlockFile": "Select your 32-byte unlock file for private uploads",
