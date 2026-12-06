@@ -265,12 +265,38 @@ func TestWorkspaceExportPreservesPrivateRecords(t *testing.T) {
 			t.Fatalf("%s: lost access metadata", table)
 		}
 	}
-	now := time.Now()
+	ctx, now := t.Context(), time.Now()
+	closed := store.User{ID: "usr_closed", Email: "closing@example.test"}
+	if err := e.st.CreateUser(ctx, closed, now); err != nil {
+		t.Fatal(err)
+	}
+	if err := e.st.AddMember(ctx, "ws_a", closed.ID, "member", now); err != nil {
+		t.Fatal(err)
+	}
+	grant := bytes.Repeat([]byte{2}, 6432)
+	if added, err := e.st.GrantPrivateRevision(ctx, "ws_a", "usr_a", record, revision, closed.ID, "invoices", grant); err != nil || !added {
+		t.Fatalf("granting revision: %t %v", added, err)
+	}
+	if err := e.st.SetDocumentMemberGrant(ctx, "doc_a", closed.ID, grant); err != nil {
+		t.Fatal(err)
+	}
 	if err := e.st.DeleteWorkspace(t.Context(), "ws_a", "wdl_private", "usr_a", now); err != nil {
+		t.Fatal(err)
+	}
+	if err := e.st.Tx(ctx, func(q store.Q) error {
+		if err := q.LockAccount(ctx, closed.ID); err != nil {
+			return err
+		}
+		_, err := q.CloseAccount(ctx, closed.ID, now)
+		return err
+	}); err != nil {
 		t.Fatal(err)
 	}
 	e.svc.BackupDeleted(t.Context())
 	archive := zipEntries(t, files[BackupKey(store.PendingBackup{ID: "wdl_private", WorkspaceID: "ws_a"})])
+	if archive["data/private_document_member_grants.json"] != entries["data/private_document_member_grants.json"] {
+		t.Fatal("deletion backup retained the closed account's document grant")
+	}
 	for _, bundle := range []map[string]string{entries, archive} {
 		for path, content := range bundle {
 			if strings.Contains(path, originalName) || strings.Contains(content, originalName) || strings.Contains(content, originalContent) {

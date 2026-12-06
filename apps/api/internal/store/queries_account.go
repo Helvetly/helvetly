@@ -150,6 +150,9 @@ func (q Q) CloseAccount(ctx context.Context, userID string, now time.Time) ([]st
 		`DELETE FROM document_folder_stars WHERE user_id=$1`,
 		`UPDATE product_feedback SET description='(account deleted)', page_path='' WHERE user_id=$1`,
 		`DELETE FROM workspace_members WHERE user_id=$1`,
+		// Workspace deletion suspends memberships but retains their grants for restoration.
+		`DELETE FROM private_revision_grants WHERE recipient_id=$1`,
+		`DELETE FROM private_document_member_grants WHERE recipient_id=$1`,
 	} {
 		if _, err := q.db.Exec(ctx, sql, userID); err != nil {
 			return nil, err
