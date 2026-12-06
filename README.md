@@ -77,17 +77,23 @@ TanStack Query, Turborepo, Vitest, Storybook and Playwright.
 The private invoice, expense and document workflows encrypt content in a browser worker. Build the
 platform and portal with `NEXT_PUBLIC_PRIVATE_FILE_UPLOADS=1` and set
 `HELVETLY_PRIVATE_RECORDS_EXPERIMENT=1` on the API to exercise them. Existing business records and
-files retain their original storage format. Copying an existing record leaves its source in place. Deleting a draft expense sets its deletion timestamp. Its original database rows and receipt objects remain in storage.
+files retain their original storage format until migrated. Copying an existing record leaves its
+source in place. The standard expense delete action marks the draft as deleted in PostgreSQL.
 Account emails, workspace membership, roles and session metadata remain readable by the service.
 
-When copying an invoice draft, you can also select an encrypted key backup before unlocking. The browser
-checks that the backup contains the keys that open the snapshot and that the snapshot matches the current
-draft source.
-Workspace owners can then choose **Finish private migration** and explicitly confirm removal of the
-legacy draft from the live database. The worker repeats the checks before requesting removal.
-The same flow is available for expense drafts without receipts. Drafts with relationships such as a
-quote, attachments, receipts, or approval history stay in the legacy system until those relationships
-can be migrated. Earlier backups and logs may still hold legacy data.
+When copying a draft, select an encrypted key backup before unlocking to verify that the backup
+can open the snapshot and that the snapshot matches the current source. A workspace owner can
+then choose **Finish private migration** and confirm removal of the eligible legacy draft from
+the live database. The worker repeats the checks before removal. Issued invoices and booked
+expenses can be copied. They remain in the legacy system.
+
+Eligible manually entered expense drafts can include receipts. The browser preserves eligible
+linked receipt documents in their folders, encrypts their contents and prepares grants for verified
+portal recipients. Public links to single receipts receive replacement addresses. A public folder
+link that still covers a plaintext receipt prevents finalization until the link is revoked. After
+cutover, cleanup retires the queued plaintext objects and their versions in the live bucket subject
+to retention. Deletion remains pending until storage confirms it. Earlier database backups, object
+backups and logs can still hold legacy data.
 
 For Documents, a workspace owner selects **Require encrypted document uploads** on the Documents page and confirms. The platform enables the setting with a signed-in
 `PUT /api/v1/private-records/{workspace}/document-upload-policy` carrying the session CSRF token
@@ -95,6 +101,11 @@ and the owner's ID in `X-Helvetly-User`. The platform and portal read
 `workspace.require_private_document_uploads` from their own sessions. Other workspaces continue
 to use the standard uploader. On upgrade, the migration also enables the setting for workspaces
 with an existing document storage key matching the experimental worker's two-UUID filename.
+
+To share encrypted files with a guest, choose **Share encrypted files only** in the folder's link
+dialog and select the unlock file. The browser wraps keys for up to 100 current file revisions.
+Files added later need a new link, and files moved out of the folder no longer appear. The recipient's
+browser takes the decryption secret from the link fragment and sends only the access token to the API.
 
 The Go server delivers the page that asks for the unlock file and the worker that uses it. An operator
 who controls that server can replace either before the user selects the file. For release inspection,
