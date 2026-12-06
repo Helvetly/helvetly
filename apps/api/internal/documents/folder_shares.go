@@ -16,6 +16,7 @@ import (
 
 	"helvetly.com/api/internal/auth"
 	"helvetly.com/api/internal/store"
+	"helvetly.com/api/internal/uploads"
 )
 
 // Sharing a whole folder (store/queries_folder_shares.go): with a client's portal, one participant of it, or by a
@@ -28,6 +29,7 @@ func (s *Service) registerFolderShares(mux *http.ServeMux, handle func(string, h
 	handle("DELETE /api/v1/documents/folders/{id}/shares", s.unshareFolder)
 	handle("GET /api/v1/documents/folders/{id}/share-links", s.listFolderShareLinks)
 	handle("POST /api/v1/documents/folders/{id}/share-links", s.createFolderShareLink)
+	handle("GET /api/v1/documents/folders/{id}/private-link-files", s.privateFolderLinkFiles)
 	handle("DELETE /api/v1/documents/folders/{id}/share-links", s.deleteFolderShareLink)
 	limit := auth.NewRateLimiter(120, time.Minute)
 	public := func(pattern string, h func(http.ResponseWriter, *http.Request) error) {
@@ -168,6 +170,40 @@ func (s *Service) listFolderShareLinks(w http.ResponseWriter, r *http.Request, s
 		return err
 	}
 	auth.WriteJSON(w, http.StatusOK, data(links))
+	return nil
+}
+
+func (s *Service) privateFolderLinkFiles(w http.ResponseWriter, r *http.Request, sess store.Session) error {
+	ctx, ws, folderID := r.Context(), sess.Workspace.ID, r.PathValue("id")
+	if r.Header.Get("X-Helvetly-Workspace") != ws || r.Header.Get("X-Helvetly-User") != sess.User.ID {
+		w.WriteHeader(http.StatusForbidden)
+		return nil
+	}
+	if !auth.PrivateReadScope(w, r, sess) {
+		return nil
+	}
+	if _, err := s.db.DocumentFolder(ctx, ws, folderID); err != nil {
+		return err
+	}
+	files, err := s.db.FolderPrivateLinkCandidates(ctx, ws, folderID, uploads.PrivateFileObjectNamePattern)
+	if err != nil {
+		return err
+	}
+	if len(files) > 100 {
+		w.WriteHeader(http.StatusConflict)
+		return nil
+	}
+	ids := make([]string, 0, len(files))
+	for _, file := range files {
+		private, err := s.hasPrivateFileEnvelope(ctx, file.ObjectKey)
+		if err != nil {
+			return err
+		}
+		if private {
+			ids = append(ids, file.ID)
+		}
+	}
+	auth.WriteJSON(w, http.StatusOK, data(ids))
 	return nil
 }
 

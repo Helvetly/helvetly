@@ -6884,6 +6884,8 @@
   "documentShareFolderTitle": "Partager le dossier",
   "documentShareFolderExplained": "Un client ajouté voit chaque fichier de ce dossier et de ses sous-dossiers dans son portail, y compris ceux ajoutés plus tard ; aucun e-mail n’est envoyé. Un lien permet à toute personne qui l’a d’ouvrir le dossier et de télécharger ses fichiers.",
   "documentShareFolderNobodyYet": "Aucun client ne voit encore ce dossier. Ajoutez-en un ci-dessus pour afficher ses fichiers dans son portail.",
+  "documentSharePrivateFolderLink": "Partager uniquement les fichiers chiffrés",
+  "documentSharePrivateFolderLinkHint": "Le lien ouvre les versions actuelles de 100 fichiers chiffrés au maximum. Les fichiers ajoutés ensuite nécessitent un nouveau lien.",
   "documentShareFolderLinkHint": "Toute personne qui a le lien peut ouvrir ce dossier et ses sous-dossiers et télécharger les fichiers, y compris ceux ajoutés plus tard.",
   "documentShareOwnerHint": "Son client",
   "documentShareOtherClientTitle": "Partager avec {client} ?",

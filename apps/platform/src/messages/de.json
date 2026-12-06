@@ -6884,6 +6884,8 @@
   "documentShareFolderTitle": "Ordner teilen",
   "documentShareFolderExplained": "Ein hinzugefügter Kunde sieht jede Datei in diesem Ordner und seinen Unterordnern in seinem Portal, auch später hinzugefügte; es wird keine E-Mail gesendet. Mit einem Link kann jede Person mit dem Link den Ordner öffnen und seine Dateien herunterladen.",
   "documentShareFolderNobodyYet": "Noch sieht kein Kunde diesen Ordner. Fügen Sie oben einen hinzu, um seine Dateien in dessen Portal zu zeigen.",
+  "documentSharePrivateFolderLink": "Nur verschlüsselte Dateien teilen",
+  "documentSharePrivateFolderLinkHint": "Der Link öffnet die aktuellen Versionen von bis zu 100 verschlüsselten Dateien. Später hinzugefügte Dateien benötigen einen neuen Link.",
   "documentShareFolderLinkHint": "Jede Person mit dem Link kann diesen Ordner und seine Unterordner öffnen und die Dateien herunterladen, auch später hinzugefügte.",
   "documentShareOwnerHint": "Zugehöriger Kunde",
   "documentShareOtherClientTitle": "Mit {client} teilen?",

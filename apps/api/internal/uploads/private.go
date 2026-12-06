@@ -11,7 +11,9 @@ import (
 	"regexp"
 )
 
-var privateFileObjectName = regexp.MustCompile(`^([0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12})[.]([0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12})[.]json$`)
+const PrivateFileObjectNamePattern = `^([0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12})[.]([0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12})[.]json$`
+
+var privateFileObjectName = regexp.MustCompile(PrivateFileObjectNamePattern)
 
 func PrivateFilePrefix(name string) string {
 	address := privateFileObjectName.FindStringSubmatch(name)

@@ -6884,6 +6884,8 @@
   "documentShareFolderTitle": "Map delen",
   "documentShareFolderExplained": "Een toegevoegde klant ziet elk bestand in deze map en de submappen in zijn portaal, ook bestanden die later worden toegevoegd; er wordt geen e-mail verstuurd. Met een link kan iedereen die hem heeft de map openen en de bestanden downloaden.",
   "documentShareFolderNobodyYet": "Nog geen klant ziet deze map. Voeg er hierboven een toe om de bestanden in zijn portaal te tonen.",
+  "documentSharePrivateFolderLink": "Alleen versleutelde bestanden delen",
+  "documentSharePrivateFolderLinkHint": "De link opent de huidige versies van maximaal 100 versleutelde bestanden. Later toegevoegde bestanden hebben een nieuwe link nodig.",
   "documentShareFolderLinkHint": "Iedereen met de link kan deze map en de submappen openen en de bestanden downloaden, ook die later worden toegevoegd.",
   "documentShareOwnerHint": "Eigen klant",
   "documentShareOtherClientTitle": "Delen met {client}?",

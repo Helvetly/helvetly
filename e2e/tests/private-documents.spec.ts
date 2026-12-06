@@ -752,8 +752,7 @@ test('a public private folder link decrypts its granted revision in a fresh brow
     mimeType: 'application/octet-stream',
     buffer: unlock,
   })
-  const [uploadWorker, uploaded] = await Promise.all([
-    page.waitForEvent('worker'),
+  const [uploaded] = await Promise.all([
     page.waitForResponse(
       (response) =>
         response.request().method() === 'POST' &&
@@ -768,58 +767,34 @@ test('a public private folder link decrypts its granted revision in a fresh brow
     })(),
   ])
   expect(uploaded.status()).toBe(201)
-  const listing = await api.request.get('/api/v1/documents?folder=' + folderId)
-  await expect(listing).toBeOK()
-  const [document] = (await listing.json()).data as { id: string }[]
-  expect(document).toBeDefined()
-  const { workspace, user } = await (await api.request.get('/api/v1/session')).json()
-  const created = await page.evaluate(
-    async ({ url, input, key }) => {
-      const worker = new Worker(url)
-      const channel = new MessageChannel()
-      try {
-        return await new Promise<{ fragment: string }>((resolve, reject) => {
-          worker.addEventListener('error', (event) => reject(new Error(event.message)), {
-            once: true,
-          })
-          channel.port1.addEventListener(
-            'message',
-            ({ data }) => {
-              if (data.error) reject(new Error(data.error))
-              else resolve(data.result)
-            },
-            { once: true },
-          )
-          channel.port1.start()
-          worker.postMessage(
-            { ...input, keyFile: new File([Uint8Array.from(key)], 'unlock.key') },
-            [channel.port2],
-          )
-        })
-      } finally {
-        channel.port1.close()
-        worker.terminate()
-      }
-    },
-    {
-      url: uploadWorker.url(),
-      input: {
-        operation: 'createPublicFolderLink',
-        folderId,
-        documentIds: [document!.id],
-        context: { workspace: workspace.id },
-        user: user.id,
-        csrfToken: api.csrf,
-      },
-      key: Array.from(unlock),
-    },
-  )
-  const [token, secret] = created.fragment.split('.')
+  await page.goto('/documents')
+  await page.getByText('Private handover', { exact: true }).first().click({ button: 'right' })
+  await page.getByRole('menuitem', { name: 'Share…' }).click()
+  const dialog = page.getByRole('dialog', { name: 'Share folder' })
+  await dialog.getByRole('radio', { name: 'Share by link' }).check()
+  await dialog.getByRole('checkbox', { name: 'Share encrypted files only' }).check()
+  await dialog.getByLabel('Unlock file').setInputFiles({
+    name: 'unlock.key',
+    mimeType: 'application/octet-stream',
+    buffer: unlock,
+  })
+  const [created] = await Promise.all([
+    page.waitForResponse(
+      (r) => r.request().method() === 'POST' && r.url().endsWith('/share-links'),
+    ),
+    dialog.getByRole('button', { name: 'Create link' }).click(),
+  ])
+  expect(created.status()).toBe(201)
+  const link = dialog.getByRole('textbox', { name: 'Share by link' })
+  await expect(link).toHaveValue(/\/share\/folder#[A-Za-z0-9_-]{43}\.[A-Za-z0-9_-]{43}$/)
+  const address = new URL(await link.inputValue())
+  const [token, secret] = address.hash.slice(1).split('.')
+  expect(created.request().postData()).not.toContain(secret)
   expect(secret).toHaveLength(43)
   const guest = await browser.newContext({ baseURL })
   try {
     const recipient = await guest.newPage()
-    await recipient.goto('/share/folder#' + created.fragment)
+    await recipient.goto(address.href)
     const [download, response] = await Promise.all([
       recipient.waitForEvent('download'),
       recipient.waitForResponse((r) => r.url().endsWith('/public/folder-share/download')),

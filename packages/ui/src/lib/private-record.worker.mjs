@@ -2022,17 +2022,36 @@ async function runOperation(data) {
       if (
         !/^[a-zA-Z0-9_-]+$/.test(workspace) ||
         !data.user ||
-        !/^fld_[a-z2-7]{26}$/.test(data.folderId) ||
-        !Array.isArray(data.documentIds) ||
-        !data.documentIds.length ||
-        data.documentIds.length > 100 ||
-        new Set(data.documentIds).size !== data.documentIds.length ||
-        data.documentIds.some((id) => typeof id !== 'string' || !/^doc_[a-z2-7]{26}$/.test(id))
+        !/^fld_[a-z2-7]{26}$/.test(data.folderId)
       )
         throw new Error('Invalid private folder link')
+      const scope = { 'X-Helvetly-Workspace': workspace, 'X-Helvetly-User': data.user }
+      const folder = '/api/v1/documents/folders/' + data.folderId
+      const inventory = await fetch(folder + '/private-link-files', {
+        cache: 'no-store',
+        redirect: 'error',
+        headers: scope,
+      })
+      if (
+        !inventory.ok ||
+        inventory.headers.get('X-Helvetly-Workspace') !== workspace ||
+        inventory.headers.get('X-Helvetly-User') !== data.user
+      )
+        throw new Error('Private folder inventory unavailable')
+      const { data: documentIds } = JSON.parse(
+        new TextDecoder().decode(await readPrivateBytes(inventory, 8192)),
+      )
+      if (
+        !Array.isArray(documentIds) ||
+        !documentIds.length ||
+        documentIds.length > 100 ||
+        new Set(documentIds).size !== documentIds.length ||
+        documentIds.some((id) => typeof id !== 'string' || !/^doc_[a-z2-7]{26}$/.test(id))
+      )
+        throw new Error('Invalid private folder inventory')
       const secret = crypto.getRandomValues(new Uint8Array(32))
       try {
-        const files = await Array.fromAsync(data.documentIds, async (documentId) => {
+        const files = await Array.fromAsync(documentIds, async (documentId) => {
           const wrapped = await localOperation(
             { ...data, operation: 'createPublicFileLink', documentId },
             undefined,
@@ -2041,15 +2060,14 @@ async function runOperation(data) {
           )
           return [documentId, wrapped]
         })
-        const created = await fetch('/api/v1/documents/folders/' + data.folderId + '/share-links', {
+        const created = await fetch(folder + '/share-links', {
           method: 'POST',
           cache: 'no-store',
           redirect: 'error',
           headers: {
             'Content-Type': 'application/json',
             'X-CSRF-Token': data.csrfToken,
-            'X-Helvetly-Workspace': workspace,
-            'X-Helvetly-User': data.user,
+            ...scope,
           },
           body: JSON.stringify({
             private_files: Object.fromEntries(files),

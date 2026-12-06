@@ -6884,6 +6884,8 @@
   "documentShareFolderTitle": "Sdílet složku",
   "documentShareFolderExplained": "Přidaný klient uvidí ve svém portálu každý soubor v této složce a jejích podsložkách, i ty přidané později; žádný e-mail se neodesílá. Odkaz umožní komukoli, kdo ho má, otevřít složku a stáhnout její soubory.",
   "documentShareFolderNobodyYet": "Tuto složku zatím nevidí žádný klient. Přidejte nahoře klienta, aby se mu její soubory zobrazily v portálu.",
+  "documentSharePrivateFolderLink": "Sdílet pouze šifrované soubory",
+  "documentSharePrivateFolderLinkHint": "Odkaz otevře aktuální verze až 100 šifrovaných souborů. Později přidané soubory vyžadují nový odkaz.",
   "documentShareFolderLinkHint": "Kdokoli s odkazem může otevřít tuto složku a její podsložky a stáhnout soubory, i ty přidané později.",
   "documentShareOwnerHint": "Jeho klient",
   "documentShareOtherClientTitle": "Sdílet s {client}?",

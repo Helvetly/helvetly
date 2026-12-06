@@ -638,6 +638,8 @@ function LinkMode({ subject, privateShare }: { subject: Subject; privateShare: b
   const fileId = subject.id
   const queryClient = useQueryClient()
   const links = useShareLinks(fileId, true)
+  const [privateFolder, setPrivateFolder] = useState(false)
+  const encrypted = privateShare || privateFolder
   const [singleUse, setSingleUse] = useState(false)
   const [expiry, setExpiry] = useState('7d')
   const session = useLoadedSession()
@@ -648,6 +650,21 @@ function LinkMode({ subject, privateShare }: { subject: Subject; privateShare: b
     gcTime: 0,
     mutationFn: async (restoreId?: string) => {
       const seconds = expiryChoices(true).find((choice) => choice.value === expiry)?.seconds
+      if (privateFolder) {
+        if (!unlock || !session) throw new Error(translate('privateRecipientCredentials'))
+        const link = (await privateFileRequest(unlock, {
+          operation: 'createPublicFolderLink',
+          folderId: fileId.slice('folder:'.length),
+          context: { workspace: session.workspace.id },
+          user: session.user.id,
+          csrfToken: getCsrfToken(),
+          expiresInSeconds: seconds ?? undefined,
+        })) as { id: string; fragment: string }
+        return {
+          id: link.id,
+          url: new URL(`/share/folder#${link.fragment}`, window.location.origin).href,
+        }
+      }
       if (privateShare) {
         if (!unlock || !session) throw new Error(translate('privateRecipientCredentials'))
         if (restoreId) {
@@ -691,7 +708,7 @@ function LinkMode({ subject, privateShare }: { subject: Subject; privateShare: b
   })
   const blocked = unshareable(links.error)
   const disabled = blocked || makeLink.isPending
-  const canCreate = !disabled && (!privateShare || unlock?.size === 32)
+  const canCreate = !disabled && (!encrypted || unlock?.size === 32)
   const error = makeLink.error ?? (blocked ? null : links.error)
   return (
     <>
@@ -705,7 +722,18 @@ function LinkMode({ subject, privateShare }: { subject: Subject; privateShare: b
         }}
       >
         <span className="text-body-sm font-medium">{translate('documentShareNewLink')}</span>
-        {privateShare && (
+        {subject.folder && privateFileUploads && session && (
+          <label className="flex min-h-11 items-center gap-2 text-body-sm">
+            <input
+              type="checkbox"
+              checked={privateFolder}
+              disabled={disabled}
+              onChange={(event) => setPrivateFolder(event.currentTarget.checked)}
+            />
+            {translate('documentSharePrivateFolderLink')}
+          </label>
+        )}
+        {encrypted && (
           <label>
             {translate('unlockFile')}
             <Input
@@ -732,7 +760,9 @@ function LinkMode({ subject, privateShare }: { subject: Subject; privateShare: b
         <p className="text-caption text-muted-foreground">
           {translate(
             subject.folder
-              ? 'documentShareFolderLinkHint'
+              ? privateFolder
+                ? 'documentSharePrivateFolderLinkHint'
+                : 'documentShareFolderLinkHint'
               : singleUse
                 ? 'documentShareSingleUseHint'
                 : 'documentShareLinkHint',

@@ -178,6 +178,23 @@ var linkTree = `WITH RECURSIVE ` + folderTreeCTE(linkFolderRoots)
 const folderLinkFileSQL = ` JOIN folder_share_links l ON l.workspace_id = d.workspace_id AND l.id = $2
 	WHERE d.workspace_id = $1 AND (l.private_grants IS NULL OR l.private_grants -> d.id ->> 'object_key' = d.object_key)`
 
+type FolderLinkCandidate struct{ ID, ObjectKey string }
+
+// FolderPrivateLinkCandidates reads up to one more than the maximum grant count.
+func (q Q) FolderPrivateLinkCandidates(ctx context.Context, workspaceID, folderID, objectNamePattern string) ([]FolderLinkCandidate, error) {
+	roots := `SELECT $2::text AS folder_id, now() AS at, NULL::timestamptz AS exp, $4::smallint AS denied`
+	rows, err := q.db.Query(ctx, `WITH RECURSIVE `+folderTreeCTE(roots)+folderFilesCTE+`
+		SELECT DISTINCT d.id, d.object_key
+		FROM folder_files x JOIN documents d ON d.id = x.id
+		WHERE d.workspace_id = $1 AND regexp_replace(d.object_key, '^.*/', '') ~ $3`+
+		documentAccessSQL(ctx, workspaceID)+` ORDER BY d.id LIMIT 101`,
+		workspaceID, folderID, objectNamePattern, int16(DocumentRestrictionsOf(ctx, workspaceID)))
+	if err != nil {
+		return nil, err
+	}
+	return collectAll(rows, pgx.RowToStructByPos[FolderLinkCandidate])
+}
+
 // FolderShareTree: the folders and files the link opens (files also held to the reader's restrictions in ctx).
 func (q Q) FolderShareTree(ctx context.Context, workspaceID, linkID string) ([]SharedFolder, []SharedFolderFile, error) {
 	rows, err := q.db.Query(ctx, linkTree+` SELECT DISTINCT ON (f.id) f.id, f.name, CASE WHEN t.depth > 0 THEN f.parent_id END, f.system_kind
