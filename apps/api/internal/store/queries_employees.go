@@ -480,18 +480,23 @@ type EmployeeDocument struct {
 	RetentionRule     *string   `json:"retention_rule"` // the rule that set retain_until; nil when a person set it
 	LegalHold         bool      `json:"legal_hold"`
 	UploadedBy        *string   `json:"uploaded_by"`
+	Sealed            bool      `json:"sealed,omitempty"`
+	PrivateAuthor     *string   `json:"private_author,omitempty"`
 	CreatedAt         time.Time `json:"created_at"`
 }
 
+const sealedEmployeeDocument = `starts_with(d.object_key, 'workspaces/' || x.workspace_id || '/employees/' || x.employee_id || '/' || d.id || '/sealed/')`
+
 const employeeDocumentSelect = `SELECT d.id, d.name, d.size, d.content_type, x.type, x.document_date::text, x.retain_until::text,
-	x.retention_rule, x.manual_retain_until::text, x.legal_hold, coalesce(nullif(u.name, ''), u.email), d.created_at
+	x.retention_rule, x.manual_retain_until::text, x.legal_hold, coalesce(nullif(u.name, ''), u.email), d.created_at, ` + sealedEmployeeDocument + `,
+CASE WHEN ` + sealedEmployeeDocument + ` THEN d.uploaded_by END
 	FROM employee_documents x JOIN documents d ON d.id = x.document_id AND d.hr_private
 	LEFT JOIN users u ON u.id = d.uploaded_by `
 
 func scanEmployeeDocument(row interface{ Scan(...any) error }) (EmployeeDocument, error) {
 	var d EmployeeDocument
 	err := row.Scan(&d.ID, &d.Name, &d.Size, &d.ContentType, &d.Type, &d.DocumentDate, &d.RetainUntil, &d.RetentionRule,
-		&d.ManualRetainUntil, &d.LegalHold, &d.UploadedBy, &d.CreatedAt)
+		&d.ManualRetainUntil, &d.LegalHold, &d.UploadedBy, &d.CreatedAt, &d.Sealed, &d.PrivateAuthor)
 	return d, err
 }
 

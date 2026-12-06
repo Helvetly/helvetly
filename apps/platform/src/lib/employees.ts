@@ -4,6 +4,7 @@
 // (queries_employees.go). An employee is not a member: no access, no invitation, no seat.
 
 import { formatMoney } from '@helvetly/ui/lib/format'
+import { privateFileRequest } from '@helvetly/ui/lib/private-file-request'
 import {
   keepPreviousData,
   useMutation,
@@ -12,7 +13,7 @@ import {
   type QueryClient,
 } from '@tanstack/react-query'
 
-import { request, type ApiError } from '@/lib/api'
+import { getCsrfToken, request, type ApiError } from '@/lib/api'
 import type { Page } from '@/lib/clients'
 import { translate } from '@/lib/i18n'
 import { parseSort, sortParam, type Sort } from '@/lib/list-sort'
@@ -241,6 +242,8 @@ export type EmployeeDocument = {
   retention_rule: string | null
   legal_hold: boolean
   uploaded_by: string | null
+  sealed?: boolean
+  private_author?: string
   created_at: string
   retention_guidance?: RetentionRule[]
   /** The retention date has passed: review it for deletion. */
@@ -532,8 +535,34 @@ function useDocumentWrite<V>(id: string, write: (input: V) => Promise<unknown>) 
   })
 }
 
+type EmployeeDocumentUpload = {
+  file: File
+  type: string
+  date: string
+  credentials?: { key: File; workspace: string; user: string }
+}
+
 export const useUploadDocument = (id: string) =>
-  useDocumentWrite(id, (form: FormData) => employeesApi.upload(id, form))
+  useDocumentWrite(id, async ({ file, type, date, credentials }: EmployeeDocumentUpload) => {
+    if (credentials) {
+      const { key, workspace, user } = credentials
+      return privateFileRequest(key, {
+        operation: 'uploadFile',
+        context: { workspace, record: crypto.randomUUID(), revision: crypto.randomUUID() },
+        employeeId: id,
+        employeeDocumentType: type,
+        employeeDocumentDate: date,
+        csrfToken: getCsrfToken(),
+        user,
+        file,
+      })
+    }
+    const form = new FormData()
+    form.append('file', file)
+    form.append('type', type)
+    if (date) form.append('document_date', date)
+    return employeesApi.upload(id, form)
+  })
 export const useDocumentHold = (id: string) =>
   useDocumentWrite(id, ({ doc, hold }: { doc: string; hold: boolean }) =>
     employeesApi.updateDocument(id, doc, { legal_hold: hold }),

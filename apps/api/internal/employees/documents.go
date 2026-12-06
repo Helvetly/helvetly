@@ -131,6 +131,9 @@ func (s *Service) recomputeRetention(r *http.Request, q store.Q, sess store.Sess
 }
 
 func (s *Service) upload(w http.ResponseWriter, r *http.Request, sess store.Session) error {
+	if !auth.PrivateReadScope(w, r, sess) {
+		return nil
+	}
 	employeeID := r.PathValue("id")
 	e, err := s.db.Employee(r.Context(), sess.Workspace.ID, employeeID, s.today(sess))
 	if err != nil {
@@ -304,12 +307,19 @@ func (s *Service) deleteDocument(w http.ResponseWriter, r *http.Request, sess st
 
 func (s *Service) download(w http.ResponseWriter, r *http.Request, sess store.Session) error {
 	employeeID, id := r.PathValue("id"), r.PathValue("doc")
-	if _, err := s.db.EmployeeDocument(r.Context(), sess.Workspace.ID, employeeID, id); err != nil {
+	record, err := s.db.EmployeeDocument(r.Context(), sess.Workspace.ID, employeeID, id)
+	if err != nil {
 		return err
+	}
+	if record.Sealed && r.Header.Get("X-Helvetly-User") == "" {
+		return store.ErrNotFound
+	}
+	if !auth.PrivateReadScope(w, r, sess) {
+		return nil
 	}
 	d, err := s.db.HRFile(r.Context(), sess.Workspace.ID, id)
 	if err != nil {
 		return err
 	}
-	return s.files.ServeHRFile(w, r, sess.Workspace.ID, d)
+	return s.files.ServeHRFile(w, r, record.Sealed, d)
 }

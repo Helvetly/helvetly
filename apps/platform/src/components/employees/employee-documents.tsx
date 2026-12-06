@@ -4,16 +4,21 @@ import { Badge } from '@helvetly/ui/components/badge'
 import { Button } from '@helvetly/ui/components/button'
 import { ConfirmDialog } from '@helvetly/ui/components/confirm-dialog'
 import { FormField } from '@helvetly/ui/components/form-field'
+import { Input } from '@helvetly/ui/components/input'
 import { Loader } from '@helvetly/ui/components/loader'
 import { Panel } from '@helvetly/ui/components/panel'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@helvetly/ui/components/tooltip'
 import { formatDate, formatSize } from '@helvetly/ui/lib/format'
+import { privateFileRequest } from '@helvetly/ui/lib/private-file-request'
 import { Download, Lock, LockOpen, Trash2, Upload } from 'lucide-react'
 import { useRef, useState, type ReactNode } from 'react'
 import { toast } from 'sonner'
 
 import { inputClass, NativeSelect } from '@/components/clients/fields'
 import { loadProblemText } from '@/components/data/load-problem'
+import { PrivateKeyBackup } from '@/components/invoices/private-key-backup'
+import { PrivateMemberDownload } from '@/components/private-member-download'
+import { PrivateRevisionShare } from '@/components/private-revision-share'
 import { apiFieldErrors, type FieldErrors } from '@/components/section-form'
 import { errorMessage } from '@/lib/api'
 import {
@@ -28,6 +33,8 @@ import {
   type EmployeeDocument,
 } from '@/lib/employees'
 import { translate } from '@/lib/i18n'
+import { privateFileUploads, savePrivateFile } from '@/lib/private-file'
+import { useLoadedSession } from '@/lib/queries'
 
 import { DisabledTip, useHrAccess } from './hr-access'
 
@@ -67,6 +74,39 @@ const icon = (
 export function EmployeeDocuments({ employee }: { employee: Employee }) {
   const query = useEmployeeDocuments(employee.id, true)
   const hr = useHrAccess()
+  const session = useLoadedSession()
+  const workspace = session?.workspace.id
+  const user = session?.user.id
+  const privateUploads = session?.workspace.require_private_document_uploads === true
+  const [unlock, setUnlock] = useState<File>()
+  const [downloading, setDownloading] = useState(false)
+  const canUsePrivate = privateFileUploads && workspace && user
+  const showPrivate = canUsePrivate && (privateUploads || query.data?.some((doc) => doc.sealed))
+
+  async function download(doc: EmployeeDocument) {
+    if (!doc.sealed) {
+      window.location.assign(documentDownloadUrl(employee.id, doc.id))
+      return
+    }
+    if (!unlock || !workspace || !user || downloading) return
+    setDownloading(true)
+    try {
+      savePrivateFile(
+        await privateFileRequest(unlock, {
+          operation: 'downloadFile',
+          context: { workspace },
+          user,
+          employeeId: employee.id,
+          documentId: doc.id,
+        }),
+      )
+    } catch (error) {
+      toast.error(errorMessage(error))
+    } finally {
+      setDownloading(false)
+    }
+  }
+
   const canWrite = hr.seesEmployeeWrites && !employee.restricted && !employee.erased_at
   const hold = useDocumentHold(employee.id)
   const remove = useDeleteDocument(employee.id)
@@ -74,7 +114,29 @@ export function EmployeeDocuments({ employee }: { employee: Employee }) {
 
   return (
     <>
-      {canWrite && <UploadForm id={employee.id} lockReason={hr.lockReason} />}
+      {showPrivate && (
+        <div className="grid gap-2">
+          <label>
+            {translate('unlockFile')}
+            <Input type="file" onChange={(event) => setUnlock(event.target.files?.[0])} />
+          </label>
+          <PrivateKeyBackup workspace={workspace} user={user} scanInvoices={false} />
+        </div>
+      )}
+      {canWrite && (!privateUploads || canUsePrivate) && (
+        <UploadForm
+          id={employee.id}
+          lockReason={
+            hr.lockReason ??
+            (privateUploads && unlock?.size !== 32 ? translate('unlockFile') : null)
+          }
+          credentials={
+            privateUploads && workspace && user && unlock
+              ? { key: unlock, workspace, user }
+              : undefined
+          }
+        />
+      )}
       <Panel title={translate('employeeTabDocuments')}>
         {query.error ? (
           <p className="text-body-sm text-muted-foreground">
@@ -93,12 +155,16 @@ export function EmployeeDocuments({ employee }: { employee: Employee }) {
               >
                 <div className="flex items-start gap-2">
                   <div className="grid min-w-0 flex-1 gap-0.5">
-                    <a
-                      href={documentDownloadUrl(employee.id, doc.id)}
-                      className="truncate text-body underline underline-offset-2"
-                    >
-                      {doc.name}
-                    </a>
+                    {doc.sealed ? (
+                      <span className="truncate text-body">{doc.name}</span>
+                    ) : (
+                      <a
+                        href={documentDownloadUrl(employee.id, doc.id)}
+                        className="truncate text-body underline underline-offset-2"
+                      >
+                        {doc.name}
+                      </a>
+                    )}
                     <span className="text-body-sm text-muted-foreground">
                       {documentTypeLabel(doc.type)}
                       {doc.document_date &&
@@ -107,11 +173,18 @@ export function EmployeeDocuments({ employee }: { employee: Employee }) {
                     </span>
                   </div>
                   <div className="flex shrink-0 items-center">
-                    {icon(
-                      translate('employeeDocDownload', { name: doc.name }),
-                      () => window.location.assign(documentDownloadUrl(employee.id, doc.id)),
-                      <Download />,
-                    )}
+                    {(!doc.sealed || (canUsePrivate && doc.private_author === user)) &&
+                      icon(
+                        translate('employeeDocDownload', { name: doc.name }),
+                        () => void download(doc),
+                        <Download />,
+                        {
+                          disabledReason:
+                            doc.sealed && (unlock?.size !== 32 || downloading)
+                              ? translate('unlockFile')
+                              : null,
+                        },
+                      )}
                     {hr.owner &&
                       icon(
                         translate(doc.legal_hold ? 'employeeLiftHold' : 'employeeSetHold'),
@@ -137,6 +210,29 @@ export function EmployeeDocuments({ employee }: { employee: Employee }) {
                   {doc.retention_due && <Badge tone="red">{translate('employeeDocReview')}</Badge>}
                   <span className="text-muted-foreground">{retentionText(doc)}</span>
                 </div>
+                {doc.sealed &&
+                  privateFileUploads &&
+                  workspace &&
+                  user &&
+                  (doc.private_author === user ? (
+                    canWrite &&
+                    !hr.lockReason && (
+                      <PrivateRevisionShare
+                        workspace={workspace}
+                        user={user}
+                        employeeId={employee.id}
+                        documentId={doc.id}
+                      />
+                    )
+                  ) : (
+                    <PrivateMemberDownload
+                      workspace={workspace}
+                      user={user}
+                      employeeId={employee.id}
+                      documentId={doc.id}
+                      author={doc.private_author}
+                    />
+                  ))}
                 {doc.retention_guidance && doc.retention_guidance.length > 0 && (
                   <ul
                     aria-label={translate('employeeRetentionGuidance')}
@@ -197,7 +293,15 @@ export function retentionText(doc: EmployeeDocument): string {
   })
 }
 
-function UploadForm({ id, lockReason }: { id: string; lockReason: string | null }) {
+function UploadForm({
+  id,
+  lockReason,
+  credentials,
+}: {
+  id: string
+  lockReason: string | null
+  credentials?: { key: File; workspace: string; user: string }
+}) {
   const upload = useUploadDocument(id)
   const file = useRef<HTMLInputElement>(null)
   const [type, setType] = useState('')
@@ -215,23 +319,22 @@ function UploadForm({ id, lockReason }: { id: string; lockReason: string | null 
           if (!chosen) found.file = translate('employeeDocChooseFile')
           if (!type) found.type = translate('employeeDocChooseKind')
           setErrors(found)
-          if (!chosen || !type) return
-          const form = new FormData()
-          form.append('file', chosen)
-          form.append('type', type)
-          if (date) form.append('document_date', date)
-          upload.mutate(form, {
-            onSuccess: () => {
-              toast.success(translate('employeeAddedToast', { name: chosen.name }))
-              if (file.current) file.current.value = ''
-              setDate('')
+          if (!chosen || !type || lockReason || upload.isPending) return
+          upload.mutate(
+            { file: chosen, type, date, credentials },
+            {
+              onSuccess: () => {
+                toast.success(translate('employeeAddedToast', { name: chosen.name }))
+                if (file.current) file.current.value = ''
+                setDate('')
+              },
+              onError: (error) => {
+                const fields = apiFieldErrors(error)
+                if (fields && Object.keys(fields).length > 0) setErrors(fields)
+                else toast.error(errorMessage(error))
+              },
             },
-            onError: (error) => {
-              const fields = apiFieldErrors(error)
-              if (fields && Object.keys(fields).length > 0) setErrors(fields)
-              else toast.error(errorMessage(error))
-            },
-          })
+          )
         }}
         className="grid gap-3 sm:grid-cols-2"
       >

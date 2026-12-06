@@ -2,6 +2,7 @@ package documents
 
 import (
 	"context"
+	"encoding/base64"
 	"errors"
 	"fmt"
 	"mime/multipart"
@@ -23,11 +24,16 @@ type HRRecord func(q store.Q, d store.Document, form *multipart.Form) error
 // SHA-256 computed from the bytes, and a duplicate check among that employee's files under the workspace's upload
 // lock. Equal bytes elsewhere in the workspace are not looked at: an HR file never points at, or reveals, a document.
 func (s *Service) UploadEmployeeFile(w http.ResponseWriter, r *http.Request, sess store.Session, employeeID string, record HRRecord) (string, error) {
-	if err := uploads.AllowPlainDocumentUpload(r.Context(), s.db, sess.Workspace.ID); err != nil {
+	sealed := r.Header.Get("X-Helvetly-User") != ""
+	maxSize := s.maxSize
+	if sealed {
+		// Allow room for the encrypted metadata, signature and base64 framing.
+		maxSize = int64(base64.StdEncoding.EncodedLen(int(s.maxSize)+16<<10)) + 1024
+	} else if err := uploads.AllowPlainDocumentUpload(r.Context(), s.db, sess.Workspace.ID); err != nil {
 		return "", err
 	}
 	tooLarge := refuse(http.StatusRequestEntityTooLarge, "payload_too_large", fmt.Sprintf("Upload files of up to %d MB.", s.maxSize>>20), nil)
-	r.Body = http.MaxBytesReader(w, r.Body, min(s.maxSize+1<<20, uploads.MaxRequestBytes))
+	r.Body = http.MaxBytesReader(w, r.Body, min(maxSize+1<<20, uploads.MaxRequestBytes))
 	if err := r.ParseMultipartForm(8 << 20); err != nil {
 		if _, ok := errors.AsType[*http.MaxBytesError](err); ok {
 			return "", tooLarge
@@ -40,8 +46,13 @@ func (s *Service) UploadEmployeeFile(w http.ResponseWriter, r *http.Request, ses
 		return "", validationFailed(map[string]string{"file": "Send one file per request."})
 	}
 	h := form.File["file"][0]
-	if h.Size > s.maxSize {
+	if h.Size > maxSize {
 		return "", tooLarge
+	}
+	if sealed {
+		if err := uploads.CheckPrivateUpload(h); err != nil {
+			return "", err
+		}
 	}
 	name := displayName(h.Filename)
 	head, err := readHead(h)
@@ -74,6 +85,9 @@ func (s *Service) UploadEmployeeFile(w http.ResponseWriter, r *http.Request, ses
 	}
 	id := auth.NewID("doc")
 	key := "workspaces/" + sess.Workspace.ID + "/employees/" + employeeID + "/" + id + "/" + keyName(name)
+	if sealed {
+		key = store.PrivateHRFilePrefix(sess.Workspace.ID, employeeID, id) + name
+	}
 	// counted against the plan's storage before the write, like every workspace object
 	if err := s.db.ReserveObject(r.Context(), sess.Workspace.ID, key, h.Size, true, s.now()); err != nil {
 		return "", err
@@ -105,7 +119,7 @@ func (s *Service) UploadEmployeeFile(w http.ResponseWriter, r *http.Request, ses
 
 // ServeHRFile streams an HR file through the API on every request, so the caller's permission check runs each time:
 // never a presigned or /api/media link that would outlive it. Downloads only, never cached by shared caches.
-func (s *Service) ServeHRFile(w http.ResponseWriter, r *http.Request, workspaceID string, d store.Document) error {
+func (s *Service) ServeHRFile(w http.ResponseWriter, r *http.Request, sealed bool, d store.Document) error {
 	obj, err := s.files.Open(r.Context(), d.ObjectKey)
 	if err != nil {
 		return err
@@ -113,6 +127,9 @@ func (s *Service) ServeHRFile(w http.ResponseWriter, r *http.Request, workspaceI
 	defer obj.Close()
 	h := w.Header()
 	h.Set("Content-Type", d.ContentType)
+	if sealed && d.SHA256 != nil {
+		h.Set("ETag", `"`+*d.SHA256+`"`)
+	}
 	h.Set("Content-Disposition", contentDisposition("attachment", d.Name))
 	h.Set("X-Content-Type-Options", "nosniff")
 	h.Set("Content-Security-Policy", "default-src 'none'; sandbox")

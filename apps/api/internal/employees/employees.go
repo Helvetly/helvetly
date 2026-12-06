@@ -30,7 +30,8 @@ type Auth interface {
 // Files is what employee documents use of internal/documents: one document system, its HR side.
 type Files interface {
 	UploadEmployeeFile(w http.ResponseWriter, r *http.Request, sess store.Session, employeeID string, record documents.HRRecord) (string, error)
-	ServeHRFile(w http.ResponseWriter, r *http.Request, workspaceID string, d store.Document) error
+	ServeHRFile(w http.ResponseWriter, r *http.Request, sealed bool, d store.Document) error
+	EmployeeMemberGrant(w http.ResponseWriter, r *http.Request, sess store.Session) error
 	RemoveObject(ctx context.Context, key string)
 }
 
@@ -115,6 +116,9 @@ func (s *Service) Register(mux *http.ServeMux) {
 	handle("PATCH /api/v1/employees/{id}/documents/{doc}", s.updateDocument)
 	handle("DELETE /api/v1/employees/{id}/documents/{doc}", s.deleteDocument)
 	handle("GET /api/v1/employees/{id}/documents/{doc}/download", s.download)
+	handle("GET /api/v1/employees/{id}/documents/{doc}/member-grant", s.employeeMemberGrant)
+	handle("PUT /api/v1/employees/{id}/documents/{doc}/member-grant", s.employeeMemberGrant)
+	handle("DELETE /api/v1/employees/{id}/documents/{doc}/member-grant", s.employeeMemberGrant)
 	handle("GET /api/v1/employment/settings", s.settings)
 	handle("PUT /api/v1/employment/settings", s.putSettings)
 	handle("GET /api/v1/employment/jurisdictions", s.jurisdictions)
@@ -136,6 +140,10 @@ func (s *Service) Register(mux *http.ServeMux) {
 }
 
 func data(v any) map[string]any { return map[string]any{"data": v} }
+
+func (s *Service) employeeMemberGrant(w http.ResponseWriter, r *http.Request, sess store.Session) error {
+	return s.files.EmployeeMemberGrant(w, r, sess)
+}
 
 func (s *Service) today(sess store.Session) string { return sess.Workspace.Today(s.now()) }
 

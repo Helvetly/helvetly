@@ -863,6 +863,16 @@ func (q Q) DuplicateEmployeeFile(ctx context.Context, workspaceID, employeeID, s
 	return d, err
 }
 
+func PrivateHRFilePrefix(workspace, employee, document string) string {
+	return "workspaces/" + workspace + "/employees/" + employee + "/" + document + "/sealed/"
+}
+
+func (q Q) LockLiveHRFile(ctx context.Context, workspace, employee, document string) error {
+	var found string
+	return q.db.QueryRow(ctx, `SELECT id FROM documents WHERE workspace_id=$1 AND employee_id=$2
+	AND id=$3 AND hr_private AND deleted_at IS NULL FOR UPDATE`, workspace, employee, document).Scan(&found)
+}
+
 // HRFile: one HR file of the workspace (never a general document).
 func (q Q) HRFile(ctx context.Context, workspaceID, id string) (Document, error) {
 	return scanDocument(q.db.QueryRow(ctx, documentSelect+`WHERE d.workspace_id = $1 AND d.id = $2 AND d.hr_private

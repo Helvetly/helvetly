@@ -82,6 +82,8 @@ const invoiceExportRows = `SELECT jsonb_build_array(i.id, i.number, i.kind, i.st
 var HRExportTables = []ExportTable{
 	own("employment_settings"), own("employees"), own("employee_pay_terms"), own("employee_documents"),
 	{"documents", `SELECT to_jsonb(t) FROM documents t WHERE t.workspace_id = $1 AND t.hr_private`},
+	{"private_document_member_grants", `SELECT to_jsonb(g) FROM private_document_member_grants g
+		JOIN documents d ON d.id=g.document_id WHERE d.workspace_id=$1 AND d.hr_private AND g.object_digest=d.sha256`},
 	own("payroll_entries"), child("payroll_components", "payroll_entries", "entry_id"),
 	own("payroll_bookings"), child("payroll_booking_items", "payroll_bookings", "booking_id"),
 }

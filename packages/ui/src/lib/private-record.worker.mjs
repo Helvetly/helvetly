@@ -235,6 +235,14 @@ async function localOperation(data, verifiedReceipt, expenseParent, folderSecret
       !/^[a-zA-Z0-9_-]+$/.test(receiptExpense))
   )
     throw new Error('Invalid receipt expense')
+  const employee = data.employeeId
+  if (
+    employee !== undefined &&
+    (typeof employee !== 'string' || !/^[a-zA-Z0-9_-]+$/.test(employee) || client || receiptExpense)
+  )
+    throw new Error('Invalid employee ID')
+  const employeeFiles = employee ? '/api/v1/employees/' + employee + '/documents' : undefined
+  const fileContextRecord = (fileId) => (employee ? 'hr-file:' + employee + ':' : 'file:') + fileId
   const portalUpload = data.operation === 'uploadPortalFile'
   const upload = data.operation === 'uploadFile' || portalUpload
   const grantDocument = data.operation === 'grantDocumentMember'
@@ -269,7 +277,8 @@ async function localOperation(data, verifiedReceipt, expenseParent, folderSecret
     grantDocument || openDocument
       ? {
           document: data.documentId,
-          author: grantDocument ? data.user : data.author,
+          // The pinned signer authenticates HR files after the uploader's account is removed.
+          author: employee ? 'hr' : grantDocument ? data.user : data.author,
           member: grantDocument ? data.member : data.user,
         }
       : audience
@@ -277,7 +286,7 @@ async function localOperation(data, verifiedReceipt, expenseParent, folderSecret
   const publicShare = data.operation === 'createPublicFileLink' || reviewFolderFile
   const download = data.operation === 'downloadFile' || publicShare || grantFile || openGrant
   let encryptionContext =
-    upload || download ? { ...data.context, record: 'file:' + record } : data.context
+    upload || download ? { ...data.context, record: fileContextRecord(record) } : data.context
   const ownerNumberTag =
     ['initializeCounterState', 'advanceCounterState'].includes(data.operation) ||
     data.operation === 'ownerInvoiceNumberTag' ||
@@ -910,11 +919,13 @@ async function localOperation(data, verifiedReceipt, expenseParent, folderSecret
     if (download && !portalGrant) {
       if (typeof data.documentId !== 'string' || !/^[a-zA-Z0-9_-]+$/.test(data.documentId))
         throw new Error('Invalid document ID')
-      url = receiptExpense
-        ? '/api/v1/expenses/' + receiptExpense + '/receipts/' + data.documentId
-        : client
-          ? '/api/v1/clients/' + client + '/files/' + data.documentId
-          : '/api/v1/documents/' + data.documentId + '/content'
+      url = employeeFiles
+        ? employeeFiles + '/' + data.documentId + '/download'
+        : receiptExpense
+          ? '/api/v1/expenses/' + receiptExpense + '/receipts/' + data.documentId
+          : client
+            ? '/api/v1/clients/' + client + '/files/' + data.documentId
+            : '/api/v1/documents/' + data.documentId + '/content'
     }
     let response
     if (!verifiedReceipt && !portalGrant && !recoverConflict) {
@@ -965,7 +976,11 @@ async function localOperation(data, verifiedReceipt, expenseParent, folderSecret
         (revision !== undefined && revision !== fileRevision)
       )
         throw new Error('Invalid private file address')
-      encryptionContext = { workspace, record: 'file:' + fileRecord, revision: fileRevision }
+      encryptionContext = {
+        workspace,
+        record: fileContextRecord(fileRecord),
+        revision: fileRevision,
+      }
       bytes = Uint8Array.fromBase64(file.envelope)
     } else if (recoverConflict) {
       const range = IDBKeyRange.bound(['conflicts', pendingId], ['conflicts', pendingId, []])
@@ -996,7 +1011,8 @@ async function localOperation(data, verifiedReceipt, expenseParent, folderSecret
     )
       throw new Error('Invalid envelope')
     const payload = bytes.subarray(3310)
-    const documentGrantURL = '/api/v1/documents/' + data.documentId + '/member-grant'
+    const documentGrantURL =
+      (employeeFiles ?? '/api/v1/documents') + '/' + data.documentId + '/member-grant'
     const scopeHeaders = { 'X-Helvetly-Workspace': workspace, 'X-Helvetly-User': data.user }
     if (openDocument) {
       const grant = await fetch(documentGrantURL, {
@@ -1573,7 +1589,7 @@ async function localOperation(data, verifiedReceipt, expenseParent, folderSecret
   if (upload) {
     const file = data.file
     if (!(file instanceof File)) throw new Error('Missing private file')
-    if ((client || receiptExpense || portalUpload) && file.size > 25 * 1024 * 1024)
+    if ((client || receiptExpense || portalUpload || employee) && file.size > 25 * 1024 * 1024)
       throw new Error('File exceeds 25 MiB')
     let type = file.type
     if (receiptExpense) {
@@ -1749,13 +1765,19 @@ async function localOperation(data, verifiedReceipt, expenseParent, folderSecret
         return new Uint8Array(await crypto.subtle.digest('SHA-256', sender)).toHex()
       }
       if (data.folderId) form.append('folder_id', data.folderId)
-      const endpoint = receiptExpense
-        ? '/api/v1/expenses/' + receiptExpense + '/receipts'
-        : client
-          ? '/api/v1/clients/' + client + '/files'
-          : data.receiptDocumentVersion
-            ? '/api/v1/documents/' + data.documentId + '/private-migration'
-            : '/api/v1/documents'
+      if (employeeFiles) {
+        form.append('type', data.employeeDocumentType)
+        if (data.employeeDocumentDate) form.append('document_date', data.employeeDocumentDate)
+      }
+      const endpoint = employeeFiles
+        ? employeeFiles
+        : receiptExpense
+          ? '/api/v1/expenses/' + receiptExpense + '/receipts'
+          : client
+            ? '/api/v1/clients/' + client + '/files'
+            : data.receiptDocumentVersion
+              ? '/api/v1/documents/' + data.documentId + '/private-migration'
+              : '/api/v1/documents'
       const request = {
         method: 'POST',
         redirect: 'error',
@@ -1779,6 +1801,13 @@ async function localOperation(data, verifiedReceipt, expenseParent, folderSecret
         return { record, revision, cleanupPending: response.status === 202, senderFingerprint }
       }
       if (!response.ok) throw new Error('Private upload failed')
+      if (
+        employeeFiles &&
+        (response.status !== 201 ||
+          response.headers.get('X-Helvetly-Workspace') !== workspace ||
+          response.headers.get('X-Helvetly-User') !== data.user)
+      )
+        throw new Error('Private employee file upload unconfirmed')
       const { data: stored } = await response.json()
       return receiptExpense ? stored[0] : client ? stored[0].id : stored.id
     }

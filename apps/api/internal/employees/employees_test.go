@@ -5,6 +5,7 @@ import (
 	"context"
 	"crypto/rand"
 	"crypto/sha256"
+	"encoding/base64"
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
@@ -27,6 +28,7 @@ import (
 	"helvetly.com/api/internal/permissions"
 	"helvetly.com/api/internal/store"
 	"helvetly.com/api/internal/store/storetest"
+	"helvetly.com/api/internal/uploads"
 )
 
 // ---- the test server: the real guard, auth, documents and employees over a test database ----
@@ -150,7 +152,7 @@ func (e *env) join(ws, role string, scopes []string) *browser {
 	return b
 }
 
-func (e *env) do(b *browser, method, path string, body io.Reader, contentType string) (*http.Response, []byte) {
+func (e *env) do(b *browser, method, path string, body io.Reader, contentType string, headers ...http.Header) (*http.Response, []byte) {
 	e.t.Helper()
 	req, err := http.NewRequest(method, e.srv.URL+path, body)
 	if err != nil {
@@ -161,6 +163,11 @@ func (e *env) do(b *browser, method, path string, body io.Reader, contentType st
 	}
 	req.AddCookie(&http.Cookie{Name: "helvetly_session", Value: b.token})
 	req.Header.Set("X-CSRF-Token", b.csrf)
+	for _, h := range headers {
+		for key, values := range h {
+			req.Header[key] = values
+		}
+	}
 	client := &http.Client{CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
 	res, err := client.Do(req)
 	if err != nil {
@@ -242,7 +249,7 @@ func (e *env) employee(b *browser, body map[string]any) string {
 	return e.must(b, 201, "POST", "/api/v1/employees", body)["id"].(string)
 }
 
-func (e *env) upload(b *browser, path, name string, content []byte, fields map[string]string) (int, map[string]any) {
+func (e *env) upload(b *browser, path, name string, content []byte, fields map[string]string, headers ...http.Header) (int, map[string]any) {
 	e.t.Helper()
 	var buf bytes.Buffer
 	w := multipart.NewWriter(&buf)
@@ -252,7 +259,7 @@ func (e *env) upload(b *browser, path, name string, content []byte, fields map[s
 	part, _ := w.CreateFormFile("file", name)
 	_, _ = part.Write(content)
 	_ = w.Close()
-	res, out := e.do(b, "POST", path, &buf, w.FormDataContentType())
+	res, out := e.do(b, "POST", path, &buf, w.FormDataContentType(), headers...)
 	var m map[string]any
 	_ = json.Unmarshal(out, &m)
 	return res.StatusCode, m
@@ -523,6 +530,103 @@ func TestPrivateWorkspaceRejectsPlainEmployeeFile(t *testing.T) {
 	}
 	if len(e.list(owner, path)) != 0 {
 		t.Fatal("refused employee document was recorded")
+	}
+}
+
+func TestSealedEmployeeFile(t *testing.T) {
+	e := newEnv(t)
+	owner := e.workspace()
+	id := e.employee(owner, anna)
+	other := e.employee(owner, with(anna, "first_name", "John", "employee_number", "E-2"))
+	if err := e.st.RequirePrivateDocumentUploads(t.Context(), owner.workspace); err != nil {
+		t.Fatal(err)
+	}
+	path := "/api/v1/employees/" + id + "/documents"
+	const name = "dce118a4-a586-4e38-b032-35e049f0bfb8.42ba630b-e6c8-4b16-ab1f-b6a0d975fabc.json"
+	envelope := make([]byte, 4426)
+	envelope[0] = 2
+	sealed := []byte(uploads.PrivateFilePrefix(name) + base64.StdEncoding.EncodeToString(envelope) + `"}`)
+	fields := map[string]string{"type": "employment_contract", "document_date": "2024-01-01"}
+	scope := func(b *browser) http.Header {
+		h := make(http.Header)
+		h.Set("X-Helvetly-Workspace", b.workspace)
+		h.Set("X-Helvetly-User", b.user)
+		return h
+	}
+	if status, _ := e.upload(owner, path, name, pdf, fields, scope(owner)); status != 400 {
+		t.Fatalf("plaintext with sealed upload headers: %d", status)
+	}
+	status, result := e.upload(owner, path, name, sealed, fields, scope(owner))
+	if status != http.StatusCreated {
+		t.Fatalf("upload encrypted employee document: %d %v", status, result)
+	}
+	row := result["data"].(map[string]any)
+	if row["sealed"] != true || row["private_author"] != owner.user || row["name"] != name || row["type"] != "employment_contract" {
+		t.Fatalf("sealed metadata: %v", row)
+	}
+	document := row["id"].(string)
+	if res, _ := e.do(owner, "GET", path+"/"+document+"/download", nil, ""); res.StatusCode != 404 {
+		t.Fatalf("sealed download needs scope: %d", res.StatusCode)
+	}
+	download := path + "/" + document + "/download"
+	content, bytesRead := e.do(owner, "GET", download, nil, "", scope(owner))
+	if content.StatusCode != 200 || !bytes.Equal(bytesRead, sealed) || content.Header.Get("ETag") == "" {
+		t.Fatalf("scoped download: %d", content.StatusCode)
+	}
+
+	reader := e.join(owner.workspace, "member", []string{"read:employees"})
+	noHR := e.join(owner.workspace, "member", []string{"read:documents", "read:payroll"})
+	grant := make([]byte, 6432)
+	grant[0] = 2
+	grantPath := path + "/" + document + "/member-grant"
+	put := scope(owner)
+	put.Set("If-Match", content.Header.Get("ETag"))
+	if res, _ := e.do(owner, "PUT", grantPath+"?recipient="+noHR.user, bytes.NewReader(grant), "application/octet-stream", put); res.StatusCode != 403 {
+		t.Fatalf("grant to reader without employee scope: %d", res.StatusCode)
+	}
+	if _, err := e.raw.Exec(t.Context(), `UPDATE employees SET restricted=true WHERE id=$1`, id); err != nil {
+		t.Fatal(err)
+	}
+	if res, _ := e.do(owner, "PUT", grantPath+"?recipient="+reader.user, bytes.NewReader(grant), "application/octet-stream", put); res.StatusCode != 403 {
+		t.Fatalf("grant for a restricted employee: %d", res.StatusCode)
+	}
+	if _, err := e.raw.Exec(t.Context(), `UPDATE employees SET restricted=false WHERE id=$1`, id); err != nil {
+		t.Fatal(err)
+	}
+	if res, _ := e.do(owner, "PUT", grantPath+"?recipient="+reader.user, bytes.NewReader(grant), "application/octet-stream", put); res.StatusCode != 204 {
+		t.Fatalf("grant to employee reader: %d", res.StatusCode)
+	}
+	if res, b := e.do(reader, "GET", grantPath, nil, "", scope(reader)); res.StatusCode != 200 || !bytes.Equal(b, grant) {
+		t.Fatalf("read own grant: %d", res.StatusCode)
+	}
+	for _, tc := range []struct {
+		who  *browser
+		path string
+		want int
+	}{
+		{noHR, download, 403},
+		{noHR, grantPath, 403},
+		{reader, "/api/v1/employees/" + other + "/documents/" + document + "/member-grant", 404},
+		{owner, "/api/v1/documents/" + document + "/member-grant", 404},
+	} {
+		if res, _ := e.do(tc.who, "GET", tc.path, nil, "", scope(tc.who)); res.StatusCode != tc.want {
+			t.Fatalf("%s: got %d, want %d", tc.path, res.StatusCode, tc.want)
+		}
+	}
+	if _, err := e.raw.Exec(t.Context(), `UPDATE documents SET uploaded_by=NULL WHERE id=$1`, document); err != nil {
+		t.Fatal(err)
+	}
+	if res, b := e.do(reader, "GET", grantPath, nil, "", scope(reader)); res.StatusCode != 200 || !bytes.Equal(b, grant) {
+		t.Fatalf("read grant after uploader anonymization: %d", res.StatusCode)
+	}
+	if _, err := e.raw.Exec(t.Context(), `UPDATE documents SET uploaded_by=$2 WHERE id=$1`, document, owner.user); err != nil {
+		t.Fatal(err)
+	}
+	if res, _ := e.do(owner, "DELETE", grantPath+"?recipient="+reader.user, nil, "", scope(owner)); res.StatusCode != 204 {
+		t.Fatalf("revoke grant: %d", res.StatusCode)
+	}
+	if res, _ := e.do(reader, "GET", grantPath, nil, "", scope(reader)); res.StatusCode != 404 {
+		t.Fatalf("grant after revoke: %d", res.StatusCode)
 	}
 }
 

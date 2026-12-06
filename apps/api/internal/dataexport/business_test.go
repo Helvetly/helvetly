@@ -145,7 +145,7 @@ func TestWorkspaceBusinessArchiveExpensesTimeAndEmployees(t *testing.T) {
 			EmploymentType: "permanent", EmploymentStart: "2026-01-01", EmployingEntity: "Muster AG", EmployerCountry: "CH",
 			WorkCountry: "CH", CreatedAt: now}),
 		e.st.CreateDocument(ctx, "ws_a", "usr_a", store.Document{ID: "doc_employee", EmployeeID: &employee, HRPrivate: true,
-			Name: "Employment.pdf", ObjectKey: "k/employee", Size: 15, ContentType: "application/pdf", CreatedAt: now}),
+			Name: "Employment.pdf", ObjectKey: "k/employee", Size: 15, ContentType: "application/pdf", SHA256: new(strings.Repeat("a", 64)), CreatedAt: now}),
 		e.st.CreatePayrollEntry(ctx, "ws_a", "usr_a", store.PayrollEntry{ID: "payroll_a", EmployeeID: employee,
 			EmployingEntity: "Muster AG", PeriodStart: "2026-03-01", PeriodEnd: "2026-03-31", Currency: "CHF",
 			Gross: new(invoicecalc.Money(100000)), Source: "manual", CreatedAt: now}),
@@ -161,6 +161,11 @@ func TestWorkspaceBusinessArchiveExpensesTimeAndEmployees(t *testing.T) {
 	if err := e.st.CreateEntry(ctx, engagement.ID, store.EngagementEntry{ID: "entry_a", PeriodID: "ep_a", Date: "2026-03-04", Quantity: 1500}, now); err != nil {
 		t.Fatal(err)
 	}
+	grant := make([]byte, 6432)
+	grant[0] = 2
+	if err := e.st.SetDocumentMemberGrant(ctx, "doc_employee", "usr_a", grant); err != nil {
+		t.Fatal(err)
+	}
 	if _, err := e.raw.Exec(ctx, `INSERT INTO expense_receipts (id, expense_id, workspace_id, object_key, name, size, content_type, created_at)
 		VALUES ('rcp_a', 'exp_a', 'ws_a', 'k/receipt', 'Receipt.pdf', 12, 'application/pdf', now())`); err != nil {
 		t.Fatal(err)
@@ -170,17 +175,21 @@ func TestWorkspaceBusinessArchiveExpensesTimeAndEmployees(t *testing.T) {
 		t.Fatalf("export: %d %s", w.Code, w.Body)
 	}
 	files := zipEntries(t, w.Body.String())
+	if strings.Contains(files["data/private_document_member_grants.json"], "doc_employee") {
+		t.Fatal("an HR grant appeared in the general workspace export")
+	}
 	for name, wants := range map[string][]string{
-		"data/products.json":                                {"Workbook", "Consultation"},
-		"data/expenses.json":                                {"Supplies AG", `"kind": "business"`, `"deduction_category": null`},
-		"data/expense_receipts.json":                        {"rcp_a"},
-		"data/engagements.json":                             {"Consulting project"},
-		"data/engagement_entries.json":                      {"entry_a"},
-		"data/invoice_settings.json":                        {"Example settings"},
-		"employees/data/employees.json":                     {"Paula"},
-		"employees/data/payroll_entries.json":               {"payroll_a", "100000"},
-		"files/receipts/rcp_a-Receipt.pdf":                  {"%PDF receipt"},
-		"employees/files/emp_a/doc_employee-Employment.pdf": {"%PDF HR private"},
+		"data/products.json":                                 {"Workbook", "Consultation"},
+		"data/expenses.json":                                 {"Supplies AG", `"kind": "business"`, `"deduction_category": null`},
+		"data/expense_receipts.json":                         {"rcp_a"},
+		"data/engagements.json":                              {"Consulting project"},
+		"data/engagement_entries.json":                       {"entry_a"},
+		"data/invoice_settings.json":                         {"Example settings"},
+		"employees/data/private_document_member_grants.json": {"doc_employee", "usr_a"},
+		"employees/data/employees.json":                      {"Paula"},
+		"employees/data/payroll_entries.json":                {"payroll_a", "100000"},
+		"files/receipts/rcp_a-Receipt.pdf":                   {"%PDF receipt"},
+		"employees/files/emp_a/doc_employee-Employment.pdf":  {"%PDF HR private"},
 	} {
 		for _, want := range wants {
 			if !strings.Contains(files[name], want) {

@@ -3,18 +3,31 @@ package documents
 import (
 	"io"
 	"net/http"
+	"strings"
 
 	"helvetly.com/api/internal/permissions"
 	"helvetly.com/api/internal/store"
 )
 
 func (s *Service) memberGrant(w http.ResponseWriter, r *http.Request, sess store.Session) error {
+	return s.fileMemberGrant(w, r, sess, r.PathValue("id"), "")
+}
+
+func (s *Service) EmployeeMemberGrant(w http.ResponseWriter, r *http.Request, sess store.Session) error {
+	return s.fileMemberGrant(w, r, sess, r.PathValue("doc"), r.PathValue("id"))
+}
+
+func (s *Service) fileMemberGrant(w http.ResponseWriter, r *http.Request, sess store.Session, id, employee string) error {
 	w.Header().Set("Cache-Control", "no-store")
 	if r.Header.Get("X-Helvetly-Workspace") != sess.Workspace.ID || r.Header.Get("X-Helvetly-User") != sess.User.ID {
 		w.WriteHeader(http.StatusForbidden)
 		return nil
 	}
-	ctx, id := r.Context(), r.PathValue("id")
+	ctx := r.Context()
+	area := "documents"
+	if employee != "" {
+		area = "employees"
+	}
 	var envelope []byte
 	if r.Method == http.MethodPut {
 		if r.Header.Get("Content-Type") != "application/octet-stream" {
@@ -35,23 +48,48 @@ func (s *Service) memberGrant(w http.ResponseWriter, r *http.Request, sess store
 		if err != nil {
 			return err
 		}
-		need := "write:documents"
+		need := "write:" + area
 		if r.Method == http.MethodGet {
-			need = "read:documents"
+			need = "read:" + area
 		}
 		if !permissions.Allows(sess.Role, sess.Scopes, need) {
 			status = http.StatusForbidden
 			return nil
 		}
-		ctx := permissions.DocumentContext(ctx, r, sess)
-		if r.Method == http.MethodPut {
-			if err := q.LockLiveDocument(ctx, sess.Workspace.ID, id); err != nil {
+		var doc store.Document
+		ws := sess.Workspace.ID
+		if employee == "" {
+			ctx = permissions.DocumentContext(ctx, r, sess)
+			if r.Method == http.MethodPut {
+				if err := q.LockLiveDocument(ctx, ws, id); err != nil {
+					return err
+				}
+			}
+			doc, err = q.Document(ctx, ws, id)
+		} else {
+			if r.Method == http.MethodPut {
+				record, err := q.EmployeeForUpdate(ctx, ws, employee, sess.Workspace.Today(s.now()))
+				if err != nil {
+					return err
+				}
+				if record.Restricted || record.ErasedAt != nil {
+					status = http.StatusForbidden
+					return nil
+				}
+				if err := q.LockLiveHRFile(ctx, ws, employee, id); err != nil {
+					return err
+				}
+			}
+			if _, err := q.EmployeeDocument(ctx, ws, employee, id); err != nil {
 				return err
 			}
+			doc, err = q.HRFile(ctx, ws, id)
 		}
-		doc, err := q.Document(ctx, sess.Workspace.ID, id)
 		if err != nil {
 			return err
+		}
+		if employee != "" && !strings.HasPrefix(doc.ObjectKey, store.PrivateHRFilePrefix(ws, employee, id)) {
+			return store.ErrNotFound
 		}
 		if doc.DeletedAt != nil {
 			return store.ErrNotFound
@@ -79,12 +117,14 @@ func (s *Service) memberGrant(w http.ResponseWriter, r *http.Request, sess store
 		if err != nil {
 			return err
 		}
-		if !permissions.Allows(target.Role, target.Scopes, "read:documents") {
+		if !permissions.Allows(target.Role, target.Scopes, "read:"+area) {
 			status = http.StatusForbidden
 			return nil
 		}
-		if err := q.CheckDocumentAccess(permissions.DocumentContext(ctx, nil, target), sess.Workspace.ID, id); err != nil {
-			return err
+		if employee == "" {
+			if err := q.CheckDocumentAccess(permissions.DocumentContext(ctx, nil, target), ws, id); err != nil {
+				return err
+			}
 		}
 		if version := r.Header.Get("If-Match"); version == "" {
 			status = http.StatusPreconditionRequired

@@ -15,7 +15,7 @@ export function PrivateRevisionShare({
   user,
   ...source
 }: { workspace: string; user: string } & (
-  | { documentId: string }
+  | { documentId: string; employeeId?: string }
   | { invoiceId: string; canPinReviewer: boolean }
   | { expense: Address }
   | { settings: Address }
@@ -79,7 +79,9 @@ export function PrivateRevisionShare({
       if (revoke) {
         const endpoint =
           'documentId' in source
-            ? '/api/v1/documents/' +
+            ? (source.employeeId
+                ? '/api/v1/employees/' + encodeURIComponent(source.employeeId) + '/documents/'
+                : '/api/v1/documents/') +
               encodeURIComponent(source.documentId) +
               '/member-grant?recipient=' +
               encodeURIComponent(recipient.member)
@@ -156,7 +158,10 @@ export function PrivateRevisionShare({
                   ? 'grantExpenseRevision'
                   : 'grantInvoiceRevision',
         context: context ?? { workspace },
-        ...('documentId' in source && { documentId: source.documentId }),
+        ...('documentId' in source && {
+          documentId: source.documentId,
+          employeeId: source.employeeId,
+        }),
         user,
         member: recipient.member,
         expectedFingerprint: Uint8Array.from(fingerprint.match(/../g)!, (byte) =>
