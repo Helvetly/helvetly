@@ -1,6 +1,8 @@
 'use client'
 import { Checkbox } from '@helvetly/ui/components/checkbox'
 import { ConfirmDialog } from '@helvetly/ui/components/confirm-dialog'
+import { Tooltip, TooltipContent, TooltipTrigger } from '@helvetly/ui/components/tooltip'
+import { cn } from '@helvetly/ui/lib/utils'
 import { TriangleAlert } from 'lucide-react'
 import { useState } from 'react'
 
@@ -22,14 +24,17 @@ export function useDaysOff(): DaysOff {
 /** "Day off: no bookings (Christmas Day)", for a tooltip or an accessible name. */
 export const dayOffHint = (name: string) => `${translate('schedDayOffHint')} (${name})`
 
-/** How the calendar marks a day: its label, tooltip, list line and (screen readers) what kind of day it is. */
-export type DayMark = { label: string; hint: string; line: string; kind?: string }
+/**
+ * How the calendar marks a day: its label, short hint (accessible names), list line, the label's tooltip explaining
+ * it, and (screen readers) what kind of day it is.
+ */
+export type DayMark = { label: string; hint: string; line: string; tip: string; kind?: string }
 export type DayMarks = ReadonlyMap<string, DayMark>
 
-/** The dates a host's exceptions take off whole (a day with no hours of its own). */
-export function wholeDaysOff(overrides: readonly Pick<Override, 'date' | 'start' | 'end'>[]) {
+/** The days a host's exceptions take off whole (a day with no hours of its own), with their notes. */
+export function wholeDaysOff(overrides: readonly Override[]) {
   const withHours = new Set(overrides.filter((one) => one.start && one.end).map((one) => one.date))
-  return overrides.map((one) => one.date).filter((date) => !withHours.has(date))
+  return overrides.filter((one) => !withHours.has(one.date))
 }
 
 /**
@@ -51,21 +56,57 @@ export function markedHost(
  * The calendar's marked days: the workspace's days off, and the days the host is not available; a day off wins,
  * since it says more (it also asks before a session is moved onto it).
  */
-export function dayMarks(daysOff: DaysOff, unavailable: readonly string[], host: string): DayMarks {
+export function dayMarks(
+  daysOff: DaysOff,
+  unavailable: readonly Pick<Override, 'date' | 'note'>[],
+  host: string,
+): DayMarks {
   const marks = new Map<string, DayMark>()
-  const hint = host
+  const who = host
     ? translate('schedUnavailableHint', { name: host })
     : translate('schedUnavailable')
-  for (const date of unavailable)
-    marks.set(date, { label: translate('schedUnavailable'), hint, line: hint })
+  const explained = translate('schedUnavailableTip', { name: host || translate('schedTheHost') })
+  for (const { date, note } of unavailable) {
+    const hint = note ? `${who} (${note})` : who
+    marks.set(date, {
+      label: note || translate('schedUnavailable'),
+      hint,
+      line: hint,
+      tip: note ? `${explained} ${translate('schedUnavailableNote', { note })}` : explained,
+    })
+  }
   for (const [date, name] of daysOff)
     marks.set(date, {
       label: name,
       hint: dayOffHint(name),
       line: translate('schedDayOffLine', { name }),
+      tip: translate('schedDayOffTip', { name }),
       kind: translate('schedDayOff'),
     })
   return marks
+}
+
+/** A marked day's label (or list line) with its tooltip explaining the day; accessible names carry the hint. */
+export function DayMarkLabel({
+  mark,
+  className,
+  children,
+}: {
+  mark: DayMark
+  className?: string
+  children?: React.ReactNode
+}) {
+  return (
+    <Tooltip>
+      <TooltipTrigger asChild>
+        <span data-day-mark className={cn('rounded-sm', className)}>
+          <DayKind mark={mark} />
+          {children ?? mark.label}
+        </span>
+      </TooltipTrigger>
+      <TooltipContent className="max-w-64">{mark.tip}</TooltipContent>
+    </Tooltip>
+  )
 }
 
 /** The new-session form's warning: a session on a day off is a special request, confirmed before it can be scheduled. */
@@ -147,8 +188,8 @@ export function withDaysOff<T>(groups: Map<string, T[]>, daysOff: DayMarks | und
 /** "Day off · Christmas Day" (or "Anna is not available") under a date in the list. */
 export function DayOffLine({ mark }: { mark: DayMark }) {
   return (
-    <p data-day-off-line title={mark.hint} className="px-1 text-body-sm text-muted-foreground">
-      {mark.line}
+    <p data-day-off-line className="px-1 text-body-sm text-muted-foreground">
+      <DayMarkLabel mark={{ ...mark, kind: undefined }}>{mark.line}</DayMarkLabel>
     </p>
   )
 }

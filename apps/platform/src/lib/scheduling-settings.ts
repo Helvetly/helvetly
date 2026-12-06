@@ -111,7 +111,13 @@ export type EventType = {
 export type EventTypeInput = Omit<EventType, 'id' | 'archived_at'>
 
 export type Window = { day: number; start: string; end: string }
-export type Override = { date: string; start?: string | null; end?: string | null }
+/** One day (or time range of a day) of a host's exceptions; `note` is their reason ("Vacation"), at most 100 characters. */
+export type Override = {
+  date: string
+  start?: string | null
+  end?: string | null
+  note?: string | null
+}
 export type HostHours = {
   time_zone: string | null
   bookable: boolean

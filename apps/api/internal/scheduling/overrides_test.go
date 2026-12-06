@@ -2,6 +2,7 @@ package scheduling
 
 import (
 	"context"
+	"fmt"
 	"strings"
 	"testing"
 	"time"
@@ -34,6 +35,8 @@ func TestOverrideProblems(t *testing.T) {
 		{"start after end", []store.SchedOverride{win("2026-12-21", "12:00", "10:00")}, "Enter a start before the end (HH:MM), or neither for the day off."},
 		{"a start alone", []store.SchedOverride{{Day: "2026-12-21", Start: s("10:00")}}, "Enter a start before the end (HH:MM), or neither for the day off."},
 		{"not a date", []store.SchedOverride{off("2026-13-01")}, "Enter a date (YYYY-MM-DD)."},
+		{"a note of 100 characters", []store.SchedOverride{{Day: "2026-12-21", Note: s(strings.Repeat("ü", 100))}}, ""},
+		{"a note too long", []store.SchedOverride{{Day: "2026-12-21", Note: s(strings.Repeat("a", 101))}}, "Use at most 100 characters."},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			if got := strings.Join(overrideProblems(c.in), "|"); got != c.want {
@@ -41,6 +44,36 @@ func TestOverrideProblems(t *testing.T) {
 			}
 		})
 	}
+}
+
+// An exception's note is saved trimmed, a blank one as none, and read back with its day; a long one is refused.
+func TestOverrideNote(t *testing.T) {
+	e := newEnv(t)
+	b := e.workspace()
+	put := func(notes []any, want int) {
+		overrides := []map[string]any{}
+		for i, note := range notes {
+			overrides = append(overrides, map[string]any{"date": fmt.Sprintf("2026-12-2%d", i+1), "note": note})
+		}
+		e.do(b, "PUT", "/api/v1/scheduling/hosts/me", map[string]any{"weekly": []any{}, "overrides": overrides}, want, nil)
+	}
+	put([]any{"  Vacation ", "   ", nil}, 200)
+	var got struct {
+		Data struct{ Overrides []store.SchedOverride }
+	}
+	e.do(b, "GET", "/api/v1/scheduling/hosts/me", nil, 200, &got)
+	notes := []string{}
+	for _, o := range got.Data.Overrides {
+		note := "<nil>"
+		if o.Note != nil {
+			note = *o.Note
+		}
+		notes = append(notes, o.Day+"="+note)
+	}
+	if s := strings.Join(notes, " "); s != "2026-12-21=Vacation 2026-12-22=<nil> 2026-12-23=<nil>" {
+		t.Fatalf("notes = %s", s)
+	}
+	put([]any{strings.Repeat("a", 101)}, 422)
 }
 
 // A range saved as one override per day (here 22 Dec – 4 Jan off, 21 Dec in two windows) is honoured on its first

@@ -1,6 +1,7 @@
 'use client'
 import { Button } from '@helvetly/ui/components/button'
 import { Calendar } from '@helvetly/ui/components/calendar'
+import { Input } from '@helvetly/ui/components/input'
 import { Popover, PopoverContent, PopoverTrigger } from '@helvetly/ui/components/popover'
 import { Segmented } from '@helvetly/ui/components/segmented'
 import { Plus, Trash2 } from 'lucide-react'
@@ -15,6 +16,7 @@ import {
   daysOf,
   exceptionsOf,
   MAX_EXCEPTION_DAYS,
+  MAX_EXCEPTION_NOTE,
   MAX_OVERRIDES,
   nextRange,
   overridesOf,
@@ -162,6 +164,15 @@ function ExceptionRow({
           ))}
         </div>
       )}
+      {/* Placed by the grid: under the time ranges when there are any, else under the choice. */}
+      <Input
+        aria-label={translate('schedulingSettingsExceptionNote', { dates })}
+        placeholder={translate('schedulingSettingsExceptionNotePlaceholder')}
+        maxLength={MAX_EXCEPTION_NOTE}
+        value={exception.note ?? ''}
+        onChange={(event) => onChange({ ...exception, note: event.target.value })}
+        className="col-span-full sm:col-span-1 sm:col-start-2"
+      />
       <div className="col-start-2 row-start-1 sm:col-start-3">
         <IconAction
           label={translate('schedulingSettingsRemoveOverride', { date: dates })}

@@ -17,7 +17,7 @@ import {
 } from '@/lib/scheduling'
 
 import { HostDot, PAST_HATCH } from './bits'
-import { DAY_OFF_TINT, DayKind, type DayMarks } from './day-off'
+import { DAY_OFF_TINT, DayMarkLabel, type DayMarks } from './day-off'
 
 /** The month's weeks: each day a compact count, its sessions in a popover; a day from today on adds a session. */
 export function MonthView({
@@ -73,7 +73,6 @@ export function MonthView({
               data-day-cell={day}
               data-past={past || undefined}
               data-day-off={dayOff ? true : undefined}
-              title={dayOff && !canAdd ? dayOff.hint : undefined}
               className={cn(
                 'group/day relative min-h-20 border-b border-l p-1.5 sm:min-h-24',
                 weekdayOf(day) === 1 && 'border-l-0',
@@ -89,7 +88,6 @@ export function MonthView({
                   <button
                     type="button"
                     aria-label={dayOff ? `${addLabel}. ${dayOff.hint}` : addLabel}
-                    title={dayOff?.hint}
                     onClick={() => onCreate(day)}
                     className="absolute inset-0 cursor-pointer rounded-md transition-shadow group-hover/day:ring-1 group-hover/day:ring-primary/40 group-hover/day:ring-inset focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring/60"
                   />
@@ -122,10 +120,10 @@ export function MonthView({
                 {Number(day.slice(8))}
               </span>
               {dayOff && (
-                <span className="pointer-events-none relative mt-1 block w-fit max-w-full truncate rounded-sm bg-warning-surface px-1.5 py-0.5 text-caption text-warning">
-                  <DayKind mark={dayOff} />
-                  {dayOff.label}
-                </span>
+                <DayMarkLabel
+                  mark={dayOff}
+                  className="relative mt-1 block w-fit max-w-full truncate bg-warning-surface px-1.5 py-0.5 text-caption text-warning"
+                />
               )}
               {sessions.length > 0 && (
                 <Popover>
