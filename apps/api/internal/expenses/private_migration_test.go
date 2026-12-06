@@ -10,6 +10,8 @@ import (
 	"net/http"
 	"testing"
 	"time"
+
+	"helvetly.com/api/internal/store"
 )
 
 func TestPrivateExpenseDraftMigration(t *testing.T) {
@@ -117,6 +119,22 @@ func TestPrivateExpenseDraftMigration(t *testing.T) {
 	if err := e.files.Delete(ctx, copyKey); err != nil {
 		t.Fatal(err)
 	}
+	now := e.svc.now()
+	until := now.Add(time.Minute)
+	if err := e.st.RequestRetention(ctx, store.RetentionRequest{
+		WorkspaceID: owner.workspace, Key: keys[0], Until: &until,
+	}, now); err != nil {
+		t.Fatal(err)
+	}
+	finalize(owner, attachedVersion, http.StatusConflict)
+	e.svc.now = func() time.Time { return until }
+	checkRetention := func(want bool) {
+		t.Helper()
+		var exists bool
+		if err := e.raw.QueryRow(ctx, "SELECT EXISTS (SELECT FROM object_retention WHERE object_key=$1)", keys[0]).Scan(&exists); err != nil || exists != want {
+			t.Fatalf("retention row exists: %t, want %t: %v", exists, want, err)
+		}
+	}
 	finalize(owner, attachedVersion, http.StatusAccepted)
 	checkStatus(owner, http.StatusOK, "pending")
 	e.do(owner, "GET", source, nil, http.StatusNotFound, nil)
@@ -132,11 +150,13 @@ func TestPrivateExpenseDraftMigration(t *testing.T) {
 	if e.svc.purgePrivateReceipt(ctx, e.files.Delete) || len(e.files.receiptKeys()) != 1 {
 		t.Fatal("failed cleanup did not back off")
 	}
+	checkRetention(true)
 	finalize(owner, attachedVersion, http.StatusAccepted)
-	e.svc.now = func() time.Time { return time.Date(2026, 11, 5, 10, 10, 0, 0, time.UTC) }
+	e.svc.now = func() time.Time { return until.Add(10 * time.Minute) }
 	if !e.svc.purgePrivateReceipt(ctx, e.files.Delete) || len(e.files.receiptKeys()) != 0 {
 		t.Fatal("retry did not purge the original")
 	}
+	checkRetention(false)
 	finalize(owner, attachedVersion, http.StatusNoContent)
 	checkStatus(owner, http.StatusOK, "complete")
 	checkStatus(admin, http.StatusNotFound, "")

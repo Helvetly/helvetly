@@ -42,7 +42,7 @@ func (s *Service) purgePrivateReceipt(ctx context.Context, purge func(context.Co
 		s.log.WarnContext(ctx, "private receipt cleanup pending")
 		return true
 	}
-	if err := s.db.FinishPrivateReceiptPurge(ctx, key, lease); err != nil {
+	if err := s.db.FinishPrivateReceiptPurge(ctx, key, lease, s.now()); err != nil {
 		s.log.ErrorContext(ctx, "confirm private receipt cleanup")
 	}
 	return true

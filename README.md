@@ -92,8 +92,9 @@ linked receipt documents in their folders, encrypts their contents and prepares 
 portal recipients. Public links to single receipts receive replacement addresses. A public folder
 link that still covers a plaintext receipt prevents finalization until the link is revoked. After
 cutover, cleanup retires the queued plaintext objects and their versions in the live bucket subject
-to retention. Deletion remains pending until storage confirms it. Earlier database backups, object
-backups and logs can still hold legacy data.
+to retention. Deletion remains pending until storage confirms it. Cleanup then removes the matching
+expired retention record, whose storage key can contain the original filename. Earlier database
+backups, object backups and logs can still hold legacy data.
 
 For Documents, a workspace owner selects **Require encrypted document uploads** on the Documents page and confirms. The platform enables the setting with a signed-in
 `PUT /api/v1/private-records/{workspace}/document-upload-policy` carrying the session CSRF token

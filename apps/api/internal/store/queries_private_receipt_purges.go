@@ -32,7 +32,17 @@ func (q Q) ClaimPrivateReceiptPurge(ctx context.Context, now, retryAt time.Time)
 	return key, retryAt, err
 }
 
-func (q Q) FinishPrivateReceiptPurge(ctx context.Context, key string, lease time.Time) error {
-	_, err := q.db.Exec(ctx, `DELETE FROM private_receipt_purges WHERE object_key=$1 AND next_attempt_at=$2`, key, lease)
+// FinishPrivateReceiptPurge removes the original key from the queue and expired retention metadata.
+// The caller must have confirmed that every version of the object was deleted.
+func (q Q) FinishPrivateReceiptPurge(ctx context.Context, key string, lease, now time.Time) error {
+	_, err := q.db.Exec(ctx, `WITH finished AS (
+	  DELETE FROM private_receipt_purges p WHERE p.object_key=$1 AND p.next_attempt_at=$2
+	  AND NOT EXISTS (SELECT FROM object_retention r WHERE r.object_key=p.object_key
+	    AND (greatest(r.requested_until,r.locked_until) IS NULL OR greatest(r.requested_until,r.locked_until)>$3))
+	  RETURNING object_key,workspace_id
+	)
+	DELETE FROM object_retention r USING finished f
+	WHERE r.object_key=f.object_key AND r.workspace_id=f.workspace_id
+	  AND greatest(r.requested_until,r.locked_until)<=$3`, key, lease, now)
 	return err
 }

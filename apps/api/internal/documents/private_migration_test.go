@@ -323,7 +323,7 @@ func testMigrateReceiptDocument(t *testing.T, legacy bool) {
 	if err := e.files.Delete(ctx, queued); err != nil {
 		t.Fatal(err)
 	}
-	if err := e.st.FinishPrivateReceiptPurge(ctx, queued, lease); err != nil {
+	if err := e.st.FinishPrivateReceiptPurge(ctx, queued, lease, time.Now()); err != nil {
 		t.Fatal(err)
 	}
 	finalize(version, http.StatusNoContent)
