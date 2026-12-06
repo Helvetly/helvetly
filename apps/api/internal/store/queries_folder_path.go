@@ -65,7 +65,7 @@ type ExpenseDocument struct {
 // ExpenseDocuments: the live, non-HR files linked to the expense.
 func (q Q) ExpenseDocuments(ctx context.Context, workspaceID, expenseID string) ([]ExpenseDocument, error) {
 	rows, err := q.db.Query(ctx, `SELECT d.id, d.name, d.sha256, d.folder_id, d.tags, l.created_at = d.created_at,
-		d.receipt_origin_id, d.object_key FROM documents d
+		coalesce(d.receipt_origin_id, `+legacyReceiptOriginSQL+`), d.object_key FROM documents d
 		JOIN document_links l ON l.document_id = d.id AND l.target_type = 'expense' AND l.target_id = $2
 		WHERE d.workspace_id = $1 AND d.deleted_at IS NULL AND NOT d.hr_private ORDER BY d.id`, workspaceID, expenseID)
 	if err != nil {

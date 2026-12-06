@@ -17,6 +17,12 @@ import (
 )
 
 func TestMigrateReceiptDocumentKeepsIdentity(t *testing.T) {
+	t.Run("recorded origin", func(t *testing.T) { testMigrateReceiptDocument(t, false) })
+	t.Run("legacy origin", func(t *testing.T) { testMigrateReceiptDocument(t, true) })
+}
+
+func testMigrateReceiptDocument(t *testing.T, legacy bool) {
+	t.Helper()
 	e := newEnv(t)
 	owner := e.workspace()
 	ctx, now := t.Context(), time.Now().UTC()
@@ -30,15 +36,19 @@ func TestMigrateReceiptDocumentKeepsIdentity(t *testing.T) {
 	key := owner.workspace + "/documents/" + id
 	sum := fmt.Sprintf("%x", sha256.Sum256([]byte(pdf)))
 	receipt := store.Receipt{ID: receiptID, Name: "receipt.pdf", Size: int64(len(pdf)), ContentType: "application/pdf",
-		SHA256: sum, ObjectKey: owner.workspace + "/original-receipt", CreatedAt: now}
+		SHA256: sum, ObjectKey: "workspaces/" + owner.workspace + "/expenses/" + expense.ID + "/" + receiptID + "/receipt.pdf", CreatedAt: now}
 	if err := e.st.CreateReceipt(ctx, owner.workspace, expense.ID, owner.user, receipt); err != nil {
 		t.Fatal(err)
 	}
 	root := e.folder(owner, "Receipts", nil)
 	folder := e.folder(owner, "2026", &root.ID)
+	origin := receiptID
+	if legacy {
+		origin = ""
+	}
 	if err := e.st.CreateDocument(ctx, owner.workspace, owner.user, store.Document{ID: id, FolderID: &folder.ID,
 		Name: receipt.Name, Size: receipt.Size, ContentType: receipt.ContentType, SHA256: &sum, ObjectKey: key,
-		CreatedAt: now, ReceiptOriginID: receiptID}); err != nil {
+		CreatedAt: now, ReceiptOriginID: origin}); err != nil {
 		t.Fatal(err)
 	}
 	if err := e.st.AddDocumentLink(ctx, owner.workspace, id, "expense", expense.ID, owner.user, now); err != nil {
@@ -81,6 +91,18 @@ func TestMigrateReceiptDocumentKeepsIdentity(t *testing.T) {
 		}
 	}
 	version := readVersion()
+	if legacy {
+		other := receipt
+		other.ID = auth.NewID("rcp")
+		other.ObjectKey = "workspaces/" + owner.workspace + "/expenses/" + expense.ID + "/" + other.ID + "/receipt.pdf"
+		if err := e.st.CreateReceipt(ctx, owner.workspace, expense.ID, owner.user, other); err != nil {
+			t.Fatal(err)
+		}
+		finalize(version, http.StatusConflict)
+		if err := e.st.DeleteReceipt(ctx, expense.ID, other.ID); err != nil {
+			t.Fatal(err)
+		}
+	}
 	client := e.client(owner, "Acme")
 	if err := e.st.ShareDocument(ctx, owner.workspace, id, client, owner.user, now); err != nil {
 		t.Fatal(err)
@@ -120,6 +142,9 @@ func TestMigrateReceiptDocumentKeepsIdentity(t *testing.T) {
 	got, err := e.st.Document(ctx, owner.workspace, id)
 	if err != nil || got.Name != name || got.FolderID == nil || *got.FolderID != folder.ID || got.ObjectKey == key || len(got.Links) != 1 || got.Links[0].ID != expense.ID {
 		t.Fatalf("migrated document lost identity, placement or link: %+v (%v)", got, err)
+	}
+	if err := e.raw.QueryRow(ctx, `SELECT receipt_origin_id FROM documents WHERE id=$1`, id).Scan(&origin); err != nil || origin != receiptID {
+		t.Fatalf("stored source receipt: %q (%v)", origin, err)
 	}
 	res, raw := e.send(owner, "GET", "/api/v1/documents/"+id+"/content", nil, "")
 	if res.StatusCode != http.StatusOK || string(raw) != encrypted {

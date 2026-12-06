@@ -142,6 +142,37 @@ func TestPrivateExpenseDraftMigration(t *testing.T) {
 	checkStatus(admin, http.StatusNotFound, "")
 }
 
+func TestLegacyReceiptDocumentMigrationInventory(t *testing.T) {
+	e := newEnv(t)
+	owner := e.workspace()
+	draft := e.create(owner, map[string]any{})
+	if response := e.upload(owner, draft.ID, "original.pdf", pdf); response.StatusCode != http.StatusCreated {
+		t.Fatalf("add receipt: %d", response.StatusCode)
+	}
+	var document, receipt string
+	if err := e.raw.QueryRow(t.Context(), `SELECT d.id,d.receipt_origin_id FROM documents d
+		JOIN document_links l ON l.document_id=d.id WHERE l.target_id=$1`, draft.ID).Scan(&document, &receipt); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := e.raw.Exec(t.Context(), `UPDATE documents SET receipt_origin_id=NULL WHERE id=$1`, document); err != nil {
+		t.Fatal(err)
+	}
+	res, raw := e.send(owner, "GET", "/api/v1/expenses/"+draft.ID+"/private-migration/documents", nil, "", http.Header{
+		"X-Helvetly-Workspace": {owner.workspace}, "X-Helvetly-User": {owner.user},
+	})
+	var inventory struct {
+		Data []struct {
+			ID       string `json:"id"`
+			Receipt  string `json:"receipt"`
+			Migrated bool   `json:"migrated"`
+		}
+	}
+	if res.StatusCode != http.StatusOK || json.Unmarshal(raw, &inventory) != nil || len(inventory.Data) != 1 ||
+		inventory.Data[0].ID != document || inventory.Data[0].Receipt != receipt || inventory.Data[0].Migrated {
+		t.Fatalf("legacy receipt inventory: %d %s", res.StatusCode, raw)
+	}
+}
+
 func TestExpenseDraftVersionBindsReceiptDigest(t *testing.T) {
 	e := newEnv(t)
 	owner := e.workspace()
