@@ -90,6 +90,23 @@ func (s *Service) migrateReceiptDocument(w http.ResponseWriter, r *http.Request,
 			seen[recipient] = true
 		}
 	}
+	linkJSON := formValue(form, "links")
+	var links []store.ReceiptDocumentLink
+	if linkJSON != "" {
+		if len(linkJSON) > 64<<10 || json.Unmarshal([]byte(linkJSON), &links) != nil {
+			w.WriteHeader(http.StatusBadRequest)
+			return nil
+		}
+		seen := make(map[string]bool, len(links))
+		for _, link := range links {
+			if !strings.HasPrefix(link.ID, "dsl_") || len(link.ID) > 64 ||
+				len(link.TokenHash) != sha256.Size || len(link.Grant) != 60 || seen[link.ID] {
+				w.WriteHeader(http.StatusBadRequest)
+				return nil
+			}
+			seen[link.ID] = true
+		}
+	}
 	sum, err := uploads.Hash(file)
 	if err != nil {
 		return err
@@ -99,6 +116,9 @@ func (s *Service) migrateReceiptDocument(w http.ResponseWriter, r *http.Request,
 	proof := "helvetly/receipt-document-migration/v1\x00" + workspace + "\x00" + id + "\x00" + match + "\x00" + sum
 	if grantJSON != "" {
 		proof += "\x00" + grantJSON
+	}
+	if linkJSON != "" {
+		proof += "\x00links\x00" + linkJSON
 	}
 	receipt := sha256.Sum256([]byte(proof))
 	prefix := fmt.Sprintf("%s/private-documents/%s/%x/", workspace, id, receipt)
@@ -180,13 +200,13 @@ func (s *Service) migrateReceiptDocument(w http.ResponseWriter, r *http.Request,
 			return nil
 		}
 		changed, err := q.ReplaceReceiptDocumentObject(ctx, workspace, expense, current,
-			store.Document{ObjectKey: key, Name: file.Filename, SHA256: &sum, Size: file.Size}, receipt[:], grants, s.now())
+			store.Document{ObjectKey: key, Name: file.Filename, SHA256: &sum, Size: file.Size}, receipt[:], grants, links, s.now())
 		if changed {
 			status = http.StatusAccepted
 		}
 		return err
 	})
-	if errors.Is(err, store.ErrReceiptDocumentRecipientsChanged) {
+	if errors.Is(err, store.ErrReceiptDocumentSharingChanged) {
 		w.WriteHeader(http.StatusConflict)
 		return nil
 	}

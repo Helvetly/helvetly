@@ -14,6 +14,12 @@ type ReceiptDocumentGrant struct {
 	Envelope    []byte `json:"envelope"`
 }
 
+type ReceiptDocumentLink struct {
+	ID        string `json:"id"`
+	TokenHash []byte `json:"token_hash"`
+	Grant     []byte `json:"grant"`
+}
+
 type ReceiptFolderRecipient struct {
 	Client      string    `json:"client_id"`
 	Participant string    `json:"participant_id,omitempty"`
@@ -66,7 +72,16 @@ func (q Q) LockReceiptDocumentExpense(ctx context.Context, workspace, document s
 
 // ReplaceReceiptDocumentObject retains the document row and queues the plaintext object in the same transaction.
 // The caller holds the expense and document locks and has checked the source version and stored envelope.
-func (q Q) ReplaceReceiptDocumentObject(ctx context.Context, workspace, expense string, source, encrypted Document, receipt []byte, grants []ReceiptDocumentGrant, now time.Time) (bool, error) {
+func (q Q) ReplaceReceiptDocumentObject(ctx context.Context, workspace, expense string, source, encrypted Document, receipt []byte, grants []ReceiptDocumentGrant, links []ReceiptDocumentLink, now time.Time) (bool, error) {
+	rows, err := q.db.Query(ctx, `SELECT id FROM document_share_links WHERE workspace_id=$1 AND document_id=$2
+		AND used_at IS NULL AND (expires_at IS NULL OR expires_at>$3) ORDER BY id FOR UPDATE`, workspace, source.ID, now)
+	if err != nil {
+		return false, err
+	}
+	activeLinks, err := pgx.CollectRows(rows, pgx.RowTo[string])
+	if err != nil || len(activeLinks) != len(links) {
+		return false, err
+	}
 	direct, err := q.db.Query(ctx, `WITH clients AS MATERIALIZED (
 		SELECT client_id,'' AS participant FROM document_shares WHERE workspace_id=$1 AND document_id=$2
 			AND (expires_at IS NULL OR expires_at>$3) FOR UPDATE
@@ -127,8 +142,6 @@ func (q Q) ReplaceReceiptDocumentObject(ctx context.Context, workspace, expense 
   WHERE d.workspace_id=$1 AND d.id=$2 AND d.object_key=$3 AND d.deleted_at IS NULL AND NOT d.hr_private
   AND NOT `+recordFileSQL+`
   AND NOT EXISTS (SELECT FROM document_links l WHERE l.document_id=d.id AND (l.target_type,l.target_id)<>('expense',$10))
-  AND NOT EXISTS (SELECT FROM document_share_links s WHERE s.document_id=d.id AND s.used_at IS NULL
-    AND (s.expires_at IS NULL OR s.expires_at>$8))
   AND NOT EXISTS (SELECT FROM private_document_member_grants s WHERE s.document_id=d.id)
   AND NOT EXISTS (SELECT FROM folder_share_links s JOIN ancestors a ON a.id=s.folder_id WHERE s.workspace_id=$1
     AND (s.expires_at IS NULL OR s.expires_at>$8))
@@ -151,6 +164,18 @@ SELECT EXISTS(SELECT FROM queued)`, workspace, source.ID, source.ObjectKey, encr
 	if err != nil || !changed {
 		return changed, err
 	}
+	for _, link := range links {
+		tag, err := q.db.Exec(ctx, `UPDATE document_share_links SET token_hash=$4,private_grant=$5,private_object_key=$6
+			WHERE workspace_id=$1 AND document_id=$2 AND id=$3 AND used_at IS NULL AND private_grant IS NULL
+			  AND (expires_at IS NULL OR expires_at>$7) AND token_hash<>$4`,
+			workspace, source.ID, link.ID, link.TokenHash, link.Grant, encrypted.ObjectKey, now)
+		if err != nil {
+			return false, err
+		}
+		if tag.RowsAffected() != 1 {
+			return false, ErrReceiptDocumentSharingChanged
+		}
+	}
 	for _, grant := range grants {
 		if !valid[[2]string{grant.Client, grant.Participant}] {
 			continue
@@ -168,7 +193,7 @@ SELECT EXISTS(SELECT FROM queued)`, workspace, source.ID, source.ObjectKey, encr
 			return false, err
 		}
 		if tag.RowsAffected() != 1 {
-			return false, ErrReceiptDocumentRecipientsChanged
+			return false, ErrReceiptDocumentSharingChanged
 		}
 	}
 	for _, folder := range folders {
@@ -183,11 +208,11 @@ SELECT EXISTS(SELECT FROM queued)`, workspace, source.ID, source.ObjectKey, encr
 			return false, err
 		}
 		if tag.RowsAffected() != 1 {
-			return false, ErrReceiptDocumentRecipientsChanged
+			return false, ErrReceiptDocumentSharingChanged
 		}
 	}
 	return true, nil
 }
 
-// ErrReceiptDocumentRecipientsChanged rolls back the object swap if the supplied recipient set is stale.
-var ErrReceiptDocumentRecipientsChanged = errors.New("receipt document recipients changed")
+// ErrReceiptDocumentSharingChanged rolls back the object swap when the supplied shares are stale.
+var ErrReceiptDocumentSharingChanged = errors.New("receipt document sharing changed")

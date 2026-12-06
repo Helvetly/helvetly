@@ -85,8 +85,10 @@ func (s *Service) privateMigrationDocuments(w http.ResponseWriter, r *http.Reque
 		Clients          []store.DocumentShare          `json:"clients"`
 		Participants     []store.ParticipantShare       `json:"participants"`
 		FolderRecipients []store.ReceiptFolderRecipient `json:"folder_recipients"`
+		PublicLinks      []store.DocumentShareLink      `json:"public_links"`
 	}
 	result := make([]document, 0, len(files))
+	now := s.now()
 	for _, file := range files {
 		clients, err := s.db.DocumentShares(ctx, workspace, file.ID)
 		if err != nil {
@@ -100,8 +102,21 @@ func (s *Service) privateMigrationDocuments(w http.ResponseWriter, r *http.Reque
 		if err != nil {
 			return err
 		}
-		result = append(result, document{file.ID, file.ReceiptOriginID,
-			strings.HasPrefix(file.ObjectKey, workspace+"/private-documents/"+file.ID+"/"), clients, participants, folders})
+		links, err := s.db.DocumentShareLinks(ctx, workspace, file.ID)
+		if err != nil {
+			return err
+		}
+		activeLinks := make([]store.DocumentShareLink, 0, len(links))
+		for _, link := range links {
+			if link.UsedAt == nil && (link.ExpiresAt == nil || link.ExpiresAt.After(now)) {
+				activeLinks = append(activeLinks, link)
+			}
+		}
+		result = append(result, document{
+			ID: file.ID, Receipt: file.ReceiptOriginID,
+			Migrated: strings.HasPrefix(file.ObjectKey, workspace+"/private-documents/"+file.ID+"/"),
+			Clients:  clients, Participants: participants, FolderRecipients: folders, PublicLinks: activeLinks,
+		})
 	}
 	auth.WriteJSON(w, http.StatusOK, data(result))
 	return nil

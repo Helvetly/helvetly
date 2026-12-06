@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"mime/multipart"
 	"net/http"
+	"net/url"
 	"testing"
 	"time"
 
@@ -73,6 +74,7 @@ func testMigrateReceiptDocument(t *testing.T, legacy bool) {
 	payload[0] = 2
 	encrypted := uploads.PrivateFilePrefix(name) + base64.StdEncoding.EncodeToString(payload) + `"}`
 	var grants []store.ReceiptDocumentGrant
+	var links []store.ReceiptDocumentLink
 	finalize := func(version string, want int) {
 		t.Helper()
 		var body bytes.Buffer
@@ -90,6 +92,15 @@ func testMigrateReceiptDocument(t *testing.T, legacy bool) {
 				t.Fatal(err)
 			}
 			if err := form.WriteField("grants", string(data)); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if len(links) != 0 {
+			data, err := json.Marshal(links)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if err := form.WriteField("links", string(data)); err != nil {
 				t.Fatal(err)
 			}
 		}
@@ -184,12 +195,45 @@ func testMigrateReceiptDocument(t *testing.T, legacy bool) {
 	if _, err := e.raw.Exec(ctx, `UPDATE document_share_links SET expires_at=$2 WHERE id=$1`, publicLink.Data.ID, now.Add(-time.Minute)); err != nil {
 		t.Fatal(err)
 	}
+	var rotating one[struct{ ID, Token string }]
+	e.do(owner, "POST", linkPath, map[string]any{"single_use": true, "expires_in_seconds": 3600}, http.StatusCreated, &rotating)
+	replacementToken := bytes.Repeat([]byte{9}, 32)
+	replacementHash := sha256.Sum256(replacementToken)
+	links = []store.ReceiptDocumentLink{{
+		ID: "dsl_wrong", TokenHash: replacementHash[:], Grant: bytes.Repeat([]byte{8}, 60),
+	}}
+	finalize(version, http.StatusConflict)
+	if got := readVersion(); got != version || e.files.count() != 1 {
+		t.Fatal("invalid link rotation did not roll back the object swap")
+	}
+	var beforeExpiry time.Time
+	if err := e.raw.QueryRow(ctx, `SELECT expires_at FROM document_share_links WHERE id=$1`, rotating.Data.ID).Scan(&beforeExpiry); err != nil {
+		t.Fatal(err)
+	}
+	links[0].ID = rotating.Data.ID
 	finalize(version, http.StatusAccepted)
 	finalize(version, http.StatusAccepted)
 	grants[1].Envelope[1] ^= 1
 	finalize(version, http.StatusPreconditionFailed)
 	grants[1].Envelope[1] ^= 1
 	finalize(`"stale"`, http.StatusPreconditionFailed)
+	var rotatedExpiry time.Time
+	if err := e.raw.QueryRow(ctx, `SELECT expires_at FROM document_share_links WHERE id=$1`, rotating.Data.ID).Scan(&rotatedExpiry); err != nil || !rotatedExpiry.Equal(beforeExpiry) {
+		t.Fatalf("rotation changed link expiry: %s %v", rotatedExpiry, err)
+	}
+	openLink := func(token, mode string, want int) {
+		t.Helper()
+		form := url.Values{"token": {token}, "private": {mode}}
+		res, raw := e.send(nil, "POST", "/api/v1/public/document-share/download",
+			bytes.NewBufferString(form.Encode()), "application/x-www-form-urlencoded")
+		if res.StatusCode != want || want == http.StatusOK && string(raw) != encrypted {
+			t.Fatalf("link download: %d, want %d", res.StatusCode, want)
+		}
+	}
+	openLink(rotating.Data.Token, "", http.StatusNotFound)
+	newToken := base64.RawURLEncoding.EncodeToString(replacementToken)
+	openLink(newToken, "1", http.StatusOK)
+	openLink(newToken, "1", http.StatusNotFound)
 	got, err := e.st.Document(ctx, owner.workspace, id)
 	if err != nil || got.Name != name || got.FolderID == nil || *got.FolderID != folder.ID || got.ObjectKey == key || len(got.Links) != 1 || got.Links[0].ID != expense.ID {
 		t.Fatalf("migrated document lost identity, placement or link: %+v (%v)", got, err)
