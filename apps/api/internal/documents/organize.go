@@ -84,10 +84,14 @@ func (s *Service) registerOrganize(handle func(string, handler)) {
 
 func (s *Service) organize(w http.ResponseWriter, r *http.Request, sess store.Session) error {
 	var body struct {
-		FolderID *string `json:"folder_id"`
+		FolderID    *string  `json:"folder_id"`
+		DocumentIDs []string `json:"document_ids"` // only these (the move dialog's selection); unknown or unreadable ids match nothing
 	}
 	if !s.auth.Decode(w, r, &body) {
 		return nil
+	}
+	if len(body.DocumentIDs) > organizeMax {
+		return validationFailed(map[string]string{"document_ids": "Choose at most 150 documents at a time."})
 	}
 	if s.filer == nil {
 		return auth.Error(http.StatusServiceUnavailable, "ai_unavailable", "AI isn't available on this server.", nil)
@@ -111,7 +115,7 @@ func (s *Service) organize(w http.ResponseWriter, r *http.Request, sess store.Se
 			}
 		}
 	}
-	docs, err := s.db.OrganizeDocuments(ctx, ws.ID, within, organizeMax, s.today())
+	docs, err := s.db.OrganizeDocuments(ctx, ws.ID, within, body.DocumentIDs, organizeMax, s.today())
 	if err != nil {
 		return err
 	}

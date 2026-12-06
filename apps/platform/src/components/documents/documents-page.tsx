@@ -1712,6 +1712,7 @@ export function DocumentsPage() {
           folders={allFolders}
           initial={current}
           moving={picker.mode === 'move' ? picker.folders : []}
+          suggestFor={picker.mode === 'move' ? picker.files : undefined}
           onClose={() => setPicker(null)}
           onPick={(target) => {
             setPicker(null)

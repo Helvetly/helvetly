@@ -7112,5 +7112,10 @@
   "makePrivate": "Gör privat",
   "makeBusiness": "Gör till affärsutgift",
   "expenseKindChanged": "Typ av utgift ändrad",
-  "auditSentenceExpenseKindChanged": "Utgift {record} {kind, select, private {blev ett privat avdrag} other {blev en affärsutgift}}"
+  "auditSentenceExpenseKindChanged": "Utgift {record} {kind, select, private {blev ett privat avdrag} other {blev en affärsutgift}}",
+  "moveSuggest": "Föreslå",
+  "moveSuggestTip": "Fråga Heidi vilken mapp filerna hör hemma i",
+  "moveSuggestNone": "Heidi har inget förslag för de här filerna.",
+  "moveSuggestNew": "Föreslagen ny mapp: {path}.",
+  "moveSuggestCreate": "Skapa och flytta"
 }

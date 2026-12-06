@@ -7112,5 +7112,10 @@
   "makePrivate": "Privé maken",
   "makeBusiness": "Zakelijk maken",
   "expenseKindChanged": "Soort uitgave gewijzigd",
-  "auditSentenceExpenseKindChanged": "Uitgave {record} {kind, select, private {privé-aftrekpost gemaakt} other {zakelijke uitgave gemaakt}}"
+  "auditSentenceExpenseKindChanged": "Uitgave {record} {kind, select, private {privé-aftrekpost gemaakt} other {zakelijke uitgave gemaakt}}",
+  "moveSuggest": "Voorstellen",
+  "moveSuggestTip": "Vraag Heidi in welke map deze bestanden horen",
+  "moveSuggestNone": "Heidi heeft geen voorstel voor deze bestanden.",
+  "moveSuggestNew": "Voorgestelde nieuwe map: {path}.",
+  "moveSuggestCreate": "Maken en verplaatsen"
 }

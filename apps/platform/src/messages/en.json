@@ -7112,5 +7112,10 @@
   "makePrivate": "Make private",
   "makeBusiness": "Make business expense",
   "expenseKindChanged": "Expense kind changed",
-  "auditSentenceExpenseKindChanged": "Expense {record} made {kind, select, private {a private deduction} other {a business expense}}"
+  "auditSentenceExpenseKindChanged": "Expense {record} made {kind, select, private {a private deduction} other {a business expense}}",
+  "moveSuggest": "Suggest",
+  "moveSuggestTip": "Ask Heidi which folder these files belong in",
+  "moveSuggestNone": "Heidi has no suggestion for these files.",
+  "moveSuggestNew": "Suggested new folder: {path}.",
+  "moveSuggestCreate": "Create and move"
 }
