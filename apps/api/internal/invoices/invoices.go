@@ -83,8 +83,11 @@ type handler func(http.ResponseWriter, *http.Request, store.Session) error
 func (s *Service) handle(mux *http.ServeMux, pattern string, h handler) {
 	mux.HandleFunc(pattern, s.auth.SignedIn(func(w http.ResponseWriter, r *http.Request, sess store.Session) {
 		if err := h(w, r, sess); err != nil {
-			if errors.Is(err, store.ErrNotFound) {
+			switch {
+			case errors.Is(err, store.ErrNotFound):
 				err = auth.ErrNotFound
+			case errors.Is(err, store.ErrPrivateInvoiceDraftRequired):
+				err = auth.Error(http.StatusConflict, "private_invoice_required", http.StatusText(http.StatusConflict), nil)
 			}
 			s.auth.WriteError(w, r, err)
 		}

@@ -1,7 +1,7 @@
 import { createHash, createPublicKey, randomBytes, randomUUID, verify } from 'node:crypto'
 import { readFile } from 'node:fs/promises'
 
-import { runSequentially, expect, join, signIn, test, text } from './fixtures'
+import { runSequentially, expect, join, object, signIn, test, text } from './fixtures'
 
 async function runNumberingWorker({
   workerURL,
@@ -139,7 +139,9 @@ test('two profiles with restored keys initialize one private settings revision',
       await expect(profile.getByText('Private numbering is ready')).toBeVisible()
     })
     expect(writes.filter((url) => url.endsWith('/invoice-numbering'))).toHaveLength(1)
-    const legacyDraft = await api.draft(await api.client(), {
+    const legacyClient = await api.client()
+    const pendingDraft = await api.draft(legacyClient, { reference: 'Before private numbering' })
+    const legacyDraft = await api.draft(legacyClient, {
       issue_date: '2025-01-15',
       due_date: '2025-02-15',
     })
@@ -171,6 +173,11 @@ test('two profiles with restored keys initialize one private settings revision',
       bytes: Array.from(key.buffer),
     })
     expect(cutover).toMatchObject({ count: 1 })
+    const pendingPath = '/invoices/' + text(pendingDraft.id)
+    const refused = await api.write(pendingPath, { reference: 'After private numbering' }, 'PATCH')
+    expect(refused.status()).toBe(409)
+    expect(object((await refused.json()).error).code).toBe('private_invoice_required')
+    expect((await api.read(pendingPath)).reference).toBe('Before private numbering')
     const footer = 'Private footer ' + randomBytes(8).toString('hex')
     await page.getByRole('textbox', { name: 'Footer', exact: true }).fill(footer)
     const saved = page.waitForResponse(

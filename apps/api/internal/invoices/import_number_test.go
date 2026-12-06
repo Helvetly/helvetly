@@ -67,6 +67,7 @@ func TestIssueSkipsNumberTakenByImportedInvoice(t *testing.T) {
 		t.Fatal("migration pages and snapshot disagree")
 	}
 
+	legacyDraft := e.draft(b, clientID, map[string]any{"reference": "before cutover"})
 	writer, err := e.raw.Begin(t.Context())
 	if err != nil {
 		t.Fatal(err)
@@ -165,6 +166,15 @@ func TestIssueSkipsNumberTakenByImportedInvoice(t *testing.T) {
 		t.Fatalf("initial counter: %d %v", revision, err)
 	}
 	_, err = e.raw.Exec(t.Context(), "UPDATE invoices SET number=number || '-changed' WHERE id=$1", first.ID)
+	e.fails(b, http.MethodPost, "/api/v1/invoices", map[string]any{
+		"client_id": clientID, "lines": []any{line("1", "42.00")},
+	}, http.StatusConflict, "private_invoice_required")
+	e.fails(b, http.MethodPatch, path(legacyDraft.ID), map[string]any{"reference": "after cutover"},
+		http.StatusConflict, "private_invoice_required")
+	var reference string
+	if err := e.raw.QueryRow(t.Context(), "SELECT reference FROM invoices WHERE id=$1", legacyDraft.ID).Scan(&reference); err != nil || reference != "before cutover" {
+		t.Fatalf("pending legacy draft changed: %q (%v)", reference, err)
+	}
 	var constraint *pgconn.PgError
 	if !errors.As(err, &constraint) || constraint.Code != "23514" {
 		t.Fatalf("legacy number after cutover: %v", err)

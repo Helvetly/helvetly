@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
 
 	"helvetly.com/api/internal/eaddress"
 	"helvetly.com/api/internal/invoicecalc"
@@ -544,6 +545,8 @@ var ErrNotDeductible = errors.New("prepayment cannot be deducted")
 // ErrNotDraft: SaveDraft was given an id that is not a draft of the workspace (issued documents are immutable).
 var ErrNotDraft = errors.New("store: not a draft of the workspace")
 
+var ErrPrivateInvoiceDraftRequired = errors.New("private invoice draft required")
+
 // MarkDeducted marks the prepayments as deducted on the final invoice, each only once; any that cannot be
 // (so none is changed once the caller rolls back) gives ErrNotDeductible.
 func (q Q) MarkDeducted(ctx context.Context, workspaceID string, prepaymentIDs []string, finalID string) error {
@@ -635,6 +638,9 @@ func (q Q) saveDraft(ctx context.Context, workspaceID string, inv Invoice, now t
 		inv.Subtotal, inv.DiscountAmount, inv.NetTotal, inv.VATTotal, inv.Total, inv.RoundingAmount, breakdown, now,
 		inv.PaymentMethods.QRBill, inv.PaymentMethods.Revolut, inv.PrepaidTotal, inv.TaxCurrencyRate, inv.ClientNumberDisplay,
 		inv.ContractReference, docRefID(inv.ContractDocument), inv.ParticipantContactID)
+	if pg, ok := errors.AsType[*pgconn.PgError](err); ok && pg.Code == "23514" && pg.ConstraintName == "private_invoice_draft_required" {
+		return ErrPrivateInvoiceDraftRequired
+	}
 	if err != nil {
 		return err
 	}

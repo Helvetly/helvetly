@@ -93,6 +93,9 @@ invitation. Invitations created before policy binding also need to be reissued. 
 the request before reading its decisions. After switching profiles or clearing browser storage,
 submit the same revision in that profile to read its decisions. With an enabled
 invoice approval policy, private issuing remains blocked until it can verify the required quorum.
+After the workspace completes the private numbering cutover, create new invoice drafts in
+**Private invoices**. Existing standard drafts remain available for migration, and the standard
+draft form can no longer save changes to them.
 
 Eligible expense drafts can include receipts. Before finalizing a draft created by an import, discard
 the import batch so its review records and source references are removed. The browser preserves eligible
