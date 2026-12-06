@@ -22,8 +22,8 @@ export async function supportsPrivateInvoices(): Promise<boolean> {
   }
 }
 
-export async function openPrivateShareLink(fragment: string): Promise<File> {
-  const file = await requestWorker({ operation: 'openPublicFileLink', fragment })
+export async function openPrivateShareLink(fragment: string, documentId?: string): Promise<File> {
+  const file = await requestWorker({ operation: 'openPublicFileLink', fragment, documentId })
   if (!(file instanceof File)) throw new Error('Invalid private file')
   return file
 }

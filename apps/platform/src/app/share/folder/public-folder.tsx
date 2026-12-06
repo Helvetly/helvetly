@@ -4,6 +4,7 @@ import { Button } from '@helvetly/ui/components/button'
 import { InlineError } from '@helvetly/ui/components/inline-error'
 import { Loader } from '@helvetly/ui/components/loader'
 import { formatSize } from '@helvetly/ui/lib/format'
+import { openPrivateShareLink } from '@helvetly/ui/lib/private-file-request'
 import { useQuery } from '@tanstack/react-query'
 import { ChevronRight, Download } from 'lucide-react'
 import { useState, useSyncExternalStore } from 'react'
@@ -12,6 +13,7 @@ import { FolderMark } from '@/components/documents/folder-art'
 import { FileTile, kindOfType } from '@/components/documents/kind'
 import type { SystemKind } from '@/lib/documents'
 import { translate } from '@/lib/i18n'
+import { savePrivateFile } from '@/lib/private-file'
 import { folderLabel } from '@/lib/system-folders'
 
 type SharedFolder = {
@@ -47,12 +49,14 @@ async function openLink(token: string): Promise<SharedTree | null> {
 
 /** The page of a folder's share link: its folders to browse and each file's Download, a form POST with the token. */
 export function PublicFolder() {
-  const token = useSyncExternalStore(
+  const fragment = useSyncExternalStore(
     subscribe,
     () => window.location.hash.slice(1),
     () => '',
   )
-  const valid = /^[A-Za-z0-9_-]{43}$/.test(token)
+  const address = /^([A-Za-z0-9_-]{43})(?:\.([A-Za-z0-9_-]{43}))?$/.exec(fragment)
+  const token = address?.[1] ?? ''
+  const valid = Boolean(address)
   const tree = useQuery({
     queryKey: ['public-folder-share', token],
     enabled: valid,
@@ -69,7 +73,12 @@ export function PublicFolder() {
         ) : tree.error ? (
           <InlineError>{translate('sharedFolderLoadFailed')}</InlineError>
         ) : tree.data ? (
-          <FolderBrowser tree={tree.data} token={token} />
+          <FolderBrowser
+            key={token}
+            tree={tree.data}
+            token={token}
+            privateFragment={address?.[2] ? fragment : undefined}
+          />
         ) : (
           <p className="text-body-sm text-muted-foreground">
             {translate('sharedFolderUnavailable')}
@@ -80,7 +89,15 @@ export function PublicFolder() {
   )
 }
 
-export function FolderBrowser({ tree, token }: { tree: SharedTree; token: string }) {
+export function FolderBrowser({
+  tree,
+  token,
+  privateFragment,
+}: {
+  tree: SharedTree
+  token: string
+  privateFragment?: string
+}) {
   const root = tree.folders.find((folder) => folder.parent_id === null)
   const [openId, setOpenId] = useState(root?.id ?? '')
   const byId = new Map(tree.folders.map((folder) => [folder.id, folder]))
@@ -149,22 +166,58 @@ export function FolderBrowser({ tree, token }: { tree: SharedTree; token: string
                 </span>
                 <span className="text-caption text-muted-foreground">{formatSize(file.size)}</span>
               </span>
-              <form method="post" action="/api/v1/public/folder-share/download">
-                <input type="hidden" name="token" value={token} />
-                <input type="hidden" name="document_id" value={file.id} />
-                <Button
-                  type="submit"
-                  variant="outline"
-                  aria-label={translate('download2', { name: file.name })}
-                >
-                  <Download />
-                  <span className="max-sm:sr-only">{translate('download')}</span>
-                </Button>
-              </form>
+              {privateFragment ? (
+                <PrivateDownload file={file} fragment={privateFragment} />
+              ) : (
+                <form method="post" action="/api/v1/public/folder-share/download">
+                  <input type="hidden" name="token" value={token} />
+                  <input type="hidden" name="document_id" value={file.id} />
+                  <Button
+                    type="submit"
+                    variant="outline"
+                    aria-label={translate('download2', { name: file.name })}
+                  >
+                    <Download />
+                    <span className="max-sm:sr-only">{translate('download')}</span>
+                  </Button>
+                </form>
+              )}
             </li>
           ))}
         </ul>
       )}
     </>
+  )
+}
+
+function PrivateDownload({ file, fragment }: { file: SharedFile; fragment: string }) {
+  const [busy, setBusy] = useState(false)
+  const [failed, setFailed] = useState(false)
+
+  async function download() {
+    setBusy(true)
+    setFailed(false)
+    try {
+      savePrivateFile(await openPrivateShareLink(fragment, file.id))
+    } catch {
+      setFailed(true)
+    } finally {
+      setBusy(false)
+    }
+  }
+  return (
+    <div className="grid gap-1">
+      <Button
+        type="button"
+        variant="outline"
+        disabled={busy}
+        aria-label={translate('download2', { name: file.name })}
+        onClick={() => void download()}
+      >
+        <Download />
+        <span className="max-sm:sr-only">{translate('download')}</span>
+      </Button>
+      {failed && <InlineError>{translate('sharedFolderLoadFailed')}</InlineError>}
+    </div>
   )
 }

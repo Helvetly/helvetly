@@ -726,3 +726,111 @@ for (const recipient of ['client', 'participant'])
     await openPortal(true)
     expect(leaked).toEqual([])
   })
+
+test('a public private folder link decrypts its granted revision in a fresh browser', async ({
+  api,
+  browser,
+  page,
+  baseURL,
+}) => {
+  test.skip(
+    process.env.NEXT_PUBLIC_PRIVATE_FILE_UPLOADS !== '1',
+    'Requires private Documents build',
+  )
+  await api.settings()
+  await requirePrivateUploads(api)
+  const { id: folderId } = await api.save('/documents/folders', { name: 'Private handover' })
+  const original = {
+    name: 'handover.pdf',
+    mimeType: 'application/pdf',
+    buffer: Buffer.from('%PDF-1.4\nprivate folder handover\n%%EOF'),
+  }
+  const unlock = randomBytes(32)
+  await page.goto('/documents?folder=' + folderId)
+  await page.getByLabel('Select your 32-byte unlock file for private uploads').setInputFiles({
+    name: 'unlock.key',
+    mimeType: 'application/octet-stream',
+    buffer: unlock,
+  })
+  const [uploadWorker, uploaded] = await Promise.all([
+    page.waitForEvent('worker'),
+    page.waitForResponse(
+      (response) =>
+        response.request().method() === 'POST' &&
+        new URL(response.url()).pathname === '/api/v1/documents',
+    ),
+    (async () => {
+      await page.locator('input[type=file][multiple]').first().setInputFiles(original)
+      await page
+        .getByRole('dialog', { name: 'Upload files' })
+        .getByRole('button', { name: 'Upload', exact: true })
+        .click()
+    })(),
+  ])
+  expect(uploaded.status()).toBe(201)
+  const listing = await api.request.get('/api/v1/documents?folder=' + folderId)
+  await expect(listing).toBeOK()
+  const [document] = (await listing.json()).data as { id: string }[]
+  expect(document).toBeDefined()
+  const { workspace, user } = await (await api.request.get('/api/v1/session')).json()
+  const created = await page.evaluate(
+    async ({ url, input, key }) => {
+      const worker = new Worker(url)
+      const channel = new MessageChannel()
+      try {
+        return await new Promise<{ fragment: string }>((resolve, reject) => {
+          worker.addEventListener('error', (event) => reject(new Error(event.message)), {
+            once: true,
+          })
+          channel.port1.addEventListener(
+            'message',
+            ({ data }) => {
+              if (data.error) reject(new Error(data.error))
+              else resolve(data.result)
+            },
+            { once: true },
+          )
+          channel.port1.start()
+          worker.postMessage(
+            { ...input, keyFile: new File([Uint8Array.from(key)], 'unlock.key') },
+            [channel.port2],
+          )
+        })
+      } finally {
+        channel.port1.close()
+        worker.terminate()
+      }
+    },
+    {
+      url: uploadWorker.url(),
+      input: {
+        operation: 'createPublicFolderLink',
+        folderId,
+        documentIds: [document!.id],
+        context: { workspace: workspace.id },
+        user: user.id,
+        csrfToken: api.csrf,
+      },
+      key: Array.from(unlock),
+    },
+  )
+  const [token, secret] = created.fragment.split('.')
+  expect(secret).toHaveLength(43)
+  const guest = await browser.newContext({ baseURL })
+  try {
+    const recipient = await guest.newPage()
+    await recipient.goto('/share/folder#' + created.fragment)
+    const [download, response] = await Promise.all([
+      recipient.waitForEvent('download'),
+      recipient.waitForResponse((r) => r.url().endsWith('/public/folder-share/download')),
+      recipient.getByRole('button', { name: /^Download/ }).click(),
+    ])
+    expect(response.status()).toBe(200)
+    expect(new URLSearchParams(response.request().postData() ?? '').get('token')).toBe(token)
+    expect(response.request().postData()).not.toContain(secret)
+    expect(download.suggestedFilename()).toBe(original.name)
+    expect(await readFile((await download.path())!)).toEqual(original.buffer)
+  } finally {
+    await guest.close()
+  }
+})

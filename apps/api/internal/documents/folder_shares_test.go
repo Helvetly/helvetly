@@ -3,6 +3,7 @@ package documents
 import (
 	"bytes"
 	"context"
+	"encoding/base64"
 	"encoding/json"
 	"net/http"
 	"net/url"
@@ -354,4 +355,84 @@ func TestFolderShareLink(t *testing.T) {
 	if code := download(plan.ID); code != 404 {
 		t.Fatalf("revoked download: %d", code)
 	}
+}
+
+func TestEncryptedFolderShareLink(t *testing.T) {
+	e := newEnv(t)
+	owner := e.workspace()
+	root := e.folder(owner, "Shared", nil)
+	child := e.folder(owner, "Child", &root.ID)
+	const name = "c05c93f1-f4d1-47db-b4db-b256a563df18.9ad82ea0-0cb2-48ca-8de5-4a96912bf1b8.json"
+	const encrypted = `{"record":"c05c93f1-f4d1-47db-b4db-b256a563df18","revision":"9ad82ea0-0cb2-48ca-8de5-4a96912bf1b8","envelope":"ciphertext"}`
+	doc := e.uploaded(owner, name, encrypted, "folder_id", child.ID)
+	outside := e.uploaded(owner, name, encrypted+" ", "folder_id", e.folder(owner, "Outside", nil).ID)
+	plain := e.uploaded(owner, "plain.pdf", pdf, "folder_id", child.ID)
+	grant := bytes.Repeat([]byte{1}, 60)
+	path := "/api/v1/documents/folders/" + root.ID + "/share-links"
+	scope := []string{"X-Helvetly-Workspace", owner.workspace, "X-Helvetly-User", owner.user}
+	body := func(id, digest string) map[string]any {
+		return map[string]any{"private_files": map[string]any{
+			id: map[string]any{"object_digest": digest, "private_grant": grant},
+		}}
+	}
+	create := func(input map[string]any, want int) []byte {
+		t.Helper()
+		response, raw := e.send(owner, "POST", path, input, "", scope...)
+		if response.StatusCode != want {
+			t.Fatalf("create: got %d, want %d: %s", response.StatusCode, want, raw)
+		}
+		return raw
+	}
+	e.do(owner, "POST", path, body(doc.ID, *doc.SHA256), http.StatusForbidden, nil)
+	create(body(doc.ID, *plain.SHA256), http.StatusConflict)
+	create(body(plain.ID, *plain.SHA256), http.StatusConflict)
+	create(body(outside.ID, *outside.SHA256), http.StatusNotFound)
+	var listed struct {
+		Data []store.DocumentShareLink
+	}
+	e.do(owner, "GET", path, nil, http.StatusOK, &listed)
+	if len(listed.Data) != 0 {
+		t.Fatal("a rejected grant left a link")
+	}
+	var created struct {
+		Data struct {
+			ID, Token string
+		}
+	}
+	if err := json.Unmarshal(create(body(doc.ID, *doc.SHA256), http.StatusCreated), &created); err != nil {
+		t.Fatal(err)
+	}
+	public := func(suffix string, form url.Values, want int) (*http.Response, []byte) {
+		t.Helper()
+		form.Set("token", created.Data.Token)
+		response, data := e.send(nil, "POST", "/api/v1/public/folder-share"+suffix,
+			bytes.NewBufferString(form.Encode()), "application/x-www-form-urlencoded")
+		if response.StatusCode != want {
+			t.Fatalf("%s: got %d, want %d: %s", suffix, response.StatusCode, want, data)
+		}
+		return response, data
+	}
+	_, raw := public("", url.Values{}, http.StatusOK)
+	var tree struct{ Files []store.SharedFolderFile }
+	if err := json.Unmarshal(raw, &tree); err != nil || len(tree.Files) != 1 || tree.Files[0].ID != doc.ID {
+		t.Fatalf("unexpected folder listing: %s (%v)", raw, err)
+	}
+	public("/download", url.Values{"document_id": {doc.ID}}, http.StatusNotFound)
+	public("/download", url.Values{"document_id": {plain.ID}, "private": {"1"}}, http.StatusNotFound)
+	open := func(want int) (*http.Response, []byte) {
+		return public("/download", url.Values{"document_id": {doc.ID}, "private": {"1"}}, want)
+	}
+	response, downloaded := open(http.StatusOK)
+	if string(downloaded) != encrypted ||
+		response.Header.Get("X-Helvetly-Private-Grant") != base64.RawURLEncoding.EncodeToString(grant) ||
+		response.Header.Get("X-Helvetly-Workspace") != owner.workspace ||
+		response.Header.Get("X-Helvetly-Document") != doc.ID {
+		t.Fatalf("encrypted folder download: %s, %v", downloaded, response.Header)
+	}
+	if _, err := e.raw.Exec(t.Context(), `UPDATE documents SET object_key = object_key || '.replaced' WHERE id = $1`, doc.ID); err != nil {
+		t.Fatal(err)
+	}
+	open(http.StatusNotFound)
+	e.do(owner, "DELETE", path+"?id="+created.Data.ID, nil, http.StatusNoContent, nil)
+	public("", url.Values{}, http.StatusNotFound)
 }

@@ -177,11 +177,7 @@ func (s *Service) downloadShareLink(w http.ResponseWriter, r *http.Request) erro
 		return err
 	}
 	writeShareDownload(w, d)
-	if len(d.PrivateGrant) > 0 {
-		w.Header().Set("X-Helvetly-Private-Grant", base64.RawURLEncoding.EncodeToString(d.PrivateGrant))
-		w.Header().Set("X-Helvetly-Workspace", d.WorkspaceID)
-		w.Header().Set("X-Helvetly-Document", d.ID)
-	}
+	writePrivateShareHeaders(w, d)
 	if _, err := io.Copy(w, file); err != nil {
 		s.log.WarnContext(ctx, "document share stream interrupted", "error", err)
 	}
@@ -235,4 +231,12 @@ func (s *Service) memberShareRequest(r *http.Request, workspaceID string) (*http
 		return r, store.ErrNotFound
 	}
 	return r.WithContext(permissions.DocumentContext(ctx, r, sess)), nil
+}
+
+func writePrivateShareHeaders(w http.ResponseWriter, d store.DocumentShareDownload) {
+	if len(d.PrivateGrant) > 0 {
+		w.Header().Set("X-Helvetly-Private-Grant", base64.RawURLEncoding.EncodeToString(d.PrivateGrant))
+		w.Header().Set("X-Helvetly-Workspace", d.WorkspaceID)
+		w.Header().Set("X-Helvetly-Document", d.ID)
+	}
 }

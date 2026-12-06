@@ -7,8 +7,10 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
+	stdmaps "maps"
 	"mime"
 	"net/http"
+	"slices"
 	"strconv"
 	"time"
 
@@ -169,9 +171,15 @@ func (s *Service) listFolderShareLinks(w http.ResponseWriter, r *http.Request, s
 	return nil
 }
 
+var errInvalidFolderGrant = errors.New("invalid private folder grant")
+
 func (s *Service) createFolderShareLink(w http.ResponseWriter, r *http.Request, sess store.Session) error {
 	var body struct {
 		ExpiresInSeconds *int64 `json:"expires_in_seconds"`
+		PrivateFiles     map[string]struct {
+			Digest string `json:"object_digest"`
+			Grant  []byte `json:"private_grant"`
+		} `json:"private_files"`
 	}
 	if !s.auth.Decode(w, r, &body) {
 		return nil
@@ -187,12 +195,63 @@ func (s *Service) createFolderShareLink(w http.ResponseWriter, r *http.Request, 
 	}
 	link := store.DocumentShareLink{ID: auth.NewID("fsl"), CreatedAt: now, ExpiresAt: expiry}
 	ctx, ws, id := r.Context(), sess.Workspace.ID, r.PathValue("id")
+	if body.PrivateFiles != nil {
+		if len(body.PrivateFiles) == 0 || len(body.PrivateFiles) > 100 {
+			w.WriteHeader(http.StatusConflict)
+			return nil
+		}
+		if r.Header.Get("X-Helvetly-User") != sess.User.ID || r.Header.Get("X-Helvetly-Workspace") != ws {
+			w.WriteHeader(http.StatusForbidden)
+			return nil
+		}
+		if !auth.PrivateReadScope(w, r, sess) {
+			return nil
+		}
+	}
 	err = s.db.Tx(ctx, func(q store.Q) error {
 		if err := q.CreateFolderShareLink(ctx, ws, id, link, hash, store.DocumentRestrictionsOf(ctx, ws)); err != nil {
 			return err
 		}
+		if body.PrivateFiles != nil {
+			grants := make(map[string]store.FolderLinkGrant, len(body.PrivateFiles))
+			for _, documentID := range slices.Sorted(stdmaps.Keys(body.PrivateFiles)) {
+				input := body.PrivateFiles[documentID]
+				if len(input.Grant) != 60 {
+					return errInvalidFolderGrant
+				}
+				if err := q.LockLiveDocument(ctx, ws, documentID); err != nil {
+					return err
+				}
+				file, err := q.FolderShareFile(ctx, ws, link.ID, documentID)
+				if err != nil {
+					return err
+				}
+				doc, err := q.Document(ctx, ws, documentID)
+				if err != nil {
+					return err
+				}
+				if doc.SHA256 == nil || *doc.SHA256 != input.Digest || file.ObjectKey != doc.ObjectKey {
+					return errInvalidFolderGrant
+				}
+				private, err := s.hasPrivateFileEnvelope(ctx, file.ObjectKey)
+				if err != nil {
+					return err
+				}
+				if !private {
+					return errInvalidFolderGrant
+				}
+				grants[documentID] = store.FolderLinkGrant{ObjectKey: file.ObjectKey, Envelope: input.Grant}
+			}
+			if err := q.SetFolderLinkGrants(ctx, ws, link.ID, grants); err != nil {
+				return err
+			}
+		}
 		return s.logFolderShare(ctx, q, sess, "documents.folder_shared", id, "", "", link.ID)
 	})
+	if errors.Is(err, errInvalidFolderGrant) {
+		w.WriteHeader(http.StatusConflict)
+		return nil
+	}
 	if err != nil {
 		return err
 	}
@@ -292,12 +351,16 @@ func (s *Service) downloadFolderShareLink(w http.ResponseWriter, r *http.Request
 	if err != nil {
 		return err
 	}
+	if (len(d.PrivateGrant) > 0) != (r.PostForm.Get("private") == "1") {
+		return store.ErrNotFound
+	}
 	file, err := s.files.Open(r.Context(), d.ObjectKey)
 	if err != nil {
 		return err
 	}
 	defer file.Close()
 	writeShareDownload(w, d)
+	writePrivateShareHeaders(w, d)
 	if _, err := io.Copy(w, file); err != nil {
 		s.log.WarnContext(r.Context(), "folder share stream interrupted", "error", err)
 	}

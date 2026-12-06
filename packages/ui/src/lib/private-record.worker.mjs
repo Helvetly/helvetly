@@ -184,7 +184,7 @@ async function rotatedReceiptLink(data, document, id) {
   }
 }
 
-async function localOperation(data, verifiedReceipt, expenseParent) {
+async function localOperation(data, verifiedReceipt, expenseParent, folderSecret) {
   const db = await (storage ??= openStorage())
   const { workspace, record, revision } = data.context
   // The secret must come from user-controlled unlock material outside this origin's persistent storage.
@@ -272,7 +272,7 @@ async function localOperation(data, verifiedReceipt, expenseParent) {
           member: grantDocument ? data.member : data.user,
         }
       : audience
-  const publicShare = data.operation === 'createPublicFileLink'
+  const publicShare = data.operation === 'createPublicFileLink' || folderSecret !== undefined
   const download = data.operation === 'downloadFile' || publicShare || grantFile || openGrant
   let encryptionContext =
     upload || download ? { ...data.context, record: 'file:' + record } : data.context
@@ -1031,7 +1031,7 @@ async function localOperation(data, verifiedReceipt, expenseParent) {
         response.headers.get('X-Helvetly-User') !== data.user
       )
         throw new Error('Private link source unavailable')
-      const secret = crypto.getRandomValues(new Uint8Array(32))
+      const secret = folderSecret ?? crypto.getRandomValues(new Uint8Array(32))
       try {
         const grant = await wrapPublicFileKey(
           keys.privateKey,
@@ -1040,6 +1040,8 @@ async function localOperation(data, verifiedReceipt, expenseParent) {
           envelope,
           secret,
         )
+        const wrapped = { private_grant: grant.toBase64(), object_digest: objectDigest }
+        if (folderSecret) return wrapped
         const created = await fetch('/api/v1/documents/' + data.documentId + '/share-links', {
           method: 'POST',
           cache: 'no-store',
@@ -1050,8 +1052,7 @@ async function localOperation(data, verifiedReceipt, expenseParent) {
             'X-CSRF-Token': data.csrfToken,
           },
           body: JSON.stringify({
-            private_grant: grant.toBase64(),
-            object_digest: objectDigest,
+            ...wrapped,
             single_use: data.singleUse === true,
             expires_in_seconds: data.expiresInSeconds,
           }),
@@ -1070,7 +1071,7 @@ async function localOperation(data, verifiedReceipt, expenseParent) {
             link.token + '.' + secret.toBase64({ alphabet: 'base64url', omitPadding: true }),
         }
       } finally {
-        secret.fill(0)
+        if (!folderSecret) secret.fill(0)
       }
     }
     if (grantFile || grantMember || forwarding) {
@@ -1953,15 +1954,28 @@ async function runOperation(data) {
   if (data.operation === 'openPublicFileLink') {
     const address = /^([A-Za-z0-9_-]{43})\.([A-Za-z0-9_-]{43})$/.exec(data.fragment)
     if (!address) throw new Error('Invalid private link')
+    const documentId = data.documentId
+    if (
+      documentId !== undefined &&
+      (typeof documentId !== 'string' || !/^doc_[a-z2-7]{26}$/.test(documentId))
+    )
+      throw new Error('Invalid document')
     const secret = Uint8Array.fromBase64(address[2], { alphabet: 'base64url' })
     try {
-      const response = await fetch('/api/v1/public/document-share/download', {
-        method: 'POST',
-        cache: 'no-store',
-        redirect: 'error',
-        credentials: 'omit',
-        body: new URLSearchParams({ token: address[1], private: '1' }),
-      })
+      const response = await fetch(
+        '/api/v1/public/' + (documentId ? 'folder-share' : 'document-share') + '/download',
+        {
+          method: 'POST',
+          cache: 'no-store',
+          redirect: 'error',
+          credentials: 'omit',
+          body: new URLSearchParams({
+            token: address[1],
+            private: '1',
+            ...(documentId && { document_id: documentId }),
+          }),
+        },
+      )
       if (!response.ok) throw new Error('Private link unavailable')
       const document = response.headers.get('X-Helvetly-Document')
       const workspace = response.headers.get('X-Helvetly-Workspace')
@@ -1970,7 +1984,13 @@ async function runOperation(data) {
       })
       const file = await readPrivateFile(response)
       const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/
-      if (!workspace || !document || !uuid.test(file.record) || !uuid.test(file.revision))
+      if (
+        !workspace ||
+        !document ||
+        (documentId && documentId !== document) ||
+        !uuid.test(file.record) ||
+        !uuid.test(file.revision)
+      )
         throw new Error('Invalid private link scope')
       const bytes = Uint8Array.fromBase64(file.envelope)
       if (bytes.length < 4426 || bytes[0] !== 2) throw new Error('Invalid private link envelope')
@@ -1997,6 +2017,63 @@ async function runOperation(data) {
   ]))
   let result
   switch (data.operation) {
+    case 'createPublicFolderLink': {
+      const { workspace } = data.context
+      if (
+        !/^[a-zA-Z0-9_-]+$/.test(workspace) ||
+        !data.user ||
+        !/^fld_[a-z2-7]{26}$/.test(data.folderId) ||
+        !Array.isArray(data.documentIds) ||
+        !data.documentIds.length ||
+        data.documentIds.length > 100 ||
+        new Set(data.documentIds).size !== data.documentIds.length ||
+        data.documentIds.some((id) => typeof id !== 'string' || !/^doc_[a-z2-7]{26}$/.test(id))
+      )
+        throw new Error('Invalid private folder link')
+      const secret = crypto.getRandomValues(new Uint8Array(32))
+      try {
+        const files = await Array.fromAsync(data.documentIds, async (documentId) => {
+          const wrapped = await localOperation(
+            { ...data, operation: 'createPublicFileLink', documentId },
+            undefined,
+            undefined,
+            secret,
+          )
+          return [documentId, wrapped]
+        })
+        const created = await fetch('/api/v1/documents/folders/' + data.folderId + '/share-links', {
+          method: 'POST',
+          cache: 'no-store',
+          redirect: 'error',
+          headers: {
+            'Content-Type': 'application/json',
+            'X-CSRF-Token': data.csrfToken,
+            'X-Helvetly-Workspace': workspace,
+            'X-Helvetly-User': data.user,
+          },
+          body: JSON.stringify({
+            private_files: Object.fromEntries(files),
+            expires_in_seconds: data.expiresInSeconds,
+          }),
+        })
+        if (
+          created.status !== 201 ||
+          created.headers.get('X-Helvetly-Workspace') !== workspace ||
+          created.headers.get('X-Helvetly-User') !== data.user
+        )
+          throw new Error('Private folder link creation failed')
+        const { data: link } = await created.json()
+        if (!/^[A-Za-z0-9_-]{43}$/.test(link?.token ?? '')) throw new Error('Invalid link token')
+        result = {
+          id: link.id,
+          fragment:
+            link.token + '.' + secret.toBase64({ alphabet: 'base64url', omitPadding: true }),
+        }
+      } finally {
+        secret.fill(0)
+      }
+      break
+    }
     case 'restoreReceiptLink': {
       await localOperation({ ...data, operation: 'downloadFile' })
       const link = await rotatedReceiptLink(data, data.documentId, data.linkId)

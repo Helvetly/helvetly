@@ -120,6 +120,17 @@ func (q Q) CreateFolderShareLink(ctx context.Context, workspaceID, folderID stri
 	return affected(tag, err)
 }
 
+type FolderLinkGrant struct {
+	ObjectKey string `json:"object_key"`
+	Envelope  []byte `json:"envelope"`
+}
+
+func (q Q) SetFolderLinkGrants(ctx context.Context, workspaceID, linkID string, grants map[string]FolderLinkGrant) error {
+	tag, err := q.db.Exec(ctx, `UPDATE folder_share_links SET private_grants = $3
+		WHERE workspace_id = $1 AND id = $2 AND private_grants IS NULL`, workspaceID, linkID, grants)
+	return affected(tag, err)
+}
+
 func (q Q) FolderShareLinks(ctx context.Context, workspaceID, folderID string) ([]DocumentShareLink, error) {
 	rows, err := q.db.Query(ctx, `SELECT id, created_at, expires_at, false, NULL::timestamptz, false FROM folder_share_links
 		WHERE workspace_id = $1 AND folder_id = $2 ORDER BY created_at DESC, id`, workspaceID, folderID)
@@ -163,6 +174,10 @@ type SharedFolderFile struct {
 // linkTree: folderTreeCTE of link $2 of workspace $1.
 var linkTree = `WITH RECURSIVE ` + folderTreeCTE(linkFolderRoots)
 
+// Private folder links cover the file revisions granted by the sender's browser.
+const folderLinkFileSQL = ` JOIN folder_share_links l ON l.workspace_id = d.workspace_id AND l.id = $2
+	WHERE d.workspace_id = $1 AND (l.private_grants IS NULL OR l.private_grants -> d.id ->> 'object_key' = d.object_key)`
+
 // FolderShareTree: the folders and files the link opens (files also held to the reader's restrictions in ctx).
 func (q Q) FolderShareTree(ctx context.Context, workspaceID, linkID string) ([]SharedFolder, []SharedFolderFile, error) {
 	rows, err := q.db.Query(ctx, linkTree+` SELECT DISTINCT ON (f.id) f.id, f.name, CASE WHEN t.depth > 0 THEN f.parent_id END, f.system_kind
@@ -175,7 +190,7 @@ func (q Q) FolderShareTree(ctx context.Context, workspaceID, linkID string) ([]S
 		return nil, nil, err
 	}
 	rows, err = q.db.Query(ctx, linkTree+folderFilesCTE+` SELECT DISTINCT d.id, d.name, d.folder_id, d.size, d.content_type
-		FROM folder_files x JOIN documents d ON d.id = x.id WHERE d.workspace_id = $1`+documentAccessSQL(ctx, workspaceID)+`
+		FROM folder_files x JOIN documents d ON d.id = x.id`+folderLinkFileSQL+documentAccessSQL(ctx, workspaceID)+`
 		ORDER BY d.name, d.id`, workspaceID, linkID)
 	if err != nil {
 		return nil, nil, err
@@ -187,10 +202,11 @@ func (q Q) FolderShareTree(ctx context.Context, workspaceID, linkID string) ([]S
 // FolderShareFile: one file the link opens, as FolderShareTree lists it; ErrNotFound for any other.
 func (q Q) FolderShareFile(ctx context.Context, workspaceID, linkID, documentID string) (DocumentShareDownload, error) {
 	var d DocumentShareDownload
-	err := q.db.QueryRow(ctx, linkTree+folderFilesCTE+` SELECT d.id, d.workspace_id, d.object_key, d.name, d.size
-		FROM documents d WHERE d.workspace_id = $1 AND d.id = $3 AND EXISTS (SELECT 1 FROM folder_files WHERE id = $3)`+
+	err := q.db.QueryRow(ctx, linkTree+folderFilesCTE+` SELECT d.id, d.workspace_id, d.object_key, d.name, d.size,
+		decode(l.private_grants -> d.id ->> 'envelope', 'base64')
+		FROM documents d`+folderLinkFileSQL+` AND d.id = $3 AND EXISTS (SELECT 1 FROM folder_files WHERE id = $3)`+
 		documentAccessSQL(ctx, workspaceID), workspaceID, linkID, documentID).
-		Scan(&d.ID, &d.WorkspaceID, &d.ObjectKey, &d.Name, &d.Size)
+		Scan(&d.ID, &d.WorkspaceID, &d.ObjectKey, &d.Name, &d.Size, &d.PrivateGrant)
 	return d, err
 }
 
