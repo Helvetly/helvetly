@@ -889,6 +889,92 @@ for (const sharing of ['direct', 'folder']) {
   })
 }
 
+test('migrate an imported expense after discarding its review history', async ({ page, api }) => {
+  test.skip(
+    process.env.NEXT_PUBLIC_PRIVATE_FILE_UPLOADS !== '1',
+    'Requires private expense migration',
+  )
+  await api.settings()
+  await api.approveAI()
+  const supplier = 'Imported migration supplier'
+  const upload = await api.request.post('/api/v1/imports', {
+    headers: { 'X-CSRF-Token': api.csrf },
+    multipart: {
+      kind: 'expenses',
+      'files[]': {
+        name: 'history.csv',
+        mimeType: 'text/csv',
+        buffer: Buffer.from(`supplier_name,amount,currency\n${supplier},59.00,CHF\n`),
+      },
+    },
+  })
+  await expect(upload).toBeOK()
+  const batch = (await upload.json()).data as { id: string }
+  const path = '/imports/' + batch.id
+  let record = ''
+  await expect
+    .poll(
+      async () => {
+        const current = await api.read(path)
+        record = (current.records as { id: string }[])[0]?.id ?? ''
+        return record
+      },
+      { timeout: 15_000 },
+    )
+    .not.toBe('')
+  const committed = await api.save(path + '/commit', { record_ids: [record] })
+  const result = (committed.results as { status: string; entity_id: string }[])[0]!
+  expect(result.status).toBe('created')
+  const expensePath = '/expenses/' + result.entity_id
+  expect((await api.read(expensePath)).source).toBe('import')
+
+  const receipt = {
+    name: 'imported-draft-receipt.pdf',
+    mimeType: 'application/pdf',
+    buffer: Buffer.concat([Buffer.from('%PDF-1.4\n'), randomBytes(2048)]),
+  }
+  await expect(
+    await api.request.post('/api/v1' + expensePath + '/receipts', {
+      headers: { 'X-CSRF-Token': api.csrf },
+      multipart: { 'files[]': receipt },
+    }),
+  ).toBeOK()
+  await expect(await api.write(path, {}, 'DELETE')).toBeOK()
+
+  const copy = page.locator('details').filter({ hasText: 'Create encrypted copy' })
+  const key = { name: 'unlock.key', mimeType: 'application/octet-stream', buffer: randomBytes(32) }
+  async function openCopy() {
+    await page.goto('/expenses/?id=' + result.entity_id)
+    await copy.locator('summary').click()
+    return copy
+  }
+  await openCopy()
+  await copy.getByLabel('Unlock file').setInputFiles(key)
+  await expect(copy.getByRole('link', { name: 'Open encrypted snapshot' })).toBeVisible()
+  await page.goto('/expenses/snapshot')
+  const backup = await exportExpenseKey(page, key)
+  await openCopy()
+  await copy.getByLabel('Encrypted key backup').setInputFiles({ ...key, buffer: backup })
+  await copy.getByLabel('Unlock file').setInputFiles(key)
+  await copy.getByRole('button', { name: 'Finish private migration' }).click()
+  const [cutover] = await Promise.all([
+    page.waitForResponse((response) => response.url().endsWith(expensePath + '/private-migration')),
+    page.getByRole('button', { name: 'Delete the original draft', exact: true }).click(),
+  ])
+  expect(cutover.status()).toBe(202)
+  expect((await api.request.get('/api/v1' + expensePath)).status()).toBe(404)
+  await page.waitForURL(/\/expenses\/snapshot/)
+  await page.locator('form input[name=key]').setInputFiles(key)
+  await page.locator('form button[type=submit]').click()
+  const restored = page.getByRole('link', { name: receipt.name })
+  await expect(restored).toBeVisible()
+  const bytes = await restored.evaluate(async (link: HTMLAnchorElement) =>
+    Array.from(new Uint8Array(await (await fetch(link.href)).arrayBuffer())),
+  )
+  expect(Buffer.from(bytes)).toEqual(receipt.buffer)
+  await expect(page.locator('pre')).toContainText(supplier)
+})
+
 test('verify a draft receipt backup and replace its public link', async ({
   page,
   api,

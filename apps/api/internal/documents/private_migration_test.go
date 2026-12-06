@@ -19,16 +19,17 @@ import (
 )
 
 func TestMigrateReceiptDocumentKeepsIdentity(t *testing.T) {
-	t.Run("recorded origin", func(t *testing.T) { testMigrateReceiptDocument(t, false) })
-	t.Run("legacy origin", func(t *testing.T) { testMigrateReceiptDocument(t, true) })
+	t.Run("recorded origin", func(t *testing.T) { testMigrateReceiptDocument(t, "manual", false) })
+	t.Run("legacy origin", func(t *testing.T) { testMigrateReceiptDocument(t, "manual", true) })
+	t.Run("imported draft", func(t *testing.T) { testMigrateReceiptDocument(t, "import", true) })
 }
 
-func testMigrateReceiptDocument(t *testing.T, legacy bool) {
+func testMigrateReceiptDocument(t *testing.T, source string, legacy bool) {
 	t.Helper()
 	e := newEnv(t)
 	owner := e.workspace()
 	ctx, now := t.Context(), time.Now().UTC()
-	expense := store.Expense{ID: auth.NewID("exp"), Source: "manual", Kind: "business", Currency: "CHF", AmountMode: "gross",
+	expense := store.Expense{ID: auth.NewID("exp"), Source: source, Kind: "business", Currency: "CHF", AmountMode: "gross",
 		EntryMode: "single", InputTax: "none", PaymentStatus: "unpaid", ExchangeRate: 1000000,
 		Base: store.ExpenseBase{Currency: "CHF"}, CreatedBy: &store.Person{ID: owner.user}}
 	if err := e.st.CreateExpense(ctx, owner.workspace, &expense, now); err != nil {
@@ -48,9 +49,13 @@ func testMigrateReceiptDocument(t *testing.T, legacy bool) {
 	if legacy {
 		origin = ""
 	}
+	documentCreated := now
+	if source == "import" {
+		documentCreated = now.Add(-time.Minute)
+	}
 	if err := e.st.CreateDocument(ctx, owner.workspace, owner.user, store.Document{ID: id, FolderID: &folder.ID,
 		Name: receipt.Name, Size: receipt.Size, ContentType: receipt.ContentType, SHA256: &sum, ObjectKey: key,
-		CreatedAt: now, ReceiptOriginID: origin}); err != nil {
+		CreatedAt: documentCreated, ReceiptOriginID: origin}); err != nil {
 		t.Fatal(err)
 	}
 	if err := e.st.AddDocumentLink(ctx, owner.workspace, id, "expense", expense.ID, owner.user, now); err != nil {
@@ -113,6 +118,17 @@ func testMigrateReceiptDocument(t *testing.T, legacy bool) {
 		}
 	}
 	version := readVersion()
+	if source == "import" {
+		batch := store.ImportBatch{ID: "imp_migration", WorkspaceID: owner.workspace, UserID: owner.user, Kind: "expenses"}
+		file := store.ImportFile{ID: "imf_migration", WorkspaceID: owner.workspace, DocumentID: &id, ObjectKey: &key, Status: "done"}
+		if err := e.st.CreateImportBatch(ctx, batch, []store.ImportFile{file}, now); err != nil {
+			t.Fatal(err)
+		}
+		finalize(version, http.StatusConflict)
+		if removed, err := e.st.DeleteImportBatch(ctx, owner.workspace, owner.user, batch.ID); err != nil || !removed {
+			t.Fatalf("discard import source reference: %t %v", removed, err)
+		}
+	}
 	if legacy {
 		other := receipt
 		other.ID = auth.NewID("rcp")

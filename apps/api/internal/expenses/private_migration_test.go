@@ -16,6 +16,7 @@ import (
 
 func TestPrivateExpenseDraftMigration(t *testing.T) {
 	e := newEnv(t)
+	ctx := t.Context()
 	owner := e.workspace()
 	admin := e.join(owner.workspace, "admin")
 	plain := e.create(owner, map[string]any{"supplier_name": "Private source example"})
@@ -54,7 +55,29 @@ func TestPrivateExpenseDraftMigration(t *testing.T) {
 	}
 	e.do(owner, "PATCH", source, map[string]any{"note": "Changed after verification"}, http.StatusOK, nil)
 	finalize(owner, initial, http.StatusPreconditionFailed)
+	batch := store.ImportBatch{ID: "imp_migration", WorkspaceID: owner.workspace, UserID: owner.user, Kind: "expenses"}
+	file := store.ImportFile{ID: "imf_migration", BatchID: batch.ID, WorkspaceID: owner.workspace, Status: "done"}
+	if err := e.st.CreateImportBatch(ctx, batch, []store.ImportFile{file}, e.svc.now()); err != nil {
+		t.Fatal(err)
+	}
+	imported := store.ImportRecord{ID: "imr_migration", Kind: "expenses", Data: map[string]json.RawMessage{
+		"supplier_name": json.RawMessage(`"Private source example"`),
+	}, Issues: map[string]string{}}
+	if err := e.st.InsertImportRecords(ctx, file, []store.ImportRecord{imported}, e.svc.now()); err != nil {
+		t.Fatal(err)
+	}
+	imported.Status, imported.EntityID = "created", &plain.ID
+	if err := e.st.SaveImportRecord(ctx, imported, e.svc.now()); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := e.raw.Exec(ctx, "UPDATE expenses SET source='import' WHERE id=$1", plain.ID); err != nil {
+		t.Fatal(err)
+	}
 	current := version()
+	finalize(owner, current, http.StatusConflict)
+	if removed, err := e.st.DeleteImportBatch(ctx, owner.workspace, owner.user, batch.ID); err != nil || !removed {
+		t.Fatalf("discard import history: %t %v", removed, err)
+	}
 	finalize(owner, current, http.StatusNoContent)
 	finalize(owner, current, http.StatusNoContent)
 	var originals int
@@ -68,6 +91,9 @@ func TestPrivateExpenseDraftMigration(t *testing.T) {
 	attached := e.create(owner, map[string]any{})
 	if response := e.upload(owner, attached.ID, "receipt.pdf", pdf); response.StatusCode != http.StatusCreated {
 		t.Fatalf("add receipt: %d", response.StatusCode)
+	}
+	if _, err := e.raw.Exec(ctx, "UPDATE expenses SET source='import' WHERE id=$1", attached.ID); err != nil {
+		t.Fatal(err)
 	}
 	const attachedRecord = "00000000-0000-4000-8000-000000000023"
 	if ok, err := e.st.AddPrivateRevision(t.Context(), owner.workspace, owner.user, attachedRecord, revision, ciphertext, "expenses"); err != nil || !ok {
@@ -100,7 +126,6 @@ func TestPrivateExpenseDraftMigration(t *testing.T) {
 	if len(keys) != 1 {
 		t.Fatal("migration changed the receipt object")
 	}
-	ctx := t.Context()
 	var document string
 	if err := e.raw.QueryRow(ctx, `DELETE FROM document_links WHERE target_type='expense' AND target_id=$1 RETURNING document_id`, attached.ID).Scan(&document); err != nil {
 		t.Fatal(err)

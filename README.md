@@ -94,7 +94,8 @@ the request before reading its decisions. After switching profiles or clearing b
 submit the same revision in that profile to read its decisions. With an enabled
 invoice approval policy, private issuing remains blocked until it can verify the required quorum.
 
-Eligible manually entered expense drafts can include receipts. The browser preserves eligible
+Eligible expense drafts can include receipts. Before finalizing a draft created by an import, discard
+the import batch so its review records and source references are removed. The browser preserves eligible
 linked receipt documents in their folders, encrypts their contents and prepares grants for verified
 portal recipients. Public links to single receipts receive replacement addresses. A public folder
 link that still covers a plaintext receipt prevents finalization until the link is revoked. After

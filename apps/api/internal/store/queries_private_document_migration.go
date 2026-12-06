@@ -66,8 +66,11 @@ func (q Q) ReceiptHasPublicFolderLink(ctx context.Context, workspace, document s
 }
 
 // The old automatic filing path reused the document ID as its key and wrote the link at the document's creation time.
+// Imports may link an older document when they create the matching receipt.
 const legacyReceiptOriginSQL = `(SELECT min(r.id) FROM expense_receipts r
-  WHERE d.receipt_origin_id IS NULL AND l.created_at=d.created_at
+	WHERE d.receipt_origin_id IS NULL
+		AND (l.created_at=d.created_at OR (l.created_at=r.created_at AND l.created_by=r.uploaded_by
+			AND EXISTS (SELECT FROM expenses e WHERE e.id=l.target_id AND e.workspace_id=d.workspace_id AND e.source='import')))
     AND d.object_key=d.workspace_id || '/documents/' || d.id
     AND r.workspace_id=d.workspace_id AND r.expense_id=l.target_id AND r.object_key<>d.object_key
     AND starts_with(r.object_key,'workspaces/' || r.workspace_id || '/expenses/' || r.expense_id || '/' || r.id || '/')
@@ -81,7 +84,8 @@ func (q Q) LockReceiptDocumentExpense(ctx context.Context, workspace, document s
   AND l.workspace_id=$1 AND l.target_type='expense'
   JOIN expenses e ON e.id=l.target_id AND e.workspace_id=d.workspace_id
   JOIN expense_receipts f ON f.id=coalesce(d.receipt_origin_id,`+legacyReceiptOriginSQL+`) AND f.expense_id=e.id
-  WHERE d.workspace_id=$1 AND d.id=$2 AND e.status='draft' AND e.deleted_at IS NULL AND e.source='manual'
+		WHERE d.workspace_id=$1 AND d.id=$2 AND e.status='draft' AND e.deleted_at IS NULL
+		AND NOT EXISTS (SELECT FROM import_records i WHERE i.workspace_id=$1 AND i.entity_id=e.id)
   AND NOT EXISTS (SELECT FROM document_links other WHERE other.document_id=d.id AND (other.target_type,other.target_id)<>('expense',e.id))
   FOR UPDATE OF e`, workspace, document).Scan(&expense)
 	return expense, err
@@ -160,6 +164,7 @@ func (q Q) ReplaceReceiptDocumentObject(ctx context.Context, workspace, expense 
   WHERE d.workspace_id=$1 AND d.id=$2 AND d.object_key=$3 AND d.deleted_at IS NULL AND NOT d.hr_private
   AND NOT `+recordFileSQL+`
   AND NOT EXISTS (SELECT FROM document_links l WHERE l.document_id=d.id AND (l.target_type,l.target_id)<>('expense',$10))
+		AND NOT EXISTS (SELECT FROM import_files f WHERE f.workspace_id=$1 AND (f.document_id=d.id OR f.object_key=d.object_key))
   AND NOT EXISTS (SELECT FROM private_document_member_grants s WHERE s.document_id=d.id)
   AND NOT EXISTS (`+receiptFolderLinkSource+` AND (s.expires_at IS NULL OR s.expires_at>$8))
   AND NOT EXISTS (SELECT FROM signature_requests s WHERE s.document_id=d.id OR s.signed_document_id=d.id OR s.original_key=d.object_key)
