@@ -933,9 +933,7 @@ async function localOperation(data, verifiedReceipt, expenseParent, folderSecret
     let objectDigest
     if (download) {
       const checkedBytes =
-        publicShare || grantDocument
-          ? await readPrivateBytes(response, privateFileLimit)
-          : undefined
+        publicShare || grantFile ? await readPrivateBytes(response, privateFileLimit) : undefined
       if (checkedBytes) {
         objectDigest = new Uint8Array(await crypto.subtle.digest('SHA-256', checkedBytes)).toHex()
         if (
@@ -1190,6 +1188,7 @@ async function localOperation(data, verifiedReceipt, expenseParent, folderSecret
       }
       return {
         privateGrant: packed.toBase64(),
+        objectDigest,
         senderFingerprint: await crypto.subtle.digest('SHA-256', sender),
       }
     }

@@ -443,7 +443,7 @@ func TestPortalPrivateFileGrantExpiresAndRevokes(t *testing.T) {
 	e.document("doc_grant", false)
 	e.files.objects["obj/doc_grant"] = []byte("sealed test bytes")
 	grant := bytes.Repeat([]byte{2}, 6432)
-	e.exec(`INSERT INTO document_shares (document_id,client_id,workspace_id,created_at,private_grant) VALUES ('doc_grant','cli_1','wsp_a',now(),$1)`, grant)
+	e.exec(`INSERT INTO document_shares (document_id,client_id,workspace_id,created_at,private_grant,private_object_key) VALUES ('doc_grant','cli_1','wsp_a',now(),$1,'obj/doc_grant')`, grant)
 	c, _ := e.signIn("ana@acme.ch")
 	content := "/documents/doc_grant/download?private_content=1"
 	if res, body := e.get(c, content); res.StatusCode != 200 || body != "sealed test bytes" || !strings.Contains(res.Header.Get("Cache-Control"), "no-store") {
@@ -464,6 +464,16 @@ func TestPortalPrivateFileGrantExpiresAndRevokes(t *testing.T) {
 	if res.StatusCode != 200 || res.Header.Get("Cache-Control") != "no-store" || json.Unmarshal([]byte(body), &result) != nil || !bytes.Equal(result.Data, grant) {
 		t.Fatalf("unexpected portal grant response: %d", res.StatusCode)
 	}
+	e.exec(`UPDATE documents SET object_key='obj/doc_grant_replacement' WHERE id='doc_grant'`)
+	for _, url := range []string{path, content, "/documents/doc_grant/download"} {
+		if res, _ := e.get(c, url); res.StatusCode != http.StatusNotFound {
+			t.Fatalf("previous share on a different file version: %d", res.StatusCode)
+		}
+	}
+	if res, body := e.get(c, "/documents"); res.StatusCode != http.StatusOK || strings.Contains(body, "doc_grant") {
+		t.Fatalf("previous share in portal list: %d %s", res.StatusCode, body)
+	}
+	e.exec(`UPDATE documents SET object_key='obj/doc_grant' WHERE id='doc_grant'`)
 	e.exec(`UPDATE document_shares SET expires_at=now()-interval '1 minute' WHERE document_id='doc_grant'`)
 	if res, _ := e.get(c, path); res.StatusCode != 404 {
 		t.Fatalf("expired grant: %d", res.StatusCode)
@@ -481,7 +491,7 @@ func TestPrivateGrantIsScopedToParticipant(t *testing.T) {
 	e := newEnv(t)
 	e.participants()
 	grant := bytes.Repeat([]byte{2}, 6432)
-	e.exec(`UPDATE document_participant_shares SET private_grant=$1 WHERE document_id='doc_lorenzo' AND contact_id='con_lorenzo'`, grant)
+	e.exec(`UPDATE document_participant_shares SET private_grant=$1,private_object_key='obj/doc_lorenzo' WHERE document_id='doc_lorenzo' AND contact_id='con_lorenzo'`, grant)
 	e.files.objects["obj/doc_lorenzo"] = []byte("participant ciphertext")
 	for _, email := range []string{"lorenzo@eurochem.ch", "liam@eurochem.ch", "ana@acme.ch"} {
 		c, _ := e.signIn(email)

@@ -197,11 +197,11 @@ SELECT EXISTS(SELECT FROM queued)`, workspace, source.ID, source.ObjectKey, encr
 		if !valid[[2]string{grant.Client, grant.Participant}] {
 			continue
 		}
-		query := `UPDATE document_shares SET private_grant=$4 WHERE workspace_id=$1 AND document_id=$2 AND client_id=$3
+		query := `UPDATE document_shares SET private_grant=$4,private_object_key=$6 WHERE workspace_id=$1 AND document_id=$2 AND client_id=$3
 			AND (expires_at IS NULL OR expires_at>$5)`
-		args := []any{workspace, source.ID, grant.Client, grant.Envelope, now}
+		args := []any{workspace, source.ID, grant.Client, grant.Envelope, now, encrypted.ObjectKey}
 		if grant.Participant != "" {
-			query = `UPDATE document_participant_shares SET private_grant=$4
+			query = `UPDATE document_participant_shares SET private_grant=$4,private_object_key=$6
 				WHERE workspace_id=$1 AND document_id=$2 AND client_id=$3 AND contact_id=$5`
 			args[4] = grant.Participant
 		}

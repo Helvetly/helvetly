@@ -139,7 +139,8 @@ func TestEncryptedDocumentGrant(t *testing.T) {
 	for _, sender := range []string{"", "other-member"} {
 		e.do(b, "POST", path, map[string]any{"client_id": cli, "private_grant": grant, "private_grant_sender": sender}, 403, nil)
 	}
-	e.do(b, "POST", path, map[string]any{"client_id": cli, "private_grant": grant, "private_grant_sender": b.user}, 204, nil)
+	e.fails(b, "POST", path, map[string]any{"client_id": cli, "private_grant": grant, "private_grant_sender": b.user}, 409, "document_changed")
+	e.do(b, "POST", path, map[string]any{"client_id": cli, "private_grant": grant, "private_grant_sender": b.user, "private_object_digest": d.SHA256}, 204, nil)
 	stored, err := e.st.Document(t.Context(), b.workspace, d.ID)
 	if err != nil {
 		t.Fatal(err)

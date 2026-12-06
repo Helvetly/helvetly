@@ -65,7 +65,7 @@ func (q Q) ShareDocument(ctx context.Context, workspaceID, documentID, clientID,
 		WHERE d.workspace_id = $1 AND d.id = $2 AND d.deleted_at IS NULL AND NOT d.hr_private
 		  AND c.workspace_id = $1 AND c.id = $3 AND c.deleted_at IS NULL
 		ON CONFLICT (document_id, client_id) DO UPDATE
-		SET expires_at = EXCLUDED.expires_at, created_at = EXCLUDED.created_at, shared_by = EXCLUDED.shared_by, auto = false, private_grant = NULL
+		SET expires_at = EXCLUDED.expires_at, created_at = EXCLUDED.created_at, shared_by = EXCLUDED.shared_by, auto = false, private_grant = NULL, private_object_key = NULL
 		WHERE document_shares.expires_at <= EXCLUDED.created_at`, workspaceID, documentID, clientID, userID, now, expiry)
 	if err != nil || tag.RowsAffected() > 0 {
 		return err
@@ -173,11 +173,13 @@ func (q Q) SharedDocuments(ctx context.Context, workspaceID, clientID string) ([
 	rows, err := q.db.Query(ctx, `WITH RECURSIVE `+folderTreeCTE(clientFolderRoots)+folderFilesCTE+`
 	SELECT id,name,size,content_type,at,number,revision,private_grant FROM (
 		SELECT DISTINCT ON (d.id) d.id, d.name, d.size, d.content_type, x.at, x.number, x.revision,
-		EXISTS (SELECT 1 FROM document_shares s WHERE s.workspace_id=$1 AND s.client_id=$2 AND s.document_id=d.id AND s.private_grant IS NOT NULL AND (s.expires_at IS NULL OR s.expires_at > now()))
+		EXISTS (SELECT 1 FROM document_shares s WHERE s.workspace_id=$1 AND s.client_id=$2 AND s.document_id=d.id AND s.private_grant IS NOT NULL AND s.private_object_key=d.object_key AND (s.expires_at IS NULL OR s.expires_at > now()))
 			OR `+folderDocumentGrant("$2", "NULL")+` IS NOT NULL AS private_grant,
 		starts_with(d.object_key,d.workspace_id || '/private-documents/' || d.id || '/') AS private_receipt
-		FROM (SELECT document_id AS id, created_at AS at, NULL AS number, NULL::integer AS revision
-			FROM document_shares WHERE workspace_id = $1 AND client_id = $2 AND (expires_at IS NULL OR expires_at > now())
+		FROM (SELECT s.document_id AS id, s.created_at AS at, NULL AS number, NULL::integer AS revision
+			FROM document_shares s JOIN documents d ON d.id=s.document_id
+		WHERE s.workspace_id = $1 AND s.client_id = $2 AND (s.expires_at IS NULL OR s.expires_at > now())
+		AND (s.private_grant IS NULL OR s.private_object_key=d.object_key)
 			UNION ALL `+sentQuotePDFs+`
 			UNION ALL SELECT id, at, NULL, NULL FROM folder_files) x
 		JOIN documents d ON d.id = x.id
@@ -223,11 +225,12 @@ func (q Q) SharedDocument(ctx context.Context, workspaceID, clientID, documentID
 	var d PortalDocumentDownload
 	err := q.db.QueryRow(ctx, `WITH RECURSIVE `+folderTreeCTE(clientFolderRoots)+folderFilesCTE+`,
 		grants AS (SELECT NULL::timestamptz AS exp FROM (`+sentQuotePDFs+`) p WHERE id = $3
-			UNION ALL SELECT expires_at FROM document_shares WHERE workspace_id = $1 AND client_id = $2 AND document_id = $3
-				AND (expires_at IS NULL OR expires_at > now())
+			UNION ALL SELECT s.expires_at FROM document_shares s JOIN documents d ON d.id=s.document_id
+			WHERE s.workspace_id = $1 AND s.client_id = $2 AND s.document_id = $3
+			AND (s.expires_at IS NULL OR s.expires_at > now()) AND (s.private_grant IS NULL OR s.private_object_key=d.object_key)
 			UNION ALL SELECT exp FROM folder_files WHERE id = $3)
 		SELECT d.id, d.object_key, d.name, d.content_type,
-               EXISTS (SELECT 1 FROM document_shares WHERE workspace_id=$1 AND client_id=$2 AND document_id=$3 AND private_grant IS NOT NULL AND (expires_at IS NULL OR expires_at > now()))
+               EXISTS (SELECT 1 FROM document_shares WHERE workspace_id=$1 AND client_id=$2 AND document_id=$3 AND private_grant IS NOT NULL AND private_object_key=d.object_key AND (expires_at IS NULL OR expires_at > now()))
                  OR `+folderDocumentGrant("$2", "NULL")+` IS NOT NULL,
 		       (SELECT CASE WHEN bool_or(exp IS NULL) THEN NULL ELSE max(exp) END FROM grants)
 		FROM documents d
@@ -369,11 +372,12 @@ func (q Q) ParticipantSharedDocuments(ctx context.Context, workspaceID, clientID
 	rows, err := q.db.Query(ctx, `WITH RECURSIVE `+folderTreeCTE(participantFolderRoots)+folderFilesCTE+`
 	SELECT id,name,size,content_type,at,private_grant FROM (
 		SELECT DISTINCT ON (d.id) d.id, d.name, d.size, d.content_type, x.at,
-		EXISTS (SELECT 1 FROM document_participant_shares s WHERE s.workspace_id=$1 AND s.client_id=$2 AND s.document_id=d.id AND s.private_grant IS NOT NULL AND s.contact_id = $3)
+		EXISTS (SELECT 1 FROM document_participant_shares s WHERE s.workspace_id=$1 AND s.client_id=$2 AND s.document_id=d.id AND s.private_grant IS NOT NULL AND s.private_object_key=d.object_key AND s.contact_id = $3)
 		OR `+folderDocumentGrant("$2", "$3")+` IS NOT NULL AS private_grant,
 		starts_with(d.object_key,d.workspace_id || '/private-documents/' || d.id || '/') AS private_receipt
-		FROM (SELECT document_id AS id, created_at AS at FROM document_participant_shares
-				WHERE workspace_id = $1 AND client_id = $2 AND contact_id = $3
+		FROM (SELECT s.document_id AS id, s.created_at AS at FROM document_participant_shares s JOIN documents d ON d.id=s.document_id
+		WHERE s.workspace_id = $1 AND s.client_id = $2 AND s.contact_id = $3
+		AND (s.private_grant IS NULL OR s.private_object_key=d.object_key)
 			UNION ALL SELECT id, at FROM folder_files) x
 		JOIN documents d ON d.id = x.id
 		WHERE d.workspace_id = $1 AND d.deleted_at IS NULL AND NOT d.hr_private`+documentAccessSQL(ctx, workspaceID)+`
@@ -400,11 +404,11 @@ func (q Q) ParticipantSharedDocument(ctx context.Context, workspaceID, clientID,
 	var d PortalDocumentDownload
 	err := q.db.QueryRow(ctx, `WITH RECURSIVE `+folderTreeCTE(participantFolderRoots)+folderFilesCTE+`
 		SELECT d.id, d.object_key, d.name, d.content_type,
-               EXISTS (SELECT 1 FROM document_participant_shares WHERE workspace_id=$1 AND client_id=$2 AND contact_id=$3 AND document_id=$4 AND private_grant IS NOT NULL)
+               EXISTS (SELECT 1 FROM document_participant_shares WHERE workspace_id=$1 AND client_id=$2 AND contact_id=$3 AND document_id=$4 AND private_grant IS NOT NULL AND private_object_key=d.object_key)
                  OR `+folderDocumentGrant("$2", "$3")+` IS NOT NULL FROM documents d
 		WHERE d.workspace_id = $1 AND d.id = $4 AND d.deleted_at IS NULL AND NOT d.hr_private
 			AND (EXISTS (SELECT 1 FROM document_participant_shares s WHERE s.workspace_id = $1 AND s.client_id = $2
-					AND s.contact_id = $3 AND s.document_id = $4)
+					AND s.contact_id = $3 AND s.document_id = $4 AND (s.private_grant IS NULL OR s.private_object_key=d.object_key))
 				OR EXISTS (SELECT 1 FROM folder_files WHERE id = $4))`+documentAccessSQL(ctx, workspaceID), workspaceID, clientID, contactID, documentID).
 		Scan(&d.ID, &d.ObjectKey, &d.Name, &d.ContentType, &d.PrivateGrant)
 	if err == nil && d.hasUnsharedPrivateReceipt(workspaceID) {
@@ -417,7 +421,7 @@ func (q Q) ParticipantSharedDocument(ctx context.Context, workspaceID, clientID,
 func (q Q) PortalPrivateGrant(ctx context.Context, workspace, document, client, participant, objectKey string, now time.Time) ([]byte, error) {
 	var grant []byte
 	const object = ` AND EXISTS (SELECT FROM documents d WHERE d.workspace_id=$1 AND d.id=$2
-    AND d.deleted_at IS NULL AND NOT d.hr_private AND d.object_key=$5)`
+    AND d.deleted_at IS NULL AND NOT d.hr_private AND d.object_key=$5 AND private_object_key=$5)`
 	query := `SELECT private_grant FROM document_shares WHERE workspace_id=$1 AND document_id=$2 AND client_id=$3 AND private_grant IS NOT NULL AND (expires_at IS NULL OR expires_at>$4)`
 	args := []any{workspace, document, client, now, objectKey}
 	if participant != "" {
@@ -438,11 +442,11 @@ func (q Q) PortalPrivateGrant(ctx context.Context, workspace, document, client, 
 	return grant, err
 }
 
-func (q Q) SetPrivateDocumentGrant(ctx context.Context, workspace, document, client, participant string, grant []byte) error {
-	query := `UPDATE document_shares SET private_grant=$4 WHERE workspace_id=$1 AND document_id=$2 AND client_id=$3`
-	args := []any{workspace, document, client, grant}
+func (q Q) SetPrivateDocumentGrant(ctx context.Context, workspace, document, client, participant, objectKey string, grant []byte) error {
+	query := `UPDATE document_shares SET private_grant=$4, private_object_key=$5 WHERE workspace_id=$1 AND document_id=$2 AND client_id=$3`
+	args := []any{workspace, document, client, grant, objectKey}
 	if participant != "" {
-		query = `UPDATE document_participant_shares SET private_grant=$4 WHERE workspace_id=$1 AND document_id=$2 AND client_id=$3 AND contact_id=$5`
+		query = `UPDATE document_participant_shares SET private_grant=$4, private_object_key=$5 WHERE workspace_id=$1 AND document_id=$2 AND client_id=$3 AND contact_id=$6`
 		args = append(args, participant)
 	}
 	tag, err := q.db.Exec(ctx, query, args...)

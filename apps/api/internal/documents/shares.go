@@ -83,9 +83,10 @@ func (s *Service) share(w http.ResponseWriter, r *http.Request, sess store.Sessi
 		ClientID         string `json:"client_id"`
 		ExpiresInSeconds *int64 `json:"expires_in_seconds"`
 		// ParticipantID shares with one participant of the client only (their portal session sees it), never expiring.
-		ParticipantID      string `json:"participant_id"`
-		PrivateGrant       []byte `json:"private_grant"`
-		PrivateGrantSender string `json:"private_grant_sender"`
+		ParticipantID       string `json:"participant_id"`
+		PrivateGrant        []byte `json:"private_grant"`
+		PrivateGrantSender  string `json:"private_grant_sender"`
+		PrivateObjectDigest string `json:"private_object_digest"`
 	}
 	if !s.auth.Decode(w, r, &body) {
 		return nil
@@ -122,7 +123,7 @@ func (s *Service) share(w http.ResponseWriter, r *http.Request, sess store.Sessi
 		if err != nil {
 			return err
 		}
-		if current.ObjectKey != doc.ObjectKey {
+		if current.ObjectKey != doc.ObjectKey || private && (current.SHA256 == nil || *current.SHA256 != body.PrivateObjectDigest) {
 			return auth.Error(http.StatusConflict, "document_changed", http.StatusText(http.StatusConflict), nil)
 		}
 		if body.ParticipantID != "" {
@@ -137,7 +138,7 @@ func (s *Service) share(w http.ResponseWriter, r *http.Request, sess store.Sessi
 			return err
 		}
 		if body.PrivateGrant != nil {
-			return q.SetPrivateDocumentGrant(ctx, sess.Workspace.ID, id, body.ClientID, body.ParticipantID, body.PrivateGrant)
+			return q.SetPrivateDocumentGrant(ctx, sess.Workspace.ID, id, body.ClientID, body.ParticipantID, current.ObjectKey, body.PrivateGrant)
 		}
 		return nil
 	})

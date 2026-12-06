@@ -144,6 +144,9 @@ const server = createServer(async (request, response) => {
   }
   if (request.url === '/api/v1/documents/doc_test/content') {
     assert.equal(request.headers['x-helvetly-workspace'], 'firm')
+    response.setHeader('ETag', '"' + createHash('sha256').update(uploaded).digest('hex') + '"')
+    response.setHeader('X-Helvetly-Workspace', 'firm')
+    response.setHeader('X-Helvetly-User', request.headers['x-helvetly-user'] ?? '')
     response.end(uploaded)
     return
   }
@@ -446,6 +449,7 @@ try {
         const grant = (
           await call(worker, {
             operation: 'grantFile',
+            user: 'member-a',
             context: remoteContext,
             documentId: storedFile.result,
             publicKey: portalIdentity.publicKey,
