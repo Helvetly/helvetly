@@ -30,6 +30,7 @@ import {
 } from './portal-bits'
 import { usePortalParticipant } from './portal-shell'
 import { SignatureList } from './portal-signatures'
+import { PrivateDocumentUpload } from './private-document-upload'
 import { PrivateDocumentDownload, PrivateRecipientKey } from './private-recipient-key'
 
 /** Above this many documents a search box helps. */
@@ -135,7 +136,12 @@ export function PortalDocuments() {
       <PageHeader title={translate('documents')}>
         {translate('filesSharedWithYouAndDocumentsSentForSignature')}
       </PageHeader>
-      {process.env.NEXT_PUBLIC_PRIVATE_FILE_UPLOADS === '1' && <PrivateRecipientKey />}
+      {process.env.NEXT_PUBLIC_PRIVATE_FILE_UPLOADS === '1' && (
+        <>
+          <PrivateRecipientKey />
+          <PrivateDocumentUpload />
+        </>
+      )}
       {canSign && signatures.isPending ? (
         <Loader className={cn(cardClass, 'min-h-28')} />
       ) : titled ? (

@@ -817,3 +817,130 @@ test('a public private folder link decrypts its granted revision in a fresh brow
     await guest.close()
   }
 })
+
+for (const sender of ['client', 'participant']) {
+  test(`a portal ${sender} sends an encrypted file to a verified workspace member`, async ({
+    api,
+    browser,
+    page: owner,
+  }) => {
+    test.skip(process.env.NEXT_PUBLIC_PRIVATE_FILE_UPLOADS !== '1', 'Requires private records API')
+    await api.settings()
+    await requirePrivateUploads(api)
+    const client = await api.client()
+    const email = 'upload-' + randomBytes(8).toString('hex') + '@example.test'
+    await api.save(
+      '/clients/' + text(client.id),
+      {
+        email: sender === 'participant' ? 'office-' + email : email,
+        is_company: sender === 'participant',
+        portal_enabled: true,
+      },
+      'PATCH',
+    )
+    if (sender === 'participant')
+      await api.save('/clients/' + text(client.id) + '/contacts', {
+        name: 'Portal sender',
+        email,
+        roles: ['participant'],
+        portal_enabled: true,
+      })
+
+    const ownerKey = {
+      name: 'recipient.key',
+      mimeType: 'application/octet-stream',
+      buffer: randomBytes(32),
+    }
+    const senderKey = { ...ownerKey, name: 'sender.key', buffer: randomBytes(32) }
+    const original = { name: 'tax-return.txt', mimeType: 'text/plain', buffer: randomBytes(1024) }
+    await owner.goto('/documents')
+    const identity = owner.locator('details').filter({
+      has: owner.locator('summary', { hasText: /^Recipient public key$/ }),
+    })
+    await identity.locator('summary').click()
+    await identity.locator('input[type=file]').setInputFiles(ownerKey)
+    const identityInputs = identity.locator('input[readonly]')
+    await expect(identityInputs).toHaveCount(2)
+
+    const path = await portalPath(api.request)
+    const context = await browser.newContext({ baseURL: portalURL })
+    try {
+      const page = await signInToPortal(context, path, email)
+      await page.goto(path + 'documents')
+      const upload = page.locator('details').filter({
+        has: page.locator('summary', { hasText: /^Send encrypted file$/ }),
+      })
+      await upload.locator('summary').click()
+      const recipientCard = await identityInputs.nth(0).inputValue()
+      await upload.getByLabel('Workspace recipient card').fill(recipientCard)
+      const pin = upload.getByLabel(/Recipient fingerprint confirmed/)
+      await pin.fill('0'.repeat(64))
+      await upload.getByLabel('Select your 32-byte unlock file').setInputFiles(senderKey)
+      await upload.getByLabel('Documents', { exact: true }).setInputFiles(original)
+      const requests: Request[] = []
+      page.on('request', (request) => {
+        if (request.url().endsWith('/documents/private-upload')) requests.push(request)
+      })
+      const send = upload.getByRole('button', { name: 'Send encrypted file' })
+      await send.click()
+      await expect(upload.getByRole('alert')).toBeVisible()
+      expect(requests).toHaveLength(0)
+
+      await pin.fill(await identityInputs.nth(1).inputValue())
+      const sent = page.waitForResponse((res) => res.url().endsWith('/documents/private-upload'))
+      await send.click()
+      const response = await sent
+      expect(response.status()).toBe(201)
+      expect(requests).toHaveLength(1)
+      await expect(upload.locator('code')).toHaveText(/^[0-9a-f]{64}$/)
+      const listing = await api.request.get('/api/v1/documents')
+      await expect(listing).toBeOK()
+      const files: { id: string; name: string }[] = (await listing.json()).data
+      expect(files).toHaveLength(1)
+      const [stored] = files
+      expect(stored!.name).not.toBe(original.name)
+      const document = stored!.id
+      const { workspace, member } = JSON.parse(recipientCard)
+      const content = await api.request.get('/api/v1/documents/' + document + '/content', {
+        headers: { 'X-Helvetly-Workspace': workspace, 'X-Helvetly-User': member },
+      })
+      await expect(content).toBeOK()
+      const body = await content.body()
+      for (const bytes of [original.buffer, ownerKey.buffer, senderKey.buffer]) {
+        expect(body.includes(bytes)).toBe(false)
+        expect(body.includes(bytes.toString('base64'))).toBe(false)
+      }
+      expect(body.includes(original.name)).toBe(false)
+      expect(body.includes(original.mimeType)).toBe(false)
+      const portalRead = await context.request.get(
+        path + 'api/v1/public/portal/documents/' + document + '/download?private_content=1',
+      )
+      expect(portalRead.status()).toBe(404)
+
+      await owner.goto('/clients?id=' + client.id)
+      await owner.getByRole('tab', { name: /^Files/ }).click()
+      await owner.getByRole('button', { name: 'Share ' + stored!.name, exact: true }).click()
+      const receive = owner
+        .getByRole('dialog')
+        .locator('details')
+        .filter({
+          has: owner.locator('summary', { hasText: /^Member$/ }),
+        })
+      await receive.locator('summary').first().click()
+      const senderPin = receive.locator('[name=fingerprint]')
+      await senderPin.fill('0'.repeat(64))
+      await receive.locator('[name=key]').setInputFiles(ownerKey)
+      const download = receive.getByRole('button', { name: 'Download' })
+      await download.click()
+      await expect(receive.getByRole('alert')).toBeVisible()
+      await senderPin.fill(await upload.locator('code').innerText())
+      const received = owner.waitForEvent('download')
+      await download.click()
+      const file = await received
+      expect(file.suggestedFilename()).toBe(original.name)
+      expect(await readFile((await file.path())!)).toEqual(original.buffer)
+    } finally {
+      await context.close()
+    }
+  })
+}

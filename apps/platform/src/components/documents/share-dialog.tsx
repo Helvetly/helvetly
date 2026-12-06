@@ -101,6 +101,8 @@ export function ShareDialog(
       (privateFileUploads && /^[a-f0-9-]{36}\.[a-f0-9-]{36}\.json$/.test(props.file.name)))
   const folder = 'folder' in props ? props.folder : null
   const file = 'file' in props ? props.file : null
+  const portalUpload = file && !file.uploaded_by && /^doc_[a-f0-9-]{36}$/.test(file.id)
+  const sender = file?.uploaded_by?.id ?? (portalUpload ? 'portal' : undefined)
   const subject: Subject = folder
     ? { id: folderShareId(folder.id), folder: true, links: [] }
     : { id: file?.id ?? '', folder: false, links: file?.links ?? [] }
@@ -162,18 +164,15 @@ export function ShareDialog(
               documentId={file.id}
             />
           )}
-          {privateShare &&
-            session &&
-            file?.uploaded_by &&
-            file.uploaded_by.id !== session.user.id && (
-              <MemberDownload
-                key={file.id + session.user.id}
-                workspace={session.workspace.id}
-                user={session.user.id}
-                documentId={file.id}
-                author={file.uploaded_by.id}
-              />
-            )}
+          {privateShare && session && file && sender && sender !== session.user.id && (
+            <MemberDownload
+              key={file.id + session.user.id}
+              workspace={session.workspace.id}
+              user={session.user.id}
+              documentId={file.id}
+              author={sender}
+            />
+          )}
           {(!privateShare ||
             (privateFileUploads && session && file?.uploaded_by?.id === session.user.id)) && (
             <Segmented

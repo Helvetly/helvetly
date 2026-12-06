@@ -32,8 +32,9 @@ type Storage interface {
 }
 
 type Config struct {
-	SessionTTL   time.Duration
-	CookieSecure bool
+	SessionTTL     time.Duration
+	CookieSecure   bool
+	PrivateUploads bool
 }
 
 // URLs is where a workspace's clients sign in (internal/portalscope).
@@ -47,7 +48,8 @@ type Service struct {
 	db     *store.Store
 	scopes URLs
 	// publicLimit caps the unauthenticated scope lookups per client address.
-	publicLimit *auth.RateLimiter
+	publicLimit    *auth.RateLimiter
+	privateUploads *auth.RateLimiter
 	// linksByIP and linksByEmail cap the portal-links emails per client address and per recipient.
 	linksByIP, linksByEmail *auth.RateLimiter
 	sched                   *scheduling.Service
@@ -67,7 +69,8 @@ type Service struct {
 
 func New(db *store.Store, a Auth, files Storage, scopes URLs, cfg Config, log *slog.Logger) *Service {
 	return &Service{db: db, auth: a, files: files, scopes: scopes, cfg: cfg, log: log, now: func() time.Time { return time.Now().UTC() },
-		publicLimit: auth.NewRateLimiter(120, time.Minute), linksByIP: auth.NewRateLimiter(10, time.Hour),
+		privateUploads: auth.NewRateLimiter(15, time.Minute),
+		publicLimit:    auth.NewRateLimiter(120, time.Minute), linksByIP: auth.NewRateLimiter(10, time.Hour),
 		linksByEmail: auth.NewRateLimiter(3, time.Hour), schedWrites: auth.NewRateLimiter(30, time.Hour),
 		linkByIP: auth.NewRateLimiter(60, time.Minute), linkByToken: auth.NewRateLimiter(300, time.Hour), async: func(f func()) { go f() }}
 }

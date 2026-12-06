@@ -23,6 +23,7 @@ var participantRoutes = map[string]bool{
 	"DELETE " + avatarPath:                                       false,
 	"GET " + preferencesPath:                                     false, // their own portal language; never the client's email language
 	"PUT " + preferencesPath:                                     false,
+	"POST " + privateUploadPath:                                  false,
 	"GET /api/v1/public/portal/documents":                        false,
 	"GET /api/v1/public/portal/documents/{id}/download":          false,
 	"GET " + schedBase + "/occurrences":                          false,

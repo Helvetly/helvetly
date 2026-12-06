@@ -21,6 +21,7 @@ func (s *Service) registerData(handle func(string, handler)) {
 	handle("GET /api/v1/public/portal/engagements", s.engagements)
 	handle("GET /api/v1/public/portal/engagements/{id}/entries", s.engagementEntries)
 	handle("GET /api/v1/public/portal/documents", s.documents)
+	handle("POST "+privateUploadPath, s.uploadPrivateDocument)
 	handle("GET /api/v1/public/portal/documents/{id}/download", s.downloadDocument)
 	handle("GET /api/v1/public/portal/signatures", s.signatures)
 	handle("GET /api/v1/public/portal/signatures/{id}/download", s.downloadSignature)

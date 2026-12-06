@@ -235,7 +235,8 @@ async function localOperation(data, verifiedReceipt, expenseParent, folderSecret
       !/^[a-zA-Z0-9_-]+$/.test(receiptExpense))
   )
     throw new Error('Invalid receipt expense')
-  const upload = data.operation === 'uploadFile'
+  const portalUpload = data.operation === 'uploadPortalFile'
+  const upload = data.operation === 'uploadFile' || portalUpload
   const grantDocument = data.operation === 'grantDocumentMember'
   const openDocument = data.operation === 'openGrantedMemberDocument'
   const grantFile = data.operation === 'grantFile' || grantDocument
@@ -886,7 +887,7 @@ async function localOperation(data, verifiedReceipt, expenseParent, folderSecret
     'ML-KEM-768',
     'encapsulateKey',
     'decapsulateKey',
-    ['push', 'save', 'recipient', 'uploadFile'].includes(data.operation),
+    upload || ['push', 'save', 'recipient'].includes(data.operation),
   )
   const signingKeys =
     remote || upload || grantMember || forwarding || recoverConflict || (download && !openGrant)
@@ -1571,9 +1572,9 @@ async function localOperation(data, verifiedReceipt, expenseParent, folderSecret
   let plaintext = data.plaintext
   if (upload) {
     const file = data.file
-    if ((client || receiptExpense) && file.size > 25 * 1024 * 1024)
-      throw new Error('File exceeds 25 MiB')
     if (!(file instanceof File)) throw new Error('Missing private file')
+    if ((client || receiptExpense || portalUpload) && file.size > 25 * 1024 * 1024)
+      throw new Error('File exceeds 25 MiB')
     let type = file.type
     if (receiptExpense) {
       const head = String.fromCharCode(...new Uint8Array(await file.slice(0, 16).arrayBuffer()))
@@ -1686,14 +1687,68 @@ async function localOperation(data, verifiedReceipt, expenseParent, folderSecret
         )
         form.append('links', JSON.stringify(links))
       }
-      if (data.folderId) form.append('folder_id', data.folderId)
       form.append(
-        client || receiptExpense ? 'files[]' : 'file',
+        !portalUpload && (client || receiptExpense) ? 'files[]' : 'file',
         new Blob([JSON.stringify({ record, revision, envelope: encodedFile })], {
           type: 'application/json',
         }),
         record + '.' + revision + '.json',
       )
+      if (portalUpload) {
+        const { endpoint, recipient, portalAccount, recipientFingerprint } = data
+        if (
+          !portalAccount ||
+          !/^(?:\/w\/[a-z0-9-]+)?\/api\/v1\/public\/portal\/documents\/private-upload$/.test(
+            endpoint,
+          ) ||
+          recipient.workspace !== workspace ||
+          !/^[a-zA-Z0-9_-]+$/.test(recipient.member) ||
+          !/^[a-zA-Z0-9_-]+$/.test(client) ||
+          typeof data.participant !== 'string' ||
+          !/^[a-zA-Z0-9_-]*$/.test(data.participant)
+        )
+          throw new Error('Invalid portal upload scope')
+        const recipientKey = await pinnedKey(
+          Uint8Array.fromBase64(recipient.publicKey),
+          recipientFingerprint,
+          'ML-KEM-768',
+          'encapsulateKey',
+        )
+        const sender = await crypto.subtle.exportKey('spki', signingKeys.publicKey)
+        const document = 'doc_' + record
+        const grant = await grantFileRevision(
+          keys.privateKey,
+          recipientKey,
+          signingKeys.privateKey,
+          { document, author: 'portal', member: recipient.member },
+          encryptionContext,
+          envelope,
+        )
+        form.append('client', client)
+        form.append('participant', data.participant)
+        form.append('recipient', recipient.member)
+        form.append('grant', packPrivateGrant(sender, grant).toBase64())
+        const response = await fetch(endpoint, {
+          method: 'POST',
+          redirect: 'error',
+          cache: 'no-store',
+          headers: { 'X-CSRF-Token': data.csrfToken },
+          body: form,
+        })
+        if (response.status !== 201) throw new Error('Private portal upload refused')
+        const { data: stored } = JSON.parse(
+          new TextDecoder().decode(await readPrivateBytes(response, 4096)),
+        )
+        if (
+          stored.id !== document ||
+          stored.workspace !== workspace ||
+          stored.client !== client ||
+          stored.participant !== data.participant
+        )
+          throw new Error('Private portal upload unconfirmed')
+        return new Uint8Array(await crypto.subtle.digest('SHA-256', sender)).toHex()
+      }
+      if (data.folderId) form.append('folder_id', data.folderId)
       const endpoint = receiptExpense
         ? '/api/v1/expenses/' + receiptExpense + '/receipts'
         : client
@@ -3486,6 +3541,7 @@ async function runOperation(data, reviewLocked = false) {
     case 'openGrantedMemberDocument':
     case 'grantFile':
     case 'openGrantedFile':
+    case 'uploadPortalFile':
     case 'uploadFile':
     case 'downloadFile':
     case 'createPublicFileLink':

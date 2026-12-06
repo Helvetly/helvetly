@@ -118,6 +118,7 @@ func TestPreviewIsReadOnly(t *testing.T) {
 	}
 	for _, tc := range []struct{ method, path string }{
 		{"POST", "/profile/requests"},
+		{"POST", "/documents/private-upload"},
 		{"PUT", "/avatar"},
 		{"DELETE", "/avatar"},
 		{"POST", "/session/client"},

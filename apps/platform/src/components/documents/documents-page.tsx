@@ -88,6 +88,7 @@ import { useImportAction, useImportDrawer } from '@/components/import/import-but
 import { ImportDrawer } from '@/components/import/import-drawer'
 import { useFileDrop } from '@/components/import/page-drop'
 import { PrivateKeyBackup } from '@/components/invoices/private-key-backup'
+import { PrivateWorkspaceRecipient } from '@/components/private-workspace-recipient'
 import { PageHeader } from '@/components/shell/page-header'
 import { CreateSignatureDrawer } from '@/components/signatures/create-drawer'
 import { RequestDrawer } from '@/components/signatures/request-drawer'
@@ -1268,12 +1269,14 @@ export function DocumentsPage() {
         </label>
       )}
       {privateFileUploads && privateDocuments && session && (canRead || canWrite) && listing && (
-        <PrivateKeyBackup
-          key={JSON.stringify([session.workspace.id, session.user.id])}
-          workspace={session.workspace.id}
-          user={session.user.id}
-          scanInvoices={false}
-        />
+        <div key={JSON.stringify([session.workspace.id, session.user.id])}>
+          <PrivateWorkspaceRecipient workspace={session.workspace.id} user={session.user.id} />
+          <PrivateKeyBackup
+            workspace={session.workspace.id}
+            user={session.user.id}
+            scanInvoices={false}
+          />
+        </div>
       )}
       <PageHeader
         tabs={[translate('allFiles'), ...headerTabs.map(tabLabel)]}

@@ -275,6 +275,7 @@ export const listPortalEngagementHistory = async (engagementId: string) =>
   (await call<{ data: PortalEngagementPeriod[] }>(`/engagements/${id(engagementId)}/entries`)).data
 export const listPortalDocuments = async () =>
   (await call<{ data: PortalDocument[] }>('/documents')).data
+export const portalPrivateUploadUrl = () => apiUrl(`${base}/documents/private-upload`)
 export const portalDocumentUrl = (documentId: string) =>
   apiUrl(`${base}/documents/${id(documentId)}/download`)
 export const listPortalSignatures = async () =>

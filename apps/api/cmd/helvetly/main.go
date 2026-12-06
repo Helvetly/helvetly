@@ -382,7 +382,8 @@ func run() error {
 	feedbackSvc := feedback.New(db, authSvc, files, feedbackMailer, cfg.FeedbackEmail, slog.Default())
 	avatarsSvc := avatars.New(db, authSvc, files, slog.Default())
 	authSvc.OnPhotoRemoved = avatarsSvc.RemoveObject
-	portalSvc := portal.New(db, authSvc, files, portalScopes, portal.Config{SessionTTL: cfg.SessionTTL, CookieSecure: cfg.CookieSecure}, slog.Default())
+	privateRecordsExperiment := os.Getenv("HELVETLY_PRIVATE_RECORDS_EXPERIMENT") == "1"
+	portalSvc := portal.New(db, authSvc, files, portalScopes, portal.Config{SessionTTL: cfg.SessionTTL, CookieSecure: cfg.CookieSecure, PrivateUploads: privateRecordsExperiment}, slog.Default())
 	portalSvc.SetMailer(portalLinksMailer)
 	portalSvc.SetEmailLogos(cfg.PublicURL, invoicesSvc.EmailLogoPath)
 	portalSvc.SetScheduling(schedulingSvc)
@@ -424,7 +425,7 @@ func run() error {
 		templatesSvc.Register(mux)
 		billingSvc.Register(mux)
 		workspacesSvc.Register(mux)
-		if os.Getenv("HELVETLY_PRIVATE_RECORDS_EXPERIMENT") == "1" {
+		if privateRecordsExperiment {
 			privaterecords.Register(mux, db, authSvc)
 			invoicesSvc.RegisterPrivateMigration(mux)
 			expensesSvc.RegisterPrivateMigration(mux)
