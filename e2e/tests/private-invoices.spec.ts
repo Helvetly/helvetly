@@ -5,6 +5,98 @@ import type { Request } from '@playwright/test'
 
 import { runSequentially, expect, join, test, today } from './fixtures'
 
+test('device PIN opens the private invoice directory and saves a draft', async ({ api, page }) => {
+  test.skip(
+    process.env.NEXT_PUBLIC_PRIVATE_FILE_UPLOADS !== '1',
+    'Requires private workspace build',
+  )
+  await api.settings()
+  const authenticator = await page.context().newCDPSession(page)
+  await authenticator.send('WebAuthn.enable')
+  await authenticator.send('WebAuthn.addVirtualAuthenticator', {
+    options: {
+      protocol: 'ctap2',
+      ctap2Version: 'ctap2_1',
+      transport: 'internal',
+      hasResidentKey: true,
+      hasUserVerification: true,
+      hasPrf: true,
+      isUserVerified: true,
+      automaticPresenceSimulation: true,
+    },
+  })
+  const pin = '62540791'
+  const wrongPin = '99999999'
+  const key = randomBytes(32)
+  const buyer = 'PIN buyer ' + randomBytes(8).toString('hex')
+  const description = 'PIN service ' + randomBytes(8).toString('hex')
+  const secrets = [
+    key,
+    Buffer.from(pin),
+    Buffer.from(wrongPin),
+    Buffer.from(buyer),
+    Buffer.from(description),
+  ]
+  const exposed: string[] = []
+  page.on('request', (request) => {
+    const body = request.postDataBuffer()
+    if (body && secrets.some((value) => body.includes(value)))
+      exposed.push(new URL(request.url()).pathname)
+  })
+
+  await page.goto('/documents')
+  const policy = { name: 'Require encrypted document uploads' }
+  await page.getByRole('button', policy).click()
+  await page.getByRole('dialog').getByRole('button', policy).click()
+  await page.getByLabel(/32-byte unlock file/).setInputFiles({
+    name: 'local.key',
+    mimeType: 'application/octet-stream',
+    buffer: key,
+  })
+  const devicePin = page.getByLabel('Device PIN (8–32 digits)', { exact: true })
+  await devicePin.fill(pin)
+  await page.getByLabel('Confirm device PIN').fill(pin)
+  await page.getByRole('button', { name: 'Set PIN with passkey' }).click()
+  await expect(page.getByText('Device PIN saved.', { exact: false })).toBeVisible()
+
+  await page.goto('/invoices/snapshot/')
+  await expect(devicePin).toBeVisible()
+  const unlock = page.getByRole('button', { name: 'Unlock with PIN and passkey' })
+  const open = page.getByRole('button', { name: 'Open', exact: true })
+  await page.getByText('New invoice', { exact: true }).click()
+  await devicePin.fill(wrongPin)
+  await unlock.click()
+  await expect(
+    page.getByText('Could not unlock or set up this device.', { exact: false }),
+  ).toBeVisible()
+  await expect(page.locator('input[name=key]')).toHaveAttribute('required', '')
+  await expect(open).toHaveCount(0)
+
+  await devicePin.fill(pin)
+  await unlock.click()
+  await expect(page.locator('input[name=key]')).not.toHaveAttribute('required', '')
+  await expect(page.locator('input[name=key]')).toHaveValue('')
+  await page.getByRole('group', { name: 'Bill to' }).getByLabel('Name', { exact: true }).fill(buyer)
+  await page.getByLabel('Description', { exact: true }).fill(description)
+  await page.getByLabel('Unit price', { exact: true }).fill('100')
+  await page.getByRole('button', { name: 'Save draft', exact: true }).click()
+  await expect(page).toHaveURL(/\/invoices\/snapshot\/?#.+/)
+
+  const record = new URL(page.url()).hash.slice(1)
+  await page.goto('/invoices/snapshot/')
+  await page.reload()
+  await expect(devicePin).toBeVisible()
+  await expect(open).toHaveCount(0)
+  await devicePin.fill(pin)
+  await unlock.click()
+  await open.click()
+  await page.getByRole('combobox', { name: 'Invoices', exact: true }).selectOption(record)
+  await open.click()
+  await expect(page.getByText(buyer, { exact: true })).toBeVisible()
+  await expect(page.getByText(description, { exact: true })).toBeVisible()
+  expect(exposed).toEqual([])
+})
+
 test('create and unlock a private invoice without sending clear invoice requests or buyer details', async ({
   page,
   api,

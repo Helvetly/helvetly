@@ -114,9 +114,10 @@ The policy also refuses server-side file imports and plaintext employee document
 import sources stop processing when the policy becomes active. Existing import batches can be
 viewed or discarded. The policy blocks editing and committing their records. Use the private
 expense CSV import to review a UTF-8 file locally and save encrypted drafts.
-The welcome and Documents screens can generate a 32-byte unlock file locally. A device PIN can
-unlock private uploads and downloads on Documents after account sign-in. It requires a passkey
-with WebAuthn PRF support. Keep the unlock file and encrypted key backup for recovery.
+The welcome and Documents screens can generate a 32-byte unlock file locally. After account
+sign-in, a device PIN and a passkey with WebAuthn PRF support can unlock private document uploads
+and downloads, invoice drafts and snapshots, and expense drafts and CSV imports. Keep the unlock
+file and encrypted key backup for recovery.
 Encrypted documents can be moved between folders. The standard rename, tag editing and AI
 organizing actions cannot add plaintext metadata to them.
 

@@ -24,10 +24,12 @@ import { VAT_CHOICES } from './editor-model'
 export function PrivateNewDraft({
   workspace,
   user,
+  deviceKey,
   onCreated,
 }: {
   workspace: string
   user: string
+  deviceKey?: File
   onCreated: (id: string) => void
 }) {
   const canReadSettings = useCan('read:invoice-settings')
@@ -48,8 +50,9 @@ export function PrivateNewDraft({
     event.preventDefault()
     if (busy) return
     const values = new FormData(event.currentTarget)
-    const file = values.get('key')
-    if (!(file instanceof File)) return
+    const selected = values.get('key')
+    const file = selected instanceof File && selected.size ? selected : deviceKey
+    if (!file?.size) return
     setBusy(true)
     setFailed(false)
     try {
@@ -280,8 +283,8 @@ export function PrivateNewDraft({
             />
           </label>
           <label>
-            {translate('draftCopyUnlock')}
-            <Input required name="key" type="file" />
+            {translate(deviceKey ? 'unlockFile' : 'draftCopyUnlock')}
+            <Input required={!deviceKey} name="key" type="file" />
           </label>
           <Button type="submit">{translate('saveDraft')}</Button>
         </fieldset>

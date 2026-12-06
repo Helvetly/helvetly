@@ -8,6 +8,7 @@ import { useEffect, useState } from 'react'
 import { InvoiceLineSummary } from '@/components/invoices/invoice-detail'
 import { PrivateKeyBackup } from '@/components/invoices/private-key-backup'
 import { PrivateNewDraft } from '@/components/invoices/private-new-draft'
+import { PrivateDevicePanel } from '@/components/private-device-panel'
 import { PrivateRevisionShare } from '@/components/private-revision-share'
 import { PrivateWorkspaceRecipient } from '@/components/private-workspace-recipient'
 import { getCsrfToken } from '@/lib/api'
@@ -36,6 +37,7 @@ type Scope = { workspace: string; user: string; canPinReviewer: boolean }
 
 function SupportedSnapshot(scope: Scope) {
   const [addressVersion, setAddressVersion] = useState(0)
+  const [deviceKey, setDeviceKey] = useState<File>()
   useEffect(() => {
     const changed = () => setAddressVersion((version) => version + 1)
     window.addEventListener('hashchange', changed)
@@ -53,7 +55,12 @@ function SupportedSnapshot(scope: Scope) {
   }, [])
   if (supported === undefined) return null
   if (!supported) return <p role="alert">{translate('privateInvoiceCryptoUnavailable')}</p>
-  return <Snapshot key={addressVersion} {...scope} />
+  return (
+    <>
+      <PrivateDevicePanel user={scope.user} onUnlock={setDeviceKey} />
+      <Snapshot key={addressVersion} {...scope} deviceKey={deviceKey} />
+    </>
+  )
 }
 
 function downloadFile(file: File) {
@@ -65,7 +72,7 @@ function downloadFile(file: File) {
   setTimeout(() => URL.revokeObjectURL(url), 60000)
 }
 
-function Snapshot({ workspace, user, canPinReviewer }: Scope) {
+function Snapshot({ workspace, user, canPinReviewer, deviceKey }: Scope & { deviceKey?: File }) {
   const canWrite = useCan('write:invoices')
   const [created, setCreated] = useState('')
   const [invoice, setInvoice] = useState<Invoice | null>(null)
@@ -113,6 +120,7 @@ function Snapshot({ workspace, user, canPinReviewer }: Scope) {
   }
 
   async function open(file: File) {
+    if (busy) return
     setInvoice(null)
     setOriginal(undefined)
     setIds(null)
@@ -234,6 +242,7 @@ function Snapshot({ workspace, user, canPinReviewer }: Scope) {
           key={created}
           workspace={workspace}
           user={user}
+          deviceKey={deviceKey}
           onCreated={(id) => {
             window.history.replaceState(null, '', '#' + id)
             setCreated(id)
@@ -295,6 +304,11 @@ function Snapshot({ workspace, user, canPinReviewer }: Scope) {
           }}
         />
       </label>
+      {deviceKey && (
+        <Button type="button" disabled={busy} onClick={() => void open(deviceKey)}>
+          {translate('open')}
+        </Button>
+      )}
       {failed && <p role="alert">{translate('draftCopyFailed')}</p>}
       {invoice && (
         <>
