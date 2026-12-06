@@ -6887,6 +6887,8 @@
   "documentShareFolderNobodyYet": "Tuto složku zatím nevidí žádný klient. Přidejte nahoře klienta, aby se mu její soubory zobrazily v portálu.",
   "documentSharePrivateFolderLink": "Sdílet pouze šifrované soubory",
   "documentSharePrivateFolderLinkHint": "Odkaz otevře aktuální verze až 100 šifrovaných souborů. Později přidané soubory vyžadují nový odkaz.",
+  "documentShareReviewFiles": "Zkontrolovat soubory",
+  "documentShareReviewedFiles": "Soubory ke sdílení",
   "documentShareFolderLinkHint": "Kdokoli s odkazem může otevřít tuto složku a její podsložky a stáhnout soubory, i ty přidané později.",
   "documentShareOwnerHint": "Jeho klient",
   "documentShareOtherClientTitle": "Sdílet s {client}?",

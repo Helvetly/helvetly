@@ -190,7 +190,7 @@ export function ShareDialog(
           {mode === 'client' ? (
             <ClientMode subject={subject} onClose={onClose} privateShare={privateShare} />
           ) : (
-            <LinkMode subject={subject} privateShare={privateShare} />
+            <LinkMode key={subject.id} subject={subject} privateShare={privateShare} />
           )}
         </TooltipProvider>
       </DialogContent>
@@ -646,12 +646,29 @@ function LinkMode({ subject, privateShare }: { subject: Subject; privateShare: b
   const [unlock, setUnlock] = useState<File>()
   const [created, setCreated] = useState<{ id: string; url: string } | null>(null)
   const refreshLinks = () => queryClient.invalidateQueries({ queryKey: shareLinkKeys(fileId) })
+  const review = useMutation({
+    gcTime: 0,
+    mutationFn: async ({ key, workspace, user }: { key: File; workspace: string; user: string }) =>
+      (await privateFileRequest(key, {
+        operation: 'reviewPublicFolderLink',
+        folderId: fileId.slice('folder:'.length),
+        context: { workspace },
+        user,
+      })) as { id: string; digest: string; name: string; size: number }[],
+  })
+  const reviewedFiles =
+    review.variables?.key === unlock &&
+    review.variables?.workspace === session?.workspace.id &&
+    review.variables?.user === session?.user.id
+      ? review.data
+      : undefined
   const makeLink = useMutation({
     gcTime: 0,
     mutationFn: async (restoreId?: string) => {
       const seconds = expiryChoices(true).find((choice) => choice.value === expiry)?.seconds
       if (privateFolder) {
-        if (!unlock || !session) throw new Error(translate('privateRecipientCredentials'))
+        if (!unlock || !session || !reviewedFiles?.length)
+          throw new Error(translate('privateRecipientCredentials'))
         const link = (await privateFileRequest(unlock, {
           operation: 'createPublicFolderLink',
           folderId: fileId.slice('folder:'.length),
@@ -659,6 +676,7 @@ function LinkMode({ subject, privateShare }: { subject: Subject; privateShare: b
           user: session.user.id,
           csrfToken: getCsrfToken(),
           expiresInSeconds: seconds ?? undefined,
+          reviewedFiles: reviewedFiles.map(({ id, digest }) => ({ id, digest })),
         })) as { id: string; fragment: string }
         return {
           id: link.id,
@@ -693,8 +711,12 @@ function LinkMode({ subject, privateShare }: { subject: Subject; privateShare: b
       return { id: link.id, url: new URL(`${page}#${link.token}`, window.location.origin).href }
     },
     onSuccess: (link) => {
+      review.reset()
       setCreated(link)
       void refreshLinks()
+    },
+    onError: () => {
+      if (privateFolder) review.reset()
     },
   })
   const revoke = useMutation({
@@ -707,9 +729,10 @@ function LinkMode({ subject, privateShare }: { subject: Subject; privateShare: b
     },
   })
   const blocked = unshareable(links.error)
-  const disabled = blocked || makeLink.isPending
-  const canCreate = !disabled && (!encrypted || unlock?.size === 32)
-  const error = makeLink.error ?? (blocked ? null : links.error)
+  const disabled = blocked || makeLink.isPending || review.isPending
+  const canCreate =
+    !disabled && (!encrypted || unlock?.size === 32) && (!privateFolder || !!reviewedFiles?.length)
+  const error = makeLink.error ?? review.error ?? (blocked ? null : links.error)
   return (
     <>
       {blocked && <Unshareable />}
@@ -728,7 +751,11 @@ function LinkMode({ subject, privateShare }: { subject: Subject; privateShare: b
               type="checkbox"
               checked={privateFolder}
               disabled={disabled}
-              onChange={(event) => setPrivateFolder(event.currentTarget.checked)}
+              onChange={(event) => {
+                review.reset()
+                makeLink.reset()
+                setPrivateFolder(event.currentTarget.checked)
+              }}
             />
             {translate('documentSharePrivateFolderLink')}
           </label>
@@ -739,9 +766,43 @@ function LinkMode({ subject, privateShare }: { subject: Subject; privateShare: b
             <Input
               type="file"
               disabled={disabled}
-              onChange={(event) => setUnlock(event.currentTarget.files?.[0])}
+              onChange={(event) => {
+                review.reset()
+                makeLink.reset()
+                setUnlock(event.currentTarget.files?.[0])
+              }}
             />
           </label>
+        )}
+        {privateFolder && unlock?.size === 32 && session && !reviewedFiles && (
+          <Button
+            type="button"
+            variant="outline"
+            disabled={disabled}
+            aria-busy={review.isPending}
+            onClick={() => {
+              makeLink.reset()
+              review.mutate({ key: unlock, workspace: session.workspace.id, user: session.user.id })
+            }}
+          >
+            {translate(review.isPending ? 'loading' : 'documentShareReviewFiles')}
+          </Button>
+        )}
+        {privateFolder && reviewedFiles && (
+          <div className="grid gap-1">
+            <h3 className="text-body-sm font-medium">{translate('documentShareReviewedFiles')}</h3>
+            <ul
+              aria-label={translate('documentShareReviewedFiles')}
+              className="max-h-56 overflow-y-auto rounded-lg border p-2"
+            >
+              {reviewedFiles.map((file) => (
+                <li key={file.id} className="flex justify-between gap-2 text-body-sm">
+                  <bdi className="min-w-0 break-all">{file.name}</bdi>
+                  <span className="shrink-0 text-muted-foreground">{formatSize(file.size)}</span>
+                </li>
+              ))}
+            </ul>
+          </div>
         )}
         <div className="grid gap-2 sm:grid-cols-[minmax(0,1fr)_auto_auto] sm:items-center">
           <ExpiryPicker value={expiry} onChange={setExpiry} disabled={disabled} withHour />

@@ -778,6 +778,9 @@ test('a public private folder link decrypts its granted revision in a fresh brow
     mimeType: 'application/octet-stream',
     buffer: unlock,
   })
+  await expect(dialog.getByRole('button', { name: 'Create link' })).toBeDisabled()
+  await dialog.getByRole('button', { name: 'Review files' }).click()
+  await expect(dialog.getByRole('list', { name: 'Files to share' })).toContainText(original.name)
   const [created] = await Promise.all([
     page.waitForResponse(
       (r) => r.request().method() === 'POST' && r.url().endsWith('/share-links'),
@@ -790,6 +793,7 @@ test('a public private folder link decrypts its granted revision in a fresh brow
   const address = new URL(await link.inputValue())
   const [token, secret] = address.hash.slice(1).split('.')
   expect(created.request().postData()).not.toContain(secret)
+  expect(created.request().postData()).not.toContain(original.name)
   expect(secret).toHaveLength(43)
   const guest = await browser.newContext({ baseURL })
   try {

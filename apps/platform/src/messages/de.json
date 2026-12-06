@@ -6887,6 +6887,8 @@
   "documentShareFolderNobodyYet": "Noch sieht kein Kunde diesen Ordner. Fügen Sie oben einen hinzu, um seine Dateien in dessen Portal zu zeigen.",
   "documentSharePrivateFolderLink": "Nur verschlüsselte Dateien teilen",
   "documentSharePrivateFolderLinkHint": "Der Link öffnet die aktuellen Versionen von bis zu 100 verschlüsselten Dateien. Später hinzugefügte Dateien benötigen einen neuen Link.",
+  "documentShareReviewFiles": "Dateien prüfen",
+  "documentShareReviewedFiles": "Dateien zum Teilen",
   "documentShareFolderLinkHint": "Jede Person mit dem Link kann diesen Ordner und seine Unterordner öffnen und die Dateien herunterladen, auch später hinzugefügte.",
   "documentShareOwnerHint": "Zugehöriger Kunde",
   "documentShareOtherClientTitle": "Mit {client} teilen?",

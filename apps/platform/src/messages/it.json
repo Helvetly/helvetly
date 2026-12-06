@@ -6887,6 +6887,8 @@
   "documentShareFolderNobodyYet": "Nessun cliente vede ancora questa cartella. Aggiungine uno qui sopra per mostrarne i file nel suo portale.",
   "documentSharePrivateFolderLink": "Condividi solo i file cifrati",
   "documentSharePrivateFolderLinkHint": "Il link apre le versioni attuali di un massimo di 100 file cifrati. I file aggiunti in seguito richiedono un nuovo link.",
+  "documentShareReviewFiles": "Verifica i file",
+  "documentShareReviewedFiles": "File da condividere",
   "documentShareFolderLinkHint": "Chiunque abbia il link può aprire questa cartella e le sue sottocartelle e scaricare i file, anche quelli aggiunti in seguito.",
   "documentShareOwnerHint": "Il suo cliente",
   "documentShareOtherClientTitle": "Condividere con {client}?",

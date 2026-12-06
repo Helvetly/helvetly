@@ -6887,6 +6887,8 @@
   "documentShareFolderNobodyYet": "Ingen kund ser den här mappen ännu. Lägg till en ovan för att visa dess filer i deras portal.",
   "documentSharePrivateFolderLink": "Dela endast krypterade filer",
   "documentSharePrivateFolderLinkHint": "Länken öppnar de aktuella versionerna av upp till 100 krypterade filer. Filer som läggs till senare behöver en ny länk.",
+  "documentShareReviewFiles": "Granska filer",
+  "documentShareReviewedFiles": "Filer att dela",
   "documentShareFolderLinkHint": "Alla med länken kan öppna den här mappen och dess undermappar och ladda ner filerna, även de som läggs till senare.",
   "documentShareOwnerHint": "Dess kund",
   "documentShareOtherClientTitle": "Dela med {client}?",

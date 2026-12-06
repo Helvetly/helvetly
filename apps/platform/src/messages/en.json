@@ -6887,6 +6887,8 @@
   "documentShareFolderNobodyYet": "No client sees this folder yet. Add one above to show its files in their portal.",
   "documentSharePrivateFolderLink": "Share encrypted files only",
   "documentSharePrivateFolderLinkHint": "The link opens the current versions of up to 100 encrypted files. Files added later need a new link.",
+  "documentShareReviewFiles": "Review files",
+  "documentShareReviewedFiles": "Files to share",
   "documentShareFolderLinkHint": "Anyone with the link can open this folder and its subfolders and download the files, also those added later.",
   "documentShareOwnerHint": "Its client",
   "documentShareOtherClientTitle": "Share with {client}?",

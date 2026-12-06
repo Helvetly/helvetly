@@ -272,7 +272,8 @@ async function localOperation(data, verifiedReceipt, expenseParent, folderSecret
           member: grantDocument ? data.member : data.user,
         }
       : audience
-  const publicShare = data.operation === 'createPublicFileLink' || folderSecret !== undefined
+  const reviewFolderFile = data.operation === 'reviewPublicFolderFile'
+  const publicShare = data.operation === 'createPublicFileLink' || reviewFolderFile
   const download = data.operation === 'downloadFile' || publicShare || grantFile || openGrant
   let encryptionContext =
     upload || download ? { ...data.context, record: 'file:' + record } : data.context
@@ -1027,10 +1028,20 @@ async function localOperation(data, verifiedReceipt, expenseParent, folderSecret
       const objectDigest = /^"([a-f0-9]{64})"$/.exec(response.headers.get('ETag'))?.[1]
       if (
         objectDigest !== publicObjectDigest ||
+        (folderSecret && objectDigest !== data.reviewedObjectDigest) ||
         response.headers.get('X-Helvetly-Workspace') !== workspace ||
         response.headers.get('X-Helvetly-User') !== data.user
       )
         throw new Error('Private link source unavailable')
+      if (reviewFolderFile) {
+        const plain = await openRecord(keys.privateKey, encryptionContext, envelope)
+        try {
+          const { name, size } = decodePrivateFile(plain)
+          return { id: data.documentId, digest: objectDigest, name, size }
+        } finally {
+          new Uint8Array(plain).fill(0)
+        }
+      }
       const secret = folderSecret ?? crypto.getRandomValues(new Uint8Array(32))
       try {
         const grant = await wrapPublicFileKey(
@@ -2017,6 +2028,7 @@ async function runOperation(data) {
   ]))
   let result
   switch (data.operation) {
+    case 'reviewPublicFolderLink':
     case 'createPublicFolderLink': {
       const { workspace } = data.context
       if (
@@ -2027,33 +2039,59 @@ async function runOperation(data) {
         throw new Error('Invalid private folder link')
       const scope = { 'X-Helvetly-Workspace': workspace, 'X-Helvetly-User': data.user }
       const folder = '/api/v1/documents/folders/' + data.folderId
-      const inventory = await fetch(folder + '/private-link-files', {
-        cache: 'no-store',
-        redirect: 'error',
-        headers: scope,
-      })
+      if (data.operation === 'reviewPublicFolderLink') {
+        const inventory = await fetch(folder + '/private-link-files', {
+          cache: 'no-store',
+          redirect: 'error',
+          headers: scope,
+        })
+        if (
+          !inventory.ok ||
+          inventory.headers.get('X-Helvetly-Workspace') !== workspace ||
+          inventory.headers.get('X-Helvetly-User') !== data.user
+        )
+          throw new Error('Private folder inventory unavailable')
+        const { data: documentIds } = JSON.parse(
+          new TextDecoder().decode(await readPrivateBytes(inventory, 8192)),
+        )
+        if (
+          !Array.isArray(documentIds) ||
+          !documentIds.length ||
+          documentIds.length > 100 ||
+          new Set(documentIds).size !== documentIds.length ||
+          documentIds.some((id) => typeof id !== 'string' || !/^doc_[a-z2-7]{26}$/.test(id))
+        )
+          throw new Error('Invalid private folder inventory')
+        result = await Array.fromAsync(documentIds, (documentId) =>
+          localOperation({ ...data, operation: 'reviewPublicFolderFile', documentId }),
+        )
+        break
+      }
+      const { reviewedFiles } = data
       if (
-        !inventory.ok ||
-        inventory.headers.get('X-Helvetly-Workspace') !== workspace ||
-        inventory.headers.get('X-Helvetly-User') !== data.user
+        !Array.isArray(reviewedFiles) ||
+        !reviewedFiles.length ||
+        reviewedFiles.length > 100 ||
+        reviewedFiles.some(
+          (file) =>
+            typeof file?.id !== 'string' ||
+            !/^doc_[a-z2-7]{26}$/.test(file.id) ||
+            typeof file.digest !== 'string' ||
+            !/^[a-f0-9]{64}$/.test(file.digest),
+        ) ||
+        new Set(reviewedFiles.map((file) => file.id)).size !== reviewedFiles.length
       )
-        throw new Error('Private folder inventory unavailable')
-      const { data: documentIds } = JSON.parse(
-        new TextDecoder().decode(await readPrivateBytes(inventory, 8192)),
-      )
-      if (
-        !Array.isArray(documentIds) ||
-        !documentIds.length ||
-        documentIds.length > 100 ||
-        new Set(documentIds).size !== documentIds.length ||
-        documentIds.some((id) => typeof id !== 'string' || !/^doc_[a-z2-7]{26}$/.test(id))
-      )
-        throw new Error('Invalid private folder inventory')
+        throw new Error('Review private folder files first')
       const secret = crypto.getRandomValues(new Uint8Array(32))
       try {
-        const files = await Array.fromAsync(documentIds, async (documentId) => {
+        const files = await Array.fromAsync(reviewedFiles, async ({ id: documentId, digest }) => {
           const wrapped = await localOperation(
-            { ...data, operation: 'createPublicFileLink', documentId },
+            {
+              ...data,
+              operation: 'createPublicFileLink',
+              documentId,
+              reviewedObjectDigest: digest,
+            },
             undefined,
             undefined,
             secret,

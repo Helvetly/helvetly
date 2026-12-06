@@ -6887,6 +6887,8 @@
   "documentShareFolderNobodyYet": "Nog geen klant ziet deze map. Voeg er hierboven een toe om de bestanden in zijn portaal te tonen.",
   "documentSharePrivateFolderLink": "Alleen versleutelde bestanden delen",
   "documentSharePrivateFolderLinkHint": "De link opent de huidige versies van maximaal 100 versleutelde bestanden. Later toegevoegde bestanden hebben een nieuwe link nodig.",
+  "documentShareReviewFiles": "Bestanden controleren",
+  "documentShareReviewedFiles": "Te delen bestanden",
   "documentShareFolderLinkHint": "Iedereen met de link kan deze map en de submappen openen en de bestanden downloaden, ook die later worden toegevoegd.",
   "documentShareOwnerHint": "Eigen klant",
   "documentShareOtherClientTitle": "Delen met {client}?",

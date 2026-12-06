@@ -6887,6 +6887,8 @@
   "documentShareFolderNobodyYet": "Aucun client ne voit encore ce dossier. Ajoutez-en un ci-dessus pour afficher ses fichiers dans son portail.",
   "documentSharePrivateFolderLink": "Partager uniquement les fichiers chiffrés",
   "documentSharePrivateFolderLinkHint": "Le lien ouvre les versions actuelles de 100 fichiers chiffrés au maximum. Les fichiers ajoutés ensuite nécessitent un nouveau lien.",
+  "documentShareReviewFiles": "Vérifier les fichiers",
+  "documentShareReviewedFiles": "Fichiers à partager",
   "documentShareFolderLinkHint": "Toute personne qui a le lien peut ouvrir ce dossier et ses sous-dossiers et télécharger les fichiers, y compris ceux ajoutés plus tard.",
   "documentShareOwnerHint": "Son client",
   "documentShareOtherClientTitle": "Partager avec {client} ?",

@@ -103,7 +103,9 @@ to use the standard uploader. On upgrade, the migration also enables the setting
 with an existing document storage key matching the experimental worker's two-UUID filename.
 
 To share encrypted files with a guest, choose **Share encrypted files only** in the folder's link
-dialog and select the unlock file. The browser wraps keys for up to 100 current file revisions.
+dialog, select the unlock file, and choose **Review files**. The browser decrypts the file names and
+sizes locally. Confirm the list before creating the link. The browser wraps keys for up to 100 reviewed
+file revisions and requires the encrypted bytes to match those it reviewed.
 Files added later need a new link, and files moved out of the folder no longer appear. The recipient's
 browser takes the decryption secret from the link fragment and sends only the access token to the API.
 
