@@ -120,15 +120,13 @@ node scripts/private-client-manifest.mjs --verify-signed MANIFEST SIGNATURE TRUS
 
 An independent publisher can stage both exports under a private directory it owns:
 `node scripts/stage-private-client.mjs MANIFEST SIGNATURE TRUSTED_PUBLIC_KEY STAGING_DIRECTORY`.
-The command prints the new release directory only after verifying its copies. Serve the platform
-and portal from the respective `apps/<app>/out` directories of that release.
-If the release is copied again before serving, run the signed verification from the final release
-directory. Use absolute paths to the independent publisher's verifier, manifest, signature and
-trusted public key. The verifier checks the files under the current working directory.
+Run the publisher's script with the repository's locked dependencies installed. It verifies the
+copies, generates `script-hashes.conf` from the verified HTML and prints the release directory.
+Serve each client from its `apps/<app>/out` directory and load the hash file into the proxy.
+If you copy the release again, verify the assets and hash file together from the final location.
 
 ```sh
-cd "$RELEASE_DIRECTORY"
-node "$PUBLISHER_VERIFIER" --verify-signed "$SIGNED_MANIFEST" "$SIGNATURE" "$TRUSTED_PUBLIC_KEY"
+node "$PUBLISHER_STAGER" --verify-staged "$SIGNED_MANIFEST" "$SIGNATURE" "$TRUSTED_PUBLIC_KEY" "$RELEASE_DIRECTORY"
 ```
 
 The publisher controls the browser-facing origin and the static files it serves, including HTML,
@@ -148,9 +146,11 @@ and prevent upstream responses from being served as executable resources. This i
 and service workers. Google sign-in redirects still need to reach their normal destinations.
 The [Nginx example](scripts/private-client-publisher.nginx.conf) shows these API response rules and the
 scoped portal routing. Its static export policy confines external scripts and dedicated workers to the
-publisher's origin. It allows Next.js inline bootstrap scripts and the Go WebAssembly calculator.
+publisher's origin, allows inline bootstrap scripts by their SHA-256 hashes for each page and permits
+the Go WebAssembly calculator.
 Set the hostnames and upstream for your installation, use publisher-controlled TLS,
 and allow the Nginx worker to read the verified release from a read-only mount at `/srv/private-release`.
+Reload Nginx when switching releases so it loads the policy for the HTML it serves.
 The signed manifest verifies files on disk. The publisher must control both browser-facing origins,
 response handling, and the verified files for the entire session.
 

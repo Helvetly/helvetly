@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
-import { generateKeyPairSync, sign } from 'node:crypto'
+import { createHash, generateKeyPairSync, sign } from 'node:crypto'
 import {
   link,
   mkdir,
@@ -32,6 +32,9 @@ test('verify both exports against an independently supplied inventory', async (t
     await mkdir(dir, { recursive: true })
     await writeFile(join(dir, 'index.html'), app)
   }
+  const bootstrap = 'self.__next_f = [];'
+  const platformHTML = `<script>${bootstrap}</script><script src="/app.js"></script>`
+  await writeFile(join(cwd, 'apps/platform/out/index.html'), platformHTML)
   const manifest = run()
   assert.equal(manifest.status, 0)
   await writeFile(join(cwd, 'trusted.json'), manifest.stdout)
@@ -54,6 +57,20 @@ test('verify both exports against an independently supplied inventory', async (t
   const release = stage()
   assert.equal(release.status, 0, release.stderr)
   const installed = release.stdout.trim()
+  const mapPath = join(installed, 'script-hashes.conf')
+  const expectedHash = createHash('sha256').update(bootstrap).digest('base64')
+  const scriptHashes = await readFile(mapPath, 'utf8')
+  assert.equal(scriptHashes, `"platform:/index.html" "'sha256-${expectedHash}'";\n`)
+  const checkRelease = () =>
+    spawnSync(
+      process.execPath,
+      [stageScript, '--verify-staged', 'trusted.json', 'signature', 'publisher.pem', installed],
+      { cwd, encoding: 'utf8' },
+    ).status
+  assert.equal(checkRelease(), 0)
+  await writeFile(mapPath, '')
+  assert.equal(checkRelease(), 1)
+  await writeFile(mapPath, scriptHashes)
   const verifyInstalled = () =>
     spawnSync(
       process.execPath,
@@ -95,10 +112,10 @@ test('verify both exports against an independently supplied inventory', async (t
   assert.equal((await readdir(staging)).length, 1)
   assert.equal(
     await readFile(join(release.stdout.trim(), 'apps/platform/out/index.html'), 'utf8'),
-    'platform',
+    platformHTML,
   )
   assert.equal(verify(), 1)
-  await writeFile(join(cwd, 'apps/platform/out/index.html'), 'platform')
+  await writeFile(join(cwd, 'apps/platform/out/index.html'), platformHTML)
   await writeFile(join(cwd, 'apps/portal/out/extra.js'), 'extra')
   assert.equal(verify(), 1)
 })
