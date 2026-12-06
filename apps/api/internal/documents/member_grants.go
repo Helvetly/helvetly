@@ -44,6 +44,11 @@ func (s *Service) memberGrant(w http.ResponseWriter, r *http.Request, sess store
 			return nil
 		}
 		ctx := permissions.DocumentContext(ctx, r, sess)
+		if r.Method == http.MethodPut {
+			if err := q.LockLiveDocument(ctx, sess.Workspace.ID, id); err != nil {
+				return err
+			}
+		}
 		doc, err := q.Document(ctx, sess.Workspace.ID, id)
 		if err != nil {
 			return err
@@ -80,6 +85,13 @@ func (s *Service) memberGrant(w http.ResponseWriter, r *http.Request, sess store
 		}
 		if err := q.CheckDocumentAccess(permissions.DocumentContext(ctx, nil, target), sess.Workspace.ID, id); err != nil {
 			return err
+		}
+		if version := r.Header.Get("If-Match"); version == "" {
+			status = http.StatusPreconditionRequired
+			return nil
+		} else if doc.SHA256 == nil || version != `"`+*doc.SHA256+`"` {
+			status = http.StatusPreconditionFailed
+			return nil
 		}
 		private, err := s.hasPrivateFileEnvelope(ctx, doc.ObjectKey)
 		if err != nil {

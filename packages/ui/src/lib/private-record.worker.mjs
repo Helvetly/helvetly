@@ -930,18 +930,24 @@ async function localOperation(data, verifiedReceipt, expenseParent, folderSecret
       if (!response.ok) throw new Error('Private record read failed')
     }
     let bytes, packedGrant, conflictParent
-    let publicObjectDigest
+    let objectDigest
     if (download) {
-      const publicBytes = publicShare
-        ? await readPrivateBytes(response, privateFileLimit)
-        : undefined
-      if (publicBytes) {
-        publicObjectDigest = new Uint8Array(
-          await crypto.subtle.digest('SHA-256', publicBytes),
-        ).toHex()
+      const checkedBytes =
+        publicShare || grantDocument
+          ? await readPrivateBytes(response, privateFileLimit)
+          : undefined
+      if (checkedBytes) {
+        objectDigest = new Uint8Array(await crypto.subtle.digest('SHA-256', checkedBytes)).toHex()
+        if (
+          response.headers.get('ETag') !== '"' + objectDigest + '"' ||
+          (folderSecret && objectDigest !== data.reviewedObjectDigest) ||
+          response.headers.get('X-Helvetly-Workspace') !== workspace ||
+          response.headers.get('X-Helvetly-User') !== data.user
+        )
+          throw new Error('Private file version unavailable')
       }
-      const file = publicBytes
-        ? JSON.parse(new TextDecoder().decode(publicBytes))
+      const file = checkedBytes
+        ? JSON.parse(new TextDecoder().decode(checkedBytes))
         : (verifiedReceipt ?? (portalGrant ? data.encryptedFile : await readPrivateFile(response)))
       // Old envelopes carry their address in the upload name. New ones survive document renames.
       const fileRecord = file.record ?? record
@@ -1025,14 +1031,6 @@ async function localOperation(data, verifiedReceipt, expenseParent, folderSecret
       ciphertext: payload.subarray(1100),
     }
     if (publicShare) {
-      const objectDigest = /^"([a-f0-9]{64})"$/.exec(response.headers.get('ETag'))?.[1]
-      if (
-        objectDigest !== publicObjectDigest ||
-        (folderSecret && objectDigest !== data.reviewedObjectDigest) ||
-        response.headers.get('X-Helvetly-Workspace') !== workspace ||
-        response.headers.get('X-Helvetly-User') !== data.user
-      )
-        throw new Error('Private link source unavailable')
       if (reviewFolderFile) {
         const plain = await openRecord(keys.privateKey, encryptionContext, envelope)
         try {
@@ -1123,6 +1121,7 @@ async function localOperation(data, verifiedReceipt, expenseParent, folderSecret
             headers: {
               ...scopeHeaders,
               'Content-Type': 'application/octet-stream',
+              'If-Match': '"' + objectDigest + '"',
               'X-CSRF-Token': data.csrfToken,
             },
             body: packed,

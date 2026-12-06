@@ -277,6 +277,9 @@ func TestWorkspaceExportPreservesPrivateRecords(t *testing.T) {
 	if added, err := e.st.GrantPrivateRevision(ctx, "ws_a", "usr_a", record, revision, closed.ID, "invoices", grant); err != nil || !added {
 		t.Fatalf("granting revision: %t %v", added, err)
 	}
+	if _, err := e.raw.Exec(ctx, "UPDATE documents SET sha256=repeat('ab',32) WHERE id='doc_a'"); err != nil {
+		t.Fatal(err)
+	}
 	if err := e.st.SetDocumentMemberGrant(ctx, "doc_a", closed.ID, grant); err != nil {
 		t.Fatal(err)
 	}

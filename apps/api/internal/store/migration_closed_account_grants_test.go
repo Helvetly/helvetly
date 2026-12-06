@@ -2,7 +2,9 @@ package store
 
 import (
 	"bytes"
+	"errors"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 )
@@ -33,8 +35,9 @@ func TestRevokeClosedAccountGrantsOnUpgrade(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
+	digest := strings.Repeat("ab", 32)
 	if err := q.CreateDocument(ctx, workspace, owner, Document{
-		ID: document, Name: "Private file", ObjectKey: "private-file", CreatedAt: now,
+		ID: document, Name: "Private file", ObjectKey: "private-file", CreatedAt: now, SHA256: &digest,
 	}); err != nil {
 		t.Fatal(err)
 	}
@@ -46,7 +49,7 @@ func TestRevokeClosedAccountGrantsOnUpgrade(t *testing.T) {
 		if added, err := q.GrantPrivateRevision(ctx, workspace, owner, record, revision, id, "invoices", grant); err != nil || !added {
 			t.Fatalf("insert revision grant: %t %v", added, err)
 		}
-		if err := q.SetDocumentMemberGrant(ctx, document, id, grant); err != nil {
+		if _, err := pool.Exec(ctx, "INSERT INTO private_document_member_grants (document_id,recipient_id,envelope) VALUES ($1,$2,$3)", document, id, grant); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -62,5 +65,14 @@ func TestRevokeClosedAccountGrantsOnUpgrade(t *testing.T) {
 		if err != nil || !slices.Equal(recipients, []string{owner}) {
 			t.Fatalf("%s recipients after upgrade: %v %v", table, recipients, err)
 		}
+	}
+	if current, err := q.PrivateDocumentMemberGrant(ctx, document, owner); err != nil || !bytes.Equal(current, grant) {
+		t.Fatalf("document grant for the original version: %v", err)
+	}
+	if _, err := pool.Exec(ctx, "UPDATE documents SET sha256=repeat('cd',32) WHERE id=$1", document); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := q.PrivateDocumentMemberGrant(ctx, document, owner); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("document grant for a different version: %v", err)
 	}
 }

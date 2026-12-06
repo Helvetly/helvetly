@@ -175,7 +175,7 @@ func TestPrivateDocumentMemberGrantFollowsWorkspaceMembership(t *testing.T) {
 	exec(t, pool, `INSERT INTO users (id,email,name,created_at,updated_at) VALUES ('u','u@x.ch','U',now(),now())`)
 	exec(t, pool, `INSERT INTO workspace_members(workspace_id,user_id,role,created_at) VALUES
 		('wsp_a','u','member',now()), ('wsp_b','u','member',now())`)
-	exec(t, pool, `INSERT INTO private_document_member_grants VALUES ('doc_1','u',decode('02'||repeat('00',6431),'hex'))`)
+	exec(t, pool, `INSERT INTO private_document_member_grants (document_id,recipient_id,envelope) VALUES ('doc_1','u',decode('02'||repeat('00',6431),'hex'))`)
 	check := func(want int) {
 		t.Helper()
 		var count int

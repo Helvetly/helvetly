@@ -171,7 +171,11 @@ test('private client attachment is stored encrypted and linked to the selected c
     await sender.locator('[name=recipient]').fill(await identity.nth(0).inputValue())
     await sender.locator('[name=fingerprint]').fill(await identity.nth(1).inputValue())
     await sender.locator('[name=key]').setInputFiles(key)
+    const grantRequest = page.waitForRequest(
+      (r) => r.method() === 'PUT' && new URL(r.url()).pathname === endpoint,
+    )
     await sender.getByRole('button', { name: 'Share', exact: true }).click()
+    expect((await grantRequest).headers()['if-match']).toBe(content.headers().etag)
     const senderPin = sender.locator('input[readonly]')
     await expect(senderPin).toBeVisible()
     await receiver.locator('[name=fingerprint]').fill(await senderPin.inputValue())

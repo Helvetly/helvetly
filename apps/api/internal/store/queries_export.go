@@ -31,7 +31,7 @@ var WorkspaceExportTables = []ExportTable{
 	own("private_record_revisions"), own("private_legacy_invoice_numbers"), own("private_revision_grants"), own("private_invoice_review_decisions"),
 	own("private_folder_document_grants"),
 	{"private_document_member_grants", `SELECT to_jsonb(g) FROM private_document_member_grants g
-		JOIN documents d ON d.id=g.document_id WHERE d.workspace_id=$1 AND NOT d.hr_private`},
+		JOIN documents d ON d.id=g.document_id WHERE d.workspace_id=$1 AND NOT d.hr_private AND g.object_digest=d.sha256`},
 	own("invoices"), child("invoice_lines", "invoices", "invoice_id"), child("invoice_payments", "invoices", "invoice_id"),
 	child("invoice_refunds", "invoices", "invoice_id"), child("invoice_prepayments", "invoices", "invoice_id"),
 	child("invoice_instalments", "invoices", "invoice_id"), child("invoice_deliveries", "invoices", "invoice_id"),

@@ -239,8 +239,10 @@ func (q Q) RequirePrivateDocumentUploads(ctx context.Context, workspace string) 
 }
 
 func (q Q) SetDocumentMemberGrant(ctx context.Context, document, recipient string, envelope []byte) error {
-	_, err := q.db.Exec(ctx, `INSERT INTO private_document_member_grants(document_id,recipient_id,envelope)
-		VALUES ($1,$2,$3) ON CONFLICT (document_id,recipient_id) DO UPDATE SET envelope=EXCLUDED.envelope`, document, recipient, envelope)
+	_, err := q.db.Exec(ctx, `INSERT INTO private_document_member_grants(document_id,recipient_id,envelope,object_digest)
+		SELECT id,$2,$3,sha256 FROM documents WHERE id=$1
+		ON CONFLICT (document_id,recipient_id) DO UPDATE
+		SET envelope=EXCLUDED.envelope,object_digest=EXCLUDED.object_digest`, document, recipient, envelope)
 	return err
 }
 
@@ -251,7 +253,8 @@ func (q Q) RevokeDocumentMemberGrant(ctx context.Context, document, recipient st
 
 func (q Q) PrivateDocumentMemberGrant(ctx context.Context, document, recipient string) ([]byte, error) {
 	var envelope []byte
-	err := q.db.QueryRow(ctx, "SELECT envelope FROM private_document_member_grants WHERE document_id=$1 AND recipient_id=$2", document, recipient).Scan(&envelope)
+	err := q.db.QueryRow(ctx, `SELECT g.envelope FROM private_document_member_grants g JOIN documents d ON d.id=g.document_id
+		WHERE g.document_id=$1 AND g.recipient_id=$2 AND g.object_digest=d.sha256`, document, recipient).Scan(&envelope)
 	return envelope, err
 }
 
