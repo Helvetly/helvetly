@@ -18,6 +18,8 @@ import { join } from 'node:path'
 import { test } from 'node:test'
 import { fileURLToPath } from 'node:url'
 
+const pem = (key) => key.export({ type: 'spki', format: 'pem' })
+
 test('verify both exports against an independently supplied inventory', async (t) => {
   const temp = join(tmpdir(), 'helvetly')
   await mkdir(temp, { recursive: true })
@@ -34,7 +36,6 @@ test('verify both exports against an independently supplied inventory', async (t
   assert.equal(manifest.status, 0)
   await writeFile(join(cwd, 'trusted.json'), manifest.stdout)
   const publisher = generateKeyPairSync('ml-dsa-65')
-  const pem = (key) => key.export({ type: 'spki', format: 'pem' })
   await writeFile(join(cwd, 'publisher.pem'), pem(publisher.publicKey))
   await writeFile(
     join(cwd, 'signature'),

@@ -332,9 +332,8 @@ export async function prepareInvoiceCounter(
     ['encrypt', 'decrypt'],
   )
   const aad = (version) => encode(['helvetly/invoice-counter/v1', workspace, version])
-  const kinds = ['invoice', 'credit_note', 'proforma', 'self_billed']
-  const validSeries = (kind, y) =>
-    kinds.includes(kind) && Number.isInteger(y) && y >= 0 && y <= 9999
+  const kinds = new Set(['invoice', 'credit_note', 'proforma', 'self_billed'])
+  const validSeries = (kind, y) => kinds.has(kind) && Number.isInteger(y) && y >= 0 && y <= 9999
   if (revision !== '0') {
     const bytes = new Uint8Array(previous)
     if (bytes.length < 29 || bytes.length > 1048576 || bytes[0] !== 1 || !validSeries(series, year))

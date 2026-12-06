@@ -19,6 +19,9 @@ import {
   readPrivateGrant,
 } from '../packages/ui/src/lib/private-response.mjs'
 
+const generateKEM = () =>
+  crypto.subtle.generateKey('ML-KEM-768', false, ['encapsulateKey', 'decapsulateKey'])
+
 test('a public link key only opens the covered document revision', async () => {
   const owner = await crypto.subtle.generateKey('ML-KEM-768', false, [
     'encapsulateKey',
@@ -51,10 +54,8 @@ test('a public link key only opens the covered document revision', async () => {
 })
 
 test('private record round trip binds recipient, workspace, record and revision', async () => {
-  const generate = () =>
-    crypto.subtle.generateKey('ML-KEM-768', false, ['encapsulateKey', 'decapsulateKey'])
-  const recipient = await generate()
-  const other = await generate()
+  const recipient = await generateKEM()
+  const other = await generateKEM()
   const context = { workspace: 'a', record: 'b', revision: 'c' }
   const original = new Uint8Array([0, 42, 255])
   const envelope = await sealRecord(recipient.publicKey, context, original)
@@ -73,15 +74,12 @@ test('private record round trip binds recipient, workspace, record and revision'
 })
 
 test('portal grant opens only the selected ciphertext for the intended recipient and trusted issuer', async () => {
-  const kem = () =>
-    crypto.subtle.generateKey('ML-KEM-768', false, ['encapsulateKey', 'decapsulateKey'])
-  const signing = () => crypto.subtle.generateKey('ML-DSA-65', false, ['sign', 'verify'])
   const [owner, recipient, other, issuer, unknown] = await Promise.all([
-    kem(),
-    kem(),
-    kem(),
-    signing(),
-    signing(),
+    generateKEM(),
+    generateKEM(),
+    generateKEM(),
+    crypto.subtle.generateKey('ML-DSA-65', false, ['sign', 'verify']),
+    crypto.subtle.generateKey('ML-DSA-65', false, ['sign', 'verify']),
   ])
   const context = { workspace: 'workspace', record: 'file:contract', revision: '1' }
   const original = Uint8Array.of(0, 37, 255)
@@ -112,12 +110,10 @@ test('portal grant opens only the selected ciphertext for the intended recipient
 })
 
 test('a workspace member can open a granted invoice revision with an independently pinned author key', async () => {
-  const kem = () =>
-    crypto.subtle.generateKey('ML-KEM-768', false, ['encapsulateKey', 'decapsulateKey'])
   const [anna, piotr, outsider, signer] = await Promise.all([
-    kem(),
-    kem(),
-    kem(),
+    generateKEM(),
+    generateKEM(),
+    generateKEM(),
     crypto.subtle.generateKey('ML-DSA-65', false, ['sign', 'verify']),
   ])
   const context = { workspace: 'company', record: 'invoice', revision: 'first' }
@@ -227,11 +223,9 @@ test('recovering the same unlock file reproduces only its own workspace and user
 })
 
 test('issuers with separate device keys derive identical number claims from a signed numbering grant', async () => {
-  const kem = () =>
-    crypto.subtle.generateKey('ML-KEM-768', false, ['encapsulateKey', 'decapsulateKey'])
   const [owner, member, signer] = await Promise.all([
-    kem(),
-    kem(),
+    generateKEM(),
+    generateKEM(),
     crypto.subtle.generateKey('ML-DSA-65', false, ['sign', 'verify']),
   ])
   const secret = crypto.getRandomValues(new Uint8Array(32))
@@ -254,7 +248,7 @@ test('issuers with separate device keys derive identical number claims from a si
   assert.deepEqual(await privateInvoiceNumberTag(memberSecret, 'w', '2026/001'), tag)
   assert.notDeepEqual(await privateInvoiceNumberTag(memberSecret, 'other', '2026/001'), tag)
   assert.notDeepEqual(await privateInvoiceNumberTag(memberSecret, 'w', '2026/002'), tag)
-  const next = await kem()
+  const next = await generateKEM()
   const successorSigner = await crypto.subtle.generateKey('ML-DSA-65', false, ['sign', 'verify'])
   const forwarded = await forwardNumberingGrant(
     member.privateKey,
