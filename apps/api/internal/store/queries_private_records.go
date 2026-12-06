@@ -644,24 +644,37 @@ func (q Q) PrivateDraftSourceRemovable(ctx context.Context, workspace, owner, in
 func (q Q) DeleteMigratedExpenseDraft(ctx context.Context, workspace, owner, expense string, receipt []byte, now time.Time) (removed, pending bool, err error) {
 	err = q.db.QueryRow(ctx, `WITH originals AS MATERIALIZED (
   SELECT id, workspace_id, object_key, sha256 FROM expense_receipts WHERE expense_id=$3
+), converted AS MATERIALIZED (
+  SELECT d.id FROM documents d JOIN document_links l ON l.document_id=d.id
+    AND l.workspace_id=$1 AND l.target_type='expense' AND l.target_id=$3
+  JOIN originals f ON f.id=d.receipt_origin_id
+  WHERE d.workspace_id=$1 AND d.deleted_at IS NULL AND NOT d.hr_private AND d.content_type='application/json'
+    AND d.sha256<>f.sha256 AND starts_with(d.object_key,$1 || '/private-documents/' || d.id || '/')
 ), removed AS (
   DELETE FROM expenses e WHERE e.workspace_id=$1 AND e.id=$3
 		AND e.status='draft' AND e.deleted_at IS NULL
   AND NOT EXISTS (SELECT FROM originals f WHERE e.source<>'manual' OR f.workspace_id<>$1 OR f.sha256 IS NULL
     OR NOT starts_with(f.object_key, 'workspaces/' || $1 || '/expenses/' || e.id || '/' || f.id || '/')
-    OR EXISTS (SELECT FROM documents d WHERE d.receipt_origin_id=f.id OR d.object_key=f.object_key
+    OR EXISTS (SELECT FROM documents d WHERE (d.receipt_origin_id=f.id AND NOT EXISTS (SELECT FROM converted c WHERE c.id=d.id)) OR d.object_key=f.object_key
        OR (d.workspace_id=$1 AND d.sha256=f.sha256))
     OR EXISTS (SELECT FROM object_retention r WHERE r.object_key=f.object_key
        AND (greatest(r.requested_until,r.locked_until) IS NULL OR greatest(r.requested_until,r.locked_until)>$5)))
-		AND NOT EXISTS (SELECT FROM document_links WHERE workspace_id=$1 AND target_type='expense' AND target_id=e.id)
+  AND NOT EXISTS (SELECT FROM document_links l WHERE l.workspace_id=$1 AND l.target_type='expense' AND l.target_id=e.id
+    AND NOT EXISTS (SELECT FROM converted c WHERE c.id=l.document_id))
 		AND NOT EXISTS (SELECT FROM approval_requests WHERE workspace_id=$1 AND doc_id=e.id)
 		AND NOT EXISTS (SELECT FROM approval_authors WHERE workspace_id=$1 AND doc_id=e.id AND user_id<>$2)
   AND NOT EXISTS (SELECT FROM financial_events WHERE workspace_id=$1 AND subject_type='expense' AND subject_id=e.id)
   RETURNING e.id
+), unlinked AS (
+  DELETE FROM document_links l USING removed e WHERE l.workspace_id=$1 AND l.target_type='expense' AND l.target_id=e.id
+), converted_jobs AS (
+  UPDATE private_receipt_purges p SET migration_receipt=$4 FROM converted c CROSS JOIN removed
+    WHERE p.workspace_id=$1 AND p.object_key=$1 || '/documents/' || c.id RETURNING 1
 ), queued AS (
   INSERT INTO private_receipt_purges (object_key,workspace_id,migration_receipt,next_attempt_at)
   SELECT f.object_key,$1,$4,$5 FROM originals f CROSS JOIN removed RETURNING 1
 )
-SELECT EXISTS(SELECT FROM removed), EXISTS(SELECT FROM queued)`, workspace, owner, expense, receipt, now).Scan(&removed, &pending)
+SELECT EXISTS(SELECT FROM removed), EXISTS(SELECT FROM queued) OR EXISTS(SELECT FROM converted_jobs)`,
+		workspace, owner, expense, receipt, now).Scan(&removed, &pending)
 	return removed, pending, err
 }

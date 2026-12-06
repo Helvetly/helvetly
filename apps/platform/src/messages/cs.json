@@ -1,4 +1,5 @@
 {
+  "expenseDraftMigrateBody": "Původní koncept výdaje bude odstraněn z aktivní databáze a nešifrované soubory dokladů budou zařazeny k odstranění. Kopie zůstanou na svém místě v Dokumentech. Uschovejte si odemykací soubor a ověřenou zálohu.",
   "expenseMigrationCopy": "Šifrovaná kopie byla uložena. Odstranění originálu zatím nebylo potvrzeno.",
   "expenseMigrationPending": "Originál byl odstraněn z aktivní databáze. Doklady čekají na odstranění.",
   "expenseMigrationComplete": "Původní koncept a soubory dokladů zařazené k odstranění byly odstraněny.",

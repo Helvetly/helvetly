@@ -332,12 +332,7 @@ function Detail({
         </div>
       </header>
       {privateFileUploads && (
-        <PrivateExpenseCopy
-          key={expense.id}
-          expenseId={expense.id}
-          draft={draft}
-          canMigrate={draft && expense.receipts_count === 0}
-        />
+        <PrivateExpenseCopy key={expense.id} expenseId={expense.id} draft={draft} />
       )}
 
       <div className="grid gap-7 px-6 pt-6 pb-8">

@@ -826,10 +826,38 @@ test('verify a draft receipt backup against the current source bytes', async ({ 
   await expect(copy.getByRole('status')).toHaveText(
     'Encrypted snapshot and recovery backup verified.',
   )
-  await expect(copy.getByRole('button', { name: 'Finish private migration' })).toHaveCount(0)
   const source = await api.request.get(expensePath + '/receipts')
   await expect(source).toBeOK()
   expect((await source.json()).data).toHaveLength(1)
+  const documents = await api.request.get('/api/v1/documents?search=' + receipt.name)
+  await expect(documents).toBeOK()
+  const [linked] = (await documents.json()).data
+  await copy.getByRole('button', { name: 'Finish private migration' }).click()
+  const [cutover] = await Promise.all([
+    page.waitForResponse((response) => response.url().endsWith(expensePath + '/private-migration')),
+    page.getByRole('button', { name: 'Delete the original draft', exact: true }).click(),
+  ])
+  expect(cutover.status()).toBe(202)
+  await expect(page).toHaveURL(/\/expenses\/snapshot\/?#/)
+  expect((await api.request.get(expensePath)).status()).toBe(404)
+  const document = await api.read('/documents/' + linked.id)
+  expect(document.folder_id).toBe(linked.folder_id)
+  expect(document.name).toMatch(/^[a-f0-9-]+\.[a-f0-9-]+\.json$/)
+  expect(document.links).toHaveLength(0)
+  await page.locator('input[name=key]').setInputFiles(key)
+  await page.locator('form button[type=submit]').click()
+  const saved = page.getByRole('link', { name: receipt.name })
+  await expect(saved).toBeVisible()
+  await expect(page.locator('form [role=status]')).toHaveText(
+    /Receipt cleanup is pending|queued receipt files removed/,
+  )
+  expect(
+    Buffer.from(
+      await saved.evaluate(async (link: HTMLAnchorElement) =>
+        Array.from(new Uint8Array(await (await fetch(link.href)).arrayBuffer())),
+      ),
+    ),
+  ).toEqual(receipt.buffer)
 })
 
 test('copy a booked expense with a multipart receipt and reopen the verified snapshot', async ({

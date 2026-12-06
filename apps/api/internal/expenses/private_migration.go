@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"strings"
 
 	"helvetly.com/api/internal/auth"
 	"helvetly.com/api/internal/privaterecords"
@@ -43,6 +44,14 @@ func expenseDraftETag(ctx context.Context, q store.Q, workspace string, expense 
 }
 
 func (s *Service) RegisterPrivateMigration(mux *http.ServeMux) {
+	mux.HandleFunc("GET /api/v1/expenses/{id}/private-migration/documents", s.auth.SignedIn(func(w http.ResponseWriter, r *http.Request, sess store.Session) {
+		if err := s.privateMigrationDocuments(w, r, sess); err != nil {
+			if errors.Is(err, store.ErrNotFound) {
+				err = auth.ErrNotFound
+			}
+			s.auth.WriteError(w, r, err)
+		}
+	}))
 	mux.HandleFunc("POST /api/v1/expenses/{id}/private-migration", s.auth.SignedIn(func(w http.ResponseWriter, r *http.Request, sess store.Session) {
 		if err := s.migrateDraft(w, r, sess); err != nil {
 			if errors.Is(err, store.ErrNotFound) {
@@ -51,6 +60,36 @@ func (s *Service) RegisterPrivateMigration(mux *http.ServeMux) {
 			s.auth.WriteError(w, r, err)
 		}
 	}))
+}
+
+func (s *Service) privateMigrationDocuments(w http.ResponseWriter, r *http.Request, sess store.Session) error {
+	ctx, workspace, expense := r.Context(), sess.Workspace.ID, r.PathValue("id")
+	if sess.Role != "owner" || r.Header.Get("X-Helvetly-Workspace") != workspace || r.Header.Get("X-Helvetly-User") != sess.User.ID {
+		w.WriteHeader(http.StatusForbidden)
+		return nil
+	}
+	if !auth.PrivateReadScope(w, r, sess) {
+		return nil
+	}
+	if _, err := s.db.Expense(ctx, workspace, expense, s.today(sess.Workspace), false); err != nil {
+		return err
+	}
+	files, err := s.db.ExpenseDocuments(ctx, workspace, expense)
+	if err != nil {
+		return err
+	}
+	type document struct {
+		ID       string  `json:"id"`
+		Receipt  *string `json:"receipt"`
+		Migrated bool    `json:"migrated"`
+	}
+	result := make([]document, 0, len(files))
+	for _, file := range files {
+		result = append(result, document{file.ID, file.ReceiptOriginID,
+			strings.HasPrefix(file.ObjectKey, workspace+"/private-documents/"+file.ID+"/")})
+	}
+	auth.WriteJSON(w, http.StatusOK, data(result))
+	return nil
 }
 
 func (s *Service) migrateDraft(w http.ResponseWriter, r *http.Request, sess store.Session) error {

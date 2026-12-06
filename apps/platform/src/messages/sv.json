@@ -1,4 +1,5 @@
 {
+  "expenseDraftMigrateBody": "Det ursprungliga utkastet tas bort från den aktiva databasen och okrypterade kvittofiler köas för borttagning. Kopior behåller sin plats i Dokument. Spara upplåsningsfilen och den verifierade säkerhetskopian.",
   "expenseMigrationCopy": "Krypterad kopia sparad. Borttagningen av originalet har ännu inte bekräftats.",
   "expenseMigrationPending": "Originalet har tagits bort från den aktiva databasen. Kvittofilerna väntar på att tas bort.",
   "expenseMigrationComplete": "Originalutkastet och de köade kvittofilerna har tagits bort.",

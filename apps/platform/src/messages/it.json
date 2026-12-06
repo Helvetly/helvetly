@@ -1,4 +1,5 @@
 {
+  "expenseDraftMigrateBody": "La bozza di spesa verrà rimossa dal database attivo e verrà programmata l’eliminazione dei file dei giustificativi non cifrati. Le copie mantengono la loro posizione nei Documenti. Conserva il file di sblocco e il backup verificato.",
   "expenseMigrationCopy": "Copia cifrata salvata. La rimozione dell’originale è ancora da confermare.",
   "expenseMigrationPending": "Originale rimosso dal database attivo. La rimozione dei giustificativi è in attesa.",
   "expenseMigrationComplete": "La bozza originale e i file dei giustificativi in coda sono stati rimossi.",

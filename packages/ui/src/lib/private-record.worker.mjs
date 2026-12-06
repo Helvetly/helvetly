@@ -1583,7 +1583,8 @@ async function submitDraftMigration(data, path, version, digest) {
     })
   const response = await submit().catch(submit)
   if (
-    response.status !== 204 ||
+    (response.status !== 204 &&
+      !(data.operation === 'finalizeExpenseDraftMigration' && response.status === 202)) ||
     response.headers.get('X-Helvetly-Workspace') !== workspace ||
     response.headers.get('X-Helvetly-User') !== data.user
   )
@@ -1796,6 +1797,7 @@ async function runOperation(data) {
       if (
         bytes.length !== source.size ||
         digest !== source.sha256 ||
+        (data.expectedReceiptDigest !== undefined && digest !== data.expectedReceiptDigest) ||
         (await version()) !== receiptDocumentVersion
       )
         throw new Error('Receipt document changed during verification')
@@ -2511,12 +2513,12 @@ async function runOperation(data) {
         !Array.isArray(manifest.receipts) ||
         manifest.receipts.length !== manifest.expense.receipts_count ||
         !Array.isArray(manifest.approvalTrail) ||
-        (finalize && (manifest.receipts.length !== 0 || manifest.approvalTrail.length !== 0))
+        (finalize && manifest.approvalTrail.length !== 0)
       )
         throw new Error('Expense draft is not ready for private migration')
       const path = '/api/v1/expenses/' + encodeURIComponent(data.expenseId)
       const source = await migrationSource(data, path)
-      const version = source.headers.get('ETag')
+      let version = source.headers.get('ETag')
       if (
         !data.backup ||
         !/^"[a-f0-9]{64}"$/.test(version) ||
@@ -2532,6 +2534,7 @@ async function runOperation(data) {
         )
           throw new Error('Expense approval history changed since copy')
       }
+      const receiptDigests = new Map()
       if (manifest.receipts.length) {
         const sourceReceipts = async () =>
           (await (await migrationSource(data, path + '/receipts')).json()).data
@@ -2547,6 +2550,7 @@ async function runOperation(data) {
           )
             throw new Error('Expense receipt changed since copy')
           await readPrivateFileParts(data, restored)
+          receiptDigests.set(file.id, original.sha256)
         }
         const latest = await migrationSource(data, path)
         if (
@@ -2556,8 +2560,49 @@ async function runOperation(data) {
         )
           throw new Error('Expense changed during receipt verification')
       }
+      if (finalize && manifest.receipts.length) {
+        const inventory = async () =>
+          (await (await migrationSource(data, path + '/private-migration/documents')).json()).data
+        const documents = await inventory()
+        if (
+          !Array.isArray(documents) ||
+          documents.some(({ receipt }) => !receiptDigests.has(receipt))
+        )
+          throw new Error('Expense has an unrelated document')
+        for (const document of documents) {
+          const expectedReceiptDigest = receiptDigests.get(document.receipt)
+          if (!document.migrated)
+            await runOperation({
+              ...data,
+              operation: 'migrateReceiptDocument',
+              documentId: document.id,
+              expectedReceiptDigest,
+            })
+          const file = await localOperation({
+            ...data,
+            operation: 'downloadFile',
+            documentId: document.id,
+            context: { workspace: data.context.workspace },
+          })
+          const digest = new Uint8Array(
+            await crypto.subtle.digest('SHA-256', await file.arrayBuffer()),
+          ).toHex()
+          if (digest !== expectedReceiptDigest)
+            throw new Error('Encrypted document differs from its receipt')
+        }
+        version = await runOperation({
+          ...data,
+          operation: 'verifyExpenseDraftCopy',
+          returnVersion: true,
+        })
+        if (
+          JSON.stringify(await inventory()) !==
+          JSON.stringify(documents.map((document) => ({ ...document, migrated: true })))
+        )
+          throw new Error('Linked documents changed during migration')
+      }
       if (finalize) await submitDraftMigration(data, path, version, opened.digest)
-      result = true
+      result = data.returnVersion ? version : true
       break
     }
     case 'readExpenseSnapshot':

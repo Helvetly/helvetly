@@ -10,15 +10,7 @@ import { getCsrfToken } from '@/lib/api'
 import { translate } from '@/lib/i18n'
 import { useLoadedSession } from '@/lib/queries'
 
-export function PrivateExpenseCopy({
-  expenseId,
-  draft,
-  canMigrate,
-}: {
-  expenseId: string
-  draft: boolean
-  canMigrate: boolean
-}) {
+export function PrivateExpenseCopy({ expenseId, draft }: { expenseId: string; draft: boolean }) {
   const session = useLoadedSession()
   const [busy, setBusy] = useState(false)
   const [message, setMessage] = useState('')
@@ -34,7 +26,7 @@ export function PrivateExpenseCopy({
       !verified ||
       !backup ||
       busy ||
-      !canMigrate ||
+      !draft ||
       session?.role !== 'owner' ||
       session.workspace.id !== verified.context.workspace
     )
@@ -127,7 +119,7 @@ export function PrivateExpenseCopy({
       ) : (
         message && <p role="alert">{message}</p>
       )}
-      {canMigrate && verified && session?.role === 'owner' && (
+      {draft && verified && session?.role === 'owner' && (
         <Button type="button" variant="outline" disabled={busy} onClick={() => setConfirm(true)}>
           {translate('draftMigrate')}
         </Button>
@@ -136,7 +128,7 @@ export function PrivateExpenseCopy({
         <ConfirmDialog
           tone="destructive"
           title={translate('draftMigrate')}
-          body={translate('draftMigrateBody')}
+          body={translate('expenseDraftMigrateBody')}
           confirmLabel={translate('draftMigrateConfirm')}
           onDecide={(approved) => {
             setConfirm(false)
