@@ -29,7 +29,14 @@ import {
   ZoomOut,
 } from 'lucide-react'
 import Image from 'next/image'
-import { useEffect, useRef, useState, type ComponentProps, type ReactNode } from 'react'
+import {
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type ComponentProps,
+  type ReactNode,
+} from 'react'
 import { toast } from 'sonner'
 
 import { promptUpgrade, toastError } from '@/components/billing/upgrade-prompt'
@@ -696,26 +703,32 @@ function PrivateReceiptActions({
   expenseId: string
   open: () => Promise<File>
 }) {
-  const [file, setFile] = useState<File>()
-  const [url, setUrl] = useState<string>()
+  const [preview, setPreview] = useState<{ file: File; url: string }>()
   const [busy, setBusy] = useState(false)
+  const mounted = useRef(false)
+  useLayoutEffect(() => {
+    mounted.current = true
+    return () => {
+      mounted.current = false
+    }
+  }, [])
   useEffect(() => {
-    if (!file) return
-    const type = isPhoto(file.type) || isPdf(file.type) ? file.type : 'application/octet-stream'
-    const local = URL.createObjectURL(file.slice(0, file.size, type))
-    setUrl(local)
-    return () => URL.revokeObjectURL(local)
-  }, [file])
-  async function unlock(preview: boolean) {
+    if (preview) return () => URL.revokeObjectURL(preview.url)
+  }, [preview])
+  async function unlock(view: boolean) {
     setBusy(true)
     try {
       const opened = await open()
-      if (preview) setFile(opened)
-      else savePrivateFile(opened)
+      if (!mounted.current) return
+      if (view) {
+        const type =
+          isPhoto(opened.type) || isPdf(opened.type) ? opened.type : 'application/octet-stream'
+        setPreview({ file: opened, url: URL.createObjectURL(opened.slice(0, opened.size, type)) })
+      } else savePrivateFile(opened)
     } catch (error) {
-      toast.error(errorMessage(error))
+      if (mounted.current) toast.error(errorMessage(error))
     } finally {
-      setBusy(false)
+      if (mounted.current) setBusy(false)
     }
   }
   return (
@@ -734,17 +747,21 @@ function PrivateReceiptActions({
       >
         <Download />
       </IconAction>
-      {file && url && (
+      {preview && (
         <ReceiptViewer
           expenseId={expenseId}
-          localURL={url}
-          receipts={[{ ...receipt, name: file.name, content_type: file.type, size: file.size }]}
+          localURL={preview.url}
+          receipts={[
+            {
+              ...receipt,
+              name: preview.file.name,
+              content_type: preview.file.type,
+              size: preview.file.size,
+            },
+          ]}
           index={0}
           onIndex={() => {}}
-          onClose={() => {
-            setUrl(undefined)
-            setFile(undefined)
-          }}
+          onClose={() => setPreview(undefined)}
         />
       )}
     </>

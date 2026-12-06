@@ -131,7 +131,7 @@ export function PrivateKeyBackup({
           {translate(restored && scanInvoices ? 'draftScanAction' : 'restore')}
         </Button>
       </fieldset>
-      <p role="status">{status}</p>
+      <output className="block">{status}</output>
     </details>
   )
 }

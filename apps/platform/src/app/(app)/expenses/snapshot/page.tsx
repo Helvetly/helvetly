@@ -587,7 +587,9 @@ function Draft({ workspace, user }: { workspace: string; user: string }) {
             {file.name}
           </a>
         ))}
-        <p role="status">{migrationStatus && translate(migrationMessages[migrationStatus])}</p>
+        <output className="block">
+          {migrationStatus && translate(migrationMessages[migrationStatus])}
+        </output>
         {saved && <pre>{saved}</pre>}
         {approvalTrail && (
           <details>

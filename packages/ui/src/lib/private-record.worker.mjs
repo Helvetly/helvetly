@@ -13,6 +13,34 @@ import {
 } from './private-envelope.mjs'
 import { privateFileLimit, readPrivateBytes, readPrivateFile } from './private-response.mjs'
 
+function matchingKeyBackup(saved, incoming) {
+  return ['spki', 'iv', 'wrapped'].every((field) => {
+    const a = new Uint8Array(saved[field])
+    const b = new Uint8Array(incoming[field])
+    return a.length === b.length && a.every((byte, index) => byte === b[index])
+  })
+}
+
+const approvalAmountCents = (value) => {
+  if (typeof value !== 'string' || !/^-?\d+\.\d{2}$/.test(value))
+    throw new Error('Invalid approval amount')
+  return BigInt(value.replace('.', ''))
+}
+
+const receiptRecipients = ({ clients, participants, folder_recipients: folderRecipients }) => [
+  ...clients.map(({ client_id, client_name }) => ({ client: client_id, label: client_name })),
+  ...participants.map(({ client_id, participant_id, client_name, participant_name }) => ({
+    client: client_id,
+    participant: participant_id,
+    label: participant_name + ' · ' + client_name,
+  })),
+  ...folderRecipients.map(({ client_id, participant_id, label }) => ({
+    client: client_id,
+    participant: participant_id,
+    label,
+  })),
+]
+
 function reviewReplyKeyMessage(
   { workspace, record, revision },
   digest,
@@ -47,8 +75,15 @@ let device
 
 function requestResult(request) {
   return new Promise((resolve, reject) => {
-    request.onsuccess = () => resolve(request.result)
-    request.onerror = () => reject(request.error)
+    request.addEventListener('success', () => resolve(request.result), { once: true })
+    request.addEventListener('error', () => reject(request.error), { once: true })
+  })
+}
+
+function transactionDone(tx) {
+  return new Promise((resolve, reject) => {
+    tx.addEventListener('complete', resolve, { once: true })
+    tx.addEventListener('abort', () => reject(tx.error), { once: true })
   })
 }
 
@@ -71,10 +106,7 @@ async function openStorage() {
 
 async function storeOnce(db, store, id, value) {
   const tx = db.transaction(store, 'readwrite')
-  const done = new Promise((resolve, reject) => {
-    tx.oncomplete = resolve
-    tx.onabort = () => reject(tx.error)
-  })
+  const done = transactionDone(tx)
   tx.objectStore(store).add(value, id)
   await done
 }
@@ -335,10 +367,7 @@ async function localOperation(data, verifiedReceipt, expenseParent) {
     if (current?.iv.toString() !== directory?.iv.toString())
       throw new Error('Draft directory changed')
     store.put({ iv, bytes }, scope)
-    await new Promise((resolve, reject) => {
-      tx.oncomplete = resolve
-      tx.onabort = () => reject(tx.error)
-    })
+    await transactionDone(tx)
     return true
   }
   if (
@@ -427,10 +456,7 @@ async function localOperation(data, verifiedReceipt, expenseParent) {
       })
     }
     const tx = db.transaction('records', 'readwrite')
-    const done = new Promise((resolve, reject) => {
-      tx.oncomplete = resolve
-      tx.onabort = () => reject(tx.error)
-    })
+    const done = transactionDone(tx)
     // Keep the losing edit locally without blocking unrelated queued writes on the next unlock.
     if (response.status === 409 && !entry.snapshotCopy && !entry.expenseCopy)
       tx.objectStore('records').add(entry, ['conflicts', pendingId, crypto.randomUUID()])
@@ -567,38 +593,28 @@ async function localOperation(data, verifiedReceipt, expenseParent) {
         row.legacyWrap = true
       }
     }
-    function matches(saved, incoming) {
-      return ['spki', 'iv', 'wrapped'].every((field) => {
-        const a = new Uint8Array(saved[field])
-        const b = new Uint8Array(incoming[field])
-        return a.length === b.length && a.every((byte, index) => byte === b[index])
-      })
-    }
     if (data.operation === 'verifyKeyBackup') {
       const saved = await Promise.all(addresses.map((address) => read('keys', address)))
-      if (saved.some((row, index) => !row || !matches(row, rows[index])))
+      if (saved.some((row, index) => !row || !matchingKeyBackup(row, rows[index])))
         throw new Error('Backup is for another device identity')
       return true
     }
     // Both rows are inserted in one transaction. A conflict preserves the existing identity.
     const tx = db.transaction('keys', 'readwrite')
-    const done = new Promise((resolve, reject) => {
-      tx.oncomplete = resolve
-      tx.onabort = () => reject(tx.error)
-    })
+    const done = transactionDone(tx)
     const store = tx.objectStore('keys')
     addresses.forEach((address, i) => {
       if (bindLegacy) {
         const legacy = store.get(address)
         legacy.onsuccess = () => {
-          if (legacy.result && !matches(legacy.result, rows[i])) tx.abort()
+          if (legacy.result && !matchingKeyBackup(legacy.result, rows[i])) tx.abort()
         }
       }
       const target = [targetIdentity, workspace, address[2]]
       const request = store.get(target)
       request.onsuccess = () => {
         if (!request.result) store.add(rows[i], target)
-        else if (!matches(request.result, rows[i])) tx.abort()
+        else if (!matchingKeyBackup(request.result, rows[i])) tx.abort()
       }
     })
     await done
@@ -1298,13 +1314,10 @@ async function localOperation(data, verifiedReceipt, expenseParent) {
           : 'invoice'
         let approvalRequired = false
         if (Object.hasOwn(approvalMinimums, policy)) {
-          const cents = (value) => {
-            if (typeof value !== 'string' || !/^-?\d+\.\d{2}$/.test(value))
-              throw new Error('Invalid approval amount')
-            return BigInt(value.replace('.', ''))
-          }
-          const payable = cents(invoice.total) + cents(invoice.rounding_amount)
-          approvalRequired = (payable < 0n ? -payable : payable) >= cents(approvalMinimums[policy])
+          const payable =
+            approvalAmountCents(invoice.total) + approvalAmountCents(invoice.rounding_amount)
+          approvalRequired =
+            (payable < 0n ? -payable : payable) >= approvalAmountCents(approvalMinimums[policy])
         }
         const context = data.settingsRevision
         if (
@@ -1592,31 +1605,37 @@ async function localOperation(data, verifiedReceipt, expenseParent) {
       if (data.receiptDocumentVersion && data.receiptRecipients?.length) {
         const sender = await crypto.subtle.exportKey('spki', signingKeys.publicKey)
         const recipients = await Promise.all(
-          data.receiptRecipients.map(async ({ client, participant, publicKey, fingerprint }) => {
-            const recipient = await pinnedKey(
-              Uint8Array.fromBase64(publicKey),
-              Uint8Array.fromHex(fingerprint),
-              'ML-KEM-768',
-              'encapsulateKey',
-            )
-            const grant = await grantFileRevision(
-              keys.privateKey,
-              recipient,
-              signingKeys.privateKey,
-              data.documentId,
-              encryptionContext,
-              envelope,
-            )
-            return { client, participant, envelope: packPrivateGrant(sender, grant).toBase64() }
-          }),
+          data.receiptRecipients.map(
+            async ({ client: clientId, participant, publicKey, fingerprint }) => {
+              const recipient = await pinnedKey(
+                Uint8Array.fromBase64(publicKey),
+                Uint8Array.fromHex(fingerprint),
+                'ML-KEM-768',
+                'encapsulateKey',
+              )
+              const grant = await grantFileRevision(
+                keys.privateKey,
+                recipient,
+                signingKeys.privateKey,
+                data.documentId,
+                encryptionContext,
+                envelope,
+              )
+              return {
+                client: clientId,
+                participant,
+                envelope: packPrivateGrant(sender, grant).toBase64(),
+              }
+            },
+          ),
         )
         senderFingerprint = new Uint8Array(await crypto.subtle.digest('SHA-256', sender)).toHex()
         form.append('grants', JSON.stringify(recipients))
       }
       if (data.receiptDocumentVersion && data.receiptLinkIds?.length) {
         const links = await Promise.all(
-          data.receiptLinkIds.map(async (id) => {
-            const { token, secret } = await rotatedReceiptLink(data, data.documentId, id)
+          data.receiptLinkIds.map(async (linkId) => {
+            const { token, secret } = await rotatedReceiptLink(data, data.documentId, linkId)
             try {
               const tokenHash = await crypto.subtle.digest('SHA-256', token)
               const grant = await wrapPublicFileKey(
@@ -1627,7 +1646,7 @@ async function localOperation(data, verifiedReceipt, expenseParent) {
                 secret,
               )
               return {
-                id,
+                id: linkId,
                 token_hash: new Uint8Array(tokenHash).toBase64(),
                 grant: grant.toBase64(),
               }
@@ -2797,26 +2816,13 @@ async function runOperation(data) {
       }
       const inventory = async () =>
         (await (await migrationSource(data, path + '/private-migration/documents')).json()).data
-      const recipientsOf = ({ clients, participants, folder_recipients: folderRecipients }) => [
-        ...clients.map(({ client_id, client_name }) => ({ client: client_id, label: client_name })),
-        ...participants.map(({ client_id, participant_id, client_name, participant_name }) => ({
-          client: client_id,
-          participant: participant_id,
-          label: participant_name + ' · ' + client_name,
-        })),
-        ...folderRecipients.map(({ client_id, participant_id, label }) => ({
-          client: client_id,
-          participant: participant_id,
-          label,
-        })),
-      ]
       if (data.includeReceiptRecipients && !finalize && !data.returnVersion) {
         const documents = manifest.receipts.length ? await inventory() : []
         result = {
           recipients: [
             ...new Map(
               documents
-                .flatMap(recipientsOf)
+                .flatMap(receiptRecipients)
                 .map((recipient) => [
                   JSON.stringify([recipient.client, recipient.participant]),
                   recipient,
@@ -2850,7 +2856,7 @@ async function runOperation(data) {
         const recipientsByDocument = documents.map((document) =>
           [
             ...new Set(
-              recipientsOf(document).map(({ client, participant }) =>
+              receiptRecipients(document).map(({ client, participant }) =>
                 JSON.stringify([client, participant]),
               ),
             ),
@@ -3036,7 +3042,6 @@ async function runOperation(data) {
       break
     }
     case 'copyExpense': {
-      const { workspace } = data.context
       if (typeof data.expenseId !== 'string' || !/^[a-zA-Z0-9_-]+$/.test(data.expenseId))
         throw new Error('Invalid expense ID')
       const base = '/api/v1/expenses/' + data.expenseId

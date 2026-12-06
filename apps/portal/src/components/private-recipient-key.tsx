@@ -89,7 +89,7 @@ function RecipientBackup({ workspace, account }: { workspace: string; account: s
           {translate('restore')}
         </Button>
       </fieldset>
-      <p role="status">{status}</p>
+      <output className="block">{status}</output>
     </details>
   )
 }

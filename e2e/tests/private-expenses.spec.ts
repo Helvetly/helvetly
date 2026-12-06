@@ -597,7 +597,7 @@ test('migrate an expense draft after checking recovery and reopen it from the pr
   await copy.getByRole('link', { name: 'Open encrypted snapshot' }).click()
   await page.locator('input[name=key]').setInputFiles(key)
   await page.locator('form button[type=submit]').click()
-  await expect(page.locator('form [role=status]')).toHaveText(
+  await expect(page.locator('form').getByRole('status')).toHaveText(
     'Encrypted copy saved. Removal of the original has not been confirmed.',
   )
   const backupBytes = await exportExpenseKey(page, key)
@@ -644,7 +644,7 @@ test('migrate an expense draft after checking recovery and reopen it from the pr
     await recovered.locator('input[name=key]').setInputFiles(key)
     await recovered.locator('form button[type=submit]').click()
     await expect(recovered.locator('pre')).toContainText(supplier)
-    await expect(recovered.locator('form [role=status]')).toHaveText(
+    await expect(recovered.locator('form').getByRole('status')).toHaveText(
       'Original draft and its queued receipt files removed.',
     )
   } finally {
@@ -981,7 +981,7 @@ test('verify a draft receipt backup and replace its public link', async ({
   await page.locator('form button[type=submit]').click()
   const saved = page.getByRole('link', { name: receipt.name })
   await expect(saved).toBeVisible()
-  await expect(page.locator('form [role=status]')).toHaveText(
+  await expect(page.locator('form').getByRole('status')).toHaveText(
     /Receipt cleanup is pending|queued receipt files removed/,
   )
   expect(

@@ -94,11 +94,11 @@ export function PrivateDraftCopy({ invoiceId }: { invoiceId: string }) {
               context,
               operation: 'rememberDraftSnapshot',
             })
-            const verified = (await privateFileRequest(file, {
+            const remembered = (await privateFileRequest(file, {
               ...request,
               operation: 'draftSnapshotAddress',
             })) as typeof context
-            if (verified.record !== context.record || verified.revision !== context.revision)
+            if (remembered.record !== context.record || remembered.revision !== context.revision)
               throw new Error()
           }
           if (legacy) {

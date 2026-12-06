@@ -362,9 +362,11 @@ export function DocumentsPage() {
     workspace: string
     user: string
   } | null>(null)
-  useEffect(() => {
+  if (
+    privateBatch &&
+    (privateBatch.workspace !== session?.workspace.id || privateBatch.user !== session?.user.id)
+  )
     setPrivateBatch(null)
-  }, [session?.workspace.id, session?.user.id])
 
   const picker$ = useRef<HTMLInputElement>(null)
   const surface = useRef<HTMLDivElement>(null)

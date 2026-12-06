@@ -1,3 +1,19 @@
+const validId = (value) => typeof value === 'string' && /^[a-zA-Z0-9_-]+$/.test(value)
+
+function uuidFromBytes(bytes) {
+  bytes[6] = (bytes[6] & 15) | 64
+  bytes[8] = (bytes[8] & 63) | 128
+  const hex = bytes.toHex()
+  return [
+    hex.slice(0, 8),
+    hex.slice(8, 12),
+    hex.slice(12, 16),
+    hex.slice(16, 20),
+    hex.slice(20),
+  ].join('-')
+}
+
+const encodeCounter = (value) => new TextEncoder().encode(JSON.stringify(value))
 // Callers must authenticate the device keys and supply the expected record context independently.
 function contextBytes({ workspace, record, revision }) {
   if (![workspace, record, revision].every((value) => typeof value === 'string' && value.length)) {
@@ -139,7 +155,6 @@ async function wrapGrant(dataKey, recipientPublicKey, signer, audience, context)
 }
 
 async function grantMessage(audience, context, payload) {
-  const validId = (value) => typeof value === 'string' && /^[a-zA-Z0-9_-]+$/.test(value)
   let scope
   if (validId(audience)) {
     scope = ['helvetly/file-grant/v2', audience]
@@ -260,19 +275,11 @@ export async function privateCopyAddress(file, domain, workspace, user, ...parts
   )
   const scope = new TextEncoder().encode(JSON.stringify([domain, workspace, user, ...parts]))
   const digest = new Uint8Array(await crypto.subtle.sign('HMAC', key, scope))
-  function uuid(bytes) {
-    bytes[6] = (bytes[6] & 15) | 64
-    bytes[8] = (bytes[8] & 63) | 128
-    const hex = bytes.toHex()
-    return [
-      hex.slice(0, 8),
-      hex.slice(8, 12),
-      hex.slice(12, 16),
-      hex.slice(16, 20),
-      hex.slice(20),
-    ].join('-')
+  return {
+    workspace,
+    record: uuidFromBytes(digest.subarray(0, 16)),
+    revision: uuidFromBytes(digest.subarray(16)),
   }
-  return { workspace, record: uuid(digest.subarray(0, 16)), revision: uuid(digest.subarray(16)) }
 }
 
 // The secret is shared by authorized issuers. All devices tag the exact final document number.
@@ -300,6 +307,13 @@ export async function privateInvoiceNumberTag(secret, workspace, number) {
   return new Uint8Array(await crypto.subtle.sign('HMAC', key, message))
 }
 
+function* invoiceSequenceAvailability(after, isUsed) {
+  for (let value = after + 1n; value <= 9223372036854775807n; value++) {
+    const sequence = String(value)
+    yield Promise.resolve(isUsed?.(sequence)).then((used) => ({ sequence, used }))
+  }
+}
+
 export async function prepareInvoiceCounter(
   secret,
   workspace,
@@ -317,21 +331,20 @@ export async function prepareInvoiceCounter(
     secret.byteLength !== 32
   )
     throw new Error('Invalid counter revision')
-  const encode = (value) => new TextEncoder().encode(JSON.stringify(value))
   const material = await crypto.subtle.importKey('raw', secret, 'HKDF', false, ['deriveKey'])
   const key = await crypto.subtle.deriveKey(
     {
       name: 'HKDF',
       hash: 'SHA-256',
-      salt: encode(workspace),
-      info: encode('helvetly/invoice-counter-key/v1'),
+      salt: encodeCounter(workspace),
+      info: encodeCounter('helvetly/invoice-counter-key/v1'),
     },
     material,
     { name: 'AES-GCM', length: 256 },
     false,
     ['encrypt', 'decrypt'],
   )
-  const aad = (version) => encode(['helvetly/invoice-counter/v1', workspace, version])
+  const aad = (version) => encodeCounter(['helvetly/invoice-counter/v1', workspace, version])
   const kinds = new Set(['invoice', 'credit_note', 'proforma', 'self_billed'])
   const validSeries = (kind, y) => kinds.has(kind) && Number.isInteger(y) && y >= 0 && y <= 9999
   if (revision !== '0') {
@@ -373,11 +386,13 @@ export async function prepareInvoiceCounter(
       row = { series, year, sequence: '0' }
       rows.push(row)
     }
-    let candidate = BigInt(row.sequence)
-    do {
-      if (candidate === 9223372036854775807n) throw new Error('Invoice sequence exhausted')
-      sequence = String(++candidate)
-    } while (isUsed && (await isUsed(sequence)))
+    for await (const candidate of invoiceSequenceAvailability(BigInt(row.sequence), isUsed)) {
+      if (!candidate.used) {
+        sequence = candidate.sequence
+        break
+      }
+    }
+    if (sequence === undefined) throw new Error('Invoice sequence exhausted')
     row.sequence = sequence
   }
   const next = String(BigInt(revision) + 1n)
@@ -385,7 +400,7 @@ export async function prepareInvoiceCounter(
   const ciphertext = await crypto.subtle.encrypt(
     { name: 'AES-GCM', iv, additionalData: aad(next) },
     key,
-    encode(rows),
+    encodeCounter(rows),
   )
   const envelope = new Blob([Uint8Array.of(1), iv, ciphertext])
   if (envelope.size > 1048576) throw new Error('Counter state too large')

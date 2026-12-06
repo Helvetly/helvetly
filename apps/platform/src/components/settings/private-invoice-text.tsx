@@ -4,7 +4,8 @@ import { Button } from '@helvetly/ui/components/button'
 import { Input } from '@helvetly/ui/components/input'
 import { Textarea } from '@helvetly/ui/components/textarea'
 import { privateFileRequest, PrivateRevisionConflict } from '@helvetly/ui/lib/private-file-request'
-import { useCallback, useEffect, useRef, useState } from 'react'
+import Image from 'next/image'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 
 import { PrivateRevisionShare } from '@/components/private-revision-share'
 import { PrivateWorkspaceRecipient } from '@/components/private-workspace-recipient'
@@ -133,13 +134,16 @@ function Editor({
   const [startEmpty, setStartEmpty] = useState(false)
   const [key, setKey] = useState<File>()
   const [address, setAddress] = useState<Address>()
-  const [logo, setLogo] = useState<Blob | null>(null)
-  const logoImage = useRef<HTMLImageElement>(null)
+  const [logo, setLogo] = useState<string | null>(null)
+  const mounted = useRef(false)
+  useLayoutEffect(() => {
+    mounted.current = true
+    return () => {
+      mounted.current = false
+    }
+  }, [])
   useEffect(() => {
-    if (!logo || !logoImage.current) return
-    const url = URL.createObjectURL(logo)
-    logoImage.current.src = url
-    return () => URL.revokeObjectURL(url)
+    if (logo) return () => URL.revokeObjectURL(logo)
   }, [logo])
   const [base, setBase] = useState<Texts>()
   const [draft, setDraft] = useState<Texts>()
@@ -243,7 +247,7 @@ function Editor({
       user,
       expectedParent,
     })) as { settings: Partial<Texts>; logo: Blob | null }
-    setLogo(snapshot.logo)
+    if (mounted.current) setLogo(snapshot.logo && URL.createObjectURL(snapshot.logo))
     return { intro: snapshot.settings.intro ?? '', footer: snapshot.settings.footer ?? '' }
   }
   async function unlock(file?: File) {
@@ -378,10 +382,13 @@ function Editor({
         <Input type="file" disabled={busy} onChange={(e) => void unlock(e.target.files?.[0])} />
       </label>
       {logo && (
-        <img
-          ref={logoImage}
+        <Image
+          src={logo}
+          unoptimized
           alt={translate('documentLogo')}
-          className="max-h-24 max-w-full object-contain"
+          width={360}
+          height={96}
+          className="h-auto max-h-24 w-auto max-w-full object-contain"
         />
       )}
       {draft && (
@@ -405,8 +412,8 @@ function Editor({
             </label>
           ))}
           {conflict && base && (
-            <div role="status">
-              <p>{translate('privateInvoiceTextConflict')}</p>
+            <div>
+              <output className="block">{translate('privateInvoiceTextConflict')}</output>
               <dl>
                 {(['intro', 'footer'] as const).map((k) => (
                   <div key={k}>
@@ -439,7 +446,7 @@ function Editor({
           </Button>
           {numberingAddress && (
             <>
-              <p role="status">{translate('privateNumberingReady')}</p>
+              <output className="block">{translate('privateNumberingReady')}</output>
               <Button
                 type="button"
                 variant="outline"
@@ -449,9 +456,9 @@ function Editor({
                 {translate('reserveHistoricalNumbers')}
               </Button>
               {reservedCount !== undefined && (
-                <p role="status">
+                <output className="block">
                   {translate('historicalNumbersProcessed', { count: reservedCount })}
-                </p>
+                </output>
               )}
               <PrivateRevisionShare
                 workspace={workspace}
@@ -472,7 +479,7 @@ function Editor({
           {translate('draftScanAction')}
         </Button>
       )}
-      <div role="status">{scanStatus}</div>
+      <output className="block">{scanStatus}</output>
       {canWrite && address && draft && (
         <PrivateRevisionShare
           key={address.revision}

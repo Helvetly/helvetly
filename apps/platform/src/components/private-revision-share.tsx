@@ -254,7 +254,7 @@ export function PrivateRevisionShare({
           </Button>
         </fieldset>
       </form>
-      {revoked && <p role="status">{translate('privateGrantRevoked')}</p>}
+      {revoked && <output className="block">{translate('privateGrantRevoked')}</output>}
       {decision && (
         <output className="block">
           {translate(decision === 'approve' ? 'approvalApproved' : 'approvalChangesRequested')}
