@@ -878,8 +878,9 @@ type UnfiledReceipt struct {
 // Document is linked to (imports before the fix kept a ZIP entry's receipt only as the expense's copy).
 func (q Q) UnfiledImportedReceipts(ctx context.Context, after string, limit int) ([]UnfiledReceipt, error) {
 	rows, err := q.db.Query(ctx, `SELECT `+clientFileColumns+`, e.workspace_id, e.id FROM expense_receipts f
-		JOIN expenses e ON e.id = f.expense_id LEFT JOIN users u ON u.id = f.uploaded_by
-		WHERE f.id > $1 AND e.deleted_at IS NULL AND e.source = 'import'
+		JOIN expenses e ON e.id = f.expense_id JOIN workspaces w ON w.id = e.workspace_id
+		LEFT JOIN users u ON u.id = f.uploaded_by
+		WHERE f.id > $1 AND e.deleted_at IS NULL AND e.source = 'import' AND NOT w.require_private_document_uploads
 			AND NOT EXISTS (SELECT 1 FROM document_links l WHERE l.workspace_id = e.workspace_id AND l.target_type = 'expense' AND l.target_id = e.id)
 		ORDER BY f.id LIMIT $2`, after, limit)
 	if err != nil {

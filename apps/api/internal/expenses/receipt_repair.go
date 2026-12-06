@@ -11,6 +11,7 @@ import (
 
 	"helvetly.com/api/internal/auth"
 	"helvetly.com/api/internal/store"
+	"helvetly.com/api/internal/uploads"
 )
 
 // FileImportedReceipts gives every imported expense's receipt kept without a Document (an import's ZIP entry before
@@ -52,35 +53,28 @@ func (s *Service) fileImportedReceipts(ctx context.Context) error {
 
 func (s *Service) fileImportedReceipt(ctx context.Context, r store.UnfiledReceipt) error {
 	ws, now := r.WorkspaceID, s.now()
-	b, err := s.files.Get(ctx, r.Receipt.ObjectKey)
-	if err != nil { // a missing object would stop every later receipt: leave this one
-		s.log.WarnContext(ctx, "expenses: unreadable imported receipt left without a Document", "receipt", r.Receipt.ID, "error", err)
-		return nil
-	}
-	sum := sha256.Sum256(b)
 	u := upload{receipt: r.Receipt, docID: auth.NewID("doc")}
-	u.receipt.SHA256 = hex.EncodeToString(sum[:])
+	key := u.docKey(ws)
 	user := ""
 	if r.Receipt.UploadedBy != nil {
 		user = r.Receipt.UploadedBy.ID
 	}
 	sess := store.Session{Workspace: store.Workspace{ID: ws}, User: store.User{ID: user}}
-	key := u.docKey(ws)
-	switch _, _, _, err := s.db.LiveDocumentBySum(ctx, ws, u.receipt.SHA256); {
-	case err == nil:
-		u.linkOnly = true
-	case !errors.Is(err, store.ErrNotFound):
-		return err
-	default: // the receipt is a record the business keeps: counted, never refused
-		if err := s.db.ReserveObject(ctx, ws, key, int64(len(b)), false, now); err != nil {
+
+	var uploaded bool
+	var unused string
+	err := s.db.Tx(ctx, func(q store.Q) error {
+		private, err := q.LockPrivateDocumentUploadsPolicy(ctx, ws)
+		if err != nil || private {
 			return err
 		}
-		if err := s.files.Put(ctx, key, bytes.NewReader(b), int64(len(b)), r.Receipt.ContentType, r.Receipt.Name); err != nil {
-			return err
+		b, err := s.files.Get(ctx, r.Receipt.ObjectKey)
+		if err != nil { // An unreadable receipt must not stop repairs in other workspaces.
+			s.log.WarnContext(ctx, "expenses: unreadable imported receipt left without a Document", "receipt", r.Receipt.ID, "error", err)
+			return nil
 		}
-	}
-	unused := ""
-	err = s.db.Tx(ctx, func(q store.Q) error {
+		sum := sha256.Sum256(b)
+		u.receipt.SHA256 = hex.EncodeToString(sum[:])
 		if err := q.LockUploadHashes(ctx, ws, []string{u.receipt.SHA256}); err != nil {
 			return err
 		}
@@ -88,8 +82,22 @@ func (s *Service) fileImportedReceipt(ctx context.Context, r store.UnfiledReceip
 		if err != nil {
 			return err
 		}
-		if docs, err := q.ExpenseDocuments(ctx, ws, e.ID); err != nil || len(docs) > 0 { // another instance filed it
-			unused = key
+		if docs, err := q.ExpenseDocuments(ctx, ws, e.ID); err != nil || len(docs) > 0 {
+			return err
+		}
+		switch _, _, _, err := q.LiveDocumentBySum(ctx, ws, u.receipt.SHA256); {
+		case err == nil:
+			u.linkOnly = true
+		case errors.Is(err, store.ErrNotFound):
+			// Commit the reservation separately so a crash after PUT leaves the object tracked.
+			if err := s.db.ReserveObject(ctx, ws, key, int64(len(b)), false, now); err != nil {
+				return err
+			}
+			uploaded = true
+			if err := s.files.Put(ctx, key, bytes.NewReader(b), int64(len(b)), r.Receipt.ContentType, r.Receipt.Name); err != nil {
+				return err
+			}
+		default:
 			return err
 		}
 		if unused, err = s.fileCopy(ctx, q, sess, e, u); err != nil {
@@ -102,9 +110,11 @@ func (s *Service) fileImportedReceipt(ctx context.Context, r store.UnfiledReceip
 		return q.LogEvent(ctx, store.FinancialEvent{WorkspaceID: ws, Kind: "documents.folder_repaired",
 			SubjectType: "expense", SubjectID: e.ID, At: now, Payload: raw})
 	})
-	if (err != nil || unused != "") && !u.linkOnly {
-		if derr := s.files.Delete(ctx, key); derr != nil {
-			s.log.WarnContext(ctx, "orphaned receipt copy", "key", key, "error", derr)
+	if uploaded && (err != nil || unused != "") {
+		cleanup, cancel := uploads.CleanupContext(ctx)
+		defer cancel()
+		if derr := s.files.Delete(cleanup, key); derr != nil {
+			s.log.WarnContext(cleanup, "orphaned receipt copy", "key", key, "error", derr)
 		}
 	}
 	if errors.Is(err, store.ErrNotFound) { // the expense went meanwhile

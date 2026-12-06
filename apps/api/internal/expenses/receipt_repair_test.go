@@ -58,3 +58,41 @@ func TestFileImportedReceipts(t *testing.T) {
 		t.Fatalf("%d repair events, %v", n, err)
 	}
 }
+
+// A startup scan can pick a receipt just before the owner enables the private upload policy.
+func TestFileImportedReceiptSkipsPrivateWorkspace(t *testing.T) {
+	e := newEnv(t)
+	owner := e.workspace()
+	ctx := t.Context()
+	expense := e.create(owner, complete(e.categories(owner)["6640"].ID))
+	if _, err := e.raw.Exec(ctx, `UPDATE expenses SET source = 'import' WHERE id = $1`, expense.ID); err != nil {
+		t.Fatal(err)
+	}
+	receipt := store.Receipt{ID: auth.NewID("rcp"), Name: "legacy.pdf", ContentType: "application/pdf",
+		Size: int64(len(pdf)), CreatedAt: time.Now(), ObjectKey: owner.workspace + "/expenses/" + expense.ID + "/receipt.pdf"}
+	if err := e.st.CreateReceipt(ctx, owner.workspace, expense.ID, owner.user, receipt); err != nil {
+		t.Fatal(err)
+	}
+	e.files.mu.Lock()
+	e.files.objects[receipt.ObjectKey] = pdf
+	e.files.mu.Unlock()
+	selected, err := e.st.UnfiledImportedReceipts(ctx, "", 10)
+	if err != nil || len(selected) != 1 {
+		t.Fatalf("repair candidates: %v (%v)", selected, err)
+	}
+	if err := e.st.RequirePrivateDocumentUploads(ctx, owner.workspace); err != nil {
+		t.Fatal(err)
+	}
+	if err := e.svc.fileImportedReceipt(ctx, selected[0]); err != nil {
+		t.Fatal(err)
+	}
+	if candidates, err := e.st.UnfiledImportedReceipts(ctx, "", 10); err != nil || len(candidates) != 0 {
+		t.Fatalf("private workspace selected for repair: %v (%v)", candidates, err)
+	}
+	if docs, err := e.st.ExpenseDocuments(ctx, owner.workspace, expense.ID); err != nil || len(docs) != 0 {
+		t.Fatalf("private workspace acquired plaintext documents: %v (%v)", docs, err)
+	}
+	if got := e.files.count(); got != 1 {
+		t.Fatalf("private workspace stored %d objects, want only the original", got)
+	}
+}

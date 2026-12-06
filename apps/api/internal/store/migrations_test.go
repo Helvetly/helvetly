@@ -141,6 +141,56 @@ func TestRemovePrivateDocumentAutomaticMetadata(t *testing.T) {
 	}
 }
 
+func TestMarkExistingPrivateReceiptCopies(t *testing.T) {
+	p, db := migrationProvider(t)
+	ctx := t.Context()
+	if _, err := p.UpTo(ctx, 20261206092057); err != nil {
+		t.Fatal(err)
+	}
+	now := time.Now().UTC()
+	if _, err := db.Exec(ctx, "INSERT INTO workspaces(id,name,created_at) VALUES ('ws','Workspace',$1)", now); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := db.Exec(ctx, "INSERT INTO users(id,email,name,created_at,updated_at) VALUES ('user','member@example.test','Member',$1,$1)", now); err != nil {
+		t.Fatal(err)
+	}
+	q := Q{db: db}
+	expense := Expense{ID: "exp", Source: "manual", Kind: "business", Currency: "CHF", AmountMode: "gross",
+		EntryMode: "single", InputTax: "none", PaymentStatus: "unpaid", ExchangeRate: 1000000,
+		Base: ExpenseBase{Currency: "CHF"}, CreatedBy: &Person{ID: "user"}}
+	if err := q.CreateExpense(ctx, "ws", &expense, now); err != nil {
+		t.Fatal(err)
+	}
+	const name = "6e52c184-7c9b-42c0-a5cf-87c0a0a5e54a.23243122-7cb3-4b1d-b2b5-236543fdc74f.json"
+	hash := strings.Repeat("a", 64)
+	r := Receipt{ID: "rcp", Name: name, SHA256: hash, Size: 4500, ContentType: "application/json", CreatedAt: now,
+		ObjectKey: "workspaces/ws/expenses/exp/rcp/" + name}
+	if err := q.CreateReceipt(ctx, "ws", expense.ID, "user", r); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := db.Exec(ctx, `INSERT INTO documents(id,workspace_id,name,size,content_type,object_key,sha256,
+		created_at,updated_at,receipt_origin_id,tags,auto_tags,locked_tags,removed_auto_tags,filed_kind)
+		SELECT id,'ws',$1,4500,'application/json',prefix || id || '/' || $1,hash,
+			now(),now(),'rcp',ARRAY['manual','supplier'],ARRAY['supplier'],ARRAY['receipt'],ARRAY['former-supplier'],'receipt'
+		FROM (VALUES ('doc_receipt','ws/documents/',$2),
+			('doc_plain','workspaces/ws/documents/',$2),
+			('doc_changed','ws/documents/',repeat('b',64))) AS files(id,prefix,hash)`, name, hash); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := p.Up(ctx); err != nil {
+		t.Fatal(err)
+	}
+	var migrated, unchanged int
+	err := db.QueryRow(ctx, `SELECT
+		count(*) FILTER (WHERE id='doc_receipt' AND receipt_origin_id='rcp' AND private_envelope AND tags=ARRAY['manual']
+			AND auto_tags='{}' AND locked_tags='{}' AND removed_auto_tags='{}' AND filed_kind IS NULL),
+		count(*) FILTER (WHERE id IN ('doc_plain','doc_changed') AND NOT private_envelope AND tags=ARRAY['manual','supplier'])
+		FROM documents`).Scan(&migrated, &unchanged)
+	if err != nil || migrated != 1 || unchanged != 2 {
+		t.Fatalf("migrated=%d unchanged=%d: %v", migrated, unchanged, err)
+	}
+}
+
 // TestDownUp: the squashed migration's Down removes everything its Up made, so Up runs again on the same schema.
 func TestDownUp(t *testing.T) {
 	ctx := context.Background()

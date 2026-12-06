@@ -177,6 +177,10 @@ func TestPrivateReceiptAndDocumentCopyKeepEnvelope(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	var private bool
+	if err := e.raw.QueryRow(t.Context(), "SELECT private_envelope FROM documents WHERE id=$1", doc.ID).Scan(&private); err != nil || !private || len(doc.Tags) != 0 {
+		t.Fatalf("private receipt copy: flag=%t, tags=%v, error=%v", private, doc.Tags, err)
+	}
 	for _, key := range []string{files[0].ObjectKey, doc.ObjectKey} {
 		private, err := uploads.HasPrivateFileEnvelope(t.Context(), e.files.Open, key)
 		if err != nil || !private {
