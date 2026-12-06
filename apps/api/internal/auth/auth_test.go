@@ -25,6 +25,7 @@ import (
 
 	"helvetly.com/api/internal/config"
 	"helvetly.com/api/internal/mail"
+	"helvetly.com/api/internal/store"
 	"helvetly.com/api/internal/store/storetest"
 )
 
@@ -185,6 +186,11 @@ func newEnv(t *testing.T) *env {
 	t.Helper()
 	t.Parallel()
 	st, raw := storetest.New(t)
+	return authEnv(t, st, raw)
+}
+
+func authEnv(t *testing.T, st *store.Store, raw *pgxpool.Pool) *env {
+	t.Helper()
 	g := newFakeGoogle(t)
 	cfg := config.Config{PublicURL: testOrigin, SecretKey: bytes.Repeat([]byte{7}, 32), GoogleClientID: testClientID,
 		GoogleClientSecret: "secret", SessionTTL: time.Hour, DevSignIn: true, PortalURL: "https://portal.example.com"}

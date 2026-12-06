@@ -128,10 +128,14 @@ func (s *Service) signedIn(next func(http.ResponseWriter, *http.Request, store.S
 func (s *Service) getSession(w http.ResponseWriter, r *http.Request, sess store.Session) {
 	u := sess.User
 	// The business's country for every member, so Swiss-only modules can say so without reading invoice settings.
-	country, err := s.db.SellerCountry(r.Context(), sess.Workspace.ID)
-	if err != nil {
-		s.WriteError(w, r, err)
-		return
+	var country string
+	if !s.db.PrivateOnly() {
+		var err error
+		country, err = s.db.SellerCountry(r.Context(), sess.Workspace.ID)
+		if err != nil {
+			s.WriteError(w, r, err)
+			return
+		}
 	}
 	// effective: owners and admins have every scope a "*" reaches, plus the HR areas they hold (permissions.EffectiveHR)
 	scopes := sess.Scopes
@@ -198,11 +202,17 @@ func (s *Service) finishOnboarding(w http.ResponseWriter, r *http.Request, sess 
 		s.WriteError(w, r, Error(http.StatusUnprocessableEntity, "onboarding_terms_changed", "The legal documents have changed. Reload the page and accept the current versions.", nil))
 		return
 	}
-	if s.CompleteOnboarding == nil {
+	complete := s.CompleteOnboarding
+	if s.db.PrivateOnly() {
+		complete = func(ctx context.Context, _ string, mark func(store.Q) error) error {
+			return s.db.Tx(ctx, mark)
+		}
+	}
+	if complete == nil {
 		s.WriteError(w, r, Error(http.StatusServiceUnavailable, "onboarding_unavailable", "The workspace cannot be set up right now. Try again later.", nil))
 		return
 	}
-	err := s.CompleteOnboarding(r.Context(), sess.Workspace.ID, func(q store.Q) error {
+	err := complete(r.Context(), sess.Workspace.ID, func(q store.Q) error {
 		ctx, ws, now := r.Context(), sess.Workspace, s.now()
 		if err := q.SetWorkspaceOnboarded(ctx, ws.ID, sess.User.ID, onboardingTermsVersion, now); err != nil {
 			return err

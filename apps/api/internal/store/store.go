@@ -24,14 +24,20 @@ import (
 //go:embed migrations/*.sql
 var migrations embed.FS
 
+//go:embed private_migrations/*.sql
+var privateMigrations embed.FS
+
 // ErrNotFound: a query for one row found none.
 var ErrNotFound = pgx.ErrNoRows
 
 // Store runs queries on the pool (the embedded Q) or in a transaction (Tx).
 type Store struct {
 	Q
-	pool *pgxpool.Pool
+	pool        *pgxpool.Pool
+	privateOnly bool
 }
+
+func (s *Store) PrivateOnly() bool { return s.privateOnly }
 
 // Q runs the queries on a pool or a transaction.
 type Q struct {
@@ -75,6 +81,15 @@ func poolConfig(url string) (*pgxpool.Config, error) {
 
 // Open connects to the database and brings its schema up to date.
 func Open(ctx context.Context, url string) (*Store, error) {
+	return open(ctx, url, false)
+}
+
+// OpenPrivate opens a fresh private-only schema or one already initialized as private.
+func OpenPrivate(ctx context.Context, url string) (*Store, error) {
+	return open(ctx, url, true)
+}
+
+func open(ctx context.Context, url string, privateOnly bool) (*Store, error) {
 	cfg, err := poolConfig(url)
 	if err != nil {
 		return nil, fmt.Errorf("database: %w", err)
@@ -87,11 +102,17 @@ func Open(ctx context.Context, url string) (*Store, error) {
 		pool.Close()
 		return nil, fmt.Errorf("database: %w", err)
 	}
-	if err := migrate(ctx, pool); err != nil {
+	apply := migrate
+	if privateOnly {
+		apply = func(ctx context.Context, pool *pgxpool.Pool) error {
+			return migrateSchema(ctx, pool, privateMigrations, "private_migrations", false)
+		}
+	}
+	if err := apply(ctx, pool); err != nil {
 		pool.Close()
 		return nil, err
 	}
-	return &Store{Q: Q{db: pool}, pool: pool}, nil
+	return &Store{Q: Q{db: pool}, pool: pool, privateOnly: privateOnly}, nil
 }
 
 // The numbered migrations 00001 to lastLegacyVersion were squashed into the migration baselineVersion, which creates
@@ -107,7 +128,11 @@ const (
 // id is the schema's, so separate schemas (the tests') do not wait on each other. Migrations are named by their UTC
 // creation time and applied out of order: one merged after a later one was released still runs.
 func migrate(ctx context.Context, pool *pgxpool.Pool) error {
-	files, err := fs.Sub(migrations, "migrations")
+	return migrateSchema(ctx, pool, migrations, "migrations", true)
+}
+
+func migrateSchema(ctx context.Context, pool *pgxpool.Pool, source embed.FS, dir string, standard bool) error {
+	files, err := fs.Sub(source, dir)
 	if err != nil {
 		return err
 	}
@@ -115,8 +140,10 @@ func migrate(ctx context.Context, pool *pgxpool.Pool) error {
 	if err := pool.QueryRow(ctx, `SELECT hashtextextended('goose:' || current_schema(), 0)`).Scan(&lockID); err != nil {
 		return fmt.Errorf("migrations: %w", err)
 	}
-	if err := adoptBaseline(ctx, pool, lockID); err != nil {
-		return fmt.Errorf("migrations: %w", err)
+	if standard {
+		if err := adoptBaseline(ctx, pool, lockID); err != nil {
+			return fmt.Errorf("migrations: %w", err)
+		}
 	}
 	locker, err := lock.NewPostgresSessionLocker(lock.WithLockID(lockID), lock.WithLockTimeout(1, 300))
 	if err != nil {
