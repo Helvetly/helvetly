@@ -678,6 +678,9 @@ async function localOperation(data, verifiedReceipt, expenseParent, folderSecret
       }
     })
   }
+  if (data.operation === 'expectedInvoiceReviewRequest') {
+    return read('records', ['invoice-review-request', id])
+  }
   if (data.operation === 'createInvoiceReviewReplyKey') {
     const keys = await devicePair('ML-KEM-768', 'encapsulateKey', 'decapsulateKey', false)
     const signer = await devicePair('ML-DSA-65', 'verify', 'sign', false)
@@ -695,6 +698,10 @@ async function localOperation(data, verifiedReceipt, expenseParent, folderSecret
         publicKey,
       ),
     )
+    const tx = db.transaction('records', 'readwrite')
+    const committed = transactionDone(tx)
+    tx.objectStore('records').put(data.requestId, ['invoice-review-request', id])
+    await committed
     return { publicKey, proof: new Uint8Array(proof).toBase64() }
   }
   if (data.operation === 'decryptInvoiceReviewOpening') {
@@ -1959,7 +1966,15 @@ async function privateNumberUsed(data, tag) {
   if (typeof used !== 'boolean') throw new Error('Invalid number check')
   return used
 }
-async function runOperation(data) {
+async function runOperation(data, reviewLocked = false) {
+  if (
+    !reviewLocked &&
+    ['openInvoiceReviewRequest', 'openInvoiceReviewDecision'].includes(data.operation)
+  ) {
+    const { workspace, record, revision } = data.context
+    const lock = JSON.stringify(['invoice-review-request', workspace, record, revision, data.user])
+    return navigator.locks.request(lock, () => runOperation(data, true))
+  }
   if (data.operation === 'openPublicFileLink') {
     const address = /^([A-Za-z0-9_-]{43})\.([A-Za-z0-9_-]{43})$/.exec(data.fragment)
     if (!address) throw new Error('Invalid private link')
@@ -2825,6 +2840,8 @@ async function runOperation(data) {
     }
     case 'openInvoiceReviewDecision': {
       const { workspace, record, revision } = data.context
+      const requestId = await localOperation({ ...data, operation: 'expectedInvoiceReviewRequest' })
+      if (!requestId) throw new Error('Open the invoice review request in this browser first')
       const { digest } = await runOperation({
         ...data,
         operation: 'readInvoiceDraft',
@@ -2834,18 +2851,19 @@ async function runOperation(data) {
       const stored = JSON.parse(
         new TextDecoder().decode(await readPrivateBytes(await migrationSource(data, path), 16384)),
       )
+      if (stored.requestId !== requestId) throw new Error('The invoice review request changed')
       const openingEnvelope = Uint8Array.fromBase64(stored.openingEnvelope)
       const { decision, opening } = await localOperation({
         ...data,
         operation: 'decryptInvoiceReviewOpening',
-        requestId: stored.requestId,
+        requestId,
         openingEnvelope,
       })
       await localOperation({
         ...data,
         operation: 'verifyInvoiceReview',
         reviewedDigest: digest,
-        requestId: stored.requestId,
+        requestId,
         decision,
         opening,
         openingEnvelope,

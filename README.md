@@ -89,7 +89,9 @@ expenses can be copied. They remain in the legacy system.
 
 Private invoice review requests bind an encrypted draft revision and the workspace's invoice approval
 rules. After changing a policy or its approver groups, submit the revision again and share a new
-invitation. Invitations created before policy binding also need to be reissued. With an enabled
+invitation. Invitations created before policy binding also need to be reissued. The browser records
+the request before reading its decisions. After switching profiles or clearing browser storage,
+submit the same revision in that profile to read its decisions. With an enabled
 invoice approval policy, private issuing remains blocked until it can verify the required quorum.
 
 Eligible manually entered expense drafts can include receipts. The browser preserves eligible

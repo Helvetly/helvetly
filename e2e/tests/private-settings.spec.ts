@@ -459,17 +459,19 @@ test('two profiles with restored keys initialize one private settings revision',
           },
         )
       expect((await openReview('0'.repeat(64))).status()).toBe(404)
-      const openedReview = (await page.evaluate(runNumberingWorker, {
-        workerURL: ownerWorkerURL,
-        bytes: Array.from(key.buffer),
-        message: {
-          operation: 'openInvoiceReviewRequest',
-          context: draft,
-          invoiceId: draft.record,
-          user: ownerSession.user.id,
-          csrfToken: api.csrf,
-        },
-      })) as { requestId: string; digest: string }
+      const openReviewInBrowser = (profile = page) =>
+        profile.evaluate(runNumberingWorker, {
+          workerURL: ownerWorkerURL,
+          bytes: Array.from(key.buffer),
+          message: {
+            operation: 'openInvoiceReviewRequest',
+            context: draft,
+            invoiceId: draft.record,
+            user: ownerSession.user.id,
+            csrfToken: api.csrf,
+          },
+        }) as Promise<{ requestId: string; digest: string }>
+      const openedReview = await openReviewInBrowser()
       expect(openedReview.digest).toBe(reviewedDraft.digest)
       const requestId = openedReview.requestId
       expect(await (await openReview(reviewedDraft.digest)).json()).toBe(requestId)
@@ -741,8 +743,8 @@ test('two profiles with restored keys initialize one private settings revision',
         },
       )
       expect(unauthorized.status()).toBe(404)
-      const readDecision = (expectedReviewerFingerprint: string) =>
-        page.evaluate(runNumberingWorker, {
+      const readDecision = (expectedReviewerFingerprint: string, profile = page) =>
+        profile.evaluate(runNumberingWorker, {
           workerURL: ownerWorkerURL,
           bytes: Array.from(key.buffer),
           message: {
@@ -755,6 +757,9 @@ test('two profiles with restored keys initialize one private settings revision',
           },
         })
       await expect(readDecision('0'.repeat(64))).rejects.toThrow()
+      await expect(readDecision(readerReviewFingerprint, other)).rejects.toThrow()
+      expect((await openReviewInBrowser(other)).requestId).toBe(requestId)
+      expect(await readDecision(readerReviewFingerprint, other)).toBe('reject')
       await draftShare.getByRole('button', { name: 'Read private review' }).click()
       await expect(draftShare.getByRole('status')).toHaveText('Changes requested')
       const retried = (await reviewShared()) as typeof readerReview
