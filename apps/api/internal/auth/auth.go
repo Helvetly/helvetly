@@ -109,6 +109,7 @@ func (s *Service) Register(mux *http.ServeMux) {
 	s.RegisterPrivate(mux)
 	mux.HandleFunc("GET /api/v1/public/ads/measurement", s.adsMeasurement)
 	mux.HandleFunc("POST /api/v1/auth/login-link", s.useLoginLink)
+	mux.HandleFunc("PATCH /api/v1/account", s.SignedIn(s.updateAccount))
 	s.registerAccount(mux)
 }
 
@@ -132,7 +133,6 @@ func (s *Service) RegisterPrivate(mux *http.ServeMux) {
 	mux.HandleFunc("POST /api/v1/account/passkeys/start", s.SignedIn(s.passkeyAddStart))
 	mux.HandleFunc("POST /api/v1/account/passkeys/finish", s.SignedIn(s.passkeyAddFinish))
 	mux.HandleFunc("DELETE /api/v1/account/passkeys/{id}", s.SignedIn(s.deletePasskey))
-	mux.HandleFunc("PATCH /api/v1/account", s.SignedIn(s.updateAccount))
 	mux.HandleFunc("PUT /api/v1/account/language", s.SignedIn(s.setLanguage))
 	mux.HandleFunc("POST /api/v1/auth/two-factor/verify", s.factorVerify)
 }

@@ -109,6 +109,9 @@ func (s *Service) upsertUser(ctx context.Context, q store.Q, id identity) (store
 	now := s.now()
 	email := strings.ToLower(strings.TrimSpace(id.email))
 	name, picture := truncateRunes(strings.TrimSpace(id.name), 200), id.picture
+	if s.db.PrivateOnly() {
+		name, picture = "", ""
+	}
 	if len(picture) > 1000 || !strings.HasPrefix(picture, "https://") {
 		picture = ""
 	}
@@ -132,6 +135,9 @@ func (s *Service) upsertUser(ctx context.Context, q store.Q, id identity) (store
 		}
 	} else if err != nil {
 		return store.User{}, false, err
+	}
+	if s.db.PrivateOnly() {
+		return u, created, nil
 	}
 	if u.Name == "" {
 		u.Name = name

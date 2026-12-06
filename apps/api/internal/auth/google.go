@@ -59,11 +59,15 @@ func (s *Service) googleProvider(ctx context.Context) (*googleClient, error) {
 	if err != nil {
 		return nil, fmt.Errorf("google discovery: %w", err)
 	}
+	scopes := []string{oidc.ScopeOpenID, "email"}
+	if !s.db.PrivateOnly() {
+		scopes = append(scopes, "profile")
+	}
 	s.google = &googleClient{
 		verifier: p.Verifier(&oidc.Config{ClientID: s.cfg.GoogleClientID}),
 		oauth: oauth2.Config{ClientID: s.cfg.GoogleClientID, ClientSecret: s.cfg.GoogleClientSecret,
 			RedirectURL: s.cfg.PublicURL + "/api/v1/auth/google/callback", Endpoint: p.Endpoint(),
-			Scopes: []string{oidc.ScopeOpenID, "email", "profile"}},
+			Scopes: scopes},
 	}
 	return s.google, nil
 }

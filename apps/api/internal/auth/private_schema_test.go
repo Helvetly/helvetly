@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"net/url"
 	"os"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -107,10 +108,26 @@ func TestRegistrationWithPrivateSchema(t *testing.T) {
 	if got := e.session(passkey); got.User.ID != session.User.ID || got.Workspace.ID != session.Workspace.ID {
 		t.Fatalf("passkey selected another account or workspace: %+v", got)
 	}
-	google := e.mustGoogleSignIn(fakeIdentity{Sub: "private-google", Email: "google@example.com", Name: "Google owner"}, "")
+	provider, err := e.svc.googleProvider(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !slices.Equal(provider.oauth.Scopes, []string{"openid", "email"}) {
+		t.Fatalf("compact Google login requested unexpected scopes: %v", provider.oauth.Scopes)
+	}
+	identity := fakeIdentity{Sub: "private-google", Email: "google@example.com", Name: "Google owner"}
+	google := e.mustGoogleSignIn(identity, "")
 	recipient := e.session(google)
 	if recipient.Role != "owner" || recipient.Workspace.ID == session.Workspace.ID {
 		t.Fatalf("Google registration selected wrong workspace: %+v", recipient)
+	}
+
+	e.do(google, http.MethodPatch, "/api/v1/account", map[string]string{"name": "Private name"}, http.StatusNotFound, nil)
+	// Even a provider returning profile claims on later logins cannot write them.
+	e.mustGoogleSignIn(identity, "")
+	var name, avatar string
+	if err := raw.QueryRow(ctx, `SELECT name, avatar_url FROM users WHERE id=$1`, recipient.User.ID).Scan(&name, &avatar); err != nil || name != "" || avatar != "" {
+		t.Fatalf("compact account retained a plaintext profile: %v", err)
 	}
 
 	var tables int
