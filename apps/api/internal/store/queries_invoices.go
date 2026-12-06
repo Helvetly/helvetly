@@ -788,7 +788,7 @@ func (q Q) CloseLegacyNumbering(ctx context.Context, workspace, expectedDigest s
 	err = q.db.QueryRow(ctx, `WITH expected AS (SELECT DISTINCT unnest($2::bytea[]) AS tag)
 		SELECT (SELECT count(*) FROM expected) = (SELECT count(DISTINCT number) FROM invoices WHERE workspace_id=$1)
 		AND NOT EXISTS (SELECT FROM expected e WHERE NOT EXISTS (
-			SELECT FROM private_legacy_invoice_numbers n WHERE n.workspace_id=$1 AND n.number_tag=e.tag))`,
+			SELECT FROM private_record_revisions n WHERE n.workspace_id=$1 AND n.read_resource='legacy-invoice-number' AND n.invoice_number_tag=e.tag))`,
 		workspace, expectedTags).Scan(&complete)
 	if err != nil || !complete {
 		return false, err

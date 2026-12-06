@@ -193,12 +193,15 @@ func (q Q) ReserveLegacyInvoiceNumber(ctx context.Context, workspace string, tag
 	if err := q.lockPrivateNumber(ctx, workspace, tag); err != nil {
 		return false, err
 	}
-	var issued bool
-	if err := q.db.QueryRow(ctx, `SELECT EXISTS(SELECT FROM private_record_revisions WHERE workspace_id=$1 AND invoice_number_tag=$2)`, workspace, tag).Scan(&issued); err != nil || issued {
-		return false, err
-	}
-	_, err := q.db.Exec(ctx, `INSERT INTO private_legacy_invoice_numbers(workspace_id,number_tag) VALUES ($1,$2) ON CONFLICT DO NOTHING`, workspace, tag)
-	return err == nil, err
+	var reserved bool
+	err := q.db.QueryRow(ctx, `WITH inserted AS (
+		INSERT INTO private_record_revisions(workspace_id,record_id,revision_id,read_resource,invoice_number_tag)
+		VALUES ($1,gen_random_uuid(),gen_random_uuid(),'legacy-invoice-number',$2)
+		ON CONFLICT DO NOTHING RETURNING 1
+	)
+	SELECT EXISTS(SELECT FROM inserted) OR EXISTS(SELECT FROM private_record_revisions
+		WHERE workspace_id=$1 AND invoice_number_tag=$2 AND read_resource='legacy-invoice-number')`, workspace, tag).Scan(&reserved)
+	return reserved, err
 }
 
 // AppendGrantedInvoiceRevision serializes against revocation and uses the unique
@@ -227,7 +230,7 @@ func (q Q) AppendGrantedInvoiceRevision(ctx context.Context, workspace, user, re
 		}
 	}
 	tag, err := q.db.Exec(ctx, `WITH appended AS (INSERT INTO private_record_revisions(workspace_id,created_by,record_id,parent_revision_id,revision_id,envelope,read_resource,invoice_number_tag)
- SELECT $1,$2,$3,$4,$5,$6,'invoices',$7 WHERE NOT EXISTS (SELECT FROM private_legacy_invoice_numbers WHERE workspace_id=$1 AND number_tag=$7) AND NOT EXISTS (
+ SELECT $1,$2,$3,$4,$5,$6,'invoices',$7 WHERE NOT EXISTS (
 			SELECT 1 FROM private_record_revisions WHERE workspace_id=$1 AND record_id=$3 AND invoice_number_tag IS NOT NULL)
 		ON CONFLICT DO NOTHING RETURNING workspace_id,record_id,parent_revision_id)
  UPDATE private_record_revisions r SET read_resource='invoices' FROM appended a WHERE (r.workspace_id,r.record_id,r.revision_id)=(a.workspace_id,a.record_id,a.parent_revision_id)`, workspace, user, record, parent, revision, envelope, numberTag)
@@ -490,8 +493,7 @@ func (q Q) privateInvoiceApprovalMinimums(ctx context.Context, workspace string)
 // The final claim repeats this check under the number lock.
 func (q Q) PrivateInvoiceNumberUsed(ctx context.Context, workspace, user string, tag []byte) (bool, error) {
 	var used bool
-	err := q.db.QueryRow(ctx, `SELECT EXISTS(SELECT FROM private_legacy_invoice_numbers WHERE workspace_id=$1 AND number_tag=$3)
-		OR EXISTS(SELECT FROM private_record_revisions WHERE workspace_id=$1 AND invoice_number_tag=$3)`+privateNumberingFrom,
+	err := q.db.QueryRow(ctx, `SELECT EXISTS(SELECT FROM private_record_revisions WHERE workspace_id=$1 AND invoice_number_tag=$3)`+privateNumberingFrom,
 		workspace, user, tag).Scan(&used)
 	return used, err
 }

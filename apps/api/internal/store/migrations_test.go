@@ -321,6 +321,45 @@ func TestBaselineSchemaRules(t *testing.T) {
 	}
 }
 
+func TestConsolidatePrivateInvoiceNumberReservations(t *testing.T) {
+	p, db := migrationProvider(t)
+	ctx := t.Context()
+	const previous = 20261206093310
+	if _, err := p.UpTo(ctx, previous); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := db.Exec(ctx, `
+		INSERT INTO workspaces(id,name,created_at) VALUES ('ws','Workspace',now());
+		INSERT INTO private_legacy_invoice_numbers(workspace_id,number_tag) VALUES ('ws',decode(repeat('ab',32),'hex'));
+	`); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := p.Up(ctx); err != nil {
+		t.Fatal(err)
+	}
+	var migrated bool
+	if err := db.QueryRow(ctx, `SELECT to_regclass('private_legacy_invoice_numbers') IS NULL AND EXISTS(
+		SELECT FROM private_record_revisions WHERE workspace_id='ws' AND read_resource='legacy-invoice-number'
+		AND invoice_number_tag=decode(repeat('ab',32),'hex') AND envelope IS NULL)`).Scan(&migrated); err != nil || !migrated {
+		t.Fatalf("legacy reservation moved and table removed: %t (%v)", migrated, err)
+	}
+	tag, err := db.Exec(ctx, `INSERT INTO private_record_revisions
+		(workspace_id,record_id,revision_id,read_resource,invoice_number_tag,envelope)
+		VALUES ('ws',gen_random_uuid(),gen_random_uuid(),'invoices',decode(repeat('ab',32),'hex'),decode(repeat('00',1117),'hex'))
+		ON CONFLICT DO NOTHING`)
+	if err != nil || tag.RowsAffected() != 0 {
+		t.Fatalf("historical number was available for issue: %v (%v)", tag, err)
+	}
+	if _, err := p.DownTo(ctx, previous); err != nil {
+		t.Fatal(err)
+	}
+	var restored bool
+	if err := db.QueryRow(ctx, `SELECT EXISTS(SELECT FROM private_legacy_invoice_numbers
+		WHERE workspace_id='ws' AND number_tag=decode(repeat('ab',32),'hex'))`).Scan(&restored); err != nil || !restored {
+		t.Fatalf("legacy reservation restored on downgrade: %t (%v)", restored, err)
+	}
+}
+
 func TestPrivateInvoiceNumberClaims(t *testing.T) {
 	ctx := context.Background()
 	p, pool := migrationProvider(t)

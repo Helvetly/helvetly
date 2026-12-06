@@ -147,7 +147,7 @@ func TestPrivateRecordHTTP(t *testing.T) {
 		call(owner, "PUT", owner.csrf, 204, tags)
 	}
 	var claims int
-	if err := raw.QueryRow(t.Context(), "SELECT count(*) FROM private_legacy_invoice_numbers WHERE workspace_id=$1", ws).Scan(&claims); err != nil || claims != 1 {
+	if err := raw.QueryRow(t.Context(), "SELECT count(*) FROM private_record_revisions WHERE workspace_id=$1 AND read_resource='legacy-invoice-number'", ws).Scan(&claims); err != nil || claims != 1 {
 		t.Fatalf("historical claims: %d, %v", claims, err)
 	}
 	path = recordPath

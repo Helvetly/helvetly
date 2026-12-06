@@ -28,7 +28,7 @@ var WorkspaceExportTables = []ExportTable{
 		'scopes', m.scopes, 'joined_at', m.created_at, 'private_review_fingerprint', m.private_review_fingerprint)
 		FROM workspace_members m JOIN users u ON u.id = m.user_id WHERE m.workspace_id = $1`},
 	own("clients"), own("client_contacts"), own("self_billing_agreements"), own("products"),
-	own("private_record_revisions"), own("private_legacy_invoice_numbers"), own("private_revision_grants"), own("private_invoice_review_decisions"),
+	own("private_record_revisions"), own("private_revision_grants"), own("private_invoice_review_decisions"),
 	own("private_folder_document_grants"),
 	{"private_document_member_grants", `SELECT to_jsonb(g) FROM private_document_member_grants g
 		JOIN documents d ON d.id=g.document_id WHERE d.workspace_id=$1 AND NOT d.hr_private AND g.object_digest=d.sha256`},
