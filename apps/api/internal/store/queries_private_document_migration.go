@@ -165,7 +165,7 @@ SELECT EXISTS(SELECT FROM queued)`, workspace, source.ID, source.ObjectKey, encr
 		return changed, err
 	}
 	for _, link := range links {
-		tag, err := q.db.Exec(ctx, `UPDATE document_share_links SET token_hash=$4,private_grant=$5,private_object_key=$6
+		tag, err := q.db.Exec(ctx, `UPDATE document_share_links SET token_hash=$4,private_grant=$5,private_object_key=$6,recoverable=true
 			WHERE workspace_id=$1 AND document_id=$2 AND id=$3 AND used_at IS NULL AND private_grant IS NULL
 			  AND (expires_at IS NULL OR expires_at>$7) AND token_hash<>$4`,
 			workspace, source.ID, link.ID, link.TokenHash, link.Grant, encrypted.ObjectKey, now)

@@ -970,6 +970,7 @@ export type DocumentShareLink = {
   expires_at: string | null
   single_use: boolean
   used_at: string | null
+  recoverable?: boolean
 }
 
 /** A document's share with one participant of a company client (only their portal session sees it). */

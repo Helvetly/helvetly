@@ -1,4 +1,5 @@
 {
+  "expenseMigrationRotateLinks": "Actieve openbare links naar deze bonnen werken daarna niet meer. Stuur de nieuwe links naar de ontvangers.",
   "documentSharePrivateOpenFailed": "Kan het gedeelde bestand niet openen. Controleer of de link volledig en nog actief is.",
   "expenseDraftMigrateBody": "Het oorspronkelijke uitgavenconcept wordt uit de actieve database verwijderd. Onversleutelde bonbestanden worden ingepland voor verwijdering. Kopieën blijven op hun plek in Documenten. Bewaar het ontgrendelbestand en de gecontroleerde back-up.",
   "expenseMigrationCopy": "Versleutelde kopie opgeslagen. De verwijdering van het origineel is nog niet bevestigd.",

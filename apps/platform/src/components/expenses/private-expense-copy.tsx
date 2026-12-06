@@ -23,9 +23,12 @@ export function PrivateExpenseCopy({ expenseId, draft }: { expenseId: string; dr
     key: File
     context: { workspace: string; record: string; revision: string }
     recipients: ReceiptRecipient[]
+    hasPublicLinks: boolean
   }>()
   const [credentials, setCredentials] = useState<ReceiptCredentials[]>([])
   const [senderFingerprint, setSenderFingerprint] = useState('')
+  const [rotatedLinks, setRotatedLinks] = useState<{ id: string; fragment: string }[]>([])
+  const completed = Boolean(senderFingerprint || rotatedLinks.length)
   const [link, setLink] = useState('')
   const ready = verified?.recipients.every((_, index) => {
     const key = credentials[index]
@@ -52,13 +55,15 @@ export function PrivateExpenseCopy({ expenseId, draft }: { expenseId: string; dr
         expenseId,
         csrfToken: getCsrfToken(),
         backup: await backup.arrayBuffer(),
+        allowReceiptLinkRotation: verified.hasPublicLinks,
         receiptRecipients: verified.recipients.map((recipient, index) => ({
           ...recipient,
           ...credentials[index],
         })),
-      })) as { senderFingerprint?: string }
-      if (result.senderFingerprint) {
-        setSenderFingerprint(result.senderFingerprint)
+      })) as { senderFingerprint?: string; rotatedLinks: { id: string; fragment: string }[] }
+      if (result.senderFingerprint || result.rotatedLinks.length) {
+        setSenderFingerprint(result.senderFingerprint ?? '')
+        setRotatedLinks(result.rotatedLinks)
         setVerified(undefined)
         setCredentials([])
       } else window.location.assign(link)
@@ -89,16 +94,16 @@ export function PrivateExpenseCopy({ expenseId, draft }: { expenseId: string; dr
       if (backup && draft && session.role === 'owner') {
         if (backup.size > 65536) throw new Error('Invalid key backup')
         const context = { workspace: session.workspace.id, ...address }
-        const recipients = (await privateFileRequest(key, {
+        const { recipients, hasPublicLinks } = (await privateFileRequest(key, {
           operation: 'verifyExpenseDraftCopy',
           context,
           user: session.user.id,
           expenseId,
           backup: await backup.arrayBuffer(),
           includeReceiptRecipients: true,
-        })) as ReceiptRecipient[]
+        })) as { recipients: ReceiptRecipient[]; hasPublicLinks: boolean }
         setCredentials(recipients.map(() => ({ publicKey: '', fingerprint: '' })))
-        setVerified({ key, context, recipients })
+        setVerified({ key, context, recipients, hasPublicLinks })
         setMessage(translate('draftRecoveryVerified'))
       }
     } catch {
@@ -111,7 +116,7 @@ export function PrivateExpenseCopy({ expenseId, draft }: { expenseId: string; dr
     <details className="px-4 py-2">
       <summary>{translate('copyEncryptedExpense')}</summary>
       <p>{translate('encryptedCopySourceAccess')}</p>
-      {draft && session?.role === 'owner' && !senderFingerprint && (
+      {draft && session?.role === 'owner' && !completed && (
         <label>
           {translate('draftRecoveryBackup')}
           <Input
@@ -125,7 +130,7 @@ export function PrivateExpenseCopy({ expenseId, draft }: { expenseId: string; dr
           />
         </label>
       )}
-      {!senderFingerprint && (
+      {!completed && (
         <label>
           {translate('unlockFile')}
           <Input
@@ -191,7 +196,10 @@ export function PrivateExpenseCopy({ expenseId, draft }: { expenseId: string; dr
         <ConfirmDialog
           tone="destructive"
           title={translate('draftMigrate')}
-          body={translate('expenseDraftMigrateBody')}
+          body={
+            translate('expenseDraftMigrateBody') +
+            (verified?.hasPublicLinks ? ' ' + translate('expenseMigrationRotateLinks') : '')
+          }
           confirmLabel={translate('draftMigrateConfirm')}
           onDecide={(approved) => {
             setConfirm(false)
@@ -200,6 +208,17 @@ export function PrivateExpenseCopy({ expenseId, draft }: { expenseId: string; dr
         />
       )}
       {link && <a href={link}>{translate('openDraftSnapshot')}</a>}
+      {rotatedLinks.length > 0 && <p>{translate('documentShareSaveLink')}</p>}
+      {rotatedLinks.map(({ id, fragment }) => (
+        <label key={id}>
+          {translate('documentShareLinkMode')}
+          <Input
+            readOnly
+            value={new URL('/share#' + fragment, window.location.origin).href}
+            onFocus={(event) => event.currentTarget.select()}
+          />
+        </label>
+      ))}
     </details>
   )
 }

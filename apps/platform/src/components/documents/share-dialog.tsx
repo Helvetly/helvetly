@@ -646,10 +646,20 @@ function LinkMode({ subject, privateShare }: { subject: Subject; privateShare: b
   const refreshLinks = () => queryClient.invalidateQueries({ queryKey: shareLinkKeys(fileId) })
   const makeLink = useMutation({
     gcTime: 0,
-    mutationFn: async () => {
+    mutationFn: async (restoreId?: string) => {
       const seconds = expiryChoices(true).find((choice) => choice.value === expiry)?.seconds
       if (privateShare) {
         if (!unlock || !session) throw new Error(translate('privateRecipientCredentials'))
+        if (restoreId) {
+          const fragment = (await privateFileRequest(unlock, {
+            operation: 'restoreReceiptLink',
+            context: { workspace: session.workspace.id },
+            user: session.user.id,
+            documentId: fileId,
+            linkId: restoreId,
+          })) as string
+          return { id: restoreId, url: new URL(`/share#${fragment}`, window.location.origin).href }
+        }
         const link = (await privateFileRequest(unlock, {
           operation: 'createPublicFileLink',
           context: { workspace: session.workspace.id },
@@ -758,6 +768,11 @@ function LinkMode({ subject, privateShare }: { subject: Subject; privateShare: b
                 url={created?.id === link.id ? created.url : undefined}
                 pending={revoke.isPending && revoke.variables === link.id}
                 onRevoke={() => revoke.mutate(link.id)}
+                onRestore={
+                  privateShare && link.recoverable && canCreate
+                    ? () => makeLink.mutate(link.id)
+                    : undefined
+                }
               />
             ))}
           </ul>
@@ -778,12 +793,14 @@ function ShareLinkRow({
   url,
   pending,
   onRevoke,
+  onRestore,
 }: {
   link: DocumentShareLink
   /** Known only right after the link was made: the server keeps a hash of its token. */
   url?: string
   pending: boolean
   onRevoke: () => void
+  onRestore?: () => void
 }) {
   const [openedAt] = useState(() => Date.now())
   const expired = link.expires_at && new Date(link.expires_at).getTime() <= openedAt
@@ -828,6 +845,11 @@ function ShareLinkRow({
             <Copy />
           </Button>
         </Tip>
+      )}
+      {!url && onRestore && !done && (
+        <Button type="button" variant="ghost" onClick={onRestore}>
+          {translate('restore')}
+        </Button>
       )}
       <Tip label={translate('documentShareRevokeLink')}>
         <Button

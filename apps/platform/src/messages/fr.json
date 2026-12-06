@@ -1,4 +1,5 @@
 {
+  "expenseMigrationRotateLinks": "Les liens publics actifs vers ces justificatifs cesseront de fonctionner. Envoyez les nouveaux liens aux destinataires.",
   "documentSharePrivateOpenFailed": "Impossible d’ouvrir le fichier partagé. Vérifiez que le lien est complet et encore valide.",
   "expenseDraftMigrateBody": "Le brouillon de dépense sera supprimé de la base active et la suppression des justificatifs non chiffrés sera planifiée. Les copies gardent leur emplacement dans les Documents. Conservez le fichier de déverrouillage et la sauvegarde vérifiée.",
   "expenseMigrationCopy": "Copie chiffrée enregistrée. La suppression de l’original reste à confirmer.",

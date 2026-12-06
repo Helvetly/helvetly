@@ -8,11 +8,12 @@ import (
 )
 
 type DocumentShareLink struct {
-	ID        string     `json:"id"`
-	CreatedAt time.Time  `json:"created_at"`
-	ExpiresAt *time.Time `json:"expires_at"`
-	SingleUse bool       `json:"single_use"`
-	UsedAt    *time.Time `json:"used_at"`
+	ID          string     `json:"id"`
+	CreatedAt   time.Time  `json:"created_at"`
+	ExpiresAt   *time.Time `json:"expires_at"`
+	SingleUse   bool       `json:"single_use"`
+	UsedAt      *time.Time `json:"used_at"`
+	Recoverable bool       `json:"recoverable,omitempty"`
 }
 
 func (q Q) CreateDocumentShareLink(ctx context.Context, workspaceID, documentID string, link DocumentShareLink, hash, grant []byte, objectKey string) error {
@@ -26,7 +27,7 @@ func (q Q) CreateDocumentShareLink(ctx context.Context, workspaceID, documentID 
 }
 
 func (q Q) DocumentShareLinks(ctx context.Context, workspaceID, documentID string) ([]DocumentShareLink, error) {
-	rows, err := q.db.Query(ctx, `SELECT l.id, l.created_at, l.expires_at, l.single_use, l.used_at
+	rows, err := q.db.Query(ctx, `SELECT l.id, l.created_at, l.expires_at, l.single_use, l.used_at, l.recoverable
 		FROM document_share_links l JOIN documents d ON d.id = l.document_id AND d.workspace_id = l.workspace_id
 		WHERE l.workspace_id = $1 AND l.document_id = $2 AND d.deleted_at IS NULL AND NOT d.hr_private
 		ORDER BY l.created_at DESC, l.id`, workspaceID, documentID)

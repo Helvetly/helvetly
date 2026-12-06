@@ -876,7 +876,11 @@ for (const sharing of ['direct', 'folder']) {
   })
 }
 
-test('verify a draft receipt backup against the current source bytes', async ({ page, api }) => {
+test('verify a draft receipt backup and replace its public link', async ({
+  page,
+  api,
+  browser,
+}) => {
   test.skip(
     process.env.NEXT_PUBLIC_PRIVATE_FILE_UPLOADS !== '1',
     'Requires private workspace build',
@@ -894,6 +898,10 @@ test('verify a draft receipt backup against the current source bytes', async ({ 
   })
   await expect(upload).toBeOK()
   const files = (await upload.json()).data as { id: string }[]
+  const documents = await api.request.get('/api/v1/documents?search=' + receipt.name)
+  await expect(documents).toBeOK()
+  const [linked] = (await documents.json()).data
+  const old = await api.save('/documents/' + linked.id + '/share-links', { single_use: true })
   const receiptRoute = '**' + expensePath + '/receipts/' + files[0]!.id
   const key = { name: 'unlock.key', mimeType: 'application/octet-stream', buffer: randomBytes(32) }
   const openCopy = async () => {
@@ -937,21 +945,25 @@ test('verify a draft receipt backup against the current source bytes', async ({ 
   const source = await api.request.get(expensePath + '/receipts')
   await expect(source).toBeOK()
   expect((await source.json()).data).toHaveLength(1)
-  const documents = await api.request.get('/api/v1/documents?search=' + receipt.name)
-  await expect(documents).toBeOK()
-  const [linked] = (await documents.json()).data
   await copy.getByRole('button', { name: 'Finish private migration' }).click()
   const [cutover] = await Promise.all([
     page.waitForResponse((response) => response.url().endsWith(expensePath + '/private-migration')),
     page.getByRole('button', { name: 'Delete the original draft', exact: true }).click(),
   ])
   expect(cutover.status()).toBe(202)
-  await expect(page).toHaveURL(/\/expenses\/snapshot\/?#/)
+  const replacement = copy.getByLabel('Share by link')
+  await expect(replacement).toHaveValue(/\/share#[A-Za-z0-9_-]{43}\.[A-Za-z0-9_-]{43}$/)
+  const replacementUrl = await replacement.inputValue()
   expect((await api.request.get(expensePath)).status()).toBe(404)
+  const oldResponse = await api.request.post('/api/v1/public/document-share/download', {
+    form: { token: String(old.token) },
+  })
+  expect(oldResponse.status()).toBe(404)
   const document = await api.read('/documents/' + linked.id)
   expect(document.folder_id).toBe(linked.folder_id)
   expect(document.name).toMatch(/^[a-f0-9-]+\.[a-f0-9-]+\.json$/)
   expect(document.links).toHaveLength(0)
+  await copy.getByRole('link', { name: 'Open encrypted snapshot' }).click()
   await page.locator('input[name=key]').setInputFiles(key)
   await page.locator('form button[type=submit]').click()
   const saved = page.getByRole('link', { name: receipt.name })
@@ -966,6 +978,34 @@ test('verify a draft receipt backup against the current source bytes', async ({ 
       ),
     ),
   ).toEqual(receipt.buffer)
+
+  await page.goto(`/documents?folder=${document.folder_id}`)
+  await page.getByRole('button', { name: 'Share ' + document.name, exact: true }).click()
+  const sharing = page.getByRole('dialog', { name: 'Share document' })
+  await sharing.getByRole('radio', { name: 'Share by link' }).check()
+  await sharing
+    .getByRole('form', { name: 'Create link' })
+    .getByLabel('Unlock file')
+    .setInputFiles(key)
+  await sharing.getByRole('button', { name: 'Restore', exact: true }).click()
+  await expect(sharing.getByRole('textbox', { name: 'Share by link' })).toHaveValue(replacementUrl)
+  const guest = await browser.newContext()
+  try {
+    const recipient = await guest.newPage()
+    await recipient.goto(replacementUrl)
+    const [download] = await Promise.all([
+      recipient.waitForEvent('download'),
+      recipient.getByRole('button', { name: 'Download' }).click(),
+    ])
+    expect(download.suggestedFilename()).toBe(receipt.name)
+    expect(await readFile((await download.path())!)).toEqual(receipt.buffer)
+    await recipient.getByRole('button', { name: 'Download' }).click()
+    await expect(recipient.getByRole('alert').filter({ hasText: /shared file/ })).toContainText(
+      'Could not open the shared file',
+    )
+  } finally {
+    await guest.close()
+  }
 })
 
 test('copy a booked expense with a multipart receipt and reopen the verified snapshot', async ({

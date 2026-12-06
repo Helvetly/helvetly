@@ -1,4 +1,5 @@
 {
+  "expenseMigrationRotateLinks": "I link pubblici attivi a questi giustificativi smetteranno di funzionare. Invia i nuovi link ai destinatari.",
   "documentSharePrivateOpenFailed": "Impossibile aprire il file condiviso. Verifica che il link sia completo e ancora attivo.",
   "expenseDraftMigrateBody": "La bozza di spesa verrà rimossa dal database attivo e verrà programmata l’eliminazione dei file dei giustificativi non cifrati. Le copie mantengono la loro posizione nei Documenti. Conserva il file di sblocco e il backup verificato.",
   "expenseMigrationCopy": "Copia cifrata salvata. La rimozione dell’originale è ancora da confermare.",

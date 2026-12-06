@@ -108,6 +108,42 @@ function decodePrivateFile(plaintext) {
   })
 }
 
+async function rotatedReceiptLink(data, document, id) {
+  if (
+    !/^doc_[A-Za-z0-9_-]+$/.test(document) ||
+    !/^dsl_[A-Za-z0-9_-]+$/.test(id) ||
+    !/^[A-Za-z0-9_-]+$/.test(data.context.workspace) ||
+    !/^[A-Za-z0-9_-]+$/.test(data.user) ||
+    !(data.keyFile instanceof File) ||
+    data.keyFile.size !== 32
+  )
+    throw new Error('Invalid receipt link scope')
+  const unlock = new Uint8Array(await data.keyFile.arrayBuffer())
+  try {
+    const key = await crypto.subtle.importKey('raw', unlock, 'HKDF', false, ['deriveBits'])
+    const bytes = new Uint8Array(
+      await crypto.subtle.deriveBits(
+        {
+          name: 'HKDF',
+          hash: 'SHA-256',
+          salt: new TextEncoder().encode('helvetly/receipt-link/v1'),
+          info: new TextEncoder().encode(
+            JSON.stringify([data.context.workspace, data.user, document, id]),
+          ),
+        },
+        key,
+        512,
+      ),
+    )
+    const token = bytes.subarray(0, 32)
+    const secret = bytes.subarray(32)
+    const base64 = { alphabet: 'base64url', omitPadding: true }
+    return { token, secret, fragment: token.toBase64(base64) + '.' + secret.toBase64(base64) }
+  } finally {
+    unlock.fill(0)
+  }
+}
+
 async function localOperation(data, verifiedReceipt, expenseParent) {
   const db = await (storage ??= openStorage())
   const { workspace, record, revision } = data.context
@@ -1577,6 +1613,32 @@ async function localOperation(data, verifiedReceipt, expenseParent) {
         senderFingerprint = new Uint8Array(await crypto.subtle.digest('SHA-256', sender)).toHex()
         form.append('grants', JSON.stringify(recipients))
       }
+      if (data.receiptDocumentVersion && data.receiptLinkIds?.length) {
+        const links = await Promise.all(
+          data.receiptLinkIds.map(async (id) => {
+            const { token, secret } = await rotatedReceiptLink(data, data.documentId, id)
+            try {
+              const tokenHash = await crypto.subtle.digest('SHA-256', token)
+              const grant = await wrapPublicFileKey(
+                keys.privateKey,
+                data.documentId,
+                encryptionContext,
+                envelope,
+                secret,
+              )
+              return {
+                id,
+                token_hash: new Uint8Array(tokenHash).toBase64(),
+                grant: grant.toBase64(),
+              }
+            } finally {
+              token.fill(0)
+              secret.fill(0)
+            }
+          }),
+        )
+        form.append('links', JSON.stringify(links))
+      }
       if (data.folderId) form.append('folder_id', data.folderId)
       form.append(
         client || receiptExpense ? 'files[]' : 'file',
@@ -1905,11 +1967,27 @@ async function runOperation(data) {
   ]))
   let result
   switch (data.operation) {
+    case 'restoreReceiptLink': {
+      await localOperation({ ...data, operation: 'downloadFile' })
+      const link = await rotatedReceiptLink(data, data.documentId, data.linkId)
+      link.token.fill(0)
+      link.secret.fill(0)
+      result = link.fragment
+      break
+    }
     case 'migrateReceiptDocument': {
       const { workspace } = data.context
       if (typeof data.documentId !== 'string' || !/^doc_[A-Za-z0-9_-]+$/.test(data.documentId))
         throw new Error('Invalid receipt document')
       const recipients = data.receiptRecipients ?? []
+      const links = data.receiptLinkIds ?? []
+      if (
+        !Array.isArray(links) ||
+        links.length > 100 ||
+        new Set(links).size !== links.length ||
+        links.some((id) => typeof id !== 'string' || !/^dsl_[A-Za-z0-9_-]+$/.test(id))
+      )
+        throw new Error('Invalid receipt document links')
       if (
         !Array.isArray(recipients) ||
         recipients.length > 100 ||
@@ -2733,23 +2811,31 @@ async function runOperation(data) {
         })),
       ]
       if (data.includeReceiptRecipients && !finalize && !data.returnVersion) {
-        result = manifest.receipts.length
-          ? [
-              ...new Map(
-                (await inventory())
-                  .flatMap(recipientsOf)
-                  .map((recipient) => [
-                    JSON.stringify([recipient.client, recipient.participant]),
-                    recipient,
-                  ]),
-              ).values(),
-            ]
-          : []
+        const documents = manifest.receipts.length ? await inventory() : []
+        result = {
+          recipients: [
+            ...new Map(
+              documents
+                .flatMap(recipientsOf)
+                .map((recipient) => [
+                  JSON.stringify([recipient.client, recipient.participant]),
+                  recipient,
+                ]),
+            ).values(),
+          ],
+          hasPublicLinks: documents.some((document) => document.public_links.length),
+        }
         break
       }
       let senderFingerprint
+      const rotatedLinks = []
       if (finalize && manifest.receipts.length) {
         const documents = await inventory()
+        if (
+          !data.allowReceiptLinkRotation &&
+          documents.some((document) => !document.migrated && document.public_links.length)
+        )
+          throw new Error('Public receipt links require confirmation')
         if (
           !Array.isArray(documents) ||
           documents.some(({ receipt }) => !receiptDigests.has(receipt))
@@ -2799,6 +2885,7 @@ async function runOperation(data) {
               documentId: document.id,
               expectedReceiptDigest,
               receiptRecipients: recipientsByDocument[index],
+              receiptLinkIds: document.public_links.map(({ id }) => id),
             })
           const file = await localOperation({
             ...data,
@@ -2811,6 +2898,18 @@ async function runOperation(data) {
           ).toHex()
           if (digest !== expectedReceiptDigest)
             throw new Error('Encrypted document differs from its receipt')
+          const links = document.public_links.filter(
+            (link) => !document.migrated || link.recoverable,
+          )
+          const recovered = await Promise.all(
+            links.map(async ({ id }) => {
+              const link = await rotatedReceiptLink(data, document.id, id)
+              link.token.fill(0)
+              link.secret.fill(0)
+              return { id, fragment: link.fragment }
+            }),
+          )
+          rotatedLinks.push(...recovered)
         }
         version = await runOperation({
           ...data,
@@ -2819,12 +2918,20 @@ async function runOperation(data) {
         })
         if (
           JSON.stringify(await inventory()) !==
-          JSON.stringify(documents.map((document) => ({ ...document, migrated: true })))
+          JSON.stringify(
+            documents.map((document) => ({
+              ...document,
+              migrated: true,
+              public_links: document.migrated
+                ? document.public_links
+                : document.public_links.map((link) => ({ ...link, recoverable: true })),
+            })),
+          )
         )
           throw new Error('Linked documents changed during migration')
       }
       if (finalize) await submitDraftMigration(data, path, version, opened.digest)
-      result = data.returnVersion ? version : finalize ? { senderFingerprint } : true
+      result = data.returnVersion ? version : finalize ? { senderFingerprint, rotatedLinks } : true
       break
     }
     case 'readExpenseSnapshot':

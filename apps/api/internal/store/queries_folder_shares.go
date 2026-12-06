@@ -121,7 +121,7 @@ func (q Q) CreateFolderShareLink(ctx context.Context, workspaceID, folderID stri
 }
 
 func (q Q) FolderShareLinks(ctx context.Context, workspaceID, folderID string) ([]DocumentShareLink, error) {
-	rows, err := q.db.Query(ctx, `SELECT id, created_at, expires_at, false, NULL::timestamptz FROM folder_share_links
+	rows, err := q.db.Query(ctx, `SELECT id, created_at, expires_at, false, NULL::timestamptz, false FROM folder_share_links
 		WHERE workspace_id = $1 AND folder_id = $2 ORDER BY created_at DESC, id`, workspaceID, folderID)
 	if err != nil {
 		return nil, err
