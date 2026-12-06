@@ -3355,13 +3355,18 @@ self.addEventListener('message', async ({ data, ports }) => {
   if (!reply) return
   try {
     const result = await runOperation(data)
-    reply.postMessage({ result })
+    reply.postMessage({ result }, [])
   } catch (error) {
-    reply.postMessage({
-      error:
-        error instanceof RevisionConflict ? 'revision_conflict' : 'Private record operation failed',
-      ...(error instanceof RevisionConflict && { address: error.address }),
-    })
+    reply.postMessage(
+      {
+        error:
+          error instanceof RevisionConflict
+            ? 'revision_conflict'
+            : 'Private record operation failed',
+        ...(error instanceof RevisionConflict && { address: error.address }),
+      },
+      [],
+    )
   } finally {
     reply.close()
   }

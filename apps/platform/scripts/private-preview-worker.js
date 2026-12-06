@@ -17,17 +17,20 @@ self.addEventListener('message', async ({ data, ports: [reply] }) => {
     await ready
     if (pdf) {
       const bytes = helvetlyDraftPDF(JSON.stringify(data))
-      reply.postMessage(bytes ? new File([bytes], 'draft.pdf', { type: 'application/pdf' }) : null)
+      reply.postMessage(
+        bytes ? new File([bytes], 'draft.pdf', { type: 'application/pdf' }) : null,
+        [],
+      )
       return
     }
     if (data.operation === 'invoiceNumber') {
-      reply.postMessage(helvetlyInvoiceNumber(JSON.stringify(data)))
+      reply.postMessage(helvetlyInvoiceNumber(JSON.stringify(data)), [])
       return
     }
     const result = helvetlyInvoicePreview(JSON.stringify(data))
-    reply.postMessage(result === null ? null : JSON.parse(result))
+    reply.postMessage(result === null ? null : JSON.parse(result), [])
   } catch {
-    reply.postMessage(null)
+    reply.postMessage(null, [])
   } finally {
     reply.close()
   }

@@ -4,7 +4,33 @@ import { readFile, writeFile } from 'node:fs/promises'
 
 import type { BrowserContext, Page } from '@playwright/test'
 
-import { expect, join, portalPath, portalURL, signInToPortal, test } from './fixtures'
+import {
+  runSequentially,
+  expect,
+  join,
+  portalPath,
+  portalURL,
+  signInToPortal,
+  test,
+} from './fixtures'
+
+const descriptions = (lines: { description: string | null }[]) =>
+  lines.map((line) => line.description)
+
+const serveWorker = (context: BrowserContext) =>
+  context.route(
+    /\/__receipt_worker\/private-(record\.worker|envelope|response)\.mjs$/,
+    async (route) => {
+      const moduleName = new URL(route.request().url()).pathname.split('/').at(-1)
+      await route.fulfill({
+        contentType: 'text/javascript',
+        body: await readFile(new URL('../../packages/ui/src/lib/' + moduleName, import.meta.url)),
+      })
+    },
+  )
+
+const names = (archive: string) =>
+  execFileSync('unzip', ['-Z1', archive], { encoding: 'utf8' }).trim().split('\n').toSorted()
 
 type UnlockFile = { name: string; mimeType: string; buffer: Buffer }
 
@@ -100,7 +126,7 @@ test('resume an encrypted expense after reloading a failed save', async ({
   expect(bytes.includes(receipt.buffer.toString('base64'))).toBe(false)
   const links = page.getByRole('link', { name: receipt.name })
   await expect(links).toHaveCount(receipts.length)
-  for (const [index, original] of receipts.entries()) {
+  await runSequentially(receipts.entries(), async ([index, original]) => {
     const content = await links
       .nth(index)
       .evaluate(async (a) =>
@@ -109,7 +135,7 @@ test('resume an encrypted expense after reloading a failed save', async ({
         ),
       )
     expect(Buffer.from(content)).toEqual(original.buffer)
-  }
+  })
   expect(bytes.includes(key.buffer)).toBe(false)
   await page.reload()
   let revisionReads = 0
@@ -253,8 +279,6 @@ for (const mode of ['gross', 'net']) {
     expect(draft.paid_base_total).toBe(reference.paid_base_total)
     expect(draft.base).toEqual(reference.base)
     expect(draft.description).toBe(reference.description)
-    const descriptions = (lines: { description: string | null }[]) =>
-      lines.map((line) => line.description)
     expect(descriptions(draft.lines)).toEqual(
       descriptions(reference.lines as { description: string | null }[]),
     )
@@ -278,7 +302,7 @@ test('expense permissions control the private draft page for workspace members',
     const { page } = member
     const navigation = page.getByRole('link', { name: 'Private expense drafts', exact: true })
     const supplier = page.locator('input[name=supplier]')
-    for (const scope of ['read:expenses', 'write:expenses', 'read:invoices']) {
+    await runSequentially(['read:expenses', 'write:expenses', 'read:invoices'], async (scope) => {
       await expect(
         await api.write('/members/' + member.id, { role: 'member', scopes: [scope] }, 'PATCH'),
       ).toBeOK()
@@ -311,7 +335,7 @@ test('expense permissions control the private draft page for workspace members',
       else await expect(supplier).toHaveCount(0)
       if (scope === 'read:invoices')
         await expect(page.getByRole('heading', { name: 'Private expense drafts' })).toHaveCount(0)
-    }
+    })
   } finally {
     await member.context.close()
   }
@@ -662,17 +686,6 @@ for (const sharing of ['direct', 'folder']) {
     const sessionResponse = await api.request.get('/api/v1/session')
     await expect(sessionResponse).toBeOK()
     const session = await sessionResponse.json()
-    const serveWorker = (context: BrowserContext) =>
-      context.route(
-        /\/__receipt_worker\/private-(record\.worker|envelope|response)\.mjs$/,
-        async (route) => {
-          const filename = new URL(route.request().url()).pathname.split('/').at(-1)
-          await route.fulfill({
-            contentType: 'text/javascript',
-            body: await readFile(new URL('../../packages/ui/src/lib/' + filename, import.meta.url)),
-          })
-        },
-      )
     const unlock = Array.from(randomBytes(32))
     const run = (target: Page, input: Record<string, unknown>, keyBytes = unlock) =>
       target.evaluate(
@@ -1243,13 +1256,15 @@ test('copy a booked expense with a multipart receipt and reopen the verified sna
     expect(decrypted).toEqual(digest)
     expect(grantedReads.size).toBe(3) // The expense manifest and both receipt parts.
     const checkGrantAccess = async (status: number) => {
-      for (const url of grantedReads) {
-        const response = await recipient.api.request.get(url, {
-          headers: { 'X-Helvetly-User': recipient.id },
-        })
-        expect(response.status()).toBe(status)
-        await response.dispose()
-      }
+      await Promise.all(
+        Array.from(grantedReads, async (url) => {
+          const response = await recipient.api.request.get(url, {
+            headers: { 'X-Helvetly-User': recipient.id },
+          })
+          expect(response.status()).toBe(status)
+          await response.dispose()
+        }),
+      )
     }
     await allow('read:invoices')
     await checkGrantAccess(403)
@@ -1401,8 +1416,6 @@ test('an encrypted copy preserves a tax deduction without its source API', async
   const downloading = page.waitForEvent('download')
   await directory.getByRole('button', { name: 'Export ZIP' }).click()
   const exported = (await (await downloading).path())!
-  const names = (archive: string) =>
-    execFileSync('unzip', ['-Z1', archive], { encoding: 'utf8' }).trim().split('\n').sort()
   const entries = names(ordinaryPath)
   expect(names(exported)).toEqual(entries)
   expect(entries).toHaveLength(2)

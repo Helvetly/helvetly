@@ -1,7 +1,7 @@
 import { createHash, createPublicKey, randomBytes, randomUUID, verify } from 'node:crypto'
 import { readFile } from 'node:fs/promises'
 
-import { expect, join, signIn, test, text } from './fixtures'
+import { runSequentially, expect, join, signIn, test, text } from './fixtures'
 
 async function runNumberingWorker({
   workerURL,
@@ -16,20 +16,25 @@ async function runNumberingWorker({
   const channel = new MessageChannel()
   try {
     return await new Promise((resolve, reject) => {
-      worker.onerror = (event) => reject(new Error(event.message))
-      channel.port1.onmessage = (event) => {
-        if (event.data.error) return reject(new Error(event.data.error))
-        const result = event.data.result
-        if (message.operation === 'signInvoiceReview') {
-          return resolve({
-            opening: result.opening,
-            commitment: result.commitment,
-            signature: Array.from(new Uint8Array(result.signature)),
-            publicKey: Array.from(new Uint8Array(result.publicKey)),
-          })
-        }
-        resolve(result)
-      }
+      worker.addEventListener('error', (event) => reject(new Error(event.message)), { once: true })
+      channel.port1.addEventListener(
+        'message',
+        (event) => {
+          if (event.data.error) return reject(new Error(event.data.error))
+          const result = event.data.result
+          if (message.operation === 'signInvoiceReview') {
+            return resolve({
+              opening: result.opening,
+              commitment: result.commitment,
+              signature: Array.from(new Uint8Array(result.signature)),
+              publicKey: Array.from(new Uint8Array(result.publicKey)),
+            })
+          }
+          resolve(result)
+        },
+        { once: true },
+      )
+      channel.port1.start()
       if (Array.isArray(message.publicKey)) message.publicKey = Uint8Array.from(message.publicKey)
       if (Array.isArray(message.signature)) message.signature = Uint8Array.from(message.signature)
       worker.postMessage(
@@ -106,7 +111,7 @@ test('two profiles with restored keys initialize one private settings revision',
     await recovery.getByRole('button', { name: 'Restore' }).click()
     await expect(recovery.getByRole('status')).toHaveText('Done')
     const profiles = [page, other]
-    for (const profile of profiles) {
+    await runSequentially(profiles, async (profile) => {
       await profile.goto('/settings/documents/?privateTexts=1')
       await profile.context().route('**/api/v1/private-records/**', async (route) => {
         if (route.request().method() !== 'PUT') return route.continue()
@@ -117,18 +122,22 @@ test('two profiles with restored keys initialize one private settings revision',
         statuses.push(response.status())
         await route.fulfill({ response })
       })
-    }
+    })
     await Promise.all(
       profiles.map((profile) => profile.getByLabel(/Select your unlock file/).setInputFiles(key)),
     )
-    for (const profile of profiles) await expect(profile.locator('textarea').first()).toBeVisible()
+    await Promise.all(
+      profiles.map(
+        async (profile) => await expect(profile.locator('textarea').first()).toBeVisible(),
+      ),
+    )
     expect(writes).toHaveLength(4)
     expect(new Set(writes).size).toBe(2)
-    expect(statuses.sort()).toEqual([201, 201, 409, 409])
-    for (const profile of profiles) {
+    expect(statuses.toSorted()).toEqual([201, 201, 409, 409])
+    await runSequentially(profiles, async (profile) => {
       await profile.getByRole('button', { name: 'Set up or unlock private numbering' }).click()
       await expect(profile.getByText('Private numbering is ready')).toBeVisible()
-    }
+    })
     expect(writes.filter((url) => url.endsWith('/invoice-numbering'))).toHaveLength(1)
     const legacyDraft = await api.draft(await api.client(), {
       issue_date: '2025-01-15',
@@ -136,7 +145,7 @@ test('two profiles with restored keys initialize one private settings revision',
     })
     await api.save('/invoices/' + text(legacyDraft.id) + '/issue')
     const workerStarted = page.waitForEvent('worker')
-    for (const profile of profiles) {
+    await runSequentially(profiles, async (profile) => {
       const reserved = profile.waitForResponse(
         (response) =>
           response.request().method() === 'PUT' && response.url().endsWith('/invoice-numbers'),
@@ -146,7 +155,7 @@ test('two profiles with restored keys initialize one private settings revision',
       expect(response.status()).toBe(204)
       expect(response.request().postDataBuffer()).toHaveLength(32)
       await expect(profile.getByText('Historical invoices processed: 1.')).toBeVisible()
-    }
+    })
     const numberingURL = writes.find((url) => url.endsWith('/invoice-numbering'))!
     const [workspace, record, revision] = new URL(numberingURL).pathname.split('/').slice(-4)
     if (!workspace || !record || !revision) throw new Error('Missing private numbering address')

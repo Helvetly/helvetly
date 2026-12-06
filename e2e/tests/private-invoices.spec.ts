@@ -3,7 +3,7 @@ import { readFile } from 'node:fs/promises'
 
 import type { Request } from '@playwright/test'
 
-import { expect, join, test, today } from './fixtures'
+import { runSequentially, expect, join, test, today } from './fixtures'
 
 test('create and unlock a private invoice without sending clear invoice requests or buyer details', async ({
   page,
@@ -499,8 +499,8 @@ test('opening a private copy of an issued invoice recovers its original PDF', as
     method: 'bank_transfer',
   })
   const invoice = await api.read(path)
-  const attachments = []
-  for (const kind of ['payments', 'refunds']) {
+  const attachments: { name: string; mimeType: string; buffer: Buffer }[] = []
+  await runSequentially(['payments', 'refunds'], async (kind) => {
     const [movement] = invoice[kind] as { id: string }[]
     const file = {
       name: kind + '.pdf',
@@ -514,7 +514,7 @@ test('opening a private copy of an issued invoice recovers its original PDF', as
       }),
     ).toBeOK()
     attachments.push(file)
-  }
+  })
   const pdf = await api.request.get('/api/v1/invoices/' + draft.id + '/pdf')
   await expect(pdf).toBeOK()
   const key = { name: 'unlock.key', mimeType: 'application/octet-stream', buffer: randomBytes(32) }
@@ -576,13 +576,13 @@ test('opening a private copy of an issued invoice recovers its original PDF', as
     .getByLabel('Unlock file · payments.pdf')
     .setInputFiles({ ...key, buffer: randomBytes(32) })
   await expect(page.getByRole('alert')).toBeVisible()
-  for (const file of attachments) {
+  await runSequentially(attachments, async (file) => {
     const download = page.waitForEvent('download')
     await page.getByLabel('Unlock file · ' + file.name).setInputFiles(key)
     const recovered = await download
     expect(recovered.suggestedFilename()).toBe(file.name)
     expect(await readFile((await recovered.path())!)).toEqual(file.buffer)
-  }
+  })
   const backup = page
     .locator('details')
     .filter({ has: page.locator('summary', { hasText: 'Encrypted key backup' }) })

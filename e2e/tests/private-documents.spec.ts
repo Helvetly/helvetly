@@ -1,9 +1,10 @@
 import { randomBytes } from 'node:crypto'
 import { readFile } from 'node:fs/promises'
 
-import type { Request } from '@playwright/test'
+import type { BrowserContext, Request } from '@playwright/test'
 
 import {
+  runSequentially,
   type FinancialAPI,
   expect,
   join,
@@ -286,22 +287,24 @@ test('a read-only member sees the workspace upload policy and cannot enable it',
       await fresh.close()
     }
     const document = '/api/v1/documents/' + saved.id
-    for (const path of [document + '/download', document + '/content']) {
-      const allowed = await reader.api.request.get(path, { maxRedirects: 0 })
-      expect(allowed.status()).toBe(200)
-      expect(allowed.headers()['cache-control']).toContain('no-store')
-      expect(allowed.headers().location).toBeUndefined()
-    }
+    await Promise.all(
+      [document + '/download', document + '/content'].map(async (path) => {
+        const allowed = await reader.api.request.get(path, { maxRedirects: 0 })
+        expect(allowed.status()).toBe(200)
+        expect(allowed.headers()['cache-control']).toContain('no-store')
+        expect(allowed.headers().location).toBeUndefined()
+      }),
+    )
     await expect(await role(['read:clients'])).toBeOK()
-    for (const path of [
-      document + '?file_format=1',
-      document + '/download',
-      document + '/content',
-    ]) {
-      const denied = await reader.api.request.get(path, { maxRedirects: 0 })
-      expect(denied.status()).toBe(403)
-      expect(denied.headers().location).toBeUndefined()
-    }
+    await Promise.all(
+      [document + '?file_format=1', document + '/download', document + '/content'].map(
+        async (path) => {
+          const denied = await reader.api.request.get(path, { maxRedirects: 0 })
+          expect(denied.status()).toBe(403)
+          expect(denied.headers().location).toBeUndefined()
+        },
+      ),
+    )
     await reader.page.getByText(saved.name, { exact: true }).first().click({ button: 'right' })
     const deniedRead = reader.page.waitForResponse((r) =>
       r.url().includes(saved.id + '?file_format=1'),
@@ -456,13 +459,13 @@ test('private Documents upload requires an unlock file and downloads the origina
     409,
   )
   let source = id
-  for (let generation = 0; generation < 2; generation++) {
+  await runSequentially([0, 1], async () => {
     const copied = await api.write('/documents/' + source + '/copy')
     expect(copied.status()).toBe(201)
     source = (await copied.json()).data.id
     const renamed = await api.write('/documents/' + source, { name: 'private-copy.json' }, 'PATCH')
     expect(renamed.status()).toBe(409)
-  }
+  })
   await page.reload()
   await key.setInputFiles(keyFile)
   await page.getByText(entries[0]!.name, { exact: true }).first().click({ button: 'right' })
@@ -485,8 +488,8 @@ test('private Documents upload requires an unlock file and downloads the origina
   await sharing.getByRole('switch', { name: 'One-time download' }).click()
   const [issued] = await Promise.all([
     page.waitForResponse(
-      (response) =>
-        response.request().method() === 'POST' && response.url().endsWith('/share-links'),
+      (linkResponse) =>
+        linkResponse.request().method() === 'POST' && linkResponse.url().endsWith('/share-links'),
     ),
     sharing.getByRole('button', { name: 'Create link' }).click(),
   ])
@@ -500,13 +503,13 @@ test('private Documents upload requires an unlock file and downloads the origina
   try {
     const sharedPage = await recipient.newPage()
     await sharedPage.goto(address.href)
-    const [response, downloaded] = await Promise.all([
+    const [sharedResponse, downloaded] = await Promise.all([
       sharedPage.waitForResponse((r) => r.url().endsWith('/public/document-share/download')),
       sharedPage.waitForEvent('download'),
       sharedPage.getByRole('button', { name: 'Download' }).click(),
     ])
-    expect(response.status()).toBe(200)
-    expect(response.request().postData()).toBe('token=' + token + '&private=1')
+    expect(sharedResponse.status()).toBe(200)
+    expect(sharedResponse.request().postData()).toBe('token=' + token + '&private=1')
     expect(downloaded.suggestedFilename()).toBe(file.name)
     expect(await readFile((await downloaded.path())!)).toEqual(file.buffer)
   } finally {
@@ -624,8 +627,8 @@ for (const recipient of ['client', 'participant'])
     let sender = ''
     let fingerprint = ''
     let backup: Buffer | undefined
-    let cookies: Awaited<ReturnType<import('@playwright/test').BrowserContext['cookies']>> = []
-    for (const restore of [false, true]) {
+    let cookies: Awaited<ReturnType<BrowserContext['cookies']>> = []
+    const openPortal = async (restore: boolean) => {
       const context = await browser.newContext({
         baseURL: portalURL,
         storageState: { cookies, origins: [] },
@@ -674,11 +677,13 @@ for (const recipient of ['client', 'participant'])
           await stop.click()
           await expect(stop).toHaveCount(0)
           const downloadPath = path + 'api/v1/public/portal/documents/' + document!.id + '/download'
-          for (const query of ['?private_grant=1', '?private_content=1', '']) {
-            expect(
-              (await context.request.get(downloadPath + query, { maxRedirects: 0 })).status(),
-            ).toBe(404)
-          }
+          await Promise.all(
+            ['?private_grant=1', '?private_content=1', ''].map(async (query) => {
+              expect(
+                (await context.request.get(downloadPath + query, { maxRedirects: 0 })).status(),
+              ).toBe(404)
+            }),
+          )
           await decrypt.getByRole('button', { name: 'Download' }).click()
           await expect(decrypt.getByRole('alert')).toBeVisible()
           await page.reload()
@@ -717,5 +722,7 @@ for (const recipient of ['client', 'participant'])
         await context.close()
       }
     }
+    await openPortal(false)
+    await openPortal(true)
     expect(leaked).toEqual([])
   })

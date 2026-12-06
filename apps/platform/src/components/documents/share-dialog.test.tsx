@@ -6,12 +6,13 @@ import { setupServer } from 'msw/node'
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 
 import type { DocFile } from '@/lib/documents'
+import type * as PrivateFile from '@/lib/private-file'
 
 import { ShareDialog } from './share-dialog'
 
 const privateMode = vi.hoisted(() => ({ enabled: false }))
 vi.mock('@/lib/private-file', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('@/lib/private-file')>()),
+  ...(await importOriginal<typeof PrivateFile>()),
   get privateFileUploads() {
     return privateMode.enabled
   },

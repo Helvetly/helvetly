@@ -23,6 +23,13 @@ export function text(value: unknown): string {
 export const uniqueName = (prefix: string) => `${prefix} ${randomUUID().slice(0, 8)}`
 export const today = () => new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Zurich' })
 
+export function runSequentially<T>(items: Iterable<T>, run: (item: T) => Promise<void>) {
+  return Array.from(items).reduce(
+    (previous, item) => previous.then(() => run(item)),
+    Promise.resolve(),
+  )
+}
+
 export class FinancialAPI {
   constructor(
     readonly request: APIRequestContext,

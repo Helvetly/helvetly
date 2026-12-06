@@ -303,11 +303,16 @@ try {
         const channel = new MessageChannel()
         return new Promise((resolve, reject) => {
           const timer = setTimeout(() => reject(new Error('Worker timed out')), 10000)
-          channel.port1.onmessage = ({ data: workerResult }) => {
-            clearTimeout(timer)
-            channel.port1.close()
-            resolve(workerResult)
-          }
+          channel.port1.addEventListener(
+            'message',
+            ({ data: workerResult }) => {
+              clearTimeout(timer)
+              channel.port1.close()
+              resolve(workerResult)
+            },
+            { once: true },
+          )
+          channel.port1.start()
           target.postMessage(
             {
               user: 'member-a',
@@ -566,7 +571,7 @@ try {
             plaintext: Uint8Array.of(9),
           }),
           bytes: Array.from(new Uint8Array(opened.result)),
-          fields: Object.keys(envelope).sort(),
+          fields: Object.keys(envelope).toSorted(),
           other: await call(other, request),
           export: await call(worker, { operation: 'export' }),
         }
@@ -601,10 +606,15 @@ try {
             try {
               return await new Promise((resolve, reject) => {
                 const timer = setTimeout(() => reject(new Error('Recovery timed out')), 10000)
-                channel.port1.onmessage = (event) => {
-                  clearTimeout(timer)
-                  resolve(event.data)
-                }
+                channel.port1.addEventListener(
+                  'message',
+                  (event) => {
+                    clearTimeout(timer)
+                    resolve(event.data)
+                  },
+                  { once: true },
+                )
+                channel.port1.start()
                 worker.postMessage(
                   {
                     context,
@@ -673,14 +683,14 @@ try {
               throw new Error('Opened a revision before key recovery')
             const db = await new Promise((resolve, reject) => {
               const open = indexedDB.open('helvetly-private-record-experiment')
-              open.onsuccess = () => resolve(open.result)
-              open.onerror = () => reject(open.error)
+              open.addEventListener('success', () => resolve(open.result), { once: true })
+              open.addEventListener('error', () => reject(open.error), { once: true })
             })
             const keyCount = () =>
               new Promise((resolve, reject) => {
                 const count = db.transaction('keys').objectStore('keys').count()
-                count.onsuccess = () => resolve(count.result)
-                count.onerror = () => reject(count.error)
+                count.addEventListener('success', () => resolve(count.result), { once: true })
+                count.addEventListener('error', () => reject(count.error), { once: true })
               })
             const before = await keyCount()
             for (const request of [
@@ -723,12 +733,17 @@ try {
           const worker = new Worker('/private-record.worker.mjs', { type: 'module' })
           const channel = new MessageChannel()
           const timer = setTimeout(() => reject(new Error('Reload timed out')), 10000)
-          channel.port1.onmessage = ({ data }) => {
-            clearTimeout(timer)
-            worker.terminate()
-            channel.port1.close()
-            resolve(Array.from(new Uint8Array(data.result)))
-          }
+          channel.port1.addEventListener(
+            'message',
+            ({ data }) => {
+              clearTimeout(timer)
+              worker.terminate()
+              channel.port1.close()
+              resolve(Array.from(new Uint8Array(data.result)))
+            },
+            { once: true },
+          )
+          channel.port1.start()
           worker.postMessage(
             {
               operation: 'load',
@@ -762,9 +777,10 @@ try {
           const channel = new MessageChannel()
           try {
             const reply = new Promise((resolve, reject) => {
-              worker.onerror = reject
-              channel.port1.onmessage = ({ data }) => resolve(data)
-              channel.port1.onmessageerror = reject
+              worker.addEventListener('error', reject, { once: true })
+              channel.port1.addEventListener('message', ({ data }) => resolve(data), { once: true })
+              channel.port1.start()
+              channel.port1.addEventListener('messageerror', reject, { once: true })
             })
             for (const field of [
               'publicKey',
@@ -832,7 +848,7 @@ try {
       digest: legacyDigest,
     })
     assert.equal(new Set(reservedNumbers).size, 101)
-    assert.deepEqual(reservedNumbers, [...reservedNumbers].sort())
+    assert.deepEqual(reservedNumbers, reservedNumbers.toSorted())
     assert.deepEqual(await owner('cutoverInvoiceNumbers', { context: numbering }), {
       count: 101,
       digest: legacyDigest,
@@ -1170,17 +1186,19 @@ try {
     )
     await recipientPage.close()
     const keyShapes = await page.evaluate(async () => {
-      function result(request) {
-        return new Promise((resolve, reject) => {
-          request.onsuccess = () => resolve(request.result)
-          request.onerror = () => reject(request.error)
-        })
-      }
-      const db = await result(indexedDB.open('helvetly-private-record-experiment'))
+      const db = await new Promise((resolve, reject) => {
+        const request = indexedDB.open('helvetly-private-record-experiment')
+        request.addEventListener('success', () => resolve(request.result), { once: true })
+        request.addEventListener('error', () => reject(request.error), { once: true })
+      })
       try {
-        const rows = await result(db.transaction('keys').objectStore('keys').getAll())
+        const rows = await new Promise((resolve, reject) => {
+          const request = db.transaction('keys').objectStore('keys').getAll()
+          request.addEventListener('success', () => resolve(request.result), { once: true })
+          request.addEventListener('error', () => reject(request.error), { once: true })
+        })
         return rows.map((row) => ({
-          fields: Object.keys(row).sort(),
+          fields: Object.keys(row).toSorted(),
           encryptedBytes: row.wrapped instanceof ArrayBuffer && row.wrapped.byteLength > 16,
         }))
       } finally {
