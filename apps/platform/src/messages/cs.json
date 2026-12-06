@@ -1,4 +1,10 @@
 {
+  "sharedExpenseLink": "Odkaz na sdílený výdaj",
+  "openPrivateExpenseLink": "Otevřete uložený odkaz na šifrovaný koncept výdaje a vyberte soubor pro odemknutí.",
+  "amountPaidBaseCurrency": "Částka zaplacená v základní měně (má přednost před směnným kurzem)",
+  "expenseBaseCurrency": "Základní měna",
+  "privateExpenses": "Soukromé koncepty výdajů",
+  "copyEncryptedExpense": "Vytvořit šifrovanou kopii tohoto výdaje",
   "expenseMigrationRotateLinks": "Aktivní veřejné odkazy na tyto doklady přestanou fungovat. Pošlete příjemcům nové odkazy.",
   "documentSharePrivateOpenFailed": "Sdílený soubor se nepodařilo otevřít. Ověřte, zda je odkaz úplný a stále platný.",
   "expenseDraftMigrateBody": "Původní koncept výdaje bude odstraněn z aktivní databáze a nešifrované soubory dokladů budou zařazeny k odstranění. Kopie zůstanou na svém místě v Dokumentech. Uschovejte si odemykací soubor a ověřenou zálohu.",

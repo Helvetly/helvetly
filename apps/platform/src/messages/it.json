@@ -1,4 +1,10 @@
 {
+  "sharedExpenseLink": "Link alla spesa condivisa",
+  "openPrivateExpenseLink": "Apri il link salvato alla bozza di spesa cifrata e seleziona il file di sblocco.",
+  "amountPaidBaseCurrency": "Importo pagato in valuta di base (ha la precedenza sul tasso di cambio)",
+  "expenseBaseCurrency": "Valuta di base",
+  "privateExpenses": "Bozze di spesa private",
+  "copyEncryptedExpense": "Crea una copia cifrata di questa spesa",
   "expenseMigrationRotateLinks": "I link pubblici attivi a questi giustificativi smetteranno di funzionare. Invia i nuovi link ai destinatari.",
   "documentSharePrivateOpenFailed": "Impossibile aprire il file condiviso. Verifica che il link sia completo e ancora attivo.",
   "expenseDraftMigrateBody": "La bozza di spesa verrà rimossa dal database attivo e verrà programmata l’eliminazione dei file dei giustificativi non cifrati. Le copie mantengono la loro posizione nei Documenti. Conserva il file di sblocco e il backup verificato.",

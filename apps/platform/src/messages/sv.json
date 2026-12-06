@@ -1,4 +1,10 @@
 {
+  "sharedExpenseLink": "Länk till delad utgift",
+  "openPrivateExpenseLink": "Öppna den sparade länken till ditt krypterade utgiftsutkast och välj din upplåsningsfil.",
+  "amountPaidBaseCurrency": "Betalt belopp i basvaluta (åsidosätter växelkursen)",
+  "expenseBaseCurrency": "Basvaluta",
+  "privateExpenses": "Privata utgiftsutkast",
+  "copyEncryptedExpense": "Skapa en krypterad kopia av den här utgiften",
   "expenseMigrationRotateLinks": "Aktiva publika länkar till dessa kvitton slutar fungera. Skicka ersättningslänkarna till mottagarna.",
   "documentSharePrivateOpenFailed": "Det gick inte att öppna den delade filen. Kontrollera att länken är fullständig och fortfarande aktiv.",
   "expenseDraftMigrateBody": "Det ursprungliga utkastet tas bort från den aktiva databasen och okrypterade kvittofiler köas för borttagning. Kopior behåller sin plats i Dokument. Spara upplåsningsfilen och den verifierade säkerhetskopian.",
