@@ -146,6 +146,11 @@ func (s *Service) storeUpload(w http.ResponseWriter, r *http.Request, sess store
 	if duplicate, err := s.db.DuplicateUpload(r.Context(), sess.Workspace.ID, sum); err == nil && duplicate.Resource == "document" {
 		var reused string
 		err := s.db.Tx(r.Context(), func(q store.Q) error {
+			if !t.privateEnvelope {
+				if err := uploads.LockPlainDocumentUpload(r.Context(), q, sess.Workspace.ID); err != nil {
+					return err
+				}
+			}
 			if err := q.LockUploadHashes(r.Context(), sess.Workspace.ID, []string{sum}); err != nil {
 				return err
 			}
@@ -171,17 +176,33 @@ func (s *Service) storeUpload(w http.ResponseWriter, r *http.Request, sess store
 	} else if err != nil && !errors.Is(err, store.ErrNotFound) {
 		return err
 	}
-	// counted before the write, so a full workspace sends no bytes to storage
-	if err := s.db.ReserveObject(r.Context(), sess.Workspace.ID, key, h.Size, true, s.now()); err != nil {
-		return err
+	var reserved bool
+	storeObject := func() error {
+		// Commit the reservation before PUT so a crash leaves the object tracked.
+		if err := s.db.ReserveObject(r.Context(), sess.Workspace.ID, key, h.Size, true, s.now()); err != nil {
+			return err
+		}
+		reserved = true
+		return s.put(r, h, key, ct, name)
 	}
-	// stored before the transaction, so no row lock waits on the upload; no row points at it until the commit
-	if err := s.put(r, h, key, ct, name); err != nil {
-		s.removeObjects(r.Context(), key)
-		return err
+	if t.privateEnvelope {
+		if err := storeObject(); err != nil {
+			if reserved {
+				s.removeObjects(r.Context(), key)
+			}
+			return err
+		}
 	}
 	var reused string
 	err = s.db.Tx(r.Context(), func(q store.Q) error {
+		if !t.privateEnvelope {
+			if err := uploads.LockPlainDocumentUpload(r.Context(), q, sess.Workspace.ID); err != nil {
+				return err
+			}
+			if err := storeObject(); err != nil {
+				return err
+			}
+		}
 		if err := q.LockUploadHashes(r.Context(), sess.Workspace.ID, []string{sum}); err != nil {
 			return err
 		}
@@ -228,7 +249,9 @@ func (s *Service) storeUpload(w http.ResponseWriter, r *http.Request, sess store
 		return q.AddDocumentLink(r.Context(), sess.Workspace.ID, id, "client", clientID, sess.User.ID, now)
 	})
 	if err != nil {
-		s.removeObjects(r.Context(), key)
+		if reserved {
+			s.removeObjects(r.Context(), key)
+		}
 		return err
 	}
 	if reused != "" { // an equal file was stored meanwhile: the copy just written is not kept
