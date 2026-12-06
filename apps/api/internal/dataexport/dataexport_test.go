@@ -194,6 +194,15 @@ func TestWorkspaceExport(t *testing.T) {
 func TestWorkspaceExportPreservesPrivateRecords(t *testing.T) {
 	files := fakeFiles{"k/doc_a": "%PDF", "k/quo_a": "%PDF quote", "k/quo_a_r1": "%PDF revision"}
 	e := newEnv(t, files)
+	const originalName = "legacy-cleanup-receipt.pdf"
+	const originalContent = "synthetic private receipt bytes awaiting erasure"
+	const originalKey = "workspaces/ws_a/expenses/exp_old/rcp_old/" + originalName
+	files[originalKey] = originalContent
+	if _, err := e.raw.Exec(t.Context(), `INSERT INTO private_receipt_purges
+		(object_key,workspace_id,migration_receipt,next_attempt_at)
+		VALUES ($1,'ws_a',decode(repeat('01',32),'hex'),now())`, originalKey); err != nil {
+		t.Fatal(err)
+	}
 	const record = "c05c93f1-f4d1-47db-b4db-b256a563df18"
 	const revision = "9ad82ea0-0cb2-48ca-8de5-4a96912bf1b8"
 	envelopes := map[string][]byte{}
@@ -262,6 +271,13 @@ func TestWorkspaceExportPreservesPrivateRecords(t *testing.T) {
 	}
 	e.svc.BackupDeleted(t.Context())
 	archive := zipEntries(t, files[BackupKey(store.PendingBackup{ID: "wdl_private", WorkspaceID: "ws_a"})])
+	for _, bundle := range []map[string]string{entries, archive} {
+		for path, content := range bundle {
+			if strings.Contains(path, originalName) || strings.Contains(content, originalName) || strings.Contains(content, originalContent) {
+				t.Fatalf("pending receipt original leaked into %s", path)
+			}
+		}
+	}
 	for table := range envelopes {
 		path := "data/" + table + ".json"
 		if archive[path] != entries[path] {
@@ -273,6 +289,10 @@ func TestWorkspaceExportPreservesPrivateRecords(t *testing.T) {
 		return err
 	}); err != nil {
 		t.Fatal(err)
+	}
+	var pending bool
+	if err := e.raw.QueryRow(t.Context(), "SELECT EXISTS (SELECT FROM private_receipt_purges WHERE object_key=$1)", originalKey).Scan(&pending); err != nil || !pending {
+		t.Fatalf("restore lost pending receipt cleanup: %v", err)
 	}
 	got, err := e.st.GrantedPrivateRevision(t.Context(), "ws_a", "usr_a", record, revision, "invoices")
 	want := bytes.Join([][]byte{envelopes["private_revision_grants"], envelopes["private_record_revisions"]}, nil)

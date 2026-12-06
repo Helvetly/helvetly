@@ -39,6 +39,7 @@ func (q Q) purgeWorkspace(ctx context.Context, workspaceID string, cutoff, now t
 			SELECT key FROM (
 				SELECT object_key AS key FROM stored_objects WHERE workspace_id = $1
 				UNION SELECT object_key FROM object_retention WHERE workspace_id = $1
+				UNION SELECT object_key FROM private_receipt_purges WHERE workspace_id = $1
 			) objects
 			WHERE NOT EXISTS (SELECT FROM unnest($2::text[]) AS prefix WHERE starts_with(objects.key, prefix))
 		), ARRAY(
@@ -63,6 +64,8 @@ func (q Q) purgeWorkspace(ctx context.Context, workspaceID string, cutoff, now t
 		`DELETE FROM templates WHERE workspace_id = $1`,
 		`DELETE FROM workspace_ai_consents WHERE workspace_id = $1`,
 		`DELETE FROM stored_objects WHERE workspace_id = $1`,
+		// The workspace purge now owns these objects and retries their removal.
+		`DELETE FROM private_receipt_purges WHERE workspace_id = $1`,
 		`DELETE FROM object_retention WHERE workspace_id = $1`,
 		`DELETE FROM offer_audit WHERE "before"->>'workspace_id' = $1 OR "after"->>'workspace_id' = $1
 			OR (action IN ('limit.override.set','limit.override.clear') AND starts_with(target, $1 || '/'))`,

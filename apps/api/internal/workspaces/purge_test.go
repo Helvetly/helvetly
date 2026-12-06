@@ -63,6 +63,10 @@ func TestPurgeWorkspaceAtRestoreDeadline(t *testing.T) {
 	if len(files.calls) != 0 {
 		t.Fatalf("purged before the deadline: %v", files.calls)
 	}
+	var pendingReceipts int
+	if err := e.raw.QueryRow(ctx, "SELECT count(*) FROM private_receipt_purges WHERE workspace_id=$1", ws).Scan(&pendingReceipts); err != nil || pendingReceipts != 2 {
+		t.Fatalf("receipt jobs before workspace purge: %d %v", pendingReceipts, err)
+	}
 	if _, list := e.do(owner, http.MethodGet, "/api/v1/workspaces/deleted", nil); len(list["data"].([]any)) != 1 {
 		t.Fatalf("workspace missing before deadline: %v", list)
 	}
@@ -77,7 +81,9 @@ func TestPurgeWorkspaceAtRestoreDeadline(t *testing.T) {
 		concurrent.Go(func() { e.svc.PurgeTick(ctx, files, domains) })
 	}
 	concurrent.Wait()
-	if !slices.Equal(files.calls, []string{ws}) || !slices.Equal(files.keys, []string{"legacy/synthetic.pdf"}) {
+	wantKeys := []string{"legacy/pending-private-receipt.pdf", "legacy/synthetic.pdf"}
+	slices.Sort(files.keys)
+	if !slices.Equal(files.calls, []string{ws}) || !slices.Equal(files.keys, wantKeys) {
 		t.Fatalf("storage attempts: %v, keys: %v", files.calls, files.keys)
 	}
 	if !slices.Equal(domains.ids, []string{"cf_test_host"}) {
@@ -89,6 +95,9 @@ func TestPurgeWorkspaceAtRestoreDeadline(t *testing.T) {
 		t.Fatalf("durable retry: %d %v", remaining, err)
 	}
 
+	if err := e.raw.QueryRow(ctx, "SELECT count(*) FROM private_receipt_purges WHERE workspace_id=$1", ws).Scan(&pendingReceipts); err != nil || pendingReceipts != 0 {
+		t.Fatalf("transferred receipt jobs left: %d %v", pendingReceipts, err)
+	}
 	files.fail = false
 	e.svc.PurgeTick(ctx, files, domains)
 	if len(files.calls) != 1 {
@@ -98,6 +107,10 @@ func TestPurgeWorkspaceAtRestoreDeadline(t *testing.T) {
 	e.svc.PurgeTick(ctx, files, domains)
 	if !slices.Equal(files.calls, []string{ws, ws}) {
 		t.Fatalf("storage retry attempts: %v", files.calls)
+	}
+	slices.Sort(files.keys)
+	if !slices.Equal(files.keys, wantKeys) {
+		t.Fatalf("storage retry lost keys: %v", files.keys)
 	}
 	if err := e.raw.QueryRow(ctx, `SELECT count(*) FROM workspace_purges WHERE workspace_id=$1`, ws).Scan(&remaining); err != nil || remaining != 0 {
 		t.Fatalf("finished job left: %d %v", remaining, err)
@@ -146,6 +159,9 @@ func (e *env) seedPurgeRecords(ws, uid string, now time.Time) {
 		`INSERT INTO object_versions (object_key,version_id,recorded_at)
 			VALUES ('workspaces/'||$1||'/new.pdf','version-new',$3), ('legacy/synthetic.pdf','version-old',$3),
 				('workspaces/'||$1||'other/other.pdf','other-version',$3)`,
+		`INSERT INTO private_receipt_purges (object_key,workspace_id,migration_receipt,next_attempt_at)
+		 VALUES ('workspaces/'||$1||'/pending.pdf',$1,decode(repeat('01',32),'hex'),$3),
+		        ('legacy/pending-private-receipt.pdf',$1,decode(repeat('01',32),'hex'),$3)`,
 		`INSERT INTO trial_claims (kind,digest,workspace_id,claimed_at) VALUES ('card','synthetic-card-digest',$1,$3)`,
 		`INSERT INTO offer_audit (actor,action,target,after,reason)
 			VALUES ($2,'offer.assign','helvetly-v1',jsonb_build_object('workspace_id',$1::text),'test')`,
