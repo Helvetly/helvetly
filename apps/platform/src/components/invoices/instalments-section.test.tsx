@@ -172,7 +172,12 @@ test('section shows the server rows until one is edited', async () => {
   expect(amounts()).toEqual(['360.35', '360.35', '360.30'])
 })
 
-test('sum mismatch blocks issue button', async () => {
+test('sum mismatch blocks issue button', async ({ onTestFinished }) => {
+  // The preview fixture returns fixed instalment dates starting on 5 December.
+  vi.useFakeTimers({ now: new Date('2026-11-05T12:00:00Z'), toFake: ['Date'] })
+  onTestFinished(() => {
+    vi.useRealTimers()
+  })
   render(
     <QueryClientProvider
       client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
