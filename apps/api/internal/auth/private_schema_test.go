@@ -73,6 +73,8 @@ func TestRegistrationWithPrivateSchema(t *testing.T) {
 		t.Fatalf("API token unsupported in the private preview: got %d", response.StatusCode)
 	}
 
+	e.do(e.newBrowser(), http.MethodPost, "/api/v1/auth/login-link", map[string]string{"token": "unused"}, http.StatusNotFound, nil)
+
 	owner := e.emailSignIn("private-owner@example.com")
 	session := e.session(owner)
 	if session.PrivatePreview == nil || !*session.PrivatePreview {
@@ -131,8 +133,12 @@ func TestRegistrationWithPrivateSchema(t *testing.T) {
 	}
 
 	var tables int
-	if err := raw.QueryRow(ctx, `SELECT count(*) FROM pg_tables WHERE schemaname=current_schema()`).Scan(&tables); err != nil || tables != 16 {
+	if err := raw.QueryRow(ctx, `SELECT count(*) FROM pg_tables WHERE schemaname=current_schema()`).Scan(&tables); err != nil || tables != 15 {
 		t.Fatalf("private schema tables=%d: %v", tables, err)
+	}
+	var hasLoginLinks bool
+	if err := raw.QueryRow(ctx, `SELECT to_regclass('login_links') IS NOT NULL`).Scan(&hasLoginLinks); err != nil || hasLoginLinks {
+		t.Fatalf("private schema retains the operator login-link table: %v", err)
 	}
 	const record, revision = "00000000-0000-4000-8000-000000000001", "00000000-0000-4000-8000-000000000002"
 	envelope := bytes.Repeat([]byte{2}, 4427)

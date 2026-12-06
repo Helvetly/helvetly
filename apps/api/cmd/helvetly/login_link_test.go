@@ -13,6 +13,19 @@ import (
 	"helvetly.com/api/internal/store/storetest"
 )
 
+func TestLoginLinkCommandPrivatePreview(t *testing.T) {
+	t.Setenv("HELVETLY_PRIVATE_PREVIEW", "true")
+	t.Setenv("AUTH_DEV_SIGNIN", "true")
+	t.Setenv("PUBLIC_URL", "http://localhost:8000")
+	t.Setenv("PORTAL_URL", "http://localhost:8081")
+	t.Setenv("DATABASE_URL", "postgres://localhost:1/unused")
+	var out bytes.Buffer
+	if err := loginLinkCommand([]string{"-email", "ana@example.com"}, &out); err == nil ||
+		!strings.Contains(err.Error(), "operator login links are unavailable in the private preview") || out.Len() != 0 {
+		t.Fatalf("private preview login-link output=%q err=%v", out.String(), err)
+	}
+}
+
 func TestLoginLinkCommand(t *testing.T) {
 	ctx := context.Background()
 	db, raw := storetest.New(t)

@@ -28,6 +28,9 @@ func loginLinkCommand(args []string, out io.Writer) error {
 	if err != nil {
 		return err
 	}
+	if cfg.PrivatePreview {
+		return errors.New("operator login links are unavailable in the private preview")
+	}
 	db, err := store.Open(ctx, cfg.DatabaseURL)
 	if err != nil {
 		return err
