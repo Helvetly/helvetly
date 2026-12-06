@@ -4,7 +4,7 @@ import { readFile, writeFile } from 'node:fs/promises'
 
 import type { BrowserContext, Page } from '@playwright/test'
 
-import { expect, join, test } from './fixtures'
+import { expect, join, portalPath, portalURL, signInToPortal, test } from './fixtures'
 
 type UnlockFile = { name: string; mimeType: string; buffer: Buffer }
 
@@ -628,7 +628,7 @@ test('migrate an expense draft after checking recovery and reopen it from the pr
   }
 })
 
-test('migrate a receipt document in the worker and reopen it with a restored key', async ({
+test('migrate a shared receipt document and recover both original copies', async ({
   page,
   api,
   browser,
@@ -650,6 +650,12 @@ test('migrate a receipt document in the worker and reopen it with a restored key
   await expect(list).toBeOK()
   const [document] = (await list.json()).data
   expect(document.name).toBe(filename)
+  const client = await api.client()
+  const email = 'receipt-recipient-' + randomBytes(8).toString('hex') + '@example.test'
+  await api.save('/clients/' + client.id, { email, portal_enabled: true }, 'PATCH')
+  await expect(
+    await api.write('/documents/' + document.id + '/shares', { client_id: client.id }),
+  ).toBeOK()
   const sessionResponse = await api.request.get('/api/v1/session')
   await expect(sessionResponse).toBeOK()
   const session = await sessionResponse.json()
@@ -665,7 +671,7 @@ test('migrate a receipt document in the worker and reopen it with a restored key
       },
     )
   const unlock = Array.from(randomBytes(32))
-  const run = (target: Page, input: Record<string, unknown>) =>
+  const run = (target: Page, input: Record<string, unknown>, keyBytes = unlock) =>
     target.evaluate(
       async ({ scope, bytes, operation }) => {
         const worker = new Worker('/__receipt_worker/private-record.worker.mjs', { type: 'module' })
@@ -679,14 +685,21 @@ test('migrate a receipt document in the worker and reopen it with a restored key
                 if (data.error) return reject(new Error(data.error))
                 const result = data.result
                 resolve(
-                  result instanceof File
+                  operation.operation === 'recipient'
                     ? {
-                        name: result.name,
-                        bytes: Array.from(new Uint8Array(await result.arrayBuffer())),
+                        publicKey: btoa(String.fromCharCode(...new Uint8Array(result.publicKey))),
+                        fingerprint: Array.from(new Uint8Array(result.fingerprint), (byte) =>
+                          byte.toString(16).padStart(2, '0'),
+                        ).join(''),
                       }
-                    : result instanceof ArrayBuffer
-                      ? Array.from(new Uint8Array(result))
-                      : result,
+                    : result instanceof File
+                      ? {
+                          name: result.name,
+                          bytes: Array.from(new Uint8Array(await result.arrayBuffer())),
+                        }
+                      : result instanceof ArrayBuffer
+                        ? Array.from(new Uint8Array(result))
+                        : result,
                 )
               },
               { once: true },
@@ -698,6 +711,14 @@ test('migrate a receipt document in the worker and reopen it with a restored key
                 ...operation,
                 ...(Array.isArray(operation.backup)
                   ? { backup: Uint8Array.from(operation.backup).buffer }
+                  : {}),
+                ...(typeof operation.expectedFingerprint === 'string'
+                  ? {
+                      expectedFingerprint: Uint8Array.from(
+                        operation.expectedFingerprint.match(/../g) ?? [],
+                        (pair) => parseInt(pair, 16),
+                      ),
+                    }
                   : {}),
                 keyFile: new File([Uint8Array.from(bytes)], 'unlock.key'),
               },
@@ -711,7 +732,7 @@ test('migrate a receipt document in the worker and reopen it with a restored key
       },
       {
         scope: { context: { workspace: session.workspace.id }, user: session.user.id },
-        bytes: unlock,
+        bytes: keyBytes,
         operation: input,
       },
     )
@@ -719,52 +740,103 @@ test('migrate a receipt document in the worker and reopen it with a restored key
   await page.goto('/expenses/')
   await run(page, { operation: 'recipient' })
   const backup = (await run(page, { operation: 'backup' })) as number[]
-  const migration = {
-    operation: 'migrateReceiptDocument',
-    documentId: document.id,
-    csrfToken: api.csrf,
-  }
-  const damaged = backup.with(backup.length - 1, backup[backup.length - 1]! ^ 1)
-  await expect(run(page, { ...migration, backup: damaged })).rejects.toThrow()
-  expect((await api.read('/documents/' + document.id)).name).toBe(filename)
-  const storage = page.waitForResponse(
-    (response) =>
-      response.request().method() === 'POST' && response.url().endsWith('/private-migration'),
-  )
-  const result = (await run(page, { ...migration, backup })) as {
-    record: string
-    revision: string
-    cleanupPending: boolean
-  }
-  const replacement = await storage
-  expect(replacement.status()).toBe(202)
-  expect(replacement.request().postDataBuffer()?.includes(original)).toBe(false)
-  expect(result.cleanupPending).toBe(true)
-  const updated = await api.read('/documents/' + document.id)
-  expect(updated.folder_id).toBe(document.folder_id)
-  expect(updated.links).toEqual(document.links)
-  expect(updated.name).toBe(`${result.record}.${result.revision}.json`)
-  const fresh = await browser.newContext({
-    baseURL,
-    storageState: { cookies: await page.context().cookies(), origins: [] },
-  })
+  const portal = await browser.newContext({ baseURL: portalURL })
   try {
-    await serveWorker(fresh)
-    const recovered = await fresh.newPage()
-    await recovered.goto('/expenses/')
-    await run(recovered, { operation: 'restore', backup })
-    const opened = await run(recovered, {
-      operation: 'downloadFile',
+    await serveWorker(portal)
+    const portalScope = await portalPath(api.request)
+    const portalPage = await signInToPortal(portal, portalScope, email)
+    const portalKey = Array.from(randomBytes(32))
+    const identity = { portalAccount: email, user: undefined }
+    const recipient = (await run(
+      portalPage,
+      { ...identity, operation: 'recipient' },
+      portalKey,
+    )) as {
+      fingerprint: string
+      publicKey: string
+    }
+    const migration = {
+      operation: 'migrateReceiptDocument',
       documentId: document.id,
-      context: {
-        workspace: session.workspace.id,
-        record: result.record,
-        revision: result.revision,
+      csrfToken: api.csrf,
+    }
+    const damaged = backup.with(backup.length - 1, backup[backup.length - 1]! ^ 1)
+    await expect(run(page, { ...migration, backup: damaged })).rejects.toThrow()
+    await expect(
+      run(page, {
+        ...migration,
+        backup,
+        receiptRecipients: [{ ...recipient, client: client.id, fingerprint: '00'.repeat(32) }],
+      }),
+    ).rejects.toThrow()
+    expect((await api.read('/documents/' + document.id)).name).toBe(filename)
+    const storage = page.waitForResponse(
+      (response) =>
+        response.request().method() === 'POST' && response.url().endsWith('/private-migration'),
+    )
+    const result = (await run(page, {
+      ...migration,
+      backup,
+      receiptRecipients: [{ ...recipient, client: client.id }],
+    })) as {
+      record: string
+      revision: string
+      cleanupPending: boolean
+      senderFingerprint: string
+    }
+    const replacement = await storage
+    expect(replacement.status()).toBe(202)
+    expect(replacement.request().postDataBuffer()?.includes(original)).toBe(false)
+    expect(result.cleanupPending).toBe(true)
+    const updated = await api.read('/documents/' + document.id)
+    expect(updated.folder_id).toBe(document.folder_id)
+    expect(updated.links).toEqual(document.links)
+    expect(updated.name).toBe(`${result.record}.${result.revision}.json`)
+    const portalDownload =
+      portalScope + 'api/v1/public/portal/documents/' + document.id + '/download'
+    const [grant, content] = await Promise.all([
+      portal.request.get(portalDownload + '?private_grant=1'),
+      portal.request.get(portalDownload + '?private_content=1'),
+    ])
+    await expect(grant).toBeOK()
+    await expect(content).toBeOK()
+    const received = await run(
+      portalPage,
+      {
+        ...identity,
+        operation: 'openGrantedFile',
+        documentId: document.id,
+        expectedFingerprint: result.senderFingerprint,
+        privateGrant: (await grant.json()).data,
+        encryptedFile: await content.json(),
       },
+      portalKey,
+    )
+    expect(received).toEqual({ name: filename, bytes: Array.from(original) })
+    const fresh = await browser.newContext({
+      baseURL,
+      storageState: { cookies: await page.context().cookies(), origins: [] },
     })
-    expect(opened).toEqual({ name: filename, bytes: Array.from(original) })
+    try {
+      await serveWorker(fresh)
+      const recovered = await fresh.newPage()
+      await recovered.goto('/expenses/')
+      await run(recovered, { operation: 'restore', backup })
+      const opened = await run(recovered, {
+        operation: 'downloadFile',
+        documentId: document.id,
+        context: {
+          workspace: session.workspace.id,
+          record: result.record,
+          revision: result.revision,
+        },
+      })
+      expect(opened).toEqual({ name: filename, bytes: Array.from(original) })
+    } finally {
+      await fresh.close()
+    }
   } finally {
-    await fresh.close()
+    await portal.close()
   }
 })
 

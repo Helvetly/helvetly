@@ -85,6 +85,16 @@ async function pinnedKey(spki, expectedFingerprint, algorithm, usage) {
   return crypto.subtle.importKey('spki', spki, algorithm, false, [usage])
 }
 
+function packPrivateGrant(sender, grant) {
+  if (sender.byteLength !== 1974 || grant.byteLength !== 4457)
+    throw new Error('Invalid private grant')
+  const packed = new Uint8Array(6432)
+  packed[0] = 2
+  packed.set(new Uint8Array(sender), 1)
+  packed.set(new Uint8Array(grant), 1975)
+  return packed
+}
+
 async function localOperation(data, verifiedReceipt, expenseParent) {
   const db = await (storage ??= openStorage())
   const { workspace, record, revision } = data.context
@@ -956,12 +966,7 @@ async function localOperation(data, verifiedReceipt, expenseParent) {
             encryptionContext,
             envelope,
           )
-      if (sender.byteLength !== 1974 || grant.byteLength !== 4457)
-        throw new Error('Invalid private grant')
-      const packed = new Uint8Array(6432)
-      packed[0] = 2
-      packed.set(new Uint8Array(sender), 1)
-      packed.set(new Uint8Array(grant), 1975)
+      const packed = packPrivateGrant(sender, grant)
       if (grantDocument) {
         const grantResponse = await fetch(
           documentGrantURL + '?recipient=' + encodeURIComponent(data.member),
@@ -1480,6 +1485,31 @@ async function localOperation(data, verifiedReceipt, expenseParent) {
       }
       const form = new FormData()
       const encodedFile = new Uint8Array(await signed.arrayBuffer()).toBase64()
+      let senderFingerprint
+      if (data.receiptDocumentVersion && data.receiptRecipients?.length) {
+        const sender = await crypto.subtle.exportKey('spki', signingKeys.publicKey)
+        const recipients = await Promise.all(
+          data.receiptRecipients.map(async ({ client, participant, publicKey, fingerprint }) => {
+            const recipient = await pinnedKey(
+              Uint8Array.fromBase64(publicKey),
+              Uint8Array.fromHex(fingerprint),
+              'ML-KEM-768',
+              'encapsulateKey',
+            )
+            const grant = await grantFileRevision(
+              keys.privateKey,
+              recipient,
+              signingKeys.privateKey,
+              data.documentId,
+              encryptionContext,
+              envelope,
+            )
+            return { client, participant, envelope: packPrivateGrant(sender, grant).toBase64() }
+          }),
+        )
+        senderFingerprint = new Uint8Array(await crypto.subtle.digest('SHA-256', sender)).toHex()
+        form.append('grants', JSON.stringify(recipients))
+      }
       if (data.folderId) form.append('folder_id', data.folderId)
       form.append(
         client || receiptExpense ? 'files[]' : 'file',
@@ -1515,7 +1545,7 @@ async function localOperation(data, verifiedReceipt, expenseParent) {
           response.headers.get('X-Helvetly-User') !== data.user
         )
           throw new Error('Receipt document migration not confirmed')
-        return { record, revision, cleanupPending: response.status === 202 }
+        return { record, revision, cleanupPending: response.status === 202, senderFingerprint }
       }
       if (!response.ok) throw new Error('Private upload failed')
       const { data: stored } = await response.json()
@@ -1771,6 +1801,25 @@ async function runOperation(data) {
       const { workspace } = data.context
       if (typeof data.documentId !== 'string' || !/^doc_[A-Za-z0-9_-]+$/.test(data.documentId))
         throw new Error('Invalid receipt document')
+      const recipients = data.receiptRecipients ?? []
+      if (
+        !Array.isArray(recipients) ||
+        recipients.length > 100 ||
+        recipients.some(
+          (recipient) =>
+            !recipient ||
+            typeof recipient.client !== 'string' ||
+            !/^cli_[A-Za-z0-9_-]+$/.test(recipient.client) ||
+            (recipient.participant !== undefined &&
+              (typeof recipient.participant !== 'string' ||
+                !/^[A-Za-z0-9_-]+$/.test(recipient.participant))) ||
+            typeof recipient.publicKey !== 'string' ||
+            recipient.publicKey.length !== 1608 ||
+            typeof recipient.fingerprint !== 'string' ||
+            !/^[a-f0-9]{64}$/i.test(recipient.fingerprint),
+        )
+      )
+        throw new Error('Invalid receipt document recipients')
       await localOperation({ ...data, operation: 'verifyKeyBackup' })
       const path = '/api/v1/documents/' + data.documentId
       const version = async () =>
