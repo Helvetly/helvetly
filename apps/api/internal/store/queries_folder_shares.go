@@ -12,15 +12,15 @@ import (
 // (folder_shares.denied, storedAccessSQL). Nothing is copied: a file added later is in it, one moved out or trashed is
 // not.
 
-// folderTreeCTE: CTE "shared_tree" (id, at, exp, denied, depth), the live folders roots names (a query of folder_id,
+// folderTreeCTE: CTE "shared_tree", the live folders roots names (a query of folder_id,
 // at, exp and denied per grant) and every live folder below them, each with the grant it comes through; $1 is the
 // workspace.
 func folderTreeCTE(roots string) string {
 	return `shared_tree AS (
-		SELECT f.id, r.at, r.exp, r.denied, 0 AS depth FROM (` + roots + `) r
+		SELECT f.id, r.at, r.exp, r.denied, 0 AS depth, f.id AS root FROM (` + roots + `) r
 		JOIN document_folders f ON f.id = r.folder_id AND f.workspace_id = $1 AND f.deleted_at IS NULL
 		UNION ALL
-		SELECT c.id, t.at, t.exp, t.denied, t.depth + 1 FROM shared_tree t
+		SELECT c.id, t.at, t.exp, t.denied, t.depth + 1, t.root FROM shared_tree t
 		JOIN document_folders c ON c.parent_id = t.id AND c.workspace_id = $1 AND c.deleted_at IS NULL
 		WHERE t.depth < 64)`
 }
@@ -28,7 +28,7 @@ func folderTreeCTE(roots string) string {
 // folderFilesCTE follows folderTreeCTE: CTE "folder_files" (id, at, exp), the live general files in shared_tree that
 // their grant's restrictions allow; at is when the file became visible (the share, or its upload when later).
 var folderFilesCTE = `, folder_files AS (
-	SELECT d.id, greatest(t.at, d.created_at) AS at, t.exp FROM shared_tree t
+	SELECT d.id, greatest(t.at, d.created_at) AS at, t.exp, t.root, t.at AS share_created_at FROM shared_tree t
 	JOIN documents d ON d.folder_id = t.id AND d.workspace_id = $1
 	WHERE d.deleted_at IS NULL AND NOT d.hr_private` + storedAccessSQL("t.denied") + `)`
 

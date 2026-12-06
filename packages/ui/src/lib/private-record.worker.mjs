@@ -2611,12 +2611,17 @@ async function runOperation(data) {
       }
       const inventory = async () =>
         (await (await migrationSource(data, path + '/private-migration/documents')).json()).data
-      const recipientsOf = ({ clients, participants }) => [
+      const recipientsOf = ({ clients, participants, folder_recipients: folderRecipients }) => [
         ...clients.map(({ client_id, client_name }) => ({ client: client_id, label: client_name })),
         ...participants.map(({ client_id, participant_id, client_name, participant_name }) => ({
           client: client_id,
           participant: participant_id,
           label: participant_name + ' · ' + client_name,
+        })),
+        ...folderRecipients.map(({ client_id, participant_id, label }) => ({
+          client: client_id,
+          participant: participant_id,
+          label,
         })),
       ]
       if (data.includeReceiptRecipients && !finalize && !data.returnVersion) {
@@ -2649,9 +2654,13 @@ async function runOperation(data) {
           ]),
         )
         const recipientsByDocument = documents.map((document) =>
-          recipientsOf(document).map(({ client, participant }) =>
-            credentials.get(JSON.stringify([client, participant])),
-          ),
+          [
+            ...new Set(
+              recipientsOf(document).map(({ client, participant }) =>
+                JSON.stringify([client, participant]),
+              ),
+            ),
+          ].map((key) => credentials.get(key)),
         )
         if (recipientsByDocument.some((recipients) => recipients.some((recipient) => !recipient)))
           throw new Error('Missing confirmed receipt document recipient')

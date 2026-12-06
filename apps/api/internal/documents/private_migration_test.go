@@ -159,9 +159,14 @@ func testMigrateReceiptDocument(t *testing.T, legacy bool) {
 	if err := e.st.ShareDocumentWithParticipant(ctx, owner.workspace, id, client, participant, owner.user, now); err != nil {
 		t.Fatal(err)
 	}
+	inherited := e.client(owner, "Folder client")
+	if changed, err := e.st.ShareFolder(ctx, owner.workspace, root.ID, inherited, "", owner.user, 0, now, nil); err != nil || !changed {
+		t.Fatalf("share to folder client: %t %v", changed, err)
+	}
 	grants = []store.ReceiptDocumentGrant{
 		{Client: client, Envelope: bytes.Repeat([]byte{2}, 6432)},
 		{Client: client, Participant: "wrong-participant", Envelope: append([]byte{2}, bytes.Repeat([]byte{3}, 6431)...)},
+		{Client: inherited, Envelope: append([]byte{2}, bytes.Repeat([]byte{4}, 6431)...)},
 	}
 	finalize(version, http.StatusConflict)
 	if got := readVersion(); got != version || e.files.count() != 1 {
@@ -186,13 +191,39 @@ func testMigrateReceiptDocument(t *testing.T, legacy bool) {
 		t.Fatalf("stored source receipt: %q (%v)", origin, err)
 	}
 	for _, grant := range grants {
-		envelope, err := e.st.PortalPrivateGrant(ctx, owner.workspace, id, client, grant.Participant, got.ObjectKey, now)
+		envelope, err := e.st.PortalPrivateGrant(ctx, owner.workspace, id, grant.Client, grant.Participant, got.ObjectKey, now)
 		if err != nil || !bytes.Equal(envelope, grant.Envelope) {
 			t.Fatalf("grant for %q: %v", grant.Participant, err)
 		}
-		if _, err := e.st.PortalPrivateGrant(ctx, owner.workspace, id, client, grant.Participant, key, now); !errors.Is(err, store.ErrNotFound) {
+		if _, err := e.st.PortalPrivateGrant(ctx, owner.workspace, id, grant.Client, grant.Participant, key, now); !errors.Is(err, store.ErrNotFound) {
 			t.Fatalf("new grant authorized plaintext for %q: %v", grant.Participant, err)
 		}
+	}
+	files, err := e.st.SharedDocuments(ctx, owner.workspace, inherited)
+	if err != nil || len(files) != 1 || files[0].ID != id || !files[0].PrivateGrant {
+		t.Fatalf("folder recipient's encrypted listing: %v (%v)", files, err)
+	}
+	if err := e.st.UpdateDocument(ctx, owner.workspace, id, name, nil, now); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := e.st.PortalPrivateGrant(ctx, owner.workspace, id, inherited, "", got.ObjectKey, now); !errors.Is(err, store.ErrNotFound) {
+		t.Fatalf("moving the object outside the shared folder left access: %v", err)
+	}
+	if err := e.st.UpdateDocument(ctx, owner.workspace, id, name, &folder.ID, now); err != nil {
+		t.Fatal(err)
+	}
+	if removed, err := e.st.UnshareFolder(ctx, owner.workspace, root.ID, inherited, ""); err != nil || !removed {
+		t.Fatalf("revoke folder share: %t %v", removed, err)
+	}
+	if changed, err := e.st.ShareFolder(ctx, owner.workspace, root.ID, inherited, "", owner.user, 0, now.Add(time.Minute), nil); err != nil || !changed {
+		t.Fatalf("recreate folder share: %t %v", changed, err)
+	}
+	if _, err := e.st.PortalPrivateGrant(ctx, owner.workspace, id, inherited, "", got.ObjectKey, now); !errors.Is(err, store.ErrNotFound) {
+		t.Fatalf("new folder share revived a revoked envelope: %v", err)
+	}
+	files, err = e.st.SharedDocuments(ctx, owner.workspace, inherited)
+	if err != nil || len(files) != 0 {
+		t.Fatalf("new folder share listed a file without a grant: %v (%v)", files, err)
 	}
 	var after time.Time
 	if err := e.raw.QueryRow(ctx, `SELECT expires_at FROM document_shares WHERE document_id=$1`, id).Scan(&after); err != nil || !after.Equal(expiry) {

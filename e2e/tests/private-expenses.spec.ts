@@ -628,243 +628,253 @@ test('migrate an expense draft after checking recovery and reopen it from the pr
   }
 })
 
-test('migrate a shared receipt document and recover both original copies', async ({
-  page,
-  api,
-  browser,
-  baseURL,
-}) => {
-  test.skip(
-    process.env.NEXT_PUBLIC_PRIVATE_FILE_UPLOADS !== '1',
-    'Requires the private workspace build',
-  )
-  const expense = await api.save('/expenses', { supplier_name: 'Receipt migration' })
-  const original = Buffer.concat([Buffer.from('%PDF-1.4\n'), randomBytes(128)])
-  const filename = 'source-' + randomBytes(8).toString('hex') + '.pdf'
-  const upload = await api.request.post(`/api/v1/expenses/${expense.id}/receipts`, {
-    headers: { 'X-CSRF-Token': api.csrf },
-    multipart: { 'files[]': { name: filename, mimeType: 'application/pdf', buffer: original } },
-  })
-  await expect(upload).toBeOK()
-  const list = await api.request.get('/api/v1/documents?search=' + filename)
-  await expect(list).toBeOK()
-  const [document] = (await list.json()).data
-  expect(document.name).toBe(filename)
-  const client = await api.client()
-  const email = 'receipt-recipient-' + randomBytes(8).toString('hex') + '@example.test'
-  await api.save('/clients/' + client.id, { email, portal_enabled: true }, 'PATCH')
-  await expect(
-    await api.write('/documents/' + document.id + '/shares', { client_id: client.id }),
-  ).toBeOK()
-  const sessionResponse = await api.request.get('/api/v1/session')
-  await expect(sessionResponse).toBeOK()
-  const session = await sessionResponse.json()
-  const serveWorker = (context: BrowserContext) =>
-    context.route(
-      /\/__receipt_worker\/private-(record\.worker|envelope|response)\.mjs$/,
-      async (route) => {
-        const filename = new URL(route.request().url()).pathname.split('/').at(-1)
-        await route.fulfill({
-          contentType: 'text/javascript',
-          body: await readFile(new URL('../../packages/ui/src/lib/' + filename, import.meta.url)),
-        })
-      },
+for (const sharing of ['direct', 'folder']) {
+  test(`migrate a shared receipt document with ${sharing} access`, async ({
+    page,
+    api,
+    browser,
+    baseURL,
+  }) => {
+    test.skip(
+      process.env.NEXT_PUBLIC_PRIVATE_FILE_UPLOADS !== '1',
+      'Requires the private workspace build',
     )
-  const unlock = Array.from(randomBytes(32))
-  const run = (target: Page, input: Record<string, unknown>, keyBytes = unlock) =>
-    target.evaluate(
-      async ({ scope, bytes, operation }) => {
-        const worker = new Worker('/__receipt_worker/private-record.worker.mjs', { type: 'module' })
-        const channel = new MessageChannel()
-        try {
-          return await new Promise((resolve, reject) => {
-            worker.addEventListener('error', reject, { once: true })
-            channel.port1.addEventListener(
-              'message',
-              async ({ data }) => {
-                if (data.error) return reject(new Error(data.error))
-                const result = data.result
-                resolve(
-                  operation.operation === 'recipient'
-                    ? {
-                        publicKey: btoa(String.fromCharCode(...new Uint8Array(result.publicKey))),
-                        fingerprint: Array.from(new Uint8Array(result.fingerprint), (byte) =>
-                          byte.toString(16).padStart(2, '0'),
-                        ).join(''),
-                      }
-                    : result instanceof File
-                      ? {
-                          name: result.name,
-                          bytes: Array.from(new Uint8Array(await result.arrayBuffer())),
-                        }
-                      : result instanceof ArrayBuffer
-                        ? Array.from(new Uint8Array(result))
-                        : result,
-                )
-              },
-              { once: true },
-            )
-            channel.port1.start()
-            worker.postMessage(
-              {
-                ...scope,
-                ...operation,
-                ...(Array.isArray(operation.backup)
-                  ? { backup: Uint8Array.from(operation.backup).buffer }
-                  : {}),
-                ...(typeof operation.expectedFingerprint === 'string'
-                  ? {
-                      expectedFingerprint: Uint8Array.from(
-                        operation.expectedFingerprint.match(/../g) ?? [],
-                        (pair) => parseInt(pair, 16),
-                      ),
-                    }
-                  : {}),
-                keyFile: new File([Uint8Array.from(bytes)], 'unlock.key'),
-              },
-              [channel.port2],
-            )
+    const expense = await api.save('/expenses', { supplier_name: 'Receipt migration' })
+    const original = Buffer.concat([Buffer.from('%PDF-1.4\n'), randomBytes(128)])
+    const filename = 'source-' + randomBytes(8).toString('hex') + '.pdf'
+    const upload = await api.request.post(`/api/v1/expenses/${expense.id}/receipts`, {
+      headers: { 'X-CSRF-Token': api.csrf },
+      multipart: { 'files[]': { name: filename, mimeType: 'application/pdf', buffer: original } },
+    })
+    await expect(upload).toBeOK()
+    const list = await api.request.get('/api/v1/documents?search=' + filename)
+    await expect(list).toBeOK()
+    const [document] = (await list.json()).data
+    expect(document.name).toBe(filename)
+    const client = await api.client()
+    const email = 'receipt-recipient-' + randomBytes(8).toString('hex') + '@example.test'
+    await api.save('/clients/' + client.id, { email, portal_enabled: true }, 'PATCH')
+    const sharePath =
+      sharing === 'folder'
+        ? '/documents/folders/' + document.folder_id + '/shares'
+        : '/documents/' + document.id + '/shares'
+    await expect(await api.write(sharePath, { client_id: client.id })).toBeOK()
+    const sessionResponse = await api.request.get('/api/v1/session')
+    await expect(sessionResponse).toBeOK()
+    const session = await sessionResponse.json()
+    const serveWorker = (context: BrowserContext) =>
+      context.route(
+        /\/__receipt_worker\/private-(record\.worker|envelope|response)\.mjs$/,
+        async (route) => {
+          const filename = new URL(route.request().url()).pathname.split('/').at(-1)
+          await route.fulfill({
+            contentType: 'text/javascript',
+            body: await readFile(new URL('../../packages/ui/src/lib/' + filename, import.meta.url)),
           })
-        } finally {
-          channel.port1.close()
-          worker.terminate()
-        }
-      },
-      {
-        scope: { context: { workspace: session.workspace.id }, user: session.user.id },
-        bytes: keyBytes,
-        operation: input,
-      },
-    )
-  await serveWorker(page.context())
-  await page.goto('/expenses/')
-  await run(page, { operation: 'recipient' })
-  const backup = (await run(page, { operation: 'backup' })) as number[]
-  const portal = await browser.newContext({ baseURL: portalURL })
-  try {
-    await serveWorker(portal)
-    const portalScope = await portalPath(api.request)
-    const portalPage = await signInToPortal(portal, portalScope, email)
-    const portalKey = Array.from(randomBytes(32))
-    const identity = { portalAccount: email, user: undefined }
-    const recipient = (await run(
-      portalPage,
-      { ...identity, operation: 'recipient' },
-      portalKey,
-    )) as {
-      fingerprint: string
-      publicKey: string
-    }
-    const migration = {
-      operation: 'migrateReceiptDocument',
-      documentId: document.id,
-      csrfToken: api.csrf,
-    }
-    const damaged = backup.with(backup.length - 1, backup[backup.length - 1]! ^ 1)
-    await expect(run(page, { ...migration, backup: damaged })).rejects.toThrow()
-    await expect(
-      run(page, {
-        ...migration,
-        backup,
-        receiptRecipients: [{ ...recipient, client: client.id, fingerprint: '00'.repeat(32) }],
-      }),
-    ).rejects.toThrow()
-    expect((await api.read('/documents/' + document.id)).name).toBe(filename)
-    await page.goto('/expenses/?id=' + expense.id)
-    const copy = page
-      .locator('details')
-      .filter({ hasText: 'Create encrypted copy of this expense' })
-    await copy.locator('summary').click()
-    const keyFile = {
-      name: 'unlock.key',
-      mimeType: 'application/octet-stream',
-      buffer: Buffer.from(unlock),
-    }
-    await copy.getByLabel('Encrypted key backup to verify (optional)').setInputFiles({
-      ...keyFile,
-      buffer: Buffer.from(backup),
-    })
-    await copy.getByLabel('Unlock file').setInputFiles(keyFile)
-    const finish = copy.getByRole('button', { name: 'Finish private migration' })
-    await expect(finish).toBeDisabled()
-    await copy.getByLabel('Recipient public key').fill(recipient.publicKey)
-    await copy
-      .getByLabel('Recipient fingerprint confirmed through a separate channel')
-      .fill(recipient.fingerprint)
-    await finish.click()
-    const [replacement, cutover] = await Promise.all([
-      page.waitForResponse(
-        (response) =>
-          response.request().method() === 'POST' &&
-          response.url().endsWith('/documents/' + document.id + '/private-migration'),
-      ),
-      page.waitForResponse(
-        (response) =>
-          response.request().method() === 'POST' &&
-          response.url().endsWith('/expenses/' + expense.id + '/private-migration'),
-      ),
-      page.getByRole('button', { name: 'Delete the original draft', exact: true }).click(),
-    ])
-    expect(replacement.status()).toBe(202)
-    expect(replacement.request().postDataBuffer()?.includes(original)).toBe(false)
-    expect(cutover.status()).toBe(202)
-    const signer = copy.getByLabel(
-      'Give this fingerprint to the recipient through a separate channel.',
-    )
-    await expect(signer).toHaveValue(/^[a-f0-9]{64}$/)
-    const senderFingerprint = await signer.inputValue()
-    expect((await api.request.get('/api/v1/expenses/' + expense.id)).status()).toBe(404)
-    const updated = await api.read('/documents/' + document.id)
-    expect(updated.folder_id).toBe(document.folder_id)
-    expect(updated.links).toHaveLength(0)
-    const [record, revision] = String(updated.name).split('.')
-    const portalDownload =
-      portalScope + 'api/v1/public/portal/documents/' + document.id + '/download'
-    const [grant, content] = await Promise.all([
-      portal.request.get(portalDownload + '?private_grant=1'),
-      portal.request.get(portalDownload + '?private_content=1'),
-    ])
-    await expect(grant).toBeOK()
-    await expect(content).toBeOK()
-    const received = await run(
-      portalPage,
-      {
-        ...identity,
-        operation: 'openGrantedFile',
-        documentId: document.id,
-        expectedFingerprint: senderFingerprint,
-        privateGrant: (await grant.json()).data,
-        encryptedFile: await content.json(),
-      },
-      portalKey,
-    )
-    expect(received).toEqual({ name: filename, bytes: Array.from(original) })
-    const fresh = await browser.newContext({
-      baseURL,
-      storageState: { cookies: await page.context().cookies(), origins: [] },
-    })
-    try {
-      await serveWorker(fresh)
-      const recovered = await fresh.newPage()
-      await recovered.goto('/expenses/')
-      await run(recovered, { operation: 'restore', backup })
-      const opened = await run(recovered, {
-        operation: 'downloadFile',
-        documentId: document.id,
-        context: {
-          workspace: session.workspace.id,
-          record,
-          revision,
         },
+      )
+    const unlock = Array.from(randomBytes(32))
+    const run = (target: Page, input: Record<string, unknown>, keyBytes = unlock) =>
+      target.evaluate(
+        async ({ scope, bytes, operation }) => {
+          const worker = new Worker('/__receipt_worker/private-record.worker.mjs', {
+            type: 'module',
+          })
+          const channel = new MessageChannel()
+          try {
+            return await new Promise((resolve, reject) => {
+              worker.addEventListener('error', reject, { once: true })
+              channel.port1.addEventListener(
+                'message',
+                async ({ data }) => {
+                  if (data.error) return reject(new Error(data.error))
+                  const result = data.result
+                  resolve(
+                    operation.operation === 'recipient'
+                      ? {
+                          publicKey: btoa(String.fromCharCode(...new Uint8Array(result.publicKey))),
+                          fingerprint: Array.from(new Uint8Array(result.fingerprint), (byte) =>
+                            byte.toString(16).padStart(2, '0'),
+                          ).join(''),
+                        }
+                      : result instanceof File
+                        ? {
+                            name: result.name,
+                            bytes: Array.from(new Uint8Array(await result.arrayBuffer())),
+                          }
+                        : result instanceof ArrayBuffer
+                          ? Array.from(new Uint8Array(result))
+                          : result,
+                  )
+                },
+                { once: true },
+              )
+              channel.port1.start()
+              worker.postMessage(
+                {
+                  ...scope,
+                  ...operation,
+                  ...(Array.isArray(operation.backup)
+                    ? { backup: Uint8Array.from(operation.backup).buffer }
+                    : {}),
+                  ...(typeof operation.expectedFingerprint === 'string'
+                    ? {
+                        expectedFingerprint: Uint8Array.from(
+                          operation.expectedFingerprint.match(/../g) ?? [],
+                          (pair) => parseInt(pair, 16),
+                        ),
+                      }
+                    : {}),
+                  keyFile: new File([Uint8Array.from(bytes)], 'unlock.key'),
+                },
+                [channel.port2],
+              )
+            })
+          } finally {
+            channel.port1.close()
+            worker.terminate()
+          }
+        },
+        {
+          scope: { context: { workspace: session.workspace.id }, user: session.user.id },
+          bytes: keyBytes,
+          operation: input,
+        },
+      )
+    await serveWorker(page.context())
+    await page.goto('/expenses/')
+    await run(page, { operation: 'recipient' })
+    const backup = (await run(page, { operation: 'backup' })) as number[]
+    const portal = await browser.newContext({ baseURL: portalURL })
+    try {
+      await serveWorker(portal)
+      const portalScope = await portalPath(api.request)
+      const portalPage = await signInToPortal(portal, portalScope, email)
+      const portalKey = Array.from(randomBytes(32))
+      const identity = { portalAccount: email, user: undefined }
+      const recipient = (await run(
+        portalPage,
+        { ...identity, operation: 'recipient' },
+        portalKey,
+      )) as {
+        fingerprint: string
+        publicKey: string
+      }
+      const migration = {
+        operation: 'migrateReceiptDocument',
+        documentId: document.id,
+        csrfToken: api.csrf,
+      }
+      const damaged = backup.with(backup.length - 1, backup[backup.length - 1]! ^ 1)
+      await expect(run(page, { ...migration, backup: damaged })).rejects.toThrow()
+      await expect(
+        run(page, {
+          ...migration,
+          backup,
+          receiptRecipients: [{ ...recipient, client: client.id, fingerprint: '00'.repeat(32) }],
+        }),
+      ).rejects.toThrow()
+      expect((await api.read('/documents/' + document.id)).name).toBe(filename)
+      await page.goto('/expenses/?id=' + expense.id)
+      const copy = page
+        .locator('details')
+        .filter({ hasText: 'Create encrypted copy of this expense' })
+      await copy.locator('summary').click()
+      const keyFile = {
+        name: 'unlock.key',
+        mimeType: 'application/octet-stream',
+        buffer: Buffer.from(unlock),
+      }
+      await copy.getByLabel('Encrypted key backup to verify (optional)').setInputFiles({
+        ...keyFile,
+        buffer: Buffer.from(backup),
       })
-      expect(opened).toEqual({ name: filename, bytes: Array.from(original) })
+      await copy.getByLabel('Unlock file').setInputFiles(keyFile)
+      const finish = copy.getByRole('button', { name: 'Finish private migration' })
+      await expect(finish).toBeDisabled()
+      await copy.getByLabel('Recipient public key').fill(recipient.publicKey)
+      await copy
+        .getByLabel('Recipient fingerprint confirmed through a separate channel')
+        .fill(recipient.fingerprint)
+      await finish.click()
+      const [replacement, cutover] = await Promise.all([
+        page.waitForResponse(
+          (response) =>
+            response.request().method() === 'POST' &&
+            response.url().endsWith('/documents/' + document.id + '/private-migration'),
+        ),
+        page.waitForResponse(
+          (response) =>
+            response.request().method() === 'POST' &&
+            response.url().endsWith('/expenses/' + expense.id + '/private-migration'),
+        ),
+        page.getByRole('button', { name: 'Delete the original draft', exact: true }).click(),
+      ])
+      expect(replacement.status()).toBe(202)
+      expect(replacement.request().postDataBuffer()?.includes(original)).toBe(false)
+      expect(cutover.status()).toBe(202)
+      const signer = copy.getByLabel(
+        'Give this fingerprint to the recipient through a separate channel.',
+      )
+      await expect(signer).toHaveValue(/^[a-f0-9]{64}$/)
+      const senderFingerprint = await signer.inputValue()
+      expect((await api.request.get('/api/v1/expenses/' + expense.id)).status()).toBe(404)
+      const updated = await api.read('/documents/' + document.id)
+      expect(updated.folder_id).toBe(document.folder_id)
+      expect(updated.links).toHaveLength(0)
+      const [record, revision] = String(updated.name).split('.')
+      const portalDownload =
+        portalScope + 'api/v1/public/portal/documents/' + document.id + '/download'
+      const [grant, content] = await Promise.all([
+        portal.request.get(portalDownload + '?private_grant=1'),
+        portal.request.get(portalDownload + '?private_content=1'),
+      ])
+      await expect(grant).toBeOK()
+      await expect(content).toBeOK()
+      const received = await run(
+        portalPage,
+        {
+          ...identity,
+          operation: 'openGrantedFile',
+          documentId: document.id,
+          expectedFingerprint: senderFingerprint,
+          privateGrant: (await grant.json()).data,
+          encryptedFile: await content.json(),
+        },
+        portalKey,
+      )
+      expect(received).toEqual({ name: filename, bytes: Array.from(original) })
+      await expect(
+        await api.write(sharePath + '?client_id=' + client.id, undefined, 'DELETE'),
+      ).toBeOK()
+      expect((await portal.request.get(portalDownload + '?private_grant=1')).status()).toBe(404)
+      const fresh = await browser.newContext({
+        baseURL,
+        storageState: { cookies: await page.context().cookies(), origins: [] },
+      })
+      try {
+        await serveWorker(fresh)
+        const recovered = await fresh.newPage()
+        await recovered.goto('/expenses/')
+        await run(recovered, { operation: 'restore', backup })
+        const opened = await run(recovered, {
+          operation: 'downloadFile',
+          documentId: document.id,
+          context: {
+            workspace: session.workspace.id,
+            record,
+            revision,
+          },
+        })
+        expect(opened).toEqual({ name: filename, bytes: Array.from(original) })
+      } finally {
+        await fresh.close()
+      }
     } finally {
-      await fresh.close()
+      await portal.close()
     }
-  } finally {
-    await portal.close()
-  }
-})
+  })
+}
 
 test('verify a draft receipt backup against the current source bytes', async ({ page, api }) => {
   test.skip(

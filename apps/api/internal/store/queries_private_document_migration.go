@@ -4,12 +4,42 @@ import (
 	"context"
 	"errors"
 	"time"
+
+	"github.com/jackc/pgx/v5"
 )
 
 type ReceiptDocumentGrant struct {
 	Client      string `json:"client"`
 	Participant string `json:"participant"`
 	Envelope    []byte `json:"envelope"`
+}
+
+type ReceiptFolderRecipient struct {
+	Client      string    `json:"client_id"`
+	Participant string    `json:"participant_id,omitempty"`
+	Label       string    `json:"label"`
+	Folder      string    `json:"-"`
+	CreatedAt   time.Time `json:"-"`
+}
+
+func (q Q) ReceiptFolderRecipients(ctx context.Context, workspace, document string) ([]ReceiptFolderRecipient, error) {
+	rows, err := q.db.Query(ctx, `WITH RECURSIVE ancestors(id,parent_id,depth) AS (
+		SELECT f.id,f.parent_id,0 FROM document_folders f JOIN documents d ON d.folder_id=f.id
+		WHERE d.workspace_id=$1 AND d.id=$2 AND f.workspace_id=$1 AND f.deleted_at IS NULL
+		UNION ALL SELECT f.id,f.parent_id,a.depth+1 FROM document_folders f JOIN ancestors a ON a.parent_id=f.id
+		WHERE f.workspace_id=$1 AND f.deleted_at IS NULL AND a.depth<64
+	)
+	SELECT s.client_id,coalesce(s.contact_id,''),coalesce(k.name || ' · ' || c.name,c.name),s.folder_id,s.created_at
+	FROM folder_shares s JOIN ancestors a ON a.id=s.folder_id JOIN clients c ON c.id=s.client_id
+	LEFT JOIN client_contacts k ON k.id=s.contact_id
+	JOIN documents d ON d.workspace_id=$1 AND d.id=$2
+	WHERE s.workspace_id=$1 AND (s.expires_at IS NULL OR s.expires_at>now())
+	AND d.deleted_at IS NULL AND NOT d.hr_private`+storedAccessSQL("s.denied")+`
+	ORDER BY s.folder_id,s.client_id,s.contact_id`, workspace, document)
+	if err != nil {
+		return nil, err
+	}
+	return collectAll(rows, pgx.RowToStructByPos[ReceiptFolderRecipient])
 }
 
 // The old automatic filing path reused the document ID as its key and wrote the link at the document's creation time.
@@ -37,16 +67,48 @@ func (q Q) LockReceiptDocumentExpense(ctx context.Context, workspace, document s
 // ReplaceReceiptDocumentObject retains the document row and queues the plaintext object in the same transaction.
 // The caller holds the expense and document locks and has checked the source version and stored envelope.
 func (q Q) ReplaceReceiptDocumentObject(ctx context.Context, workspace, expense string, source, encrypted Document, receipt []byte, grants []ReceiptDocumentGrant, now time.Time) (bool, error) {
-	var recipients int
-	err := q.db.QueryRow(ctx, `WITH clients AS MATERIALIZED (
-		SELECT client_id FROM document_shares WHERE workspace_id=$1 AND document_id=$2
+	direct, err := q.db.Query(ctx, `WITH clients AS MATERIALIZED (
+		SELECT client_id,'' AS participant FROM document_shares WHERE workspace_id=$1 AND document_id=$2
 			AND (expires_at IS NULL OR expires_at>$3) FOR UPDATE
 	), participants AS MATERIALIZED (
-		SELECT contact_id FROM document_participant_shares WHERE workspace_id=$1 AND document_id=$2 FOR UPDATE
+		SELECT client_id,contact_id FROM document_participant_shares WHERE workspace_id=$1 AND document_id=$2 FOR UPDATE
 	)
-	SELECT (SELECT count(*) FROM clients) + (SELECT count(*) FROM participants)`, workspace, source.ID, now).Scan(&recipients)
-	if err != nil || recipients != len(grants) {
+	SELECT * FROM clients UNION ALL SELECT * FROM participants`, workspace, source.ID, now)
+	if err != nil {
 		return false, err
+	}
+	directRecipients, err := pgx.CollectRows(direct, func(row pgx.CollectableRow) ([2]string, error) {
+		var key [2]string
+		err := row.Scan(&key[0], &key[1])
+		return key, err
+	})
+	if err != nil {
+		return false, err
+	}
+	folders, err := q.ReceiptFolderRecipients(ctx, workspace, source.ID)
+	if err != nil {
+		return false, err
+	}
+	valid := make(map[[2]string]bool, len(directRecipients)+len(folders))
+	for _, recipient := range directRecipients {
+		valid[recipient] = true
+	}
+	for _, folder := range folders {
+		key := [2]string{folder.Client, folder.Participant}
+		if _, direct := valid[key]; !direct {
+			valid[key] = false
+		}
+	}
+	byRecipient := make(map[[2]string][]byte, len(grants))
+	for _, grant := range grants {
+		key := [2]string{grant.Client, grant.Participant}
+		if _, exists := valid[key]; !exists {
+			return false, nil
+		}
+		byRecipient[key] = grant.Envelope
+	}
+	if len(valid) != len(byRecipient) {
+		return false, nil
 	}
 	var changed bool
 	err = q.db.QueryRow(ctx, `WITH RECURSIVE ancestors AS (
@@ -67,7 +129,6 @@ func (q Q) ReplaceReceiptDocumentObject(ctx context.Context, workspace, expense 
   AND NOT EXISTS (SELECT FROM document_links l WHERE l.document_id=d.id AND (l.target_type,l.target_id)<>('expense',$10))
   AND NOT EXISTS (SELECT FROM document_share_links s WHERE s.document_id=d.id)
   AND NOT EXISTS (SELECT FROM private_document_member_grants s WHERE s.document_id=d.id)
-  AND NOT EXISTS (SELECT FROM folder_shares s JOIN ancestors a ON a.id=s.folder_id WHERE s.workspace_id=$1)
   AND NOT EXISTS (SELECT FROM folder_share_links s JOIN ancestors a ON a.id=s.folder_id WHERE s.workspace_id=$1)
   AND NOT EXISTS (SELECT FROM signature_requests s WHERE s.document_id=d.id OR s.signed_document_id=d.id OR s.original_key=d.object_key)
   AND NOT EXISTS (SELECT FROM engagements e WHERE e.document_id=d.id)
@@ -89,6 +150,9 @@ SELECT EXISTS(SELECT FROM queued)`, workspace, source.ID, source.ObjectKey, encr
 		return changed, err
 	}
 	for _, grant := range grants {
+		if !valid[[2]string{grant.Client, grant.Participant}] {
+			continue
+		}
 		query := `UPDATE document_shares SET private_grant=$4 WHERE workspace_id=$1 AND document_id=$2 AND client_id=$3
 			AND (expires_at IS NULL OR expires_at>$5)`
 		args := []any{workspace, source.ID, grant.Client, grant.Envelope, now}
@@ -98,6 +162,21 @@ SELECT EXISTS(SELECT FROM queued)`, workspace, source.ID, source.ObjectKey, encr
 			args[4] = grant.Participant
 		}
 		tag, err := q.db.Exec(ctx, query, args...)
+		if err != nil {
+			return false, err
+		}
+		if tag.RowsAffected() != 1 {
+			return false, ErrReceiptDocumentRecipientsChanged
+		}
+	}
+	for _, folder := range folders {
+		tag, err := q.db.Exec(ctx, `INSERT INTO private_folder_document_grants
+			(workspace_id,document_id,folder_id,client_id,participant_id,share_created_at,envelope,object_key)
+			SELECT $1,$2,s.folder_id,s.client_id,s.contact_id,s.created_at,$7,$8 FROM folder_shares s
+			WHERE s.workspace_id=$1 AND s.folder_id=$3 AND s.client_id=$4
+				AND s.contact_id IS NOT DISTINCT FROM nullif($5,'') AND s.created_at=$6 FOR SHARE`,
+			workspace, source.ID, folder.Folder, folder.Client, folder.Participant, folder.CreatedAt,
+			byRecipient[[2]string{folder.Client, folder.Participant}], encrypted.ObjectKey)
 		if err != nil {
 			return false, err
 		}

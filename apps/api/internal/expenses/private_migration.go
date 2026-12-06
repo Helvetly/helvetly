@@ -79,11 +79,12 @@ func (s *Service) privateMigrationDocuments(w http.ResponseWriter, r *http.Reque
 		return err
 	}
 	type document struct {
-		ID           string                   `json:"id"`
-		Receipt      *string                  `json:"receipt"`
-		Migrated     bool                     `json:"migrated"`
-		Clients      []store.DocumentShare    `json:"clients"`
-		Participants []store.ParticipantShare `json:"participants"`
+		ID               string                         `json:"id"`
+		Receipt          *string                        `json:"receipt"`
+		Migrated         bool                           `json:"migrated"`
+		Clients          []store.DocumentShare          `json:"clients"`
+		Participants     []store.ParticipantShare       `json:"participants"`
+		FolderRecipients []store.ReceiptFolderRecipient `json:"folder_recipients"`
 	}
 	result := make([]document, 0, len(files))
 	for _, file := range files {
@@ -95,8 +96,12 @@ func (s *Service) privateMigrationDocuments(w http.ResponseWriter, r *http.Reque
 		if err != nil {
 			return err
 		}
+		folders, err := s.db.ReceiptFolderRecipients(ctx, workspace, file.ID)
+		if err != nil {
+			return err
+		}
 		result = append(result, document{file.ID, file.ReceiptOriginID,
-			strings.HasPrefix(file.ObjectKey, workspace+"/private-documents/"+file.ID+"/"), clients, participants})
+			strings.HasPrefix(file.ObjectKey, workspace+"/private-documents/"+file.ID+"/"), clients, participants, folders})
 	}
 	auth.WriteJSON(w, http.StatusOK, data(result))
 	return nil

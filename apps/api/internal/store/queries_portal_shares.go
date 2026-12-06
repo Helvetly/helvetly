@@ -2,8 +2,21 @@ package store
 
 import (
 	"context"
+	"errors"
+	"strings"
 	"time"
 )
+
+// folderDocumentGrant matches both the current folder path and the original share generation.
+func folderDocumentGrant(client, participant string) string {
+	return `(SELECT g.envelope FROM private_folder_document_grants g
+		JOIN folder_files f ON f.id=g.document_id AND f.root=g.folder_id AND f.share_created_at=g.share_created_at
+		WHERE g.workspace_id=$1 AND g.document_id=d.id AND g.object_key=d.object_key AND g.client_id=` + client + `
+		AND g.participant_id IS NOT DISTINCT FROM ` + participant + ` LIMIT 1)`
+}
+
+// Converted receipt objects are only visible to a recipient with a matching encrypted grant.
+const portalReceiptVisibility = " WHERE private_grant OR NOT private_receipt"
 
 type DocumentShare struct {
 	ClientID   string     `json:"client_id"`
@@ -157,17 +170,20 @@ const sentQuotePDFs = `SELECT d.id, coalesce(qr.sent_at, qr.created_at) AS at, t
 // SharedDocuments: the documents shared with the client, those in the folders shared with it and the PDFs of the
 // quotes sent to it, not in the Trash, newest first.
 func (q Q) SharedDocuments(ctx context.Context, workspaceID, clientID string) ([]SharedDocument, error) {
-	rows, err := q.db.Query(ctx, `WITH RECURSIVE `+folderTreeCTE(clientFolderRoots)+folderFilesCTE+` SELECT * FROM (
+	rows, err := q.db.Query(ctx, `WITH RECURSIVE `+folderTreeCTE(clientFolderRoots)+folderFilesCTE+`
+	SELECT id,name,size,content_type,at,number,revision,private_grant FROM (
 		SELECT DISTINCT ON (d.id) d.id, d.name, d.size, d.content_type, x.at, x.number, x.revision,
-        EXISTS (SELECT 1 FROM document_shares s WHERE s.workspace_id=$1 AND s.client_id=$2 AND s.document_id=d.id AND s.private_grant IS NOT NULL AND (s.expires_at IS NULL OR s.expires_at > now()))
+		EXISTS (SELECT 1 FROM document_shares s WHERE s.workspace_id=$1 AND s.client_id=$2 AND s.document_id=d.id AND s.private_grant IS NOT NULL AND (s.expires_at IS NULL OR s.expires_at > now()))
+			OR `+folderDocumentGrant("$2", "NULL")+` IS NOT NULL AS private_grant,
+		starts_with(d.object_key,d.workspace_id || '/private-documents/' || d.id || '/') AS private_receipt
 		FROM (SELECT document_id AS id, created_at AS at, NULL AS number, NULL::integer AS revision
 			FROM document_shares WHERE workspace_id = $1 AND client_id = $2 AND (expires_at IS NULL OR expires_at > now())
 			UNION ALL `+sentQuotePDFs+`
 			UNION ALL SELECT id, at, NULL, NULL FROM folder_files) x
 		JOIN documents d ON d.id = x.id
 		WHERE d.workspace_id = $1 AND d.deleted_at IS NULL AND NOT d.hr_private`+documentAccessSQL(ctx, workspaceID)+`
-		ORDER BY d.id, x.revision IS NULL, x.at DESC) o
-		ORDER BY at DESC, id`, workspaceID, clientID)
+	ORDER BY d.id, x.revision IS NULL, x.at DESC) o`+portalReceiptVisibility+`
+	ORDER BY at DESC, id`, workspaceID, clientID)
 	if err != nil {
 		return nil, err
 	}
@@ -197,6 +213,10 @@ type PortalDocumentDownload struct {
 	ExpiresAt    *time.Time
 }
 
+func (d PortalDocumentDownload) hasUnsharedPrivateReceipt(workspace string) bool {
+	return !d.PrivateGrant && strings.HasPrefix(d.ObjectKey, workspace+"/private-documents/"+d.ID+"/")
+}
+
 // SharedDocument authorizes an active portal share, a file in a folder shared with the client or a sent quote PDF. The
 // quote grants its own permanent access; otherwise the grant that lasts longest decides the expiry.
 func (q Q) SharedDocument(ctx context.Context, workspaceID, clientID, documentID string) (PortalDocumentDownload, error) {
@@ -207,12 +227,16 @@ func (q Q) SharedDocument(ctx context.Context, workspaceID, clientID, documentID
 				AND (expires_at IS NULL OR expires_at > now())
 			UNION ALL SELECT exp FROM folder_files WHERE id = $3)
 		SELECT d.id, d.object_key, d.name, d.content_type,
-               EXISTS (SELECT 1 FROM document_shares WHERE workspace_id=$1 AND client_id=$2 AND document_id=$3 AND private_grant IS NOT NULL AND (expires_at IS NULL OR expires_at > now())),
+               EXISTS (SELECT 1 FROM document_shares WHERE workspace_id=$1 AND client_id=$2 AND document_id=$3 AND private_grant IS NOT NULL AND (expires_at IS NULL OR expires_at > now()))
+                 OR `+folderDocumentGrant("$2", "NULL")+` IS NOT NULL,
 		       (SELECT CASE WHEN bool_or(exp IS NULL) THEN NULL ELSE max(exp) END FROM grants)
 		FROM documents d
 		WHERE d.workspace_id = $1 AND d.id = $3 AND d.deleted_at IS NULL AND NOT d.hr_private
 		  AND EXISTS (SELECT 1 FROM grants)`+documentAccessSQL(ctx, workspaceID), workspaceID, clientID, documentID).
 		Scan(&d.ID, &d.ObjectKey, &d.Name, &d.ContentType, &d.PrivateGrant, &d.ExpiresAt)
+	if err == nil && d.hasUnsharedPrivateReceipt(workspaceID) {
+		return PortalDocumentDownload{}, ErrNotFound
+	}
 	return d, err
 }
 
@@ -342,16 +366,19 @@ func (q Q) DocumentParticipantShares(ctx context.Context, workspaceID, documentI
 // ParticipantSharedDocuments: the documents shared with the participant of the client and those in the folders shared
 // with them, not in the Trash, newest first.
 func (q Q) ParticipantSharedDocuments(ctx context.Context, workspaceID, clientID, contactID string) ([]SharedDocument, error) {
-	rows, err := q.db.Query(ctx, `WITH RECURSIVE `+folderTreeCTE(participantFolderRoots)+folderFilesCTE+` SELECT * FROM (
+	rows, err := q.db.Query(ctx, `WITH RECURSIVE `+folderTreeCTE(participantFolderRoots)+folderFilesCTE+`
+	SELECT id,name,size,content_type,at,private_grant FROM (
 		SELECT DISTINCT ON (d.id) d.id, d.name, d.size, d.content_type, x.at,
-        EXISTS (SELECT 1 FROM document_participant_shares s WHERE s.workspace_id=$1 AND s.client_id=$2 AND s.document_id=d.id AND s.private_grant IS NOT NULL AND s.contact_id = $3)
+		EXISTS (SELECT 1 FROM document_participant_shares s WHERE s.workspace_id=$1 AND s.client_id=$2 AND s.document_id=d.id AND s.private_grant IS NOT NULL AND s.contact_id = $3)
+		OR `+folderDocumentGrant("$2", "$3")+` IS NOT NULL AS private_grant,
+		starts_with(d.object_key,d.workspace_id || '/private-documents/' || d.id || '/') AS private_receipt
 		FROM (SELECT document_id AS id, created_at AS at FROM document_participant_shares
 				WHERE workspace_id = $1 AND client_id = $2 AND contact_id = $3
 			UNION ALL SELECT id, at FROM folder_files) x
 		JOIN documents d ON d.id = x.id
 		WHERE d.workspace_id = $1 AND d.deleted_at IS NULL AND NOT d.hr_private`+documentAccessSQL(ctx, workspaceID)+`
-		ORDER BY d.id, x.at DESC) o
-		ORDER BY at DESC, id`, workspaceID, clientID, contactID)
+	ORDER BY d.id, x.at DESC) o`+portalReceiptVisibility+`
+	ORDER BY at DESC, id`, workspaceID, clientID, contactID)
 	if err != nil {
 		return nil, err
 	}
@@ -373,12 +400,16 @@ func (q Q) ParticipantSharedDocument(ctx context.Context, workspaceID, clientID,
 	var d PortalDocumentDownload
 	err := q.db.QueryRow(ctx, `WITH RECURSIVE `+folderTreeCTE(participantFolderRoots)+folderFilesCTE+`
 		SELECT d.id, d.object_key, d.name, d.content_type,
-               EXISTS (SELECT 1 FROM document_participant_shares WHERE workspace_id=$1 AND client_id=$2 AND contact_id=$3 AND document_id=$4 AND private_grant IS NOT NULL) FROM documents d
+               EXISTS (SELECT 1 FROM document_participant_shares WHERE workspace_id=$1 AND client_id=$2 AND contact_id=$3 AND document_id=$4 AND private_grant IS NOT NULL)
+                 OR `+folderDocumentGrant("$2", "$3")+` IS NOT NULL FROM documents d
 		WHERE d.workspace_id = $1 AND d.id = $4 AND d.deleted_at IS NULL AND NOT d.hr_private
 			AND (EXISTS (SELECT 1 FROM document_participant_shares s WHERE s.workspace_id = $1 AND s.client_id = $2
 					AND s.contact_id = $3 AND s.document_id = $4)
 				OR EXISTS (SELECT 1 FROM folder_files WHERE id = $4))`+documentAccessSQL(ctx, workspaceID), workspaceID, clientID, contactID, documentID).
 		Scan(&d.ID, &d.ObjectKey, &d.Name, &d.ContentType, &d.PrivateGrant)
+	if err == nil && d.hasUnsharedPrivateReceipt(workspaceID) {
+		return PortalDocumentDownload{}, ErrNotFound
+	}
 	return d, err
 }
 
@@ -394,6 +425,16 @@ func (q Q) PortalPrivateGrant(ctx context.Context, workspace, document, client, 
 		args[3] = participant
 	}
 	err := q.db.QueryRow(ctx, query+object, args...).Scan(&grant)
+	if errors.Is(err, ErrNotFound) {
+		roots := `SELECT folder_id,created_at AS at,expires_at AS exp,denied FROM folder_shares
+			WHERE workspace_id=$1 AND client_id=$3 AND contact_id IS NOT DISTINCT FROM nullif($4,'')
+			AND (expires_at IS NULL OR expires_at>$6)`
+		err = q.db.QueryRow(ctx, `WITH RECURSIVE `+folderTreeCTE(roots)+folderFilesCTE+`
+			SELECT access.envelope FROM documents d
+			CROSS JOIN LATERAL (SELECT `+folderDocumentGrant("$3", "nullif($4,'')")+` AS envelope) access
+			WHERE d.workspace_id=$1 AND d.id=$2 AND d.object_key=$5 AND access.envelope IS NOT NULL`,
+			workspace, document, client, participant, objectKey, now).Scan(&grant)
+	}
 	return grant, err
 }
 
