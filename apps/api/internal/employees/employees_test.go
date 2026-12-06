@@ -103,6 +103,7 @@ func newEnv(t *testing.T) *env {
 	mux := http.NewServeMux()
 	a.Register(mux)
 	docs.Register(mux)
+	docs.RegisterPrivateMigration(mux)
 	e := &env{t: t, st: st, raw: raw, files: files, svc: New(st, a, docs, secret, discard)}
 	// the plan's answer as billing gives it (billing.Service.RequireFeature), for the workspaces a test downgrades
 	st.SetFeatureGate(func(_ context.Context, _ store.Q, ws, feature string) error {

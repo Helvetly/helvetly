@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/base64"
 	"errors"
-	"fmt"
 	"mime/multipart"
 	"net/http"
 
@@ -25,29 +24,17 @@ type HRRecord func(q store.Q, d store.Document, form *multipart.Form) error
 // lock. Equal bytes elsewhere in the workspace are not looked at: an HR file never points at, or reveals, a document.
 func (s *Service) UploadEmployeeFile(w http.ResponseWriter, r *http.Request, sess store.Session, employeeID string, record HRRecord) (string, error) {
 	sealed := r.Header.Get("X-Helvetly-User") != ""
-	maxSize := s.maxSize
-	if sealed {
-		// Allow room for the encrypted metadata, signature and base64 framing.
-		maxSize = int64(base64.StdEncoding.EncodedLen(int(s.maxSize)+16<<10)) + 1024
-	} else if err := uploads.AllowPlainDocumentUpload(r.Context(), s.db, sess.Workspace.ID); err != nil {
-		return "", err
-	}
-	tooLarge := refuse(http.StatusRequestEntityTooLarge, "payload_too_large", fmt.Sprintf("Upload files of up to %d MB.", s.maxSize>>20), nil)
-	r.Body = http.MaxBytesReader(w, r.Body, min(maxSize+1<<20, uploads.MaxRequestBytes))
-	if err := r.ParseMultipartForm(8 << 20); err != nil {
-		if _, ok := errors.AsType[*http.MaxBytesError](err); ok {
-			return "", tooLarge
+	if !sealed {
+		if err := uploads.AllowPlainDocumentUpload(r.Context(), s.db, sess.Workspace.ID); err != nil {
+			return "", err
 		}
-		return "", badRequest("Send the file as multipart/form-data in file.")
 	}
-	defer func() { _ = r.MultipartForm.RemoveAll() }()
-	form := r.MultipartForm
-	if len(form.File["file"]) != 1 {
-		return "", validationFailed(map[string]string{"file": "Send one file per request."})
+	form, h, err := s.parseEmployeeFile(w, r, sealed)
+	if form != nil {
+		defer form.RemoveAll()
 	}
-	h := form.File["file"][0]
-	if h.Size > maxSize {
-		return "", tooLarge
+	if err != nil {
+		return "", err
 	}
 	if sealed {
 		if err := uploads.CheckPrivateUpload(h); err != nil {
@@ -115,6 +102,15 @@ func (s *Service) UploadEmployeeFile(w http.ResponseWriter, r *http.Request, ses
 		return "", err
 	}
 	return id, nil
+}
+
+func (s *Service) parseEmployeeFile(w http.ResponseWriter, r *http.Request, sealed bool) (*multipart.Form, *multipart.FileHeader, error) {
+	maxSize := s.maxSize
+	if sealed {
+		// Allow room for the encrypted metadata, signature and base64 framing.
+		maxSize = int64(base64.StdEncoding.EncodedLen(int(s.maxSize)+(16<<10))) + 1024
+	}
+	return parseUpload(w, r, maxSize, s.maxSize>>20)
 }
 
 // ServeHRFile streams an HR file through the API on every request, so the caller's permission check runs each time:

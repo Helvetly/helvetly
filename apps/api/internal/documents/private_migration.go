@@ -17,9 +17,9 @@ import (
 )
 
 func (s *Service) RegisterPrivateMigration(mux *http.ServeMux) {
-	for _, method := range []string{http.MethodGet, http.MethodPost} {
-		mux.HandleFunc(method+" /api/v1/documents/{id}/private-migration", s.auth.SignedIn(func(w http.ResponseWriter, r *http.Request, sess store.Session) {
-			if err := s.migrateReceiptDocument(w, r, sess); err != nil {
+	register := func(pattern string, migrate handler) {
+		mux.HandleFunc(pattern, s.auth.SignedIn(func(w http.ResponseWriter, r *http.Request, sess store.Session) {
+			if err := migrate(w, r, sess); err != nil {
 				if errors.Is(err, store.ErrNotFound) {
 					err = auth.ErrNotFound
 				}
@@ -27,6 +27,11 @@ func (s *Service) RegisterPrivateMigration(mux *http.ServeMux) {
 			}
 		}))
 	}
+	for _, method := range []string{http.MethodGet, http.MethodPost} {
+		register(method+" /api/v1/documents/{id}/private-migration", s.migrateReceiptDocument)
+	}
+	register("GET /api/v1/employees/{id}/documents/{doc}/private-migration", s.migrateEmployeeDocument)
+	register("POST /api/v1/employees/{id}/documents/{doc}/private-migration", s.migrateEmployeeDocument)
 }
 
 func receiptDocumentVersion(d store.Document) string {

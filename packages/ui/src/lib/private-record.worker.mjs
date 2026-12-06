@@ -1633,7 +1633,7 @@ async function localOperation(data, verifiedReceipt, expenseParent, folderSecret
     const signature = await crypto.subtle.sign('ML-DSA-65', signingKeys.privateKey, payload)
     const signed = new Blob([Uint8Array.of(2), signature, payload])
     if (upload) {
-      if (data.receiptDocumentVersion) {
+      if (data.receiptDocumentVersion || data.employeeDocumentVersion) {
         const restored = new Uint8Array(
           await openRecord(keys.privateKey, encryptionContext, envelope),
         )
@@ -1765,19 +1765,52 @@ async function localOperation(data, verifiedReceipt, expenseParent, folderSecret
         return new Uint8Array(await crypto.subtle.digest('SHA-256', sender)).toHex()
       }
       if (data.folderId) form.append('folder_id', data.folderId)
-      if (employeeFiles) {
+      if (data.employeeDocumentVersion) {
+        const sender = await crypto.subtle.exportKey('spki', signingKeys.publicKey)
+        const grants = Object.fromEntries(
+          await Promise.all(
+            data.employeeRecipients.map(async (recipient) => {
+              const publicKey = await pinnedKey(
+                Uint8Array.fromBase64(recipient.publicKey),
+                Uint8Array.fromHex(recipient.fingerprint),
+                'ML-KEM-768',
+                'encapsulateKey',
+              )
+              return [
+                recipient.member,
+                packPrivateGrant(
+                  sender,
+                  await grantFileRevision(
+                    keys.privateKey,
+                    publicKey,
+                    signingKeys.privateKey,
+                    { document: data.documentId, author: 'hr', member: recipient.member },
+                    encryptionContext,
+                    envelope,
+                  ),
+                ).toBase64(),
+              ]
+            }),
+          ),
+        )
+        form.append('grants', JSON.stringify(grants))
+        senderFingerprint = await crypto.subtle.digest('SHA-256', sender)
+      } else if (employeeFiles) {
         form.append('type', data.employeeDocumentType)
         if (data.employeeDocumentDate) form.append('document_date', data.employeeDocumentDate)
       }
-      const endpoint = employeeFiles
-        ? employeeFiles
-        : receiptExpense
-          ? '/api/v1/expenses/' + receiptExpense + '/receipts'
-          : client
-            ? '/api/v1/clients/' + client + '/files'
-            : data.receiptDocumentVersion
-              ? '/api/v1/documents/' + data.documentId + '/private-migration'
-              : '/api/v1/documents'
+      const endpoint = data.employeeDocumentVersion
+        ? employeeFiles + '/' + data.documentId + '/private-migration'
+        : employeeFiles
+          ? employeeFiles
+          : receiptExpense
+            ? '/api/v1/expenses/' + receiptExpense + '/receipts'
+            : client
+              ? '/api/v1/clients/' + client + '/files'
+              : data.receiptDocumentVersion
+                ? '/api/v1/documents/' + data.documentId + '/private-migration'
+                : '/api/v1/documents'
+      const version = data.employeeDocumentVersion ?? data.receiptDocumentVersion
       const request = {
         method: 'POST',
         redirect: 'error',
@@ -1785,13 +1818,13 @@ async function localOperation(data, verifiedReceipt, expenseParent, folderSecret
           'X-CSRF-Token': data.csrfToken,
           'X-Helvetly-Workspace': workspace,
           'X-Helvetly-User': data.user,
-          ...(data.receiptDocumentVersion ? { 'If-Match': data.receiptDocumentVersion } : {}),
+          ...(version && { 'If-Match': version }),
         },
         body: form,
       }
       const send = () => fetch(endpoint, request)
-      const response = data.receiptDocumentVersion ? await send().catch(send) : await send()
-      if (data.receiptDocumentVersion) {
+      const response = version ? await send().catch(send) : await send()
+      if (version) {
         if (
           ![202, 204].includes(response.status) ||
           response.headers.get('X-Helvetly-Workspace') !== workspace ||
@@ -2234,6 +2267,62 @@ async function runOperation(data, reviewLocked = false) {
       link.secret.fill(0)
       result = link.fragment
       break
+    }
+    case 'migrateEmployeeDocument': {
+      const { workspace } = data.context
+      const employeesId = /^[a-zA-Z0-9_-]+$/
+      if (!employeesId.test(data.employeeId ?? '') || !employeesId.test(data.documentId ?? ''))
+        throw new Error('Invalid employee document')
+      await localOperation({ ...data, operation: 'verifyKeyBackup' })
+      const path = '/api/v1/employees/' + data.employeeId + '/documents/' + data.documentId
+      const metadata = await migrationSource(data, path + '/private-migration')
+      const employeeDocumentVersion = metadata.headers.get('ETag')
+      const source = JSON.parse(
+        new TextDecoder().decode(await readPrivateBytes(metadata, 64 << 10)),
+      )
+      if (
+        !/^"[a-f0-9]{64}"$/.test(employeeDocumentVersion ?? '') ||
+        typeof source.name !== 'string' ||
+        typeof source.content_type !== 'string' ||
+        !Number.isSafeInteger(source.size) ||
+        source.size < 1 ||
+        source.size > 25 * 1024 * 1024 ||
+        !/^[a-f0-9]{64}$/.test(source.sha256) ||
+        !Array.isArray(source.recipients) ||
+        source.recipients.length > 100 ||
+        !Array.isArray(data.employeeRecipients) ||
+        source.recipients.length !== data.employeeRecipients.length
+      )
+        throw new Error('Invalid employee document source')
+      const checkedRecipients = new Set()
+      for (const recipient of data.employeeRecipients) {
+        if (
+          recipient.workspace !== workspace ||
+          !source.recipients.some(({ id }) => id === recipient.member) ||
+          checkedRecipients.has(recipient.member) ||
+          typeof recipient.publicKey !== 'string' ||
+          recipient.publicKey.length !== 1608 ||
+          !/^[a-f0-9]{64}$/i.test(recipient.fingerprint)
+        )
+          throw new Error('Invalid employee document recipients')
+        checkedRecipients.add(recipient.member)
+      }
+      const response = await migrationSource(data, path + '/download')
+      const bytes = await readPrivateBytes(response, source.size)
+      try {
+        const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', bytes)).toHex()
+        if (bytes.length !== source.size || digest !== source.sha256)
+          throw new Error('Employee document changed during verification')
+        return await localOperation({
+          ...data,
+          operation: 'uploadFile',
+          context: { workspace, record: crypto.randomUUID(), revision: crypto.randomUUID() },
+          file: new File([bytes], source.name, { type: source.content_type }),
+          employeeDocumentVersion,
+        })
+      } finally {
+        bytes.fill(0)
+      }
     }
     case 'migrateReceiptDocument': {
       const { workspace } = data.context

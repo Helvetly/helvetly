@@ -71,9 +71,12 @@ func (s *Service) upload(w http.ResponseWriter, r *http.Request, sess store.Sess
 
 // parseUpload reads the one multipart file of the request; the caller removes the form's spooled files.
 func (s *Service) parseUpload(w http.ResponseWriter, r *http.Request) (*multipart.Form, *multipart.FileHeader, error) {
-	limitMB := s.maxSize >> 20
+	return parseUpload(w, r, s.maxSize, s.maxSize>>20)
+}
+
+func parseUpload(w http.ResponseWriter, r *http.Request, maxSize, limitMB int64) (*multipart.Form, *multipart.FileHeader, error) {
 	tooLarge := refuse(http.StatusRequestEntityTooLarge, "payload_too_large", fmt.Sprintf("Upload files of up to %d MB.", limitMB), nil)
-	r.Body = http.MaxBytesReader(w, r.Body, min(s.maxSize+1<<20, uploads.MaxRequestBytes))
+	r.Body = http.MaxBytesReader(w, r.Body, min(maxSize+1<<20, uploads.MaxRequestBytes))
 	if err := r.ParseMultipartForm(8 << 20); err != nil {
 		if _, ok := errors.AsType[*http.MaxBytesError](err); ok {
 			return nil, nil, tooLarge
@@ -85,7 +88,7 @@ func (s *Service) parseUpload(w http.ResponseWriter, r *http.Request) (*multipar
 		return form, nil, validationFailed(map[string]string{"file": "Send one file per request."})
 	}
 	h := form.File["file"][0]
-	if h.Size > s.maxSize {
+	if h.Size > maxSize {
 		return form, nil, tooLarge
 	}
 	return form, h, nil

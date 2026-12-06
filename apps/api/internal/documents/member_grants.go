@@ -57,6 +57,7 @@ func (s *Service) fileMemberGrant(w http.ResponseWriter, r *http.Request, sess s
 			return nil
 		}
 		var doc store.Document
+		var privateAuthor *string
 		ws := sess.Workspace.ID
 		if employee == "" {
 			ctx = permissions.DocumentContext(ctx, r, sess)
@@ -80,9 +81,11 @@ func (s *Service) fileMemberGrant(w http.ResponseWriter, r *http.Request, sess s
 					return err
 				}
 			}
-			if _, err := q.EmployeeDocument(ctx, ws, employee, id); err != nil {
-				return err
+			record, lookup := q.EmployeeDocument(ctx, ws, employee, id)
+			if lookup != nil {
+				return lookup
 			}
+			privateAuthor = record.PrivateAuthor
 			doc, err = q.HRFile(ctx, ws, id)
 		}
 		if err != nil {
@@ -99,7 +102,10 @@ func (s *Service) fileMemberGrant(w http.ResponseWriter, r *http.Request, sess s
 			envelope, err = q.PrivateDocumentMemberGrant(ctx, id, sess.User.ID)
 			return err
 		}
-		if doc.UploadedBy == nil || doc.UploadedBy.ID != sess.User.ID {
+		if employee == "" && doc.UploadedBy != nil {
+			privateAuthor = &doc.UploadedBy.ID
+		}
+		if privateAuthor == nil || *privateAuthor != sess.User.ID {
 			status = http.StatusForbidden
 			return nil
 		}

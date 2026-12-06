@@ -30,7 +30,7 @@ var AuditKinds = []string{
 	"quote.contract_drafted", "quote.contract_written", "documents.ai_written", "contract.signature_applied",
 	"employee.created", "employee.archived", "employee.unarchived", "employee.deleted", "employee.erased",
 	"employee.legal_hold_set", "employee.legal_hold_lifted", "employee.restricted", "employee.unrestricted",
-	"employee.protected_viewed", "employee.document_added", "employee.document_deleted",
+	"employee.protected_viewed", "employee.document_added", "employee.document_sealed", "employee.document_deleted",
 	"employee.document_hold_set", "employee.document_hold_lifted", "employee.pay_terms_added",
 	"employee.pay_terms_removed",
 	"payroll.booked", "payroll.exported", "payroll.corrected", "payroll.approved", "payroll.paid", "payroll.unpaid",

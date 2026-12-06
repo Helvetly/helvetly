@@ -243,6 +243,7 @@ export type EmployeeDocument = {
   legal_hold: boolean
   uploaded_by: string | null
   sealed?: boolean
+  migrated?: boolean
   private_author?: string
   created_at: string
   retention_guidance?: RetentionRule[]
@@ -342,6 +343,7 @@ const HISTORY_LABELS: Record<string, string> = {
   'employee.pay_terms_added': translate('employeeHistoryPayTermsAdded'),
   'employee.pay_terms_removed': translate('employeeHistoryPayTermsRemoved'),
   'employee.document_added': translate('employeeHistoryDocumentAdded'),
+  'employee.document_sealed': translate('employeeHistoryDocumentSealed'),
   'employee.document_deleted': translate('employeeHistoryDocumentDeleted'),
   'employee.document_hold_set': translate('employeeHistoryDocumentHoldSet'),
   'employee.document_hold_lifted': translate('employeeHistoryDocumentHoldLifted'),

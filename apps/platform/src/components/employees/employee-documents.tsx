@@ -19,6 +19,7 @@ import { loadProblemText } from '@/components/data/load-problem'
 import { PrivateKeyBackup } from '@/components/invoices/private-key-backup'
 import { PrivateMemberDownload } from '@/components/private-member-download'
 import { PrivateRevisionShare } from '@/components/private-revision-share'
+import { PrivateWorkspaceRecipient } from '@/components/private-workspace-recipient'
 import { apiFieldErrors, type FieldErrors } from '@/components/section-form'
 import { errorMessage } from '@/lib/api'
 import {
@@ -37,6 +38,7 @@ import { privateFileUploads, savePrivateFile } from '@/lib/private-file'
 import { useLoadedSession } from '@/lib/queries'
 
 import { DisabledTip, useHrAccess } from './hr-access'
+import { PrivateEmployeeMigration } from './private-employee-migration'
 
 const icon = (
   label: string,
@@ -121,6 +123,7 @@ export function EmployeeDocuments({ employee }: { employee: Employee }) {
             <Input type="file" onChange={(event) => setUnlock(event.target.files?.[0])} />
           </label>
           <PrivateKeyBackup workspace={workspace} user={user} scanInvoices={false} />
+          <PrivateWorkspaceRecipient workspace={workspace} user={user} />
         </div>
       )}
       {canWrite && (!privateUploads || canUsePrivate) && (
@@ -233,6 +236,25 @@ export function EmployeeDocuments({ employee }: { employee: Employee }) {
                       author={doc.private_author}
                     />
                   ))}
+                {hr.owner &&
+                  privateFileUploads &&
+                  workspace &&
+                  user &&
+                  (doc.migrated ||
+                    (privateUploads &&
+                      !doc.sealed &&
+                      canWrite &&
+                      !hr.lockReason &&
+                      !doc.legal_hold &&
+                      !employee.legal_hold)) && (
+                    <PrivateEmployeeMigration
+                      employee={employee.id}
+                      document={doc.id}
+                      workspace={workspace}
+                      user={user}
+                      keyFile={unlock}
+                    />
+                  )}
                 {doc.retention_guidance && doc.retention_guidance.length > 0 && (
                   <ul
                     aria-label={translate('employeeRetentionGuidance')}

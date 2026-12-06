@@ -103,6 +103,7 @@ export const AUDIT_KINDS = [
   'employee.unrestricted',
   'employee.protected_viewed',
   'employee.document_added',
+  'employee.document_sealed',
   'employee.document_deleted',
   'employee.document_hold_set',
   'employee.document_hold_lifted',
@@ -469,6 +470,8 @@ function words(event: FinancialEvent): { line: string; amount: string | null } {
       }),
       amount: null,
     }
+  if (event.kind === 'employee.document_sealed')
+    return { line: translate('employeeHistoryDocumentSealed'), amount: null }
   if (area === 'employee')
     return { line: translate('auditSentenceEmployee', { action }), amount: null }
   if (area === 'payroll')
