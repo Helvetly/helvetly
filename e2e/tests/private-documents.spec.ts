@@ -82,6 +82,7 @@ test('private client attachment is stored encrypted and linked to the selected c
     expect(ciphertext.includes(file.name)).toBe(false)
     expect(ciphertext.includes(file.buffer.subarray(0, 64))).toBe(false)
     expect(stored.name).toMatch(/^[0-9a-f-]{36}\.[0-9a-f-]{36}\.json$/)
+    expect((await api.read('/documents/' + stored.id)).tags).toEqual([])
     await expect(page.getByText(stored.name, { exact: true }).first()).toBeVisible()
     await expect(await role(['read:clients'])).toBeOK()
     expect(

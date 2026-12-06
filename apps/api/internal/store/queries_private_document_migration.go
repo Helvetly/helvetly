@@ -159,7 +159,8 @@ func (q Q) ReplaceReceiptDocumentObject(ctx context.Context, workspace, expense 
     AND f.sha256=d.sha256 AND f.object_key<>d.object_key
     AND starts_with(f.object_key,'workspaces/' || $1 || '/expenses/' || f.expense_id || '/' || f.id || '/')
 ), moved AS (
-  UPDATE documents d SET object_key=$4,name=$5,content_type='application/json',sha256=$6,size=$7,updated_at=$8,receipt_origin_id=origin.id
+  UPDATE documents d SET object_key=$4,name=$5,content_type='application/json',sha256=$6,size=$7,updated_at=$8,receipt_origin_id=origin.id,
+    private_envelope=true
   FROM origin
   WHERE d.workspace_id=$1 AND d.id=$2 AND d.object_key=$3 AND d.deleted_at IS NULL AND NOT d.hr_private
   AND NOT `+recordFileSQL+`

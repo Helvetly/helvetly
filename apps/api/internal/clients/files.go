@@ -186,9 +186,10 @@ func (s *Service) uploadFiles(w http.ResponseWriter, r *http.Request, sess store
 		sums[i] = sum
 		sizes[i] = h.Size
 		uploads[i] = upload{h, store.ClientFile{ID: id, Name: name, Size: h.Size, ContentType: ct, CreatedAt: now,
-			SHA256:     sum,
-			UploadedBy: &store.Uploader{ID: sess.User.ID, Name: sess.User.Name},
-			ObjectKey:  "workspaces/" + sess.Workspace.ID + "/clients/" + clientID + "/" + id + "/" + keyName(name)}}
+			PrivateEnvelope: private,
+			SHA256:          sum,
+			UploadedBy:      &store.Uploader{ID: sess.User.ID, Name: sess.User.Name},
+			ObjectKey:       "workspaces/" + sess.Workspace.ID + "/clients/" + clientID + "/" + id + "/" + keyName(name)}}
 	}
 
 	var stored []string

@@ -67,6 +67,8 @@ type Document struct {
 	ObjectKey     string          `json:"-"`
 
 	ReceiptOriginID string `json:"-"` // set on creation of an automatic receipt copy
+
+	PrivateEnvelope bool `json:"-"` // validated browser-encrypted envelope
 }
 
 // MoveLocked reports the record padlock for a document already read in its transaction.
@@ -575,9 +577,9 @@ func (q Q) addLinks(ctx context.Context, docs []Document) error {
 
 func (q Q) createDocument(ctx context.Context, workspaceID, userID string, d Document) error {
 	_, err := q.db.Exec(ctx, `INSERT INTO documents (id, workspace_id, folder_id, name, size, content_type, sha256, object_key,
-		uploaded_by, created_at, updated_at, employee_id, hr_private, receipt_origin_id)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, nullif($9, ''), $10, $10, $11, $12, nullif($13, ''))`, d.ID, workspaceID, d.FolderID, d.Name, d.Size,
-		d.ContentType, d.SHA256, d.ObjectKey, userID, d.CreatedAt, d.EmployeeID, d.HRPrivate || d.EmployeeID != nil, d.ReceiptOriginID)
+		uploaded_by, created_at, updated_at, employee_id, hr_private, receipt_origin_id, private_envelope)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, nullif($9, ''), $10, $10, $11, $12, nullif($13, ''), $14)`, d.ID, workspaceID, d.FolderID, d.Name, d.Size,
+		d.ContentType, d.SHA256, d.ObjectKey, userID, d.CreatedAt, d.EmployeeID, d.HRPrivate || d.EmployeeID != nil, d.ReceiptOriginID, d.PrivateEnvelope)
 	return err
 }
 

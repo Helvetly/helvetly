@@ -7,9 +7,11 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"mime/multipart"
 	"net/http"
 	"net/url"
+	"slices"
 	"testing"
 	"time"
 
@@ -17,6 +19,58 @@ import (
 	"helvetly.com/api/internal/store"
 	"helvetly.com/api/internal/uploads"
 )
+
+func TestPrivateDocumentInClientFolderSkipsAutomaticMetadata(t *testing.T) {
+	e := newEnv(t)
+	owner := e.workspace()
+	client := e.client(owner, "Confidential Corporation")
+	folder, err := e.st.ClientRecordFolder(t.Context(), owner.workspace, client, "documents", time.Now().Year(), owner.user, time.Now())
+	if err != nil {
+		t.Fatal(err)
+	}
+	plain := e.uploaded(owner, "standard.pdf", pdf, "folder_id", folder)
+	if !slices.Contains(plain.Tags, "confidential-corporation") {
+		t.Fatalf("standard document lost its client tag: %v", plain.Tags)
+	}
+	const name = "c05c93f1-f4d1-47db-b4db-b256a563df18.9ad82ea0-0cb2-48ca-8de5-4a96912bf1b8.json"
+	payload := make([]byte, 4427)
+	payload[0] = 2
+	var body bytes.Buffer
+	form := multipart.NewWriter(&body)
+	part, err := form.CreateFormFile("file", name)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := io.WriteString(part, uploads.PrivateFilePrefix(name)+base64.StdEncoding.EncodeToString(payload)+`"}`); err != nil {
+		t.Fatal(err)
+	}
+	if err := form.WriteField("client_id", client); err != nil {
+		t.Fatal(err)
+	}
+	if err := form.WriteField("folder_id", folder); err != nil {
+		t.Fatal(err)
+	}
+	if err := form.Close(); err != nil {
+		t.Fatal(err)
+	}
+	res, raw := e.send(owner, "POST", "/api/v1/documents", &body, form.FormDataContentType(),
+		"X-Helvetly-Workspace", owner.workspace, "X-Helvetly-User", owner.user)
+	var out one[store.Document]
+	if res.StatusCode != http.StatusCreated || json.Unmarshal(raw, &out) != nil {
+		t.Fatalf("encrypted upload: %d %s", res.StatusCode, raw)
+	}
+	if len(out.Data.Tags) != 0 || len(out.Data.Links) != 1 || out.Data.Links[0].ID != client {
+		t.Fatalf("unexpected metadata after upload: %+v", out.Data)
+	}
+	f := e.folder(owner, "Destination", nil)
+	e.do(owner, "PATCH", "/api/v1/documents/"+out.Data.ID, map[string]any{"folder_id": f.ID}, http.StatusOK, nil)
+	copied := one[store.Document]{}
+	e.do(owner, "POST", "/api/v1/documents/"+out.Data.ID+"/copy", map[string]any{}, http.StatusCreated, &copied)
+	e.do(owner, "POST", "/api/v1/documents/"+copied.Data.ID+"/links", map[string]any{"type": "client", "id": client}, http.StatusCreated, nil)
+	if got := e.get(owner, copied.Data.ID); len(got.Tags) != 0 {
+		t.Fatalf("copy acquired tags when linked: %v", got.Tags)
+	}
+}
 
 func TestPrivateUploadPolicyRejectsPlainDocumentCopies(t *testing.T) {
 	e := newEnv(t)

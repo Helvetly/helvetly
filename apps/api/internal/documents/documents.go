@@ -767,7 +767,7 @@ func (s *Service) copy(w http.ResponseWriter, r *http.Request, sess store.Sessio
 			return err
 		}
 		return q.CreateDocument(ctx, workspace, sess.User.ID, store.Document{ID: id, FolderID: folder, Name: name,
-			Size: src.Size, ContentType: src.ContentType, SHA256: src.SHA256, ObjectKey: key, CreatedAt: s.now()})
+			Size: src.Size, ContentType: src.ContentType, SHA256: src.SHA256, ObjectKey: key, CreatedAt: s.now(), PrivateEnvelope: private})
 	})
 	if err != nil {
 		if startedCopy {

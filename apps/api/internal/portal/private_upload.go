@@ -142,7 +142,7 @@ func (s *Service) uploadPrivateDocument(w http.ResponseWriter, r *http.Request, 
 			return err
 		}
 		f := store.ClientFile{ID: id, Name: file.Filename, ObjectKey: key, ContentType: contentType,
-			SHA256: sum, Size: file.Size, CreatedAt: now}
+			SHA256: sum, Size: file.Size, CreatedAt: now, PrivateEnvelope: true}
 		if err := q.CreateClientFile(ctx, ws, live.ClientID, "", &f); err != nil {
 			return err
 		}

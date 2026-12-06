@@ -76,7 +76,7 @@ const autoTagSQL = `WITH RECURSIVE up AS (
 		AND e.document_id = d.id AND e.deleted_at IS NULL ORDER BY e.start_date DESC, e.id LIMIT 1) eg ON true
 	CROSS JOIN LATERAL (SELECT max(s.completed_at) AS completed_at FROM signature_requests s WHERE s.workspace_id = d.workspace_id
 		AND s.status = 'completed' AND (s.document_id = d.id OR s.signed_document_id = d.id)) sg
-	WHERE d.workspace_id = $1 AND d.id = $2 AND d.deleted_at IS NULL AND NOT d.hr_private FOR UPDATE OF d`
+WHERE d.workspace_id = $1 AND d.id = $2 AND d.deleted_at IS NULL AND NOT d.hr_private AND NOT d.private_envelope FOR UPDATE OF d`
 
 // AutoTag sets a live general file's automatic tags (tags.Merge of tags.Auto); nothing for another file.
 func (q Q) AutoTag(ctx context.Context, workspaceID, documentID string, now time.Time) error {
@@ -208,7 +208,7 @@ type WorkspaceDocument struct{ WorkspaceID, ID string }
 
 // UntaggedDocuments finds files not yet tagged and files with protected auto tags dismissed by older versions.
 func (q Q) UntaggedDocuments(ctx context.Context, limit int) ([]WorkspaceDocument, error) {
-	rows, err := q.db.Query(ctx, `SELECT workspace_id, id FROM documents WHERE deleted_at IS NULL AND NOT hr_private
+	rows, err := q.db.Query(ctx, `SELECT workspace_id, id FROM documents WHERE deleted_at IS NULL AND NOT hr_private AND NOT private_envelope
 		AND (NOT record_tags_current OR auto_tagged_at IS NULL)
 		ORDER BY id LIMIT $1`, limit)
 	if err != nil {

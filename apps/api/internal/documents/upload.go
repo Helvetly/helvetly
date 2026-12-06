@@ -66,7 +66,7 @@ func (s *Service) upload(w http.ResponseWriter, r *http.Request, sess store.Sess
 			return validationFailed(map[string]string{"client_id": "This client doesn't exist."})
 		}
 	}
-	return s.storeUpload(w, r, sess, h, uploadTarget{folder: folder, clientID: clientID, mode: mode})
+	return s.storeUpload(w, r, sess, h, uploadTarget{folder: folder, clientID: clientID, mode: mode, privateEnvelope: r.Header.Get("X-Helvetly-User") != ""})
 }
 
 // parseUpload reads the one multipart file of the request; the caller removes the form's spooled files.
@@ -116,6 +116,8 @@ type uploadTarget struct {
 	mode     string
 	kind     string
 	attach   func(q store.Q, documentID string) error
+
+	privateEnvelope bool
 }
 
 func (t uploadTarget) reused(q store.Q, id string) error {
@@ -207,7 +209,7 @@ func (s *Service) storeUpload(w http.ResponseWriter, r *http.Request, sess store
 		}
 		now := s.now()
 		if err := q.CreateDocument(r.Context(), sess.Workspace.ID, sess.User.ID, store.Document{ID: id, FolderID: folder,
-			Name: final, Size: h.Size, ContentType: ct, SHA256: &sum, ObjectKey: key, CreatedAt: now}); err != nil {
+			Name: final, Size: h.Size, ContentType: ct, SHA256: &sum, ObjectKey: key, CreatedAt: now, PrivateEnvelope: t.privateEnvelope}); err != nil {
 			return err
 		}
 		if t.kind != "" {

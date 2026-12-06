@@ -86,6 +86,30 @@ func TestConcurrentMigrateEmptySchema(t *testing.T) {
 	}
 }
 
+func TestMarkExistingPrivateDocumentEnvelopes(t *testing.T) {
+	p, db := migrationProvider(t)
+	ctx := t.Context()
+	if _, err := p.UpTo(ctx, 20261206082109); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := db.Exec(ctx, `
+		INSERT INTO workspaces(id,name,created_at) VALUES ('ws','Workspace',now());
+		INSERT INTO documents(id,workspace_id,name,size,content_type,object_key,created_at,updated_at) VALUES
+		('doc_private','ws','opaque.json',32,'application/json','ws/private-documents/doc_private/envelope.json',now(),now()),
+		('doc_plain','ws','opaque.json',32,'application/json','workspaces/ws/documents/doc_plain/envelope.json',now(),now());
+	`); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := p.UpTo(ctx, 20261206091542); err != nil {
+		t.Fatal(err)
+	}
+	var private, plain bool
+	if err := db.QueryRow(ctx, `SELECT (SELECT private_envelope FROM documents WHERE id='doc_private'),
+		(SELECT private_envelope FROM documents WHERE id='doc_plain')`).Scan(&private, &plain); err != nil || !private || plain {
+		t.Fatalf("private=%t plain=%t: %v", private, plain, err)
+	}
+}
+
 // TestDownUp: the squashed migration's Down removes everything its Up made, so Up runs again on the same schema.
 func TestDownUp(t *testing.T) {
 	ctx := context.Background()

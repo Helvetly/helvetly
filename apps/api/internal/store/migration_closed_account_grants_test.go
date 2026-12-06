@@ -36,9 +36,10 @@ func TestRevokeClosedAccountGrantsOnUpgrade(t *testing.T) {
 		}
 	}
 	digest := strings.Repeat("ab", 32)
-	if err := q.CreateDocument(ctx, workspace, owner, Document{
-		ID: document, Name: "Private file", ObjectKey: "private-file", CreatedAt: now, SHA256: &digest,
-	}); err != nil {
+	if _, err := pool.Exec(ctx, `INSERT INTO documents
+		(id,workspace_id,name,size,content_type,object_key,created_at,updated_at,uploaded_by,sha256)
+		VALUES ($1,$2,'Private file',0,'application/json','private-file',$3,$3,$4,$5)`,
+		document, workspace, now, owner, digest); err != nil {
 		t.Fatal(err)
 	}
 	if added, err := q.AddPrivateRevisionTx(ctx, workspace, owner, record, revision, bytes.Repeat([]byte{2}, 4427), "invoices"); err != nil || !added {

@@ -139,6 +139,8 @@ type ClientFile struct {
 	SHA256       string             `json:"-"` // hex, "" when not computed
 	DocumentType ClientDocumentType `json:"-"`
 	LockedTags   []string           `json:"locked_tags,omitempty"` // the file's kind, signed and date tags (tags.Locked); only the client's list reads them
+
+	PrivateEnvelope bool `json:"-"`
 }
 
 type Uploader struct {
@@ -706,7 +708,7 @@ func (q Q) createClientFile(ctx context.Context, workspaceID, clientID, uploader
 		sum = &f.SHA256
 	}
 	if err := q.CreateDocument(ctx, workspaceID, uploaderID, Document{ID: f.ID, FolderID: &folder, Name: f.Name, Size: f.Size,
-		ContentType: f.ContentType, SHA256: sum, ObjectKey: f.ObjectKey, CreatedAt: f.CreatedAt}); err != nil {
+		ContentType: f.ContentType, SHA256: sum, ObjectKey: f.ObjectKey, CreatedAt: f.CreatedAt, PrivateEnvelope: f.PrivateEnvelope}); err != nil {
 		return err
 	}
 	if kind := clientDocumentKinds[f.DocumentType]; kind != "" {
