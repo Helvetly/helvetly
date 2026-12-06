@@ -175,7 +175,9 @@ test('section shows the server rows until one is edited', async () => {
 test('sum mismatch blocks issue button', async () => {
   // The preview's canned schedule starts 2026-12-05; the new draft is issued today.
   vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-11-05T09:00:00Z') })
-  onTestFinished(() => vi.useRealTimers())
+  onTestFinished(() => {
+    vi.useRealTimers()
+  })
   render(
     <QueryClientProvider
       client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
