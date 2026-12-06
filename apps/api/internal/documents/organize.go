@@ -664,12 +664,19 @@ func (s *Service) applyItems(ctx context.Context, q store.Q, sess store.Session,
 			continue
 		}
 		seen[it.DocumentID] = true
-		cur, err := q.Document(ctx, ws, it.DocumentID)
+		cur, err := q.DocumentForUpdate(ctx, ws, it.DocumentID)
 		if errors.Is(err, store.ErrNotFound) || err == nil && cur.DeletedAt != nil {
 			continue
 		}
 		if err != nil {
 			return 0, 0, undo, err
+		}
+		private, err := s.hasPrivateFileEnvelope(ctx, cur.ObjectKey)
+		if err != nil {
+			return 0, 0, undo, err
+		}
+		if private {
+			continue
 		}
 		target, err := resolve(paths[i])
 		if errors.Is(err, errSkip) { // not a place in the system folders: the document stays
@@ -745,12 +752,19 @@ func (s *Service) organizeUndo(w http.ResponseWriter, r *http.Request, sess stor
 	err := s.db.Tx(ctx, func(q store.Q) error {
 		restored, deleted = 0, 0
 		for _, p := range body.Previous {
-			cur, err := q.Document(ctx, ws, p.DocumentID)
+			cur, err := q.DocumentForUpdate(ctx, ws, p.DocumentID)
 			if errors.Is(err, store.ErrNotFound) || err == nil && cur.DeletedAt != nil {
 				continue
 			}
 			if err != nil {
 				return err
+			}
+			private, err := s.hasPrivateFileEnvelope(ctx, cur.ObjectKey)
+			if err != nil {
+				return err
+			}
+			if private {
+				continue
 			}
 			folder := p.FolderID
 			if folder != nil {

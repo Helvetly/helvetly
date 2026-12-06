@@ -132,7 +132,11 @@ export function Preview({
   const aiLock = useFeatureLock('ai_import')
   const ai = useAI()
   // Check even a recently opened file before showing its details again.
-  const query = useQuery({ ...docQuery(id), refetchOnMount: 'always' })
+  const query = useQuery({
+    queryKey: [...docQuery(id).queryKey, 'format'],
+    queryFn: async () => (await docsApi.downloadInfo(id)).data,
+    refetchOnMount: 'always',
+  })
   const router = useRouter()
   const page = useContext(RecordPageContext)
   const missing = query.error instanceof ApiError && query.error.status === 404
@@ -497,7 +501,11 @@ function Details({
           ))}
         </dl>
       </Panel>
-      <TagsPanel file={file} canWrite={canWrite && !file.deleted_at} known={known} />
+      <TagsPanel
+        file={file}
+        canWrite={canWrite && !file.deleted_at && !file.private_envelope}
+        known={known}
+      />
       <ClientsPanel
         file={file}
         canWrite={canWrite && !file.deleted_at}
@@ -582,7 +590,7 @@ function TagsPanel({
         )
       }
     >
-      {editing ? (
+      {editing && canWrite ? (
         <div className="grid gap-1">
           {locked.length > 0 && (
             <span className="flex flex-wrap gap-1">

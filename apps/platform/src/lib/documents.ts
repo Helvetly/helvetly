@@ -89,6 +89,7 @@ export type DocFile = {
   folder: FolderRef | null
   size: number
   content_type: string
+  private_envelope?: boolean
   kind: Kind
   sha256: string | null
   /** Lower-case: at most 10 of the people's own, then the automatic ones. */
@@ -612,8 +613,7 @@ export const docsApi = {
   zipExport: (id: string) =>
     request<{ data: ZipExport }>(`/documents/exports/${encodeURIComponent(id)}/status`),
   get: (id: string) => request<{ data: DocFile }>(path(id)),
-  downloadInfo: (id: string) =>
-    request<{ data: DocFile & { private_envelope?: boolean } }>(path(id) + '?file_format=1'),
+  downloadInfo: (id: string) => request<{ data: DocFile }>(path(id) + '?file_format=1'),
   update: (
     id: string,
     change: {

@@ -654,12 +654,26 @@ func (s *Service) update(w http.ResponseWriter, r *http.Request, sess store.Sess
 	}
 	id := r.PathValue("id")
 	err = s.db.Tx(r.Context(), func(q store.Q) error {
-		d, err := q.Document(r.Context(), sess.Workspace.ID, id)
+		d, err := q.DocumentForUpdate(r.Context(), sess.Workspace.ID, id)
 		if err != nil {
 			return err
 		}
 		if d.DeletedAt != nil {
 			return errTrashed
+		}
+		rawName, rename := body["name"]
+		if rename || tags != nil {
+			private, err := s.hasPrivateFileEnvelope(r.Context(), d.ObjectKey)
+			if err != nil {
+				return err
+			}
+			if private {
+				code := "private_metadata_required"
+				if rename {
+					code = "private_name_required"
+				}
+				return auth.Error(http.StatusConflict, code, http.StatusText(http.StatusConflict), nil)
+			}
 		}
 		if tags != nil {
 			if slices.ContainsFunc(tags, func(t string) bool { return doctags.Protected(t) && !slices.Contains(d.Tags, t) }) {
@@ -676,16 +690,9 @@ func (s *Service) update(w http.ResponseWriter, r *http.Request, sess store.Sess
 			}
 		}
 		name, folder := d.Name, d.FolderID
-		if raw, ok := body["name"]; ok {
-			private, err := s.hasPrivateFileEnvelope(r.Context(), d.ObjectKey)
-			if err != nil {
-				return err
-			}
-			if private {
-				return auth.Error(http.StatusConflict, "private_name_required", http.StatusText(http.StatusConflict), nil)
-			}
+		if rename {
 			var typed string
-			if err := json.Unmarshal(raw, &typed); err != nil {
+			if err := json.Unmarshal(rawName, &typed); err != nil {
 				return validationFailed(map[string]string{"name": "Enter a name."})
 			}
 			var problem string
@@ -1025,7 +1032,7 @@ func (s *Service) bulk(w http.ResponseWriter, r *http.Request, sess store.Sessio
 			}
 			for _, id := range body.DocumentIDs {
 				if err := apply(id, func() error {
-					d, err := q.Document(r.Context(), sess.Workspace.ID, id)
+					d, err := q.DocumentForUpdate(r.Context(), sess.Workspace.ID, id)
 					if err != nil {
 						return err
 					}

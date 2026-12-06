@@ -478,7 +478,16 @@ func scanDocument(row interface{ Scan(...any) error }, extra ...any) (Document, 
 // Document: one file of the workspace, live or in the Trash, with its links. HR files (employee documents, payroll
 // import sources) are not documents here: every general reader, share, signature and link goes through this.
 func (q Q) Document(ctx context.Context, workspaceID, id string) (Document, error) {
-	d, err := scanDocument(q.db.QueryRow(ctx, documentSelect+`WHERE d.workspace_id = $1 AND d.id = $2 AND NOT d.hr_private`+documentAccessSQL(ctx, workspaceID), workspaceID, id))
+	return q.document(ctx, workspaceID, id, "")
+}
+
+// DocumentForUpdate reads the current document after acquiring its row lock in a transaction.
+func (q Q) DocumentForUpdate(ctx context.Context, workspaceID, id string) (Document, error) {
+	return q.document(ctx, workspaceID, id, " FOR UPDATE OF d")
+}
+
+func (q Q) document(ctx context.Context, workspaceID, id, lock string) (Document, error) {
+	d, err := scanDocument(q.db.QueryRow(ctx, documentSelect+`WHERE d.workspace_id = $1 AND d.id = $2 AND NOT d.hr_private`+documentAccessSQL(ctx, workspaceID)+lock, workspaceID, id))
 	if err != nil {
 		return d, err
 	}

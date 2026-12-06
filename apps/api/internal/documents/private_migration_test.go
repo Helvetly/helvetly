@@ -18,6 +18,32 @@ import (
 	"helvetly.com/api/internal/uploads"
 )
 
+func TestPrivateDocumentRejectsPlainMetadataChanges(t *testing.T) {
+	e := newEnv(t)
+	owner := e.workspace()
+	const name = "c05c93f1-f4d1-47db-b4db-b256a563df18.9ad82ea0-0cb2-48ca-8de5-4a96912bf1b8.json"
+	payload := make([]byte, 4427)
+	payload[0] = 2
+	file := e.uploaded(owner, name, uploads.PrivateFilePrefix(name)+base64.StdEncoding.EncodeToString(payload)+`"}`)
+	path := "/api/v1/documents/" + file.ID
+	e.fails(owner, "PATCH", path, map[string]any{"tags": []string{"confidential"}}, http.StatusConflict, "private_metadata_required")
+	e.fails(owner, "PATCH", path, map[string]any{"name": "secret.pdf"}, http.StatusConflict, "private_name_required")
+	e.do(owner, "POST", "/api/v1/documents/organize/apply", map[string]any{"items": []map[string]any{
+		{"document_id": file.ID, "folder": "Confidential", "tags": []string{"confidential"}},
+	}}, http.StatusOK, nil)
+	e.do(owner, "POST", "/api/v1/documents/organize/undo", map[string]any{"previous": []map[string]any{
+		{"document_id": file.ID, "folder_id": nil, "tags": []string{"confidential"}},
+	}}, http.StatusOK, nil)
+	if unchanged := e.get(owner, file.ID); unchanged.Name != name || unchanged.FolderID != nil || len(unchanged.Tags) != 0 {
+		t.Fatalf("plaintext metadata changed: %+v", unchanged)
+	}
+	folder := e.folder(owner, "Move destination", nil)
+	e.do(owner, "PATCH", path, map[string]any{"folder_id": folder.ID}, http.StatusOK, nil)
+	if moved := e.get(owner, file.ID); moved.FolderID == nil || *moved.FolderID != folder.ID || moved.Name != name {
+		t.Fatalf("private move did not preserve the opaque name: %+v", moved)
+	}
+}
+
 func TestMigrateReceiptDocumentKeepsIdentity(t *testing.T) {
 	t.Run("recorded origin", func(t *testing.T) { testMigrateReceiptDocument(t, "manual", false) })
 	t.Run("legacy origin", func(t *testing.T) { testMigrateReceiptDocument(t, "manual", true) })

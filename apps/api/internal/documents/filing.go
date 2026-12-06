@@ -587,12 +587,19 @@ func (s *Service) applyFiling(ctx context.Context, j store.FilingJob, ws store.W
 	sess := store.Session{Workspace: ws, User: store.User{ID: j.UserID}}
 	var rec store.FilingRecord
 	err := s.db.Tx(ctx, func(q store.Q) error {
-		cur, err := q.Document(ctx, ws.ID, j.DocumentID)
+		cur, err := q.DocumentForUpdate(ctx, ws.ID, j.DocumentID)
 		if errors.Is(err, store.ErrNotFound) || err == nil && cur.DeletedAt != nil {
 			return errSkip
 		}
 		if err != nil {
 			return err
+		}
+		private, err := s.hasPrivateFileEnvelope(ctx, cur.ObjectKey)
+		if err != nil {
+			return err
+		}
+		if private {
+			return errSkip
 		}
 		rec = store.FilingRecord{Status: "filed", FromFolderID: cur.FolderID}
 		if f.record != nil && f.record.kind == "documents" && f.contractReason != "" {
@@ -696,6 +703,10 @@ func (s *Service) filingFolder(ctx context.Context, q store.Q, workspaceID, user
 func (s *Service) undoFiling(w http.ResponseWriter, r *http.Request, sess store.Session) error {
 	ctx, id := r.Context(), r.PathValue("id")
 	err := s.db.Tx(ctx, func(q store.Q) error {
+		cur, err := q.DocumentForUpdate(ctx, sess.Workspace.ID, id)
+		if err != nil {
+			return err
+		}
 		rec, err := q.LockFiling(ctx, sess.Workspace.ID, id)
 		if err != nil || rec.Status == "undone" {
 			return err
@@ -703,12 +714,15 @@ func (s *Service) undoFiling(w http.ResponseWriter, r *http.Request, sess store.
 		if rec.Status != "filed" {
 			return refuse(http.StatusConflict, "not_filed", "AI hasn't filed this file.", nil)
 		}
-		cur, err := q.Document(ctx, sess.Workspace.ID, id)
+		if cur.DeletedAt != nil {
+			return errTrashed
+		}
+		private, err := s.hasPrivateFileEnvelope(ctx, cur.ObjectKey)
 		if err != nil {
 			return err
 		}
-		if cur.DeletedAt != nil {
-			return errTrashed
+		if private {
+			return auth.Error(http.StatusConflict, "private_metadata_required", http.StatusText(http.StatusConflict), nil)
 		}
 		if slices.ContainsFunc(rec.Tags, tags.Kind) {
 			if err := q.SetDocumentKind(ctx, sess.Workspace.ID, id, "", s.now()); err != nil {

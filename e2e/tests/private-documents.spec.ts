@@ -462,6 +462,15 @@ test('private Documents upload requires an unlock file and downloads the origina
   expect((await api.write('/documents/' + id, { name: 'renamed.json' }, 'PATCH')).status()).toBe(
     409,
   )
+  const tagsPanel = page.locator('[data-slot=panel]').filter({
+    has: page.getByRole('heading', { name: 'Tags', exact: true }),
+  })
+  await page.goto('/documents?file=' + id)
+  await expect(tagsPanel).toBeVisible()
+  await expect(tagsPanel.getByRole('button', { name: 'Edit' })).toHaveCount(0)
+  const legacyID = records.find((entry) => entry.name === legacy.name)!.id
+  await page.goto('/documents?file=' + legacyID)
+  await expect(tagsPanel.getByRole('button', { name: 'Edit' })).toBeVisible()
   let source = id
   await runSequentially([0, 1], async () => {
     const copied = await api.write('/documents/' + source + '/copy')
@@ -470,7 +479,7 @@ test('private Documents upload requires an unlock file and downloads the origina
     const renamed = await api.write('/documents/' + source, { name: 'private-copy.json' }, 'PATCH')
     expect(renamed.status()).toBe(409)
   })
-  await page.reload()
+  await page.goto('/documents')
   await key.setInputFiles(keyFile)
   await page.getByText(entries[0]!.name, { exact: true }).first().click({ button: 'right' })
   const download = page.waitForEvent('download')

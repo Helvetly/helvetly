@@ -114,6 +114,8 @@ The policy also refuses server-side file imports and plaintext employee document
 import sources stop processing when the policy becomes active. Existing import batches can be
 viewed or discarded. The policy blocks editing and committing their records. Use the private
 expense CSV import to review a UTF-8 file locally and save encrypted drafts.
+Encrypted documents can be moved between folders. The standard rename, tag editing and AI
+organizing actions cannot add plaintext metadata to them.
 
 To share encrypted files with a guest, choose **Share encrypted files only** in the folder's link
 dialog, select the unlock file, and choose **Review files**. The browser decrypts the file names and
