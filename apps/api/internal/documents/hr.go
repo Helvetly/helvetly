@@ -75,15 +75,15 @@ func (s *Service) UploadEmployeeFile(w http.ResponseWriter, r *http.Request, ses
 	if sealed {
 		key = store.PrivateHRFilePrefix(sess.Workspace.ID, employeeID, id) + name
 	}
-	// counted against the plan's storage before the write, like every workspace object
-	if err := s.db.ReserveObject(r.Context(), sess.Workspace.ID, key, h.Size, true, s.now()); err != nil {
-		return "", err
+	var reserved bool
+	put := func() error {
+		if err := s.db.ReserveObject(r.Context(), sess.Workspace.ID, key, h.Size, true, s.now()); err != nil {
+			return err
+		}
+		reserved = true
+		return s.put(r, h, key, ct, name)
 	}
-	if err := s.put(r, h, key, ct, name); err != nil {
-		s.removeObjects(r.Context(), key)
-		return "", err
-	}
-	err = s.db.Tx(r.Context(), func(q store.Q) error {
+	err = uploads.StoreDocumentWithPolicy(r.Context(), s.db, sess.Workspace.ID, sealed, put, func(q store.Q) error {
 		if err := q.LockUploadHashes(r.Context(), sess.Workspace.ID, []string{sum}); err != nil {
 			return err
 		}
@@ -98,7 +98,9 @@ func (s *Service) UploadEmployeeFile(w http.ResponseWriter, r *http.Request, ses
 		return record(q, d, form)
 	})
 	if err != nil {
-		s.removeObjects(r.Context(), key)
+		if reserved {
+			s.removeObjects(r.Context(), key)
+		}
 		return "", err
 	}
 	return id, nil

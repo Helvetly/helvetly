@@ -202,28 +202,28 @@ func (s *Service) uploadFiles(w http.ResponseWriter, r *http.Request, sess store
 			}
 		}
 	}
-	// Objects are stored before the transaction, so no lock waits on the uploads. An unlocked look skips the files
-	// that are known duplicates; the check under the lock below decides, storing a file it finds new after all.
+	// Check for duplicates before storing; recheck under the hash locks before linking or creating files.
 	isStored := func(key string) bool { return slices.Contains(stored, key) }
-	for i, sum := range sums {
-		if d, err := s.db.DuplicateUpload(r.Context(), sess.Workspace.ID, sum); err == nil && d.Resource == "document" {
-			continue
-		} else if err != nil && !errors.Is(err, store.ErrNotFound) {
-			return err
+	put := func() error {
+		for i, sum := range sums {
+			if d, err := s.db.DuplicateUpload(r.Context(), sess.Workspace.ID, sum); err == nil && d.Resource == "document" {
+				continue
+			} else if err != nil && !errors.Is(err, store.ErrNotFound) {
+				return err
+			}
+			// counted before the write, so a full workspace sends no bytes to storage
+			if err := s.db.ReserveObject(r.Context(), sess.Workspace.ID, uploads[i].file.ObjectKey, uploads[i].file.Size, true, now); err != nil {
+				return err
+			}
+			stored = append(stored, uploads[i].file.ObjectKey)
+			if err := s.put(r, &uploads[i]); err != nil {
+				return err
+			}
 		}
-		// counted before the write, so a full workspace sends no bytes to storage
-		if err := s.db.ReserveObject(r.Context(), sess.Workspace.ID, uploads[i].file.ObjectKey, uploads[i].file.Size, true, now); err != nil {
-			cleanup(stored)
-			return err
-		}
-		stored = append(stored, uploads[i].file.ObjectKey)
-		if err := s.put(r, &uploads[i]); err != nil {
-			cleanup(stored)
-			return err
-		}
+		return nil
 	}
 	files := make([]store.ClientFile, len(uploads))
-	err := s.db.Tx(r.Context(), func(q store.Q) error {
+	err := fileuploads.StoreDocumentWithPolicy(r.Context(), s.db, sess.Workspace.ID, private, put, func(q store.Q) error {
 		if err := q.LockUploadHashes(r.Context(), sess.Workspace.ID, sums); err != nil {
 			return err
 		}

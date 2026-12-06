@@ -27,7 +27,7 @@ func (s *pausedStorage) Put(ctx context.Context, key string, body io.Reader, siz
 	return s.Storage.Put(ctx, key, body, size, contentType, name)
 }
 
-func TestClientUploadHoldsNoLockWhileStoring(t *testing.T) {
+func TestPlainClientUploadCoordinatesWithPolicyWithoutBusinessLocks(t *testing.T) {
 	e := newEnv(t)
 	b := e.workspace()
 	c := e.create(b, map[string]any{"name": "Files"})
@@ -61,7 +61,14 @@ func TestClientUploadHoldsNoLockWhileStoring(t *testing.T) {
 		_, err := q.LockClient(ctx, b.workspace, c.ID)
 		return err
 	})
+	policyCtx, stop := context.WithTimeout(t.Context(), 250*time.Millisecond)
+	policyErr := e.st.RequirePrivateDocumentUploads(policyCtx, b.workspace)
+	timedOut := policyCtx.Err() == context.DeadlineExceeded
+	stop()
 	close(paused.resume)
+	if policyErr == nil || !timedOut {
+		t.Errorf("activation did not wait for the plaintext upload: %v", policyErr)
+	}
 	if err != nil {
 		t.Fatalf("locks held while the object was stored: %v", err)
 	}

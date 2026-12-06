@@ -185,24 +185,8 @@ func (s *Service) storeUpload(w http.ResponseWriter, r *http.Request, sess store
 		reserved = true
 		return s.put(r, h, key, ct, name)
 	}
-	if t.privateEnvelope {
-		if err := storeObject(); err != nil {
-			if reserved {
-				s.removeObjects(r.Context(), key)
-			}
-			return err
-		}
-	}
 	var reused string
-	err = s.db.Tx(r.Context(), func(q store.Q) error {
-		if !t.privateEnvelope {
-			if err := uploads.LockPlainDocumentUpload(r.Context(), q, sess.Workspace.ID); err != nil {
-				return err
-			}
-			if err := storeObject(); err != nil {
-				return err
-			}
-		}
+	err = uploads.StoreDocumentWithPolicy(r.Context(), s.db, sess.Workspace.ID, t.privateEnvelope, storeObject, func(q store.Q) error {
 		if err := q.LockUploadHashes(r.Context(), sess.Workspace.ID, []string{sum}); err != nil {
 			return err
 		}

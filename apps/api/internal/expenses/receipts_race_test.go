@@ -27,7 +27,7 @@ func (s *pausedReceiptStorage) Put(ctx context.Context, key string, body io.Read
 }
 
 func TestReceiptUploadRechecksExpenseAfterStorage(t *testing.T) {
-	for _, action := range []string{"book", "void", "delete"} {
+	for _, action := range []string{"book", "void", "delete", "private_upload_policy"} {
 		t.Run(action, func(t *testing.T) {
 			e := newEnv(t)
 			owner := e.workspace()
@@ -53,6 +53,14 @@ func TestReceiptUploadRechecksExpenseAfterStorage(t *testing.T) {
 			}
 
 			switch action {
+			case "private_upload_policy":
+				ctx, cancel := context.WithTimeout(t.Context(), 250*time.Millisecond)
+				err := e.st.RequirePrivateDocumentUploads(ctx, owner.workspace)
+				timedOut := ctx.Err() == context.DeadlineExceeded
+				cancel()
+				if err == nil || !timedOut {
+					t.Errorf("activation did not wait for the plaintext receipt: %v", err)
+				}
 			case "book":
 				e.do(owner, http.MethodPost, path+"/book", nil, http.StatusOK, nil)
 			case "void":
@@ -66,6 +74,19 @@ func TestReceiptUploadRechecksExpenseAfterStorage(t *testing.T) {
 			case response = <-result:
 			case <-time.After(5 * time.Second):
 				t.Fatal("upload did not finish")
+			}
+			if action == "private_upload_policy" {
+				if response.StatusCode != http.StatusCreated {
+					t.Fatalf("upload before activation: status %d, want 201", response.StatusCode)
+				}
+				if err := e.st.RequirePrivateDocumentUploads(t.Context(), owner.workspace); err != nil {
+					t.Fatal(err)
+				}
+				response = e.upload(owner, draft.ID, "after.pdf", pdf)
+				if response.StatusCode != http.StatusConflict || e.files.count() != 2 {
+					t.Fatalf("upload after activation: status %d, objects %d", response.StatusCode, e.files.count())
+				}
+				return
 			}
 			if action == "book" {
 				if response.StatusCode != http.StatusCreated {

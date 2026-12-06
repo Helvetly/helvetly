@@ -81,14 +81,15 @@ func (s *Service) stage(w http.ResponseWriter, r *http.Request, sess store.Sessi
 	u := store.StagedUpload{ID: auth.NewID("doc"), WorkspaceID: ws, UserID: sess.User.ID, Purpose: "documents",
 		BatchID: batch, Name: name, Size: h.Size, ContentType: ct, SHA256: sum, CreatedAt: s.now()}
 	u.ObjectKey = objectKey(sess, u.ID, name)
-	if err := s.db.ReserveObject(ctx, ws, u.ObjectKey, h.Size, true, s.now()); err != nil {
-		return err
+	var reserved bool
+	put := func() error {
+		if err := s.db.ReserveObject(ctx, ws, u.ObjectKey, h.Size, true, s.now()); err != nil {
+			return err
+		}
+		reserved = true
+		return s.put(r, h, u.ObjectKey, ct, name)
 	}
-	if err := s.put(r, h, u.ObjectKey, ct, name); err != nil {
-		s.removeObjects(ctx, u.ObjectKey)
-		return err
-	}
-	err = s.db.Tx(ctx, func(q store.Q) error {
+	err = uploads.StoreDocumentWithPolicy(ctx, s.db, ws, false, put, func(q store.Q) error {
 		if err := q.LockUploadHashes(ctx, ws, []string{sum}); err != nil {
 			return err
 		}
@@ -101,7 +102,9 @@ func (s *Service) stage(w http.ResponseWriter, r *http.Request, sess store.Sessi
 		return q.CreateStagedUpload(ctx, u)
 	})
 	if err != nil {
-		s.removeObjects(ctx, u.ObjectKey)
+		if reserved {
+			s.removeObjects(ctx, u.ObjectKey)
+		}
 		return err
 	}
 	auth.WriteJSON(w, http.StatusCreated, data(u))
@@ -238,6 +241,9 @@ func (s *Service) confirmStaged(w http.ResponseWriter, r *http.Request, sess sto
 	var dropped []string
 	moved := 0
 	err = s.db.Tx(ctx, func(q store.Q) error {
+		if err := uploads.LockPlainDocumentUpload(ctx, q, ws); err != nil {
+			return err
+		}
 		created, duplicates, dropped, moved = nil, []store.StagedUpload{}, nil, 0
 		list, err := q.StagedBatch(ctx, ws, sess.User.ID, batch, true)
 		if err != nil {

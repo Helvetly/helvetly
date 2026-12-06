@@ -200,8 +200,7 @@ func (s *Service) uploadReceipts(w http.ResponseWriter, r *http.Request, sess st
 			}
 		}
 	}
-	// An unlocked look spares storing a known duplicate; the check under the lock decides. Objects are stored before
-	// the transaction, so no lock waits on the uploads, and locked (GeBüV) only once a booked expense's rows commit.
+	// Check for duplicates before storing; recheck under the hash locks before creating receipts.
 	for i, sum := range sums { // another expense's receipt is a duplicate expense; a Document is reused instead
 		if duplicate, err := s.db.DuplicateReceipt(r.Context(), sess.Workspace.ID, sum); err == nil {
 			return fileuploads.Duplicate(sess, duplicate)
@@ -214,34 +213,33 @@ func (s *Service) uploadReceipts(w http.ResponseWriter, r *http.Request, sess st
 			return err
 		}
 	}
-	for _, u := range uploads {
-		// counted before the write, so a full workspace sends no bytes to storage
-		if err := s.db.ReserveObject(r.Context(), sess.Workspace.ID, u.receipt.ObjectKey, u.receipt.Size, true, s.now()); err != nil {
-			cleanup()
-			return err
+	put := func() error {
+		for _, u := range uploads {
+			// counted before the write, so a full workspace sends no bytes to storage
+			if err := s.db.ReserveObject(r.Context(), sess.Workspace.ID, u.receipt.ObjectKey, u.receipt.Size, true, s.now()); err != nil {
+				return err
+			}
+			stored = append(stored, u.receipt.ObjectKey)
+			if err := s.put(r, u, u.receipt.ObjectKey); err != nil {
+				return err
+			}
+			if u.linkOnly {
+				continue
+			}
+			if err := s.db.ReserveObject(r.Context(), sess.Workspace.ID, u.docKey(sess.Workspace.ID), u.receipt.Size, true, s.now()); err != nil {
+				return err
+			}
+			stored = append(stored, u.docKey(sess.Workspace.ID))
+			if err := s.put(r, u, u.docKey(sess.Workspace.ID)); err != nil {
+				return err
+			}
 		}
-		stored = append(stored, u.receipt.ObjectKey)
-		if err := s.put(r, u, u.receipt.ObjectKey); err != nil {
-			cleanup()
-			return err
-		}
-		if u.linkOnly {
-			continue
-		}
-		if err := s.db.ReserveObject(r.Context(), sess.Workspace.ID, u.docKey(sess.Workspace.ID), u.receipt.Size, true, s.now()); err != nil {
-			cleanup()
-			return err
-		}
-		stored = append(stored, u.docKey(sess.Workspace.ID))
-		if err := s.put(r, u, u.docKey(sess.Workspace.ID)); err != nil {
-			cleanup()
-			return err
-		}
+		return nil
 	}
 	list := make([]store.Receipt, len(uploads))
 	booked := false
 	var unusedKeys []string
-	err = s.db.Tx(r.Context(), func(q store.Q) error {
+	err = fileuploads.StoreDocumentWithPolicy(r.Context(), s.db, sess.Workspace.ID, private, put, func(q store.Q) error {
 		if err := q.LockUploadHashes(r.Context(), sess.Workspace.ID, sums); err != nil {
 			return err
 		}

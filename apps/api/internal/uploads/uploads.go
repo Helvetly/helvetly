@@ -27,6 +27,25 @@ func LockPlainDocumentUpload(ctx context.Context, q store.Q, workspace string) e
 	return plainUploadPolicy(q.LockPrivateDocumentUploadsPolicy(ctx, workspace))
 }
 
+// StoreDocumentWithPolicy keeps activation behind an admitted plaintext storage write and its database commit.
+func StoreDocumentWithPolicy(ctx context.Context, db *store.Store, workspace string, encrypted bool, put func() error, persist func(store.Q) error) error {
+	if encrypted {
+		if err := put(); err != nil {
+			return err
+		}
+		return db.Tx(ctx, persist)
+	}
+	return db.Tx(ctx, func(q store.Q) error {
+		if err := LockPlainDocumentUpload(ctx, q, workspace); err != nil {
+			return err
+		}
+		if err := put(); err != nil {
+			return err
+		}
+		return persist(q)
+	})
+}
+
 func plainUploadPolicy(required bool, err error) error {
 	if err != nil {
 		return err
