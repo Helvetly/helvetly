@@ -346,7 +346,9 @@ const rereadApi = (status: Expense['status'] = 'draft') => {
  */
 export const RereadDiff = story(rereadApi(), async ({ canvasElement }) => {
   const sheet = await drawer(canvasElement)
-  await userEvent.click(await sheet.findByRole('button', { name: 'Read again with AI' }))
+  const reread = await sheet.findByRole('button', { name: 'Read again with AI' })
+  await waitFor(() => expect(reread).toBeEnabled())
+  await userEvent.click(reread)
   const list = await sheet.findByRole('list', { name: 'Differences' })
   const boxes = within(list).getAllByRole('checkbox')
   await expect(boxes).toHaveLength(2)
@@ -377,6 +379,7 @@ export const RereadInHeader = story(rereadApi(), async ({ canvasElement }) => {
     reread,
   )
   await expect(header.scrollWidth).toBeLessThanOrEqual(header.clientWidth)
+  await waitFor(() => expect(reread).toBeEnabled())
   await userEvent.hover(reread)
   await waitFor(() =>
     expect(within(canvasElement.ownerDocument.body).getByRole('tooltip')).toHaveTextContent(
