@@ -7,6 +7,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"io"
 	"log/slog"
 	"net/http"
@@ -414,6 +415,35 @@ func TestRestore(t *testing.T) {
 	if _, list := e.do(owner, http.MethodGet, "/api/v1/workspaces/deleted", nil); len(list["data"].([]any)) != 1 ||
 		list["data"].([]any)[0].(map[string]any)["id"] == id {
 		t.Fatalf("after deleting again: %v", list)
+	}
+}
+
+func TestClosedOwnerCannotRestoreWorkspace(t *testing.T) {
+	e := newEnv(t)
+	ctx, now := t.Context(), time.Now()
+	owner, workspace := e.person("Closed owner", "owner")
+	const deletion = "wdl_closed_owner"
+	if err := e.st.DeleteWorkspace(ctx, workspace, deletion, owner.userID, now); err != nil {
+		t.Fatal(err)
+	}
+	if err := e.st.Tx(ctx, func(q store.Q) error {
+		if err := q.LockAccount(ctx, owner.userID); err != nil {
+			return err
+		}
+		_, err := q.CloseAccount(ctx, owner.userID, now)
+		return err
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if err := e.st.Tx(ctx, func(q store.Q) error {
+		_, err := q.RestoreWorkspace(ctx, deletion, owner.userID, func() time.Time { return now })
+		return err
+	}); !errors.Is(err, store.ErrNotFound) {
+		t.Fatalf("restore with closed account: %v", err)
+	}
+	var deleted bool
+	if err := e.raw.QueryRow(ctx, "SELECT deleted_at IS NOT NULL FROM workspaces WHERE id=$1", workspace).Scan(&deleted); err != nil || !deleted {
+		t.Fatalf("workspace no longer deleted: %t %v", deleted, err)
 	}
 }
 

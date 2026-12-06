@@ -36,10 +36,24 @@ func (s *Store) DeletedWorkspaces(ctx context.Context, userID string, since time
 // RestoreWorkspace makes the workspace of userID's deletion id within WorkspaceRestoreWindow live again with the members it had
 // whose accounts still exist; ErrNotFound when there is no such deletion. It returns the workspace id.
 func (q Q) RestoreWorkspace(ctx context.Context, id, userID string, clock func() time.Time) (string, error) {
+	// Match account closure's lock order. Recheck the deletion after the accounts are locked.
+	if _, err := q.db.Exec(ctx, `WITH candidate AS (
+			SELECT d.deleted_by, d.members `+liveDeletion+` AND d.id = $2
+		), accounts AS (
+			SELECT deleted_by AS id FROM candidate
+			UNION SELECT m.user_id FROM candidate c
+				CROSS JOIN LATERAL jsonb_to_recordset(c.members) AS m(user_id text)
+		)
+		SELECT u.id FROM accounts a JOIN users u ON u.id = a.id
+		WHERE u.deleted_at IS NULL ORDER BY u.id FOR SHARE OF u`, userID, id); err != nil {
+		return "", err
+	}
 	var workspaceID string
 	var members json.RawMessage
 	var deletedAt time.Time
-	err := q.db.QueryRow(ctx, `SELECT d.workspace_id, d.members, d.deleted_at `+liveDeletion+` AND d.id = $2 FOR UPDATE OF d, w`,
+	err := q.db.QueryRow(ctx, `SELECT d.workspace_id, d.members, d.deleted_at `+liveDeletion+` AND d.id = $2
+		AND EXISTS (SELECT FROM users WHERE id = d.deleted_by AND deleted_at IS NULL)
+		FOR UPDATE OF d, w`,
 		userID, id).Scan(&workspaceID, &members, &deletedAt)
 	if err != nil {
 		return "", err
