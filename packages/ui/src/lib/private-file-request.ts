@@ -22,6 +22,12 @@ export async function supportsPrivateInvoices(): Promise<boolean> {
   }
 }
 
+export async function openPrivateShareLink(fragment: string): Promise<File> {
+  const file = await requestWorker({ operation: 'openPublicFileLink', fragment })
+  if (!(file instanceof File)) throw new Error('Invalid private file')
+  return file
+}
+
 async function requestWorker(message: Record<string, unknown>): Promise<unknown> {
   const worker = new Worker(new URL('./private-record.worker.mjs', import.meta.url), {
     type: 'module',

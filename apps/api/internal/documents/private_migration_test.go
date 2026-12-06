@@ -177,6 +177,13 @@ func testMigrateReceiptDocument(t *testing.T, legacy bool) {
 		t.Fatalf("wrong recipient left a grant: %v %v", written, err)
 	}
 	grants[1].Participant = participant
+	linkPath := "/api/v1/documents/" + id + "/share-links"
+	var publicLink one[struct{ ID string }]
+	e.do(owner, "POST", linkPath, map[string]any{}, http.StatusCreated, &publicLink)
+	finalize(version, http.StatusConflict)
+	if _, err := e.raw.Exec(ctx, `UPDATE document_share_links SET expires_at=$2 WHERE id=$1`, publicLink.Data.ID, now.Add(-time.Minute)); err != nil {
+		t.Fatal(err)
+	}
 	finalize(version, http.StatusAccepted)
 	finalize(version, http.StatusAccepted)
 	grants[1].Envelope[1] ^= 1

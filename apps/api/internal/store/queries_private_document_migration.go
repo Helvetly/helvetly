@@ -127,9 +127,11 @@ func (q Q) ReplaceReceiptDocumentObject(ctx context.Context, workspace, expense 
   WHERE d.workspace_id=$1 AND d.id=$2 AND d.object_key=$3 AND d.deleted_at IS NULL AND NOT d.hr_private
   AND NOT `+recordFileSQL+`
   AND NOT EXISTS (SELECT FROM document_links l WHERE l.document_id=d.id AND (l.target_type,l.target_id)<>('expense',$10))
-  AND NOT EXISTS (SELECT FROM document_share_links s WHERE s.document_id=d.id)
+  AND NOT EXISTS (SELECT FROM document_share_links s WHERE s.document_id=d.id AND s.used_at IS NULL
+    AND (s.expires_at IS NULL OR s.expires_at>$8))
   AND NOT EXISTS (SELECT FROM private_document_member_grants s WHERE s.document_id=d.id)
-  AND NOT EXISTS (SELECT FROM folder_share_links s JOIN ancestors a ON a.id=s.folder_id WHERE s.workspace_id=$1)
+  AND NOT EXISTS (SELECT FROM folder_share_links s JOIN ancestors a ON a.id=s.folder_id WHERE s.workspace_id=$1
+    AND (s.expires_at IS NULL OR s.expires_at>$8))
   AND NOT EXISTS (SELECT FROM signature_requests s WHERE s.document_id=d.id OR s.signed_document_id=d.id OR s.original_key=d.object_key)
   AND NOT EXISTS (SELECT FROM engagements e WHERE e.document_id=d.id)
   AND NOT EXISTS (SELECT FROM quote_contracts c WHERE c.document_id=d.id)

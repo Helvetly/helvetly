@@ -41,6 +41,63 @@ export async function openRecord(privateKey, context, { encapsulation, iv, ciphe
   return crypto.subtle.decrypt({ name: 'AES-GCM', iv, additionalData }, sharedKey, ciphertext)
 }
 
+function publicFileLinkAAD(document, context) {
+  return new TextEncoder().encode(
+    JSON.stringify([
+      'helvetly/public-file-link/v1',
+      document,
+      context.workspace,
+      context.record,
+      context.revision,
+    ]),
+  )
+}
+
+export async function wrapPublicFileKey(privateKey, document, context, envelope, secret) {
+  const dataKey = await crypto.subtle.decapsulateKey(
+    'ML-KEM-768',
+    privateKey,
+    envelope.encapsulation,
+    { name: 'AES-GCM', length: 256 },
+    true,
+    ['decrypt'],
+  )
+  const linkKey = await crypto.subtle.importKey('raw', secret, 'AES-GCM', false, ['wrapKey'])
+  const iv = crypto.getRandomValues(new Uint8Array(12))
+  const wrapped = await crypto.subtle.wrapKey('raw', dataKey, linkKey, {
+    name: 'AES-GCM',
+    iv,
+    additionalData: publicFileLinkAAD(document, context),
+  })
+  const grant = new Uint8Array(60)
+  grant.set(iv)
+  grant.set(new Uint8Array(wrapped), iv.length)
+  return grant
+}
+
+export async function openPublicFileLink(secret, document, context, grant, envelope) {
+  if (secret.byteLength !== 32 || grant.byteLength !== 60) throw new Error('Invalid private link')
+  const linkKey = await crypto.subtle.importKey('raw', secret, 'AES-GCM', false, ['unwrapKey'])
+  const dataKey = await crypto.subtle.unwrapKey(
+    'raw',
+    grant.subarray(12),
+    linkKey,
+    {
+      name: 'AES-GCM',
+      iv: grant.subarray(0, 12),
+      additionalData: publicFileLinkAAD(document, context),
+    },
+    'AES-GCM',
+    false,
+    ['decrypt'],
+  )
+  return crypto.subtle.decrypt(
+    { name: 'AES-GCM', iv: envelope.iv, additionalData: contextBytes(context) },
+    dataKey,
+    envelope.ciphertext,
+  )
+}
+
 // The owner supplies an authenticated recipient key. Only this revision's AES key is wrapped.
 export async function grantFileRevision(
   ownerPrivateKey,

@@ -1,7 +1,10 @@
 package documents
 
 import (
+	"bytes"
 	"context"
+	"encoding/base64"
+	"encoding/json"
 	"fmt"
 	"net/http"
 	"net/url"
@@ -11,6 +14,56 @@ import (
 	"testing"
 	"time"
 )
+
+func TestEncryptedDocumentShareLink(t *testing.T) {
+	e := newEnv(t)
+	owner := e.workspace()
+	const name = "c05c93f1-f4d1-47db-b4db-b256a563df18.9ad82ea0-0cb2-48ca-8de5-4a96912bf1b8.json"
+	const encrypted = `{"record":"c05c93f1-f4d1-47db-b4db-b256a563df18","revision":"9ad82ea0-0cb2-48ca-8de5-4a96912bf1b8","envelope":"ciphertext"}`
+	doc := e.uploaded(owner, name, encrypted)
+	plain := e.uploaded(owner, "plain.pdf", pdf)
+	path := "/api/v1/documents/" + doc.ID + "/share-links"
+	e.do(owner, "POST", path, map[string]any{}, http.StatusConflict, nil)
+	grant := bytes.Repeat([]byte{1}, 60)
+	body := map[string]any{"single_use": true, "object_digest": *doc.SHA256, "private_grant": grant}
+	e.do(owner, "POST", "/api/v1/documents/"+plain.ID+"/share-links", body, http.StatusConflict, nil)
+	e.do(owner, "POST", path, body, http.StatusForbidden, nil)
+	scope := []string{"X-Helvetly-Workspace", owner.workspace, "X-Helvetly-User", owner.user}
+	open := func(token, mode string, want int) {
+		t.Helper()
+		values := url.Values{"token": {token}, "private": {mode}}
+		response, file := e.send(nil, "POST", "/api/v1/public/document-share/download",
+			bytes.NewBufferString(values.Encode()), "application/x-www-form-urlencoded")
+		if response.StatusCode != want {
+			t.Fatalf("open encrypted link: %d, want %d", response.StatusCode, want)
+		}
+		if want == http.StatusOK && (string(file) != encrypted ||
+			response.Header.Get("X-Helvetly-Private-Grant") != base64.RawURLEncoding.EncodeToString(grant) ||
+			response.Header.Get("X-Helvetly-Document") != doc.ID ||
+			response.Header.Get("X-Helvetly-Workspace") != owner.workspace ||
+			response.Header.Get("Cache-Control") != "private, no-store") {
+			t.Fatal("private download returned an invalid envelope or scope")
+		}
+	}
+	create := func() string {
+		t.Helper()
+		response, raw := e.send(owner, "POST", path, body, "", scope...)
+		var result one[struct{ Token string }]
+		if response.StatusCode != http.StatusCreated || json.Unmarshal(raw, &result) != nil || result.Data.Token == "" {
+			t.Fatalf("creation failed: %d %s", response.StatusCode, raw)
+		}
+		return result.Data.Token
+	}
+	token := create()
+	open(token, "", http.StatusNotFound)
+	open(token, "1", http.StatusOK)
+	open(token, "1", http.StatusNotFound)
+	token = create()
+	if _, err := e.raw.Exec(t.Context(), `UPDATE documents SET object_key=object_key || '.new' WHERE id=$1`, doc.ID); err != nil {
+		t.Fatal(err)
+	}
+	open(token, "1", http.StatusNotFound)
+}
 
 func TestDocumentShareLinkSingleUse(t *testing.T) {
 	e := newEnv(t)

@@ -45,7 +45,7 @@ import { Initials } from '@/components/initials'
 import { PrivateRevisionShare } from '@/components/private-revision-share'
 import { PrivateWorkspaceRecipient } from '@/components/private-workspace-recipient'
 import { RecordLink } from '@/components/record-link'
-import { ApiError, errorMessage } from '@/lib/api'
+import { ApiError, errorMessage, getCsrfToken } from '@/lib/api'
 import { peopleWith, useStartPortalPreview } from '@/lib/clients'
 import {
   createShareLink,
@@ -97,7 +97,8 @@ export function ShareDialog(
   const session = useLoadedSession()
   const privateShare =
     !('folder' in props) &&
-    (session?.workspace.require_private_document_uploads ?? privateFileUploads)
+    ((session?.workspace.require_private_document_uploads ?? privateFileUploads) ||
+      (privateFileUploads && /^[a-f0-9-]{36}\.[a-f0-9-]{36}\.json$/.test(props.file.name)))
   const folder = 'folder' in props ? props.folder : null
   const file = 'file' in props ? props.file : null
   const subject: Subject = folder
@@ -173,7 +174,8 @@ export function ShareDialog(
                 author={file.uploaded_by.id}
               />
             )}
-          {!privateShare && (
+          {(!privateShare ||
+            (privateFileUploads && session && file?.uploaded_by?.id === session.user.id)) && (
             <Segmented
               label={translate('documentShareTitle')}
               value={mode}
@@ -185,10 +187,10 @@ export function ShareDialog(
               onChange={setMode}
             />
           )}
-          {mode === 'client' || privateShare ? (
+          {mode === 'client' ? (
             <ClientMode subject={subject} onClose={onClose} privateShare={privateShare} />
           ) : (
-            <LinkMode subject={subject} />
+            <LinkMode subject={subject} privateShare={privateShare} />
           )}
         </TooltipProvider>
       </DialogContent>
@@ -632,18 +634,33 @@ function AccessRow({
   )
 }
 
-function LinkMode({ subject }: { subject: Subject }) {
+function LinkMode({ subject, privateShare }: { subject: Subject; privateShare: boolean }) {
   const fileId = subject.id
   const queryClient = useQueryClient()
   const links = useShareLinks(fileId, true)
   const [singleUse, setSingleUse] = useState(false)
   const [expiry, setExpiry] = useState('7d')
+  const session = useLoadedSession()
+  const [unlock, setUnlock] = useState<File>()
   const [created, setCreated] = useState<{ id: string; url: string } | null>(null)
   const refreshLinks = () => queryClient.invalidateQueries({ queryKey: shareLinkKeys(fileId) })
   const makeLink = useMutation({
     gcTime: 0,
     mutationFn: async () => {
       const seconds = expiryChoices(true).find((choice) => choice.value === expiry)?.seconds
+      if (privateShare) {
+        if (!unlock || !session) throw new Error(translate('privateRecipientCredentials'))
+        const link = (await privateFileRequest(unlock, {
+          operation: 'createPublicFileLink',
+          context: { workspace: session.workspace.id },
+          user: session.user.id,
+          documentId: fileId,
+          csrfToken: getCsrfToken(),
+          singleUse,
+          expiresInSeconds: seconds ?? undefined,
+        })) as { id: string; fragment: string }
+        return { id: link.id, url: new URL(`/share#${link.fragment}`, window.location.origin).href }
+      }
       const link = await createShareLink(fileId, singleUse && !subject.folder, seconds ?? undefined)
       const page = subject.folder ? '/share/folder' : '/share'
       return { id: link.id, url: new URL(`${page}#${link.token}`, window.location.origin).href }
@@ -664,6 +681,7 @@ function LinkMode({ subject }: { subject: Subject }) {
   })
   const blocked = unshareable(links.error)
   const disabled = blocked || makeLink.isPending
+  const canCreate = !disabled && (!privateShare || unlock?.size === 32)
   const error = makeLink.error ?? (blocked ? null : links.error)
   return (
     <>
@@ -673,10 +691,20 @@ function LinkMode({ subject }: { subject: Subject }) {
         className="grid gap-2"
         onSubmit={(event) => {
           event.preventDefault()
-          if (!disabled) makeLink.mutate()
+          if (canCreate) makeLink.mutate()
         }}
       >
         <span className="text-body-sm font-medium">{translate('documentShareNewLink')}</span>
+        {privateShare && (
+          <label>
+            {translate('unlockFile')}
+            <Input
+              type="file"
+              disabled={disabled}
+              onChange={(event) => setUnlock(event.currentTarget.files?.[0])}
+            />
+          </label>
+        )}
         <div className="grid gap-2 sm:grid-cols-[minmax(0,1fr)_auto_auto] sm:items-center">
           <ExpiryPicker value={expiry} onChange={setExpiry} disabled={disabled} withHour />
           {/* A folder's link opens many files, so it is never one-time. */}
@@ -686,7 +714,7 @@ function LinkMode({ subject }: { subject: Subject }) {
               {translate('documentShareSingleUse')}
             </label>
           )}
-          <Button type="submit" size="lg" disabled={disabled}>
+          <Button type="submit" size="lg" disabled={!canCreate}>
             <Link2 />
             {translate('documentShareCreateLink')}
           </Button>

@@ -316,6 +316,7 @@ test('a read-only member sees the workspace upload policy and cannot enable it',
 test('private Documents upload requires an unlock file and downloads the original bytes', async ({
   page,
   api,
+  browser,
 }) => {
   test.skip(
     process.env.NEXT_PUBLIC_PRIVATE_FILE_UPLOADS !== '1',
@@ -473,6 +474,45 @@ test('private Documents upload requires an unlock file and downloads the origina
   const chunks: Buffer[] = []
   for await (const chunk of stream!) chunks.push(Buffer.from(chunk))
   expect(Buffer.concat(chunks)).toEqual(file.buffer)
+
+  await page.getByRole('button', { name: 'Share ' + entries[0]!.name, exact: true }).click()
+  const sharing = page.getByRole('dialog', { name: 'Share document' })
+  await sharing.getByRole('radio', { name: 'Share by link' }).check()
+  await sharing
+    .getByRole('form', { name: 'Create link' })
+    .getByLabel('Unlock file')
+    .setInputFiles(keyFile)
+  await sharing.getByRole('switch', { name: 'One-time download' }).click()
+  const [issued] = await Promise.all([
+    page.waitForResponse(
+      (response) =>
+        response.request().method() === 'POST' && response.url().endsWith('/share-links'),
+    ),
+    sharing.getByRole('button', { name: 'Create link' }).click(),
+  ])
+  expect(issued.status()).toBe(201)
+  const link = sharing.getByRole('textbox', { name: 'Share by link' })
+  await expect(link).toHaveValue(/#[A-Za-z0-9_-]{43}\.[A-Za-z0-9_-]{43}$/)
+  const address = new URL(await link.inputValue())
+  const [token, secret] = address.hash.slice(1).split('.') as [string, string]
+  expect(issued.request().postData()).not.toContain(secret)
+  const recipient = await browser.newContext()
+  try {
+    const sharedPage = await recipient.newPage()
+    await sharedPage.goto(address.href)
+    const [response, downloaded] = await Promise.all([
+      sharedPage.waitForResponse((r) => r.url().endsWith('/public/document-share/download')),
+      sharedPage.waitForEvent('download'),
+      sharedPage.getByRole('button', { name: 'Download' }).click(),
+    ])
+    expect(response.status()).toBe(200)
+    expect(response.request().postData()).toBe('token=' + token + '&private=1')
+    expect(downloaded.suggestedFilename()).toBe(file.name)
+    expect(await readFile((await downloaded.path())!)).toEqual(file.buffer)
+  } finally {
+    await recipient.close()
+  }
+  await page.keyboard.press('Escape')
   const plainUpload = (path: string) =>
     api.request.post('/api/v1/documents' + path, {
       headers: { 'X-CSRF-Token': api.csrf },

@@ -1,4 +1,5 @@
 {
+  "documentSharePrivateOpenFailed": "Could not open the shared file. Check that you have the complete link and that it is still active.",
   "expenseDraftMigrateBody": "This removes the original expense draft from the active database and schedules removal of unencrypted receipt files. Copies in Documents keep their existing location. Keep your unlock file and verified key backup.",
   "expenseMigrationCopy": "Encrypted copy saved. Removal of the original has not been confirmed.",
   "expenseMigrationPending": "Original removed from the active database. Receipt cleanup is pending.",

@@ -8,6 +8,8 @@ import {
   grantFileRevision,
   forwardNumberingGrant,
   openGrantedFileRevision,
+  wrapPublicFileKey,
+  openPublicFileLink,
 } from './private-envelope.mjs'
 import { privateFileLimit, readPrivateBytes, readPrivateFile } from './private-response.mjs'
 
@@ -93,6 +95,17 @@ function packPrivateGrant(sender, grant) {
   packed.set(new Uint8Array(sender), 1)
   packed.set(new Uint8Array(grant), 1975)
   return packed
+}
+
+function decodePrivateFile(plaintext) {
+  const view = new DataView(plaintext)
+  const offset = 4 + view.getUint32(0)
+  if (offset > plaintext.byteLength) throw new Error('Invalid private file')
+  const meta = JSON.parse(new TextDecoder().decode(new Uint8Array(plaintext, 4, offset - 4)))
+  return new File([new Uint8Array(plaintext, offset)], meta.name, {
+    type: meta.type,
+    lastModified: meta.lastModified,
+  })
 }
 
 async function localOperation(data, verifiedReceipt, expenseParent) {
@@ -183,7 +196,8 @@ async function localOperation(data, verifiedReceipt, expenseParent) {
           member: grantDocument ? data.member : data.user,
         }
       : audience
-  const download = data.operation === 'downloadFile' || grantFile || openGrant
+  const publicShare = data.operation === 'createPublicFileLink'
+  const download = data.operation === 'downloadFile' || publicShare || grantFile || openGrant
   let encryptionContext =
     upload || download ? { ...data.context, record: 'file:' + record } : data.context
   const ownerNumberTag =
@@ -855,9 +869,19 @@ async function localOperation(data, verifiedReceipt, expenseParent) {
       if (!response.ok) throw new Error('Private record read failed')
     }
     let bytes, packedGrant, conflictParent
+    let publicObjectDigest
     if (download) {
-      const file =
-        verifiedReceipt ?? (portalGrant ? data.encryptedFile : await readPrivateFile(response))
+      const publicBytes = publicShare
+        ? await readPrivateBytes(response, privateFileLimit)
+        : undefined
+      if (publicBytes) {
+        publicObjectDigest = new Uint8Array(
+          await crypto.subtle.digest('SHA-256', publicBytes),
+        ).toHex()
+      }
+      const file = publicBytes
+        ? JSON.parse(new TextDecoder().decode(publicBytes))
+        : (verifiedReceipt ?? (portalGrant ? data.encryptedFile : await readPrivateFile(response)))
       // Old envelopes carry their address in the upload name. New ones survive document renames.
       const fileRecord = file.record ?? record
       const fileRevision = file.revision ?? revision
@@ -938,6 +962,56 @@ async function localOperation(data, verifiedReceipt, expenseParent) {
       encapsulation: payload.subarray(0, 1088),
       iv: payload.subarray(1088, 1100),
       ciphertext: payload.subarray(1100),
+    }
+    if (publicShare) {
+      const objectDigest = /^"([a-f0-9]{64})"$/.exec(response.headers.get('ETag'))?.[1]
+      if (
+        objectDigest !== publicObjectDigest ||
+        response.headers.get('X-Helvetly-Workspace') !== workspace ||
+        response.headers.get('X-Helvetly-User') !== data.user
+      )
+        throw new Error('Private link source unavailable')
+      const secret = crypto.getRandomValues(new Uint8Array(32))
+      try {
+        const grant = await wrapPublicFileKey(
+          keys.privateKey,
+          data.documentId,
+          encryptionContext,
+          envelope,
+          secret,
+        )
+        const created = await fetch('/api/v1/documents/' + data.documentId + '/share-links', {
+          method: 'POST',
+          cache: 'no-store',
+          redirect: 'error',
+          headers: {
+            ...scopeHeaders,
+            'Content-Type': 'application/json',
+            'X-CSRF-Token': data.csrfToken,
+          },
+          body: JSON.stringify({
+            private_grant: grant.toBase64(),
+            object_digest: objectDigest,
+            single_use: data.singleUse === true,
+            expires_in_seconds: data.expiresInSeconds,
+          }),
+        })
+        if (
+          created.status !== 201 ||
+          created.headers.get('X-Helvetly-Workspace') !== workspace ||
+          created.headers.get('X-Helvetly-User') !== data.user
+        )
+          throw new Error('Private link creation failed')
+        const { data: link } = await created.json()
+        if (!/^[A-Za-z0-9_-]{43}$/.test(link?.token ?? '')) throw new Error('Invalid link token')
+        return {
+          id: link.id,
+          fragment:
+            link.token + '.' + secret.toBase64({ alphabet: 'base64url', omitPadding: true }),
+        }
+      } finally {
+        secret.fill(0)
+      }
     }
     if (grantFile || grantMember || forwarding) {
       const recipient = await pinnedKey(
@@ -1389,14 +1463,7 @@ async function localOperation(data, verifiedReceipt, expenseParent) {
       }
     }
     if (!download) return plaintext
-    const view = new DataView(plaintext)
-    const offset = 4 + view.getUint32(0)
-    if (offset > plaintext.byteLength) throw new Error('Invalid private file')
-    const meta = JSON.parse(new TextDecoder().decode(new Uint8Array(plaintext, 4, offset - 4)))
-    return new File([new Uint8Array(plaintext, offset)], meta.name, {
-      type: meta.type,
-      lastModified: meta.lastModified,
-    })
+    return decodePrivateFile(plaintext)
   }
   if (data.operation === 'recipient') {
     const publicKey = await crypto.subtle.exportKey('spki', keys.publicKey)
@@ -1791,6 +1858,47 @@ async function privateNumberUsed(data, tag) {
   return used
 }
 async function runOperation(data) {
+  if (data.operation === 'openPublicFileLink') {
+    const address = /^([A-Za-z0-9_-]{43})\.([A-Za-z0-9_-]{43})$/.exec(data.fragment)
+    if (!address) throw new Error('Invalid private link')
+    const secret = Uint8Array.fromBase64(address[2], { alphabet: 'base64url' })
+    try {
+      const response = await fetch('/api/v1/public/document-share/download', {
+        method: 'POST',
+        cache: 'no-store',
+        redirect: 'error',
+        credentials: 'omit',
+        body: new URLSearchParams({ token: address[1], private: '1' }),
+      })
+      if (!response.ok) throw new Error('Private link unavailable')
+      const document = response.headers.get('X-Helvetly-Document')
+      const workspace = response.headers.get('X-Helvetly-Workspace')
+      const grant = Uint8Array.fromBase64(response.headers.get('X-Helvetly-Private-Grant') ?? '', {
+        alphabet: 'base64url',
+      })
+      const file = await readPrivateFile(response)
+      const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/
+      if (!workspace || !document || !uuid.test(file.record) || !uuid.test(file.revision))
+        throw new Error('Invalid private link scope')
+      const bytes = Uint8Array.fromBase64(file.envelope)
+      if (bytes.length < 4426 || bytes[0] !== 2) throw new Error('Invalid private link envelope')
+      const envelope = { iv: bytes.subarray(4398, 4410), ciphertext: bytes.subarray(4410) }
+      const plaintext = await openPublicFileLink(
+        secret,
+        document,
+        {
+          workspace,
+          record: 'file:' + file.record,
+          revision: file.revision,
+        },
+        grant,
+        envelope,
+      )
+      return decodePrivateFile(plaintext)
+    } finally {
+      secret.fill(0)
+    }
+  }
   const keys = await (device ??= crypto.subtle.generateKey('ML-KEM-768', false, [
     'encapsulateKey',
     'decapsulateKey',
@@ -3093,6 +3201,7 @@ async function runOperation(data) {
     case 'openGrantedFile':
     case 'uploadFile':
     case 'downloadFile':
+    case 'createPublicFileLink':
     case 'backup':
     case 'restore':
     case 'listInvoiceSnapshots':

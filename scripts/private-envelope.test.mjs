@@ -10,12 +10,45 @@ import {
   sealRecord,
   grantFileRevision,
   openGrantedFileRevision,
+  openPublicFileLink,
+  wrapPublicFileKey,
 } from '../packages/ui/src/lib/private-envelope.mjs'
 import {
   readPrivateBytes,
   readPrivateFile,
   readPrivateGrant,
 } from '../packages/ui/src/lib/private-response.mjs'
+
+test('a public link key only opens the covered document revision', async () => {
+  const owner = await crypto.subtle.generateKey('ML-KEM-768', false, [
+    'encapsulateKey',
+    'decapsulateKey',
+  ])
+  const context = { workspace: 'a', record: 'file:b', revision: 'c' }
+  const bytes = Uint8Array.of(12, 34)
+  const envelope = await sealRecord(owner.publicKey, context, bytes)
+  const secret = crypto.getRandomValues(new Uint8Array(32))
+  const grant = await wrapPublicFileKey(owner.privateKey, 'doc_a', context, envelope, secret)
+  assert.deepEqual(
+    new Uint8Array(await openPublicFileLink(secret, 'doc_a', context, grant, envelope)),
+    bytes,
+  )
+  await assert.rejects(openPublicFileLink(secret, 'doc_other', context, grant, envelope))
+  await assert.rejects(
+    openPublicFileLink(secret, 'doc_a', { ...context, revision: 'd' }, grant, envelope),
+  )
+  await assert.rejects(
+    openPublicFileLink(
+      crypto.getRandomValues(new Uint8Array(32)),
+      'doc_a',
+      context,
+      grant,
+      envelope,
+    ),
+  )
+  new Uint8Array(envelope.ciphertext)[0] ^= 1
+  await assert.rejects(openPublicFileLink(secret, 'doc_a', context, grant, envelope))
+})
 
 test('private record round trip binds recipient, workspace, record and revision', async () => {
   const generate = () =>

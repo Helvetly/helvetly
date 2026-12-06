@@ -64,15 +64,40 @@ func (s *Service) listShareLinks(w http.ResponseWriter, r *http.Request, sess st
 }
 
 func (s *Service) createShareLink(w http.ResponseWriter, r *http.Request, sess store.Session) error {
-	if err := s.db.CheckDocumentAccess(r.Context(), sess.Workspace.ID, r.PathValue("id")); err != nil {
+	ctx, ws, id := r.Context(), sess.Workspace.ID, r.PathValue("id")
+	doc, err := s.db.Document(ctx, ws, id)
+	if err != nil {
 		return err
+	}
+	if doc.DeletedAt != nil {
+		return store.ErrNotFound
 	}
 	var body struct {
 		SingleUse        bool   `json:"single_use"`
 		ExpiresInSeconds *int64 `json:"expires_in_seconds"`
+		PrivateGrant     []byte `json:"private_grant"`
+		ObjectDigest     string `json:"object_digest"`
 	}
 	if !s.auth.Decode(w, r, &body) {
 		return nil
+	}
+	private, err := s.hasPrivateFileEnvelope(ctx, doc.ObjectKey)
+	if err != nil {
+		return err
+	}
+	if !private && (body.PrivateGrant != nil || body.ObjectDigest != "") ||
+		private && (len(body.PrivateGrant) != 60 || doc.SHA256 == nil || body.ObjectDigest != *doc.SHA256) {
+		w.WriteHeader(http.StatusConflict)
+		return nil
+	}
+	if private {
+		if r.Header.Get("X-Helvetly-User") != sess.User.ID || r.Header.Get("X-Helvetly-Workspace") != ws {
+			w.WriteHeader(http.StatusForbidden)
+			return nil
+		}
+		if !auth.PrivateReadScope(w, r, sess) {
+			return nil
+		}
 	}
 	now := s.now()
 	expiry, err := shareExpiry(now, body.ExpiresInSeconds)
@@ -84,8 +109,12 @@ func (s *Service) createShareLink(w http.ResponseWriter, r *http.Request, sess s
 		return err
 	}
 	link := store.DocumentShareLink{ID: auth.NewID("dsl"), CreatedAt: now, ExpiresAt: expiry, SingleUse: body.SingleUse}
-	ctx, ws, id := r.Context(), sess.Workspace.ID, r.PathValue("id")
-	if err := s.db.CreateDocumentShareLink(ctx, ws, id, link, hash); err != nil {
+	if err := s.db.Tx(ctx, func(q store.Q) error {
+		if err := q.LockLiveDocument(ctx, ws, id); err != nil {
+			return err
+		}
+		return q.CreateDocumentShareLink(ctx, ws, id, link, hash, body.PrivateGrant, doc.ObjectKey)
+	}); err != nil {
 		return err
 	}
 	w.Header().Set("Cache-Control", "private, no-store")
@@ -133,6 +162,9 @@ func (s *Service) downloadShareLink(w http.ResponseWriter, r *http.Request) erro
 	if err != nil {
 		return err
 	}
+	if (len(d.PrivateGrant) > 0) != (r.PostForm.Get("private") == "1") {
+		return store.ErrNotFound
+	}
 	if err := s.checkMemberShare(r, d); err != nil {
 		return err
 	}
@@ -145,6 +177,11 @@ func (s *Service) downloadShareLink(w http.ResponseWriter, r *http.Request) erro
 		return err
 	}
 	writeShareDownload(w, d)
+	if len(d.PrivateGrant) > 0 {
+		w.Header().Set("X-Helvetly-Private-Grant", base64.RawURLEncoding.EncodeToString(d.PrivateGrant))
+		w.Header().Set("X-Helvetly-Workspace", d.WorkspaceID)
+		w.Header().Set("X-Helvetly-Document", d.ID)
+	}
 	if _, err := io.Copy(w, file); err != nil {
 		s.log.WarnContext(ctx, "document share stream interrupted", "error", err)
 	}
