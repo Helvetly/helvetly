@@ -66,6 +66,18 @@ test('private client attachment is stored encrypted and linked to the selected c
     }
     await page.getByLabel('Select your 32-byte unlock file for private uploads').setInputFiles(key)
     const path = '/api/v1/clients/' + client.id + '/files'
+    const plain = await member.api.request.post(path, {
+      headers: { 'X-CSRF-Token': member.api.csrf },
+      multipart: {
+        'files[]': {
+          name: 'plain.txt',
+          mimeType: 'text/plain',
+          buffer: Buffer.from('unencrypted client attachment'),
+        },
+      },
+    })
+    expect(plain.status()).toBe(409)
+    expect((await plain.json()).error.code).toBe('private_upload_required')
     const upload = page.waitForResponse(
       (r) => r.url().endsWith(path) && r.request().method() === 'POST',
     )

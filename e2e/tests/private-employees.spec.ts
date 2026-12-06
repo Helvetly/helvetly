@@ -34,6 +34,12 @@ test('private HR files use employee permissions and recipient grants', async ({
     mimeType: 'application/pdf',
     buffer: Buffer.concat([Buffer.from('%PDF-1.4\n'), randomBytes(128)]),
   }
+  const plain = await api.request.post(route, {
+    headers: { 'X-CSRF-Token': api.csrf },
+    multipart: { file: original, type: 'payroll_record', document_date: '2025-03-31' },
+  })
+  expect(plain.status()).toBe(409)
+  expect((await plain.json()).error.code).toBe('private_upload_required')
   const authorKey = {
     name: 'author.key',
     mimeType: 'application/octet-stream',
