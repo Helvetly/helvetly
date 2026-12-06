@@ -154,10 +154,12 @@ import { translate } from '@/lib/i18n'
 import { among, oneValue, type QueryField, type QueryOption } from '@/lib/list-query'
 import { useCan } from '@/lib/permissions'
 import {
+  createPrivateRecoveryFile,
   downloadPrivateFile,
   privateFileUploads,
   resumePrivateRevisions,
   runPrivateFileBatch,
+  savePrivateFile,
   uploadPrivateFile,
 } from '@/lib/private-file'
 import { authConfigQuery, useSession } from '@/lib/queries'
@@ -1252,21 +1254,30 @@ export function DocumentsPage() {
         />
       )}
       {privateFileUploads && privateDocuments && (canRead || canWrite) && listing && (
-        <label className="flex items-center gap-2 text-sm">
-          {translate(canWrite ? 'privateUnlockFile' : 'unlockFile')}
-          <input
-            key={JSON.stringify([session?.workspace.id, session?.user.id])}
-            ref={unlockPicker}
-            onChange={(event) => {
-              const key = event.target.files?.[0]
-              if (key && session && canWrite)
-                void resumePrivateRevisions(key, session.workspace.id, session.user.id).catch(
-                  (error) => toast.error(errorMessage(error)),
-                )
-            }}
-            type="file"
-          />
-        </label>
+        <div className="flex flex-wrap items-center gap-2 text-sm">
+          <label className="flex items-center gap-2 text-sm">
+            {translate(canWrite ? 'privateUnlockFile' : 'unlockFile')}
+            <input
+              key={JSON.stringify([session?.workspace.id, session?.user.id])}
+              ref={unlockPicker}
+              onChange={(event) => {
+                const key = event.target.files?.[0]
+                if (key && session && canWrite)
+                  void resumePrivateRevisions(key, session.workspace.id, session.user.id).catch(
+                    (error) => toast.error(errorMessage(error)),
+                  )
+              }}
+              type="file"
+            />
+          </label>
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() => savePrivateFile(createPrivateRecoveryFile())}
+          >
+            {translate('privateRecoveryCodeDownload')}
+          </Button>
+        </div>
       )}
       {privateFileUploads && privateDocuments && session && (canRead || canWrite) && listing && (
         <div key={JSON.stringify([session.workspace.id, session.user.id])}>

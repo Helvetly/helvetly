@@ -72,6 +72,8 @@
   "privateRecipientFingerprint": "Impronta del destinatario confermata separatamente",
   "privateSenderFingerprint": "Comunica questa impronta al destinatario tramite un canale separato.",
   "privateRecipientCredentials": "Verifica il file di sblocco, la chiave pubblica e l’impronta.",
+  "privateRecoveryCodeDownload": "Genera un nuovo file di sblocco",
+  "privateRecoveryCodeHelp": "Conserva questo file al sicuro. Per recuperare i dati cifrati su un altro dispositivo serve anche il backup cifrato delle chiavi, scaricabile da Documenti.",
   "privateUnlockFile": "Seleziona il file chiave di 32 byte per i caricamenti privati",
   "ein": "EIN",
   "einTip": "Il suo Employer Identification Number (EIN) rilasciato dall’IRS, ad es. 12-3456789.",

@@ -1,6 +1,14 @@
 import { expect, test } from 'vitest'
 
-import { runPrivateFileBatch } from './private-file'
+import { createPrivateRecoveryFile, runPrivateFileBatch } from './private-file'
+
+test('creates independent 32-byte recovery files compatible with existing unlock inputs', async () => {
+  const first = createPrivateRecoveryFile()
+  const second = createPrivateRecoveryFile()
+  expect(first.name).toBe('helvetly-recovery.key')
+  expect(first.size).toBe(32)
+  expect(await first.arrayBuffer()).not.toEqual(await second.arrayBuffer())
+})
 
 test('private batch waits for each file and stops when the current file is refused', async () => {
   const first = Promise.withResolvers<void>()

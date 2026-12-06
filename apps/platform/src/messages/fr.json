@@ -72,6 +72,8 @@
   "privateRecipientFingerprint": "Empreinte du destinataire confirmée séparément",
   "privateSenderFingerprint": "Transmettez cette empreinte au destinataire par un canal distinct.",
   "privateRecipientCredentials": "Vérifiez le fichier de déverrouillage, la clé publique et l’empreinte.",
+  "privateRecoveryCodeDownload": "Générer un nouveau fichier de déverrouillage",
+  "privateRecoveryCodeHelp": "Conservez ce fichier en lieu sûr. Pour récupérer vos données chiffrées sur un autre appareil, vous aurez aussi besoin de la sauvegarde chiffrée des clés, disponible dans Documents.",
   "privateUnlockFile": "Sélectionnez votre fichier de clé de 32 octets pour les envois privés",
   "ein": "EIN",
   "einTip": "Votre Employer Identification Number (EIN) délivré par l’IRS, par ex. 12-3456789.",

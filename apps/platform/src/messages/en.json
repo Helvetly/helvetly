@@ -72,6 +72,8 @@
   "privateRecipientFingerprint": "Recipient fingerprint confirmed through a separate channel",
   "privateSenderFingerprint": "Give this fingerprint to the recipient through a separate channel.",
   "privateRecipientCredentials": "Check the unlock file, recipient public key and fingerprint.",
+  "privateRecoveryCodeDownload": "Generate a new unlock file",
+  "privateRecoveryCodeHelp": "Keep this file safe. To recover your encrypted data on another device, you also need the encrypted key backup you can download in Documents.",
   "privateUnlockFile": "Select your 32-byte unlock file for private uploads",
   "ein": "EIN",
   "einTip": "Your Employer Identification Number from the IRS, e.g. 12-3456789.",

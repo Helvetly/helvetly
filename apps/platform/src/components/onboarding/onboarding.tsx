@@ -74,6 +74,7 @@ import {
   type LegalForms,
 } from '@/lib/legal-forms'
 import { useCan } from '@/lib/permissions'
+import { createPrivateRecoveryFile, privateFileUploads, savePrivateFile } from '@/lib/private-file'
 import { queryKeys, useAuthConfig, useSession } from '@/lib/queries'
 import { safeNextPath } from '@/lib/safe'
 import { siteUrl } from '@/lib/site'
@@ -368,6 +369,18 @@ export function WelcomePage({ session }: { session: Session }) {
                   }}
                   onDone={() => void saveWelcome()}
                 />
+              )}
+              {step === 'welcome' && privateFileUploads && (
+                <div className="mt-4 grid justify-items-start gap-2 text-sm">
+                  <p>{translate('privateRecoveryCodeHelp')}</p>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={() => savePrivateFile(createPrivateRecoveryFile())}
+                  >
+                    {translate('privateRecoveryCodeDownload')}
+                  </Button>
+                </div>
               )}
               {step === 'company' && (
                 <CompanyStep

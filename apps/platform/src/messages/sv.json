@@ -72,6 +72,8 @@
   "privateRecipientFingerprint": "Mottagarens separat bekräftade fingeravtryck",
   "privateSenderFingerprint": "Ge mottagaren detta fingeravtryck via en separat kanal.",
   "privateRecipientCredentials": "Kontrollera upplåsningsfilen, den publika nyckeln och fingeravtrycket.",
+  "privateRecoveryCodeDownload": "Skapa en ny upplåsningsfil",
+  "privateRecoveryCodeHelp": "Förvara filen på en säker plats. Om du vill återställa dina krypterade data på en annan enhet behöver du också den krypterade säkerhetskopian av nycklarna från Dokument.",
   "privateUnlockFile": "Välj din 32 byte långa nyckelfil för privata uppladdningar",
   "ein": "EIN",
   "einTip": "Ditt Employer Identification Number från IRS, t.ex. 12-3456789.",

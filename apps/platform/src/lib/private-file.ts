@@ -4,6 +4,15 @@ import { getCsrfToken } from './api'
 
 export const privateFileUploads = process.env.NEXT_PUBLIC_PRIVATE_FILE_UPLOADS === '1'
 
+export function createPrivateRecoveryFile(): File {
+  const secret = crypto.getRandomValues(new Uint8Array(32))
+  try {
+    return new File([secret], 'helvetly-recovery.key', { type: 'application/octet-stream' })
+  } finally {
+    secret.fill(0)
+  }
+}
+
 export async function uploadPrivateFile(
   file: File,
   workspace: string,

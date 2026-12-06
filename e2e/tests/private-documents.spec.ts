@@ -377,11 +377,18 @@ test('private Documents upload requires an unlock file and downloads the origina
       .getByText('Select your 32-byte unlock file for private uploads', { exact: true }),
   ).toBeVisible()
   expect(writes).toBe(0)
+  const [unlockDownload] = await Promise.all([
+    page.waitForEvent('download'),
+    page.getByRole('button', { name: 'Generate a new unlock file' }).click(),
+  ])
+  expect(unlockDownload.suggestedFilename()).toBe('helvetly-recovery.key')
   const keyFile = {
-    name: 'unlock.key',
+    name: unlockDownload.suggestedFilename(),
     mimeType: 'application/octet-stream',
-    buffer: randomBytes(32),
+    buffer: await readFile((await unlockDownload.path())!),
   }
+  expect(keyFile.buffer).toHaveLength(32)
+  expect(writes).toBe(0)
   await page.getByText(legacy.name, { exact: true }).first().click({ button: 'right' })
   const legacyDownload = page.waitForEvent('download')
   await page.getByRole('menuitem', { name: /Download/ }).click()
