@@ -13,6 +13,9 @@ import (
 // fromDocuments starts an auto import of files already kept in Documents: the batch an upload of the same bytes would
 // make, every file reused, so nothing is stored or counted against storage again.
 func (s *Service) fromDocuments(w http.ResponseWriter, r *http.Request, sess store.Session) error {
+	if err := uploads.AllowPlainDocumentUpload(r.Context(), s.db, sess.Workspace.ID); err != nil {
+		return err
+	}
 	if !s.limit.Allow(r) {
 		return auth.Error(http.StatusTooManyRequests, "rate_limited", "Wait a minute before starting another import.", nil)
 	}

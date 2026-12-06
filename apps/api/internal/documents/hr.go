@@ -23,6 +23,9 @@ type HRRecord func(q store.Q, d store.Document, form *multipart.Form) error
 // SHA-256 computed from the bytes, and a duplicate check among that employee's files under the workspace's upload
 // lock. Equal bytes elsewhere in the workspace are not looked at: an HR file never points at, or reveals, a document.
 func (s *Service) UploadEmployeeFile(w http.ResponseWriter, r *http.Request, sess store.Session, employeeID string, record HRRecord) (string, error) {
+	if err := uploads.AllowPlainDocumentUpload(r.Context(), s.db, sess.Workspace.ID); err != nil {
+		return "", err
+	}
 	tooLarge := refuse(http.StatusRequestEntityTooLarge, "payload_too_large", fmt.Sprintf("Upload files of up to %d MB.", s.maxSize>>20), nil)
 	r.Body = http.MaxBytesReader(w, r.Body, min(s.maxSize+1<<20, uploads.MaxRequestBytes))
 	if err := r.ParseMultipartForm(8 << 20); err != nil {

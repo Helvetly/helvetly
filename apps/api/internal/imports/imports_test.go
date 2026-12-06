@@ -237,6 +237,25 @@ func (e *env) extracted(id string) store.ImportBatch {
 
 const clientsCSV = "name,email,city,country\nAcme AG,office@acme.example,Zürich,CH\nBeta GmbH,not-an-email,Bern,CH\n"
 
+func TestPrivateWorkspaceRejectsPlainImportSources(t *testing.T) {
+	e := newEnv(t)
+	e.consent("ws_a", "usr_a")
+	if err := e.db.RequirePrivateDocumentUploads(t.Context(), "ws_a"); err != nil {
+		t.Fatal(err)
+	}
+	for _, w := range []*httptest.ResponseRecorder{
+		e.upload("clients", map[string][]byte{"clients.csv": []byte(clientsCSV)}),
+		e.do(http.MethodPost, "/api/v1/imports/documents", map[string]any{"document_ids": []string{"doc_a"}}),
+	} {
+		if w.Code != http.StatusConflict || code(w) != "private_upload_required" {
+			t.Fatalf("plaintext import: %d %s", w.Code, w.Body)
+		}
+	}
+	if len(e.files.objects) != 0 {
+		t.Fatal("refused import stored a source")
+	}
+}
+
 func TestUploadGateAndPermissions(t *testing.T) {
 	e := newEnv(t)
 	csv := map[string][]byte{"clients.csv": []byte(clientsCSV)}

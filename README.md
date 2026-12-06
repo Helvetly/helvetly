@@ -109,6 +109,8 @@ and the owner's ID in `X-Helvetly-User`. The platform and portal read
 `workspace.require_private_document_uploads` from their own sessions. Other workspaces continue
 to use the standard uploader. On upgrade, the migration also enables the setting for workspaces
 with an existing document storage key matching the experimental worker's two-UUID filename.
+The policy also refuses server-side file imports and employee document uploads. These entry points
+still need encrypted equivalents. Existing records remain available under their current permissions.
 
 To share encrypted files with a guest, choose **Share encrypted files only** in the folder's link
 dialog, select the unlock file, and choose **Review files**. The browser decrypts the file names and

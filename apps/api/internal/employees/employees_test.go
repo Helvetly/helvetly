@@ -509,6 +509,23 @@ func TestMembersAndInvitationsNeedAnOwnerForHRScopes(t *testing.T) {
 
 // ---- documents stay HR files ----
 
+func TestPrivateWorkspaceRejectsPlainEmployeeFile(t *testing.T) {
+	e := newEnv(t)
+	owner := e.workspace()
+	id := e.employee(owner, anna)
+	if err := e.st.RequirePrivateDocumentUploads(t.Context(), owner.workspace); err != nil {
+		t.Fatal(err)
+	}
+	path := "/api/v1/employees/" + id + "/documents"
+	status, result := e.upload(owner, path, "contract.pdf", pdf, map[string]string{"type": "employment_contract"})
+	if status != http.StatusConflict || code(result) != "private_upload_required" {
+		t.Fatalf("plaintext employee document: %d %v", status, result)
+	}
+	if len(e.list(owner, path)) != 0 {
+		t.Fatal("refused employee document was recorded")
+	}
+}
+
 func TestEmployeeDocumentsArePrivate(t *testing.T) {
 	e := newEnv(t)
 	owner := e.workspace()

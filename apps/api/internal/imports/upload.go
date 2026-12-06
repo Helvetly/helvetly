@@ -31,6 +31,9 @@ type upload struct {
 }
 
 func (s *Service) upload(w http.ResponseWriter, r *http.Request, sess store.Session) error {
+	if err := uploads.AllowPlainDocumentUpload(r.Context(), s.db, sess.Workspace.ID); err != nil {
+		return err
+	}
 	if !s.limit.Allow(r) {
 		return auth.Error(http.StatusTooManyRequests, "rate_limited", "Wait a minute before starting another import.", nil)
 	}
