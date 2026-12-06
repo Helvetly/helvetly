@@ -90,6 +90,7 @@ import { translate } from '@/lib/i18n'
 import { formatDay, formatMoney } from '@/lib/invoices'
 import { oneValue, type QueryField } from '@/lib/list-query'
 import { useCan } from '@/lib/permissions'
+import { privateFileUploads } from '@/lib/private-file'
 import { usePrefetch, useSession } from '@/lib/queries'
 import { setUrlQuery } from '@/lib/url-query'
 import { useListPageBounds } from '@/lib/use-list-page-bounds'
@@ -133,7 +134,9 @@ export function ExpensesPage() {
   const [pageSize, setPageSize] = usePageSize('expenses')
   const params = { ...parseListParams(query), pageSize }
   const openId = query.get('id')
-  const canManage = canManageExpenses(useSession().data?.role)
+  const session = useSession().data
+  const privateWorkspace = session?.workspace.require_private_document_uploads === true
+  const canManage = canManageExpenses(session?.role)
   const canWrite = useCan('write:expenses')
   const lock = useFeatureLock('expenses')
   const importLock = useFeatureLock('ai_import')
@@ -275,9 +278,11 @@ export function ExpensesPage() {
   // Receipts go through the AI import: read into drafts that are reviewed in its drawer, then land in "To review".
   const importDrawer = useImportDrawer()
   const [managingCategories, setManagingCategories] = useState(false)
-  const importReceipts = importDrawer.open
+  const importReceipts = privateWorkspace
+    ? () => window.location.assign('/expenses/snapshot?import=1')
+    : importDrawer.open
   // Dropping a file anywhere on the page reads it (not while a drawer is open).
-  const dropping = useImportDrop('expenses', canAdd && !formState && !openId)
+  const dropping = useImportDrop('expenses', canAdd && !privateWorkspace && !formState && !openId)
 
   const exportLock = useFeatureLock('data_export')
   // Rows of another page can be selected too: their state is unknown, so their actions stay.
@@ -345,14 +350,15 @@ export function ExpensesPage() {
   )
   // Import receipts, Export CSV, then the categories after a separator.
   const pageItems: ActionMenuSpec['actions'] = [
-    canAdd && {
-      id: 'import',
-      group: 'view',
-      icon: <FileUp />,
-      label: translate('importReceipts'),
-      onSelect: importReceipts,
-      ...lockedAction(importLock),
-    },
+    canAdd &&
+      (!privateWorkspace || privateFileUploads) && {
+        id: 'import',
+        group: 'view',
+        icon: <FileUp />,
+        label: translate(privateWorkspace ? 'privateExpenseCSV' : 'importReceipts'),
+        onSelect: importReceipts,
+        ...(!privateWorkspace && lockedAction(importLock)),
+      },
     exportAction,
     {
       id: 'tax-deductions',
@@ -495,15 +501,28 @@ export function ExpensesPage() {
                   </p>
                   {canAdd && (
                     <div className="mt-5">
-                      <EmptyImportActions
-                        importLabel={translate('importReceipts')}
-                        hint={translate('orDropAReceiptAnywhereOnThisPage')}
-                        onImport={importReceipts}
-                      >
-                        <Button size="sm" className="cursor-pointer" onClick={() => setForm({})}>
-                          {translate('addExpense')}
-                        </Button>
-                      </EmptyImportActions>
+                      {privateWorkspace ? (
+                        <div className="flex justify-center gap-2">
+                          <Button size="sm" onClick={() => setForm({})}>
+                            {translate('addExpense')}
+                          </Button>
+                          {privateFileUploads && (
+                            <Button size="sm" variant="outline" onClick={importReceipts}>
+                              {translate('privateExpenseCSV')}
+                            </Button>
+                          )}
+                        </div>
+                      ) : (
+                        <EmptyImportActions
+                          importLabel={translate('importReceipts')}
+                          hint={translate('orDropAReceiptAnywhereOnThisPage')}
+                          onImport={importReceipts}
+                        >
+                          <Button size="sm" className="cursor-pointer" onClick={() => setForm({})}>
+                            {translate('addExpense')}
+                          </Button>
+                        </EmptyImportActions>
+                      )}
                     </div>
                   )}
                 </div>
@@ -594,7 +613,9 @@ export function ExpensesPage() {
           onCommand={command}
         />
       )}
-      {importDrawer.isOpen && <ImportDrawer kind="expenses" onClose={importDrawer.close} />}
+      {!privateWorkspace && importDrawer.isOpen && (
+        <ImportDrawer kind="expenses" onClose={importDrawer.close} />
+      )}
       {deductions && <PrivateDeductionsSheet onClose={() => setDeductions(false)} />}
       {managingCategories && (
         <ExpenseCategoriesSheet onClose={() => setManagingCategories(false)} />

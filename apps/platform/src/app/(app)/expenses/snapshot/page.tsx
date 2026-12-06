@@ -5,6 +5,7 @@ import { Input } from '@helvetly/ui/components/input'
 import { privateFileRequest, supportsPrivateInvoices } from '@helvetly/ui/lib/private-file-request'
 import { useEffect, useState, type FormEvent } from 'react'
 
+import { PrivateExpenseCSV } from '@/components/expenses/private-expense-csv'
 import { PrivateKeyBackup } from '@/components/invoices/private-key-backup'
 import { PrivateRevisionShare } from '@/components/private-revision-share'
 import { PrivateWorkspaceRecipient } from '@/components/private-workspace-recipient'
@@ -373,6 +374,13 @@ function Draft({ workspace, user }: { workspace: string; user: string }) {
       <PrivateKeyBackup workspace={workspace} user={user} scanInvoices={false} />
     </>
   )
+  if (!existing && canWrite && new URLSearchParams(location.search).get('import') === '1')
+    return (
+      <section>
+        <h1>{translate('privateExpenses')}</h1>
+        <PrivateExpenseCSV workspace={workspace} user={user} />
+      </section>
+    )
   if (!existing && !canWrite)
     return (
       <section>

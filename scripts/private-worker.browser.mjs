@@ -280,9 +280,12 @@ const server = createServer(async (request, response) => {
   }
   if (request.url === '/') return response.end('<html></html>')
   if (
-    !['/private-record.worker.mjs', '/private-envelope.mjs', '/private-response.mjs'].includes(
-      request.url,
-    )
+    ![
+      '/private-record.worker.mjs',
+      '/private-envelope.mjs',
+      '/private-response.mjs',
+      '/private-expense-csv.mjs',
+    ].includes(request.url)
   ) {
     response.writeHead(404).end()
     return

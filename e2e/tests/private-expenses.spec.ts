@@ -19,7 +19,7 @@ const descriptions = (lines: { description: string | null }[]) =>
 
 const serveWorker = (context: BrowserContext) =>
   context.route(
-    /\/__receipt_worker\/private-(record\.worker|envelope|response)\.mjs$/,
+    /\/__receipt_worker\/private-(record\.worker|envelope|response|expense-csv)\.mjs$/,
     async (route) => {
       const moduleName = new URL(route.request().url()).pathname.split('/').at(-1)
       await route.fulfill({

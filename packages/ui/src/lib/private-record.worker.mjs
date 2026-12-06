@@ -11,6 +11,7 @@ import {
   wrapPublicFileKey,
   openPublicFileLink,
 } from './private-envelope.mjs'
+import { readExpenseCSV } from './private-expense-csv.mjs'
 import { privateFileLimit, readPrivateBytes, readPrivateFile } from './private-response.mjs'
 
 function* chunkOffsets(length, size) {
@@ -2084,6 +2085,21 @@ async function privateNumberUsed(data, tag) {
   return used
 }
 async function runOperation(data, reviewLocked = false) {
+  if (data.operation === 'readExpenseCSV') {
+    if (!(data.file instanceof File) || data.file.size < 1 || data.file.size > 1 << 20)
+      throw new Error('Invalid expense CSV file')
+    const bytes = new Uint8Array(await data.file.arrayBuffer())
+    try {
+      const source = new Uint8Array(await crypto.subtle.digest('SHA-256', bytes)).toHex()
+      return {
+        source,
+        rows: readExpenseCSV(new TextDecoder('utf-8', { fatal: true }).decode(bytes)),
+      }
+    } finally {
+      bytes.fill(0)
+    }
+  }
+
   if (
     !reviewLocked &&
     ['openInvoiceReviewRequest', 'openInvoiceReviewDecision'].includes(data.operation)
@@ -3348,6 +3364,60 @@ async function runOperation(data, reviewLocked = false) {
       const selected = receipts.find(({ file }) => file.id === data.receiptId)
       if (!selected) throw new Error('Receipt unavailable')
       result = await readReceipt(selected)
+      break
+    }
+    case 'importExpenseCSVRow': {
+      const { workspace } = data.context
+      if (
+        !/^[a-zA-Z0-9_-]+$/.test(workspace ?? '') ||
+        !/^[a-zA-Z0-9_-]+$/.test(data.user ?? '') ||
+        !/^[a-f0-9]{64}$/.test(data.source ?? '') ||
+        !Number.isInteger(data.row) ||
+        data.row < 2 ||
+        data.row > 1001
+      )
+        throw new Error('Invalid expense import address')
+      const context = await privateCopyAddress(
+        data.keyFile,
+        'helvetly/private-expense-csv/v1',
+        workspace,
+        data.user,
+        data.source,
+        data.row,
+      )
+      const lock = JSON.stringify(['expense-import', workspace, data.user, context.record])
+      result = await navigator.locks.request(lock, async () => {
+        const pending = { ...data, context, operation: 'pendingExpenseDraft' }
+        if (await localOperation(pending)) {
+          try {
+            await localOperation({ ...pending, operation: 'resumePush' })
+          } catch (error) {
+            if (!(error instanceof RevisionConflict)) throw error
+          }
+        }
+        const url =
+          '/api/v1/private-records/' + workspace + '/' + context.record + '/' + context.revision
+        const response = await fetch(url, {
+          redirect: 'error',
+          cache: 'no-store',
+          headers: { 'X-Helvetly-User': data.user },
+        })
+        if (response.ok) {
+          const bytes = await localOperation({ ...data, context, operation: 'pull' })
+          const existing = JSON.parse(new TextDecoder().decode(bytes))
+          if (existing.type !== 'expense' || existing.expense?.id !== context.record)
+            throw new Error('Invalid imported expense')
+          return { ...context, exists: true }
+        }
+        if (response.status !== 404) throw new Error('Private expense lookup failed')
+        await runOperation({
+          ...data,
+          context,
+          operation: 'createExpenseDraft',
+          expense: { ...data.expense, id: context.record },
+        })
+        return { ...context, exists: false }
+      })
       break
     }
     case 'createExpenseDraft': {
