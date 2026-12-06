@@ -819,6 +819,13 @@ test('two profiles with restored keys initialize one private settings revision',
         series: 'invoice',
         annual: false,
       })
+      await approvalPolicy((payable + 0.01).toFixed(2))
+      expect((await submitReview()).status()).toBe(409)
+      test.info().annotations.push({
+        type: 'expected-api-404',
+        description: `/api/v1/private-records/${workspace}/${draft.record}/${draft.revision}/review-decision/${reader.id}`,
+      })
+      await expect(readDecision(readerReviewFingerprint)).rejects.toThrow()
       const revokeDraft = await api.request.delete(
         '/api/v1/private-records/' +
           workspace +

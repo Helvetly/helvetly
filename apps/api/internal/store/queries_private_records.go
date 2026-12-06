@@ -502,7 +502,22 @@ func (q Q) PinPrivateReviewer(ctx context.Context, workspace, owner, member stri
 	return pinned, err
 }
 
-// OpenPrivateInvoiceReview binds a retryable review request to the author's current encrypted draft.
+// The draft's type is encrypted, so bind the request to every invoice policy.
+const privateReviewPolicy = `policies AS MATERIALIZED (
+	SELECT doc_type,enabled,min_total,rules,extract(epoch FROM updated_at) AS changed FROM approval_policies
+	WHERE workspace_id=$1 AND doc_type IN ('invoice','credit_note','debit_note','corrected')
+), review_policy AS (
+	SELECT sha256(convert_to(jsonb_build_array(
+		(SELECT jsonb_agg(to_jsonb(p) ORDER BY doc_type) FROM policies p),
+		(SELECT jsonb_agg(jsonb_build_array(g.id,extract(epoch FROM g.updated_at),
+			(SELECT jsonb_agg(m.user_id ORDER BY m.user_id) FROM approval_group_members m WHERE m.group_id=g.id))
+			ORDER BY g.id) FROM approval_groups g WHERE g.workspace_id=$1
+			AND EXISTS (SELECT FROM policies p CROSS JOIN LATERAL jsonb_array_elements(p.rules) AS rule
+				WHERE rule->>'group_id'=g.id))
+	)::text,'UTF8')) AS digest
+)`
+
+// OpenPrivateInvoiceReview binds a retryable request to the current encrypted draft and approval rules.
 func (q Q) OpenPrivateInvoiceReview(ctx context.Context, workspace, user, record, revision string, digest []byte) (string, error) {
 	if err := q.lockPrivateRecord(ctx, workspace, record); err != nil {
 		return "", err
@@ -513,7 +528,11 @@ func (q Q) OpenPrivateInvoiceReview(ctx context.Context, workspace, user, record
 		return "", ErrNotFound
 	}
 	var request string
-	err := q.db.QueryRow(ctx, `UPDATE private_record_revisions r SET review_request_id=COALESCE(review_request_id,gen_random_uuid())
+	err := q.db.QueryRow(ctx, `WITH `+privateReviewPolicy+`
+		UPDATE private_record_revisions r SET review_request_id=CASE
+			WHEN r.review_policy_digest=p.digest THEN COALESCE(r.review_request_id,gen_random_uuid())
+			ELSE gen_random_uuid() END, review_policy_digest=p.digest
+		FROM review_policy p
 		WHERE workspace_id=$1 AND created_by=$2 AND record_id=$3 AND revision_id=$4 AND read_resource='invoices'
 		AND sha256(envelope)=$5 AND invoice_number_tag IS NULL
 		AND NOT EXISTS (SELECT FROM private_record_revisions child WHERE child.workspace_id=r.workspace_id
@@ -532,10 +551,13 @@ type PrivateReviewDecision struct {
 
 func (q Q) PrivateReviewDecision(ctx context.Context, workspace, author, record, revision, reviewer string) (PrivateReviewDecision, error) {
 	var d PrivateReviewDecision
-	err := q.db.QueryRow(ctx, `SELECT d.request_id::text,d.commitment,d.public_key,d.signature,d.opening_envelope
+	err := q.db.QueryRow(ctx, `WITH `+privateReviewPolicy+`
+		SELECT d.request_id::text,d.commitment,d.public_key,d.signature,d.opening_envelope
 		FROM private_invoice_review_decisions d JOIN private_record_revisions r USING (workspace_id,record_id,revision_id)
+		CROSS JOIN review_policy p
 		WHERE r.workspace_id=$1 AND r.created_by=$2 AND r.record_id=$3 AND r.revision_id=$4
 			AND r.read_resource='invoices' AND d.request_id=r.review_request_id AND d.reviewer_id=$5
+			AND (r.review_policy_digest IS NULL OR r.review_policy_digest=p.digest)
 			AND d.opening_envelope IS NOT NULL`, workspace, author, record, revision, reviewer).
 		Scan(&d.Request, &d.Commitment, &d.PublicKey, &d.Signature, &d.OpeningEnvelope)
 	return d, err
@@ -560,10 +582,12 @@ func (q Q) RecordPrivateReviewDecision(ctx context.Context, workspace, reviewer,
 	}
 	fingerprint := sha256.Sum256(d.PublicKey)
 	var digest string
-	err = q.db.QueryRow(ctx, `SELECT encode(sha256(r.envelope),'hex') FROM private_record_revisions r
+	err = q.db.QueryRow(ctx, `WITH `+privateReviewPolicy+`
+		SELECT encode(sha256(r.envelope),'hex') FROM private_record_revisions r
 		JOIN private_revision_grants g USING (workspace_id,record_id,revision_id)
 		JOIN workspace_members m ON m.workspace_id=g.workspace_id AND m.user_id=g.recipient_id
-		WHERE r.workspace_id=$1 AND r.record_id=$2 AND r.revision_id=$3 AND r.review_request_id=$4
+		CROSS JOIN review_policy p
+		WHERE r.workspace_id=$1 AND r.record_id=$2 AND r.revision_id=$3 AND r.review_request_id=$4 AND r.review_policy_digest=p.digest
 		AND g.recipient_id=$5 AND m.private_review_fingerprint=$6
 		AND r.read_resource='invoices' AND r.invoice_number_tag IS NULL
 		AND NOT EXISTS (SELECT FROM private_record_revisions authored WHERE authored.workspace_id=r.workspace_id

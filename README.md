@@ -87,6 +87,11 @@ then choose **Finish private migration** and confirm removal of the eligible leg
 the live database. The worker repeats the checks before removal. Issued invoices and booked
 expenses can be copied. They remain in the legacy system.
 
+Private invoice review requests bind an encrypted draft revision and the workspace's invoice approval
+rules. After changing a policy or its approver groups, submit the revision again and share a new
+invitation. Invitations created before policy binding also need to be reissued. With an enabled
+invoice approval policy, private issuing remains blocked until it can verify the required quorum.
+
 Eligible manually entered expense drafts can include receipts. The browser preserves eligible
 linked receipt documents in their folders, encrypts their contents and prepares grants for verified
 portal recipients. Public links to single receipts receive replacement addresses. A public folder

@@ -9,6 +9,7 @@ import (
 	"encoding/json"
 	"errors"
 	"testing"
+	"time"
 )
 
 func TestPrivateInvoiceReviewExcludesPreviousAuthors(t *testing.T) {
@@ -131,6 +132,57 @@ func TestPrivateInvoiceReviewExcludesPreviousAuthors(t *testing.T) {
 			stored, err := db.PrivateReviewDecision(ctx, "ws", "bob", record, revision, reviewer.id)
 			if err != nil || !bytes.Equal(stored.OpeningEnvelope, decision.OpeningEnvelope) || !bytes.Equal(stored.Signature, decision.Signature) {
 				t.Fatalf("upgraded review did not retain the signed envelope: %v", err)
+			}
+			reopen := func() string {
+				t.Helper()
+				var next string
+				if err := db.Tx(ctx, func(q Q) error {
+					var err error
+					next, err = q.OpenPrivateInvoiceReview(ctx, "ws", "bob", record, revision, digest[:])
+					return err
+				}); err != nil {
+					t.Fatal(err)
+				}
+				return next
+			}
+			if reopen() != request {
+				t.Fatal("retry changed the review request")
+			}
+			policy := ApprovalPolicy{DocType: "invoice", Enabled: true, Rules: []ApprovalRule{{Min: 2}}}
+			if err := db.SaveApprovalPolicy(ctx, "ws", policy, "alice", time.Now()); err != nil {
+				t.Fatal(err)
+			}
+			recordDecision(false)
+			if _, err := db.PrivateReviewDecision(ctx, "ws", "bob", record, revision, reviewer.id); !errors.Is(err, ErrNotFound) {
+				t.Fatalf("superseded policy still has a current decision: %v", err)
+			}
+			next := reopen()
+			if next == request {
+				t.Fatal("policy change did not rotate the review request")
+			}
+			recordDecision(false)
+			fields[5], decision.Request = next, next
+			decision.Signature = sign()
+			recordDecision(true)
+			group := ApprovalGroup{ID: "apg_invoice", Name: "Invoice reviewers", MemberIDs: []string{reviewer.id}}
+			if err := db.SaveApprovalGroup(ctx, "ws", group, true, time.Now()); err != nil {
+				t.Fatal(err)
+			}
+			policy.Rules = []ApprovalRule{{GroupID: &group.ID, Min: 1}}
+			if err := db.SaveApprovalPolicy(ctx, "ws", policy, "alice", time.Now()); err != nil {
+				t.Fatal(err)
+			}
+			groupRequest := reopen()
+			fields[5], decision.Request = groupRequest, groupRequest
+			decision.Signature = sign()
+			recordDecision(true)
+			group.MemberIDs = []string{"alice"}
+			if err := db.SaveApprovalGroup(ctx, "ws", group, false, time.Now()); err != nil {
+				t.Fatal(err)
+			}
+			recordDecision(false)
+			if reopen() == groupRequest {
+				t.Fatal("group change did not rotate the review request")
 			}
 		})
 	}
