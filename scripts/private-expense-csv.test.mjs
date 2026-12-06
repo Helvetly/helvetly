@@ -5,12 +5,13 @@ import { readExpenseCSV } from '../packages/ui/src/lib/private-expense-csv.mjs'
 
 test('reads quoted fields, two VAT rates and European separators', () => {
   const csv =
-    '\ufeffsupplier_name;amount;vat_rate;amount_2;vat_rate_2;description;document_date\r\n' +
-    '"Muster; ""AG""";108,10;8,1;51,30;2,6;"First\r\nsecond";2026-02-28\r\n' +
-    'Another;50;;;;;2026-02-29\r\n'
+    '\ufeffsupplier_name;amount;vat_rate;amount_2;vat_rate_2;description;document_date;supplier_vat_number\r\n' +
+    '"Muster; ""AG""";108,10;8,1;51,30;2,6;"First\r\nsecond";2026-02-28;CHE-123.456.789 MWST\r\n' +
+    'Another;50;;;;;2026-02-29;\r\n'
   const [valid, invalid] = readExpenseCSV(csv)
   assert.equal(valid.values.supplier_name, 'Muster; "AG"')
   assert.equal(valid.values.description, 'First\r\nsecond')
+  assert.equal(valid.values.supplier_vat_number, 'CHE-123.456.789 MWST')
   assert.equal(valid.values.amount, '108.10')
   assert.equal(valid.values.vat_rate_2, '2.6')
   assert.deepEqual(valid.errors, [])

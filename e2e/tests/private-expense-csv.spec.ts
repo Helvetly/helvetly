@@ -18,17 +18,18 @@ test('expense CSV review and repeated import keep the source and values in the b
   ).toBeOK()
 
   const supplier = 'Confidential supplier & associates'
+  const supplierVAT = 'CHE-123.456.789 MWST'
   const key = { name: 'unlock.key', mimeType: 'application/octet-stream', buffer: randomBytes(32) }
   const csv = {
     name: 'confidential-tax.csv',
     mimeType: 'text/csv',
     buffer: Buffer.from(
       [
-        'supplier_name;amount;vat_rate;amount_2;vat_rate_2;currency;supplier_country;document_date;reference;charged_amount;charged_currency',
-        `${supplier};108,10;8,1;51,30;2,6;CHF;CH;2026-02-28;Supplier-reference-2125;;`,
-        'Other supplier;32;;; ;EUR;DE;2026-01-12;Other-ref;;',
-        'Invalid date;32;;;;CHF;CH;2026-02-29;invalid-ref;;',
-        'Converted supplier;32;;;;EUR;DE;2026-01-12;fx-ref;28,80;CHF',
+        'supplier_name;amount;vat_rate;amount_2;vat_rate_2;currency;supplier_country;document_date;reference;charged_amount;charged_currency;supplier_vat_number',
+        `${supplier};108,10;8,1;51,30;2,6;CHF;CH;2026-02-28;Supplier-reference-2125;;;${supplierVAT}`,
+        'Other supplier;32;;; ;EUR;DE;2026-01-12;Other-ref;;;',
+        'Invalid date;32;;;;CHF;CH;2026-02-29;invalid-ref;;;',
+        'Converted supplier;32;;;;EUR;DE;2026-01-12;fx-ref;28,80;CHF;',
       ].join('\n'),
     ),
   }
@@ -44,7 +45,7 @@ test('expense CSV review and repeated import keep the source and values in the b
       leaks.push(pathname)
     const bytes = request.postDataBuffer()
     if (
-      [supplier, csv.name, 'Supplier-reference-2125'].some(
+      [supplier, supplierVAT, csv.name, 'Supplier-reference-2125'].some(
         (string) => request.url().includes(encodeURIComponent(string)) || bytes?.includes(string),
       )
     )
@@ -86,7 +87,13 @@ test('expense CSV review and repeated import keep the source and values in the b
   })
   await expect(cipher).toBeOK()
   const sealed = await cipher.body()
-  for (const value of [Buffer.from(supplier), Buffer.from(csv.name), key.buffer, csv.buffer]) {
+  for (const value of [
+    Buffer.from(supplier),
+    Buffer.from(supplierVAT),
+    Buffer.from(csv.name),
+    key.buffer,
+    csv.buffer,
+  ]) {
     expect(sealed.includes(value)).toBe(false)
   }
   await page.goto('/expenses/snapshot' + (await opened.getAttribute('href')))
@@ -94,6 +101,7 @@ test('expense CSV review and repeated import keep the source and values in the b
   await page.locator('input[name=key]').setInputFiles(key)
   await page.getByRole('button', { name: 'Details', exact: true }).click()
   await expect(page.locator('pre').filter({ hasText: supplier })).toContainText('"total": "159.40"')
+  await expect(page.locator('pre').filter({ hasText: supplier })).toContainText(supplierVAT)
   await expect(page.locator('pre').filter({ hasText: supplier })).toContainText(
     '"vat_total": "9.40"',
   )

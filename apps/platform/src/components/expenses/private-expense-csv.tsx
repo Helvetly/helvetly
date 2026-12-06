@@ -84,6 +84,7 @@ async function prepareExpense(v: Row['values'], base: string) {
     kind: deduction ? 'private' : 'business',
     deduction_category: v.deduction_category || null,
     supplier_name: v.supplier_name || null,
+    supplier_vat_number: v.supplier_vat_number || null,
     supplier_country: v.supplier_country || null,
     reference: v.reference || null,
     description: v.description || null,

@@ -1,5 +1,6 @@
 const fields = new Set([
   'supplier_name',
+  'supplier_vat_number',
   'amount',
   'vat_rate',
   'amount_2',
@@ -132,6 +133,7 @@ export function readExpenseCSV(text) {
       errors.push('deduction_category')
     for (const field of [
       'supplier_name',
+      'supplier_vat_number',
       'reference',
       'description',
       'note',
