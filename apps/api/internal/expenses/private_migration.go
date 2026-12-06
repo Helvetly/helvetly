@@ -79,14 +79,24 @@ func (s *Service) privateMigrationDocuments(w http.ResponseWriter, r *http.Reque
 		return err
 	}
 	type document struct {
-		ID       string  `json:"id"`
-		Receipt  *string `json:"receipt"`
-		Migrated bool    `json:"migrated"`
+		ID           string                   `json:"id"`
+		Receipt      *string                  `json:"receipt"`
+		Migrated     bool                     `json:"migrated"`
+		Clients      []store.DocumentShare    `json:"clients"`
+		Participants []store.ParticipantShare `json:"participants"`
 	}
 	result := make([]document, 0, len(files))
 	for _, file := range files {
+		clients, err := s.db.DocumentShares(ctx, workspace, file.ID)
+		if err != nil {
+			return err
+		}
+		participants, err := s.db.DocumentParticipantShares(ctx, workspace, file.ID)
+		if err != nil {
+			return err
+		}
 		result = append(result, document{file.ID, file.ReceiptOriginID,
-			strings.HasPrefix(file.ObjectKey, workspace+"/private-documents/"+file.ID+"/")})
+			strings.HasPrefix(file.ObjectKey, workspace+"/private-documents/"+file.ID+"/"), clients, participants})
 	}
 	auth.WriteJSON(w, http.StatusOK, data(result))
 	return nil

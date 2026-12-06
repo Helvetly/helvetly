@@ -2609,16 +2609,71 @@ async function runOperation(data) {
         )
           throw new Error('Expense changed during receipt verification')
       }
+      const inventory = async () =>
+        (await (await migrationSource(data, path + '/private-migration/documents')).json()).data
+      const recipientsOf = ({ clients, participants }) => [
+        ...clients.map(({ client_id, client_name }) => ({ client: client_id, label: client_name })),
+        ...participants.map(({ client_id, participant_id, client_name, participant_name }) => ({
+          client: client_id,
+          participant: participant_id,
+          label: participant_name + ' · ' + client_name,
+        })),
+      ]
+      if (data.includeReceiptRecipients && !finalize && !data.returnVersion) {
+        result = manifest.receipts.length
+          ? [
+              ...new Map(
+                (await inventory())
+                  .flatMap(recipientsOf)
+                  .map((recipient) => [
+                    JSON.stringify([recipient.client, recipient.participant]),
+                    recipient,
+                  ]),
+              ).values(),
+            ]
+          : []
+        break
+      }
+      let senderFingerprint
       if (finalize && manifest.receipts.length) {
-        const inventory = async () =>
-          (await (await migrationSource(data, path + '/private-migration/documents')).json()).data
         const documents = await inventory()
         if (
           !Array.isArray(documents) ||
           documents.some(({ receipt }) => !receiptDigests.has(receipt))
         )
           throw new Error('Expense has an unrelated document')
-        for (const document of documents) {
+        const credentials = new Map(
+          (data.receiptRecipients ?? []).map((recipient) => [
+            JSON.stringify([recipient.client, recipient.participant]),
+            recipient,
+          ]),
+        )
+        const recipientsByDocument = documents.map((document) =>
+          recipientsOf(document).map(({ client, participant }) =>
+            credentials.get(JSON.stringify([client, participant])),
+          ),
+        )
+        if (recipientsByDocument.some((recipients) => recipients.some((recipient) => !recipient)))
+          throw new Error('Missing confirmed receipt document recipient')
+        if (recipientsByDocument.some((recipients) => recipients.length)) {
+          await Promise.all(
+            [...credentials.values()].map(({ publicKey, fingerprint }) =>
+              pinnedKey(
+                Uint8Array.fromBase64(publicKey),
+                Uint8Array.fromHex(fingerprint),
+                'ML-KEM-768',
+                'encapsulateKey',
+              ),
+            ),
+          )
+          const signer = await localOperation({
+            ...data,
+            operation: 'recipient',
+            includeReviewFingerprint: true,
+          })
+          senderFingerprint = signer.reviewFingerprint
+        }
+        for (const [index, document] of documents.entries()) {
           const expectedReceiptDigest = receiptDigests.get(document.receipt)
           if (!document.migrated)
             await runOperation({
@@ -2626,6 +2681,7 @@ async function runOperation(data) {
               operation: 'migrateReceiptDocument',
               documentId: document.id,
               expectedReceiptDigest,
+              receiptRecipients: recipientsByDocument[index],
             })
           const file = await localOperation({
             ...data,
@@ -2651,7 +2707,7 @@ async function runOperation(data) {
           throw new Error('Linked documents changed during migration')
       }
       if (finalize) await submitDraftMigration(data, path, version, opened.digest)
-      result = data.returnVersion ? version : true
+      result = data.returnVersion ? version : finalize ? { senderFingerprint } : true
       break
     }
     case 'readExpenseSnapshot':

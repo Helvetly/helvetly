@@ -10,6 +10,9 @@ import { getCsrfToken } from '@/lib/api'
 import { translate } from '@/lib/i18n'
 import { useLoadedSession } from '@/lib/queries'
 
+type ReceiptRecipient = { client: string; participant?: string; label: string }
+type ReceiptCredentials = { publicKey: string; fingerprint: string }
+
 export function PrivateExpenseCopy({ expenseId, draft }: { expenseId: string; draft: boolean }) {
   const session = useLoadedSession()
   const [busy, setBusy] = useState(false)
@@ -19,12 +22,20 @@ export function PrivateExpenseCopy({ expenseId, draft }: { expenseId: string; dr
   const [verified, setVerified] = useState<{
     key: File
     context: { workspace: string; record: string; revision: string }
+    recipients: ReceiptRecipient[]
   }>()
+  const [credentials, setCredentials] = useState<ReceiptCredentials[]>([])
+  const [senderFingerprint, setSenderFingerprint] = useState('')
   const [link, setLink] = useState('')
+  const ready = verified?.recipients.every((_, index) => {
+    const key = credentials[index]
+    return key?.publicKey.length === 1608 && /^[a-f0-9]{64}$/i.test(key.fingerprint)
+  })
   async function finalize() {
     if (
       !verified ||
       !backup ||
+      !ready ||
       busy ||
       !draft ||
       session?.role !== 'owner' ||
@@ -34,15 +45,23 @@ export function PrivateExpenseCopy({ expenseId, draft }: { expenseId: string; dr
     setBusy(true)
     setMessage('')
     try {
-      await privateFileRequest(verified.key, {
+      const result = (await privateFileRequest(verified.key, {
         operation: 'finalizeExpenseDraftMigration',
         context: verified.context,
         user: session.user.id,
         expenseId,
         csrfToken: getCsrfToken(),
         backup: await backup.arrayBuffer(),
-      })
-      window.location.assign(link)
+        receiptRecipients: verified.recipients.map((recipient, index) => ({
+          ...recipient,
+          ...credentials[index],
+        })),
+      })) as { senderFingerprint?: string }
+      if (result.senderFingerprint) {
+        setSenderFingerprint(result.senderFingerprint)
+        setVerified(undefined)
+        setCredentials([])
+      } else window.location.assign(link)
     } catch {
       setVerified(undefined)
       setMessage(translate('draftMigrationFailed'))
@@ -55,6 +74,8 @@ export function PrivateExpenseCopy({ expenseId, draft }: { expenseId: string; dr
     setBusy(true)
     setMessage('')
     setVerified(undefined)
+    setCredentials([])
+    setSenderFingerprint('')
     setLink('')
     try {
       const address = (await privateFileRequest(key, {
@@ -68,14 +89,16 @@ export function PrivateExpenseCopy({ expenseId, draft }: { expenseId: string; dr
       if (backup && draft && session.role === 'owner') {
         if (backup.size > 65536) throw new Error('Invalid key backup')
         const context = { workspace: session.workspace.id, ...address }
-        await privateFileRequest(key, {
+        const recipients = (await privateFileRequest(key, {
           operation: 'verifyExpenseDraftCopy',
           context,
           user: session.user.id,
           expenseId,
           backup: await backup.arrayBuffer(),
-        })
-        setVerified({ key, context })
+          includeReceiptRecipients: true,
+        })) as ReceiptRecipient[]
+        setCredentials(recipients.map(() => ({ publicKey: '', fingerprint: '' })))
+        setVerified({ key, context, recipients })
         setMessage(translate('draftRecoveryVerified'))
       }
     } catch {
@@ -88,7 +111,7 @@ export function PrivateExpenseCopy({ expenseId, draft }: { expenseId: string; dr
     <details className="px-4 py-2">
       <summary>{translate('copyEncryptedExpense')}</summary>
       <p>{translate('encryptedCopySourceAccess')}</p>
-      {draft && session?.role === 'owner' && (
+      {draft && session?.role === 'owner' && !senderFingerprint && (
         <label>
           {translate('draftRecoveryBackup')}
           <Input
@@ -102,27 +125,67 @@ export function PrivateExpenseCopy({ expenseId, draft }: { expenseId: string; dr
           />
         </label>
       )}
-      <label>
-        {translate('unlockFile')}
-        <Input
-          type="file"
-          disabled={busy || !session}
-          onChange={(event) => {
-            const key = event.currentTarget.files?.[0]
-            event.currentTarget.value = ''
-            if (key) void copy(key)
-          }}
-        />
-      </label>
+      {!senderFingerprint && (
+        <label>
+          {translate('unlockFile')}
+          <Input
+            type="file"
+            disabled={busy || !session}
+            onChange={(event) => {
+              const key = event.currentTarget.files?.[0]
+              event.currentTarget.value = ''
+              if (key) void copy(key)
+            }}
+          />
+        </label>
+      )}
       {message === translate('draftRecoveryVerified') ? (
         <output>{message}</output>
       ) : (
         message && <p role="alert">{message}</p>
       )}
+      {verified?.recipients.map(({ client, participant, label }, index) => (
+        <fieldset key={JSON.stringify([client, participant])} disabled={busy}>
+          <legend>{label}</legend>
+          <label>
+            {translate('privateRecipientPublicKey')}
+            <Input
+              value={credentials[index]?.publicKey ?? ''}
+              onChange={(event) => {
+                const publicKey = event.currentTarget.value.trim()
+                setCredentials((current) => current.with(index, { ...current[index]!, publicKey }))
+              }}
+            />
+          </label>
+          <label>
+            {translate('privateRecipientFingerprint')}
+            <Input
+              value={credentials[index]?.fingerprint ?? ''}
+              onChange={(event) => {
+                const fingerprint = event.currentTarget.value.trim()
+                setCredentials((current) =>
+                  current.with(index, { ...current[index]!, fingerprint }),
+                )
+              }}
+            />
+          </label>
+        </fieldset>
+      ))}
       {draft && verified && session?.role === 'owner' && (
-        <Button type="button" variant="outline" disabled={busy} onClick={() => setConfirm(true)}>
+        <Button
+          type="button"
+          variant="outline"
+          disabled={busy || !ready}
+          onClick={() => setConfirm(true)}
+        >
           {translate('draftMigrate')}
         </Button>
+      )}
+      {senderFingerprint && (
+        <label>
+          {translate('privateSenderFingerprint')}
+          <Input readOnly value={senderFingerprint} />
+        </label>
       )}
       {confirm && (
         <ConfirmDialog

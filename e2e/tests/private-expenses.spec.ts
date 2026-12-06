@@ -770,28 +770,54 @@ test('migrate a shared receipt document and recover both original copies', async
       }),
     ).rejects.toThrow()
     expect((await api.read('/documents/' + document.id)).name).toBe(filename)
-    const storage = page.waitForResponse(
-      (response) =>
-        response.request().method() === 'POST' && response.url().endsWith('/private-migration'),
-    )
-    const result = (await run(page, {
-      ...migration,
-      backup,
-      receiptRecipients: [{ ...recipient, client: client.id }],
-    })) as {
-      record: string
-      revision: string
-      cleanupPending: boolean
-      senderFingerprint: string
+    await page.goto('/expenses/?id=' + expense.id)
+    const copy = page
+      .locator('details')
+      .filter({ hasText: 'Create encrypted copy of this expense' })
+    await copy.locator('summary').click()
+    const keyFile = {
+      name: 'unlock.key',
+      mimeType: 'application/octet-stream',
+      buffer: Buffer.from(unlock),
     }
-    const replacement = await storage
+    await copy.getByLabel('Encrypted key backup to verify (optional)').setInputFiles({
+      ...keyFile,
+      buffer: Buffer.from(backup),
+    })
+    await copy.getByLabel('Unlock file').setInputFiles(keyFile)
+    const finish = copy.getByRole('button', { name: 'Finish private migration' })
+    await expect(finish).toBeDisabled()
+    await copy.getByLabel('Recipient public key').fill(recipient.publicKey)
+    await copy
+      .getByLabel('Recipient fingerprint confirmed through a separate channel')
+      .fill(recipient.fingerprint)
+    await finish.click()
+    const [replacement, cutover] = await Promise.all([
+      page.waitForResponse(
+        (response) =>
+          response.request().method() === 'POST' &&
+          response.url().endsWith('/documents/' + document.id + '/private-migration'),
+      ),
+      page.waitForResponse(
+        (response) =>
+          response.request().method() === 'POST' &&
+          response.url().endsWith('/expenses/' + expense.id + '/private-migration'),
+      ),
+      page.getByRole('button', { name: 'Delete the original draft', exact: true }).click(),
+    ])
     expect(replacement.status()).toBe(202)
     expect(replacement.request().postDataBuffer()?.includes(original)).toBe(false)
-    expect(result.cleanupPending).toBe(true)
+    expect(cutover.status()).toBe(202)
+    const signer = copy.getByLabel(
+      'Give this fingerprint to the recipient through a separate channel.',
+    )
+    await expect(signer).toHaveValue(/^[a-f0-9]{64}$/)
+    const senderFingerprint = await signer.inputValue()
+    expect((await api.request.get('/api/v1/expenses/' + expense.id)).status()).toBe(404)
     const updated = await api.read('/documents/' + document.id)
     expect(updated.folder_id).toBe(document.folder_id)
-    expect(updated.links).toEqual(document.links)
-    expect(updated.name).toBe(`${result.record}.${result.revision}.json`)
+    expect(updated.links).toHaveLength(0)
+    const [record, revision] = String(updated.name).split('.')
     const portalDownload =
       portalScope + 'api/v1/public/portal/documents/' + document.id + '/download'
     const [grant, content] = await Promise.all([
@@ -806,7 +832,7 @@ test('migrate a shared receipt document and recover both original copies', async
         ...identity,
         operation: 'openGrantedFile',
         documentId: document.id,
-        expectedFingerprint: result.senderFingerprint,
+        expectedFingerprint: senderFingerprint,
         privateGrant: (await grant.json()).data,
         encryptedFile: await content.json(),
       },
@@ -827,8 +853,8 @@ test('migrate a shared receipt document and recover both original copies', async
         documentId: document.id,
         context: {
           workspace: session.workspace.id,
-          record: result.record,
-          revision: result.revision,
+          record,
+          revision,
         },
       })
       expect(opened).toEqual({ name: filename, bytes: Array.from(original) })
