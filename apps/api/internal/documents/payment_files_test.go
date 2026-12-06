@@ -177,7 +177,7 @@ func TestPaymentFileExistingDocumentLocksUntilUnlinked(t *testing.T) {
 	e.fails(b, "DELETE", "/api/v1/documents/"+d.ID+"/links/payment/"+inv, nil, 409, "retained")
 	e.fails(b, "POST", "/api/v1/documents/organize/apply", map[string]any{"items": []map[string]any{{"document_id": d.ID,
 		"folder": "Arbitrary", "tags": []string{}}}}, 409, "record_move_locked")
-	candidates, err := e.st.OrganizeDocuments(t.Context(), b.workspace, nil, 100, "2026-11-27")
+	candidates, err := e.st.OrganizeDocuments(t.Context(), b.workspace, nil, nil, 100, "2026-11-27")
 	if err != nil || slices.ContainsFunc(candidates, func(c store.Document) bool { return c.ID == d.ID }) {
 		t.Fatalf("organize offers a payment's file: %v", err)
 	}

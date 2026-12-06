@@ -7112,5 +7112,10 @@
   "makePrivate": "Vést jako soukromý",
   "makeBusiness": "Vést jako firemní výdaj",
   "expenseKindChanged": "Druh výdaje změněn",
-  "auditSentenceExpenseKindChanged": "Výdaj {record} {kind, select, private {veden jako soukromý odpočet} other {veden jako firemní výdaj}}"
+  "auditSentenceExpenseKindChanged": "Výdaj {record} {kind, select, private {veden jako soukromý odpočet} other {veden jako firemní výdaj}}",
+  "moveSuggest": "Navrhnout",
+  "moveSuggestTip": "Zeptat se Heidi, do které složky tyto soubory patří",
+  "moveSuggestNone": "Heidi pro tyto soubory nemá žádný návrh.",
+  "moveSuggestNew": "Navrhovaná nová složka: {path}.",
+  "moveSuggestCreate": "Vytvořit a přesunout"
 }

@@ -649,13 +649,16 @@ export const docsApi = {
   usage: () => request<{ data: Usage }>('/documents/usage'),
   emptyTrash: () =>
     request<{ data: { updated: number } }>('/documents/trash/empty', { method: 'POST' }),
-  /** Asks the AI where the workspace's documents (or one folder's subtree) belong; nothing changes yet. */
-  organize: (folderId?: string) =>
+  /**
+   * Asks the AI where the workspace's documents (or one folder's subtree, or only some documents) belong; nothing
+   * changes yet.
+   */
+  organize: (scope: { folderId?: string; documentIds?: string[] } = {}) =>
     request<{ data: { proposals: OrganizeProposal[]; considered: number } }>(
       '/documents/organize',
       {
         method: 'POST',
-        json: folderId ? { folder_id: folderId } : {},
+        json: { folder_id: scope.folderId, document_ids: scope.documentIds },
       },
     ),
   /** Moves and tags the approved documents, making missing folders; keep the undo to reverse it. */
