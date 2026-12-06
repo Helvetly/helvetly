@@ -2942,6 +2942,9 @@ async function runOperation(data) {
             ).values(),
           ],
           hasPublicLinks: documents.some((document) => document.public_links.length),
+          hasPublicFolderLinks: documents.some(
+            (document) => !document.migrated && document.public_folder_link,
+          ),
         }
         break
       }
@@ -2949,6 +2952,8 @@ async function runOperation(data) {
       const rotatedLinks = []
       if (finalize && manifest.receipts.length) {
         const documents = await inventory()
+        if (documents.some((document) => !document.migrated && document.public_folder_link))
+          throw new Error('A public folder link still covers a plaintext receipt')
         if (
           !data.allowReceiptLinkRotation &&
           documents.some((document) => !document.migrated && document.public_links.length)

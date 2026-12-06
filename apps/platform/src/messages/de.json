@@ -5,6 +5,7 @@
   "expenseBaseCurrency": "Basiswährung",
   "privateExpenses": "Private Ausgabenentwürfe",
   "copyEncryptedExpense": "Verschlüsselte Kopie dieser Ausgabe erstellen",
+  "expenseMigrationPublicFolderLink": "Ein öffentlicher Ordnerlink enthält diesen Beleg noch. Widerrufe den Ordnerlink, bevor du die Migration abschliesst.",
   "expenseMigrationRotateLinks": "Aktive öffentliche Links zu diesen Belegen werden ungültig. Senden Sie den Empfängern die neuen Links.",
   "documentSharePrivateOpenFailed": "Die freigegebene Datei konnte nicht geöffnet werden. Prüfen Sie, ob der Link vollständig und noch gültig ist.",
   "expenseDraftMigrateBody": "Der ursprüngliche Ausgabenentwurf wird aus der aktiven Datenbank entfernt. Unverschlüsselte Belegdateien werden zur Löschung vorgemerkt. Kopien behalten ihren Ablageort in den Dokumenten. Bewahren Sie die Entsperrdatei und die geprüfte Sicherung auf.",

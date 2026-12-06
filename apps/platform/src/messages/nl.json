@@ -5,6 +5,7 @@
   "expenseBaseCurrency": "Basisvaluta",
   "privateExpenses": "Privéconcepten voor uitgaven",
   "copyEncryptedExpense": "Versleutelde kopie van deze uitgave maken",
+  "expenseMigrationPublicFolderLink": "Een openbare maplink geeft nog toegang tot dit bonnetje. Trek die link in voordat je de migratie voltooit.",
   "expenseMigrationRotateLinks": "Actieve openbare links naar deze bonnen werken daarna niet meer. Stuur de nieuwe links naar de ontvangers.",
   "documentSharePrivateOpenFailed": "Kan het gedeelde bestand niet openen. Controleer of de link volledig en nog actief is.",
   "expenseDraftMigrateBody": "Het oorspronkelijke uitgavenconcept wordt uit de actieve database verwijderd. Onversleutelde bonbestanden worden ingepland voor verwijdering. Kopieën blijven op hun plek in Documenten. Bewaar het ontgrendelbestand en de gecontroleerde back-up.",

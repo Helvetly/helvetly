@@ -24,6 +24,7 @@ export function PrivateExpenseCopy({ expenseId, draft }: { expenseId: string; dr
     context: { workspace: string; record: string; revision: string }
     recipients: ReceiptRecipient[]
     hasPublicLinks: boolean
+    hasPublicFolderLinks: boolean
   }>()
   const [credentials, setCredentials] = useState<ReceiptCredentials[]>([])
   const [senderFingerprint, setSenderFingerprint] = useState('')
@@ -37,6 +38,7 @@ export function PrivateExpenseCopy({ expenseId, draft }: { expenseId: string; dr
   async function finalize() {
     if (
       !verified ||
+      verified.hasPublicFolderLinks ||
       !backup ||
       !ready ||
       busy ||
@@ -94,16 +96,23 @@ export function PrivateExpenseCopy({ expenseId, draft }: { expenseId: string; dr
       if (backup && draft && session.role === 'owner') {
         if (backup.size > 65536) throw new Error('Invalid key backup')
         const context = { workspace: session.workspace.id, ...address }
-        const { recipients, hasPublicLinks } = (await privateFileRequest(key, {
-          operation: 'verifyExpenseDraftCopy',
-          context,
-          user: session.user.id,
-          expenseId,
-          backup: await backup.arrayBuffer(),
-          includeReceiptRecipients: true,
-        })) as { recipients: ReceiptRecipient[]; hasPublicLinks: boolean }
+        const { recipients, hasPublicLinks, hasPublicFolderLinks } = (await privateFileRequest(
+          key,
+          {
+            operation: 'verifyExpenseDraftCopy',
+            context,
+            user: session.user.id,
+            expenseId,
+            backup: await backup.arrayBuffer(),
+            includeReceiptRecipients: true,
+          },
+        )) as {
+          recipients: ReceiptRecipient[]
+          hasPublicLinks: boolean
+          hasPublicFolderLinks: boolean
+        }
         setCredentials(recipients.map(() => ({ publicKey: '', fingerprint: '' })))
-        setVerified({ key, context, recipients, hasPublicLinks })
+        setVerified({ key, context, recipients, hasPublicLinks, hasPublicFolderLinks })
         setMessage(translate('draftRecoveryVerified'))
       }
     } catch {
@@ -176,11 +185,12 @@ export function PrivateExpenseCopy({ expenseId, draft }: { expenseId: string; dr
           </label>
         </fieldset>
       ))}
+      {verified?.hasPublicFolderLinks && <p>{translate('expenseMigrationPublicFolderLink')}</p>}
       {draft && verified && session?.role === 'owner' && (
         <Button
           type="button"
           variant="outline"
-          disabled={busy || !ready}
+          disabled={busy || !ready || verified.hasPublicFolderLinks}
           onClick={() => setConfirm(true)}
         >
           {translate('draftMigrate')}

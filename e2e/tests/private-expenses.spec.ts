@@ -915,6 +915,8 @@ test('verify a draft receipt backup and replace its public link', async ({
   await expect(documents).toBeOK()
   const [linked] = (await documents.json()).data
   const old = await api.save('/documents/' + linked.id + '/share-links', { single_use: true })
+  const folderSharePath = '/documents/folders/' + linked.folder_id + '/share-links'
+  const folderShare = await api.save(folderSharePath, {})
   const receiptRoute = '**' + expensePath + '/receipts/' + files[0]!.id
   const key = { name: 'unlock.key', mimeType: 'application/octet-stream', buffer: randomBytes(32) }
   const openCopy = async () => {
@@ -958,7 +960,13 @@ test('verify a draft receipt backup and replace its public link', async ({
   const source = await api.request.get(expensePath + '/receipts')
   await expect(source).toBeOK()
   expect((await source.json()).data).toHaveLength(1)
-  await copy.getByRole('button', { name: 'Finish private migration' }).click()
+  const finish = copy.getByRole('button', { name: 'Finish private migration' })
+  await expect(copy.getByText(/A public folder link still covers this receipt/)).toBeVisible()
+  await expect(finish).toBeDisabled()
+  await expect(await api.write(folderSharePath + '?id=' + folderShare.id, {}, 'DELETE')).toBeOK()
+  await copy.getByLabel('Unlock file').setInputFiles(key)
+  await expect(finish).toBeEnabled()
+  await finish.click()
   const [cutover] = await Promise.all([
     page.waitForResponse((response) => response.url().endsWith(expensePath + '/private-migration')),
     page.getByRole('button', { name: 'Delete the original draft', exact: true }).click(),

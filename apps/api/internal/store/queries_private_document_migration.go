@@ -48,6 +48,23 @@ func (q Q) ReceiptFolderRecipients(ctx context.Context, workspace, document stri
 	return collectAll(rows, pgx.RowToStructByPos[ReceiptFolderRecipient])
 }
 
+var receiptFolderLinkSource = `SELECT FROM folder_share_links s JOIN ancestors a ON a.id=s.folder_id
+    WHERE s.workspace_id=d.workspace_id
+    AND (s.private_grants IS NULL OR s.private_grants -> d.id ->> 'object_key' = d.object_key)` + storedAccessSQL("s.denied")
+
+func (q Q) ReceiptHasPublicFolderLink(ctx context.Context, workspace, document string, now time.Time) (bool, error) {
+	var linked bool
+	err := q.db.QueryRow(ctx, `WITH RECURSIVE ancestors AS (
+		SELECT f.id,f.parent_id,0 AS depth FROM document_folders f JOIN documents d ON d.folder_id=f.id
+		WHERE d.workspace_id=$1 AND d.id=$2 AND f.workspace_id=$1 AND f.deleted_at IS NULL
+		UNION ALL SELECT f.id,f.parent_id,a.depth+1 FROM document_folders f JOIN ancestors a ON a.parent_id=f.id
+		WHERE f.workspace_id=$1 AND f.deleted_at IS NULL AND a.depth<64
+	)
+	SELECT EXISTS (SELECT FROM documents d WHERE d.workspace_id=$1 AND d.id=$2 AND EXISTS
+		(`+receiptFolderLinkSource+` AND (s.expires_at IS NULL OR s.expires_at>$3)))`, workspace, document, now).Scan(&linked)
+	return linked, err
+}
+
 // The old automatic filing path reused the document ID as its key and wrote the link at the document's creation time.
 const legacyReceiptOriginSQL = `(SELECT min(r.id) FROM expense_receipts r
   WHERE d.receipt_origin_id IS NULL AND l.created_at=d.created_at
@@ -127,8 +144,9 @@ func (q Q) ReplaceReceiptDocumentObject(ctx context.Context, workspace, expense 
 	}
 	var changed bool
 	err = q.db.QueryRow(ctx, `WITH RECURSIVE ancestors AS (
-  SELECT id,parent_id FROM document_folders WHERE workspace_id=$1 AND id=$9
-  UNION SELECT f.id,f.parent_id FROM document_folders f JOIN ancestors a ON a.parent_id=f.id WHERE f.workspace_id=$1
+  SELECT id,parent_id,0 AS depth FROM document_folders WHERE workspace_id=$1 AND id=$9 AND deleted_at IS NULL
+  UNION ALL SELECT f.id,f.parent_id,a.depth+1 FROM document_folders f JOIN ancestors a ON a.parent_id=f.id
+  WHERE f.workspace_id=$1 AND f.deleted_at IS NULL AND a.depth<64
 ), origin AS MATERIALIZED (
   SELECT f.id FROM documents d JOIN document_links l ON l.document_id=d.id
     AND l.workspace_id=$1 AND l.target_type='expense' AND l.target_id=$10
@@ -143,8 +161,7 @@ func (q Q) ReplaceReceiptDocumentObject(ctx context.Context, workspace, expense 
   AND NOT `+recordFileSQL+`
   AND NOT EXISTS (SELECT FROM document_links l WHERE l.document_id=d.id AND (l.target_type,l.target_id)<>('expense',$10))
   AND NOT EXISTS (SELECT FROM private_document_member_grants s WHERE s.document_id=d.id)
-  AND NOT EXISTS (SELECT FROM folder_share_links s JOIN ancestors a ON a.id=s.folder_id WHERE s.workspace_id=$1
-    AND (s.expires_at IS NULL OR s.expires_at>$8))
+  AND NOT EXISTS (`+receiptFolderLinkSource+` AND (s.expires_at IS NULL OR s.expires_at>$8))
   AND NOT EXISTS (SELECT FROM signature_requests s WHERE s.document_id=d.id OR s.signed_document_id=d.id OR s.original_key=d.object_key)
   AND NOT EXISTS (SELECT FROM engagements e WHERE e.document_id=d.id)
   AND NOT EXISTS (SELECT FROM quote_contracts c WHERE c.document_id=d.id)

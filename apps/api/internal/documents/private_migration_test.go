@@ -211,7 +211,39 @@ func testMigrateReceiptDocument(t *testing.T, legacy bool) {
 		t.Fatal(err)
 	}
 	links[0].ID = rotating.Data.ID
+	folderPath := "/api/v1/documents/folders/" + root.ID + "/share-links"
+	var standardFolderLink one[struct{ ID string }]
+	e.do(owner, "POST", folderPath, map[string]any{}, http.StatusCreated, &standardFolderLink)
+	if linked, err := e.st.ReceiptHasPublicFolderLink(ctx, owner.workspace, id, now); err != nil || !linked {
+		t.Fatalf("standard folder link missing from preflight: %t %v", linked, err)
+	}
+	finalize(version, http.StatusConflict)
+	e.do(owner, "DELETE", folderPath+"?id="+standardFolderLink.Data.ID, nil, http.StatusNoContent, nil)
+
+	// A private link to a sibling revision never gave the recipient access to this receipt.
+	sibling := e.uploaded(owner, name, encrypted, "folder_id", folder.ID)
+	payloadForFolder := map[string]any{"private_files": map[string]any{
+		sibling.ID: map[string]any{"object_digest": *sibling.SHA256, "private_grant": bytes.Repeat([]byte{6}, 60)},
+	}}
+	res, raw := e.send(owner, "POST", folderPath, payloadForFolder, "", headers...)
+	var privateFolderLink one[struct{ ID, Token string }]
+	if res.StatusCode != http.StatusCreated || json.Unmarshal(raw, &privateFolderLink) != nil {
+		t.Fatalf("create private sibling link: %d %s", res.StatusCode, raw)
+	}
+	if linked, err := e.st.ReceiptHasPublicFolderLink(ctx, owner.workspace, id, now); err != nil || linked {
+		t.Fatalf("private sibling link blocked preflight: %t %v", linked, err)
+	}
 	finalize(version, http.StatusAccepted)
+	folderForm := url.Values{"token": {privateFolderLink.Data.Token}}
+	res, raw = e.send(nil, "POST", "/api/v1/public/folder-share", bytes.NewBufferString(folderForm.Encode()), "application/x-www-form-urlencoded")
+	var folderTree struct{ Files []store.SharedFolderFile }
+	if res.StatusCode != http.StatusOK || json.Unmarshal(raw, &folderTree) != nil ||
+		len(folderTree.Files) != 1 || folderTree.Files[0].ID != sibling.ID {
+		t.Fatalf("migration changed private folder link scope: %d %s", res.StatusCode, raw)
+	}
+	if err := e.st.UpdateDocument(ctx, owner.workspace, sibling.ID, sibling.Name, nil, now); err != nil {
+		t.Fatal(err)
+	}
 	finalize(version, http.StatusAccepted)
 	grants[1].Envelope[1] ^= 1
 	finalize(version, http.StatusPreconditionFailed)
@@ -280,7 +312,7 @@ func testMigrateReceiptDocument(t *testing.T, legacy bool) {
 	if err := e.raw.QueryRow(ctx, `SELECT expires_at FROM document_shares WHERE document_id=$1`, id).Scan(&after); err != nil || !after.Equal(expiry) {
 		t.Fatalf("share expiry changed to %s: %v", after, err)
 	}
-	res, raw := e.send(owner, "GET", "/api/v1/documents/"+id+"/content", nil, "")
+	res, raw = e.send(owner, "GET", "/api/v1/documents/"+id+"/content", nil, "")
 	if res.StatusCode != http.StatusOK || string(raw) != encrypted {
 		t.Fatal("migrated document did not serve the encrypted object")
 	}

@@ -5,6 +5,7 @@
   "expenseBaseCurrency": "Devise de base",
   "privateExpenses": "Brouillons de dépenses privés",
   "copyEncryptedExpense": "Créer une copie chiffrée de cette dépense",
+  "expenseMigrationPublicFolderLink": "Un lien public vers un dossier donne encore accès à ce justificatif. Révoquez ce lien avant de terminer la migration.",
   "expenseMigrationRotateLinks": "Les liens publics actifs vers ces justificatifs cesseront de fonctionner. Envoyez les nouveaux liens aux destinataires.",
   "documentSharePrivateOpenFailed": "Impossible d’ouvrir le fichier partagé. Vérifiez que le lien est complet et encore valide.",
   "expenseDraftMigrateBody": "Le brouillon de dépense sera supprimé de la base active et la suppression des justificatifs non chiffrés sera planifiée. Les copies gardent leur emplacement dans les Documents. Conservez le fichier de déverrouillage et la sauvegarde vérifiée.",

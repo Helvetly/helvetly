@@ -86,6 +86,7 @@ func (s *Service) privateMigrationDocuments(w http.ResponseWriter, r *http.Reque
 		Participants     []store.ParticipantShare       `json:"participants"`
 		FolderRecipients []store.ReceiptFolderRecipient `json:"folder_recipients"`
 		PublicLinks      []store.DocumentShareLink      `json:"public_links"`
+		PublicFolderLink bool                           `json:"public_folder_link"`
 	}
 	result := make([]document, 0, len(files))
 	now := s.now()
@@ -112,10 +113,14 @@ func (s *Service) privateMigrationDocuments(w http.ResponseWriter, r *http.Reque
 				activeLinks = append(activeLinks, link)
 			}
 		}
+		folderLink, err := s.db.ReceiptHasPublicFolderLink(ctx, workspace, file.ID, now)
+		if err != nil {
+			return err
+		}
 		result = append(result, document{
 			ID: file.ID, Receipt: file.ReceiptOriginID,
 			Migrated: strings.HasPrefix(file.ObjectKey, workspace+"/private-documents/"+file.ID+"/"),
-			Clients:  clients, Participants: participants, FolderRecipients: folders, PublicLinks: activeLinks,
+			Clients:  clients, Participants: participants, FolderRecipients: folders, PublicLinks: activeLinks, PublicFolderLink: folderLink,
 		})
 	}
 	auth.WriteJSON(w, http.StatusOK, data(result))
