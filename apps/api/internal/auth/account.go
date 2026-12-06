@@ -13,14 +13,11 @@ import (
 )
 
 func (s *Service) registerAccount(mux *http.ServeMux) {
-	mux.HandleFunc("POST /api/v1/auth/two-factor/verify", s.factorVerify)
 	mux.HandleFunc("POST /api/v1/account/two-factor/setup", s.SignedIn(s.factorSetup))
 	mux.HandleFunc("POST /api/v1/account/two-factor/enable", s.SignedIn(s.factorEnable))
 	mux.HandleFunc("DELETE /api/v1/account/two-factor", s.SignedIn(s.factorDisable))
 	mux.HandleFunc("GET /api/v1/account", s.SignedIn(s.account))
-	mux.HandleFunc("PATCH /api/v1/account", s.SignedIn(s.updateAccount))
 	mux.HandleFunc("DELETE /api/v1/account", s.SignedIn(s.closeAccount))
-	mux.HandleFunc("PUT /api/v1/account/language", s.SignedIn(s.setLanguage))
 	mux.HandleFunc("GET /api/v1/account/sessions", s.SignedIn(s.accountSessions))
 	mux.HandleFunc("DELETE /api/v1/account/sessions", s.SignedIn(s.deleteOtherSessions))
 	mux.HandleFunc("DELETE /api/v1/account/sessions/{id}", s.SignedIn(s.deleteAccountSession))

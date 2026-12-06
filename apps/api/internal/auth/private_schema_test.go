@@ -58,6 +58,20 @@ func TestRegistrationWithPrivateSchema(t *testing.T) {
 	t.Cleanup(raw.Close)
 	e := authEnv(t, st, raw)
 
+	request, err := http.NewRequestWithContext(ctx, http.MethodGet, e.srv.URL+"/api/v1/session", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	request.Header.Set("Authorization", "Bearer hvt_test")
+	response, err := http.DefaultClient.Do(request)
+	if err != nil {
+		t.Fatal(err)
+	}
+	response.Body.Close()
+	if response.StatusCode != http.StatusForbidden {
+		t.Fatalf("API token unsupported in the private preview: got %d", response.StatusCode)
+	}
+
 	owner := e.emailSignIn("private-owner@example.com")
 	session := e.session(owner)
 	if session.Role != "owner" || session.Onboarded {

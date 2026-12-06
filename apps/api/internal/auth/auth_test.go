@@ -202,7 +202,11 @@ func authEnv(t *testing.T, st *store.Store, raw *pgxpool.Pool) *env {
 	m := &fakeMailer{}
 	svc.googleIssuer, svc.now, svc.mail = g.srv.URL, clock.now, m
 	mux := http.NewServeMux()
-	svc.Register(mux)
+	if st.PrivateOnly() {
+		svc.RegisterPrivate(mux)
+	} else {
+		svc.Register(mux)
+	}
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
 	return &env{t: t, svc: svc, srv: srv, db: raw, google: g, clock: clock, mail: m}

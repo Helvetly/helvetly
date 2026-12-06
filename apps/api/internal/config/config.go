@@ -30,6 +30,7 @@ type Config struct {
 	PortalURL string
 	// PrivateClientExternal disables serving the embedded browser applications.
 	PrivateClientExternal bool
+	PrivatePreview        bool
 	// DocsURL is the developer docs' origin (DOCS_URL): its API playground may call the public catalogue with a
 	// bearer token (CORS, no credentials). Empty = no cross-origin access.
 	DocsURL string
@@ -254,6 +255,7 @@ func Load() (Config, error) {
 		PublicURL:             env("PUBLIC_URL", "http://localhost:8000"),
 		PortalURL:             env("PORTAL_URL", "http://localhost:8002"),
 		PrivateClientExternal: boolean("PRIVATE_CLIENT_EXTERNAL", false),
+		PrivatePreview:        boolean("HELVETLY_PRIVATE_PREVIEW", false),
 		GoogleClientID:        env("GOOGLE_CLIENT_ID", ""),
 		GoogleClientSecret:    env("GOOGLE_CLIENT_SECRET", ""),
 		SMTP: SMTP{
@@ -464,7 +466,7 @@ func Load() (Config, error) {
 	if c.S3.Bucket == "" || c.S3.Region == "" {
 		fail("S3_BUCKET and S3_REGION are required")
 	}
-	if c.S3.AccessKey == "" || c.S3.SecretKey == "" {
+	if !c.PrivatePreview && (c.S3.AccessKey == "" || c.S3.SecretKey == "") {
 		fail("S3_ACCESS_KEY and S3_SECRET_KEY are required")
 	}
 	switch env("S3_ADDRESSING", "path") {

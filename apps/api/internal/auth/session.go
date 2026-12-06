@@ -97,6 +97,10 @@ func CookieSession(ctx context.Context, q store.Q, r *http.Request, now time.Tim
 func (s *Service) signedIn(next func(http.ResponseWriter, *http.Request, store.Session), countToken bool) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		if h := r.Header.Get("Authorization"); h != "" {
+			if s.db.PrivateOnly() {
+				s.WriteError(w, r, errTokenNotAllowed)
+				return
+			}
 			sess, r, err := s.bearerSession(r, h, countToken)
 			if err != nil {
 				s.WriteError(w, r, err)

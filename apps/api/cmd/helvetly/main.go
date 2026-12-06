@@ -133,6 +133,9 @@ func run() error {
 	if cfg.DevSecretKey {
 		slog.Warn("SECRET_KEY is empty: using a fixed development key (AUTH_DEV_SIGNIN); never do this in production")
 	}
+	if cfg.PrivatePreview {
+		return runPrivatePreview(ctx, cfg)
+	}
 	db, err := store.Open(ctx, cfg.DatabaseURL)
 	if err != nil {
 		return err
@@ -459,6 +462,10 @@ func run() error {
 		IdleTimeout:       120 * time.Second, // no ReadTimeout: it would cut large uploads
 	}
 
+	return serveHTTP(ctx, cfg, srv, bg)
+}
+
+func serveHTTP(ctx context.Context, cfg config.Config, srv *http.Server, bg *jobs) error {
 	errs := make(chan error, 1)
 	go func() {
 		slog.Info("listening", "addr", cfg.Addr, "google", cfg.GoogleSignIn(), "email", cfg.EmailSignIn(), "dev_sign_in", cfg.DevSignIn, "billing", cfg.BillingEnabled())

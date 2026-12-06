@@ -81,6 +81,12 @@ files retain their original storage format until migrated. Copying an existing r
 source in place. The standard expense delete action marks the draft as deleted in PostgreSQL.
 Account emails, workspace membership, roles and session metadata remain readable by the service.
 
+For local development, `HELVETLY_PRIVATE_PREVIEW=1` starts the authentication and private
+revision API on the compact schema. Point `DATABASE_URL` at a fresh database or one already
+initialized by this mode. The preview API supports account registration, session setup and
+encrypted revisions and grants. It still needs a compatible browser client and does not serve
+the standard business modules or the portal.
+
 When copying a draft, select an encrypted key backup before unlocking to verify that the backup
 can open the snapshot and that the snapshot matches the current source. A workspace owner can
 then choose **Finish private migration** and confirm removal of the eligible legacy draft from

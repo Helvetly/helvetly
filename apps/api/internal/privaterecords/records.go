@@ -403,6 +403,11 @@ func Register(mux *http.ServeMux, db *store.Store, authentication *auth.Service)
 	mux.Handle("GET /api/v1/private-migration/{workspace}/invoice-numbers", migrationNumbers)
 	mux.Handle("POST /api/v1/private-migration/{workspace}/invoice-numbers/cutover", migrationNumbers)
 	mux.Handle("PUT /api/v1/private-migration/{workspace}/invoice-numbers", migrationNumbers)
+	RegisterCore(mux, db, authentication)
+}
+
+// RegisterCore registers ciphertext revisions and grants backed by the compact schema.
+func RegisterCore(mux *http.ServeMux, db *store.Store, authentication *auth.Service) {
 	mux.Handle("GET /api/v1/private-records/{workspace}", authentication.SignedIn(func(w http.ResponseWriter, r *http.Request, s store.Session) {
 		w.Header().Set("Cache-Control", "no-store")
 		if expected := r.Header.Get("X-Helvetly-User"); expected != "" && expected != s.User.ID {
