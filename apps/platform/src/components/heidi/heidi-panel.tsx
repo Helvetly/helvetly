@@ -104,10 +104,17 @@ export function HeidiPanel() {
       aria-label={translate('heidi')}
       inert={!heidi.open}
       // Closed, a negative margin pulls the panel out of the row so the page widens as it slides.
+      // It repeats the min-w/max-w clamp: a width saved in a wider window would otherwise pull
+      // the page past the screen's right edge.
       style={
         heidi.max
           ? undefined
-          : { width: heidi.width, marginRight: heidi.open ? undefined : -heidi.width }
+          : {
+              width: heidi.width,
+              marginRight: heidi.open
+                ? undefined
+                : `calc(-1 * clamp(320px, ${heidi.width}px, 50vw))`,
+            }
       }
       className={cn(
         'shrink-0 bg-card transition-[margin,translate,opacity] duration-300 ease-[cubic-bezier(0.32,0.72,0,1)] motion-reduce:transition-none',
