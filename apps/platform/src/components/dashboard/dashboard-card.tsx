@@ -9,6 +9,8 @@ import { createContext, use, type KeyboardEvent, type PointerEvent, type ReactNo
 import { HelpTip } from '@/components/settings/help-tip'
 import { translate } from '@/lib/i18n'
 
+import { CARD_WIDTHS, type CardWidth } from './dashboard-layout'
+
 /** The soft colour of a figure: its icon tile and its small chart. */
 export const TONES = {
   brand: { tile: 'bg-brand-surface text-brand', chart: 'text-brand-solid' },
@@ -70,7 +72,18 @@ export type CardDrag = {
     onKeyDown: (event: KeyboardEvent<HTMLButtonElement>) => void
     onBlur: () => void
   }
+  /** Its edges' resize handles: the width chosen, its minimum and its name, and which edge is being dragged. */
+  resize: {
+    width: CardWidth
+    min: CardWidth
+    widthName: string
+    active?: ResizeEdge
+    onPointerDown: (edge: ResizeEdge, event: PointerEvent<HTMLInputElement>) => void
+    /** A width chosen by keyboard, saved at once. */
+    onStep: (width: CardWidth) => void
+  }
 }
+export type ResizeEdge = 'left' | 'right'
 export const CardDragContext = createContext<CardDrag | null>(null)
 
 /** A grip in the card's left gutter: shown on hover or focus, so it never moves the title row. */
@@ -89,6 +102,55 @@ function DragHandle({ drag }: { drag: CardDrag }) {
         </button>
       </TooltipTrigger>
       <TooltipContent side="top">{translate('dashboardDragToReorder')}</TooltipContent>
+    </Tooltip>
+  )
+}
+
+/**
+ * A card's edge, dragged to resize it, from below the title row; only where three cards fit a row. A range input
+ * over the allowed widths underneath, so the arrows step it as is: negative on the left edge, so the left arrow, like
+ * dragging left, widens the card. A thin bar shows on hover or focus in the card's edge, over its padding, so it
+ * never moves the card's content.
+ */
+function ResizeHandle({ drag, edge }: { drag: CardDrag; edge: ResizeEdge }) {
+  const { resize } = drag
+  const sign = edge === 'left' ? -1 : 1
+  const [from, to] = [CARD_WIDTHS.indexOf(resize.min) * sign, (CARD_WIDTHS.length - 1) * sign]
+  return (
+    <Tooltip>
+      <TooltipTrigger asChild>
+        <div
+          data-active={resize.active === edge || undefined}
+          className={cn(
+            'group/resize absolute top-14 bottom-3 z-10 hidden w-3 @4xl/dashboard:block',
+            edge === 'left' ? 'left-0' : 'right-0',
+          )}
+        >
+          <input
+            type="range"
+            aria-label={translate(
+              edge === 'left' ? 'dashboardResizeCardLeft' : 'dashboardResizeCardRight',
+              { name: drag.label },
+            )}
+            aria-valuetext={resize.widthName}
+            min={Math.min(from, to)}
+            max={Math.max(from, to)}
+            step={1}
+            value={CARD_WIDTHS.indexOf(resize.width) * sign}
+            onChange={(event) => {
+              const width = CARD_WIDTHS[Math.abs(Number(event.target.value))]
+              if (width) resize.onStep(width)
+            }}
+            onPointerDown={(event) => resize.onPointerDown(edge, event)}
+            className="peer absolute inset-0 size-full cursor-col-resize touch-none appearance-none opacity-0"
+          />
+          <span
+            aria-hidden
+            className="pointer-events-none absolute top-1/2 left-1/2 h-10 w-1 -translate-x-1/2 -translate-y-1/2 rounded-full bg-border opacity-0 transition-[opacity,background-color] duration-150 group-hover/card:opacity-100 group-hover/resize:bg-muted-foreground/50 group-data-active/resize:bg-muted-foreground/50 group-data-active/resize:opacity-100 peer-focus-visible:bg-ring peer-focus-visible:opacity-100 [@media(hover:none)]:opacity-60"
+          />
+        </div>
+      </TooltipTrigger>
+      <TooltipContent side="top">{translate('dashboardDragToResize')}</TooltipContent>
     </Tooltip>
   )
 }
@@ -131,7 +193,13 @@ export function DashboardCard({
         className,
       )}
     >
-      {drag && <DragHandle drag={drag} />}
+      {drag && (
+        <>
+          <DragHandle drag={drag} />
+          <ResizeHandle drag={drag} edge="left" />
+          <ResizeHandle drag={drag} edge="right" />
+        </>
+      )}
       <div className="flex min-h-14 flex-wrap items-center gap-x-3 gap-y-2 px-4 pt-3 pb-2">
         <ToneTile icon={icon} tone={tone} />
         <div className="flex min-w-0 items-center gap-1.5">

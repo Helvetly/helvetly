@@ -10,8 +10,10 @@ import {
   mergeDashboardLayout,
   moveDashboardCard,
   packDashboardRows,
+  resizeDashboardCard,
   passesMiddle,
   saveDashboardLayout,
+  snapCardWidth,
   type CardWidth,
 } from './dashboard-layout'
 
@@ -23,16 +25,20 @@ afterEach(() => {
   localStorage.clear()
 })
 
-/** Cards as `id:width`, e.g. `cash:8`. */
+/** Cards as `id:width`, e.g. `cash:8`, or `id:width:min`, e.g. `cash:8:6`. */
 const sized = (...row: string[]) =>
   row.map((card) => {
-    const [id = '', width] = card.split(':')
-    return { id, width: Number(width) as CardWidth }
+    const [id = '', width, min] = card.split(':')
+    return min
+      ? { id, width: Number(width) as CardWidth, min: Number(min) as CardWidth }
+      : { id, width: Number(width) as CardWidth }
   })
 const spans = (...list: string[]) =>
   packDashboardRows(sized(...list)).map((row) => row.map(({ id, span }) => `${id}:${span}`))
 const drop = (row: string[], id: string, target: string, after = false) =>
   dropBeside(sized(...row), id, target, after)?.map(({ id: card, width }) => `${card}:${width}`)
+const resize = (row: string[], id: string, width: CardWidth) =>
+  resizeDashboardCard(sized(...row), id, width).map(({ id: card, width: w }) => `${card}:${w}`)
 
 describe('dashboard layout', () => {
   it('keeps the saved order and visibility, ignoring removed and repeated cards', () => {
@@ -294,6 +300,13 @@ describe('dashboard layout', () => {
       expect(drop(['a:6', 'b:6', 'c:6'], 'c', 'b', true)).toEqual(['a:4', 'b:4', 'c:4'])
       expect(drop(['a:4', 'b:8', 'c:12'], 'c', 'a')).toEqual(['c:4', 'a:4', 'b:4'])
     })
+    it('narrows no card below its minimum: a chart that cannot give way leaves the drop to change places', () => {
+      expect(
+        drop(['spend:4', 'years:8:6', 'attention:4', 'cash:8:6'], 'attention', 'years'),
+      ).toEqual(['spend:4', 'attention:4', 'years:8', 'cash:8'])
+      expect(drop(['a:12:6', 'b:4'], 'b', 'a')).toEqual(['b:4', 'a:8'])
+      expect(drop(['a:8:6', 'b:8:6'], 'b', 'a')).toEqual(['b:6', 'a:6'])
+    })
     it('moves within its own row', () => {
       expect(drop(['a:4', 'b:4', 'c:4'], 'a', 'c', true)).toEqual(['b:4', 'c:4', 'a:4'])
     })
@@ -309,5 +322,54 @@ describe('dashboard layout', () => {
       expect(drop(['a:4', 'b:4'], 'a', 'a')).toBeUndefined()
       expect(drop(['a:4', 'b:4'], 'a', 'z')).toBeUndefined()
     })
+  })
+
+  describe('resizing a card by its edge', () => {
+    it('snaps to the nearest allowed width, never below the minimum', () => {
+      expect(snapCardWidth(5.4, 4, 4)).toBe(6)
+      expect(snapCardWidth(4.9, 4, 4)).toBe(4)
+      expect(snapCardWidth(10.2, 4, 8)).toBe(12)
+      expect(snapCardWidth(-3, 4, 4)).toBe(4)
+      expect(snapCardWidth(20, 4, 4)).toBe(12)
+      expect(snapCardWidth(3, 6, 8)).toBe(6)
+    })
+    it('keeps the current width halfway between two', () => {
+      expect(snapCardWidth(5, 4, 4)).toBe(4)
+      expect(snapCardWidth(5, 4, 6)).toBe(6)
+      expect(snapCardWidth(10, 4, 8)).toBe(8)
+      expect(snapCardWidth(10, 4, 12)).toBe(12)
+    })
+    it('takes width from the row and gives it back, keeping the row full', () => {
+      // Needs attention widened to the left: Cash flow gives up width, down to its minimum.
+      expect(resize(['cash:8:6', 'attention:4', 'years:8:6'], 'attention', 6)).toEqual([
+        'cash:6',
+        'attention:6',
+        'years:8',
+      ])
+      expect(resize(['cash:8:6', 'attention:4'], 'cash', 6)).toEqual(['cash:6', 'attention:6'])
+      expect(resize(['a:4', 'b:4', 'c:4'], 'b', 4)).toEqual(['a:4', 'b:4', 'c:4'])
+      expect(resize(['a:6', 'b:6'], 'a', 4)).toEqual(['a:4', 'b:8'])
+    })
+    it('wraps the card when the row cannot make room, the others keeping their widths', () => {
+      expect(resize(['cash:8:6', 'attention:4'], 'attention', 8)).toEqual(['cash:8', 'attention:8'])
+      expect(resize(['a:4', 'b:4', 'c:4'], 'a', 6)).toEqual(['a:6', 'b:4', 'c:4'])
+    })
+    it('leaves a row with room as it was', () => {
+      // Two thirds that show as halves: narrowing is no change, widening uses the room left.
+      expect(resize(['a:4', 'b:4', 'c:8'], 'a', 8)).toEqual(['a:8', 'b:4', 'c:8'])
+      expect(resize(['a:8'], 'a', 4)).toEqual(['a:4'])
+    })
+  })
+
+  it("raises saved widths below a card's minimum", () => {
+    expect(
+      mergeDashboardLayout(cards, { widths: { 'cash-flow': 4, attention: 4, spending: 6 } }, [], {
+        'cash-flow': 6,
+        attention: 4,
+      }).widths,
+    ).toEqual({ 'cash-flow': 6, attention: 4, spending: 6 })
+    expect(
+      mergeDashboardLayout(cards, { narrow: ['cash-flow'] }, [], { 'cash-flow': 6 }).widths,
+    ).toEqual({ 'cash-flow': 6 })
   })
 })

@@ -15,6 +15,7 @@ import {
   DASHBOARD_CARDS,
   DEFAULT_CARD_ORDER,
   DEFAULT_HIDDEN,
+  MIN_WIDTHS,
   DashboardCustomize,
   DashboardGrid,
 } from './dashboard-customize'
@@ -84,7 +85,7 @@ function DashboardPage({ session, layoutKey }: { session: Session; layoutKey: st
   const drawers = useDrawers()
   const [period, setPeriod] = useRememberedPeriod()
   const [layout, setLayout] = useState(() =>
-    loadDashboardLayout(layoutKey, DEFAULT_CARD_ORDER, DEFAULT_HIDDEN),
+    loadDashboardLayout(layoutKey, DEFAULT_CARD_ORDER, DEFAULT_HIDDEN, MIN_WIDTHS),
   )
   const scopes = effectiveScopes(session.role, session.scopes)
   const allows = (need: Need) => can(scopes, need)
@@ -97,7 +98,7 @@ function DashboardPage({ session, layoutKey }: { session: Session; layoutKey: st
   })
   const visible = cards.filter((card) => !layout.hidden.includes(card.id))
   const changeLayout = (next: DashboardLayout | null) => {
-    setLayout(next ?? mergeDashboardLayout(DEFAULT_CARD_ORDER, null, DEFAULT_HIDDEN))
+    setLayout(next ?? mergeDashboardLayout(DEFAULT_CARD_ORDER, null, DEFAULT_HIDDEN, MIN_WIDTHS))
     saveDashboardLayout(layoutKey, next)
   }
 
