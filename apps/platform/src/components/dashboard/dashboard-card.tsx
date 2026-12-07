@@ -9,7 +9,7 @@ import { createContext, use, type KeyboardEvent, type PointerEvent, type ReactNo
 import { HelpTip } from '@/components/settings/help-tip'
 import { translate } from '@/lib/i18n'
 
-import { CARD_WIDTHS, type CardWidth } from './dashboard-layout'
+import { DASHBOARD_COLUMNS, type CardWidth } from './dashboard-layout'
 
 /** The soft colour of a figure: its icon tile and its small chart. */
 export const TONES = {
@@ -108,14 +108,14 @@ function DragHandle({ drag }: { drag: CardDrag }) {
 
 /**
  * A card's edge, dragged to resize it, from below the title row; only where three cards fit a row. A range input
- * over the allowed widths underneath, so the arrows step it as is: negative on the left edge, so the left arrow, like
+ * over the allowed widths underneath, so the arrows step it a column at a time: negative on the left edge, so the left arrow, like
  * dragging left, widens the card. A thin bar shows on hover or focus in the card's edge, over its padding, so it
  * never moves the card's content.
  */
 function ResizeHandle({ drag, edge }: { drag: CardDrag; edge: ResizeEdge }) {
   const { resize } = drag
   const sign = edge === 'left' ? -1 : 1
-  const [from, to] = [CARD_WIDTHS.indexOf(resize.min) * sign, (CARD_WIDTHS.length - 1) * sign]
+  const [from, to] = [resize.min * sign, DASHBOARD_COLUMNS * sign]
   return (
     <Tooltip>
       <TooltipTrigger asChild>
@@ -136,11 +136,8 @@ function ResizeHandle({ drag, edge }: { drag: CardDrag; edge: ResizeEdge }) {
             min={Math.min(from, to)}
             max={Math.max(from, to)}
             step={1}
-            value={CARD_WIDTHS.indexOf(resize.width) * sign}
-            onChange={(event) => {
-              const width = CARD_WIDTHS[Math.abs(Number(event.target.value))]
-              if (width) resize.onStep(width)
-            }}
+            value={resize.width * sign}
+            onChange={(event) => resize.onStep(Math.abs(Number(event.target.value)))}
             onPointerDown={(event) => resize.onPointerDown(edge, event)}
             className="peer absolute inset-0 size-full cursor-col-resize touch-none appearance-none opacity-0"
           />

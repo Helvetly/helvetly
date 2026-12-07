@@ -62,8 +62,8 @@ export type DashboardCardEntry = {
 
 const CHART: CardWidth = 8
 const LIST: CardWidth = 4
-/** A chart's title row, tabs, legend and a year of bars crowd a third; a list reads well there. */
-const CHART_MIN: CardWidth = 6
+/** A chart's title row, tabs, legend and a year of bars crowd a third; five twelfths still hold them, a list a third. */
+const CHART_MIN: CardWidth = 5
 const LIST_MIN: CardWidth = 4
 /**
  * Where three cards fit in a row (the `@4xl` container, 56rem): a third is then at least 18rem, a list's room. From
@@ -91,12 +91,17 @@ const WIDE_SPANS: Record<number, string> = {
   11: '@4xl/dashboard:col-span-11',
   12: '@4xl/dashboard:col-span-12',
 }
-const WIDTH_NAMES = {
+const WIDTH_NAMES: Partial<Record<CardWidth, Parameters<typeof translate>[0]>> = {
   4: 'dashboardWidthThird',
   6: 'dashboardWidthHalf',
   8: 'dashboardWidthTwoThirds',
   12: 'dashboardWidthFull',
-} as const
+}
+/** A width by name where it has one, else as columns ("7 of 12 columns"). */
+const widthName = (width: CardWidth) => {
+  const name = WIDTH_NAMES[width]
+  return name ? translate(name) : translate('dashboardWidthColumns', { count: width })
+}
 const KPI_NAMES: Record<OptionalKpi, () => string> = {
   invoiced: () => translate('invoicedFigure'),
   collected: () => translate('collectedThisYear'),
@@ -459,13 +464,11 @@ export function DashboardGrid({
     })
   }
   const sayWidth = (card: DashboardCardEntry, width: CardWidth) =>
-    setAnnouncement(
-      `${translate('dashboardCardWidth', { name: card.label })}: ${translate(WIDTH_NAMES[width])}`,
-    )
+    setAnnouncement(`${translate('dashboardCardWidth', { name: card.label })}: ${widthName(width)}`)
 
   /**
-   * Dragging an edge: the width follows the pointer in the row's own grid columns, snapped to a third, a half, two
-   * thirds or the full row and never below the card's minimum; the row previews it, release saves, Escape cancels.
+   * Dragging an edge: the width follows the pointer in the row's own grid columns, snapped to a whole column and
+   * never below the card's minimum; the row previews it, release saves, Escape cancels.
    */
   const pointerResize = (
     card: DashboardCardEntry,
@@ -599,7 +602,7 @@ export function DashboardGrid({
               resize: {
                 width: widthOf(card, widths),
                 min: card.minWidth,
-                widthName: translate(WIDTH_NAMES[widthOf(card, widths)]),
+                widthName: widthName(widthOf(card, widths)),
                 active: sizing?.id === card.id ? sizing.edge : undefined,
                 onPointerDown: (edge, event) => pointerResize(card, edge, event),
                 onStep: (width) => stepTo(card, width),
@@ -836,7 +839,7 @@ function WidthMenu({
               type="button"
               variant="ghost"
               size="icon-xs"
-              aria-label={`${name}: ${translate(WIDTH_NAMES[width])}`}
+              aria-label={`${name}: ${widthName(width)}`}
               className="text-muted-foreground"
             >
               <WidthIcon width={width} />
@@ -849,20 +852,23 @@ function WidthMenu({
         <DropdownMenuRadioGroup
           value={String(width)}
           onValueChange={(value) => {
-            const next = CARD_WIDTHS.find((option) => String(option) === value)
-            if (next) onChange({ ...layout, widths: chosen({ ...layout.widths, [card.id]: next }) })
+            const next = Number(value)
+            if (next !== width)
+              onChange({ ...layout, widths: chosen({ ...layout.widths, [card.id]: next }) })
           }}
         >
-          {CARD_WIDTHS.map((option) => (
-            <DropdownMenuRadioItem
-              key={option}
-              value={String(option)}
-              disabled={option < card.minWidth}
-            >
-              <WidthIcon width={option} />
-              {translate(WIDTH_NAMES[option])}
-            </DropdownMenuRadioItem>
-          ))}
+          {[...new Set([...CARD_WIDTHS, width])]
+            .toSorted((a, b) => a - b)
+            .map((option) => (
+              <DropdownMenuRadioItem
+                key={option}
+                value={String(option)}
+                disabled={option < card.minWidth}
+              >
+                <WidthIcon width={option} />
+                {widthName(option)}
+              </DropdownMenuRadioItem>
+            ))}
         </DropdownMenuRadioGroup>
       </DropdownMenuContent>
     </DropdownMenu>

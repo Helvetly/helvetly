@@ -6500,6 +6500,7 @@
   "dashboardWidthHalf": "Polovina",
   "dashboardWidthTwoThirds": "Dvě třetiny",
   "dashboardWidthFull": "Celý řádek",
+  "dashboardWidthColumns": "{count} z 12 sloupců",
   "dashboardMoveCardDown": "Přesunout {name} dolů",
   "dashboardCardMoved": "{name} přesunuto na pozici {position} z {total}.",
   "dashboardResetLayout": "Obnovit rozvržení",

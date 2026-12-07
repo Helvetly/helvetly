@@ -60,7 +60,13 @@ describe('dashboard layout', () => {
       mergeDashboardLayout(cards, {
         widths: { 'cash-flow': 4, attention: 12, spending: 5, removed: 6, 'year-over-year': '6' },
       }).widths,
-    ).toEqual({ 'cash-flow': 4, attention: 12 })
+    ).toEqual({ 'cash-flow': 4, attention: 12, spending: 5 })
+    // Any whole number of columns from 1 to 12.
+    expect(
+      mergeDashboardLayout(cards, {
+        widths: { 'cash-flow': 0, attention: 13, spending: 4.5, 'year-over-year': 1 },
+      }).widths,
+    ).toEqual({ 'year-over-year': 1 })
   })
 
   it('turns the narrowed cards of an older layout into thirds, keeping order and hidden cards', () => {
@@ -325,19 +331,37 @@ describe('dashboard layout', () => {
   })
 
   describe('resizing a card by its edge', () => {
-    it('snaps to the nearest allowed width, never below the minimum', () => {
-      expect(snapCardWidth(5.4, 4, 4)).toBe(6)
-      expect(snapCardWidth(4.9, 4, 4)).toBe(4)
-      expect(snapCardWidth(10.2, 4, 8)).toBe(12)
+    it('snaps to the nearest whole column, never below the minimum', () => {
+      expect(snapCardWidth(5.4, 4, 4)).toBe(5)
+      expect(snapCardWidth(6.6, 5, 6)).toBe(7)
+      expect(snapCardWidth(10.2, 4, 8)).toBe(10)
       expect(snapCardWidth(-3, 4, 4)).toBe(4)
       expect(snapCardWidth(20, 4, 4)).toBe(12)
-      expect(snapCardWidth(3, 6, 8)).toBe(6)
+      expect(snapCardWidth(3, 5, 8)).toBe(5)
     })
-    it('keeps the current width halfway between two', () => {
-      expect(snapCardWidth(5, 4, 4)).toBe(4)
-      expect(snapCardWidth(5, 4, 6)).toBe(6)
-      expect(snapCardWidth(10, 4, 8)).toBe(8)
-      expect(snapCardWidth(10, 4, 12)).toBe(12)
+    it('keeps the side nearer the current width halfway between two', () => {
+      expect(snapCardWidth(6.5, 4, 6)).toBe(6)
+      expect(snapCardWidth(6.5, 4, 7)).toBe(7)
+      expect(snapCardWidth(5.5, 4, 8)).toBe(6)
+      expect(snapCardWidth(7.5, 4, 4)).toBe(7)
+    })
+    it('steps a column at a time, the neighbour giving or taking one', () => {
+      expect(resize(['a:6:5', 'b:6:5'], 'a', 7)).toEqual(['a:7', 'b:5'])
+      expect(resize(['a:7:5', 'b:5:5'], 'a', 6)).toEqual(['a:6', 'b:6'])
+      expect(resize(['a:8:5', 'b:4'], 'b', 5)).toEqual(['a:7', 'b:5'])
+      expect(resize(['a:5', 'b:4', 'c:3'], 'c', 4)).toEqual(['a:4', 'b:4', 'c:4'])
+    })
+    it('widens Active clients beside Year over year to 7 + 5, then wraps only past its minimum', () => {
+      const row = ['clients:6:5', 'years:6:5']
+      expect(resize(row, 'clients', 7)).toEqual(['clients:7', 'years:5'])
+      expect(spans('clients:7', 'years:5')).toEqual([['clients:7', 'years:5']])
+      expect(resize(['clients:7:5', 'years:5:5'], 'clients', 8)).toEqual(['clients:8', 'years:5'])
+      expect(spans('clients:8', 'years:5')).toEqual([['clients:12'], ['years:12']])
+      // A chart beside a list goes to 8 + 4.
+      expect(resize(['clients:7:5', 'attention:5:4'], 'clients', 8)).toEqual([
+        'clients:8',
+        'attention:4',
+      ])
     })
     it('takes width from the row and gives it back, keeping the row full', () => {
       // Needs attention widened to the left: Cash flow gives up width, down to its minimum.
