@@ -6,7 +6,7 @@ fix this file in the same change.
 ## 1. What this is
 
 Helvetly is business-management software for small companies: workspaces and sign-in, clients, quotes and invoices
-(Swiss QR bills, e-invoice XML), expenses, documents, e-signatures, a client portal, books and VAT exports, employees and a payroll register,
+(Swiss QR bills for CH/LI, SEPA payment QR codes for AT/DE, e-invoice XML), expenses, documents, e-signatures, a client portal, books and VAT exports, employees and a payroll register,
 optional Stripe subscription billing and optional AI features. See README.md for the feature list and limits.
 
 This repository holds the application only. Deployment of any particular installation (servers, DNS, credentials)
@@ -127,9 +127,16 @@ are the reference.
   kind, recipients, time, sender (null = automatic) and `confirmed` (false: the mail server's answer is unknown, never
   sent again by itself). "Mark as sent" records no email. `GET …/deliveries` keeps listing the invoice and payment
   confirmations only.
+- **Bank payment reconciliation** (`internal/camt`, `invoices/bank_payments.go`): Invoices → Import bank payments or a
+  workspace API token with invoice write scope posts CAMT.053/054 to `POST /api/v1/invoices/bank-payments`. Only
+  booked credits match, by issued invoice account, currency and RF/QRR reference (including instalment references),
+  or by a reference or invoice number in remittance with an exact outstanding amount. For Swiss QRR, CAMT can
+  identify the creditor QR-IBAN in the transaction or in the entry reference. Unique matches use the normal
+  payments balance and audit path. Workspace transaction receipts are claimed in the same transaction as the payment.
+  The per-credit result identifies unmatched, ambiguous, duplicate, future-dated and closed-period credits.
 - **Payment reminders** (`internal/dunning`, `dunningcalc`): one engine for every issued, open, receivable invoice, in
   up to ten steps (before the due date, after it, after the previous one) with fees, default interest (OR 104) and a
-  letter with a QR bill. An invoice with an instalment schedule runs the steps for each open instalment from that
+  letter with the invoice’s payment QR when enabled. An invoice with an instalment schedule runs the steps for each open instalment from that
   instalment's due date, for what is open of it (`dunning_notices.seq`, 0 = the whole invoice; the letter names the
   instalment and carries its reference); a plan's partial is an invoice of its own. The automatic steps run under
   settings `dunning.enabled` for plain invoices and `instalments.reminders_enabled` ("Also for instalments", Settings

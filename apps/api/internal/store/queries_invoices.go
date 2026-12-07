@@ -112,7 +112,7 @@ type InvoicePaymentInfo struct {
 	IBAN          *string `json:"iban"`
 	ReferenceType string  `json:"reference_type"`
 	Reference     *string `json:"reference"`
-	QRBill        bool    `json:"qr_bill"`     // a Swiss QR bill page is attached
+	QRBill        bool    `json:"qr_bill"`     // a Swiss QR bill or SEPA payment QR is included
 	RevolutURL    *string `json:"revolut_url"` // "Pay with Revolut" is printed with this link
 }
 

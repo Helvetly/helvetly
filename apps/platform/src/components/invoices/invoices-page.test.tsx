@@ -296,6 +296,7 @@ test('right-clicking the page outside the rows offers the page’s actions', asy
   expect(menuItems()).toEqual([
     'Import',
     'Export CSV',
+    'Import bank payments',
     'Document settings',
     'New invoice',
     'Select all',

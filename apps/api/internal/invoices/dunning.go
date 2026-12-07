@@ -220,6 +220,7 @@ func (s *Service) ReminderPDF(ctx context.Context, ws store.Workspace, inv store
 		return nil, err
 	}
 	if !qrBill {
+		d.Invoice.Payment.QRBill = false
 		d.Bill = nil
 	} else if d.Bill != nil {
 		bill := *d.Bill

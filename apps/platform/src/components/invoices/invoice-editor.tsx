@@ -96,6 +96,7 @@ import {
   type IssueReason,
   type InvoiceSettings,
   DOC_LANGUAGES,
+  offersSEPAQR,
 } from '@/lib/invoices'
 import { useCan } from '@/lib/permissions'
 import { useSession } from '@/lib/queries'
@@ -1678,7 +1679,12 @@ function PaymentNote({
             title={<span className="font-code">{formatIban(settings.iban)}</span>}
             detail={ibanValid ? settings.bank_name : translate('checkTheIBAN')}
           />
-          {qrBill && <PaymentRow icon={METHOD_ICONS.qr_bill} title={translate('swissQRBill')} />}
+          {qrBill && (
+            <PaymentRow
+              icon={METHOD_ICONS.qr_bill}
+              title={translate(offersSEPAQR(settings.seller.country) ? 'sepaQR' : 'swissQRBill')}
+            />
+          )}
           {revolutUrl && (
             <PaymentRow
               icon={METHOD_ICONS.revolut}

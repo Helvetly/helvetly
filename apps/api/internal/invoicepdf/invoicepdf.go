@@ -799,6 +799,13 @@ func (r *renderer) closing(y float64) {
 	if inv.Kind == "credit_note" && r.d.Refund {
 		y = r.block(y, []string{"", l.Refunded})
 	}
+	if inv.Instalments == nil || len(inv.Instalments.Items) == 0 {
+		y = r.sepaQR(y, inv.Payable(), inv.Payment.Reference, "")
+	} else {
+		for _, it := range inv.Instalments.Items {
+			y = r.sepaQR(y, it.Amount, it.Reference, instalmentOf(l, it, len(inv.Instalments.Items)))
+		}
+	}
 	if inv.Payment.RevolutURL != nil {
 		y = r.revolut(y+4, *inv.Payment.RevolutURL)
 	}

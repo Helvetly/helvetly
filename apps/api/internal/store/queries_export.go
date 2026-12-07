@@ -256,6 +256,7 @@ var ExportExcluded = map[string]string{
 	"digest_deliveries":          "job bookkeeping: per-recipient digest attempts and retry payloads",
 	"payment_confirmations":      "job bookkeeping: the payment confirmation emails queued and their attempts; sent ones are in invoice_deliveries",
 	"invoice_payment_requests":   "payment retry receipts: request identities and parameter hashes",
+	"bank_payment_imports":       "bank import retry receipts: transaction hashes; recorded payments and financial events are exported",
 	"digest_days":                "job bookkeeping: the days the engagements digest was sent",
 	"workspace_deletions":        "the operator's record of a deletion and its archive; a live workspace has none to export",
 	"name_suggestion_uses":       "abuse-cap bookkeeping of one person (ids and times only, kept a week); the suggestion itself is in workspace_name_suggestions",

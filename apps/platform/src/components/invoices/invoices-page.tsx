@@ -101,6 +101,7 @@ import { useListPageBounds } from '@/lib/use-list-page-bounds'
 import { useSelectedRows } from '@/lib/use-selected-rows'
 import { useStableCallback } from '@/lib/use-stable-callback'
 
+import { BankPaymentImport } from './bank-payment-import'
 import { composeQuery, isLegacyEditorPath, parseCompose } from './compose'
 import { DERIVED, DerivePicker, type DeriveFrom } from './derive-picker'
 import { InvoiceNumber, KIND_ICONS, Money, RowStatus } from './invoice-bits'
@@ -458,6 +459,7 @@ export function InvoicesPage() {
   )
   const columns = useMemo(() => invoiceColumns(canManage, act), [canManage, act])
   const router = useRouter()
+  const [importBank, setImportBank] = useState(false)
   const importAction = useImportAction(translate('import'), importDrawer.open)
   const exportAction = useExportAction(
     `${translate('exportCSV')}${filtered ? ' (filtered)' : ''}`,
@@ -467,6 +469,13 @@ export function InvoicesPage() {
   // Import, then Export, then the page's settings after a separator.
   const pageItems: ActionMenuSpec['actions'] = [
     canWrite && importAction,
+    canWrite && {
+      id: 'import-bank-payments',
+      group: 'edit',
+      icon: <FileDown />,
+      label: translate('importBankPayments'),
+      onSelect: () => setImportBank(true),
+    },
     exportAction,
     {
       id: 'settings',
@@ -479,6 +488,13 @@ export function InvoicesPage() {
 
   return (
     <>
+      {importBank && (
+        <BankPaymentImport
+          open={importBank}
+          onClose={() => setImportBank(false)}
+          onImport={() => void queryClient.invalidateQueries({ queryKey: ['invoices'] })}
+        />
+      )}
       <PageHeader
         tabs={tabs}
         tabIcons={INVOICE_KINDS.map((info) => KIND_ICONS[info.kind])}

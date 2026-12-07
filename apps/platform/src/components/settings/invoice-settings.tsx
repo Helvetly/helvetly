@@ -102,6 +102,9 @@ import {
   type NumberFormat,
   type VatMode,
   unsupportedSellerCountry,
+  sepaPaymentIBAN,
+  offersSEPAQR,
+  offersPaymentQR,
 } from '@/lib/invoices'
 import { legalFormOptions, suggestLegalForm, useLegalForms } from '@/lib/legal-forms'
 import { useCan } from '@/lib/permissions'
@@ -652,7 +655,13 @@ function VatOffNote() {
 }
 
 /** What kind of IBAN was entered, and the payment reference its invoices get. */
-function IbanNote({ iban }: { iban: Extract<IbanInfo, { valid: true }> }) {
+function IbanNote({
+  iban,
+  country,
+}: {
+  iban: Extract<IbanInfo, { valid: true }>
+  country: string
+}) {
   if (iban.qr)
     return (
       <Callout tone="success" icon={QrCode} title={translate('qrIBAN')}>
@@ -667,7 +676,11 @@ function IbanNote({ iban }: { iban: Extract<IbanInfo, { valid: true }> }) {
     )
   return (
     <Callout tone="neutral" icon={Globe} title={translate('ibanFrom', { country: iban.country })}>
-      {translate('bankDetailsArePrintedSwissQRBillsNeedA')}
+      {translate(
+        country === 'CH' || country === 'LI'
+          ? 'bankDetailsArePrintedSwissQRBillsNeedA'
+          : 'bankDetailsOnInvoices',
+      )}
     </Callout>
   )
 }
@@ -788,6 +801,7 @@ function SettingsForm({
   )
   const [active, setActive] = useSectionInView(sections[0]?.id ?? 'logo')
   const iban = ibanInfo(values.iban)
+  const sepa = offersSEPAQR(values.country)
   const formOptions = legalFormOptions(legalForms, values.country)
 
   // What issuing needs, from what is saved: unsaved edits don't make invoices issuable yet.
@@ -925,7 +939,11 @@ function SettingsForm({
                 id="company"
                 state={state('company')}
                 title={translate('company')}
-                description={translate('theSellerBlockOnEveryInvoiceSwissQRBills')}
+                description={translate(
+                  offersPaymentQR(values.country) && !sepa
+                    ? 'theSellerBlockOnEveryInvoiceSwissQRBills'
+                    : 'sellerBlockOnInvoices',
+                )}
               >
                 <FormField
                   id={inputId('name')}
@@ -1287,7 +1305,11 @@ function SettingsForm({
                 id="bank"
                 state={state('bank')}
                 title={translate('bankDetails')}
-                description={translate('bankDetailsLead')}
+                description={translate(
+                  offersPaymentQR(values.country) && !sepa
+                    ? 'bankDetailsLead'
+                    : 'bankDetailsOnInvoices',
+                )}
               >
                 <BankFields
                   idPrefix="settings"
@@ -1301,7 +1323,9 @@ function SettingsForm({
                     if (bic !== undefined) set('bic', bic)
                   }}
                 />
-                {values.iban.trim() && iban.valid && <IbanNote iban={iban} />}
+                {values.iban.trim() && iban.valid && (
+                  <IbanNote iban={iban} country={values.country} />
+                )}
               </Section>
             )}
 
@@ -1312,26 +1336,34 @@ function SettingsForm({
                 title={translate('paymentMethods')}
                 description={translate('waysToPayBesidesTheBankDetailsOnEvery')}
               >
-                <SwitchRow
-                  id={inputId('qr_bill_enabled')}
-                  label={translate('swissQRBill')}
-                  description={
-                    !values.iban.trim() ? (
-                      <span className="text-warning">
-                        {translate('addYourIBANUnderBankAccountToAttachIt')}
-                      </span>
-                    ) : iban.valid && !iban.swiss ? (
-                      <span className="text-warning">
-                        {translate('needsACHOrLIIBANYoursIsFrom')}
-                        {iban.country}.
-                      </span>
-                    ) : (
-                      translate('aPaymentSlipOnItsOwnPageOfCHF')
-                    )
-                  }
-                  checked={values.qr_bill_enabled}
-                  onCheckedChange={(on) => set('qr_bill_enabled', on)}
-                />
+                {offersPaymentQR(values.country) && (
+                  <SwitchRow
+                    id={inputId('qr_bill_enabled')}
+                    label={translate(sepa ? 'sepaQR' : 'swissQRBill')}
+                    description={
+                      !values.iban.trim() ? (
+                        <span className="text-warning">
+                          {translate('addYourIBANUnderBankAccountToAttachIt')}
+                        </span>
+                      ) : sepa ? (
+                        sepaPaymentIBAN(values.iban) ? (
+                          translate('sepaQRDescription')
+                        ) : (
+                          <span className="text-warning">{translate('sepaQRNeedsATorDEIBAN')}</span>
+                        )
+                      ) : iban.valid && !iban.swiss ? (
+                        <span className="text-warning">
+                          {translate('needsACHOrLIIBANYoursIsFrom')}
+                          {iban.country}.
+                        </span>
+                      ) : (
+                        translate('aPaymentSlipOnItsOwnPageOfCHF')
+                      )
+                    }
+                    checked={values.qr_bill_enabled}
+                    onCheckedChange={(on) => set('qr_bill_enabled', on)}
+                  />
+                )}
                 <SwitchRow
                   id={inputId('revolut_enabled')}
                   label={translate('revolut2')}
