@@ -49,7 +49,7 @@ export function BankPaymentImport({
 }) {
   const [pending, setPending] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  const [results, setResults] = useState<Result[] | null>(null)
+  const [results, setResults] = useState<(Result & { rowKey: string })[] | null>(null)
 
   async function submit(file: File) {
     setPending(true)
@@ -60,7 +60,7 @@ export function BankPaymentImport({
         method: 'POST',
         json: { xml: await file.text() },
       })
-      setResults(result.data)
+      setResults(result.data.map((row) => ({ ...row, rowKey: crypto.randomUUID() })))
     } catch (err) {
       setError(errorMessage(err))
     } finally {
@@ -108,16 +108,14 @@ export function BankPaymentImport({
         )}
         {results &&
           (results.length === 0 ? (
-            <p role="status" className="text-body-sm">
-              {translate('bankPaymentNoCredits')}
-            </p>
+            <output className="text-body-sm">{translate('bankPaymentNoCredits')}</output>
           ) : (
             <ul
               aria-label={translate('bankPaymentResults')}
               className="max-h-60 divide-y overflow-y-auto text-body-sm"
             >
-              {results.map(({ status, transaction: t }, index) => (
-                <li key={index} className="grid gap-0.5 py-2">
+              {results.map(({ status, transaction: t, rowKey }) => (
+                <li key={rowKey} className="grid gap-0.5 py-2">
                   <span className="font-medium">
                     {t.currency} {t.amount} · {translate(statusKeys[status])}
                   </span>
