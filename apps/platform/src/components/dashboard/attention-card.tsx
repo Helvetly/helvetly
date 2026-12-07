@@ -5,6 +5,7 @@ import { Button } from '@helvetly/ui/components/button'
 import { EmptyState } from '@helvetly/ui/components/empty-state'
 import { Loader } from '@helvetly/ui/components/loader'
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from '@helvetly/ui/components/sheet'
+import { Tooltip, TooltipContent, TooltipTrigger } from '@helvetly/ui/components/tooltip'
 import { formatDate } from '@helvetly/ui/lib/format'
 import { cn } from '@helvetly/ui/lib/utils'
 import { useQuery } from '@tanstack/react-query'
@@ -420,16 +421,33 @@ function MoneyRowLink({
           {invoice.number}
         </span>
       </span>
-      <Badge
-        size="sm"
-        // An instalment already overdue reads red among the others.
-        tone={instalment?.is_overdue ? 'red' : GROUP_META[group].tone}
-        title={instalment ? dueLabel(due) : undefined}
-        className="font-normal"
-      >
-        {status}
-        {instalment && <span className="sr-only"> · {dueLabel(due).toLowerCase()}</span>}
-      </Badge>
+      {group !== 'refunds' && (
+        <span className="shrink-0 text-caption text-muted-foreground tabular-nums @max-sm:hidden">
+          {formatDate(due)}
+        </span>
+      )}
+      {instalment ? (
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <Badge
+              size="sm"
+              // An instalment already overdue reads red among the others.
+              tone={instalment.is_overdue ? 'red' : GROUP_META[group].tone}
+              className="font-normal"
+            >
+              {status}
+              <span className="sr-only"> · {dueLabel(due).toLowerCase()}</span>
+            </Badge>
+          </TooltipTrigger>
+          <TooltipContent>
+            {dueLabel(due)} · {formatDate(due)}
+          </TooltipContent>
+        </Tooltip>
+      ) : (
+        <Badge size="sm" tone={GROUP_META[group].tone} className="font-normal">
+          {status}
+        </Badge>
+      )}
       <Money
         value={amount}
         currency={invoice.currency}
