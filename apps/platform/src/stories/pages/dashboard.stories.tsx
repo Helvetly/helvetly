@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/nextjs-vite'
 import { getRouter } from '@storybook/nextjs-vite/navigation.mock'
 import { delay, http, HttpResponse } from 'msw'
-import { expect, userEvent, waitFor, within } from 'storybook/test'
+import { expect, fireEvent, userEvent, waitFor, within } from 'storybook/test'
 
 import { billingFixture, entitlementsFixture } from '@/components/billing/billing-fixture'
 import { Dashboard } from '@/components/dashboard/dashboard'
@@ -881,10 +881,10 @@ const setWidth = async (name: string, width: string) => {
 const savedLayout = () => JSON.parse(localStorage.getItem(LAYOUT_KEY) ?? 'null')
 
 /**
- * Three charts set to a third under Customize share one row; their titles, controls, legends and plots fit inside
- * their cards, and the widths are saved.
+ * A chart goes no narrower than half a row: Customize offers it no third. Three charts set to a half share two rows,
+ * their titles, controls, legends and plots inside their cards, and the widths are saved.
  */
-export const ThreeInARow: Story = {
+export const ChartsAtLeastAHalf: Story = {
   beforeEach: () => {
     localStorage.setItem(
       LAYOUT_KEY,
@@ -898,41 +898,46 @@ export const ThreeInARow: Story = {
   play: async (context) => {
     await shows(/Cash flow/i)?.(context)
     await cardNamed('Active clients')
+    await userEvent.click(body().getByRole('button', { name: 'Customize' }))
+    const panel = within(await body().findByRole('dialog', { name: 'Customize' }))
+    await userEvent.click(panel.getByRole('button', { name: /^Width of Cash flow:/ }))
+    await expect(await body().findByRole('menuitemradio', { name: 'A third' })).toHaveAttribute(
+      'aria-disabled',
+      'true',
+    )
+    await userEvent.keyboard('{Escape}')
+    await waitFor(() => expect(body().queryByRole('menu')).toBeNull())
+    await userEvent.click(body().getByRole('button', { name: 'Customize' }))
+    await waitFor(() => expect(body().queryByRole('dialog', { name: 'Customize' })).toBeNull())
     await ['Cash flow', 'Active clients', 'Year over year'].reduce(
-      (previous, name) => previous.then(() => setWidth(name, 'A third')),
+      (previous, name) => previous.then(() => setWidth(name, 'Half')),
       Promise.resolve(),
     )
     await expect(savedLayout().widths).toEqual({
-      'cash-flow': 4,
-      'active-clients': 4,
-      'year-over-year': 4,
+      'cash-flow': 6,
+      'active-clients': 6,
+      'year-over-year': 6,
     })
-    await waitFor(() =>
-      expect(rows()[0]).toEqual(
-        columnsAt(gridBox()?.width ?? 0) === 3
-          ? ['cash-flow', 'active-clients', 'year-over-year']
-          : ['cash-flow', 'active-clients'],
-      ),
-    )
+    await waitFor(() => expect(rows()[0]).toEqual(['cash-flow', 'active-clients']))
     await waitFor(() => expect(rowsFill()).toBe(true))
     await expectNoOverflow()
   },
 }
-export const ThreeInARowDark = dark(ThreeInARow)
+export const ChartsAtLeastAHalfDark = dark(ChartsAtLeastAHalf)
 
-/** Three charts at a third, then the lists: the layout every width story lays out. */
-const thirds = {
+/** Three lists at a third, then the charts at a half, their narrowest: the layout every width story lays out. */
+const narrowest = {
   order: [
+    'attention',
+    'spending',
+    'engagements',
     'cash-flow',
     'active-clients',
     'year-over-year',
-    'attention',
-    'spending',
     'today',
-    'engagements',
   ],
   hidden: [],
-  widths: { 'cash-flow': 4, 'active-clients': 4, 'year-over-year': 4 },
+  widths: { 'cash-flow': 6, 'active-clients': 6, 'year-over-year': 6 },
 }
 /**
  * The same saved layout at one window width, sidebar open or collapsed: the grid holds as many cards a row as its
@@ -953,7 +958,7 @@ const atWidth = (
   },
   globals: { viewport: { value: `w${width}` } },
   beforeEach: () => {
-    localStorage.setItem(LAYOUT_KEY, JSON.stringify(thirds))
+    localStorage.setItem(LAYOUT_KEY, JSON.stringify(narrowest))
     localStorage.setItem('helvetly:sidebar', sidebar)
     return () => {
       localStorage.removeItem(LAYOUT_KEY)
@@ -967,7 +972,7 @@ const atWidth = (
     // Run at another width (the visual suites take every story at 1440 and 390), the grid follows that width.
     if (window.innerWidth === width) await expect(expected).toBe(columns)
     await waitFor(() => expect(Math.max(...rows().map((row) => row.length))).toBe(expected))
-    await expect(rows().flat()).toEqual(thirds.order.filter((id) => id in boxes()))
+    await expect(rows().flat()).toEqual(narrowest.order.filter((id) => id in boxes()))
     await waitFor(() => expect(rowsFill()).toBe(true))
     // The grid fills the page at every width (no cap on ultrawide screens): only the page's padding is left.
     const grid = document.querySelector('[data-dashboard-card]')?.parentElement
@@ -994,8 +999,8 @@ export const WidthFullHd = atWidth(1920, 3)
 export const WidthUltrawide = atWidth(2560, 3)
 
 /**
- * Two cards set to a third, then one two thirds wide: the thirds share their row as halves, the wide card fills
- * the next. The chosen widths stay saved as they are.
+ * Two charts saved at a third before charts had a minimum load at a half, their narrowest, and share their row; the
+ * next chart, two thirds wide, and Needs attention fill the next.
  */
 export const RowsFill: Story = {
   beforeEach: () => {
@@ -1022,7 +1027,6 @@ export const RowsFill: Story = {
       ).toBeLessThan(1)
     })
     await waitFor(() => expect(rowsFill()).toBe(true))
-    await expect(savedLayout().widths).toEqual({ 'cash-flow': 4, 'year-over-year': 4 })
     await expectNoOverflow()
   },
 }
@@ -1076,16 +1080,16 @@ const dragTo = async (
 }
 
 /**
- * Where three fit, a card dropped beside another joins its row: Needs attention dragged onto the left of Year over
- * year makes Spending, Needs attention and Year over year a row of thirds, and Cash flow, left alone in its row,
- * fills it. The preview shows this before the drop; the drop saves order and widths.
+ * Where three fit, a card dropped beside another joins its row: Spending dragged onto the left of Needs attention
+ * makes Spending, Needs attention and Engagements a row of thirds, and Year over year, left alone in its row, fills
+ * it. The preview shows this before the drop; the drop saves order and widths.
  */
 export const DragIntoRow: Story = {
   beforeEach: () => {
     localStorage.setItem(
       LAYOUT_KEY,
       JSON.stringify({
-        order: ['spending', 'year-over-year', 'attention', 'cash-flow', 'today', 'engagements'],
+        order: ['spending', 'year-over-year', 'attention', 'engagements', 'cash-flow', 'today'],
         hidden: [],
       }),
     )
@@ -1098,23 +1102,23 @@ export const DragIntoRow: Story = {
     await waitFor(() =>
       expect(rows().slice(0, 2)).toEqual([
         ['spending', 'year-over-year'],
-        ['attention', 'cash-flow'],
+        ['attention', 'engagements'],
       ]),
     )
     document.querySelector('[data-dashboard-card="spending"]')?.scrollIntoView({ block: 'start' })
-    const target = await dragTo('Needs attention', () => {
-      const years = boxes()['year-over-year']
-      if (!years) throw new Error('Year over year is not drawn')
+    const target = await dragTo('Spending by category', () => {
+      const attention = boxes().attention
+      if (!attention) throw new Error('Needs attention is not drawn')
       // Left of its middle, and over the card in the row that the preview leaves there, whichever it shows.
-      return { x: years.left + years.width * 0.4, y: years.top + 60 }
+      return { x: attention.left + attention.width * 0.4, y: attention.top + 60 }
     })
     await waitFor(() =>
       expect(rows().slice(0, 2)).toEqual([
-        ['spending', 'attention', 'year-over-year'],
-        ['cash-flow'],
+        ['year-over-year'],
+        ['spending', 'attention', 'engagements'],
       ]),
     )
-    await expect(document.querySelector('[data-dashboard-card="attention"]')).toHaveAttribute(
+    await expect(document.querySelector('[data-dashboard-card="spending"]')).toHaveAttribute(
       'data-placeholder',
       'pointer',
     )
@@ -1122,22 +1126,113 @@ export const DragIntoRow: Story = {
     await waitFor(() => expect(document.querySelector('[data-placeholder]')).toBeNull())
     await waitFor(() => expect(rowsFill()).toBe(true))
     await expect(rows().slice(0, 2)).toEqual([
-      ['spending', 'attention', 'year-over-year'],
-      ['cash-flow'],
+      ['year-over-year'],
+      ['spending', 'attention', 'engagements'],
     ])
     await expect(savedLayout()).toMatchObject({
       order: [
+        'year-over-year',
         'spending',
         'attention',
-        'year-over-year',
+        'engagements',
         'cash-flow',
         'today',
-        'engagements',
         'active-clients',
       ],
-      widths: { 'year-over-year': 4 },
+      widths: { 'year-over-year': 12 },
     })
     await expectNoOverflow()
+  },
+}
+
+/** A card's resize handle on one edge. */
+const edge = (name: string, side: 'left' | 'right') =>
+  body().getByRole('slider', { name: `Resize ${name} from its ${side} edge` })
+/** Presses an edge's handle and moves the pointer `columns` grid columns across, without letting go. */
+const dragEdge = (handle: HTMLElement, columns: number) => {
+  const grid = gridBox()
+  if (!grid) throw new Error('No dashboard grid')
+  const column = (grid.width + 16) / 12
+  const from = handle.getBoundingClientRect()
+  const x = from.left + from.width / 2
+  const y = from.top + 20
+  handle.dispatchEvent(pointer('pointerdown', x, y))
+  for (let step = 1; step <= 4; step++)
+    window.dispatchEvent(pointer('pointermove', x + (columns * column * step) / 4, y))
+  return { x: x + columns * column, y }
+}
+
+/**
+ * Where three fit, a card's edge resizes it in steps of the grid: Needs attention's left edge dragged two columns
+ * left previews a half beside Cash flow, which gives way down to its own minimum, and the release saves both. Past
+ * what the row can give, the card wraps; Escape puts it back. A chart's edge stops at half a row. By keyboard the
+ * arrows step the width, back to the default.
+ */
+export const EdgeResize: Story = {
+  beforeEach: () => {
+    localStorage.removeItem(LAYOUT_KEY)
+    return () => localStorage.removeItem(LAYOUT_KEY)
+  },
+  play: async (context) => {
+    await shows(/Cash flow/i)?.(context)
+    await cardNamed('Spending by category')
+    if (columnsAt(gridBox()?.width ?? 0) < 3) return
+    document.querySelector('[data-dashboard-card="cash-flow"]')?.scrollIntoView({ block: 'start' })
+    await waitFor(() => expect(rows()[0]).toEqual(['cash-flow', 'attention']))
+    const left = edge('Needs attention', 'left')
+    await expect(left).toHaveAttribute('aria-valuetext', 'A third')
+
+    let end = dragEdge(left, -2.2)
+    // The live preview: a half each, nothing saved yet.
+    await waitFor(() => {
+      const cards = boxes()
+      expect(
+        Math.abs((cards['cash-flow']?.width ?? 0) - (cards.attention?.width ?? 0)),
+      ).toBeLessThan(1)
+    })
+    await expect(left.parentElement).toHaveAttribute('data-active', 'true')
+    await expect(localStorage.getItem(LAYOUT_KEY)).toBeNull()
+    window.dispatchEvent(pointer('pointerup', end.x, end.y))
+    await waitFor(() => expect(savedLayout().widths).toEqual({ 'cash-flow': 6, attention: 6 }))
+    await expect(left.parentElement).not.toHaveAttribute('data-active')
+    await expect(left).toHaveAttribute('aria-valuetext', 'Half')
+    await expect(body().getByText('Width of Needs attention: Half')).toBeInTheDocument()
+
+    // Two thirds do not fit beside a chart at its minimum: the preview wraps it; Escape cancels.
+    end = dragEdge(left, -2.2)
+    await waitFor(() => expect(rows().slice(0, 2)).toEqual([['cash-flow'], ['attention']]))
+    await userEvent.keyboard('{Escape}')
+    await waitFor(() => expect(rows()[0]).toEqual(['cash-flow', 'attention']))
+    window.dispatchEvent(pointer('pointerup', end.x, end.y))
+    await expect(savedLayout().widths).toEqual({ 'cash-flow': 6, attention: 6 })
+
+    // A chart's edge stops at half a row, however far it goes.
+    end = dragEdge(edge('Cash flow', 'right'), -6)
+    await expect(edge('Cash flow', 'right')).toHaveAttribute('aria-valuetext', 'Half')
+    window.dispatchEvent(pointer('pointerup', end.x, end.y))
+    await expect(savedLayout().widths).toEqual({ 'cash-flow': 6, attention: 6 })
+
+    // By keyboard the edge is a range input over the widths, negative on the left edge so the left arrow widens:
+    // the right arrow steps Needs attention back to a third, its minimum, and Cash flow takes the room back.
+    const handle = edge('Needs attention', 'left')
+    await expect(handle).toHaveAttribute('min', '-3')
+    await expect(handle).toHaveAttribute('max', '0')
+    await expect(handle).toHaveValue('-1')
+    // What the browser's own right arrow does to a range input; the test's keyboard does not step one.
+    fireEvent.change(handle, { target: { value: '0' } })
+    await waitFor(() => expect(savedLayout().widths).toEqual({}))
+    await expect(edge('Needs attention', 'left')).toHaveAttribute('aria-valuetext', 'A third')
+    await expect(edge('Cash flow', 'right')).toHaveAttribute('min', '1')
+  },
+}
+
+/** On a phone the edges have no handles: one card a row. */
+export const EdgeResizePhone: Story = {
+  ...phone(EdgeResize),
+  play: async (context) => {
+    await shows(/Cash flow/i)?.(context)
+    await cardNamed('Spending by category')
+    await expect(body().queryByRole('slider', { name: /^Resize / })).toBeNull()
   },
 }
 

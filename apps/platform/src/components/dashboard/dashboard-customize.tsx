@@ -29,12 +29,15 @@ import { useCan, type Need } from '@/lib/permissions'
 import { ActiveClientsCard } from './active-clients-card'
 import { NeedsAttention } from './attention-card'
 import { CashFlowCard, YearOverYearCard } from './cash-flow-card'
-import { CardDragContext } from './dashboard-card'
+import { CardDragContext, type ResizeEdge } from './dashboard-card'
 import {
   moveDashboardCard,
   packDashboardRows,
   passesMiddle,
+  resizeDashboardCard,
+  snapCardWidth,
   CARD_WIDTHS,
+  DASHBOARD_COLUMNS,
   OPTIONAL_KPIS,
   dropBeside,
   type CardWidth,
@@ -49,6 +52,8 @@ export type DashboardCardEntry = {
   Component: ComponentType<{ className?: string }>
   /** Its width until the person chooses another: charts two thirds of a row, lists a third. */
   width: CardWidth
+  /** The narrowest it may be made, by its edges, Customize or a drop beside another card. */
+  minWidth: CardWidth
   /** Shown to anyone with one of these permissions. */
   requiresAny: readonly Need[]
   /** Hidden until the person shows it under Customize. */
@@ -57,9 +62,12 @@ export type DashboardCardEntry = {
 
 const CHART: CardWidth = 8
 const LIST: CardWidth = 4
+/** A chart's title row, tabs, legend and a year of bars crowd a third; a list reads well there. */
+const CHART_MIN: CardWidth = 6
+const LIST_MIN: CardWidth = 4
 /**
- * Where three cards fit in a row (the `@4xl` container, 56rem): a third is then at least 18rem, enough for a chart's
- * title, tabs and legend. From 36rem (`@xl`) two fit, each card a half or the full row; below, one column.
+ * Where three cards fit in a row (the `@4xl` container, 56rem): a third is then at least 18rem, a list's room. From
+ * 36rem (`@xl`) two fit, each card a half or the full row; below, one column. Edges resize only where three fit.
  */
 const WIDE_REM = 56
 // Whole class names, so Tailwind sees each span.
@@ -110,6 +118,7 @@ export const DASHBOARD_CARDS: readonly DashboardCardEntry[] = [
     label: translate('cashFlow'),
     Component: CashFlowCard,
     width: CHART,
+    minWidth: CHART_MIN,
     requiresAny: ['read:invoices', 'read:expenses'],
   },
   {
@@ -117,6 +126,7 @@ export const DASHBOARD_CARDS: readonly DashboardCardEntry[] = [
     label: translate('needsAttention'),
     Component: NeedsAttention,
     width: LIST,
+    minWidth: LIST_MIN,
     requiresAny: ['read:invoices', 'read:periods', 'read:vat-return'],
   },
   {
@@ -124,6 +134,7 @@ export const DASHBOARD_CARDS: readonly DashboardCardEntry[] = [
     label: translate('yearOverYear'),
     Component: YearOverYearCard,
     width: CHART,
+    minWidth: CHART_MIN,
     requiresAny: ['read:invoices', 'read:expenses'],
   },
   {
@@ -131,6 +142,7 @@ export const DASHBOARD_CARDS: readonly DashboardCardEntry[] = [
     label: translate('spendingByCategory'),
     Component: SpendingCard,
     width: LIST,
+    minWidth: LIST_MIN,
     requiresAny: ['read:expenses'],
   },
   {
@@ -138,6 +150,7 @@ export const DASHBOARD_CARDS: readonly DashboardCardEntry[] = [
     label: translate('schedToday'),
     Component: TodayCard,
     width: LIST,
+    minWidth: LIST_MIN,
     requiresAny: ['read:scheduling'],
   },
   {
@@ -145,6 +158,7 @@ export const DASHBOARD_CARDS: readonly DashboardCardEntry[] = [
     label: translate('engagements'),
     Component: EngagementsCard,
     width: LIST,
+    minWidth: LIST_MIN,
     requiresAny: ['read:engagements'],
   },
   {
@@ -152,6 +166,7 @@ export const DASHBOARD_CARDS: readonly DashboardCardEntry[] = [
     label: translate('activeClients'),
     Component: ActiveClientsCard,
     width: CHART,
+    minWidth: CHART_MIN,
     requiresAny: ['read:engagements'],
     hiddenByDefault: true,
   },
@@ -159,6 +174,9 @@ export const DASHBOARD_CARDS: readonly DashboardCardEntry[] = [
 export const DEFAULT_CARD_ORDER = DASHBOARD_CARDS.map(({ id }) => id)
 export const DEFAULT_HIDDEN = DASHBOARD_CARDS.filter((card) => card.hiddenByDefault).map(
   ({ id }) => id,
+)
+export const MIN_WIDTHS = Object.fromEntries(
+  DASHBOARD_CARDS.map((card) => [card.id, card.minWidth]),
 )
 
 const CARD = '[data-dashboard-card]'
@@ -172,6 +190,9 @@ const pack = (laidOut: { id: string; width: CardWidth }[]) =>
       .flat()
       .map(({ id, span }) => [id, span]),
   )
+
+/** A card being resized by an edge: the widths its row would take, previewed until the pointer lets go. */
+type Sizing = { id: string; edge: ResizeEdge; widths: DashboardLayout['widths'] }
 
 /** A card being moved: by pointer it follows as a ghost, by keyboard it moves place by place. */
 type Lift = {
@@ -224,17 +245,18 @@ export function DashboardGrid({
   onChange: (layout: DashboardLayout) => void
 }) {
   const [lift, setLiftState] = useState<Lift | null>(null)
+  const [sizing, setSizing] = useState<Sizing | null>(null)
   const [announcement, setAnnouncement] = useState('')
   // Cards with nothing to show (Today on a quiet day) render nothing and take no place in a row.
   const [blank, setBlank] = useState<string[]>([])
   const grid = useRef<HTMLDivElement>(null)
   const order = lift?.order ?? layout.order
-  const widths = lift?.widths ?? layout.widths
+  const widths = lift?.widths ?? sizing?.widths ?? layout.widths
   const sized = (ids: readonly string[], chosenWidths: DashboardLayout['widths']) =>
     cards
       .filter((card) => !blank.includes(card.id))
       .toSorted((a, b) => ids.indexOf(a.id) - ids.indexOf(b.id))
-      .map((card) => ({ id: card.id, width: widthOf(card, chosenWidths) }))
+      .map((card) => ({ id: card.id, width: widthOf(card, chosenWidths), min: card.minWidth }))
   const wideSpans = pack(sized(order, widths))
   // Two to a row: a third or a half takes half the row, wider cards all of it.
   const spans = pack(
@@ -423,6 +445,89 @@ export function DashboardGrid({
     window.addEventListener('keydown', escape, true)
   }
 
+  /** The layout's widths with `card` at `width`, its row's cards giving or taking the difference. */
+  const resized = (card: DashboardCardEntry, width: CardWidth) => {
+    const from = latest.current.layout
+    return chosen({
+      ...from.widths,
+      ...Object.fromEntries(
+        resizeDashboardCard(sized(from.order, from.widths), card.id, width).map((entry) => [
+          entry.id,
+          entry.width,
+        ]),
+      ),
+    })
+  }
+  const sayWidth = (card: DashboardCardEntry, width: CardWidth) =>
+    setAnnouncement(
+      `${translate('dashboardCardWidth', { name: card.label })}: ${translate(WIDTH_NAMES[width])}`,
+    )
+
+  /**
+   * Dragging an edge: the width follows the pointer in the row's own grid columns, snapped to a third, a half, two
+   * thirds or the full row and never below the card's minimum; the row previews it, release saves, Escape cancels.
+   */
+  const pointerResize = (
+    card: DashboardCardEntry,
+    edge: ResizeEdge,
+    down: PointerEvent<HTMLInputElement>,
+  ) => {
+    const section = down.currentTarget.closest<HTMLElement>(CARD)
+    if (!down.isPrimary || down.button !== 0 || !section || !grid.current) return
+    down.preventDefault()
+    down.currentTarget.focus()
+    const gap = parseFloat(getComputedStyle(grid.current).columnGap) || 0
+    const column = (grid.current.offsetWidth + gap) / DASHBOARD_COLUMNS
+    // Where the edge starts: the columns the card spans on screen, which a row with room stretches past its width.
+    const span = (section.offsetWidth + gap) / column
+    const current = widthOf(card, latest.current.layout.widths)
+    const start = snapCardWidth(span, card.minWidth, current)
+    let width = current
+    const move = (event: globalThis.PointerEvent) => {
+      if (event.pointerId !== down.pointerId) return
+      const dx = (event.clientX - down.clientX) * (edge === 'left' ? -1 : 1)
+      const snapped = snapCardWidth(span + dx / column, card.minWidth, current)
+      const next = snapped === start ? current : snapped
+      if (next === width) return
+      width = next
+      setSizing({ id: card.id, edge, widths: resized(card, width) })
+    }
+    const finish = (save: boolean) => {
+      window.removeEventListener('pointermove', move)
+      window.removeEventListener('pointerup', up)
+      window.removeEventListener('pointercancel', cancel)
+      window.removeEventListener('keydown', escape, true)
+      document.documentElement.style.cursor = ''
+      setSizing(null)
+      if (!save || width === current) return
+      commit(latest.current.layout.order, resized(card, width))
+      sayWidth(card, width)
+    }
+    const up = (event: globalThis.PointerEvent) =>
+      event.pointerId === down.pointerId && finish(true)
+    const cancel = (event: globalThis.PointerEvent) =>
+      event.pointerId === down.pointerId && finish(false)
+    const escape = (event: globalThis.KeyboardEvent) => {
+      if (event.key !== 'Escape') return
+      event.preventDefault()
+      event.stopPropagation()
+      finish(false)
+    }
+    document.documentElement.style.cursor = 'col-resize'
+    setSizing({ id: card.id, edge, widths: latest.current.layout.widths })
+    window.addEventListener('pointermove', move)
+    window.addEventListener('pointerup', up)
+    window.addEventListener('pointercancel', cancel)
+    window.addEventListener('keydown', escape, true)
+  }
+
+  /** A width chosen by keyboard: saved at once. */
+  const stepTo = (card: DashboardCardEntry, width: CardWidth) => {
+    if (width === widthOf(card, layout.widths) || width < card.minWidth) return
+    commit(layout.order, resized(card, width))
+    sayWidth(card, width)
+  }
+
   const keyboardMove = (card: DashboardCardEntry, event: KeyboardEvent<HTMLButtonElement>) => {
     const lifted = lift?.by === 'keyboard' && lift.id === card.id ? lift : null
     const handle = event.currentTarget
@@ -490,6 +595,14 @@ export function DashboardGrid({
                   setLift(null)
                   say('dashboardCardMoveCancelled', card, layout.order)
                 },
+              },
+              resize: {
+                width: widthOf(card, widths),
+                min: card.minWidth,
+                widthName: translate(WIDTH_NAMES[widthOf(card, widths)]),
+                active: sizing?.id === card.id ? sizing.edge : undefined,
+                onPointerDown: (edge, event) => pointerResize(card, edge, event),
+                onStep: (width) => stepTo(card, width),
               },
             }}
           >
@@ -741,7 +854,11 @@ function WidthMenu({
           }}
         >
           {CARD_WIDTHS.map((option) => (
-            <DropdownMenuRadioItem key={option} value={String(option)}>
+            <DropdownMenuRadioItem
+              key={option}
+              value={String(option)}
+              disabled={option < card.minWidth}
+            >
               <WidthIcon width={option} />
               {translate(WIDTH_NAMES[option])}
             </DropdownMenuRadioItem>
