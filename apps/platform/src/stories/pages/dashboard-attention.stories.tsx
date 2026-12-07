@@ -177,11 +177,10 @@ export const OverdueInstalments: Story = {
     await expect(second).toHaveTextContent(dueLabel('2025-12-01').toLowerCase())
     await expect(within(first).getByText('65.00')).toBeVisible()
     await expect(within(second).getByText('100.00')).toBeVisible()
-    // Each instalment's own due date: beside its badge on a wide card, always in its tooltip.
-    await expect(within(first).getByText(formatDate('2025-11-01'))).toBeInTheDocument()
+    // Each instalment's own due date is in its badge's tooltip.
     await userEvent.hover(within(first).getByText('Instalment 1'))
     await expect(await within(document.body).findByRole('tooltip')).toHaveTextContent(
-      dueLabel('2025-11-01'),
+      `${dueLabel('2025-11-01')} · ${formatDate('2025-11-01')}`,
     )
     await expect(list.queryByText('581.00')).not.toBeInTheDocument()
     await expect(list.queryByRole('link', { name: /Instalment 3/ })).not.toBeInTheDocument()

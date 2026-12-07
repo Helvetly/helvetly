@@ -421,32 +421,32 @@ function MoneyRowLink({
           {invoice.number}
         </span>
       </span>
-      {group !== 'refunds' && (
-        <span className="shrink-0 text-caption text-muted-foreground tabular-nums @max-sm:hidden">
-          {formatDate(due)}
-        </span>
-      )}
-      {instalment ? (
+      {group === 'refunds' ? (
+        <Badge size="sm" tone={GROUP_META[group].tone} className="font-normal">
+          {status}
+        </Badge>
+      ) : (
+        // The due date lives in the badge's tooltip, so the row stays one line.
         <Tooltip>
           <TooltipTrigger asChild>
             <Badge
               size="sm"
               // An instalment already overdue reads red among the others.
-              tone={instalment.is_overdue ? 'red' : GROUP_META[group].tone}
+              tone={instalment?.is_overdue ? 'red' : GROUP_META[group].tone}
               className="font-normal"
             >
               {status}
-              <span className="sr-only"> · {dueLabel(due).toLowerCase()}</span>
+              <span className="sr-only">
+                {' · '}
+                {instalment && `${dueLabel(due).toLowerCase()} · `}
+                {formatDate(due)}
+              </span>
             </Badge>
           </TooltipTrigger>
           <TooltipContent>
-            {dueLabel(due)} · {formatDate(due)}
+            {instalment ? `${dueLabel(due)} · ${formatDate(due)}` : formatDate(due)}
           </TooltipContent>
         </Tooltip>
-      ) : (
-        <Badge size="sm" tone={GROUP_META[group].tone} className="font-normal">
-          {status}
-        </Badge>
       )}
       <Money
         value={amount}
