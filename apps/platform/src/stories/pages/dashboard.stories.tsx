@@ -818,18 +818,22 @@ export const ChartHeightsStay: Story = {
 /** What sticks out of a card: any part of its content drawn past the card's edges. */
 const overflowing = (card: Element) => {
   const box = card.getBoundingClientRect()
-  return [...card.querySelectorAll<HTMLElement | SVGElement>('*')]
-    .map((element) => [element, element.getBoundingClientRect()] as const)
-    .filter(
-      ([, rect]) =>
-        rect.width > 1 &&
-        rect.height > 1 &&
-        (rect.left < box.left - 0.5 ||
-          rect.right > box.right + 0.5 ||
-          rect.top < box.top - 0.5 ||
-          rect.bottom > box.bottom + 0.5),
-    )
-    .map(([element]) => element.getAttribute('class') ?? element.tagName)
+  return (
+    [...card.querySelectorAll<HTMLElement | SVGElement>('*')]
+      // The resize edges straddle the border on purpose.
+      .filter((element) => !element.closest('[data-resize-edge]'))
+      .map((element) => [element, element.getBoundingClientRect()] as const)
+      .filter(
+        ([, rect]) =>
+          rect.width > 1 &&
+          rect.height > 1 &&
+          (rect.left < box.left - 0.5 ||
+            rect.right > box.right + 0.5 ||
+            rect.top < box.top - 0.5 ||
+            rect.bottom > box.bottom + 0.5),
+      )
+      .map(([element]) => element.getAttribute('class') ?? element.tagName)
+  )
 }
 
 /** The cards' ids, row by row, as they show. */

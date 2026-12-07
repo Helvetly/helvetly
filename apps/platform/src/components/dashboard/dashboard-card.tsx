@@ -109,8 +109,8 @@ function DragHandle({ drag }: { drag: CardDrag }) {
 /**
  * A card's edge, dragged to resize it, from below the title row; only where three cards fit a row. A range input
  * over the allowed widths underneath, so the arrows step it a column at a time: negative on the left edge, so the left arrow, like
- * dragging left, widens the card. A thin bar shows on hover or focus in the card's edge, over its padding, so it
- * never moves the card's content.
+ * dragging left, widens the card. A thin muted bar centred on the card's border shows on hover or focus, outside
+ * the content, so it never moves or covers it.
  */
 function ResizeHandle({ drag, edge }: { drag: CardDrag; edge: ResizeEdge }) {
   const { resize } = drag
@@ -120,10 +120,12 @@ function ResizeHandle({ drag, edge }: { drag: CardDrag; edge: ResizeEdge }) {
     <Tooltip>
       <TooltipTrigger asChild>
         <div
+          data-resize-edge={edge}
           data-active={resize.active === edge || undefined}
           className={cn(
             'group/resize absolute top-14 bottom-3 z-10 hidden w-3 @4xl/dashboard:block',
-            edge === 'left' ? 'left-0' : 'right-0',
+            // Straddles the border: half over the card's edge, half in the gap beside it.
+            edge === 'left' ? '-left-1.5' : '-right-1.5',
           )}
         >
           <input
@@ -143,11 +145,11 @@ function ResizeHandle({ drag, edge }: { drag: CardDrag; edge: ResizeEdge }) {
           />
           <span
             aria-hidden
-            className="pointer-events-none absolute top-1/2 left-1/2 h-10 w-1 -translate-x-1/2 -translate-y-1/2 rounded-full bg-border opacity-0 transition-[opacity,background-color] duration-150 group-hover/card:opacity-100 group-hover/resize:bg-muted-foreground/50 group-data-active/resize:bg-muted-foreground/50 group-data-active/resize:opacity-100 peer-focus-visible:bg-ring peer-focus-visible:opacity-100 [@media(hover:none)]:opacity-60"
+            className="pointer-events-none absolute top-1/2 left-1/2 h-8 w-[3px] -translate-x-1/2 -translate-y-1/2 rounded-full bg-border opacity-0 transition-[opacity,background-color] duration-150 group-hover/card:opacity-100 group-hover/resize:bg-muted-foreground/40 group-data-active/resize:bg-muted-foreground/60 group-data-active/resize:opacity-100 peer-focus-visible:bg-muted-foreground/70 peer-focus-visible:opacity-100 [@media(hover:none)]:opacity-60"
           />
         </div>
       </TooltipTrigger>
-      <TooltipContent side="top">{translate('dashboardDragToResize')}</TooltipContent>
+      <TooltipContent side={edge}>{translate('dashboardDragToResize')}</TooltipContent>
     </Tooltip>
   )
 }
