@@ -6500,6 +6500,7 @@
   "dashboardWidthHalf": "Half",
   "dashboardWidthTwoThirds": "Two thirds",
   "dashboardWidthFull": "Full row",
+  "dashboardWidthColumns": "{count} of 12 columns",
   "dashboardMoveCardDown": "Move {name} down",
   "dashboardCardMoved": "{name} moved to position {position} of {total}.",
   "dashboardResetLayout": "Reset layout",

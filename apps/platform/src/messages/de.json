@@ -6499,6 +6499,7 @@
   "dashboardWidthHalf": "Die Hälfte",
   "dashboardWidthTwoThirds": "Zwei Drittel",
   "dashboardWidthFull": "Ganze Reihe",
+  "dashboardWidthColumns": "{count} von 12 Spalten",
   "dashboardMoveCardDown": "{name} nach unten verschieben",
   "dashboardCardMoved": "{name} wurde an Position {position} von {total} verschoben.",
   "dashboardResetLayout": "Layout zurücksetzen",

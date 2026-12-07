@@ -6500,6 +6500,7 @@
   "dashboardWidthHalf": "Halva",
   "dashboardWidthTwoThirds": "Två tredjedelar",
   "dashboardWidthFull": "Hela raden",
+  "dashboardWidthColumns": "{count} av 12 kolumner",
   "dashboardMoveCardDown": "Flytta {name} ner",
   "dashboardCardMoved": "{name} flyttades till position {position} av {total}.",
   "dashboardResetLayout": "Återställ layout",

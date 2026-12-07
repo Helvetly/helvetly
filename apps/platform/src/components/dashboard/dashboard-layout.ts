@@ -1,7 +1,9 @@
-/** A card's width in a 12-column row: a third, a half, two thirds or the full row. */
-export type CardWidth = 4 | 6 | 8 | 12
+/** A card's width: a whole number of a row's 12 columns. */
+export type CardWidth = number
+/** The widths Customize offers by name: a third, a half, two thirds and the full row. */
 export const CARD_WIDTHS: readonly CardWidth[] = [4, 6, 8, 12]
-const isWidth = (value: unknown): value is CardWidth => CARD_WIDTHS.some((width) => width === value)
+const isWidth = (value: unknown): value is CardWidth =>
+  Number.isInteger(value) && Number(value) >= 1 && Number(value) <= DASHBOARD_COLUMNS
 /** Key figures off until the person turns them on under Customize. */
 export const OPTIONAL_KPIS = ['invoiced', 'collected'] as const
 export type OptionalKpi = (typeof OPTIONAL_KPIS)[number]
@@ -173,8 +175,7 @@ function splitRows<T extends Sized>(cards: readonly T[], columns = DASHBOARD_COL
   return rows
 }
 
-const step = (width: CardWidth, by: 1 | -1) =>
-  CARD_WIDTHS[Math.min(Math.max(CARD_WIDTHS.indexOf(width) + by, 0), CARD_WIDTHS.length - 1)]!
+const step = (width: CardWidth, by: 1 | -1) => Math.min(Math.max(width + by, 1), DASHBOARD_COLUMNS)
 /** The widest of `cards` that may still give up width, if any. */
 const widestAboveMin = (cards: readonly Sized[]) =>
   cards
@@ -185,17 +186,17 @@ const widestAboveMin = (cards: readonly Sized[]) =>
     )
 
 /**
- * The width a card's edge dragged to `columns` (grid columns, fractional) snaps to: the nearest allowed width, never
- * below `min`; halfway between two, the one nearer `current`, so the card does not flip back and forth.
+ * The width a card's edge dragged to `columns` (grid columns, fractional) snaps to: the nearest whole column, from
+ * `min` to the full row; halfway between two, the one nearer `current`, so the card does not flip back and forth.
  */
 export function snapCardWidth(columns: number, min: CardWidth, current: CardWidth): CardWidth {
-  const distance = (width: CardWidth) => Math.abs(width - columns)
-  return CARD_WIDTHS.filter((width) => width >= min).reduce((best, width) =>
-    distance(width) < distance(best) ||
-    (distance(width) === distance(best) && Math.abs(width - current) < Math.abs(best - current))
-      ? width
-      : best,
-  )
+  const nearest =
+    columns % 1 === 0.5
+      ? columns < current
+        ? Math.ceil(columns)
+        : Math.floor(columns)
+      : Math.round(columns)
+  return Math.min(Math.max(nearest, min), DASHBOARD_COLUMNS)
 }
 
 /**
@@ -260,7 +261,8 @@ export function dropBeside(cards: readonly Sized[], id: string, target: string, 
   }
   for (const [i, current] of rows.entries()) {
     const next = rows[i + 1]?.[0]?.width ?? DASHBOARD_COLUMNS
-    while (total(current) + next <= DASHBOARD_COLUMNS) {
+    if (total(current) + next > DASHBOARD_COLUMNS) continue
+    while (total(current) < DASHBOARD_COLUMNS) {
       const narrowest = current.reduce((thin, card) => (card.width < thin.width ? card : thin))
       narrowest.width = step(narrowest.width, 1)
     }

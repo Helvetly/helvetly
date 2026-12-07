@@ -881,7 +881,7 @@ const setWidth = async (name: string, width: string) => {
 const savedLayout = () => JSON.parse(localStorage.getItem(LAYOUT_KEY) ?? 'null')
 
 /**
- * A chart goes no narrower than half a row: Customize offers it no third. Three charts set to a half share two rows,
+ * A chart goes no narrower than five columns: Customize offers it no third. Three charts set to a half share two rows,
  * their titles, controls, legends and plots inside their cards, and the widths are saved.
  */
 export const ChartsAtLeastAHalf: Story = {
@@ -925,7 +925,10 @@ export const ChartsAtLeastAHalf: Story = {
 }
 export const ChartsAtLeastAHalfDark = dark(ChartsAtLeastAHalf)
 
-/** Three lists at a third, then the charts at a half, their narrowest: the layout every width story lays out. */
+/**
+ * Three lists at a third, then the charts at seven and five columns (five their narrowest) and two thirds beside
+ * Today: the layout every width story lays out.
+ */
 const narrowest = {
   order: [
     'attention',
@@ -937,7 +940,7 @@ const narrowest = {
     'today',
   ],
   hidden: [],
-  widths: { 'cash-flow': 6, 'active-clients': 6, 'year-over-year': 6 },
+  widths: { 'cash-flow': 7, 'active-clients': 5 },
 }
 /**
  * The same saved layout at one window width, sidebar open or collapsed: the grid holds as many cards a row as its
@@ -999,7 +1002,7 @@ export const WidthFullHd = atWidth(1920, 3)
 export const WidthUltrawide = atWidth(2560, 3)
 
 /**
- * Two charts saved at a third before charts had a minimum load at a half, their narrowest, and share their row; the
+ * Two charts saved at a third before charts had a minimum load at five columns, their narrowest, and share their row; the
  * next chart, two thirds wide, and Needs attention fill the next.
  */
 export const RowsFill: Story = {
@@ -1163,10 +1166,10 @@ const dragEdge = (handle: HTMLElement, columns: number) => {
 }
 
 /**
- * Where three fit, a card's edge resizes it in steps of the grid: Needs attention's left edge dragged two columns
- * left previews a half beside Cash flow, which gives way down to its own minimum, and the release saves both. Past
- * what the row can give, the card wraps; Escape puts it back. A chart's edge stops at half a row. By keyboard the
- * arrows step the width, back to the default.
+ * Where three fit, a card's edge resizes it a grid column at a time: Needs attention's left edge dragged one column
+ * left previews five columns beside Cash flow at seven, which gives way one column at a time down to its own minimum,
+ * and the release saves both. Past what the row can give, the card wraps; Escape puts it back. A chart's edge stops at
+ * five columns. By keyboard the arrows step the width a column at a time, back to the default.
  */
 export const EdgeResize: Story = {
   beforeEach: () => {
@@ -1182,47 +1185,68 @@ export const EdgeResize: Story = {
     const left = edge('Needs attention', 'left')
     await expect(left).toHaveAttribute('aria-valuetext', 'A third')
 
-    let end = dragEdge(left, -2.2)
-    // The live preview: a half each, nothing saved yet.
+    let end = dragEdge(left, -1.2)
+    // The live preview: seven and five columns, nothing saved yet.
     await waitFor(() => {
       const cards = boxes()
-      expect(
-        Math.abs((cards['cash-flow']?.width ?? 0) - (cards.attention?.width ?? 0)),
-      ).toBeLessThan(1)
+      const ratio = (cards['cash-flow']?.width ?? 0) / (cards.attention?.width ?? 1)
+      expect(ratio).toBeGreaterThan(1.3)
+      expect(ratio).toBeLessThan(1.5)
     })
     await expect(left.parentElement).toHaveAttribute('data-active', 'true')
     await expect(localStorage.getItem(LAYOUT_KEY)).toBeNull()
     window.dispatchEvent(pointer('pointerup', end.x, end.y))
-    await waitFor(() => expect(savedLayout().widths).toEqual({ 'cash-flow': 6, attention: 6 }))
+    await waitFor(() => expect(savedLayout().widths).toEqual({ 'cash-flow': 7, attention: 5 }))
     await expect(left.parentElement).not.toHaveAttribute('data-active')
-    await expect(left).toHaveAttribute('aria-valuetext', 'Half')
-    await expect(body().getByText('Width of Needs attention: Half')).toBeInTheDocument()
+    await expect(left).toHaveAttribute('aria-valuetext', '5 of 12 columns')
+    await expect(body().getByText('Width of Needs attention: 5 of 12 columns')).toBeInTheDocument()
+    // Customize names the width it has no preset for and marks it chosen among the presets.
+    await userEvent.click(body().getByRole('button', { name: 'Customize' }))
+    const panel = within(await body().findByRole('dialog', { name: 'Customize' }))
+    await userEvent.click(
+      panel.getByRole('button', { name: 'Width of Needs attention: 5 of 12 columns' }),
+    )
+    await expect(
+      await body().findByRole('menuitemradio', { name: '5 of 12 columns' }),
+    ).toHaveAttribute('aria-checked', 'true')
+    await expect(body().getAllByRole('menuitemradio')).toHaveLength(5)
+    await userEvent.keyboard('{Escape}')
+    await waitFor(() => expect(body().queryByRole('menu')).toBeNull())
+    await userEvent.click(body().getByRole('button', { name: 'Customize' }))
+    await waitFor(() => expect(body().queryByRole('dialog', { name: 'Customize' })).toBeNull())
 
-    // Two thirds do not fit beside a chart at its minimum: the preview wraps it; Escape cancels.
+    // Two more columns fit beside the chart at its minimum, one more does not: the preview wraps it; Escape cancels.
     end = dragEdge(left, -2.2)
+    await waitFor(() => expect(left).toHaveAttribute('aria-valuetext', '7 of 12 columns'))
+    await expect(rows()[0]).toEqual(['cash-flow', 'attention'])
+    const column = ((gridBox()?.width ?? 0) + 16) / 12
+    window.dispatchEvent(pointer('pointermove', end.x - column, end.y))
     await waitFor(() => expect(rows().slice(0, 2)).toEqual([['cash-flow'], ['attention']]))
     await userEvent.keyboard('{Escape}')
     await waitFor(() => expect(rows()[0]).toEqual(['cash-flow', 'attention']))
     window.dispatchEvent(pointer('pointerup', end.x, end.y))
-    await expect(savedLayout().widths).toEqual({ 'cash-flow': 6, attention: 6 })
+    await expect(savedLayout().widths).toEqual({ 'cash-flow': 7, attention: 5 })
 
-    // A chart's edge stops at half a row, however far it goes.
+    // A chart's edge stops at five columns, however far it goes.
     end = dragEdge(edge('Cash flow', 'right'), -6)
-    await expect(edge('Cash flow', 'right')).toHaveAttribute('aria-valuetext', 'Half')
+    await waitFor(() =>
+      expect(edge('Cash flow', 'right')).toHaveAttribute('aria-valuetext', '5 of 12 columns'),
+    )
+    await userEvent.keyboard('{Escape}')
     window.dispatchEvent(pointer('pointerup', end.x, end.y))
-    await expect(savedLayout().widths).toEqual({ 'cash-flow': 6, attention: 6 })
+    await expect(savedLayout().widths).toEqual({ 'cash-flow': 7, attention: 5 })
 
-    // By keyboard the edge is a range input over the widths, negative on the left edge so the left arrow widens:
-    // the right arrow steps Needs attention back to a third, its minimum, and Cash flow takes the room back.
+    // By keyboard the edge is a range input over the columns, negative on the left edge so the left arrow widens:
+    // the right arrow steps Needs attention back to a third, its minimum, and Cash flow takes the column back.
     const handle = edge('Needs attention', 'left')
-    await expect(handle).toHaveAttribute('min', '-3')
-    await expect(handle).toHaveAttribute('max', '0')
-    await expect(handle).toHaveValue('-1')
+    await expect(handle).toHaveAttribute('min', '-12')
+    await expect(handle).toHaveAttribute('max', '-4')
+    await expect(handle).toHaveValue('-5')
     // What the browser's own right arrow does to a range input; the test's keyboard does not step one.
-    fireEvent.change(handle, { target: { value: '0' } })
+    fireEvent.change(handle, { target: { value: '-4' } })
     await waitFor(() => expect(savedLayout().widths).toEqual({}))
     await expect(edge('Needs attention', 'left')).toHaveAttribute('aria-valuetext', 'A third')
-    await expect(edge('Cash flow', 'right')).toHaveAttribute('min', '1')
+    await expect(edge('Cash flow', 'right')).toHaveAttribute('min', '5')
   },
 }
 

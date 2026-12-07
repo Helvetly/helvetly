@@ -6500,6 +6500,7 @@
   "dashboardWidthHalf": "De helft",
   "dashboardWidthTwoThirds": "Twee derde",
   "dashboardWidthFull": "Hele rij",
+  "dashboardWidthColumns": "{count} van 12 kolommen",
   "dashboardMoveCardDown": "Verplaats {name} omlaag",
   "dashboardCardMoved": "{name} verplaatst naar positie {position} van {total}.",
   "dashboardResetLayout": "Indeling herstellen",

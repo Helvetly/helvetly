@@ -6499,6 +6499,7 @@
   "dashboardWidthHalf": "Metà",
   "dashboardWidthTwoThirds": "Due terzi",
   "dashboardWidthFull": "Riga intera",
+  "dashboardWidthColumns": "{count} colonne su 12",
   "dashboardMoveCardDown": "Sposta {name} verso il basso",
   "dashboardCardMoved": "{name} ora è in posizione {position} di {total}.",
   "dashboardResetLayout": "Ripristina disposizione",
