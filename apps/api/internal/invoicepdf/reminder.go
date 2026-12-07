@@ -204,7 +204,8 @@ func renderReminder(d Document, n Notice, pages int) ([]byte, int, error) {
 		block = append(block, r.l.PaymentReference+": "+ref)
 	}
 	block = append(block, "", w.SignOff, d.Seller.Name)
-	r.block(y, block)
+	y = r.block(y, block)
+	r.sepaQR(y, n.Amounts.Total, inv.Payment.Reference, "")
 	numbered := pdf.PageNo()
 
 	if d.Bill != nil {

@@ -1199,13 +1199,23 @@ export function revolutUsername(text: string): string | null {
   return /^[A-Za-z0-9._-]{3,32}$/.test(name) ? name : null
 }
 
-const swissIban = (iban: string) => /^(CH|LI)/.test(iban)
+export const offersPaymentQR = (country: string) => ['AT', 'DE', 'CH', 'LI'].includes(country)
+export const offersSEPAQR = (country: string) => country === 'AT' || country === 'DE'
+export const sepaPaymentIBAN = (iban: string) =>
+  /^(AT\d{18}|DE\d{20})$/.test(iban.replace(/\s/g, '').toUpperCase()) && ibanInfo(iban).valid
 
 /** Why the QR bill cannot be offered on an invoice in currency, or null when it can. */
 export function qrBillBlocker(settings: InvoiceSettings, currency: string): string | null {
+  if (!offersPaymentQR(settings.seller.country)) return translate('paymentQRUnavailableForCountry')
   if (!settings.qr_bill_enabled) return translate('turnedOffInTheInvoiceSettings')
   if (!settings.iban) return translate('addYourIBANInTheInvoiceSettingsFirst')
-  if (!swissIban(settings.iban)) return translate('needsASwissOrLiechtensteinIBANInTheInvoice')
+  if (offersSEPAQR(settings.seller.country)) {
+    if (!sepaPaymentIBAN(settings.iban)) return translate('sepaQRNeedsATorDEIBAN')
+    return currency === 'EUR' ? null : translate('sepaQRNeedsEUR')
+  }
+  const iban = ibanInfo(settings.iban)
+  if (!iban.valid || !iban.swiss) return translate('needsASwissOrLiechtensteinIBANInTheInvoice')
+  if (iban.qr && currency !== 'CHF') return translate('qrIbanRequiresCHF')
   if (!qrBillCurrency(currency)) return translate('onlyForCHFAndEURNot', { currency: currency })
   return null
 }

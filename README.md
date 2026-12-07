@@ -16,7 +16,13 @@ Each item below is implemented and covered by tests in this repository:
 - **Clients**: client records with contacts and files, numbered per workspace.
 - **Quotes and invoices**: drafts, gapless numbering per series and year, eight document types (invoice, partial,
   prepayment, debit note, corrected, credit note, proforma, self-billed), payments, sending by email with the PDF, a
-  Swiss QR bill page (QR-IBAN, QRR/SCOR), instalment schedules and plans, and dunning with fees and interest.
+  Swiss QR bill page for CH/LI (QR-IBAN, QRR/SCOR), SEPA payment QR for AT/DE EUR invoices with an AT or DE IBAN,
+  instalment schedules and plans, and dunning with fees and interest.
+- **Bank payments**: import a CAMT.053 or CAMT.054 XML statement from Invoices → Import bank payments.
+  A relay can post booked bank notifications to `POST /api/v1/invoices/bank-payments` with
+  `Authorization: Bearer <workspace API token>` scoped to `write:invoices` and send the CAMT XML as the
+  `application/xml` body (or a JSON object with an `xml` field). Matched credits post immediately. The response
+  reports each credit's outcome so the relay can surface transactions that need review.
 - **Expenses and documents**: receipts and a document store with SHA-256 deduplication per workspace.
 - **Books**: closed periods, an append-only, hash-chained audit log of financial events, a Swiss VAT return (figures,
   CSV, PDF and the eCH-0217 file the ESTV ePortal imports), and a double-entry journal with exports for Banana, bexio,

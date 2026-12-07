@@ -14,6 +14,7 @@ import (
 	"helvetly.com/api/internal/clients"
 	"helvetly.com/api/internal/invoicecalc"
 	"helvetly.com/api/internal/legalform"
+	"helvetly.com/api/internal/sepaqr"
 	"helvetly.com/api/internal/store"
 	"helvetly.com/api/internal/swissqr"
 )
@@ -413,15 +414,13 @@ func draftPayment(inv *store.Invoice, set Settings) {
 	if swissqr.IsQRIBAN(*set.IBAN) {
 		inv.Payment.ReferenceType = "QRR"
 	}
-	inv.Payment.QRBill = inv.PaymentMethods.QRBill && set.QRBillEnabled && qrBill(inv.Currency, *set.IBAN, inv.Payable())
+	inv.Payment.QRBill = usableMethods(inv.PaymentMethods, set, inv.Currency).QRBill && qrAmount(set.Seller.Country, inv.Payable())
 }
 
-// usableMethods keeps of the chosen methods those that can apply, the rule the editor shows: the QR bill when
-// enabled, with a Swiss or Liechtenstein IBAN, in one of its qrCurrencies; Revolut when enabled with a username. A choice that
-// cannot apply is dropped on every save and on issue, never kept hidden to refuse the issue later.
+// usableMethods keeps payment methods eligible for the seller, account and currency.
 func usableMethods(m store.PaymentMethods, set Settings, currency string) store.PaymentMethods {
 	return store.PaymentMethods{
-		QRBill:  m.QRBill && set.QRBillEnabled && set.IBAN != nil && slices.Contains(qrCurrencies(*set.IBAN), currency),
+		QRBill:  m.QRBill && set.QRBillEnabled && set.IBAN != nil && paymentQR(set.Seller.Country, *set.IBAN, currency),
 		Revolut: m.Revolut && set.RevolutEnabled && set.RevolutUsername != nil,
 	}
 }
@@ -455,9 +454,22 @@ func normaliseRevolut(v string) (string, string) {
 	return u, ""
 }
 
-// qrBill: a Swiss QR bill exists in qrCurrencies of a Swiss or Liechtenstein account, for an amount above 0.
-func qrBill(currency, iban string, payable invoicecalc.Money) bool {
-	return slices.Contains(qrCurrencies(iban), currency) && payable > 0
+func paymentQR(country, iban, currency string) bool {
+	switch country {
+	case "AT", "DE":
+		return sepaqr.Eligible(iban, currency)
+	case "CH", "LI":
+		return slices.Contains(qrCurrencies(iban), currency)
+	default:
+		return false
+	}
+}
+
+func qrAmount(country string, amount invoicecalc.Money) bool {
+	if country == "AT" || country == "DE" {
+		return sepaqr.ValidAmount(amount)
+	}
+	return amount > 0
 }
 
 // qrCurrencies: what a QR bill to the account may be in. SIX IG 2.4 (§2.8, §4.3.2, from 2026-11-14) allows a

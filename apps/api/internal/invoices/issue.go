@@ -216,7 +216,7 @@ func (s *Service) issueDraft(ctx context.Context, q store.Q, sess store.Session,
 		inv.Payment.ReferenceType, ref = paymentReference(*set.IBAN, year, seq)
 		inv.Payment.Reference = &ref
 		setInstalmentReferences(&inv, *set.IBAN, year, seq)
-		inv.Payment.QRBill = inv.PaymentMethods.QRBill && inv.Payable() > 0
+		inv.Payment.QRBill = inv.PaymentMethods.QRBill && qrAmount(set.Seller.Country, inv.Payable())
 		if inv.PaymentMethods.Revolut {
 			inv.Payment.RevolutURL = revolutURL(*set.RevolutUsername)
 		}
@@ -615,7 +615,7 @@ func (s *Service) document(inv store.Invoice, set Settings, draft bool, precedin
 		// Stored snapshots keep workspace/client roles; rendering needs the actual fiscal seller and buyer.
 		d.Seller, d.Buyer = d.Buyer, d.Seller
 	}
-	if inv.Payment.QRBill && inv.Payment.IBAN != nil {
+	if inv.Payment.QRBill && inv.Payment.IBAN != nil && swissqr.QRBill(*inv.Payment.IBAN) {
 		addr := func(p store.Party) swissqr.Address {
 			return swissqr.Address{Name: p.Name, Street: p.Street, Number: p.StreetNumber, Zip: p.Zip, City: p.City, Country: p.Country}
 		}

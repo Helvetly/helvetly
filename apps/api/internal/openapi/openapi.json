@@ -542,6 +542,33 @@
         "x-helvetly-write": true
       }
     },
+    "/api/v1/invoices/bank-payments": {
+      "post": {
+        "operationId": "import_bank_payments",
+        "tags": ["Invoices"],
+        "summary": "Reconcile booked CAMT bank credits",
+        "description": "Imports CAMT.053 or CAMT.054 and records uniquely matched booked credits. For webhook deliveries use a workspace bearer token scoped to write:invoices. The endpoint also accepts an application/xml body.",
+        "x-helvetly-write": true,
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": { "xml": { "type": "string" } },
+                "required": ["xml"],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Result for each credit with transaction details and its reconciliation status"
+          }
+        }
+      }
+    },
     "/api/v1/invoices/{id}": {
       "get": {
         "operationId": "get_invoice",
@@ -8533,7 +8560,8 @@
         "type": "object",
         "properties": {
           "qr_bill": {
-            "type": "boolean"
+            "type": "boolean",
+            "description": "Offer the local payment QR (Swiss QR bill or SEPA QR)."
           },
           "revolut": {
             "type": "boolean"
@@ -8554,7 +8582,8 @@
             "type": ["string", "null"]
           },
           "qr_bill": {
-            "type": "boolean"
+            "type": "boolean",
+            "description": "The PDF includes the local payment QR (Swiss QR bill or SEPA QR)."
           },
           "revolut_url": {
             "type": ["string", "null"]

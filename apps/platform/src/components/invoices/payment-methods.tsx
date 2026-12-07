@@ -8,6 +8,9 @@ import { toast } from 'sonner'
 
 import { translate } from '@/lib/i18n'
 import {
+  offersPaymentQR,
+  offersSEPAQR,
+  sepaPaymentIBAN,
   qrBillBlocker,
   revolutBlocker,
   type Invoice,
@@ -40,23 +43,22 @@ export function PaymentToggles({
 }) {
   const methods: Method[] = []
   const setup: { key: keyof PaymentMethods; label: string; tip: string }[] = []
+  const sepa = offersSEPAQR(settings.seller.country)
   const qrBill = {
     key: 'qr_bill' as const,
-    label: translate('qrBill'),
-    tip: translate('attachASwissQRBillPageTheClientScans'),
+    label: translate(sepa ? 'sepaQR' : 'qrBill'),
+    tip: translate(sepa ? 'sepaQRDescription' : 'attachASwissQRBillPageTheClientScans'),
   }
   const revolut = {
     key: 'revolut' as const,
     label: translate('revolut2'),
     tip: translate('printPayWithRevolutWithAQRCodeOf', { value1: settings.revolut_username ?? '' }),
   }
-  if (settings.qr_bill_enabled)
-    methods.push({ ...qrBill, blocker: qrBillBlocker(settings, currency) })
-  else
-    setup.push({
-      ...qrBill,
-      tip: 'Turn on the Swiss QR bill in the invoice settings to offer it.',
-    })
+  if (offersPaymentQR(settings.seller.country)) {
+    if (settings.qr_bill_enabled)
+      methods.push({ ...qrBill, blocker: qrBillBlocker(settings, currency) })
+    else setup.push(qrBill)
+  }
   if (settings.revolut_enabled) methods.push({ ...revolut, blocker: revolutBlocker(settings) })
   else
     setup.push({
@@ -124,7 +126,7 @@ export function PaymentToggles({
 /** Small marks in a list row for the methods an invoice offers; nothing for plain bank details. */
 export function PaymentMarks({ methods }: { methods: PaymentMethods }) {
   const marks = [
-    methods.qr_bill && { key: 'qr', label: translate('swissQRBill'), icon: <QrCode /> },
+    methods.qr_bill && { key: 'qr', label: translate('qrBill'), icon: <QrCode /> },
     methods.revolut && { key: 'revolut', label: translate('revolut2'), icon: <Smartphone /> },
   ].filter((mark) => mark !== false)
   if (marks.length === 0) return null
@@ -147,9 +149,11 @@ export function PaymentMarks({ methods }: { methods: PaymentMethods }) {
 
 /** Bank details always; the QR bill and the Revolut link (frozen on issue, copyable) when offered. */
 export function PaymentSummary({ payment }: { payment: Invoice['payment'] }) {
-  const parts = [payment.qr_bill && 'Swiss QR bill', payment.revolut_url && 'Revolut'].filter(
-    Boolean,
-  )
+  const parts = [
+    payment.qr_bill &&
+      translate(payment.iban && sepaPaymentIBAN(payment.iban) ? 'sepaQR' : 'swissQRBill'),
+    payment.revolut_url && 'Revolut',
+  ].filter(Boolean)
   return (
     <span className="flex min-w-0 items-center gap-1.5">
       <span className="shrink-0">

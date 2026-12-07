@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/json"
+	"maps"
 	"mime"
 	"net/http"
 	"slices"
@@ -27,7 +28,7 @@ func payable(inv store.Invoice) error {
 
 // recordPayment records p on inv (locked) and, when notify (nil: the workspace's setting), queues the client's
 // confirmation, sent once the transaction commits.
-func (s *Service) recordPayment(ctx context.Context, q store.Q, sess store.Session, inv store.Invoice, p store.Payment, notify *bool) error {
+func (s *Service) recordPayment(ctx context.Context, q store.Q, sess store.Session, inv store.Invoice, p store.Payment, notify *bool, auditDetails map[string]any) error {
 	if err := checkOpen(ctx, q, sess.Workspace.ID, p.PaidOn); err != nil {
 		return err
 	}
@@ -35,8 +36,10 @@ func (s *Service) recordPayment(ctx context.Context, q store.Q, sess store.Sessi
 	if err := q.CreatePayment(ctx, inv.ID, sess.User.ID, p); err != nil {
 		return err
 	}
-	if err := s.logEvent(ctx, q, sess, "payment.added", inv.ID, map[string]any{"number": deref(inv.Number), "payment_id": p.ID,
-		"amount": p.Amount, "paid_on": p.PaidOn, "method": p.Method}); err != nil {
+	payload := map[string]any{"number": deref(inv.Number), "payment_id": p.ID,
+		"amount": p.Amount, "paid_on": p.PaidOn, "method": p.Method}
+	maps.Copy(payload, auditDetails)
+	if err := s.logEvent(ctx, q, sess, "payment.added", inv.ID, payload); err != nil {
 		return err
 	}
 	if err := q.RefreshBalance(ctx, inv.ID, s.now()); err != nil {
@@ -138,7 +141,7 @@ func (s *Service) addPayment(w http.ResponseWriter, r *http.Request, sess store.
 		if pay.Amount > inv.AmountDue {
 			return validationFailed(map[string]string{"amount": "The amount exceeds what is due (" + inv.Currency + " " + inv.AmountDue.String() + ")."})
 		}
-		return s.recordPayment(ctx, q, sess, inv, pay, body.Notify)
+		return s.recordPayment(ctx, q, sess, inv, pay, body.Notify, nil)
 	})
 	if err != nil {
 		return err
@@ -183,7 +186,7 @@ func (s *Service) payDue(ctx context.Context, sess store.Session, id, on, method
 		if inv.AmountDue <= 0 {
 			return invalidState("Nothing is due on this invoice.")
 		}
-		return s.recordPayment(ctx, q, sess, inv, store.Payment{Amount: inv.AmountDue, PaidOn: on, Method: method}, notify)
+		return s.recordPayment(ctx, q, sess, inv, store.Payment{Amount: inv.AmountDue, PaidOn: on, Method: method}, notify, nil)
 	})
 }
 

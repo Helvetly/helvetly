@@ -48,6 +48,19 @@ test('turns the QR bill off, with the reason, where it cannot exist', async () =
   expect((await screen.findAllByText('Only for CHF and EUR, not USD.')).length).toBeGreaterThan(0)
 })
 
+test.each([
+  ['AT', 'AT611904300234573201', 'EUR', true],
+  ['DE', 'DE89370400440532013000', 'EUR', true],
+  ['AT', 'CH9300762011623852957', 'EUR', false],
+  ['AT', 'AT611904300234573201', 'CHF', false],
+])('offers SEPA QR in %s for %s in %s only when eligible', (country, iban, currency, enabled) => {
+  const settings = sampleSettings()
+  setup({ ...settings, iban, seller: { ...settings.seller, country } }, currency)
+  const toggle = screen.getByRole('checkbox', { name: 'SEPA payment QR' })
+  expect(toggle).toHaveProperty('disabled', !enabled)
+  expect(screen.queryByRole('checkbox', { name: 'QR bill' })).not.toBeInTheDocument()
+})
+
 test('offers to set up each method that is not enabled, Revolut included', () => {
   setup(sampleSettings({ qr_bill_enabled: false, revolut_enabled: false }))
   expect(screen.getByRole('link', { name: 'QR bill' })).toHaveAttribute(
@@ -66,14 +79,14 @@ test('marks a list row with the methods it offers, and nothing for bank details 
       <PaymentMarks methods={{ qr_bill: true, revolut: true }} />
     </TooltipProvider>,
   )
-  expect(screen.getByText('Swiss QR bill')).toBeInTheDocument()
+  expect(screen.getByText('QR bill')).toBeInTheDocument()
   expect(screen.getByText('Revolut')).toBeInTheDocument()
   rerender(
     <TooltipProvider>
       <PaymentMarks methods={{ qr_bill: false, revolut: false }} />
     </TooltipProvider>,
   )
-  expect(screen.queryByText('Swiss QR bill')).not.toBeInTheDocument()
+  expect(screen.queryByText('QR bill')).not.toBeInTheDocument()
 })
 
 test('the drawer shows the frozen Revolut link and copies it', async () => {
