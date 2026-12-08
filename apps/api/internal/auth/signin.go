@@ -23,13 +23,13 @@ type identity struct {
 }
 
 // signInIdentity finds or creates the person and opens a fresh session, in the caller's transaction.
-func (s *Service) signInIdentity(ctx context.Context, q store.Q, id identity, timezone, next string) (newSession, error) {
+func (s *Service) signInIdentity(ctx context.Context, q store.Q, id identity, timezone, browserLocale, next string) (newSession, error) {
 	user, created, err := s.upsertUser(ctx, q, id)
 	if err != nil {
 		return newSession{}, err
 	}
 	if created {
-		if err := q.QueueAdminAlert(ctx, signupAlert(user, id.provider, signInZone(timezone), s.now())); err != nil {
+		if err := q.QueueAdminAlert(ctx, signupAlert(user, id.provider, signInZone(timezone), browserLocale, s.now())); err != nil {
 			return newSession{}, err
 		}
 	}

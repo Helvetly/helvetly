@@ -28,7 +28,7 @@ func TestAdsSignupOnlyForNewAccountWithConsent(t *testing.T) {
 		var ns newSession
 		err := e.svc.db.Tx(ctx, func(q store.Q) error {
 			var err error
-			ns, err = e.svc.signInIdentity(ctx, q, identity{email: tc.email, provider: tc.provider, subject: tc.subject}, "", "/")
+			ns, err = e.svc.signInIdentity(ctx, q, identity{email: tc.email, provider: tc.provider, subject: tc.subject}, "", "", "/")
 			return err
 		})
 		if err != nil {
@@ -97,7 +97,7 @@ func TestAdsPaymentGrantRequiresANewWorkspaceAndFreshConsent(t *testing.T) {
 			var ns newSession
 			if err := e.svc.db.Tx(ctx, func(q store.Q) error {
 				var err error
-				ns, err = e.svc.signInIdentity(ctx, q, identity{provider: providerEmail, subject: email, email: email}, "UTC", "")
+				ns, err = e.svc.signInIdentity(ctx, q, identity{provider: providerEmail, subject: email, email: email}, "UTC", "", "")
 				return err
 			}); err != nil {
 				t.Fatal(err)

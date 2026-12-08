@@ -900,7 +900,10 @@ describe('the welcome', () => {
     await user.click(firstClient)
     await waitFor(() => expect(replace).toHaveBeenCalledWith('/clients?new=1'))
     expect(finished).toBe(1)
-    expect(acceptance).toEqual({ accepted_terms_version: termsVersion })
+    expect(acceptance).toEqual({
+      accepted_terms_version: termsVersion,
+      browser_locale: navigator.language,
+    })
   })
   test('finishing onboarding sends a new workspace to choose a plan', async () => {
     server.use(

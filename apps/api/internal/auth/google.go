@@ -41,6 +41,7 @@ type loginState struct {
 	Verifier      string `json:"v"`
 	Next          string `json:"x"`
 	Timezone      string `json:"z"`
+	BrowserLocale string `json:"b,omitempty"`
 	Expires       int64  `json:"e"`
 	LinkUserID    string `json:"u,omitempty"`
 	LinkSessionID string `json:"i,omitempty"`
@@ -90,7 +91,7 @@ func (s *Service) googleStart(w http.ResponseWriter, r *http.Request) {
 	}
 	q := r.URL.Query()
 	st := loginState{State: rand.Text(), Nonce: rand.Text(), Verifier: oauth2.GenerateVerifier(), Next: SafeNext(q.Get("next")),
-		Timezone: q.Get("timezone"), Expires: s.now().Add(loginTTL).Unix()}
+		Timezone: q.Get("timezone"), BrowserLocale: parseBrowserLocale(q.Get("browser_locale")), Expires: s.now().Add(loginTTL).Unix()}
 	sealed, err := s.seal(st)
 	if err != nil {
 		s.WriteError(w, r, err)
@@ -201,7 +202,7 @@ func (s *Service) completeGoogle(ctx context.Context, sealed, state, code string
 		}
 		var err error
 		ns, err = s.signInIdentity(ctx, q, identity{provider: providerGoogle, subject: claims.Subject, email: claims.Email,
-			name: claims.Name, picture: claims.Picture}, st.Timezone, st.Next)
+			name: claims.Name, picture: claims.Picture}, st.Timezone, st.BrowserLocale, st.Next)
 		return err
 	})
 	if err != nil {

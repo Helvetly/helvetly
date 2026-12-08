@@ -4,6 +4,8 @@ import (
 	"strings"
 	"time"
 
+	"golang.org/x/text/language"
+
 	"helvetly.com/api/internal/store"
 )
 
@@ -11,17 +13,18 @@ import (
 
 // signupAlert announces a new account. The workspace is still "My workspace" until its welcome is finished, which
 // sends setupAlert with the real name and country.
-func signupAlert(u store.User, provider, zone string, at time.Time) string {
+func signupAlert(u store.User, provider, zone, browserLocale string, at time.Time) string {
 	method := map[string]string{providerGoogle: "Google", providerEmail: "Email code"}[provider]
 	return alertLines("New sign-up",
 		"User", store.NameAndEmail(u.Name, u.Email),
 		"Method", method,
 		"Time", alertTime(at, zone),
-		"Time zone", zone)
+		"Time zone", zone,
+		"Browser locale", browserLocale)
 }
 
 // setupAlert announces a finished welcome: who (store.AlertWorkspace's lines), where and when.
-func setupAlert(who, country, zone, language string, signedUp *time.Time, at time.Time) string {
+func setupAlert(who, country, zone, language, browserLocale string, signedUp *time.Time, at time.Time) string {
 	signed := ""
 	if signedUp != nil {
 		signed = alertTime(*signedUp, zone)
@@ -30,8 +33,20 @@ func setupAlert(who, country, zone, language string, signedUp *time.Time, at tim
 		"Country", country,
 		"Time zone", zone,
 		"Language", language,
+		"Browser locale", browserLocale,
 		"Signed up", signed,
 		"Set up", alertTime(at, zone))
+}
+
+func parseBrowserLocale(value string) string {
+	if value == "" || len(value) > 255 {
+		return ""
+	}
+	tag, err := language.Parse(value)
+	if err != nil {
+		return ""
+	}
+	return tag.String()
 }
 
 // alertLines appends "label: value" pairs to the title, leaving out empty values.
