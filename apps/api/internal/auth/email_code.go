@@ -93,10 +93,11 @@ func (s *Service) ConsumeEmailCode(ctx context.Context, email, code string) (str
 
 func (s *Service) emailVerify(w http.ResponseWriter, r *http.Request) {
 	var in struct {
-		Email    string `json:"email"`
-		Code     string `json:"code"`
-		Next     string `json:"next"`
-		Timezone string `json:"timezone"`
+		Email         string `json:"email"`
+		Code          string `json:"code"`
+		Next          string `json:"next"`
+		Timezone      string `json:"timezone"`
+		BrowserLocale string `json:"browser_locale"`
 	}
 	if !s.Decode(w, r, &in) {
 		return
@@ -120,7 +121,7 @@ func (s *Service) emailVerify(w http.ResponseWriter, r *http.Request) {
 		if !ok {
 			return errCodeExpired
 		}
-		ns, err = s.signInIdentity(ctx, q, identity{provider: providerEmail, subject: email, email: email}, in.Timezone, in.Next)
+		ns, err = s.signInIdentity(ctx, q, identity{provider: providerEmail, subject: email, email: email}, in.Timezone, parseBrowserLocale(in.BrowserLocale), in.Next)
 		return err
 	})
 	if err != nil {

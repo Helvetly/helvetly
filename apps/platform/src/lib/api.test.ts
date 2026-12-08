@@ -1,4 +1,12 @@
-import { api, ApiError, getCsrfToken, request, setCsrfToken, setUnauthorizedHandler } from './api'
+import {
+  api,
+  ApiError,
+  getCsrfToken,
+  googleStartUrl,
+  request,
+  setCsrfToken,
+  setUnauthorizedHandler,
+} from './api'
 
 const error = (status: number, code: string) =>
   Response.json({ error: { code, message: code } }, { status })
@@ -9,6 +17,24 @@ afterEach(() => {
   vi.unstubAllGlobals()
   setCsrfToken('')
   setUnauthorizedHandler(() => {})
+})
+
+test('signup uses the full browser locale even when the interface language differs', async () => {
+  vi.stubGlobal('navigator', { language: 'fr-CH' })
+  const google = new URL(googleStartUrl('/'), window.location.origin)
+  expect(google.searchParams.get('browser_locale')).toBe('fr-CH')
+
+  const fetch = vi.fn<typeof globalThis.fetch>(async () => Response.json({}))
+  vi.stubGlobal('fetch', fetch)
+  await api.verifyEmailSignIn({
+    email: 'test@example.com',
+    code: '123456',
+    next: '/',
+    timezone: 'UTC',
+  })
+  const init = fetch.mock.calls[0]?.[1]
+  expect(new Headers(init?.headers).get('Accept-Language')).toBe('en')
+  expect(JSON.parse(String(init?.body))).toMatchObject({ browser_locale: 'fr-CH' })
 })
 
 test('does not replay a write into a session changed in another tab', async () => {

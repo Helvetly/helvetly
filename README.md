@@ -259,11 +259,12 @@ Use the Telegram Bot API's [getUpdates](https://core.telegram.org/bots/api#getup
 take `message.chat.id` from your own message (the chat type must be `private`). Keep the bot token in your
 deployment's secret store.
 
-The bot reports new accounts, Help & feedback submissions, Stripe subscription starts and cancellations,
-and Stripe disputes when Helvetly first records them as open. Messages are in Polish and contain internal
-IDs instead of email addresses, feedback text or screenshots. Keep `FEEDBACK_EMAIL` configured to receive
-the full reports. Alerts queue in PostgreSQL from the time the integration is enabled, retry for up to seven
-days and may arrive twice if delivery succeeds before the server can confirm it in the database.
+The bot reports new accounts, completed workspace setup, Help & feedback submissions, Stripe subscription
+starts and cancellations, and newly opened Stripe disputes. Sign-up and setup alerts include the browser's
+preferred locale (for example, `de-CH`) when available. Setup also reports the interface language.
+Keep `FEEDBACK_EMAIL` configured to receive full feedback reports. Alerts queue in PostgreSQL from the time the
+integration is enabled, retry for up to seven days and may arrive twice if delivery succeeds before the
+server can confirm it in the database.
 
 The same bot answers the operator's questions in that chat, and only there (messages from any other chat are
 ignored and logged without their text). Its commands are read-only aggregates: `/stats`, `/users`, `/workspaces`,

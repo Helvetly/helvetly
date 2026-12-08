@@ -125,6 +125,7 @@ export function googleStartUrl(next: string): string {
     next: localizedHref(next),
     login: localizedHref('/login'),
     timezone: browserTimeZone(),
+    browser_locale: navigator.language,
   })
   return `${API_PREFIX}/auth/google/start?${query}`
 }
@@ -145,7 +146,10 @@ export const api = {
   startEmailSignIn: (email: string) =>
     request<EmailCodeSent>('/auth/email/start', post({ email }, true)),
   verifyEmailSignIn: (body: { email: string; code: string; next: string; timezone: string }) =>
-    request<SignInResult>('/auth/email/verify', post(body, true)),
+    request<SignInResult>(
+      '/auth/email/verify',
+      post({ ...body, browser_locale: navigator.language }, true),
+    ),
   startPasskeySignIn: () =>
     request<Challenge<RequestOptionsJSON>>('/auth/passkey/start', post({}, true)),
   finishPasskeySignIn: (body: { challenge_id: string; response: unknown; next: string }) =>
@@ -160,7 +164,10 @@ export const api = {
   signOut: () => request<void>('/session', { method: 'DELETE' }),
   chooseFreePlan: () => request<void>('/billing/choose-free', { method: 'POST' }),
   finishOnboarding: (accepted_terms_version: string) =>
-    request<void>('/session/onboarded', post({ accepted_terms_version })),
+    request<void>(
+      '/session/onboarded',
+      post({ accepted_terms_version, browser_locale: navigator.language }),
+    ),
   passkeys: () => request<{ data: Passkey[] }>('/account/passkeys'),
   startPasskey: () => request<Challenge<CreationOptionsJSON>>('/account/passkeys/start', post({})),
   finishPasskey: (body: { challenge_id: string; name: string; response: unknown }) =>

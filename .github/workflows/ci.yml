@@ -373,7 +373,14 @@ jobs:
       - *pnpm
       - *node
       - if: steps.bundle.outputs.cache-hit != 'true'
-        run: pnpm install --frozen-lockfile && pnpm build:storybook
+        shell: bash
+        run: |
+          pnpm install --frozen-lockfile
+          log="$RUNNER_TEMP/storybook-build.log"
+          if pnpm build:storybook 2>&1 | tee "$log"; then exit 0; fi
+          grep -Eq 'Failed to fetch .* from Google Fonts' "$log" || exit 1
+          echo "::warning::Google Fonts download failed. Retrying the Storybook build once."
+          pnpm build:storybook
       - id: audit
         env:
           BASE: ${{ github.event_name == 'pull_request' && github.event.action != 'ready_for_review' && github.event.pull_request.base.sha || '' }}

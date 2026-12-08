@@ -40,7 +40,8 @@ func (e *env) mustGoogleSignIn(id fakeIdentity, query string) *browser {
 
 func TestGoogleSignIn(t *testing.T) {
 	e := newEnv(t)
-	b, loc := e.googleSignIn(ana, "next="+url.QueryEscape("/invoices?view=list")+"&timezone=Europe/Warsaw", nil)
+	e.svc.db.EnableAdminAlerts()
+	b, loc := e.googleSignIn(ana, "next="+url.QueryEscape("/invoices?view=list")+"&timezone=Europe/Warsaw&browser_locale=pl-PL", nil)
 	if loc != "/invoices?view=list" {
 		t.Fatalf("landing: %q", loc)
 	}
@@ -53,6 +54,9 @@ func TestGoogleSignIn(t *testing.T) {
 		t.Fatal("the first workspace is not in the browser's zone")
 	}
 
+	if n := e.count(`SELECT count(*) FROM admin_alerts WHERE message LIKE $1`, "%\nBrowser locale: pl-PL"); n != 1 {
+		t.Fatal("the Google signup alert is missing the browser locale")
+	}
 	// Signing in again: the same person and workspace, a new session.
 	again := e.mustGoogleSignIn(ana, "")
 	if e.cookie(again, sessionCookie) == e.cookie(b, sessionCookie) {

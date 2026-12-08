@@ -187,6 +187,7 @@ func (s *Service) finishOnboarding(w http.ResponseWriter, r *http.Request, sess 
 	}
 	var input struct {
 		AcceptedTermsVersion string `json:"accepted_terms_version"`
+		BrowserLocale        string `json:"browser_locale"`
 	}
 	if r.ContentLength != 0 && !s.Decode(w, r, &input) {
 		return
@@ -216,7 +217,7 @@ func (s *Service) finishOnboarding(w http.ResponseWriter, r *http.Request, sess 
 		if err != nil {
 			return err
 		}
-		return q.QueueAdminAlert(ctx, setupAlert(who, country, ws.Timezone, sess.User.Language, signedUp, now))
+		return q.QueueAdminAlert(ctx, setupAlert(who, country, ws.Timezone, sess.User.Language, parseBrowserLocale(input.BrowserLocale), signedUp, now))
 	})
 	if err != nil {
 		s.WriteError(w, r, err)
