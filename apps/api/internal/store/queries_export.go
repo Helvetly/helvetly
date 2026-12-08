@@ -224,6 +224,8 @@ func eachJSON(ctx context.Context, tx pgx.Tx, t ExportTable, id string, row func
 // ExportExcluded: tables neither export reads, each with the reason. TestExportCoversEveryTable fails on a table
 // that is in no export and not here.
 var ExportExcluded = map[string]string{
+	"ads_subscription_conversions": "temporary browser consent hashes and conversion IDs for advertising measurement",
+
 	"workspace_purges":           "deletion worker state, not business data",
 	"workspace_invitations":      "temporary invites, reissued when needed",
 	"workspace_billing":          "the software subscription and provider identifiers, not workspace business data",

@@ -68,7 +68,10 @@ are the reference.
   and the first successful email or Google registration. Its short-lived host-only marker carries a random conversion
   ID for deduplication, independent of the account, workspace and session. The Google Ads tag has no access to the
   platform page; analytics on ordinary pages denies advertising consent. Other installations and the portal do not
-  load this frame.
+  load this frame. A fresh consent also covers the first paid subscription. A new workspace stores a hash of
+  that browser’s consent identifier and a separate random transaction ID for up to 90 days. Only a confirmed
+  nonzero Stripe subscription payment qualifies. The owner’s consenting browser can send that ID on return
+  for ten minutes after first seeing it. The payment amount and billing identifiers stay out of the tag.
 - **Portal scope** (`internal/portalscope`): the one place that decides whose client portal a request is for. Every
   workspace has a slug (`portal_slugs`: its current one, plus every earlier one, which redirects pages to the current
   and is never given to another workspace, by a 302 that is never cached since a workspace may take an earlier slug back;

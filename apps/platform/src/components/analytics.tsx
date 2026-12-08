@@ -64,7 +64,13 @@ function PageAnalytics({ pathname }: { pathname: string }) {
   const userID = session?.analytics?.user_id ?? null
   const workspaceID = session?.analytics?.workspace_id ?? null
   const role = session?.role ?? null
-  const plan = subscriptionPlan(useLoadedBilling())
+  const billing = useLoadedBilling()
+  const plan = subscriptionPlan(billing)
+  const paid = billing?.ads_subscription_id
+  useEffect(() => {
+    if (signedIn && paid && window.location.origin === 'https://app.helvetly.com')
+      measureAds({ type: 'subscription', id: paid })
+  }, [signedIn, paid])
 
   // Before the page views below, so a page opened signed in already carries them; null again after signing out.
   useEffect(() => {

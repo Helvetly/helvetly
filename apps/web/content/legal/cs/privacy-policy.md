@@ -46,6 +46,8 @@ výhradně automatizovaně (nDSG čl. 21, GDPR čl. 22).
 
 **Volitelné měření reklam.** S vaším souhlasem může Google Ads propojit kliknutí na reklamu s novou registrací v Helvetly. Google obdrží identifikátor kliknutí, údaje o prohlížeči a síti a náhodný identifikátor konverze. Událost neobsahuje e-mailovou adresu ani obsah pracovního prostoru. Google používá vlastní atribuční cookies (`_gcl_*`). Helvetly ukládá vaši volbu na 180 dní a značku registrace nejvýše na deset minut. Souhlas můžete odmítnout nebo odvolat v části „Měření reklam“ v zápatí webu (čl. 6 odst. 1 písm. a GDPR).
 
+Pokud souhlasíte také s měřením první platby za předplatné, Helvetly propojí náhodný identifikátor souhlasu tohoto prohlížeče s vaším novým pracovním prostorem nejdéle na 90 dní. Po potvrzení platby službou Stripe může prohlížeč odeslat společnosti Google samostatný náhodný identifikátor konverze. Částka a platební údaje zůstávají u Helvetly a poskytovatele platebních služeb.
+
 **Statistiky návštěv bez cookies.** Web používá také Ahrefs Web Analytics (Ahrefs Pte. Ltd., Singapur) k počítání návštěv a zjišťování, které stránky a vyhledávací dotazy přivádějí návštěvníky. Neukládá žádné cookies ani nic jiného ve vašem prohlížeči. Ahrefs dostává adresu stránky, odkazující stránku, prohlížeč, typ zařízení a jazyk a IP adresu, kterou používá jen k určení země a neukládá ji (oprávněný zájem, čl. 6 odst. 1 písm. f; předání na základě standardních smluvních doložek). Zablokováním skriptů v prohlížeči jej vypnete.
 
 **Cookies a úložiště prohlížeče.** Web (www.helvetly.com) používá Google Analytics 4 k počítání
@@ -190,4 +192,4 @@ a pravidelně zálohované.
 
 ## 10. Změny
 
-Změny zveřejňujeme zde s datem. Poslední změna: 1. prosince 2026.
+Změny zveřejňujeme zde s datem. Poslední změna: 8. prosince 2026.

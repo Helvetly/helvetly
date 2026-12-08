@@ -47,6 +47,8 @@ geen besluiten over je uitsluitend op geautomatiseerde wijze (nDSG art. 21, GDPR
 
 **Optionele advertentiemeting.** Met je toestemming kan Google Ads een advertentieklik koppelen aan een nieuwe Helvetly-registratie. Google ontvangt de klik-ID, browser- en netwerkgegevens en een willekeurige conversie-ID. Het evenement bevat geen e-mailadres of werkruimtegegevens. Google gebruikt eigen attributiecookies (`_gcl_*`). Helvetly bewaart je keuze 180 dagen en de registratiemarkering maximaal tien minuten. Via ‘Advertentiemeting’ onderaan de website kun je toestemming weigeren of intrekken (art. 6 lid 1 onder a AVG).
 
+Als je ook toestemming geeft om je eerste abonnementsbetaling te meten, koppelt Helvetly een willekeurige toestemmingscode van deze browser maximaal 90 dagen aan je nieuwe werkruimte. Zodra Stripe de betaling bevestigt, kan je browser een aparte willekeurige conversie-ID naar Google sturen. Het bedrag en de betaalgegevens blijven bij Helvetly en de betaaldienstverlener.
+
 **Bezoekstatistieken zonder cookies.** De website gebruikt ook Ahrefs Web Analytics (Ahrefs Pte. Ltd., Singapore) om bezoeken te tellen en te zien welke pagina's en zoekopdrachten bezoekers brengen. Het plaatst geen cookies en slaat niets op in je browser. Ahrefs ontvangt het paginaadres, de verwijzende pagina, browser, apparaattype en taal, en het IP-adres, dat alleen wordt gebruikt om het land te bepalen en niet wordt opgeslagen (gerechtvaardigd belang, art. 6(1)(f); doorgifte op basis van modelcontractbepalingen). Als je scripts in je browser blokkeert, staat het uit.
 
 **Cookies en browseropslag.** De website (www.helvetly.com) gebruikt Google Analytics 4 om bezoeken
@@ -199,4 +201,4 @@ regelmatig geback-upt.
 
 ## 10. Wijzigingen
 
-We publiceren wijzigingen hier met hun datum. Laatst gewijzigd: 1 december 2026.
+We publiceren wijzigingen hier met hun datum. Laatst gewijzigd: 8 december 2026.

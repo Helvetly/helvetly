@@ -309,6 +309,15 @@ func (s *Service) overview(w http.ResponseWriter, r *http.Request, sess store.Se
 			out["discount"] = b.Discount
 		}
 	}
+	if grant := auth.PaidAdsGrant(r); grant != "" && s.publicURL == "https://app.helvetly.com" && s.enabled && sess.Role == "owner" {
+		id, err := s.db.AdsSubscriptionID(r.Context(), sess.Workspace.ID, grant, now)
+		if err != nil {
+			return err
+		}
+		if id != "" {
+			out["ads_subscription_id"] = id
+		}
+	}
 	auth.WriteJSON(w, http.StatusOK, map[string]any{"data": out})
 	return nil
 }

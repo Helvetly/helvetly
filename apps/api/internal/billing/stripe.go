@@ -328,6 +328,40 @@ func (p price) planAndInterval() (plan, interval string) {
 	return planOfKey(p.LookupKey)
 }
 
+// A trial, credit balance or invoice marked paid off Stripe does not prove a subscription charge.
+type subscriptionInvoice struct {
+	Status     string `json:"status"`
+	Customer   string `json:"customer"`
+	AmountPaid int64  `json:"amount_paid"`
+	Parent     struct {
+		Type                string `json:"type"`
+		SubscriptionDetails struct {
+			Subscription string `json:"subscription"`
+		} `json:"subscription_details"`
+	} `json:"parent"`
+	Payments struct {
+		Data []struct {
+			AmountPaid int64  `json:"amount_paid"`
+			Status     string `json:"status"`
+			Payment    struct {
+				Type string `json:"type"`
+			} `json:"payment"`
+		} `json:"data"`
+	} `json:"payments"`
+}
+
+func (i subscriptionInvoice) collected() bool {
+	if i.Status != "paid" || i.AmountPaid <= 0 || i.Customer == "" || i.Parent.Type != "subscription_details" || i.Parent.SubscriptionDetails.Subscription == "" {
+		return false
+	}
+	for _, p := range i.Payments.Data {
+		if p.Status == "paid" && p.AmountPaid > 0 && (p.Payment.Type == "payment_intent" || p.Payment.Type == "charge") {
+			return true
+		}
+	}
+	return false
+}
+
 type invoice struct {
 	ID               string `json:"id"`
 	Number           string `json:"number"`

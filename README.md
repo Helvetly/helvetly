@@ -295,7 +295,7 @@ in `offer_audit`. `GET /api/v1/public/offers/current` serves the current prices 
 limits count per UTC calendar month (a trial's, for the whole trial) in `usage_events`, one row per counted operation
 (an issued invoice, an expense's first save, a sent signature package), kept when the record is deleted; drafts,
 quotes, clients, products and engagements count what exists. Without billing, no plan limit applies. The webhook endpoint is `<PUBLIC_URL>/api/webhooks/stripe`.
-Subscribe it to `checkout.session.completed`, `checkout.session.async_payment_succeeded`, `customer.subscription.*`,
+Subscribe it to `checkout.session.completed`, `checkout.session.async_payment_succeeded`, `invoice.payment_succeeded`, `customer.subscription.*`,
 `charge.dispute.created`, `charge.dispute.updated`, `charge.dispute.closed` and `charge.refunded`. An opened dispute
 alerts the owners and admins; a lost one ends the subscription it paid at once, or takes back the AI token pack's
 tokens (those not spent yet). A full refund takes back a pack's unspent tokens, a partial one that share; a refunded subscription payment

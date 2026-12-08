@@ -47,6 +47,8 @@ beslut om dig enbart automatiserat (nDSG art. 21, GDPR art. 22).
 
 **Valfri annonsmätning.** Med ditt samtycke kan Google Ads koppla ett annonsklick till en ny registrering hos Helvetly. Google får klickets identifierare, webbläsar- och nätverksuppgifter samt ett slumpmässigt konverterings-ID. Händelsen innehåller ingen e-postadress eller information från arbetsytan. Google använder förstapartskakor för tillskrivning (`_gcl_*`). Helvetly sparar ditt val i 180 dagar och registreringsmarkören i högst tio minuter. Du kan neka eller återkalla samtycket under Annonsmätning i sidfoten (artikel 6.1 a i GDPR).
 
+Om du också samtycker till mätning av din första abonnemangsbetalning kopplar Helvetly en slumpmässig samtyckeskod för den här webbläsaren till din nya arbetsyta i högst 90 dagar. När Stripe har bekräftat betalningen kan webbläsaren skicka ett separat slumpmässigt konverterings-ID till Google. Beloppet och betalningsuppgifterna stannar hos Helvetly och dess betaltjänstleverantör.
+
 **Besöksstatistik utan cookies.** Webbplatsen använder också Ahrefs Web Analytics (Ahrefs Pte. Ltd., Singapore) för att räkna besök och se vilka sidor och sökningar som ger besökare. Den sätter inga cookies och sparar ingenting i din webbläsare. Ahrefs får sidans adress, den hänvisande sidan, webbläsare, enhetstyp och språk samt IP-adressen, som bara används för att härleda landet och inte lagras (berättigat intresse, art. 6.1 f; överföring enligt standardavtalsklausuler). Om du blockerar skript i webbläsaren stängs den av.
 
 **Cookies och webbläsarlagring.** Webbplatsen (www.helvetly.com) använder Google Analytics 4 för
@@ -195,4 +197,4 @@ kvitton mot radering (S3 Object Lock); lagrade uppgifter krypteras och säkerhet
 
 ## 10. Ändringar
 
-Vi publicerar ändringar här med datum. Senast ändrad: 1 december 2026.
+Vi publicerar ändringar här med datum. Senast ändrad: 8 december 2026.

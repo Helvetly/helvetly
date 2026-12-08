@@ -26,3 +26,17 @@ it('loads the frame only after consent and removes it on cleanup', () => {
   cleanup?.()
   expect(document.querySelector('iframe')).toBeNull()
 })
+
+it('keeps the conversion frame alive across React cleanup and sends once per document', () => {
+  document.cookie = 'helvetly_ads=yes; Path=/'
+  const event = { type: 'signup', id: 'ABCDEFGHIJKLMNOPQRSTUVWXYZ' } as const
+  const cleanup = measureAds(event)
+  const frame = document.querySelector('iframe')
+  expect(frame).not.toBeNull()
+  cleanup?.()
+  measureAds(event)
+  expect([...document.querySelectorAll('iframe')]).toEqual([frame])
+  document.cookie = 'helvetly_ads=no; Path=/'
+  window.dispatchEvent(new Event('focus'))
+  expect(document.querySelector('iframe')).toBeNull()
+})

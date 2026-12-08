@@ -211,3 +211,49 @@ func TestAccountUpdatedFromTheConnectEndpoint(t *testing.T) {
 		t.Fatalf("accounts: %v", got)
 	}
 }
+
+func TestFirstPaidAdsSubscription(t *testing.T) {
+	e := newEnv(t, true)
+	owner := e.workspace()
+	ctx := t.Context()
+	now := e.svc.now()
+	const conversion = "ABCDEFGHIJKLMNOPQRSTUVWXYZ"
+	if err := e.st.StartAdsSubscription(ctx, owner.workspace, "consent", conversion, now.Add(90*24*time.Hour)); err != nil {
+		t.Fatal(err)
+	}
+	e.stripe.put("sub_ad", owner.workspace, "cus_ad", "active", "price_pm")
+	payment := map[string]any{"status": "paid", "amount_paid": 100, "payment": map[string]any{"type": "payment_intent"}}
+	inv := map[string]any{"id": "in_ad", "customer": "cus_ad", "status": "paid", "amount_paid": 0, "parent": map[string]any{"type": "subscription_details", "subscription_details": map[string]any{"subscription": "sub_ad"}}, "payments": map[string]any{"data": []any{payment}}}
+	e.stripe.invoices["in_ad"] = inv
+	fire := func(id string) {
+		t.Helper()
+		if code := e.event(id, "invoice.payment_succeeded", map[string]any{"id": "in_ad"}); code != 200 {
+			t.Fatalf("payment event: %d", code)
+		}
+	}
+	check := func(grant, want string, at time.Time) {
+		t.Helper()
+		got, err := e.st.AdsSubscriptionID(ctx, owner.workspace, grant, at)
+		if err != nil || got != want {
+			t.Fatalf("conversion = %q, %v; want %q", got, err, want)
+		}
+	}
+	fire("trial")
+	check("consent", "", now)
+	inv["amount_paid"] = 100
+	inv["customer"] = "cus_other"
+	fire("wrong_customer")
+	check("consent", "", now)
+	inv["customer"] = "cus_ad"
+	payment["payment"] = map[string]any{"type": "payment_record"}
+	fire("off_stripe")
+	check("consent", "", now)
+	payment["payment"] = map[string]any{"type": "payment_intent"}
+	fire("paid")
+	fire("paid")
+	fire("renewal")
+	check("other-browser", "", now)
+	check("consent", conversion, now)
+	check("consent", conversion, now.Add(time.Minute))
+	check("consent", "", now.Add(11*time.Minute))
+}
