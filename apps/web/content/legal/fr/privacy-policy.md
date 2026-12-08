@@ -57,6 +57,8 @@ automatisée (art. 21 nLPD, art. 22 RGPD).
 
 **Mesure publicitaire facultative.** Avec votre accord, Google Ads peut relier un clic publicitaire à la création d’un compte Helvetly. Google reçoit l’identifiant du clic, des informations sur le navigateur et le réseau, ainsi qu’un identifiant de conversion aléatoire. L’événement ne contient ni adresse e-mail ni contenu de l’espace de travail. Google utilise des cookies internes d’attribution (`_gcl_*`). Helvetly conserve votre choix pendant 180 jours et le marqueur d’inscription pendant dix minutes au maximum. Vous pouvez refuser ou retirer votre consentement sous « Mesure publicitaire » en bas de page (art. 6, par. 1, let. a RGPD).
 
+Si vous acceptez aussi la mesure du premier paiement de votre abonnement, Helvetly associe un identifiant de consentement aléatoire de ce navigateur à votre nouvel espace de travail pendant 90 jours au maximum. Une fois le paiement confirmé par Stripe, votre navigateur peut envoyer à Google un identifiant de conversion aléatoire distinct. Le montant et les données de paiement restent chez Helvetly et son prestataire de paiement.
+
 **Statistiques de visite sans cookies.** Le site utilise aussi Ahrefs Web Analytics (Ahrefs Pte. Ltd., Singapour) pour compter les visites et voir quelles pages et recherches amènent des visiteurs. Il ne dépose aucun cookie et n’enregistre rien dans votre navigateur. Ahrefs reçoit l’adresse de la page, la page de provenance, le navigateur, le type d’appareil et la langue, ainsi que l’adresse IP, utilisée uniquement pour déterminer le pays et non conservée (intérêt légitime, art. 6, par. 1, let. f ; transfert sur la base des clauses contractuelles types). Le blocage des scripts dans votre navigateur le désactive.
 
 **Cookies et stockage du navigateur.** Le site (www.helvetly.com) utilise Google Analytics 4 pour
@@ -232,4 +234,4 @@ Lock) ; données au repos chiffrées et sauvegardées régulièrement.
 
 ## 10. Modifications
 
-Nous publions ici les modifications avec leur date. Dernière modification : 1er décembre 2026.
+Nous publions ici les modifications avec leur date. Dernière modification : 8 décembre 2026.

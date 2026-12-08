@@ -137,6 +137,9 @@ func (q Q) SetUserLanguage(ctx context.Context, userID, language string) error {
 // ---- sessions ----
 
 func (q Q) CreateSession(ctx context.Context, id, tokenHash, csrfToken, userID, workspaceID string, now, expires time.Time) error {
+	if _, err := q.db.Exec(ctx, `DELETE FROM ads_subscription_conversions WHERE expires_at < $1`, now); err != nil {
+		return err
+	}
 	// Expired sessions are never read again: each sign-in clears them, like the codes and passkey challenges.
 	if _, err := q.db.Exec(ctx, `DELETE FROM sessions WHERE expires_at < $1`, now); err != nil {
 		return err

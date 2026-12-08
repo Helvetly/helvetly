@@ -385,3 +385,28 @@ func (q Q) SetPendingPlan(ctx context.Context, workspaceID, plan, interval strin
 		WHERE workspace_id = $1`, workspaceID, plan, interval, at)
 	return err
 }
+
+// A consented new workspace has one random Ads transaction ID across all Stripe retries and renewals.
+func (q Q) StartAdsSubscription(ctx context.Context, workspace, grant, id string, until time.Time) error {
+	_, err := q.db.Exec(ctx, `INSERT INTO ads_subscription_conversions (workspace_id,consent_hash,transaction_id,expires_at)
+        VALUES ($1,$2,$3,$4) ON CONFLICT (workspace_id) DO NOTHING`, workspace, grant, id, until)
+	return err
+}
+
+func (q Q) MarkAdsSubscriptionPaid(ctx context.Context, workspace string, now time.Time) error {
+	_, err := q.db.Exec(ctx, `UPDATE ads_subscription_conversions SET paid=true
+        WHERE workspace_id=$1 AND NOT paid AND expires_at>$2`, workspace, now)
+	return err
+}
+
+// The same browser can retry a confirmed payment for ten minutes after it first sees it.
+func (q Q) AdsSubscriptionID(ctx context.Context, workspace, grant string, now time.Time) (string, error) {
+	var id string
+	err := q.db.QueryRow(ctx, `UPDATE ads_subscription_conversions SET expires_at=LEAST(expires_at,$4)
+        WHERE workspace_id=$1 AND consent_hash=$2 AND paid AND expires_at>$3 RETURNING transaction_id`,
+		workspace, grant, now, now.Add(10*time.Minute)).Scan(&id)
+	if errors.Is(err, ErrNotFound) {
+		return "", nil
+	}
+	return id, err
+}

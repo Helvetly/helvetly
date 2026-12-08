@@ -47,6 +47,12 @@ export function AdsPreferences() {
       'helvetly_ads=' +
       (yes ? 'yes' : 'no') +
       '; Domain=helvetly.com; Path=/; Max-Age=15552000; Secure; SameSite=Lax'
+    // A new choice invalidates any previous payment grant. Older consent covered signup only.
+    document.cookie =
+      'helvetly_paid_ads=' +
+      (yes ? crypto.randomUUID() : '') +
+      '; Domain=helvetly.com; Path=/; Secure; SameSite=Lax; Max-Age=' +
+      (yes ? '15552000' : '0')
     if (!yes) {
       for (const cookie of document.cookie.split('; ')) {
         const name = cookie.split('=')[0]

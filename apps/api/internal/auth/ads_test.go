@@ -74,3 +74,42 @@ func TestAdsFrameIsIsolatedAndRequiresConsent(t *testing.T) {
 		}
 	}
 }
+
+func TestAdsPaymentGrantRequiresANewWorkspaceAndFreshConsent(t *testing.T) {
+	e := newEnv(t)
+	e.svc.cfg.PublicURL = "https://app.helvetly.com"
+	e.svc.cfg.Stripe.SecretKey = "sk_test_fixture"
+	for _, tc := range []struct {
+		name, host, signup, payment string
+		want                        bool
+	}{
+		{"new-consent", "app.helvetly.com", "yes", "ffe6818c-e07e-4cec-8a6c-95e3d2a2504f", true},
+		{"legacy", "app.helvetly.com", "yes", "", false},
+		{"declined", "app.helvetly.com", "no", "ffe6818c-e07e-4cec-8a6c-95e3d2a2504f", false},
+		{"self-hosted", "other.example", "yes", "ffe6818c-e07e-4cec-8a6c-95e3d2a2504f", false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			r := httptest.NewRequest("GET", "https://"+tc.host+"/", nil)
+			r.AddCookie(&http.Cookie{Name: "helvetly_ads", Value: tc.signup})
+			r.AddCookie(&http.Cookie{Name: "helvetly_paid_ads", Value: tc.payment})
+			ctx := withSessionClient(r)
+			email := tc.name + "@example.com"
+			var ns newSession
+			if err := e.svc.db.Tx(ctx, func(q store.Q) error {
+				var err error
+				ns, err = e.svc.signInIdentity(ctx, q, identity{provider: providerEmail, subject: email, email: email}, "UTC", "")
+				return err
+			}); err != nil {
+				t.Fatal(err)
+			}
+			now := e.svc.now()
+			if err := e.svc.db.MarkAdsSubscriptionPaid(ctx, ns.newWorkspace, now); err != nil {
+				t.Fatal(err)
+			}
+			got, err := e.svc.db.AdsSubscriptionID(ctx, ns.newWorkspace, hashSecret(tc.payment), now)
+			if err != nil || (got != "") != tc.want {
+				t.Fatalf("got %q, %v, want payment grant %v", got, err, tc.want)
+			}
+		})
+	}
+}

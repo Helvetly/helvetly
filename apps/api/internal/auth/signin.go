@@ -34,6 +34,12 @@ func (s *Service) signInIdentity(ctx context.Context, q store.Q, id identity, ti
 		}
 	}
 	ns, err := s.signInUser(ctx, q, user, timezone, next)
+	if err == nil && created && ns.newWorkspace != "" && s.cfg.BillingEnabled() && s.cfg.PublicURL == "https://app.helvetly.com" {
+		client, _ := ctx.Value(sessionClientKey{}).(sessionClient)
+		if client.paidAdsGrant != "" {
+			err = q.StartAdsSubscription(ctx, ns.newWorkspace, client.paidAdsGrant, rand.Text(), s.now().Add(90*24*time.Hour))
+		}
+	}
 	ns.createdAccount = created
 	return ns, err
 }
@@ -44,12 +50,14 @@ func (s *Service) signInUser(ctx context.Context, q store.Q, user store.User, ti
 	if err := q.LockAccount(ctx, user.ID); err != nil {
 		return newSession{}, err
 	}
+	newWorkspace := ""
 	wsID, err := q.HomeWorkspace(ctx, user.ID)
 	if errors.Is(err, store.ErrNotFound) {
 		now := s.now()
 		wsID, err = s.joinInvited(ctx, q, user, now)
 		if err == nil && wsID == "" {
 			wsID = NewID("wsp")
+			newWorkspace = wsID
 			if err = q.CreateWorkspace(ctx, store.Workspace{ID: wsID, Name: "My workspace"}, signInZone(timezone), now); err == nil {
 				err = q.AddMember(ctx, wsID, user.ID, "owner", now)
 			}
@@ -67,7 +75,9 @@ func (s *Service) signInUser(ctx context.Context, q store.Q, user store.User, ti
 		err := q.CreateFactorChallenge(ctx, hashSecret(challenge), user.ID, wsID, SafeNext(next), s.now())
 		return newSession{challenge: challenge}, err
 	}
-	return s.createSession(ctx, q, user.ID, wsID)
+	ns, err := s.createSession(ctx, q, user.ID, wsID)
+	ns.newWorkspace = newWorkspace
+	return ns, err
 }
 
 // joinInvited accepts the address's open invitations, newest first; it returns the newest joined workspace, "" if none.

@@ -1,6 +1,5 @@
 const endpoint = 'https://api.helvetly.com/api/v1/public/ads/measurement'
 const apiOrigin = new URL(endpoint).origin
-const marker = '__Host-helvetly_signup'
 export const adsAllowed = () => document.cookie.split('; ').includes('helvetly_ads=yes')
 
 export function adClick(search: string) {
@@ -13,47 +12,49 @@ export function adClick(search: string) {
   return click.toString()
 }
 
+export const paidAdsAllowed = () =>
+  adsAllowed() && /(?:^|; )helvetly_paid_ads=[a-f0-9-]{36}(?:;|$)/.test(document.cookie)
+
 export function adsSignupId() {
   return document.cookie.match(/(?:^|; )__Host-helvetly_signup=([A-Z2-7]{26})(?:;|$)/)?.[1]
 }
 
 /** The Google script runs on a separate origin with no access to either parent page. */
 export function measureAds(
-  event: { type: 'signup'; id: string } | { type: 'landing'; click: string },
+  event: { type: 'signup' | 'subscription'; id: string } | { type: 'landing'; click: string },
 ) {
-  if (!adsAllowed()) return
+  const allowed = () => (event.type === 'subscription' ? paidAdsAllowed() : adsAllowed())
+  if (!allowed()) return
+  const conversion = event.type !== 'landing'
+  if (conversion && !/^[A-Z2-7]{26}$/.test(event.id)) return
+  const frameId = conversion ? 'helvetly-ads-' + event.type + '-' + event.id : ''
+  if (frameId && document.getElementById(frameId)) return
   const frame = document.createElement('iframe')
+  if (frameId) frame.id = frameId
   frame.hidden = true
   frame.title = 'Google Ads'
   frame.referrerPolicy = 'no-referrer'
-  frame.addEventListener('load', () => {
-    if (adsAllowed())
-      frame.contentWindow?.postMessage(
-        event.type === 'signup' ? event : { type: 'landing' },
-        apiOrigin,
-      )
-  })
-  const confirmed = (ack: MessageEvent) => {
-    if (
-      event.type === 'signup' &&
-      ack.origin === apiOrigin &&
-      ack.source === frame.contentWindow &&
-      ack.data?.type === 'signup-sent' &&
-      ack.data.id === event.id &&
-      adsSignupId() === event.id
-    ) {
-      document.cookie = marker + '=; Path=/; Secure; SameSite=Lax; Max-Age=0'
-      cleanup()
-    }
-  }
-  const cleanup = () => {
-    window.removeEventListener('message', confirmed)
-    frame.remove()
-  }
-  window.addEventListener('message', confirmed)
+  frame.addEventListener(
+    'load',
+    () => {
+      if (allowed())
+        frame.contentWindow?.postMessage(conversion ? event : { type: 'landing' }, apiOrigin)
+    },
+    { once: true },
+  )
   frame.src = endpoint + (event.type === 'landing' ? '?' + event.click : '')
   document.body.append(frame)
-  return cleanup
+  // Removing a conversion frame on dispatch or a React unmount aborts the tag's outstanding requests.
+  // A reload may retry the same transaction ID while its server-issued marker is valid.
+  if (!conversion) return () => frame.remove()
+  const onFocus = () => {
+    if (allowed()) return
+    frame.remove()
+    window.removeEventListener('focus', onFocus)
+    window.removeEventListener('ads-choice', onFocus)
+  }
+  window.addEventListener('focus', onFocus)
+  window.addEventListener('ads-choice', onFocus)
 }
 
 // GA4 on ordinary pages cannot grant advertising consent. Only the isolated measurement frame may do so.

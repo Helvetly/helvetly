@@ -52,15 +52,15 @@ test('only consented, server-marked registrations from the platform send the exa
   const [command, type, fields] = f.events()[0]
   assert.equal(command, 'event')
   assert.equal(type, 'conversion')
-  const { event_callback, ...payload } = fields
-  assert.deepEqual(payload, {
-    send_to: 'AW-18597239844/j6ZeCP7liMAdEKS47aNF',
-    value: 1,
-    currency: 'CHF',
-    transaction_id: id,
-  })
-  event_callback()
-  assert.deepEqual(f.acknowledgements, [{ type: 'signup-sent', id, origin: app }])
+  assert.deepEqual(
+    { ...fields },
+    {
+      send_to: 'AW-18597239844/j6ZeCP7liMAdEKS47aNF',
+      value: 1,
+      currency: 'CHF',
+      transaction_id: id,
+    },
+  )
 })
 
 test('landing clicks never emit a registration and withdrawing consent before load suppresses the event', () => {
@@ -77,4 +77,22 @@ test('landing clicks never emit a registration and withdrawing consent before lo
   withdrawn.document.cookie = 'helvetly_ads=no'
   withdrawn.loaders[0].onload()
   assert.equal(withdrawn.events().length, 0)
+})
+
+test('subscription uses its own action only with the additional payment consent', () => {
+  const f = frame()
+  f.send(app, { type: 'subscription', id })
+  assert.equal(f.loaders.length, 0)
+  f.document.cookie += '; helvetly_paid_ads=1a934ce5-5436-4c65-8387-7459d738924d'
+  f.send(app, { type: 'subscription', id })
+  f.loaders[0].onload()
+  assert.deepEqual(
+    { ...f.events()[0][2] },
+    {
+      send_to: 'AW-18597239844/I0mCCPyb78cdEKS47aNF',
+      value: 0,
+      currency: 'CHF',
+      transaction_id: id,
+    },
+  )
 })

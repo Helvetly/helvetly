@@ -112,6 +112,7 @@ func (s *Service) handleEvent(ctx context.Context, ev event) error {
 		return nil // nothing billing could read again
 	}
 	var subID string
+	var paid subscriptionInvoice
 	switch ev.Type {
 	case "checkout.session.completed", "checkout.session.async_payment_succeeded":
 		var cs checkoutSession
@@ -124,6 +125,14 @@ func (s *Service) handleEvent(ctx context.Context, ev event) error {
 		if cs.Mode == "subscription" {
 			subID = cs.Subscription
 		}
+	case "invoice.payment_succeeded":
+		if err := s.stripe.Call(ctx, http.MethodGet, "/v1/invoices/"+url.PathEscape(obj.ID), url.Values{"expand[]": {"payments"}}, "", &paid); err != nil {
+			return err
+		}
+		if !paid.collected() {
+			return nil
+		}
+		subID = paid.Parent.SubscriptionDetails.Subscription
 	case "customer.subscription.created", "customer.subscription.updated", "customer.subscription.deleted",
 		"customer.subscription.paused", "customer.subscription.resumed", "customer.subscription.trial_will_end":
 		subID = obj.ID
@@ -144,7 +153,7 @@ func (s *Service) handleEvent(ctx context.Context, ev event) error {
 	if err != nil {
 		return err
 	}
-	return s.apply(ctx, sub, ev)
+	return s.applyWithInvoice(ctx, sub, ev, paid)
 }
 
 var errSeen = errors.New("event applied before")
@@ -166,6 +175,10 @@ func (s *Service) record(ctx context.Context, q store.Q, ev event) error {
 // changes nothing; a second live subscription never replaces the live one on record (settleDuplicate). A per-seat
 // one that bills another number than the workspace's people is then synced.
 func (s *Service) apply(ctx context.Context, sub subscription, ev event) error {
+	return s.applyWithInvoice(ctx, sub, ev, subscriptionInvoice{})
+}
+
+func (s *Service) applyWithInvoice(ctx context.Context, sub subscription, ev event, paid subscriptionInvoice) error {
 	ws := sub.Metadata["workspace_id"]
 	var resync bool
 	err := s.db.Tx(ctx, func(q store.Q) error {
@@ -213,6 +226,15 @@ func (s *Service) apply(ctx context.Context, sub subscription, ev event) error {
 		after, err := s.save(ctx, q, ws, b, sub)
 		if err != nil {
 			return err
+		}
+		// Subscription sync also covers a payment webhook that arrived early or was missed.
+		if !paid.collected() {
+			_ = json.Unmarshal(sub.LatestInvoice, &paid)
+		}
+		if paid.collected() && paid.Customer == sub.Customer && paid.Parent.SubscriptionDetails.Subscription == sub.ID {
+			if err := q.MarkAdsSubscriptionPaid(ctx, ws, s.now()); err != nil {
+				return err
+			}
 		}
 		// A replay may first observe the trial after Stripe ended it but before its claims committed.
 		trialing := after.Status == "trialing"
@@ -428,7 +450,7 @@ func (s *Service) voidUnpaidInvoices(ctx context.Context, sub subscription) {
 // subscriptionExpand reads a subscription's discounts with their coupon and promotion code, so the discount can name
 // the code, the latest invoice, which tells an unpaid renewal (planExpiry), and the default payment method, whose card
 // recognises a second trial.
-var subscriptionExpand = []string{"discounts.source.coupon", "discounts.promotion_code", "latest_invoice", "default_payment_method"}
+var subscriptionExpand = []string{"discounts.source.coupon", "discounts.promotion_code", "latest_invoice.payments", "default_payment_method"}
 
 func (s *Service) getSubscription(ctx context.Context, id string) (sub subscription, err error) {
 	err = s.stripe.Call(ctx, http.MethodGet, "/v1/subscriptions/"+url.PathEscape(id), url.Values{"expand[]": subscriptionExpand}, "", &sub)

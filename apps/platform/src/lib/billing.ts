@@ -113,6 +113,7 @@ export type Promotion = Omit<Discount, 'ends_at'> & {
   expires_at: string | null
 }
 export type Billing = {
+  ads_subscription_id?: string
   enabled: boolean
   /** Billing on and no plan at all (not even Free): the workspace is read-only. The API no longer answers it. */
   locked: boolean

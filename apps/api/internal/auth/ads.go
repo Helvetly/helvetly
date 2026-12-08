@@ -4,6 +4,7 @@ import (
 	"crypto/rand"
 	_ "embed"
 	"net/http"
+	"regexp"
 )
 
 //go:embed ads.html
@@ -12,6 +13,20 @@ var adsPage []byte
 func adsConsent(r *http.Request) bool {
 	c, err := r.Cookie("helvetly_ads")
 	return err == nil && c.Value == "yes"
+}
+
+var paidAdsGrant = regexp.MustCompile(`^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$`)
+
+// PaidAdsGrant binds a new workspace and later delivery to the same browser consent.
+func PaidAdsGrant(r *http.Request) string {
+	if r.Host != "app.helvetly.com" || !adsConsent(r) || r.Header.Get("Authorization") != "" {
+		return ""
+	}
+	c, err := r.Cookie("helvetly_paid_ads")
+	if err != nil || !paidAdsGrant.MatchString(c.Value) {
+		return ""
+	}
+	return hashSecret(c.Value)
 }
 
 // Only the first committed sign-in receives a random, short-lived conversion ID, separate from all account identifiers.

@@ -25,10 +25,11 @@ const (
 )
 
 // Revision dates of apps/web/content/legal/{terms,privacy-policy}.md.
-const onboardingTermsVersion = "terms:2026-11-29,privacy:2026-11-29"
+const onboardingTermsVersion = "terms:2026-11-29,privacy:2026-12-08"
 
 type newSession struct {
 	createdAccount bool
+	newWorkspace   string
 	token, csrf    string
 	challenge      string
 	linked         bool
@@ -51,14 +52,14 @@ func (s *Service) createSession(ctx context.Context, q store.Q, userID, workspac
 }
 
 type sessionClientKey struct{}
-type sessionClient struct{ agent, ip string }
+type sessionClient struct{ agent, ip, paidAdsGrant string }
 
 func withSessionClient(r *http.Request) context.Context {
 	ip, _, err := net.SplitHostPort(r.RemoteAddr)
 	if err != nil {
 		ip = r.RemoteAddr
 	}
-	return context.WithValue(r.Context(), sessionClientKey{}, sessionClient{truncateRunes(r.UserAgent(), 512), ip})
+	return context.WithValue(r.Context(), sessionClientKey{}, sessionClient{agent: truncateRunes(r.UserAgent(), 512), ip: ip, paidAdsGrant: PaidAdsGrant(r)})
 }
 
 func (s *Service) setSessionCookie(w http.ResponseWriter, ns newSession) {
