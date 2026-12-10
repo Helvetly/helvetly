@@ -118,7 +118,7 @@ var limitNouns = map[Limit]string{Members: "member seats", Clients: "clients", I
 	Expenses: "expenses this month", Products: "products and services", Engagements: "running engagements",
 	Signatures: "signature requests this month", Storage: "storage", AITokens: "AI tokens this month",
 	InvoiceDrafts: "invoice drafts", QuotesRetained: "quotes", AutomationActions: "automatic actions this month",
-	Emails: "business emails this month", ScheduledEvents: "scheduled sessions this month"}
+	Emails: "business emails this month", ScheduledEvents: "scheduled sessions this month", TrialEmailsPerDay: "business emails today"}
 
 // notifyNear tells the owners and admins once when an admitted write brings a limit to 90 % or more: once a month
 // for a monthly limit, once per cap for the others (a new plan's cap is news again).
@@ -129,6 +129,9 @@ func notifyNear(ctx context.Context, q store.Q, workspaceID, plan string, limit 
 	key := fmt.Sprintf("billing.limit_near:%s:%d", limit, max)
 	if monthlyLimits[limit] {
 		key += ":" + period
+	}
+	if limit == TrialEmailsPerDay { // news again every UTC day
+		key += ":" + now.UTC().Format(time.DateOnly)
 	}
 	used, cap := fmt.Sprint(n), fmt.Sprint(max)
 	if limit == Storage {

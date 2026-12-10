@@ -175,6 +175,7 @@
   "limit.quotes_retained": "devis",
   "limit.automation_actions": "actions automatiques ce mois-ci",
   "limit.emails": "e-mails professionnels ce mois-ci",
+  "limit.emails_today": "e-mails professionnels aujourd’hui",
   "limit.scheduled_events": "séances planifiées ce mois-ci",
 
   "period.closed.title": "{month} a été clôturé",

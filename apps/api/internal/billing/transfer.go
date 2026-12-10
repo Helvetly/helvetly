@@ -60,6 +60,9 @@ func (s *Service) ReserveEmail(ctx context.Context, workspaceID string, recipien
 			return nil, fmt.Errorf("%w: %w", store.ErrAdmissionDenied, auth.Error(http.StatusPaymentRequired, "limit_reached",
 				limitMessage(r.Plan, TrialEmailsPerDay, perDay), map[string]any{"limit": TrialEmailsPerDay, "used": today, "max": perDay, "plan": r.Plan}))
 		}
+		if err := notifyNear(ctx, s.db.Q, workspaceID, r.Plan, TrialEmailsPerDay, now, "", today+recipients, perDay); err != nil {
+			s.log.ErrorContext(ctx, "notify trial email limit near", "workspace", workspaceID, "error", err)
+		}
 	}
 	id := "email:" + auth.NewID("eml")
 	op := store.UsageOp{Resource: string(Emails), ID: id, Amount: recipients}

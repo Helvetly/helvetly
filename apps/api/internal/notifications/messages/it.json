@@ -175,6 +175,7 @@
   "limit.quotes_retained": "preventivi",
   "limit.automation_actions": "azioni automatiche questo mese",
   "limit.emails": "e-mail aziendali questo mese",
+  "limit.emails_today": "e-mail aziendali oggi",
   "limit.scheduled_events": "sessioni pianificate questo mese",
 
   "period.closed.title": "Il periodo {month} è stato chiuso",

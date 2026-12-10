@@ -175,6 +175,7 @@
   "limit.quotes_retained": "quotes",
   "limit.automation_actions": "automatic actions this month",
   "limit.emails": "business emails this month",
+  "limit.emails_today": "business emails today",
   "limit.scheduled_events": "scheduled sessions this month",
 
   "period.closed.title": "{month} was closed",
