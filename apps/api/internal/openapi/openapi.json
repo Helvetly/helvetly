@@ -11158,7 +11158,7 @@
               "type": "string",
               "format": "email"
             },
-            "maxItems": 1
+            "maxItems": 5
           },
           "bcc": {
             "type": "array",
@@ -11166,7 +11166,7 @@
               "type": "string",
               "format": "email"
             },
-            "maxItems": 1,
+            "maxItems": 5,
             "description": "Hidden copies: delivered, but in no header the other recipients see. An address already in to or cc is dropped."
           },
           "subject": {
@@ -12888,7 +12888,7 @@
               "type": "string",
               "format": "email"
             },
-            "maxItems": 1
+            "maxItems": 5
           },
           "bcc": {
             "type": "array",
@@ -12896,7 +12896,7 @@
               "type": "string",
               "format": "email"
             },
-            "maxItems": 1,
+            "maxItems": 5,
             "description": "Hidden copies: delivered, but in no header the other recipients see. An address already in to or cc is dropped."
           },
           "subject": {
@@ -14760,7 +14760,7 @@
               "type": "string",
               "format": "email"
             },
-            "maxItems": 1
+            "maxItems": 5
           },
           "bcc": {
             "type": "array",
@@ -14768,7 +14768,7 @@
               "type": "string",
               "format": "email"
             },
-            "maxItems": 1,
+            "maxItems": 5,
             "description": "Hidden copies: delivered, but in no header the other recipients see. An address already in to or cc is dropped."
           },
           "subject": {
