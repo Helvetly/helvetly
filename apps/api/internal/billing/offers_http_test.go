@@ -248,3 +248,49 @@ func TestOverviewWorkspaceAuditUsage(t *testing.T) {
 	}
 	t.Fatal("Business overview omitted the audit allowance")
 }
+
+// TestLimitChangesWithoutANewOffer: an operator's change of a plan's limit in limit_plans applies at once, to the
+// workspaces on the offer and to the public pricing, without publishing a new offer (no new prices).
+func TestLimitChangesWithoutANewOffer(t *testing.T) {
+	e := newEnv(t, true)
+	b := e.workspace()
+	e.subscribe(b.workspace, "price_pm")
+	publicClients := func() (float64, string) {
+		res, err := http.Get(e.srv.URL + "/api/v1/public/offers/current")
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer res.Body.Close()
+		var body struct {
+			Data struct {
+				Limits map[string]struct {
+					Plans map[string]struct{ Value *float64 }
+				}
+			}
+		}
+		if err := json.NewDecoder(res.Body).Decode(&body); err != nil {
+			t.Fatal(err)
+		}
+		v := body.Data.Limits["clients"].Plans[Pro].Value
+		if v == nil {
+			t.Fatal("no public clients value for Pro")
+		}
+		return *v, res.Header.Get("ETag")
+	}
+	before, etag := publicClients()
+	e.exec(`UPDATE limit_plans SET value = 333 WHERE offer_id = $1 AND plan_id = 'pro' AND limit_key = 'clients'`, currentOffer)
+	if got := e.cap(b.workspace, Clients); got != 333 {
+		t.Fatalf("clients after the change: %d", got)
+	}
+	after, changed := publicClients()
+	if before == 333 || after != 333 || changed == etag {
+		t.Fatalf("public clients %v -> %v, etag %s -> %s", before, after, etag, changed)
+	}
+	var offer string
+	if err := e.raw.QueryRow(t.Context(), `SELECT offer_id FROM workspace_billing WHERE workspace_id = $1`, b.workspace).Scan(&offer); err != nil {
+		t.Fatal(err)
+	}
+	if offer != currentOffer {
+		t.Fatalf("the workspace moved to offer %s", offer)
+	}
+}

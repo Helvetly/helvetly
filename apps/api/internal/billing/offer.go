@@ -21,7 +21,8 @@ import (
 // Offer is one version of what Helvetly sells: the tiered prices of the paid plans, every plan's value of every feature and limit
 // (records), the trial and the public pricing projection. The operator reads it from the offer contract's JSON file
 // (fields this binary does not use, such as rationale, are ignored) and publishes it once; offer_versions keeps it
-// unchanged from then on, and limit_plans holds its values for the resolver.
+// unchanged from then on. Its records seed limit_plans, which holds the live values: an operator changes a plan's
+// limit there in place, without a new offer or Stripe prices (withValues).
 type Offer struct {
 	SchemaVersion int           `json:"schema_version"`
 	ID            string        `json:"offer_id"`
@@ -437,6 +438,33 @@ func (o Offer) validatePublic(fail func(string, ...any)) {
 	for _, key := range p.UsageDetailsKeys {
 		limit("public_pricing.usage_details_keys", key)
 	}
+}
+
+// withValues is o with the live values of limit_plans in place of the ones it was published with.
+func (o Offer) withValues(rows []store.PlanValue) Offer {
+	byKey := map[string][]store.PlanValue{}
+	for _, p := range rows {
+		byKey[p.Key] = append(byKey[p.Key], p)
+	}
+	records := slices.Clone(o.Records)
+	for i, r := range records {
+		values, perSeat := maps.Clone(r.Values), maps.Clone(r.PerAdditionalPaidSeat)
+		for _, p := range byKey[r.Key] {
+			if values == nil {
+				values = map[string]OfferValue{}
+			}
+			values[p.Plan] = OfferValue{State: p.State, Value: p.Value}
+			if p.PerSeat != 0 || perSeat[p.Plan] != 0 {
+				if perSeat == nil {
+					perSeat = map[string]int64{}
+				}
+				perSeat[p.Plan] = p.PerSeat
+			}
+		}
+		records[i].Values, records[i].PerAdditionalPaidSeat = values, perSeat
+	}
+	o.Records = records
+	return o
 }
 
 // planValues are the offer's rows of limit_plans.

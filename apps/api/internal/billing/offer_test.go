@@ -280,14 +280,11 @@ func TestPublishOffer(t *testing.T) {
 	if err := PublishOffer(ctx, e.st, next, "op", "more clients on Pro"); err != nil {
 		t.Fatal(err)
 	}
-	// Published once, never again under the same id, and its values do not change.
+	// Published once, never again under the same id.
 	again := clone(t, next)
 	recordOf(&again, "clients").Values[Pro] = OfferValue{State: StateLimited, Value: n64(500)}
 	if err := PublishOffer(ctx, e.st, again, "op", "reuse the id"); err == nil {
 		t.Fatal("published twice under one id")
-	}
-	if _, err := e.raw.Exec(ctx, `UPDATE limit_plans SET value = 1 WHERE offer_id = $1`, next.ID); err == nil {
-		t.Fatal("a published value changed")
 	}
 	var before, after, reason string
 	if err := e.raw.QueryRow(ctx, `SELECT before::text, after::text, reason FROM offer_audit WHERE action = 'offer.publish' AND target = $1`,
