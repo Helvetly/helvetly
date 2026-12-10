@@ -269,8 +269,8 @@ are the reference.
 - **Document sharing** (`internal/documents/shares.go`, `share_links.go`): client portal shares optionally expire.
   The portal checks expiry for lists and downloads, and streams time-limited shares directly. A client's contract is
   shared with its portal by the app (`store.AutoTag` → `shareContract`, 00129, also the start-up backfill): a file in
-  the client's `Contracts` system folder, not a record's file (a contract made from a quote reaches the portal when
-  emailed), not sent for signature and not named like a template, sample or draft (`tags.TemplateWords`); in
+  the client's `Contracts` system folder, not a record's file (a contract made from a quote is shared by hand or
+  reaches the portal through its signature request), not sent for signature and not named like a template, sample or draft (`tags.TemplateWords`); in
   participants mode the one participant whose name the file name holds gets it (`document_participant_shares`), else
   the company. Such shares carry `auto`; `documents.auto_shared_with` remembers whom, so a share a person stops never
   comes back while that stays the same, and leaving the folder removes only an `auto` share (a person changing its
@@ -306,8 +306,7 @@ are the reference.
   of its own for access (the record's permission decides, not `read:clients`). Such a file is never also shared, since the portal already shows it with its record:
   invoices on its Invoices page (one addressed to a participant to them as well), sent quotes' PDFs among the documents,
   signature requests with their signed copies. `GET /api/v1/documents/{id}/shares` names those clients in `records`
-  (`via` invoice, quote or signature), and the viewer's Clients card shows them visible and locked. A contract emailed
-  from a quote is shared with its client.
+  (`via` invoice, quote or signature), and the viewer's Clients card shows them visible and locked.
 - **Documents grouped views** (`store/queries_document_groups.go`, `documents/groups.go`): Group by type, year or
   client is computed from each file, never stored, and moves nothing. Type: the record it belongs to (an invoice's or
   quote's PDF, an imported original, a receipt's expense, a signature's PDF), then its system folder (`Tax Documents`
@@ -340,7 +339,8 @@ are the reference.
   quote is flagged, contact data neither party has is removed; quote notes, wishes and examples are fenced data.
   Automation pool, AI approval, audited (`quote.contract_written`), session-only; without a model only templates and
   examples as they are. `…/contract-preview` prints the reviewed sections as a draft; `POST …/contracts` numbers,
-  prints and files them, keeps them (`quote_contracts.sections`) and saves, emails or sends them for signature. A
+  prints and files them, keeps them (`quote_contracts.sections`) and saves them or sends them for signature (Helvetly never emails a contract or a
+  document from a template: `delivery.type` `email` is refused 422). A
   member's own signature (`member_signatures`, a private workspace object never a document, typed, drawn or uploaded in
   Settings → Documents, with a place defaulting to the workspace's city; `/api/v1/account/contract-signature`) is printed
   on the contractor's side with place and today's date when `delivery.signed` (audited `contract.signature_applied`);
@@ -561,8 +561,7 @@ are the reference.
   characters, escaped) and one muted line, in the email's language, saying it is sent on the business's behalf (via
   Helvetly.com, linked, on Free and Basic; without naming Helvetly with `remove_branding`) and where a reply goes. The wording of every client email is Helvetly's, per language
   (`internal/emailtemplate`, also read through `GET /api/v1/email-texts`) and nobody can change it, since a member's
-  own text let the app be used for phishing: no send (invoice, quote, service report, document from a template,
-  contract, signature request) takes a subject or message (a body with one is refused 400), Send dialogs show the email
+  own text let the app be used for phishing: no send (invoice, quote, service report, signature request) takes a subject or message (a body with one is refused 400), Send dialogs show the email
   read-only, and a signature request's message stored before that is never emailed. The rows of `email_templates` from
   when they could, and a reminder step's former own `text`, are no longer read. Settings → Client emails
   (`/settings/emails`) is the one place every automatic client email is turned on or off: the invoice settings'

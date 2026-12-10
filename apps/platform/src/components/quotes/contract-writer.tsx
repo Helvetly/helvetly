@@ -14,7 +14,6 @@ import {
   FileText,
   LayoutTemplate,
   Loader2,
-  Mail,
   RefreshCw,
   ScrollText,
   Sparkles,
@@ -91,9 +90,7 @@ export function warningText(warning: ContractWarning) {
 }
 
 /** What the send step needs before it lets you on, or null. */
-export function sendProblem(delivery: DeliveryType, emailTo: string, signers: DraftSigner[]) {
-  if (delivery === 'email' && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(emailTo.trim()))
-    return translate('enterAValidEmailAddress')
+export function sendProblem(delivery: DeliveryType, signers: DraftSigner[]) {
   if (delivery === 'signature') {
     const checked = checkSigners(signers)
     return (
@@ -153,7 +150,7 @@ export function LawSelect({
 /**
  * "Create contract" from a quote, three ways: written by the AI, based on an example document (adapted by the AI,
  * or used as it is), or a template filled from the quote. The AI's text is reviewed section by section beside the
- * printed preview; then the numbered contract is filed in the client's Contracts folder and saved, emailed or sent
+ * printed preview; then the numbered contract is filed in the client's Contracts folder and saved or sent
  * for signature, your stored signature on the contractor's side.
  */
 export function ContractWriter({
@@ -201,7 +198,6 @@ export function ContractWriter({
   const [placeMyself, setPlaceMyself] = useState(false)
   const [unsigned, setUnsigned] = useState(false)
   const contact = primaryContact(client)
-  const [emailTo, setEmailTo] = useState(contact?.email ?? client.email ?? '')
   const [signers, setSigners] = useState<DraftSigner[]>([
     { name: session?.user.name ?? '', email: session?.user.email ?? '' },
     { name: contact?.name ?? client.name, email: contact?.email ?? client.email ?? '' },
@@ -246,7 +242,7 @@ export function ContractWriter({
       : stage === 'review'
         ? sections && sectionsProblem(sections)
         : stage === 'send'
-          ? sendProblem(delivery, emailTo, placing ? [] : signingWith)
+          ? sendProblem(delivery, placing ? [] : signingWith)
           : null
 
   const write = async () => {
@@ -295,22 +291,16 @@ export function ContractWriter({
     const body: ContractDelivery =
       placing || delivery === 'save'
         ? { type: 'save', signed: signs }
-        : delivery === 'email'
-          ? {
-              type: 'email',
-              to: emailTo.trim().toLowerCase(),
-              signed: signs,
-            }
-          : {
-              type: 'signature',
-              signers: signingWith.map((signer) => ({
-                name: signer.name.trim(),
-                email: signer.email.trim().toLowerCase(),
-              })),
-              signing_order: 'sequential',
-              expires_in_days: 30,
-              signed: signs,
-            }
+        : {
+            type: 'signature',
+            signers: signingWith.map((signer) => ({
+              name: signer.name.trim(),
+              email: signer.email.trim().toLowerCase(),
+            })),
+            signing_order: 'sequential',
+            expires_in_days: 30,
+            signed: signs,
+          }
     const request: ContractCreateRequest = {
       ...(asIs && example
         ? {
@@ -382,9 +372,7 @@ export function ContractWriter({
     ? translate('saveAndPlaceFields')
     : delivery === 'signature'
       ? translate('sendForSignature2')
-      : delivery === 'email'
-        ? translate('sendEmail')
-        : translate('saveToDocuments')
+      : translate('saveToDocuments')
   const signerField = (index: number, legend: string) => {
     const signer = signers[index]
     if (!signer) return null
@@ -621,13 +609,6 @@ export function ContractWriter({
               onPick={() => setDelivery('save')}
             />
             <Choice
-              icon={Mail}
-              label={translate('emailItToTheClient')}
-              text={translate('asAPDFAttachmentFromYourWorkspace')}
-              selected={delivery === 'email'}
-              onPick={() => setDelivery('email')}
-            />
-            <Choice
               icon={FileSignature}
               label={translate('sendForSignature2')}
               text={
@@ -649,16 +630,6 @@ export function ContractWriter({
               onUnsigned={setUnsigned}
               name={session?.user.name || session?.user.email || ''}
             />
-          )}
-          {delivery === 'email' && (
-            <FormField id="contract-to" label={translate('to3')} required>
-              <Input
-                id="contract-to"
-                type="email"
-                value={emailTo}
-                onChange={(event) => setEmailTo(event.target.value)}
-              />
-            </FormField>
           )}
           {delivery === 'signature' && !asIs && (
             <SwitchRow

@@ -108,14 +108,6 @@ export type TemplateInput = {
 export type Delivery =
   | { type: 'save' }
   | {
-      type: 'email'
-      /** One address or several, separated by commas. */
-      to: string
-      cc?: string[]
-      bcc?: string[]
-      language?: EmailLanguage
-    }
-  | {
       type: 'signature'
       signers: { name: string; email: string }[]
       language?: EmailLanguage
@@ -144,7 +136,6 @@ export type Generated = {
   contract_number?: string | null
   document: { id: string; name: string }
   signature_request_id: string | null
-  emailed_to: string | null
 }
 
 // ---- the editor: lane 0 is the client's data, lane 1 custom fields, lane n + ROLE_LANE signing role n ----
@@ -332,7 +323,6 @@ export function generateProblem(
     title: string
     values: Record<string, string>
     delivery: DeliveryType
-    emailTo: string
     signers: DraftSigner[]
   },
 ): string | null {
@@ -352,19 +342,6 @@ export function generateProblem(
     const check = checkSigners(state.signers)
     if (!check.ok) return check.list || translate('checkTheSignersNamesAndEmailAddresses')
   }
-  // The message step: every address in To well formed, at least one.
-  if (
-    step === 3 &&
-    state.delivery === 'email' &&
-    !(
-      state.emailTo.trim() &&
-      state.emailTo
-        .split(/[,;\s]+/)
-        .filter(Boolean)
-        .every((address) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(address))
-    )
-  )
-    return translate('enterTheEmailAddressToSendItTo')
   return null
 }
 

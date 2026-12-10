@@ -18,7 +18,6 @@ import (
 
 	"helvetly.com/api/internal/aimodel"
 	"helvetly.com/api/internal/auth"
-	"helvetly.com/api/internal/clients"
 	"helvetly.com/api/internal/contractlaw"
 	"helvetly.com/api/internal/contractpdf"
 	"helvetly.com/api/internal/signatures"
@@ -718,8 +717,7 @@ type createBody struct {
 	// under its number instead of making another.
 	DocumentID string `json:"document_id"`
 	Delivery   struct {
-		Type          string                   `json:"type"` // save | email | signature
-		To            string                   `json:"to"`
+		Type          string                   `json:"type"`    // save | signature
 		Signers       []signatures.SignerInput `json:"signers"` // signature: the client, after the contractor when unsigned
 		SigningOrder  string                   `json:"signing_order"`
 		ExpiresInDays *int                     `json:"expires_in_days"`
@@ -782,13 +780,8 @@ func (s *Service) contractCreate(w http.ResponseWriter, r *http.Request, sess st
 		sec = readSections(in.sections, lang, bad)
 	}
 	d := in.Delivery
-	var to string
 	switch d.Type {
 	case "save":
-	case "email":
-		if to, msg = clients.NormaliseEmail(strings.TrimSpace(d.To)); msg != "" {
-			bad["delivery.to"] = "Enter an email address such as ana@example.com."
-		}
 	case "signature":
 		if err := s.db.RequireFeature(ctx, ws, store.FeatureSimpleSignatures); err != nil {
 			return err // before the document is stored
@@ -809,7 +802,7 @@ func (s *Service) contractCreate(w http.ResponseWriter, r *http.Request, sess st
 			}
 		}
 	default:
-		bad["delivery.type"] = "Use save, email or signature."
+		bad["delivery.type"] = "Use save or signature: Helvetly no longer emails contracts."
 	}
 	if len(bad) > 0 {
 		return validationFailed(bad)
@@ -835,25 +828,6 @@ func (s *Service) contractCreate(w http.ResponseWriter, r *http.Request, sess st
 	out := generated{Document: store.FolderRef{ID: file.ID, Name: file.Name}, ContractNumber: &number}
 	title := sec.Title
 	switch d.Type {
-	case "email":
-		if s.mail == nil {
-			return errMailUnavailable // the contract stays in Documents
-		}
-		m, err := s.emailMessage(ctx, sess, nil, title, file.Name, printed.PDF)
-		if err != nil {
-			return err
-		}
-		m.To = []string{to}
-		if err := s.mail.Send(ctx, m); err != nil {
-			s.log.ErrorContext(ctx, "email written contract", "document", file.ID, "error", err)
-			return auth.Error(http.StatusServiceUnavailable, "mail_failed",
-				"The contract is in Documents, but the email could not be sent. Try again in a minute.", map[string]any{"document_id": file.ID})
-		}
-		out.EmailedTo = &to
-		// Sent to the client, so it is in the client's portal too: the only portal list an emailed contract has.
-		if err := s.db.ShareDocument(ctx, ws, file.ID, src.client.ID, sess.User.ID, s.now()); err != nil {
-			s.log.ErrorContext(ctx, "share emailed contract", "document", file.ID, "error", err)
-		}
 	case "signature":
 		id, err := s.sign.Create(r, sess, contractSigning(in, title, file.ID, printed))
 		if err != nil { // the contract stays in Documents: a retry names it (document_id) to send it again

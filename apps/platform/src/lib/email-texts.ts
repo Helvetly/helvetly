@@ -68,8 +68,8 @@ function useSettled<T>(value: T, ms: number): T {
 }
 
 /**
- * The real branded email for what a send step has so far, from its preview route (`/signatures/email-preview`,
- * `/templates/email-preview`): asked again once typing pauses, the last one shown meanwhile.
+ * The real branded email for what a send step has so far, from its preview route (`/signatures/email-preview`):
+ * asked again once typing pauses, the last one shown meanwhile.
  */
 export function useEmailPreview(path: string, body: Record<string, unknown>, enabled = true) {
   const settled = useSettled(body, 400)

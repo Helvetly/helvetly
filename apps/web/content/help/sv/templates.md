@@ -1,6 +1,6 @@
 ---
 title: Skapa en mall och fyll i den för en kund
-description: Gör ett PDF-avtal eller brev till en mall med kundfält och signaturfält, fyll i den för en kund och mejla den eller skicka den för e-signering.
+description: Gör ett PDF-avtal eller brev till en mall med kundfält och signaturfält, fyll i den för en kund och spara den eller skicka den för e-signering.
 category: Documents and signatures
 categoryLabel: Dokument och signaturer
 order: 4
@@ -14,7 +14,7 @@ Dokumentmallar kräver **Pro** eller **Business**.
 1. Ladda upp avtalet eller brevet som PDF i **Documents**. Exportera först Word eller Google Docs till PDF.
 2. Klicka på **Create → Template…** (eller högerklicka på en PDF → **Make template…**). Gå igenom **Document**, **Signing** och **Place fields** för att placera kunduppgifter och eventuella signaturfält på dokumentet.
 3. Öppna **Templates** och välj **Use for client…** i mallens meny för att använda den. Du kan också klicka på **Document** hos en kund.
-4. Gå igenom **Template & client**, **Fill in** och **Send**. Välj **Save to Documents**, **Email to client** och/eller **Send for signature**.
+4. Gå igenom **Template & client**, **Fill in** och **Send**. Välj **Save to Documents** eller **Send for signature**. Helvetly mejlar inte dokumentet; ladda ner PDF:en och skicka den själv.
 
 ## Bra att veta
 

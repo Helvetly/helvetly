@@ -18,12 +18,9 @@ test('the draft goes to the API without its row keys', () => {
 })
 
 test.each([
-  ['save', '', [], null],
-  ['email', 'ana@example', [], 'Enter a valid email address.'],
-  ['email', 'ana@example.com', [], null],
+  ['save', [], null],
   [
     'signature',
-    '',
     [
       { name: 'Anna', email: 'anna@muster.ch' },
       { name: '', email: 'peter@mueller.ch' },
@@ -32,15 +29,14 @@ test.each([
   ],
   [
     'signature',
-    '',
     [
       { name: 'Anna', email: 'anna@muster.ch' },
       { name: 'Peter', email: 'peter@mueller.ch' },
     ],
     null,
   ],
-] as const)('send %s to %j', (delivery, to, signers, problem) => {
-  expect(sendProblem(delivery, to, [...signers])).toBe(problem)
+] as const)('send %s with %j', (delivery, signers, problem) => {
+  expect(sendProblem(delivery, [...signers])).toBe(problem)
 })
 
 test('warnings name what to check', () => {

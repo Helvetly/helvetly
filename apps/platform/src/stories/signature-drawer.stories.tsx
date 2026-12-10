@@ -122,7 +122,6 @@ const meta = {
             data: {
               document: { id: 'doc_filled', name: 'Mandate agreement – Alpenglow AG.pdf' },
               signature_request_id: 'sig_new',
-              emailed_to: null,
             },
           })
         }),

@@ -107,7 +107,7 @@ test('a template built on an uploaded PDF is filled for a client and filed in Do
   const used = await api.read(`/templates/${text(template.id)}`)
   expect(used.used_count).toBe(1)
 
-  // Without a mail server an email fails, but the document is filed all the same.
+  // Helvetly never emails a document from a template: the delivery is refused and nothing more is filed.
   const values = Object.fromEntries(
     (Array.isArray(used.fields) ? used.fields : [])
       .map(object)
@@ -117,16 +117,18 @@ test('a template built on an uploaded PDF is filled for a client and filed in Do
     client_id: client.id,
     title,
     values,
-    delivery: { type: 'email', to: 'client@example.test' },
+    delivery: { type: 'email' },
   })
-  expect(emailed.status()).toBe(503)
-  expect(object(object(await emailed.json()).error).code).toBe('mail_unavailable')
+  expect(emailed.status()).toBe(422)
+  expect(object(object(object(await emailed.json()).error).details).fields).toHaveProperty([
+    'delivery.type',
+  ])
   const after = object(
     await (await api.request.get(`/api/v1/clients/${text(client.id)}/files`)).json(),
   ).data
   expect(
     Array.isArray(after) && after.map(object).filter((file) => String(file.name).startsWith(title)),
-  ).toHaveLength(2)
+  ).toHaveLength(1)
 
   // The source PDF is read, never changed.
   const original = await api.request.get(`/api/v1/documents/${text(sourceDoc.id)}/content`)

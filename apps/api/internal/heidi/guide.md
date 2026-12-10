@@ -111,7 +111,7 @@ Pages: /documents
 2. On **Client portal**, choose the client under **Add a client**; the client the file belongs to (its invoice's or quote's client, its **Clients** folder's, or a linked one) is already chosen. Set **Visible for** (**No expiry**, or 1, 7, 30 or 90 days) and click **Share**. For a company you can pick one **Participant** instead of **The whole company**. Sharing with another client than the file's own asks first.
 3. The file appears in the client's portal; no email is sent. **People with access** lists who sees it. There you can change the time, open **View as client**, or click **×** to stop sharing.
 4. In the file's preview, each client under **Clients** also has a **Visible in portal** switch.
-5. A client's contracts are shared by themselves: a file in the client's **Contracts** folder (**Clients** → client → **Documents** → year → **Contracts**) is in their portal at once, for a company that sends documents to its participants to the one participant the file name names. Not shared by themselves: files whose name says template, sample or draft, contracts made from a quote (they reach the portal when emailed), contracts sent for signature (the portal shows them with the request), bank statements and payment confirmations. Turn the **Visible in portal** switch off to hide a contract; it stays hidden. Moving it out of the folder ends the automatic share, not one you made.
+5. A client's contracts are shared by themselves: a file in the client's **Contracts** folder (**Clients** → client → **Documents** → year → **Contracts**) is in their portal at once, for a company that sends documents to its participants to the one participant the file name names. Not shared by themselves: files whose name says template, sample or draft, contracts made from a quote (share them yourself, or send them for signature), contracts sent for signature (the portal shows them with the request), bank statements and payment confirmations. Turn the **Visible in portal** switch off to hide a contract; it stays hidden. Moving it out of the folder ends the automatic share, not one you made.
    The client portal needs the Business plan, the client's **Client portal** switch on and an email address. HR files can't be shared. Files in the Trash are not shown.
 
 ## Share a file by download link
@@ -220,7 +220,7 @@ Pages: /quotes
 2. Choose how: **Write it with AI**, **Based on an example document** (pick a PDF from Documents) or **Fill a template**.
 3. Under **Instructions**, optionally tell the AI what to include and check the **Governing law** (your company's country by default). With an example, choose **Adapt it with AI** or **Skip AI – use this document as it is**.
 4. Under **Review**, edit the title, introduction and sections. **Regenerate** writes it again; amounts or dates not in the quote are flagged.
-5. Under **Send**, choose **Save to Documents**, **Email it to the client** or **Send for signature**. Your saved signature (see "Add your signature for contracts") is printed on your side, or choose **Continue unsigned**.
+5. Under **Send**, choose **Save to Documents** or **Send for signature**. Helvetly does not email contracts; download the PDF to send it yourself. Your saved signature (see "Add your signature for contracts") is printed on your side, or choose **Continue unsigned**.
 6. The contract gets the next contract number and is filed in the client's **Contracts** folder. The quote lists it under **Contract**, with **Open** and **Send for signature**.
    This needs the Pro or Business plan and Edit access to Documents. The AI ways need your AI approval and use the monthly AI allowance. It is not legal advice.
 
@@ -584,7 +584,7 @@ Pages: /documents
 4. Under **Place fields**, drag client data, custom fields and signature fields onto the page. Select a field to change its font size and alignment, or turn on **Auto-fit**. Click **Save**.
 5. To use it, click **Create → Document from template…**, choose **Use template** in the template's menu, or click **Prepare document** on a client.
 6. Under **Template & client**, pick the template, the **Document type** and the client. Under **Fill in**, check the details and the **Document title**.
-7. Under **Send**, choose one: **Save to Documents**, **Email it to the client** or **Send for signature**. Email and signature requests go out with Helvetly's standard text.
+7. Under **Send**, choose **Save to Documents** or **Send for signature**. Helvetly does not email documents from templates; signature requests go out with Helvetly's standard text.
    The document is always saved to Documents. The template's menu also has **Edit template**, **Rename**, **Duplicate**, **Download source PDF** and **Delete**; deleting a template keeps the documents made from it. Templates need the Pro or Business plan.
 
 ## Send a PDF for signature

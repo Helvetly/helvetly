@@ -130,12 +130,6 @@ export const emailTextHandlers = [
       })
     },
   ),
-  http.post<never, { title?: string }>('/api/v1/templates/email-preview', async ({ request }) => {
-    const { title = '' } = await request.json()
-    return HttpResponse.json({
-      data: previewOf(`${title} from Muster GmbH`, builtIn('document', title)),
-    })
-  }),
   http.get<{ id: string }>('/api/v1/invoices/:id/email', ({ params }) => {
     const facts = invoiceFacts[params.id]
     return facts ? HttpResponse.json({ data: draftOf('invoice', facts) }) : notFound()

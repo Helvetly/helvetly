@@ -1798,7 +1798,6 @@ const aiHandlers = [
           document: { id: 'doc_ai', name: 'C-2026-001 NDA Atlas.pdf' },
           contract_number: 'C-2026-001',
           signature_request_id: null,
-          emailed_to: null,
         },
       },
       { status: 201 },

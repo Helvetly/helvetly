@@ -9,33 +9,18 @@ import { SwitchRow } from '@helvetly/ui/components/switch-row'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@helvetly/ui/components/tooltip'
 import { segmentItem, segmentTrack } from '@helvetly/ui/lib/segmented'
 import { cn } from '@helvetly/ui/lib/utils'
-import {
-  FileDown,
-  FileSignature,
-  LayoutTemplate,
-  Loader2,
-  Mail,
-  Plus,
-  Sparkles,
-  X,
-} from 'lucide-react'
+import { FileDown, FileSignature, LayoutTemplate, Loader2, Plus, Sparkles, X } from 'lucide-react'
 import { useEffect, useEffectEvent, useRef, useState } from 'react'
 import { toast } from 'sonner'
 
 import { useAIApproval } from '@/components/ai/ai-approval'
-import {
-  EmailComposer,
-  EmailLanguageField,
-  EmailPreviewPane,
-  type Recipients,
-} from '@/components/email-composer'
-import { emails, recipientErrors } from '@/components/invoices/invoice-dialogs'
+import { EmailLanguageField, EmailPreviewPane } from '@/components/email-composer'
 import { ContractSignDrawer } from '@/components/signatures/create-drawer'
 import { SesLine } from '@/components/signatures/parts'
 import { DocPreview } from '@/components/signatures/pdf-parts'
 import { failed, Split, StepTitle, WizardSheet } from '@/components/wizard-sheet'
 import { useAI } from '@/lib/ai'
-import { participantRecipient, recipientPeople, type Client } from '@/lib/clients'
+import type { Client } from '@/lib/clients'
 import { emailLanguage, useEmailPreview, type EmailLanguage } from '@/lib/email-texts'
 import { translate } from '@/lib/i18n'
 import { useSession } from '@/lib/queries'
@@ -46,7 +31,6 @@ import {
   generateProblem,
   initialValues,
   isDataKind,
-  primaryContact,
   templatesApi,
   toDraftFields,
   useTemplateMutation,
@@ -65,7 +49,7 @@ import {
 import { Choice, ClientPicker, templateCaption, TemplatePicker, ValueFields } from './fill-parts'
 
 const STEPS = [translate('templateClient'), translate('fillIn'), translate('send')] as const
-/** With an email or a signature request, the email is written in a step of its own. */
+/** A signature request's email is shown in a step of its own. */
 const MESSAGE_STEPS = [...STEPS, translate('message')] as const
 
 /**
@@ -96,7 +80,7 @@ const AI_NOTES: Partial<Record<ContractDraft['ai'], string>> = {
 
 /**
  * Make a document from a template for one client: the client's details fill the template, then it
- * is saved to Documents, emailed, or (when the template asks for signatures) sent to sign.
+ * is saved to Documents or (when the template asks for signatures) sent to sign.
  */
 export function FillTemplateDrawer({
   template: initialTemplate,
@@ -120,7 +104,6 @@ export function FillTemplateDrawer({
   const [title, setTitle] = useState('')
   const [values, setValues] = useState<Record<string, string>>({})
   const [delivery, setDelivery] = useState<DeliveryType>('save')
-  const [recipients, setRecipients] = useState<Recipients>({ to: '', cc: '', bcc: '' })
   const [language, setLanguage] = useState<EmailLanguage>(
     emailLanguage(initialClient?.language, emailLanguage(locale)),
   )
@@ -150,21 +133,14 @@ export function FillTemplateDrawer({
   const sent: DeliveryType = delivery === 'signature' && placeMyself ? 'save' : delivery
   const steps = sent === 'save' ? STEPS : MESSAGE_STEPS
   const emailPreview = useEmailPreview(
-    delivery === 'signature' ? '/signatures/email-preview' : '/templates/email-preview',
-    delivery === 'signature' ? { title, language, expires_in_days: 30 } : { title, language },
-    step === 3 && delivery !== 'save',
+    '/signatures/email-preview',
+    { title, language, expires_in_days: 30 },
+    step === 3 && delivery === 'signature',
   )
-  const state = { template, client, title, values, delivery, emailTo: recipients.to, signers }
-  const addressErrors =
-    step === 3 && delivery === 'email'
-      ? recipientErrors(recipients.to, recipients.cc, recipients.bcc)
-      : {}
+  const state = { template, client, title, values, delivery, signers }
   const problem =
     generateProblem(step, state) ??
-    (step === 0 && !documentType ? translate('templateDocumentTypeRequired') : null) ??
-    Object.values(addressErrors)[0] ??
-    null
-  const composerErrors = tried ? addressErrors : {}
+    (step === 0 && !documentType ? translate('templateDocumentTypeRequired') : null)
   const dirty = preparedFor !== '' && step > 0
 
   const prepare = (chosen: Template, forClient: Client, draft: ContractDraft | null) => {
@@ -179,15 +155,6 @@ export function FillTemplateDrawer({
     setAiNote(draft ? (AI_NOTES[draft.ai] ?? null) : null)
     setDelivery(chosen.signers.length > 0 ? 'signature' : 'save')
     setPlaceMyself(false)
-    setRecipients({
-      to:
-        participantRecipient(forClient) ??
-        primaryContact(forClient)?.email ??
-        forClient.email ??
-        '',
-      cc: '',
-      bcc: '',
-    })
     setLanguage(emailLanguage(forClient.language, emailLanguage(locale)))
     const you = session ? { name: session.user.name, email: session.user.email } : null
     setSigners(
@@ -247,26 +214,18 @@ export function FillTemplateDrawer({
       title: title.trim(),
       values: valuesByField(template, values),
       delivery:
-        sent === 'email'
+        sent === 'signature'
           ? {
-              type: 'email',
-              to: emails(recipients.to).join(', ').toLowerCase(),
-              cc: emails(recipients.cc),
-              bcc: emails(recipients.bcc),
+              type: 'signature',
+              signers: signers.map((signer) => ({
+                name: signer.name.trim(),
+                email: signer.email.trim().toLowerCase(),
+              })),
               language,
+              signing_order: order,
+              expires_in_days: 30,
             }
-          : sent === 'signature'
-            ? {
-                type: 'signature',
-                signers: signers.map((signer) => ({
-                  name: signer.name.trim(),
-                  email: signer.email.trim().toLowerCase(),
-                })),
-                language,
-                signing_order: order,
-                expires_in_days: 30,
-              }
-            : { type: 'save' },
+          : { type: 'save' },
     }
     generate.mutate(
       { id: template.id, body },
@@ -283,9 +242,7 @@ export function FillTemplateDrawer({
           toast.success(
             data.signature_request_id
               ? translate('sentForSignature', { name: data.document.name })
-              : data.emailed_to
-                ? translate('emailedTo', { name: data.document.name, emailed_to: data.emailed_to })
-                : translate('savedToDocuments', { name: data.document.name }),
+              : translate('savedToDocuments', { name: data.document.name }),
           )
           onClose()
         },
@@ -316,9 +273,7 @@ export function FillTemplateDrawer({
       ? translate('saveAndPlaceFields')
       : delivery === 'signature'
         ? translate('sendForSignature2')
-        : delivery === 'email'
-          ? translate('sendEmail')
-          : translate('saveToDocuments')
+        : translate('saveToDocuments')
 
   if (placing) return <ContractSignDrawer documentId={placing} onClose={onClose} />
   return (
@@ -459,13 +414,6 @@ export function FillTemplateDrawer({
               onPick={() => setDelivery('save')}
             />
             <Choice
-              icon={Mail}
-              label={translate('emailItToTheClient')}
-              text={translate('asAPDFAttachmentFromYourWorkspace')}
-              selected={delivery === 'email'}
-              onPick={() => setDelivery('email')}
-            />
-            <Choice
               icon={FileSignature}
               label={translate('sendForSignature2')}
               text={
@@ -499,39 +447,19 @@ export function FillTemplateDrawer({
           {delivery === 'signature' && <SesLine />}
         </Split>
       )}
-      {step === 3 && template && client && delivery !== 'save' && (
+      {step === 3 && template && client && delivery === 'signature' && (
         <Split
           preview={
             <EmailPreviewPane preview={emailPreview.data} pending={emailPreview.isPending} />
           }
         >
           <StepTitle
-            title={
-              delivery === 'signature'
-                ? translate('theEmailToTheSigners')
-                : translate('theEmailToTheClient')
-            }
-            text={
-              delivery === 'signature'
-                ? translate('eachSignerGetsThisEmailWithTheirOwnLink')
-                : translate('theDocumentGoesWithItAsAPDF')
-            }
+            title={translate('theEmailToTheSigners')}
+            text={translate('eachSignerGetsThisEmailWithTheirOwnLink')}
           />
           <EmailLanguageField id="fill-language" value={language} onChange={setLanguage} />
-          <EmailComposer
-            id="fill"
-            {...(delivery === 'email'
-              ? {
-                  recipients,
-                  onRecipients: setRecipients,
-                  people: recipientPeople(client),
-                  attachments: [`${title.trim()}.pdf`],
-                }
-              : {})}
-            email={{}}
-            errors={composerErrors}
-          />
-          {delivery === 'signature' && <SesLine />}
+          <p className="text-xs text-muted-foreground">{translate('standardEmailNote')}</p>
+          <SesLine />
         </Split>
       )}
     </WizardSheet>
