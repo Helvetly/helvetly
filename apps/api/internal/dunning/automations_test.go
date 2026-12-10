@@ -28,7 +28,7 @@ func (e *env) useActions(ws string, at time.Time, left int) {
 	e.t.Helper()
 	if _, err := e.pool.Exec(context.Background(), `INSERT INTO usage_events (workspace_id, resource, operation, params_hash, period,
 			reserved, consumed, created_at, settled_at)
-		SELECT $1, $2, 'seed:' || i, '', $3, 0, 1, now(), now() FROM generate_series(1, $4::int) AS i`,
+		SELECT $1, $2, 'seed:' || $3 || ':' || i, '', $3, 0, 1, now(), now() FROM generate_series(1, $4::int) AS i`,
 		ws, store.AutomationActions, store.UsagePeriod(at), 3000-left); err != nil {
 		e.t.Fatal(err)
 	}
@@ -79,7 +79,14 @@ func TestRemindersPauseAtTheLimitAndNeverChaseAPaidInvoice(t *testing.T) {
 	open := e.invoice(b, nil)
 	billingtest.Wire(t, e.st)
 	billingtest.On(t, e.st, b.workspace, billing.Pro)
-	e.useActions(b.workspace, time.Now().AddDate(0, 0, 20), 0)
+	// The ticks below run 10 to 12 days after the due date, which may cross into the next month: spend each month's.
+	months := map[string]bool{}
+	for _, d := range []int{10, 12} {
+		if at := time.Now().AddDate(0, 0, 10+d); !months[store.UsagePeriod(at)] {
+			months[store.UsagePeriod(at)] = true
+			e.useActions(b.workspace, at, 0)
+		}
+	}
 
 	e.tickAt(10)
 	if got := e.mail.subjects(); len(got) != 0 {

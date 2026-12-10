@@ -1073,5 +1073,9 @@
   "The attachments are larger than one email can carry. Send fewer files, or download them to send yourself.": "Gli allegati sono più grandi di quanto un'e-mail possa contenere. Inviate meno file, oppure scaricateli e inviateli voi stessi.",
   "None of the selected records changed.": "Nessuno dei record selezionati è stato modificato.",
   "The credit note draft was created but not issued. Issue it on the invoice.": "La bozza della nota di credito è stata creata ma non emessa. Emettila dalla fattura.",
-  "year must be a year from 2000 to 2100.": "year deve essere un anno dal 2000 al 2100."
+  "year must be a year from 2000 to 2100.": "year deve essere un anno dal 2000 al 2100.",
+  "Enter one address only.": "Inserisca un solo indirizzo.",
+  "Add at least one line.": "Aggiunga almeno una riga.",
+  "Use at most 5 addresses.": "Inserisca al massimo 5 indirizzi.",
+  "This was emailed less than an hour ago. Send it again later.": "È stato inviato per e-mail meno di un’ora fa. Lo invii di nuovo più tardi."
 }

@@ -86,6 +86,9 @@ func currentCatalogue(ctx context.Context, q store.Q) (catalogue, error) {
 		c.values[p.Plan][p.Key] = p
 	}
 	for _, key := range additivePlanKeys {
+		if key == string(TrialEmailsPerDay) { // a plan without its row takes limits.default_value
+			continue
+		}
 		if !slices.Contains(c.order, key) {
 			c.order = append(c.order, key)
 		}
