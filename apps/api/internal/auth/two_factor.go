@@ -285,7 +285,7 @@ func (s *Service) factorVerify(w http.ResponseWriter, r *http.Request) {
 		if err := q.DeleteFactorChallenge(ctx, hash); err != nil {
 			return err
 		}
-		ns, err = s.createSession(ctx, q, userID, challenge.WorkspaceID)
+		ns, err = s.createSession(ctx, q, userID, challenge.WorkspaceID, false)
 		next = SafeNext(challenge.Next)
 		return err
 	})

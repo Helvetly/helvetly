@@ -43,7 +43,7 @@ func (s *Service) SwitchWorkspace(w http.ResponseWriter, r *http.Request, sess s
 			return err
 		}
 		var err error
-		if ns, err = s.createSession(withSessionClient(r), q, sess.User.ID, workspaceID); err != nil {
+		if ns, err = s.createSession(withSessionClient(r), q, sess.User.ID, workspaceID, false); err != nil {
 			return err
 		}
 		return q.DeleteSession(r.Context(), sess.ID)

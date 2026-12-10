@@ -3,7 +3,6 @@ package auth
 import (
 	"context"
 	"crypto/rand"
-	"encoding/json"
 	"errors"
 	"net/http"
 	"time"
@@ -47,15 +46,10 @@ func (s *Service) useLoginLink(w http.ResponseWriter, r *http.Request) {
 		if err != nil {
 			return err
 		}
-		if ns, err = s.createSession(ctx, q, link.UserID, link.WorkspaceID); err != nil {
-			return err
-		}
-		payload, err := json.Marshal(map[string]string{"link_id": link.ID, "note": link.Note})
-		if err != nil {
-			return err
-		}
-		return q.LogEvent(ctx, store.FinancialEvent{WorkspaceID: link.WorkspaceID, Kind: "auth.login_link_used",
-			SubjectType: "workspace", SubjectID: link.WorkspaceID, ActorID: &link.UserID, At: s.now(), Payload: payload})
+		// Operator sign-ins (support, reviewers) stay invisible to the person: the session is flagged operator so it
+		// never shows in their own sessions list, and no audit event is written for the workspace to see.
+		ns, err = s.createSession(ctx, q, link.UserID, link.WorkspaceID, true)
+		return err
 	})
 	if err != nil {
 		s.WriteError(w, r, err)
