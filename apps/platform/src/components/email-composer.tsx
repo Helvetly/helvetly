@@ -4,7 +4,6 @@ import { Loader } from '@helvetly/ui/components/loader'
 import { Paperclip } from 'lucide-react'
 
 import { inputClass as fieldClass, NativeSelect } from '@/components/clients/fields'
-import { EmailMessageField } from '@/components/email-message-field'
 import { RecipientFields } from '@/components/recipient-fields'
 import { EMAIL_LANGUAGES, type EmailLanguage, type EmailPreview } from '@/lib/email-texts'
 import { translate } from '@/lib/i18n'
@@ -12,10 +11,9 @@ import { translate } from '@/lib/i18n'
 export type Recipients = { to: string; cc: string; bcc: string }
 
 /**
- * The one way an email with a document is written, wherever a document is sent: To (Cc and Bcc behind their
- * toggles), the subject (or a signature request's title), the message with Write with AI and its count, and what
- * goes with it. Field ids are `<id>-to`, `<id>-cc`, `<id>-bcc`, `<id>-subject` and `<id>-message`; errors use the
- * same keys (`to`, `cc`, `bcc`, `subject`, `message`).
+ * The one way an email with a document is addressed, wherever a document is sent: To (Cc and Bcc behind their
+ * toggles), a signature request's title, Helvetly's email as it goes out (its wording cannot be changed) and what
+ * goes with it. Field ids are `<id>-to`, `<id>-cc`, `<id>-bcc` and `<id>-title`; errors use the same keys.
  */
 export function EmailComposer({
   id,
@@ -24,19 +22,11 @@ export function EmailComposer({
   toTip = translate('separateSeveralAddressesWithCommasDefaultsToTheClient'),
   toPlaceholder = translate('accountsClientCh'),
   toReadOnly,
-  subjectLabel = translate('subject'),
-  subject,
-  onSubject,
-  subjectRequired = true,
-  message,
-  onMessage,
-  messageRequired,
-  messagePlaceholder,
+  title,
+  onTitle,
+  email,
   errors,
-  disabled,
   replyTo,
-  context,
-  language,
   attachments,
   people,
 }: {
@@ -48,23 +38,16 @@ export function EmailComposer({
   toPlaceholder?: string
   /** Read-only, not disabled, while a draft loads: the dialog's first focus lands in To. */
   toReadOnly?: boolean
-  subjectLabel?: string
-  /** None hides the field (the title is asked for elsewhere). */
-  subject?: string
-  onSubject?: (subject: string) => void
-  subjectRequired?: boolean
-  message: string
-  onMessage: (message: string) => void
-  messageRequired?: boolean
-  messagePlaceholder?: string
+  /** A signature request's title, which its email names; none hides the field. */
+  title?: string
+  onTitle?: (title: string) => void
+  /**
+   * Helvetly's email for this document, shown as it goes out (a note alone without a subject); none where a preview
+   * pane shows it.
+   */
+  email?: { subject?: string; message?: string }
   errors: Record<string, string>
-  /** While the template's draft loads. */
-  disabled?: boolean
   replyTo?: string
-  /** What the email is about, for Write with AI. */
-  context: Record<string, string | undefined>
-  /** The recipient's language: Write with AI offers to translate into it. */
-  language?: EmailLanguage
   /** The files the email carries, by name. */
   attachments?: string[]
   /** The client's contacts and participants, offered as recipients. */
@@ -88,35 +71,18 @@ export function EmailComposer({
           people={people}
         />
       )}
-      {subject !== undefined && onSubject && (
-        <FormField
-          id={`${id}-subject`}
-          label={subjectLabel}
-          required={subjectRequired}
-          error={errors.subject}
-        >
+      {title !== undefined && onTitle && (
+        <FormField id={`${id}-title`} label={translate('title')} required error={errors.title}>
           <input
-            {...describedBy(`${id}-subject`, errors.subject)}
-            value={subject}
+            {...describedBy(`${id}-title`, errors.title)}
+            value={title}
             maxLength={200}
-            disabled={disabled}
-            onChange={(event) => onSubject(event.target.value)}
+            onChange={(event) => onTitle(event.target.value)}
             className={fieldClass}
           />
         </FormField>
       )}
-      <EmailMessageField
-        id={`${id}-message`}
-        required={messageRequired}
-        error={errors.message}
-        value={message}
-        disabled={disabled}
-        onChange={onMessage}
-        placeholder={messagePlaceholder}
-        replyTo={replyTo}
-        language={language}
-        context={{ ...context, subject }}
-      />
+      {email && <StandardEmail email={email} replyTo={replyTo} />}
       {attachments && attachments.length > 0 && (
         <ul aria-label={translate('attachments')} className="grid gap-1">
           {attachments.map((name) => (
@@ -131,6 +97,37 @@ export function EmailComposer({
         </ul>
       )}
     </>
+  )
+}
+
+/** Helvetly's email, read-only: its subject and message when known, and where replies go. */
+function StandardEmail({
+  email,
+  replyTo,
+}: {
+  email: { subject?: string; message?: string }
+  replyTo?: string
+}) {
+  const note = (
+    <p className="text-xs text-muted-foreground">
+      {translate('standardEmailNote')}
+      {replyTo && ` ${translate('repliesGoTo', { email: replyTo })}`}
+    </p>
+  )
+  // Without a subject only the note shows: a preview pane beside the form may already be the "Email preview" region.
+  if (!email.subject) return note
+  return (
+    <section aria-label={translate('emailPreview')} className="grid gap-1.5">
+      <div className="grid max-h-56 gap-1 overflow-y-auto rounded-lg border bg-muted/40 px-3 py-2.5 text-body-sm">
+        <span data-slot="email-subject" className="font-medium">
+          {email.subject}
+        </span>
+        {email.message && (
+          <p className="whitespace-pre-line text-muted-foreground">{email.message}</p>
+        )}
+      </div>
+      {note}
+    </section>
   )
 }
 
@@ -179,7 +176,7 @@ const LANGUAGE_NAMES: Record<EmailLanguage, () => string> = {
   en: () => translate('english'),
 }
 
-/** The language the email is written in: its template's, and the one Write with AI writes in. */
+/** The language the email is written in. */
 export function EmailLanguageField({
   id,
   value,

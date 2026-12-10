@@ -7,8 +7,6 @@ import (
 	"slices"
 	"strings"
 	"testing"
-
-	"helvetly.com/api/internal/emailtemplate"
 )
 
 type draftOut struct {
@@ -70,29 +68,6 @@ func TestQuoteDraftOtherWorkspace404(t *testing.T) {
 	b := e.workspace()
 	q := e.draft(b, e.client(b))
 	e.fails(e.workspace(), "GET", "/api/v1/quotes/"+q.ID+"/email", nil, 404, "not_found", "")
-}
-
-func TestQuoteSendMessageLimit(t *testing.T) {
-	e := newEnv(t)
-	b := e.workspace()
-	q := e.draft(b, e.client(b))
-	for _, tc := range []struct {
-		name  string
-		runes int
-		ok    bool
-	}{
-		{"one over the limit", emailtemplate.MaxMessage + 1, false},
-		{"at the limit, counted in characters not bytes", emailtemplate.MaxMessage, true},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			body := map[string]any{"message": strings.Repeat("é", tc.runes)}
-			if tc.ok {
-				e.quote(b, "POST", "/api/v1/quotes/"+q.ID+"/send", body, http.StatusOK)
-			} else {
-				e.fails(b, "POST", "/api/v1/quotes/"+q.ID+"/send", body, http.StatusUnprocessableEntity, "validation_failed", "message")
-			}
-		})
-	}
 }
 
 // Bcc is validated like Cc and loses the addresses already in To or Cc.

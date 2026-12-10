@@ -38,15 +38,9 @@ export function SendReportDialog({
   const [to, setTo] = useState<string | null>(null)
   const [cc, setCc] = useState('')
   const [bcc, setBcc] = useState('')
-  const [subject, setSubject] = useState<string | null>(null)
-  const [message, setMessage] = useState('')
   const [errors, setErrors] = useState<Record<string, string>>({})
 
   const recipients = to ?? defaultTo ?? ''
-  const defaultSubject = translate('serviceReport', {
-    value1: engagement?.title ?? '',
-    value2: periodLabel(period),
-  })
   const send = useMutation({
     mutationFn: (body: Parameters<typeof sendReport>[2]) =>
       sendReport(engagementId, period.id, body),
@@ -70,8 +64,6 @@ export function SendReportDialog({
       to: list,
       ...(emails(cc).length ? { cc: emails(cc) } : {}),
       ...(emails(bcc).length ? { bcc: emails(bcc) } : {}),
-      subject: (subject ?? defaultSubject).trim(),
-      ...(message.trim() ? { message: message.trim() } : {}),
     })
   }
 
@@ -104,20 +96,8 @@ export function SendReportDialog({
                 setCc(next.cc)
                 setBcc(next.bcc)
               }}
-              subject={subject ?? defaultSubject}
-              onSubject={setSubject}
-              subjectRequired={false}
-              message={message}
-              onMessage={setMessage}
-              messagePlaceholder={translate('optionalAShortNoteAboveTheAttachedReport')}
+              email={{}}
               errors={errors}
-              context={{
-                document: translate('serviceReport', {
-                  value1: engagement?.title ?? '',
-                  value2: periodLabel(period),
-                }),
-                client: engagement?.client.name,
-              }}
             />
           </div>
           <div className="flex items-center gap-2 border-t border-border/70 px-6 py-3">

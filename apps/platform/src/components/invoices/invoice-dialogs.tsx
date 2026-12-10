@@ -11,7 +11,6 @@ import {
 import { describedBy, FormField } from '@helvetly/ui/components/form-field'
 import { Segmented } from '@helvetly/ui/components/segmented'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@helvetly/ui/components/tooltip'
-import { formatDate } from '@helvetly/ui/lib/format'
 import { cn } from '@helvetly/ui/lib/utils'
 import { useQueryClient } from '@tanstack/react-query'
 import { ArrowRight, MailCheck, MailX, Send } from 'lucide-react'
@@ -505,7 +504,7 @@ export function recipientErrors(to: string, cc: string, bcc = ''): Record<string
 
 /**
  * The drawer's Send: emails the invoice at once to the address the dialog would prefill (the draft's, else the
- * client's billing email, else its email) with the draft's subject and message; else the dialog opens.
+ * client's billing email, else its email) with Helvetly's email; else the dialog opens.
  */
 export function useQuickSendInvoice(invoice: InvoiceListItem, onCompose: () => void) {
   const queryClient = useQueryClient()
@@ -519,16 +518,9 @@ export function useQuickSendInvoice(invoice: InvoiceListItem, onCompose: () => v
         queryClient.fetchQuery(clientQuery(invoice.client.id)).catch(() => null),
       ])
       const to = draft.to.join(', ') || (client?.billing_email ?? client?.email ?? '')
-      if (
-        Object.keys(recipientErrors(to, '')).length ||
-        !draft.subject.trim() ||
-        !draft.message.trim()
-      )
-        return null
+      if (Object.keys(recipientErrors(to, '')).length) return null
       const input: SendInput = {
         to: emails(to),
-        subject: draft.subject.trim(),
-        message: draft.message.trim(),
         ...(draft.amount_due !== undefined ? { expected_amount_due: draft.amount_due } : {}),
       }
       return {
@@ -561,8 +553,6 @@ export function SendDialog({
   const [to, setTo] = useState<string | null>(null)
   const [cc, setCc] = useState('')
   const [bcc, setBcc] = useState('')
-  const [subject, setSubject] = useState<string | null>(null)
-  const [message, setMessage] = useState<string | null>(null)
   const [errors, setErrors] = useState<Record<string, string>>({})
   const [mailDown, setMailDown] = useState(false)
   const [extra, setExtra] = useState<ExtraAttachment[]>([])
@@ -570,8 +560,6 @@ export function SendDialog({
   const cap = emailAttachmentCap(useBilling().data)
   const send = useSendInvoice()
   const recipients = to ?? (draft.data?.to.join(', ') || fallback)
-  const shownSubject = subject ?? draft.data?.subject ?? ''
-  const shownMessage = message ?? draft.data?.message ?? ''
 
   const run = (input: SendInput, done: string) =>
     send.mutate(
@@ -603,12 +591,10 @@ export function SendDialog({
     )
 
   const submit = () => {
+    // The draft carries the balance the person reviewed; nothing goes out before it is known.
+    if (draft.isPending) return
     const list = emails(recipients)
-    const found: Record<string, string> = {
-      ...recipientErrors(recipients, cc, bcc),
-      ...(shownSubject.trim() ? {} : { subject: translate('emailSubjectRequired') }),
-      ...(shownMessage.trim() ? {} : { message: translate('emailMessageRequired') }),
-    }
+    const found = recipientErrors(recipients, cc, bcc)
     setErrors(found)
     if (Object.keys(found).length || attachmentsTooLarge(extra, cap)) return
     run(
@@ -620,8 +606,6 @@ export function SendDialog({
         ...(draft.data?.amount_due !== undefined
           ? { expected_amount_due: draft.data.amount_due }
           : {}),
-        ...(shownSubject.trim() ? { subject: shownSubject.trim() } : {}),
-        ...(shownMessage.trim() ? { message: shownMessage.trim() } : {}),
       },
       translate('sentTo', { value1: documentName(invoice), value2: list.join(', ') }),
     )
@@ -665,20 +649,9 @@ export function SendDialog({
           setBcc(next.bcc)
         }}
         toReadOnly={draft.isPending}
-        subject={shownSubject}
-        onSubject={setSubject}
-        message={shownMessage}
-        onMessage={setMessage}
-        messageRequired
-        disabled={draft.isPending}
+        email={draft.data ?? {}}
         errors={errors}
         replyTo={draft.data?.reply_to}
-        context={{
-          document: documentName(invoice),
-          client: invoice.client.name,
-          amount: formatMoney(invoice.amount_due, invoice.currency),
-          due_date: formatDate(invoice.due_date),
-        }}
       />
       <SendAttachments
         id="send-attachments"

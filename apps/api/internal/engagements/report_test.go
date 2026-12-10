@@ -7,7 +7,6 @@ import (
 	"sync"
 	"testing"
 
-	"helvetly.com/api/internal/emailtemplate"
 	"helvetly.com/api/internal/invoices"
 	"helvetly.com/api/internal/mail"
 )
@@ -139,28 +138,21 @@ func TestReportFallbacks(t *testing.T) {
 	}
 }
 
-func TestSendReportMessageLimit(t *testing.T) {
+// Members cannot write their own email text: the send refuses it and the email keeps Helvetly's wording.
+func TestSendReportRefusesOwnText(t *testing.T) {
 	e, b, v, path := reportEnv(t)
-	e.svc.SetMailer(&fakeMailer{}, "https://x")
+	mailer := &fakeMailer{}
+	e.svc.SetMailer(mailer, "https://x")
 	if _, err := e.pool.Exec(context.Background(), `UPDATE clients SET billing_email = 'bill@example.com'`); err != nil {
 		t.Fatal(err)
 	}
 	send := path + "/periods/" + e.periodList(b, v.ID)[0].ID + "/report/send"
-	for _, tc := range []struct {
-		name  string
-		runes int
-		ok    bool
-	}{
-		{"at the limit, counted in characters not bytes", emailtemplate.MaxMessage, true},
-		{"one over the limit", emailtemplate.MaxMessage + 1, false},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			body := map[string]any{"message": strings.Repeat("é", tc.runes)}
-			if tc.ok {
-				e.do(b, "POST", send, body, http.StatusOK, nil)
-			} else {
-				e.fails(b, "POST", send, body, http.StatusUnprocessableEntity, "validation_failed", "message")
-			}
-		})
+	for _, field := range []string{"subject", "message"} {
+		e.fails(b, "POST", send, map[string]any{field: "Verify your sale"}, http.StatusBadRequest, "invalid_request")
+	}
+	e.do(b, "POST", send, map[string]any{}, http.StatusOK, nil)
+	if len(mailer.sent) != 1 || !strings.HasPrefix(mailer.sent[0].Subject, reportTexts["de"].title+" ") ||
+		strings.Contains(mailer.sent[0].Text, "Verify") {
+		t.Fatalf("sent %+v", mailer.sent)
 	}
 }

@@ -60,8 +60,8 @@ func emailText(req store.SignatureRequest, reminder bool) emailtemplate.Template
 }
 
 // inviteMessage is a signer's email with their personal link: a lead, the document's summary, the button and the small
-// print. With a language, its subject and lead (and a reminder's message) come from text and the invitation's lead is
-// the message the sender wrote; without, it is the English email.
+// print. With a language, its subject and message come from text; without, it is the English email. A message a sender
+// wrote before members lost that choice is never sent.
 func inviteMessage(req store.SignatureRequest, to store.Signer, link string, reminder bool, text emailtemplate.Template) mail.Message {
 	language, company := "en", short(req.WorkspaceName)
 	if req.Language != nil {
@@ -76,11 +76,7 @@ func inviteMessage(req store.SignatureRequest, to store.Signer, link string, rem
 	if req.Language != nil {
 		r := emailtemplate.Render(text, map[string]string{"document": req.Title, "sender": short(senderOf(req).Name), "company": company})
 		subject = r.Subject
-		if !reminder && req.Message != nil {
-			l.DocumentMessage(*req.Message)
-		} else {
-			l.DocumentMessage(r.Body)
-		}
+		l.DocumentMessage(r.Body)
 	} else {
 		subject = fmt.Sprintf("%s asks you to sign “%s”", company, req.Title)
 		lead := "Open the document to review the details before you sign. If you have questions, you can reply to this email."
@@ -88,7 +84,7 @@ func inviteMessage(req store.SignatureRequest, to store.Signer, link string, rem
 			subject = "Reminder: " + subject
 			lead = "The document is still waiting for your signature. Open it to review the details before the deadline below."
 		}
-		l.Greeting(short(to.Name)).Lead(lead).DocumentMessage(deref(req.Message))
+		l.Greeting(short(to.Name)).Lead(lead)
 	}
 	l.Summary(mail.Row{Label: w.document, Value: req.Title}, mail.Row{Label: w.sentBy, Value: sentBy(req)},
 		mail.Row{Label: w.signBy, Value: req.ExpiresAt.In(zone(req)).Format(w.date)}).
@@ -99,10 +95,9 @@ func inviteMessage(req store.SignatureRequest, to store.Signer, link string, rem
 
 // previewBody is POST /signatures/email-preview: the request as the send drawer has it so far.
 type previewBody struct {
-	Title         string  `json:"title"`
-	Message       *string `json:"message"`
-	Language      string  `json:"language"`
-	ExpiresInDays *int    `json:"expires_in_days"`
+	Title         string `json:"title"`
+	Language      string `json:"language"`
+	ExpiresInDays *int   `json:"expires_in_days"`
 }
 
 // preview answers the subject and the HTML a signer would get for the request being written, without sending it.
@@ -121,7 +116,7 @@ func (s *Service) preview(w http.ResponseWriter, r *http.Request, sess store.Ses
 	}
 	title := strings.TrimSpace(body.Title)
 	req := store.SignatureRequest{WorkspaceID: sess.Workspace.ID, WorkspaceName: sess.Workspace.Name, Timezone: sess.Workspace.Timezone,
-		Title: title, Message: body.Message, Language: &lang, ExpiresAt: s.now().AddDate(0, 0, days),
+		Title: title, Language: &lang, ExpiresAt: s.now().AddDate(0, 0, days),
 		CreatedBy: &store.Uploader{Name: sess.User.Name}, SenderEmail: sess.User.Email}
 	m := inviteMessage(req, store.Signer{}, s.publicURL+"/sign", false, emailText(req, false))
 	var brand mail.Brand

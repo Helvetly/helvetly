@@ -3831,7 +3831,7 @@
         "operationId": "send_invoice",
         "tags": ["Invoices"],
         "summary": "Email an issued invoice, or mark it sent",
-        "description": "Emails the issued document's PDF (with the client's e-invoice XML attached when the client asked for one, einvoice_format) and records a delivery; the invoice's sent_at is set. Drafts, void and replaced documents cannot be emailed (409 invalid_state); invoices imported as issued elsewhere cannot be sent (409 issued_elsewhere); 503 mail_unavailable when the server has no email. 422 validation_failed on to/cc/subject/message (details.fields). Overlapping sends or a changed expected_amount_due are refused with 409. A later send emails another copy. On 502 delivery_uncertain the mail server may have accepted the message; verify delivery before resending. Send {} to use the defaults. email false only marks the invoice sent (its PDF handed over another way): no email, no delivery, mail need not be set up; an invoice sent already keeps its first sent_at; 409 invalid_state for a void invoice. email false with sent false takes the mark back (sent_at cleared), refused with 409 invalid_state once the invoice was emailed. email false with skipped true or false records or takes back that the invoice will not be sent through Helvetly (send_skipped_at).",
+        "description": "Emails the issued document's PDF (with the client's e-invoice XML attached when the client asked for one, einvoice_format) and records a delivery; the invoice's sent_at is set. Drafts, void and replaced documents cannot be emailed (409 invalid_state); invoices imported as issued elsewhere cannot be sent (409 issued_elsewhere); 503 mail_unavailable when the server has no email. 422 validation_failed on to/cc/bcc (details.fields). The email always has Helvetly's wording; 400 invalid_request for a subject or message. Overlapping sends or a changed expected_amount_due are refused with 409. A later send emails another copy. On 502 delivery_uncertain the mail server may have accepted the message; verify delivery before resending. Send {} to use the defaults. email false only marks the invoice sent (its PDF handed over another way): no email, no delivery, mail need not be set up; an invoice sent already keeps its first sent_at; 409 invalid_state for a void invoice. email false with sent false takes the mark back (sent_at cleared), refused with 409 invalid_state once the invoice was emailed. email false with skipped true or false records or takes back that the invoice will not be sent through Helvetly (send_skipped_at).",
         "parameters": [
           {
             "name": "id",
@@ -7756,7 +7756,7 @@
         "operationId": "send_quote",
         "tags": ["Quotes"],
         "summary": "Send a quote",
-        "description": "Sends a draft or sent quote. On the first send it gets its number (Q-<year>-<seq>), the PDF is filed and emailed to the client (default recipient: the client's email, else billing email); a sent quote is emailed again as it was. Sends a real email and cannot be undone; a retry emails again. email false only marks the quote sent without an email. The first send counts in the plan's quotes a month: 402 limit_reached when they are used up, and the quote stays an unnumbered draft; sending it again or a revision counts nothing. 409 invalid_state when expired (revise it) or already answered; 422 validation_failed for addresses, subject or message; 503 mail_unavailable when the server has no mail setup.",
+        "description": "Sends a draft or sent quote. On the first send it gets its number (Q-<year>-<seq>), the PDF is filed and emailed to the client (default recipient: the client's email, else billing email); a sent quote is emailed again as it was. Sends a real email and cannot be undone; a retry emails again. email false only marks the quote sent without an email. The first send counts in the plan's quotes a month: 402 limit_reached when they are used up, and the quote stays an unnumbered draft; sending it again or a revision counts nothing. 409 invalid_state when expired (revise it) or already answered; 422 validation_failed for addresses; 400 invalid_request for a subject or message (the email always has Helvetly's wording); 503 mail_unavailable when the server has no mail setup.",
         "parameters": [
           {
             "name": "id",
@@ -11169,16 +11169,6 @@
             "maxItems": 10,
             "description": "Hidden copies: delivered, but in no header the other recipients see. An address already in to or cc is dropped."
           },
-          "subject": {
-            "type": ["string", "null"],
-            "maxLength": 200,
-            "description": "Default: a standard subject in the invoice's language."
-          },
-          "message": {
-            "type": ["string", "null"],
-            "maxLength": 2500,
-            "description": "Plain-text body. Default: a standard sentence in the invoice's language."
-          },
           "email": {
             "type": "boolean",
             "default": true,
@@ -11195,12 +11185,10 @@
           }
         },
         "required": [],
-        "description": "Email options; send {} for the defaults.",
+        "description": "Email options; send {} for the defaults. The email always has Helvetly's wording in the invoice's language.",
         "examples": [
           {
-            "to": ["accounts@example.com"],
-            "subject": "Invoice 2026-0042",
-            "message": "Please find the invoice attached."
+            "to": ["accounts@example.com"]
           }
         ]
       },
@@ -12898,21 +12886,13 @@
             },
             "maxItems": 10,
             "description": "Hidden copies: delivered, but in no header the other recipients see. An address already in to or cc is dropped."
-          },
-          "subject": {
-            "type": ["string", "null"],
-            "maxLength": 200
-          },
-          "message": {
-            "type": ["string", "null"],
-            "maxLength": 2500
           }
         },
         "required": [],
+        "description": "The email always has Helvetly's wording in the report's language.",
         "examples": [
           {
-            "to": ["accounts@example.com"],
-            "message": "Please find the service report attached."
+            "to": ["accounts@example.com"]
           }
         ]
       },
@@ -14771,27 +14751,16 @@
             "maxItems": 10,
             "description": "Hidden copies: delivered, but in no header the other recipients see. An address already in to or cc is dropped."
           },
-          "subject": {
-            "type": "string",
-            "maxLength": 200,
-            "description": "Default: \"Quote <number> from <seller>\" in the quote's language."
-          },
-          "message": {
-            "type": "string",
-            "maxLength": 2500,
-            "description": "Plain-text body. Default: a short sentence in the quote's language."
-          },
           "email": {
             "type": "boolean",
             "default": true,
             "description": "false only marks the quote sent (handed over another way): no email goes out."
           }
         },
-        "description": "All fields optional.",
+        "description": "All fields optional. The email always has Helvetly's wording in the quote's language.",
         "examples": [
           {
-            "to": ["buyer@example.com"],
-            "message": "Please find our quote attached."
+            "to": ["buyer@example.com"]
           }
         ]
       },

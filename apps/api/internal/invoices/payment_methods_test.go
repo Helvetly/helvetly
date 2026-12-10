@@ -99,7 +99,6 @@ func TestPaymentMethods(t *testing.T) {
 		t.Fatalf("issued: %+v", issued.Payment)
 	}
 	e.do(b, "POST", "/api/v1/invoices/"+issued.ID+"/send", map[string]any{}, http.StatusOK, nil)
-	e.do(b, "POST", "/api/v1/invoices/"+issued.ID+"/send", map[string]any{"message": "Hallo"}, http.StatusOK, nil)
 	for _, m := range e.mail.sent {
 		if !strings.Contains(m.Text, "Mit Revolut bezahlen: https://revolut.me/muster") {
 			t.Errorf("email without the Revolut link: %q", m.Text)

@@ -14,7 +14,6 @@ import (
 
 	"helvetly.com/api/internal/auth"
 	"helvetly.com/api/internal/clients"
-	"helvetly.com/api/internal/emailtemplate"
 	"helvetly.com/api/internal/invoicepdf"
 	"helvetly.com/api/internal/mail"
 	"helvetly.com/api/internal/notifications"
@@ -33,12 +32,10 @@ var titles = map[string]string{"de": "Offerte", "fr": "Offre", "it": "Offerta", 
 // email false only marks it sent (handed over another way); the client sees it in the portal's Documents either way.
 func (s *Service) send(w http.ResponseWriter, r *http.Request, sess store.Session) error {
 	var body struct {
-		To      []string `json:"to"`
-		Cc      []string `json:"cc"`
-		Bcc     []string `json:"bcc"`
-		Subject *string  `json:"subject"`
-		Message *string  `json:"message"`
-		Email   *bool    `json:"email"`
+		To    []string `json:"to"`
+		Cc    []string `json:"cc"`
+		Bcc   []string `json:"bcc"`
+		Email *bool    `json:"email"`
 	}
 	if !s.auth.Decode(w, r, &body) {
 		return nil
@@ -92,7 +89,7 @@ func (s *Service) send(w http.ResponseWriter, r *http.Request, sess store.Sessio
 		}
 		var m mail.Message
 		if email {
-			if m, err = s.message(ctx, q, sess.Workspace.ID, t, body.To, body.Cc, body.Bcc, body.Subject, body.Message); err != nil {
+			if m, err = s.message(ctx, q, sess.Workspace.ID, t, body.To, body.Cc, body.Bcc); err != nil {
 				return err
 			}
 			if m.ReplyTo == "" { // without a company email, the member who sends gets the answer
@@ -162,9 +159,8 @@ func (s *Service) send(w http.ResponseWriter, r *http.Request, sess store.Sessio
 	return s.respond(w, r, sess, http.StatusOK, id)
 }
 
-// message: the email of a quote, the client's address and the default wording unless given.
-func (s *Service) message(ctx context.Context, q store.Q, workspaceID string, t store.Quote, to, cc, bcc []string, subject,
-	message *string) (mail.Message, error) {
+// message: the email of a quote in Helvetly's wording, to the client's address unless given.
+func (s *Service) message(ctx context.Context, q store.Q, workspaceID string, t store.Quote, to, cc, bcc []string) (mail.Message, error) {
 	invalid := map[string]string{}
 	if len(to) == 0 {
 		to = clientAddress(ctx, q, workspaceID, t.ClientID)
@@ -182,25 +178,10 @@ func (s *Service) message(ctx context.Context, q store.Q, workspaceID string, t 
 	if err != nil {
 		return mail.Message{}, err
 	}
-	// the dialog posts the rendered draft back: it passes as it is, since only a typed text is held to the limit
-	if subject != nil && (strings.TrimSpace(*subject) == "" ||
-		utf8.RuneCountInString(*subject) > 200 && strings.TrimSpace(*subject) != strings.TrimSpace(draft.Subject)) {
-		invalid["subject"] = "Enter a subject of at most 200 characters."
-	}
-	if message != nil && (strings.TrimSpace(*message) == "" ||
-		utf8.RuneCountInString(*message) > emailtemplate.MaxMessage && strings.TrimSpace(*message) != strings.TrimSpace(draft.Body)) {
-		invalid["message"] = fmt.Sprintf("Enter a message of at most %d characters.", emailtemplate.MaxMessage)
-	}
 	if len(invalid) > 0 {
 		return mail.Message{}, validationFailed(invalid)
 	}
 	m := mail.Message{Workspace: workspaceID, Language: t.Language, To: to, Cc: cc, Bcc: bcc, Subject: draft.Subject, Text: draft.Body}
-	if subject != nil {
-		m.Subject = strings.TrimSpace(*subject)
-	}
-	if message != nil {
-		m.Text = *message
-	}
 	if seller.Email != nil {
 		m.ReplyTo = *seller.Email
 	}

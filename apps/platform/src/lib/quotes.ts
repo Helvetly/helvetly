@@ -113,8 +113,6 @@ export type QuoteSendInput = {
   cc?: string[]
   /** Hidden copies: delivered, in no header the others see. */
   bcc?: string[]
-  subject?: string
-  message?: string
   /** false: only marks it sent (numbered, PDF filed), no email. */
   email?: boolean
 }

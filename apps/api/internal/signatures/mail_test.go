@@ -30,6 +30,9 @@ func TestInviteMessage(t *testing.T) {
 				t.Errorf("%q missing in %s", want, part)
 			}
 		}
+		if strings.Contains(part, "Please sign by Friday.") {
+			t.Errorf("a message stored before members lost that choice is sent: %s", part)
+		}
 		if strings.Count(part, "Services Agreement") != 1 {
 			t.Errorf("the document's name should appear once: %s", part)
 		}

@@ -483,16 +483,12 @@ describe('service report', () => {
     await user.click(await screen.findByRole('menuitem', { name: 'Send report…' }))
     const to = await screen.findByLabelText(/^To/)
     await waitFor(() => expect(to).toHaveValue('ap@mueller.ch'))
-    expect(screen.getByLabelText('Subject')).toHaveValue(
-      'Service report – German lessons – 1. Jan 2020 – 31. Dec 2099',
-    )
+    // Helvetly writes the email: no subject or message to type.
+    expect(screen.queryByLabelText('Subject')).toBeNull()
+    expect(screen.getByText(/Helvetly writes this email\./)).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Send' }))
     await waitFor(() =>
-      expect(sendReport).toHaveBeenCalledWith(
-        'eng_1',
-        'epr_1',
-        expect.objectContaining({ to: ['ap@mueller.ch'] }),
-      ),
+      expect(sendReport).toHaveBeenCalledWith('eng_1', 'epr_1', { to: ['ap@mueller.ch'] }),
     )
     await waitFor(() =>
       expect(toast.success).toHaveBeenCalledWith('Service report sent to ap@mueller.ch.'),

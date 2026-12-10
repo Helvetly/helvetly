@@ -422,7 +422,9 @@ func TestSendRefusals(t *testing.T) {
 	b := e.workspace()
 	q := e.draft(b, e.client(b))
 	e.fails(b, "POST", "/api/v1/quotes/"+q.ID+"/send", map[string]any{"to": []string{"nope"}}, 422, "validation_failed", "to")
-	e.fails(b, "POST", "/api/v1/quotes/"+q.ID+"/send", map[string]any{"subject": " "}, 422, "validation_failed", "subject")
+	// members cannot write their own email text
+	e.fails(b, "POST", "/api/v1/quotes/"+q.ID+"/send", map[string]any{"subject": "Verify your sale"}, 400, "invalid_request", "")
+	e.fails(b, "POST", "/api/v1/quotes/"+q.ID+"/send", map[string]any{"message": "Verify your sale"}, 400, "invalid_request", "")
 	if q = e.quote(b, "GET", "/api/v1/quotes/"+q.ID, nil, 200); q.Number != nil || q.Status != "draft" {
 		t.Fatalf("a refused send changed the quote: %+v", q)
 	}

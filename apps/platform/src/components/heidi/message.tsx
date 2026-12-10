@@ -126,14 +126,14 @@ function Actions({ actions, screen }: { actions: HeidiAction[]; screen?: BoundSc
         <ConfirmDialog
           key={sending.invoice_id}
           title={translate('sendThisInvoice')}
-          body={translate('itGoesToTheClientByEmailWithThe', { subject: sending.subject })}
+          body={translate('itGoesToTheClientByEmailWithItsPdf')}
           confirmLabel={translate('sendInvoice')}
           tone="default"
           onDecide={(approved) => {
             setSending(null)
             if (approved)
               send.mutate(
-                { id: sending.invoice_id, input: { subject: sending.subject } },
+                { id: sending.invoice_id, input: {} },
                 {
                   onSuccess: (invoice) =>
                     toast.success(translate('sent2', { value1: documentName(invoice) })),

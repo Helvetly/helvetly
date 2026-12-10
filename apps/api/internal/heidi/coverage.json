@@ -162,7 +162,7 @@
     {
       "guide": "Send an invoice by email",
       "status": "api",
-      "how": "send_invoice with a confirmation card naming the recipient and subject."
+      "how": "send_invoice with a confirmation card naming the recipient."
     },
     {
       "guide": "Record a payment",
