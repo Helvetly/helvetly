@@ -175,6 +175,7 @@
   "limit.quotes_retained": "offerter",
   "limit.automation_actions": "automatiska åtgärder den här månaden",
   "limit.emails": "affärsmejl den här månaden",
+  "limit.emails_today": "affärsmejl i dag",
   "limit.scheduled_events": "schemalagda sessioner den här månaden",
 
   "period.closed.title": "{month} har stängts",

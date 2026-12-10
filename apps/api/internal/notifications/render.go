@@ -309,7 +309,7 @@ var limits = map[string]string{"member seats": "members", "clients": "clients", 
 	"running engagements": "engagements", "signature requests this month": "signatures", "storage": "storage",
 	"AI tokens this month": "ai_tokens", "invoice drafts": "invoice_drafts", "quotes": "quotes_retained",
 	"automatic actions this month": "automation_actions", "business emails this month": "emails",
-	"scheduled sessions this month": "scheduled_events"}
+	"scheduled sessions this month": "scheduled_events", "business emails today": "emails_today"}
 
 // limit words a stored limit noun; one it does not know stays as stored.
 func (r reader) limit(noun string) string {
