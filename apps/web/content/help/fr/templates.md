@@ -1,6 +1,6 @@
 ---
 title: Créer un modèle et le remplir pour un client
-description: Transformez un contrat ou courrier PDF en modèle avec champs client, puis remplissez-le, envoyez-le par e-mail ou pour signature.
+description: Transformez un contrat ou courrier PDF en modèle avec champs client, puis remplissez-le et enregistrez-le ou envoyez-le pour signature.
 category: Documents and signatures
 categoryLabel: Documents et signatures
 order: 4
@@ -14,7 +14,7 @@ Les modèles de documents nécessitent **Pro** ou **Business**.
 1. Importez le contrat ou courrier en PDF dans **Documents**. Exportez-le d’abord en PDF depuis Word ou Google Docs.
 2. Cliquez sur **Créer → Template…** (ou faites un clic droit sur le PDF → **Réaliser un modèle…**). Parcourez **Document**, **Signature** et **Champs de lieux** pour y placer les coordonnées du client et, si souhaité, les champs de signature.
 3. Pour l’utiliser, ouvrez **Modèles** et choisissez **Use for a client…** dans le menu du modèle. Vous pouvez aussi cliquer sur **Document** sur un client.
-4. Parcourez **Modèle et client**, **Remplir** et **Envoyer**. Choisissez **Enregistrer dans des documents**, **Envoyez-le par e-mail au client** et/ou **Envoyer pour signature**.
+4. Parcourez **Modèle et client**, **Remplir** et **Envoyer**. Choisissez **Enregistrer dans des documents** ou **Envoyer pour signature**. Helvetly n’envoie pas le document par e-mail ; téléchargez le PDF pour l’envoyer vous-même.
 
 ## Bon à savoir
 

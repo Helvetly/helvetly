@@ -168,7 +168,6 @@ const generateHandler = http.post<{ id: string }, GenerateRequest>(
         data: {
           document: { id: 'doc_new', name: 'Service agreement.pdf' },
           signature_request_id: null,
-          emailed_to: 'hello@alpenglow.ch',
         },
       },
       { status: 201 },
@@ -177,10 +176,10 @@ const generateHandler = http.post<{ id: string }, GenerateRequest>(
 )
 
 /**
- * Opened from a client: the client is fixed (with Change), the email has a step of its own with Helvetly's real
- * email beside it, and sends it as shown.
+ * Opened from a client: the client is fixed (with Change), and the document is saved to Documents or sent for
+ * signature; Helvetly never emails it.
  */
-export const FillFromClientThenEmail: Story = {
+export const FillFromClientThenSave: Story = {
   beforeEach: () => {
     generated = null
   },
@@ -213,37 +212,13 @@ export const FillFromClientThenEmail: Story = {
 
     await userEvent.click(sheet.getByRole('button', { name: 'Next' }))
     await userEvent.click(await sheet.findByRole('button', { name: 'Next' }))
-    await userEvent.click(await sheet.findByRole('button', { name: /^Email it to the client/ }))
-    await userEvent.click(sheet.getByRole('button', { name: 'Next' }))
+    await expect(await sheet.findByRole('button', { name: /^Send for signature/ })).toBeVisible()
+    await expect(sheet.queryByRole('button', { name: /^Email it to the client/ })).toBeNull()
 
-    const title = 'Service agreement – Alpenglow Studio GmbH'
-    await expect(await sheet.findByRole('textbox', { name: /^To/ })).toHaveValue(
-      'hello@alpenglow.ch',
-    )
-    // Helvetly's email, beside the form: nobody writes its subject or message.
-    await expect(sheet.queryByRole('textbox', { name: /^Subject/ })).toBeNull()
-    await expect(sheet.queryByRole('textbox', { name: /^Message/ })).toBeNull()
-    await waitFor(() =>
-      expect(body().getByTitle('Email preview')).toHaveAttribute(
-        'srcdoc',
-        expect.stringContaining(`Please find “${title}” attached`),
-      ),
-    )
-    await expect(sheet.getByText(`${title}.pdf`)).toBeVisible()
-    await userEvent.click(sheet.getByRole('button', { name: 'Cc' }))
-    await userEvent.type(sheet.getByRole('textbox', { name: /^Cc/ }), 'office@alpenglow.ch')
-
-    await userEvent.click(sheet.getByRole('button', { name: 'Send email' }))
+    await userEvent.click(sheet.getByRole('button', { name: 'Save to Documents' }))
     await waitFor(() => expect(generated).not.toBeNull())
     await expect(generated?.document_type).toBe('contract')
-    await expect(generated?.delivery).toMatchObject({
-      type: 'email',
-      to: 'hello@alpenglow.ch',
-      cc: ['office@alpenglow.ch'],
-      language: 'en',
-    })
-    await expect(generated?.delivery).not.toHaveProperty('subject')
-    await expect(generated?.delivery).not.toHaveProperty('message')
+    await expect(generated?.delivery).toEqual({ type: 'save' })
   },
 }
 

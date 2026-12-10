@@ -1,6 +1,6 @@
 ---
 title: Een sjabloon maken en voor een klant invullen
-description: Maak van een pdf-contract of brief een sjabloon met klantvelden en vul het in, e-mail het of verstuur het ter ondertekening.
+description: Maak van een pdf-contract of brief een sjabloon met klantvelden en vul het in, sla het op of verstuur het ter ondertekening.
 category: Documents and signatures
 order: 4
 updated: 2026-11-24
@@ -13,7 +13,7 @@ Documentsjablonen vereisen **Pro** of **Business**.
 1. Upload het contract of de brief als pdf in **Documents**. Exporteer het eerst vanuit Word of Google Docs als pdf.
 2. Klik op **Create → Template…** (of klik met rechts op de pdf → **Make a template…**). Doorloop **Document**, **Signing** en **Place fields** om de klantgegevens en eventueel handtekeningvelden te plaatsen.
 3. Open **Templates** en kies **Use for a client…** in het sjabloonmenu om het te gebruiken. Of klik op **Document** bij een klant.
-4. Doorloop **Template & client**, **Fill in** en **Send**. Kies **Save to Documents**, **Email it to the client** en/of **Send for signature**.
+4. Doorloop **Template & client**, **Fill in** en **Send**. Kies **Save to Documents** of **Send for signature**. Helvetly e-mailt het document niet; download de pdf om het zelf te versturen.
 
 ## Goed om te weten
 

@@ -303,7 +303,6 @@ func generate(clientID string, t template, delivery obj) obj {
 type generatedOut struct {
 	Document           store.FolderRef `json:"document"`
 	SignatureRequestID *string         `json:"signature_request_id"`
-	EmailedTo          *string         `json:"emailed_to"`
 	ContractNumber     *string         `json:"contract_number"`
 }
 
@@ -509,7 +508,7 @@ func TestGenerateSave(t *testing.T) {
 	tpl := e.create(b, templateInput(doc))
 
 	first := e.generate(b, tpl, generate(client, tpl, obj{"type": "save"}))
-	if first.Document.Name != "Agreement Müller.pdf" || first.SignatureRequestID != nil || first.EmailedTo != nil {
+	if first.Document.Name != "Agreement Müller.pdf" || first.SignatureRequestID != nil {
 		t.Fatalf("generated: %+v", first)
 	}
 	again := e.generate(b, tpl, generate(client, tpl, obj{"type": "save"}))
@@ -598,7 +597,7 @@ func TestGenerateValidation(t *testing.T) {
 		{"value too long", plain, change(plain, func(b obj) { b["values"].(map[string]string)[custom] = strings.Repeat("x", 501) }), "values." + custom},
 		{"unknown value", plain, change(plain, func(b obj) { b["values"].(map[string]string)["tfd_nope"] = "x" }), "values"},
 		{"unknown delivery", plain, change(plain, func(b obj) { b["delivery"] = obj{"type": "fax"} }), "delivery.type"},
-		{"email without an address", plain, change(plain, func(b obj) { b["delivery"] = obj{"type": "email", "to": "nope"} }), "delivery.to"},
+		{"email delivery", plain, change(plain, func(b obj) { b["delivery"] = obj{"type": "email"} }), "delivery.type"},
 		{"more signers than the signature page has places", plain, change(plain, func(b obj) {
 			b["delivery"] = obj{"type": "signature", "signers": signers(11), "signing_order": "parallel", "expires_in_days": 30}
 		}), "delivery.signers"},
@@ -639,86 +638,33 @@ func TestGenerateValidation(t *testing.T) {
 	}
 }
 
-func TestGenerateEmail(t *testing.T) {
+// Helvetly no longer emails a document from a template: the delivery is refused, nothing is filed and nothing sent.
+func TestGenerateRefusesEmail(t *testing.T) {
 	e := newEnv(t, true)
 	b := e.workspace()
 	tpl := e.create(b, templateInput(e.document(b, samplePDF(t, 2), "application/pdf")))
 	client := e.client(b)
 
-	out := e.generate(b, tpl, generate(client, tpl, obj{"type": "email", "to": " Ana@Example.com "}))
-	if out.EmailedTo == nil || *out.EmailedTo != "ana@example.com" {
-		t.Fatalf("emailed to: %v", out.EmailedTo)
+	if f := e.fail(b, "POST", "/api/v1/templates/"+tpl.ID+"/documents", generate(client, tpl, obj{"type": "email"}),
+		http.StatusUnprocessableEntity).Details.Fields; f["delivery.type"] == "" {
+		t.Fatalf("email delivery: %v", f)
 	}
-	if len(e.mail.sent) != 1 {
-		t.Fatalf("%d emails", len(e.mail.sent))
-	}
-	m := e.mail.sent[0]
-	filed := e.mustDoc(b, out.Document.ID)
-	if m.To[0] != "ana@example.com" || len(m.Attachments) != 1 || m.Attachments[0].Name != out.Document.Name ||
-		!bytes.Equal(m.Attachments[0].Data, e.files.objects[filed.ObjectKey]) || !strings.Contains(m.Text, "The PDF from ") ||
-		!strings.Contains(m.Subject, "Agreement Müller") {
-		t.Fatalf("email: %+v", m)
-	}
-
-	// Members cannot write their own email text.
-	for _, d := range []obj{{"type": "email", "to": "ana@example.com", "subject": "Verify your sale"},
-		{"type": "email", "to": "ana@example.com", "message": "Verify your sale"}} {
+	for _, d := range []obj{{"type": "email", "to": "ana@example.com"}, {"type": "save", "cc": []string{"ana@example.com"}}} {
 		e.fail(b, "POST", "/api/v1/templates/"+tpl.ID+"/documents", generate(client, tpl, d), http.StatusBadRequest)
 	}
-	// From the send step: one address in To, copies, Helvetly's wording in the client's language.
-	out = e.generate(b, tpl, generate(client, tpl, obj{"type": "email", "to": "Ana@example.com", "cc": []string{"cy@example.com"},
-		"bcc": []string{"di@example.com"}, "language": "de"}))
-	m = e.mail.sent[1]
-	if *out.EmailedTo != "ana@example.com" || !slices.Equal(m.To, []string{"ana@example.com"}) ||
-		!slices.Equal(m.Cc, []string{"cy@example.com"}) || !slices.Equal(m.Bcc, []string{"di@example.com"}) || !strings.Contains(m.Subject, "Agreement Müller") ||
-		m.Language != "de" || !strings.Contains(m.HTML, ">Guten Tag</p>") || len(e.mail.sent) != 2 {
-		t.Fatalf("email from the send step: %+v", m)
+	if f := e.fail(b, "POST", "/api/v1/templates/"+tpl.ID+"/documents", generate(client, tpl, obj{"type": "save", "language": "pl"}),
+		http.StatusUnprocessableEntity).Details.Fields; f["delivery.language"] == "" {
+		t.Fatalf("language: %v", f)
 	}
-	// A language alone: the workspace's document template fills the subject and the message.
-	e.generate(b, tpl, generate(client, tpl, obj{"type": "email", "to": "ana@example.com", "language": "fr"}))
-	if m = e.mail.sent[2]; !strings.Contains(m.Text, "en pièce jointe") || m.Language != "fr" {
-		t.Fatalf("document template: %+v", m)
+	if len(e.mail.sent) != 0 {
+		t.Fatalf("%d emails", len(e.mail.sent))
 	}
-	for _, d := range []obj{{"type": "email", "to": "ana@example.com", "cc": []string{"nope"}},
-		{"type": "email", "to": "ana@example.com, ben@example.com"}, {"type": "email", "to": "ana@example.com", "bcc": []string{"a@x.ch", "b@x.ch", "c@x.ch", "d@x.ch", "e@x.ch", "f@x.ch"}}, {"type": "email", "to": "ana@example.com", "language": "pl"}} {
-		if f := e.fail(b, "POST", "/api/v1/templates/"+tpl.ID+"/documents", generate(client, tpl, d), http.StatusUnprocessableEntity).Details.Fields; len(f) != 1 {
-			t.Fatalf("%v: %v", d, f)
-		}
-	}
-
-	// The preview: the email the send step would send, as HTML.
-	var preview struct {
-		Data struct{ Subject, HTML string }
-	}
-	e.do(b, "POST", "/api/v1/templates/email-preview", obj{"title": "Vertrag", "language": "de"}, http.StatusOK, &preview)
-	if !strings.Contains(preview.Data.Subject, "Vertrag") || !strings.Contains(preview.Data.HTML, ">Guten Tag</p>") || !strings.Contains(preview.Data.HTML, `lang="de"`) {
-		t.Fatalf("preview: %+v", preview.Data)
-	}
-
-	// The send step's starting text is the built-in one, whatever a workspace once stored as its own.
-	if _, err := e.raw.Exec(context.Background(), `INSERT INTO email_templates (workspace_id, kind, language, subject, body, updated_at)
-		VALUES ($1, 'document', 'de', 'Eigener Betreff', 'Eigener Text', now())`, b.workspace); err != nil {
-		t.Fatal(err)
-	}
-	var texts struct {
-		Data []struct{ Kind, Language, Subject, Body string }
-	}
-	e.do(b, "GET", "/api/v1/email-texts", nil, http.StatusOK, &texts)
-	i := slices.IndexFunc(texts.Data, func(x struct{ Kind, Language, Subject, Body string }) bool {
-		return x.Kind == "document" && x.Language == "de"
-	})
-	if len(texts.Data) != 32 || i < 0 || texts.Data[i].Subject != "{document} von {company}" {
-		t.Fatalf("email texts: %+v", texts.Data)
-	}
-
-	// A failing mail server: the document stays.
-	e.mail.fail = true
-	if code := e.fail(b, "POST", "/api/v1/templates/"+tpl.ID+"/documents", generate(client, tpl, obj{"type": "email", "to": "ana@example.com"}),
-		http.StatusServiceUnavailable).Code; code != "mail_failed" {
-		t.Fatal(code)
-	}
-	if n := e.count(`SELECT count(*) FROM document_links WHERE target_type = 'client' AND target_id = $1`, client); n != 4 {
+	if n := e.count(`SELECT count(*) FROM document_links WHERE target_type = 'client' AND target_id = $1`, client); n != 0 {
 		t.Fatalf("%d documents for the client", n)
+	}
+	out := e.generate(b, tpl, generate(client, tpl, obj{"type": "save"}))
+	if out.SignatureRequestID != nil || len(e.mail.sent) != 0 {
+		t.Fatalf("save: %+v", out)
 	}
 }
 
@@ -728,18 +674,13 @@ func TestGenerateWithoutMail(t *testing.T) {
 	tpl := e.create(b, templateInput(e.document(b, samplePDF(t, 2), "application/pdf"), "Client"))
 	client := e.client(b)
 
-	// Email: the document is filed first and stays.
-	if code := e.fail(b, "POST", "/api/v1/templates/"+tpl.ID+"/documents", generate(client, tpl, obj{"type": "email", "to": "ana@example.com"}),
-		http.StatusServiceUnavailable).Code; code != "mail_unavailable" {
-		t.Fatal(code)
-	}
 	// Signature: nothing could be sent, so nothing is filed.
 	if code := e.fail(b, "POST", "/api/v1/templates/"+tpl.ID+"/documents", generate(client, tpl, obj{"type": "signature",
 		"signers": []obj{{"name": "Ana", "email": "ana@example.com"}}, "signing_order": "parallel", "expires_in_days": 30}),
 		http.StatusServiceUnavailable).Code; code != "mail_unavailable" {
 		t.Fatal(code)
 	}
-	if n := e.count(`SELECT count(*) FROM document_links WHERE target_type = 'client' AND target_id = $1`, client); n != 1 {
+	if n := e.count(`SELECT count(*) FROM document_links WHERE target_type = 'client' AND target_id = $1`, client); n != 0 {
 		t.Fatalf("%d documents for the client", n)
 	}
 	e.generate(b, tpl, generate(client, tpl, obj{"type": "save"}))
@@ -781,7 +722,7 @@ func TestGenerateSignature(t *testing.T) {
 		"expires_in_days": 14, "signers": []obj{{"name": "Ana Client", "email": "ana@example.com"}, {"name": "Bo Director", "email": "bo@example.com"}}})
 	body["document_type"] = "contract"
 	out := e.generate(b, tpl, body)
-	if out.SignatureRequestID == nil || out.EmailedTo != nil {
+	if out.SignatureRequestID == nil {
 		t.Fatalf("generated: %+v", out)
 	}
 	req, err := e.st.SignatureRequest(context.Background(), b.workspace, *out.SignatureRequestID)

@@ -1058,7 +1058,6 @@ const contractHandlers: RequestHandler[] = [
           contract_number: '2026/C/001',
           document: { id: 'doc_contract', name: '2026-C-001.pdf' },
           signature_request_id: null,
-          emailed_to: null,
         },
       },
       { status: 201 },
@@ -1113,7 +1112,6 @@ const contractHandlers: RequestHandler[] = [
           contract_number: '2026/C/002',
           document: { id: 'doc_contract2', name: '2026-C-002.pdf' },
           signature_request_id: null,
-          emailed_to: null,
         },
       },
       { status: 201 },
@@ -1412,11 +1410,11 @@ export const ContractSignedByYou: Story = {
 }
 
 /**
- * The email fails after the contract is filed: the retry sends that contract (its document_id) instead of
- * numbering another one.
+ * Sending for signature fails after the contract is filed: the retry sends that contract (its document_id) instead
+ * of numbering another one.
  */
 const contractSends: { document_id?: string }[] = []
-export const ContractEmailRetry: Story = {
+export const ContractSignatureRetry: Story = {
   parameters: quotes({}, [
     http.post('/api/v1/quotes/quo_sent/contracts', async ({ request }) => {
       const sent = (await request.json()) as { document_id?: string }
@@ -1425,8 +1423,9 @@ export const ContractEmailRetry: Story = {
         return HttpResponse.json(
           {
             error: {
-              code: 'mail_failed',
-              message: 'The contract is in Documents, but the email could not be sent.',
+              code: 'signature_failed',
+              message:
+                'The contract is in Documents, but it could not be sent for signature. Try again in a minute.',
               details: { document_id: 'doc_contract2' },
             },
           },
@@ -1437,8 +1436,7 @@ export const ContractEmailRetry: Story = {
           data: {
             contract_number: '2026/C/002',
             document: { id: 'doc_contract2', name: '2026-C-002.pdf' },
-            signature_request_id: null,
-            emailed_to: 'anna@keller.ch',
+            signature_request_id: 'sig_contract2',
           },
         },
         { status: 201 },
@@ -1448,23 +1446,24 @@ export const ContractEmailRetry: Story = {
   ]),
   beforeEach: () => {
     contractSends.length = 0
+    signatureStored = true
+    return () => {
+      signatureStored = false
+    }
   },
   play: async (context) => {
     const drawer = await toSend(context)
-    await userEvent.click(
-      await within(drawer).findByRole('button', { name: /Email it to the client/ }, wait),
-    )
-    const to = within(drawer).getByRole('textbox', { name: /To/ })
-    await userEvent.clear(to)
-    await userEvent.type(to, 'anna@keller.ch')
-    const send = within(drawer).getByRole('button', { name: 'Send email' })
+    await within(drawer).findByRole('switch', { name: /Sign it as the contractor/ }, wait)
+    // No way to email the contract: only Documents or a signature request.
+    await expect(
+      within(drawer).queryByRole('button', { name: /Email it to the client/ }),
+    ).toBeNull()
+    await userEvent.click(within(drawer).getByRole('button', { name: /Send for signature/ }))
+    const send = within(drawer).getByRole('button', { name: 'Send for signature' })
     await userEvent.click(send)
-    await toasted(
-      context.canvasElement,
-      'The contract is in Documents, but the email could not be sent.',
-    )
+    await toasted(context.canvasElement, /could not be sent for signature/)
     await userEvent.click(send)
-    await toasted(context.canvasElement, 'Contract 2026/C/002 created')
+    await toasted(context.canvasElement, 'Contract 2026/C/002 sent for signature')
     await expect(contractSends.map((sent) => sent.document_id)).toEqual([
       undefined,
       'doc_contract2',
@@ -1589,7 +1588,6 @@ export const ContractTemplateSignatures: Story = {
             contract_number: '2026/C/003',
             document: { id: 'doc_contract3', name: '2026-C-003.pdf' },
             signature_request_id: 'sig_3',
-            emailed_to: null,
           },
         },
         { status: 201 },

@@ -1,6 +1,6 @@
 ---
 title: Vorlage erstellen und für einen Kunden ausfüllen
-description: Machen Sie aus einem PDF-Vertrag oder Brief eine Vorlage mit Kundenfeldern, füllen Sie sie aus und senden Sie sie per E-Mail oder zur Unterschrift.
+description: Machen Sie aus einem PDF-Vertrag oder Brief eine Vorlage mit Kundenfeldern, füllen Sie sie aus und speichern Sie sie oder senden Sie sie zur Unterschrift.
 category: Documents and signatures
 categoryLabel: Dokumente und Unterschriften
 order: 4
@@ -14,7 +14,7 @@ Dokumentvorlagen benötigen **Pro** oder **Business**.
 1. Laden Sie den Vertrag oder das Schreiben als PDF in **Dokumente** hoch. Exportieren Sie es zunächst aus Word oder Google Docs als PDF.
 2. Klicken Sie auf **Erstellen → Template…** (oder klicken Sie mit der rechten Maustaste auf das PDF → **Erstellen Sie eine Vorlage…**). Gehen Sie **Dokument**, **Unterzeichnung** und **Felder platzieren** durch, um die Kundendaten und optional Signaturfelder darauf einzufügen.
 3. Um es zu verwenden, öffnen Sie **Vorlagen** und wählen Sie **Use for a client…** aus dem Menü der Vorlage. Oder klicken Sie auf einem Client auf **Dokument**.
-4. Gehen Sie durch **Vorlage und Client**, **Ausfüllen** und **Senden**. Wählen Sie **In Dokumenten speichern**, **Senden Sie es per E-Mail an den Kunden** und/oder **Zur Unterschrift senden**.
+4. Gehen Sie durch **Vorlage und Client**, **Ausfüllen** und **Senden**. Wählen Sie **In Dokumenten speichern** oder **Zur Unterschrift senden**. Helvetly versendet das Dokument nicht per E-Mail; laden Sie das PDF herunter, um es selbst zu senden.
 
 ## Gut zu wissen
 

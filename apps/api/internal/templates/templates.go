@@ -119,7 +119,6 @@ func (s *Service) Register(mux *http.ServeMux) {
 	}
 	handle("GET /api/v1/templates", s.list)
 	handle("POST /api/v1/templates", s.create)
-	handle("POST /api/v1/templates/email-preview", s.preview)
 	handle("GET /api/v1/email-texts", emailTexts)
 	handle("GET /api/v1/templates/{id}", s.get)
 	handle("PUT /api/v1/templates/{id}", s.update)

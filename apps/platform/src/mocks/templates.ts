@@ -200,7 +200,6 @@ export const templateHandlers = [
             contract_number: number,
             document,
             signature_request_id: body.delivery.type === 'signature' ? id('sig') : null,
-            emailed_to: body.delivery.type === 'email' ? body.delivery.to : null,
           },
         },
         { status: 201 },

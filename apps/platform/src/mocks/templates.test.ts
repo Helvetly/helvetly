@@ -97,7 +97,6 @@ test('generation finds its current position after an earlier template is deleted
     data: {
       document: { name: 'Agreement.pdf' },
       signature_request_id: null,
-      emailed_to: null,
     },
   })
   expect(JSON.parse(localStorage.getItem(storageKey) ?? '[]')).toEqual([

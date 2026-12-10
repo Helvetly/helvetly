@@ -15,10 +15,8 @@ import (
 	"unicode/utf8"
 
 	"helvetly.com/api/internal/auth"
-	"helvetly.com/api/internal/clients"
 	"helvetly.com/api/internal/contractpdf"
 	"helvetly.com/api/internal/emailtemplate"
-	"helvetly.com/api/internal/mail"
 	"helvetly.com/api/internal/signatures"
 	"helvetly.com/api/internal/signpdf"
 	"helvetly.com/api/internal/store"
@@ -31,11 +29,8 @@ type generateBody struct {
 	Title        string                   `json:"title"`
 	Values       map[string]string        `json:"values"`
 	Delivery     struct {
-		Type          string                   `json:"type"`
-		To            string                   `json:"to"` // one address, or several separated by commas
-		Cc            []string                 `json:"cc"`
-		Bcc           []string                 `json:"bcc"`
-		Language      *string                  `json:"language"` // of the email; none: the English email of before templates
+		Type          string                   `json:"type"`     // save | signature
+		Language      *string                  `json:"language"` // of the signature page; none: English
 		Signers       []signatures.SignerInput `json:"signers"`
 		SigningOrder  string                   `json:"signing_order"`
 		ExpiresInDays *int                     `json:"expires_in_days"`
@@ -45,7 +40,6 @@ type generateBody struct {
 type generated struct {
 	Document           store.FolderRef `json:"document"`
 	SignatureRequestID *string         `json:"signature_request_id"`
-	EmailedTo          *string         `json:"emailed_to"`
 	ContractNumber     *string         `json:"contract_number"` // a quote's contract: its number, also its file name
 }
 
@@ -155,26 +149,11 @@ func (s *Service) generate(w http.ResponseWriter, r *http.Request, sess store.Se
 	}
 
 	d := b.Delivery
-	var to, cc, bcc []string
+	if d.Language != nil && !slices.Contains(emailtemplate.Languages, *d.Language) {
+		bad["delivery.language"] = "Use de, fr, it or en."
+	}
 	switch d.Type {
 	case "save":
-	case "email":
-		for _, list := range []struct {
-			key  string
-			in   []string
-			into *[]string
-		}{{"delivery.to", strings.FieldsFunc(d.To, func(r rune) bool { return r == ',' || r == ';' }), &to},
-			{"delivery.cc", d.Cc, &cc}, {"delivery.bcc", d.Bcc, &bcc}} {
-			if msg := addresses(list.key, list.in, list.into); msg != "" {
-				bad[list.key] = msg
-			}
-		}
-		if len(to) == 0 && bad["delivery.to"] == "" {
-			bad["delivery.to"] = "Enter an email address such as ana@example.com."
-		}
-		if d.Language != nil && !slices.Contains(emailtemplate.Languages, *d.Language) {
-			bad["delivery.language"] = "Use de, fr, it or en."
-		}
 	case "signature":
 		if err := s.db.RequireFeature(r.Context(), sess.Workspace.ID, store.FeatureSimpleSignatures); err != nil {
 			return err // before the document is stored
@@ -190,7 +169,7 @@ func (s *Service) generate(w http.ResponseWriter, r *http.Request, sess store.Se
 			}
 		}
 	default:
-		bad["delivery.type"] = "Use save, email or signature."
+		bad["delivery.type"] = "Use save or signature: Helvetly no longer emails documents from templates."
 	}
 
 	// The PDF as it is now: changing the file in Documents changes the template.
@@ -284,25 +263,7 @@ func (s *Service) generate(w http.ResponseWriter, r *http.Request, sess store.Se
 	if contractNumber != "" {
 		out.ContractNumber = &contractNumber
 	}
-	switch d.Type {
-	case "email":
-		if s.mail == nil {
-			return errMailUnavailable // the document stays in Documents
-		}
-		m, err := s.emailMessage(ctx, sess, d.Language, title, file.Name, filled)
-		if err != nil {
-			return err
-		}
-		m.To = to
-		m.Cc, m.Bcc = mail.Copies(to, cc, bcc)
-		if err := s.mail.Send(ctx, m); err != nil {
-			s.log.ErrorContext(ctx, "email filled template", "template", t.ID, "document", file.ID, "error", err)
-			return auth.Error(http.StatusServiceUnavailable, "mail_failed",
-				"The document is in Documents, but the email could not be sent. Try again in a minute.", map[string]any{"document_id": file.ID})
-		}
-		list := strings.Join(to, ", ")
-		out.EmailedTo = &list
-	case "signature":
+	if d.Type == "signature" {
 		id, err := s.sign.Create(r, sess, signing(t, b, title, file.ID, blockPage))
 		if err != nil {
 			return err // the document stays in Documents
@@ -316,86 +277,4 @@ func (s *Service) generate(w http.ResponseWriter, r *http.Request, sess store.Se
 // fileName: a title as a file name ("/" and "\" are not allowed there).
 func fileName(title string) string {
 	return strings.NewReplacer("/", "-", `\`, "-").Replace(title)
-}
-
-// addresses normalises a send field's email addresses into into (at most mail.AddressLimit); the message says what
-// is wrong.
-func addresses(field string, in []string, into *[]string) string {
-	for _, a := range in {
-		if strings.TrimSpace(a) == "" {
-			continue
-		}
-		v, msg := clients.NormaliseEmail(strings.TrimSpace(a))
-		if msg != "" {
-			return "Enter email addresses such as ana@example.com."
-		}
-		if !slices.Contains(*into, v) {
-			*into = append(*into, v)
-		}
-	}
-	if most, msg := mail.AddressLimit(field); len(*into) > most {
-		return msg
-	}
-	return ""
-}
-
-// emailMessage is the email that sends a filled template: with a language, the built-in "document" text; without, the
-// English email of before templates.
-func (s *Service) emailMessage(ctx context.Context, sess store.Session, language *string, title, name string, pdf []byte) (mail.Message, error) {
-	from := strings.TrimSpace(sess.User.Name)
-	if from == "" {
-		from = sess.User.Email
-	}
-	attachments := []mail.Attachment{{Name: name, ContentType: "application/pdf", Data: pdf}}
-	if language != nil {
-		r := emailtemplate.Render(emailtemplate.Default("document", *language), map[string]string{"document": title, "sender": from, "company": sess.Workspace.Name})
-		m := documentEmail(sess.Workspace.ID, *language, r, title, name)
-		m.ReplyTo, m.Attachments = sess.User.Email, attachments
-		return m, nil
-	}
-	l := mail.NewLetter("en").Lead(fmt.Sprintf("The PDF from %s is attached. If you have any questions for %s, you can reply to this email.", sess.Workspace.Name, from))
-	l.Summary(mail.Row{Label: documentWord["en"], Value: title}).Attached(name)
-	return mail.Message{Workspace: sess.Workspace.ID, Language: "en", ReplyTo: sess.User.Email, Subject: fmt.Sprintf("%s sent you “%s”", from, title),
-		Text: l.Text(), HTML: l.HTML(), Attachments: attachments}, nil
-}
-
-var documentWord = map[string]string{"de": "Dokument", "fr": "Document", "it": "Documento", "en": "Document"}
-
-// documentEmail is a document email: its message (a paragraph per blank-line block), the document and its file.
-func documentEmail(workspaceID, language string, t emailtemplate.Template, title, file string) mail.Message {
-	word, ok := documentWord[language]
-	if !ok {
-		word = documentWord["en"]
-	}
-	l := mail.NewLetter(language).DocumentMessage(t.Body).Summary(mail.Row{Label: word, Value: title}).Attached(file)
-	return mail.Message{Workspace: workspaceID, Language: language, Subject: t.Subject, Text: l.Text(), HTML: l.HTML()}
-}
-
-// previewBody is POST /templates/email-preview: the email as the send step has it so far.
-type previewBody struct {
-	Title    string `json:"title"`
-	Language string `json:"language"`
-}
-
-// preview answers the HTML a client would get for the email being written, without sending it.
-func (s *Service) preview(w http.ResponseWriter, r *http.Request, sess store.Session) error {
-	var b previewBody
-	if !s.auth.Decode(w, r, &b) {
-		return nil
-	}
-	if !slices.Contains(emailtemplate.Languages, b.Language) {
-		return validationFailed(map[string]string{"language": "Use de, fr, it or en."})
-	}
-	m, err := s.emailMessage(r.Context(), sess, &b.Language, strings.TrimSpace(b.Title), "", nil)
-	if err != nil {
-		return err
-	}
-	var brand mail.Brand
-	if s.brands != nil {
-		if brand, err = s.brands(r.Context(), sess.Workspace.ID); err != nil {
-			return err
-		}
-	}
-	auth.WriteJSON(w, http.StatusOK, data(map[string]string{"subject": m.Subject, "html": mail.Preview(m, brand, s.publicURL)}))
-	return nil
 }

@@ -439,33 +439,35 @@ func TestContractWriteKeepsTheModelsClauses(t *testing.T) {
 	}
 }
 
-// A send that fails after the contract is filed answers its document; the retry naming it delivers that contract
-// under its number instead of taking another (audit A03).
-func TestContractEmailRetryReusesTheFiledContract(t *testing.T) {
+// Helvetly no longer emails a contract: the delivery is refused before anything is numbered, filed or sent.
+func TestContractEmailRefused(t *testing.T) {
 	e := newEnv(t, true)
 	b := e.workspace()
 	quoteID, _ := e.quote(b)
 	path := "/api/v1/quotes/" + quoteID + "/contracts"
-	body := reviewed(obj{"type": "email", "to": "recipient@example.test"})
-	e.mail.fail = true
-	got := e.fail(b, "POST", path, body, http.StatusServiceUnavailable)
-	if got.Code != "mail_failed" || got.Details.DocumentID == "" {
-		t.Fatalf("email failure: %+v", got)
+	if got := e.fail(b, "POST", path, reviewed(obj{"type": "email"}), http.StatusUnprocessableEntity); got.Details.Fields["delivery.type"] == "" {
+		t.Fatalf("email delivery: %+v", got)
 	}
-	// Only a contract the client received is in the client's portal.
-	const shared = `SELECT count(*) FROM document_shares s JOIN quotes q ON q.client_id = s.client_id AND q.id = $2 WHERE s.document_id = $1`
-	if n := e.count(shared, got.Details.DocumentID, quoteID); n != 0 {
-		t.Fatalf("an unsent contract is shared: %d", n)
+	e.fail(b, "POST", path, reviewed(obj{"type": "email", "to": "recipient@example.test"}), http.StatusBadRequest)
+	if len(e.mail.sent) != 0 || e.count("SELECT count(*) FROM quote_contracts WHERE quote_id = $1", quoteID) != 0 {
+		t.Fatalf("sent %d, contracts filed", len(e.mail.sent))
 	}
-	e.mail.fail = false
-	body["document_id"] = got.Details.DocumentID
-	var out struct{ Data generatedOut }
+}
+
+// A delivery naming the contract an earlier attempt filed reuses it under its number instead of taking another
+// (audit A03).
+func TestContractRetryReusesTheFiledContract(t *testing.T) {
+	e := newEnv(t, true)
+	b := e.workspace()
+	quoteID, _ := e.quote(b)
+	path := "/api/v1/quotes/" + quoteID + "/contracts"
+	body := reviewed(obj{"type": "save"})
+	var first, out struct{ Data generatedOut }
+	e.do(b, "POST", path, body, http.StatusCreated, &first)
+	body["document_id"] = first.Data.Document.ID
 	e.do(b, "POST", path, body, http.StatusCreated, &out)
-	if n := e.count(shared, got.Details.DocumentID, quoteID); n != 1 {
-		t.Fatalf("the emailed contract is not shared with the client: %d", n)
-	}
 	want := fmt.Sprintf("C-%d-001", time.Now().UTC().Year())
-	if out.Data.Document.ID != got.Details.DocumentID || out.Data.ContractNumber == nil || *out.Data.ContractNumber != want {
+	if out.Data.Document.ID != first.Data.Document.ID || out.Data.ContractNumber == nil || *out.Data.ContractNumber != want {
 		t.Fatalf("retry: %+v", out.Data)
 	}
 	if n := e.count("SELECT count(*) FROM quote_contracts WHERE quote_id = $1", quoteID); n != 1 {
@@ -473,10 +475,6 @@ func TestContractEmailRetryReusesTheFiledContract(t *testing.T) {
 	}
 	if n := e.count("SELECT seq FROM contract_counters WHERE workspace_id = $1", b.workspace); n != 1 {
 		t.Fatalf("numbers taken: %d", n)
-	}
-	if len(e.mail.sent) != 1 || len(e.mail.sent[0].Attachments) != 1 ||
-		!bytes.Equal(e.mail.sent[0].Attachments[0].Data, e.files.objects[e.mustDoc(b, out.Data.Document.ID).ObjectKey]) {
-		t.Fatalf("sent: %d", len(e.mail.sent))
 	}
 	// a document that is not one of the quote's contracts is refused
 	body["document_id"] = "doc_unknown"
