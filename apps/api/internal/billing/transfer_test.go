@@ -120,7 +120,6 @@ func TestTrialEmailsAreOnePoolForTheTrial(t *testing.T) {
 	e.trialing(owner.workspace, "fp_1", month.Add(-48*time.Hour)) // began in the previous month
 	// the monthly pool alone, without the trial's daily cap
 	e.exec(`UPDATE limits SET default_value = NULL WHERE key = 'trial_emails_per_day'`)
-	e.exec(`ALTER TABLE limit_plans DISABLE TRIGGER limit_plans_immutable`)
 	e.exec(`DELETE FROM limit_plans WHERE limit_key = 'trial_emails_per_day'`)
 	if m := e.cap(owner.workspace, Emails); m != 1000 {
 		t.Fatalf("trial emails %d", m)
