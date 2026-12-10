@@ -27,6 +27,7 @@ import {
   planRefusal,
   usageHint,
   usageItems,
+  emailsUsedUp,
   freeForever,
   nextCharge,
   nextPlan,
@@ -507,4 +508,26 @@ test('usageItems shows the trial’s daily email cap only during the trial', () 
     usageItems(billingFixture({ plan: 'pro', trial, entitlements })).map((item) => item.limit)
   expect(shown(true)).toContain('trial_emails_per_day')
   expect(shown(false)).not.toContain('trial_emails_per_day')
+})
+
+test('emailsUsedUp: the month’s recipients used up, or a trial’s day; null while email may go out', () => {
+  const basic = (used: number) =>
+    billingFixture({
+      plan: 'basic',
+      entitlements: entitlementsFixture('basic', { used: { emails_per_month: used } }),
+    })
+  expect(emailsUsedUp(basic(99))).toBeNull()
+  expect(emailsUsedUp(basic(100))).toMatchObject({ limit: 'emails_per_month', used: 100, max: 100 })
+  const [base] = entitlementsFixture('pro')
+  if (!base) throw new Error('fixture has no entitlements')
+  const daily = {
+    ...base,
+    key: 'trial_emails_per_day',
+    kind: 'period_counter' as const,
+    value: 25,
+    used: 25,
+  }
+  const pro = (trial: boolean) => billingFixture({ plan: 'pro', trial, entitlements: [daily] })
+  expect(emailsUsedUp(pro(true))).toMatchObject({ limit: 'trial_emails_per_day', max: 25 })
+  expect(emailsUsedUp(pro(false))).toBeNull()
 })

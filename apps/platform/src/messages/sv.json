@@ -1196,6 +1196,8 @@
   "emailNotSentCopyTheLink": "E-post skickades inte: kopiera länken.",
   "emailRecipientsThisMonth": "E-postmottagare denna månad",
   "emailRecipientsToday": "E-postmottagare i dag",
+  "emailAllowanceUsedUp": "Alla {max} e-postmottagare i din plan är använda. Inget kan mejlas förrän kvoten förnyas: ladda ner PDF:en och skicka den själv, eller välj en större plan.",
+  "trialEmailsUsedUpToday": "Alla {max} e-postmottagare i provperioden för i dag är använda. Mejla igen efter midnatt UTC, eller välj en betald plan för att skicka fler.",
   "emails": "E-post",
   "emailsGoTo": "E-post går till ",
   "emailSignInIsDisabledOnThisServer": "Inloggning via e-post är inaktiverad på den här servern.",

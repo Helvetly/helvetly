@@ -1196,6 +1196,8 @@
   "emailNotSentCopyTheLink": "E-mail nebyl odeslán: zkopírujte odkaz.",
   "emailRecipientsThisMonth": "Příjemci e-mailů tento měsíc",
   "emailRecipientsToday": "Příjemci e-mailů dnes",
+  "emailAllowanceUsedUp": "Všech {max} příjemců e-mailů vašeho tarifu je vyčerpáno. Dokud se limit neobnoví, nelze nic poslat e-mailem: stáhněte si PDF a pošlete ho sami, nebo zvolte větší tarif.",
+  "trialEmailsUsedUpToday": "Všech {max} příjemců e-mailů zkušební verze pro dnešek je vyčerpáno. Pošlete znovu po půlnoci UTC, nebo zvolte placený tarif a posílejte víc.",
   "emails": "E-maily",
   "emailsGoTo": "E-maily jdou na ",
   "emailSignInIsDisabledOnThisServer": "Přihlášení e-mailem je na tomto serveru zakázáno.",

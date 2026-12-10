@@ -1196,6 +1196,8 @@
   "emailNotSentCopyTheLink": "E-mail niet verzonden: kopieer de link.",
   "emailRecipientsThisMonth": "Ontvangers van e-mail deze maand",
   "emailRecipientsToday": "E-mailontvangers vandaag",
+  "emailAllowanceUsedUp": "Alle {max} e-mailontvangers van uw abonnement zijn gebruikt. Tot het tegoed wordt vernieuwd kan er niets worden gemaild: download de pdf om die zelf te versturen, of kies een groter abonnement.",
+  "trialEmailsUsedUpToday": "Alle {max} e-mailontvangers van de proefperiode voor vandaag zijn gebruikt. Mail opnieuw na middernacht UTC, of kies een betaald abonnement om meer te versturen.",
   "emails": "E-mails",
   "emailsGoTo": "E-mails gaan naar ",
   "emailSignInIsDisabledOnThisServer": "Inloggen met e-mail is uitgeschakeld op deze server.",

@@ -10,6 +10,7 @@ import { useMutation, useQuery } from '@tanstack/react-query'
 import { useState, type FormEvent } from 'react'
 import { toast } from 'sonner'
 
+import { EmailsUsedUpDialog, useEmailsUsedUp } from '@/components/billing/upgrade-prompt'
 import { EmailComposer } from '@/components/email-composer'
 import { emails, fieldErrors, recipientErrors } from '@/components/invoices/invoice-dialogs'
 import { errorMessage } from '@/lib/api'
@@ -47,6 +48,7 @@ export function SendReportDialog({
     value1: engagement?.title ?? '',
     value2: periodLabel(period),
   })
+  const usedUp = useEmailsUsedUp()
   const send = useMutation({
     mutationFn: (body: Parameters<typeof sendReport>[2]) =>
       sendReport(engagementId, period.id, body),
@@ -75,6 +77,8 @@ export function SendReportDialog({
     })
   }
 
+  if (open && usedUp)
+    return <EmailsUsedUpDialog limit={usedUp} onClose={() => onOpenChange(false)} />
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="w-[min(440px,calc(100vw-2rem))] max-w-none! gap-0 rounded-2xl p-0">

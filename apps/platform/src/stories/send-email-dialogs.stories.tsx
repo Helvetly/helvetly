@@ -2,6 +2,7 @@ import type { Meta, StoryObj } from '@storybook/nextjs-vite'
 import { delay, http, HttpResponse } from 'msw'
 import { expect, fn, userEvent, waitFor, within } from 'storybook/test'
 
+import { billingFixture, entitlementsFixture } from '@/components/billing/billing-fixture'
 import { recipientErrors, SendDialog } from '@/components/invoices/invoice-dialogs'
 import { QuoteSendDialog } from '@/components/quotes/quote-dialogs'
 import { RecipientFields } from '@/components/recipient-fields'
@@ -505,5 +506,39 @@ export const RecipientLimits: Story = {
     const canvas = within(canvasElement)
     await expect(canvas.getByText('Enter one address only.')).toBeVisible()
     await expect(canvas.getByRole('textbox', { name: /^To/ })).not.toHaveAttribute('multiple')
+  },
+}
+
+/** The month's email recipients are used up: the dialog says so instead of the form, with the way to the plans. */
+export const InvoiceEmailsUsedUp: Story = {
+  parameters: {
+    msw: {
+      handlers: [
+        noClient,
+        sendHandler,
+        http.get('/api/v1/invoices/:id/email', () => HttpResponse.json({ data: draft })),
+        http.get('/api/v1/billing', () =>
+          HttpResponse.json({
+            data: billingFixture({
+              plan: 'basic',
+              entitlements: entitlementsFixture('basic', { used: { emails_per_month: 100 } }),
+            }),
+          }),
+        ),
+      ],
+    },
+  },
+  render: () => <SendDialog invoice={invoice} onClose={() => {}} />,
+  play: async ({ canvasElement }) => {
+    sent.body = null
+    const body = within(canvasElement.ownerDocument.body)
+    await expect(
+      await body.findByText(/Nothing can be emailed until the allowance resets/),
+    ).toBeVisible()
+    const dialog = within(body.getByRole('dialog'))
+    await expect(dialog.queryByRole('textbox', { name: /^Subject/ })).toBeNull()
+    await expect(dialog.queryByRole('button', { name: 'Send' })).toBeNull()
+    await expect(dialog.getByRole('link', { name: 'Compare plans' })).toBeVisible()
+    await expect(read()).toBeNull()
   },
 }

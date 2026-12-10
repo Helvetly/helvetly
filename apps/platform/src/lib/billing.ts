@@ -419,6 +419,23 @@ export function limitReached(error: unknown): LimitReached | null {
   return { limit: name, used, max: cap, reset_at: typeof reset_at === 'string' ? reset_at : null }
 }
 
+/** The email allowance used up (the month's, or a trial's day): nothing can be emailed; null while it can. */
+export function emailsUsedUp(billing: Billing | undefined): LimitReached | null {
+  for (const e of billing?.entitlements ?? []) {
+    const counts =
+      e.key === 'emails_per_month' || (e.key === 'trial_emails_per_day' && billing?.trial)
+    if (counts && e.state === 'limited' && e.value !== null && e.used !== null && e.used >= e.value)
+      return { limit: e.key, used: e.used, max: e.value, reset_at: e.reset_at }
+  }
+  return null
+}
+
+/** What the send dialogs say instead of their form when the email allowance is used up. */
+export const emailsUsedUpMessage = (limit: LimitReached) =>
+  limit.limit === 'trial_emails_per_day'
+    ? translate('trialEmailsUsedUpToday', { max: limit.max })
+    : translate('emailAllowanceUsedUp', { max: limit.max })
+
 const PLAN_IDS: ReadonlySet<unknown> = new Set<PlanId>(['basic', 'pro', 'business'])
 const isPlanId = (value: unknown): value is PlanId => PLAN_IDS.has(value)
 

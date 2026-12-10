@@ -1196,6 +1196,8 @@
   "emailNotSentCopyTheLink": "Email not sent: copy the link.",
   "emailRecipientsThisMonth": "Email recipients this month",
   "emailRecipientsToday": "Email recipients today",
+  "emailAllowanceUsedUp": "All {max} email recipients of your plan are used. Nothing can be emailed until the allowance resets: download the PDF to send it yourself, or choose a bigger plan.",
+  "trialEmailsUsedUpToday": "All {max} email recipients of the trial for today are used. Email again after midnight UTC, or choose a paid plan to send more.",
   "emails": "Emails",
   "emailsGoTo": "Emails go to ",
   "emailSignInIsDisabledOnThisServer": "Email sign-in is disabled on this server.",

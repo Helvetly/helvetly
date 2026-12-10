@@ -1196,6 +1196,8 @@
   "emailNotSentCopyTheLink": "Email non envoyé : copiez le lien.",
   "emailRecipientsThisMonth": "Destinataires des e-mails ce mois-ci",
   "emailRecipientsToday": "Destinataires d’e-mails aujourd’hui",
+  "emailAllowanceUsedUp": "Les {max} destinataires d’e-mails de votre forfait sont utilisés. Rien ne peut être envoyé par e-mail avant la remise à zéro du quota : téléchargez le PDF pour l’envoyer vous-même, ou choisissez un forfait plus grand.",
+  "trialEmailsUsedUpToday": "Les {max} destinataires d’e-mails de l’essai pour aujourd’hui sont utilisés. Envoyez de nouveau après minuit UTC, ou choisissez un forfait payant pour en envoyer plus.",
   "emails": "E-mails",
   "emailsGoTo": "Les e-mails sont envoyés à ",
   "emailSignInIsDisabledOnThisServer": "La connexion par courrier électronique est désactivée sur ce serveur.",

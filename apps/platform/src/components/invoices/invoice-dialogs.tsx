@@ -18,6 +18,7 @@ import { ArrowRight, MailCheck, MailX, Send } from 'lucide-react'
 import { useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { toast } from 'sonner'
 
+import { EmailsUsedUpDialog, useEmailsUsedUp } from '@/components/billing/upgrade-prompt'
 import { ClientFixButton, NoClientEmail } from '@/components/clients/client-fix'
 import { inputClass as fieldClass } from '@/components/clients/fields'
 import { EmailComposer } from '@/components/email-composer'
@@ -569,6 +570,7 @@ export function SendDialog({
   const [extra, setExtra] = useState<ExtraAttachment[]>([])
   const [uploading, setUploading] = useState(false)
   const cap = emailAttachmentCap(useBilling().data)
+  const usedUp = useEmailsUsedUp()
   const send = useSendInvoice()
   const recipients = to ?? (draft.data?.to.join(', ') || fallback)
   const shownSubject = subject ?? draft.data?.subject ?? ''
@@ -630,6 +632,7 @@ export function SendDialog({
 
   const markSent = useMarkSent()
 
+  if (usedUp) return <EmailsUsedUpDialog limit={usedUp} onClose={onClose} />
   return (
     <FormDialog
       title={invoice.sent_at ? translate('sendAgain') : translate('sendByEmail')}

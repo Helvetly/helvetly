@@ -1196,6 +1196,8 @@
   "emailNotSentCopyTheLink": "Email non inviata: copia il link.",
   "emailRecipientsThisMonth": "Destinatari email questo mese",
   "emailRecipientsToday": "Destinatari e-mail oggi",
+  "emailAllowanceUsedUp": "Tutti i {max} destinatari e-mail del Suo piano sono stati usati. Fino al rinnovo della quota non si può inviare nulla per e-mail: scarichi il PDF e lo invii Lei, oppure scelga un piano più grande.",
+  "trialEmailsUsedUpToday": "Tutti i {max} destinatari e-mail della prova per oggi sono stati usati. Invii di nuovo dopo la mezzanotte UTC, oppure scelga un piano a pagamento per inviarne di più.",
   "emails": "E-mail",
   "emailsGoTo": "Le email vanno a ",
   "emailSignInIsDisabledOnThisServer": "L’accesso tramite posta elettronica è disabilitato su questo server.",

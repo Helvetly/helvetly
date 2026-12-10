@@ -1196,6 +1196,8 @@
   "emailNotSentCopyTheLink": "E-Mail nicht gesendet: Kopieren Sie den Link.",
   "emailRecipientsThisMonth": "E-Mail-Empfänger in diesem Monat",
   "emailRecipientsToday": "E-Mail-Empfänger heute",
+  "emailAllowanceUsedUp": "Alle {max} E-Mail-Empfänger Ihres Plans sind aufgebraucht. Bis das Kontingent zurückgesetzt wird, kann nichts per E-Mail gesendet werden: Laden Sie das PDF herunter und senden Sie es selbst, oder wählen Sie einen grösseren Plan.",
+  "trialEmailsUsedUpToday": "Alle {max} E-Mail-Empfänger der Testphase für heute sind aufgebraucht. Senden Sie nach Mitternacht UTC wieder, oder wählen Sie einen bezahlten Plan, um mehr zu senden.",
   "emails": "E-Mails",
   "emailsGoTo": "E-Mails gehen an ",
   "emailSignInIsDisabledOnThisServer": "Die E-Mail-Anmeldung ist auf diesem Server deaktiviert.",

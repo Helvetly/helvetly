@@ -7,7 +7,11 @@ import { MailX, Send } from 'lucide-react'
 import { useState } from 'react'
 import { toast } from 'sonner'
 
-import { toastError } from '@/components/billing/upgrade-prompt'
+import {
+  EmailsUsedUpDialog,
+  toastError,
+  useEmailsUsedUp,
+} from '@/components/billing/upgrade-prompt'
 import { NoClientEmail } from '@/components/clients/client-fix'
 import { EmailComposer } from '@/components/email-composer'
 import {
@@ -96,6 +100,7 @@ export function QuoteSendDialog({ quote, onClose }: { quote: Quote; onClose: () 
   const [mailDown, setMailDown] = useState(false)
   const queryClient = useQueryClient()
   const send = useQuoteAction((input: QuoteSendInput) => quotesApi.send(quote.id, input))
+  const usedUp = useEmailsUsedUp()
   // A company sending to its participants defaults to its only participant.
   const recipients = to ?? (participantRecipient(client) || draft.data?.to.join(', ') || fallback)
   const shownSubject = subject ?? draft.data?.subject ?? ''
@@ -147,6 +152,7 @@ export function QuoteSendDialog({ quote, onClose }: { quote: Quote; onClose: () 
       translate('markedAsSentSendItsPDFYourself', { value1: quoteName(sent) }),
     )
 
+  if (usedUp) return <EmailsUsedUpDialog limit={usedUp} onClose={onClose} />
   return (
     <FormDialog
       wide
