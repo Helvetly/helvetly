@@ -69,7 +69,10 @@ Nesmíte:
 - nahrávat malware nebo obsah porušující práva jiných osob;
 - odesílat přes Helvetly nevyžádané hromadné e-maily (faktury, upomínky, pozvánky a žádosti o podpis patří pouze osobám, s nimiž obchodujete);
 - pokoušet se přistupovat k údajům jiných pracovních prostorů, obcházet limity tarifů nebo službu přetěžovat, sondovat či zpětně analyzovat, kromě případů povolených zákonem;
-- přeprodávat přístup k platformě bez našeho písemného souhlasu.
+- přeprodávat přístup k platformě bez našeho písemného souhlasu;
+- používat Helvetly k jinému účelu než ke správě vlastního podnikání s vašimi klienty: zejména žádný phishing, falešné výzvy k platbě nebo „ověření účtu“ a žádné zprávy vydávající se za jinou firmu, platformu či osobu.
+
+Pokud pracovní prostor tato pravidla poruší nebo ohrozí ostatní, můžeme zastavit jeho e-maily nebo jej okamžitě a bez upozornění pozastavit a při trvajícím porušení uzavřít. Za škody způsobené vaším používáním odpovídáte vy.
 
 ## 9. Funkce AI (Heidi a import pomocí AI)
 
@@ -126,4 +129,4 @@ Helvetly po tomto datu znamená přijetí změny.
 - Místně příslušný je soud v sídle společnosti Helvetly ve Švýcarsku.
 - Je-li některé ustanovení neplatné, ostatní zůstávají v platnosti a neplatné ustanovení se nahradí tím, co se nejvíce blíží jeho účelu.
 
-Poslední změna: 29. listopadu 2026.
+Poslední změna: 10. prosince 2026.

@@ -11,7 +11,7 @@ Zet een opdrachtperiode om in een factuur en laat je klant het bijbehorende werk
 1. Open de opdracht en ga naar **Periods**.
 2. Kies **Invoice upfront** om een periode vooraf te factureren of **Invoice usage** voor nog niet gefactureerd werk. Open het **…**-menu van de periode (**Period actions**) en kies de andere optie om te wisselen tussen een samenvattingsregel en een regel per registratie.
 3. Controleer de conceptfactuur die wordt geopend. Bij het aanmaken wordt de factuur nog niet uitgegeven of gemaild. Geef de factuur uit zodra deze klaar is.
-4. Open **Period actions**. Kies **Download report** om een PDF te downloaden of **Send report…** om het rapport te mailen. Controleer ontvanger, onderwerp en bericht, voeg eventueel een ontvanger in de cc toe en verstuur het rapport.
+4. Open **Period actions**. Kies **Download report** om een PDF te downloaden of **Send report…** om het rapport te mailen. Controleer de ontvanger en voeg eventueel een ontvanger in de cc toe; de tekst van de mail is van Helvetly en kan niet worden gewijzigd. Verstuur daarna het rapport.
 
 ## Goed om te weten
 

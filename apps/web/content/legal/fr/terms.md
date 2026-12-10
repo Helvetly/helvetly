@@ -155,7 +155,14 @@ Vous ne devez pas :
   demandes de signature sont réservés aux personnes avec lesquelles vous avez une relation d’affaires) ;
 - tenter d’accéder aux données d’autres espaces, de contourner les limites des formules, de
   surcharger ou sonder le service, ou d’en effectuer l’ingénierie inverse, sauf autorisation légale ;
-- revendre l’accès à la plateforme sans notre accord écrit.
+- revendre l’accès à la plateforme sans notre accord écrit ;
+- utiliser Helvetly à d’autres fins que la sienne, la gestion de votre propre entreprise avec vos clients : en
+  particulier ni hameçonnage, ni fausses demandes de paiement ou de « vérification de compte », ni messages se
+  faisant passer pour une autre entreprise, plateforme ou personne.
+
+Lorsqu’un espace enfreint ces règles ou met d’autres personnes en danger, nous pouvons arrêter ses envois d’e-mails ou
+le suspendre immédiatement et sans préavis, et le fermer si l’infraction se poursuit. Vous restez responsable des
+dommages causés par votre utilisation.
 
 ## 9. Fonctions d’IA (Heidi et import par IA)
 
@@ -242,4 +249,4 @@ date ; continuer à utiliser Helvetly après celle-ci vaut acceptation de la mod
 - Si une disposition est invalide, les autres restent en vigueur ; la disposition invalide est
   remplacée par celle qui se rapproche le plus de son objectif.
 
-Dernière modification : 29 novembre 2026.
+Dernière modification : 10 décembre 2026.
