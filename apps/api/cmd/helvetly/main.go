@@ -33,6 +33,7 @@ import (
 	"helvetly.com/api/internal/documents"
 	"helvetly.com/api/internal/dunning"
 	"helvetly.com/api/internal/einvoice"
+	"helvetly.com/api/internal/emailwatch"
 	"helvetly.com/api/internal/employees"
 	"helvetly.com/api/internal/engagements"
 	"helvetly.com/api/internal/expenses"
@@ -183,17 +184,23 @@ func run() error {
 	var feedbackMailer feedback.Mailer
 	var quoteMailer quotes.Mailer
 	var portalLinksMailer portal.Mailer
-	var businessMail *mail.Metered // counts business email against the workspace's allowances once billing is wired
-	var branded *mail.Branded      // sends client email as the business once the invoice settings are wired
+	var businessMail *mail.Metered   // counts business email against the workspace's allowances once billing is wired
+	var emailWatch *emailwatch.Watch // nil without the operator's Telegram alerts
+	var branded *mail.Branded        // sends client email as the business once the invoice settings are wired
 	mail.SiteURL = cfg.WebURL
 	if cfg.MailConfigured() {
 		sender := mail.NewSender(cfg.SMTP, cfg.PublicURL)
 		branded = &mail.Branded{Sender: sender, Ours: sender.Addresses()}
 		businessMail = &mail.Metered{Sender: branded}
+		var watched mail.Sending = businessMail
+		if cfg.TelegramBotToken != "" { // the operator is told about bursts and scam-like email of new workspaces
+			emailWatch = &emailwatch.Watch{Sender: businessMail, DB: db, Log: slog.Default()}
+			watched = emailWatch
+		}
 		// A portal sign-in code goes out as the business (Uncounted); every other code passes through as Helvetly's.
 		authSvc.SetMailer(businessMail)
-		inviteMailer, feedbackMailer, portalLinksMailer = sender, sender, sender                                                                                               // joining a workspace and feedback to Helvetly: no business limit
-		mailer, signMailer, templateMailer, notifyMailer, portalInviteMailer, quoteMailer = businessMail, businessMail, businessMail, businessMail, businessMail, businessMail // two vars: copying a nil interface between types is fine, a typed nil pointer is not
+		inviteMailer, feedbackMailer, portalLinksMailer = sender, sender, sender                                                                 // joining a workspace and feedback to Helvetly: no business limit
+		mailer, signMailer, templateMailer, notifyMailer, portalInviteMailer, quoteMailer = watched, watched, watched, watched, watched, watched // two vars: copying a nil interface between types is fine, a typed nil pointer is not
 	}
 	clientsSvc.SetMailer(portalInviteMailer, portalScopes)
 	var uidRegister uidregister.Register // nil with UID_REGISTER_URL=off: lookups answer "unavailable"
@@ -332,6 +339,11 @@ func run() error {
 		importModel = aimodel.Fake{}
 	}
 	authSvc.AIAvailable = importModel != nil
+	if emailWatch != nil && importModel != nil {
+		emailWatch.Screen = true
+		screener := &emailwatch.Screener{DB: db, Model: importModel, Log: slog.Default()}
+		bg.Go(ctx, "email screening", screener.Run) // every 15 s: new workspaces' client email read for scams
+	}
 	if cfg.TelegramBotToken != "" {
 		bot := admintelegram.NewBot(cfg.TelegramBotToken, cfg.TelegramAdminChatID, db, slog.Default())
 		bot.Model, bot.Version = importModel, version

@@ -533,7 +533,7 @@ are the reference.
   repository's tool), the subscription's quantity is the workspace's people. Per-person limits grow with
   max(paid people, included people). A workspace without a live paid plan (never subscribed, trial over, cancelled, or
   unpaid past the grace) is on Free: never read-only, nothing deleted, additions above Free's limits refused with the
-  usual upgrade answers. The trial is 14 days of Pro for up to 2 people. Free and Basic print "Sent with Helvetly.com"
+  usual upgrade answers. The trial is 14 days of Pro for up to 2 people; its limits are Pro's except the offer's trial overrides, which `offer_trial_limits` (operators' rows per published offer, read live, no new offer or Stripe price) replaces per key: `helvetly-v2`'s trial has 20 email recipients. Free and Basic print "Sent with Helvetly.com"
   on client email (`mail.Brand.SentWith`) and "Sent with Helvetly" on PDFs (`invoicepdf`, `contractpdf`); feature `remove_branding` (Pro, Business)
   drops it. `helvetly billing reprice -workspace ID [-apply]` moves a live subscription onto the offer's tiered price
   keeping its discounts (dry run by default; operators only).
@@ -854,7 +854,7 @@ artifact. A step added to `check` goes into a CI job too. Rules:
   read-only aggregates from `store/queries_operator.go` (no secrets, sealed or HR data, document contents); MRR and ARR
   use billing's prices. With a model, free text is routed to one command by a strict schema and counted per UTC day in
   `operator_ai_usage` (100 000 tokens), never a workspace's pools. The version comes from `-X main.version`.
-  Alerts are plain text: "New sign-up" (person, method, time, browser zone and locale) when an account is created and
+  Client email is watched (`internal/emailwatch`, only with the bot; it never stops or delays a send): 15 or more recipients of one workspace within 10 minutes alert "Email burst" (at most once in 6 hours, `email_watch_alerts`), and with a model each distinct client email of a workspace younger than 30 days is queued (`email_screenings`) and read once by the model within the same operator day cap (`operator_ai_usage`), a scam or suspicious verdict alerting with the subject and the model's reason; the body is cleared once checked. Alerts are plain text: "New sign-up" (person, method, time, browser zone and locale) when an account is created and
   "Workspace set up" (real name, country, zone, interface language, browser locale, sign-up and set-up times) when its welcome is finished.
 
 ## 10. Git

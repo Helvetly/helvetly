@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"net/http"
 	"net/url"
 	"strings"
@@ -36,10 +37,6 @@ func (s *Service) TrialClaimsTick(ctx context.Context) error {
 // in bulk cannot run up the model bill.
 const TrialAIDailyCap int64 = 20_000_000
 
-// TrialEmailRecipients caps the business email recipients of a whole trial, which needs no payment, so a trial
-// cannot be used to send mail in bulk; an offer's own trial override still decides when it has one.
-const TrialEmailRecipients int64 = 20
-
 // SourceTrial marks a value the trial sets; SourcePaymentOverdue one frozen while a payment is overdue.
 const (
 	SourceTrial          = "trial"
@@ -62,7 +59,8 @@ func offerTrial(ctx context.Context, q store.Q, offerID string) (OfferTrial, err
 }
 
 // trialRights grants the plan's included-seat allowances as one shared pool for the trial.
-// The trial's overrides and seat limit take precedence over an operator's workspace limits.
+// The trial's overrides (the offer's own, replaced by offer_trial_limits) and seat limit take precedence over an
+// operator's workspace limits.
 func (s *Service) trialRights(ctx context.Context, q store.Q, workspaceID, offer string) (Rights, error) {
 	t, err := offerTrial(ctx, q, offer)
 	if err != nil {
@@ -76,7 +74,15 @@ func (s *Service) trialRights(ctx context.Context, q store.Q, workspaceID, offer
 	if err != nil {
 		return Rights{}, err
 	}
-	limits := map[string]int64{string(MaxSeats): int64(t.Seats), string(Emails): TrialEmailRecipients}
+	added, err := q.TrialLimits(ctx, offer) // operators' trial limits added to the published offer later
+	if err != nil {
+		return Rights{}, fmt.Errorf("trial limits of %s: %w", offer, err)
+	}
+	limits := map[string]int64{string(MaxSeats): int64(t.Seats)}
+	if t.Overrides == nil {
+		t.Overrides = map[string]int64{}
+	}
+	maps.Copy(t.Overrides, added)
 	for key, v := range t.Overrides {
 		// Older published trials can contain overrides for guards enforced by the service.
 		if _, fixed := fixedGuard(key); fixed {

@@ -395,7 +395,7 @@ func (e *env) trialing(ws, fp string, start time.Time) string {
 }
 
 // TestTrialGivesTheFullLimitsOfPro: a trial has Pro's own limits for its two included people (the offer has no trial
-// overrides), as paid Pro for one or two people has them, except email recipients (TrialEmailRecipients).
+// overrides), as paid Pro for one or two people has them, except email recipients (offer_trial_limits: 20).
 func TestTrialGivesTheFullLimitsOfPro(t *testing.T) {
 	e := newEnv(t, true)
 	owner := e.workspace()
@@ -407,7 +407,7 @@ func TestTrialGivesTheFullLimitsOfPro(t *testing.T) {
 	}
 	for l, want := range map[Limit]int64{Clients: 300, Invoices: 200, Quotes: 200, Expenses: 600, Signatures: 100, Storage: 10_000_000_000,
 		AITokens: 10_000_000, AICost: 6_000_000, "automation_actions_per_month": 3000, MaxSeats: 2,
-		Emails: TrialEmailRecipients} {
+		Emails: trialEmails} {
 		if got := e.cap(owner.workspace, l); got != want { // Pro's 2 included people
 			t.Errorf("%s: %d, want %d", l, got, want)
 		}
@@ -421,6 +421,25 @@ func TestTrialGivesTheFullLimitsOfPro(t *testing.T) {
 		if it := it.(map[string]any); it["key"] == string(Invoices) && (it["reset_at"] != nil || it["source"] != "plan") {
 			t.Fatalf("trial invoices %v", it)
 		}
+	}
+}
+
+// trialEmails is the trial's email recipients that migration 20261210154510 added to helvetly-v2.
+const trialEmails = 20
+
+// TestTrialLimitsAddedToTheOfferApplyAtOnce: an operator's offer_trial_limits row changes a running trial's limit
+// without a new offer.
+func TestTrialLimitsAddedToTheOfferApplyAtOnce(t *testing.T) {
+	e := newEnv(t, true)
+	owner := e.workspace()
+	e.trialing(owner.workspace, "fp_1", time.Now().Add(-time.Hour))
+	e.exec(`UPDATE offer_trial_limits SET value = 7 WHERE limit_key = $1`, string(Emails))
+	if got := e.cap(owner.workspace, Emails); got != 7 {
+		t.Fatalf("trial emails after the operator's change: %d, want 7", got)
+	}
+	e.exec(`DELETE FROM offer_trial_limits`)
+	if got := e.cap(owner.workspace, Emails); got != 1000 { // Pro's 500 for each of its 2 included people
+		t.Fatalf("trial emails without an added limit: %d, want 1000", got)
 	}
 }
 
