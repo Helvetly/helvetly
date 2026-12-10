@@ -65,7 +65,10 @@ Es ist Ihnen untersagt,
 - Schadsoftware oder Inhalte hochzuladen, die Rechte Dritter verletzen;
 - unverlangte Massen-E-Mails über Helvetly zu versenden (Rechnungen, Mahnungen, Einladungen und Signaturanfragen dürfen nur an Personen gehen, mit denen Sie geschäftlich zu tun haben);
 - auf Daten anderer Arbeitsbereiche zuzugreifen, Tarifgrenzen zu umgehen oder den Dienst zu überlasten, zu untersuchen oder zurückzuentwickeln, soweit dies nicht gesetzlich erlaubt ist;
-- den Zugang zur Plattform ohne unsere schriftliche Zustimmung weiterzuverkaufen.
+- den Zugang zur Plattform ohne unsere schriftliche Zustimmung weiterzuverkaufen;
+- Helvetly für etwas anderes als seinen Zweck einzusetzen, die Führung Ihres eigenen Unternehmens mit Ihren Kunden: insbesondere kein Phishing, keine fingierten Zahlungs- oder „Bestätigen Sie Ihr Konto“-Aufforderungen und keine Nachrichten, die vorgeben, von einem anderen Unternehmen, einer Plattform oder einer Person zu stammen.
+
+Verstösst ein Arbeitsbereich gegen diese Regeln oder gefährdet er andere, dürfen wir seinen E-Mail-Versand stoppen oder ihn sofort und ohne Vorankündigung sperren und ihn schliessen, wenn der Verstoss andauert. Sie haften für Schäden, die Ihre Nutzung verursacht.
 
 ## 9. KI-Funktionen (Heidi und KI-Import)
 
@@ -109,4 +112,4 @@ Wir können diese Bedingungen ändern. Wir senden den Eigentümern jedes Arbeits
 - Gerichtsstand ist der Sitz von Helvetly in der Schweiz.
 - Wenn eine Bestimmung ungültig ist, bleibt der Rest in Kraft und die ungültige wird durch das ersetzt, was dem Zweck am nächsten kommt.
 
-Letzte Änderung: 29. November 2026.
+Letzte Änderung: 10. Dezember 2026.

@@ -12,7 +12,7 @@ Transformez une période de mandat en facture et montrez à votre client les pre
 1. Ouvrez le mandat et descendez jusqu’à **Périodes**.
 2. Pour facturer une période à l’avance, choisissez **Facture d’avance**. Pour les prestations réalisées qui restent à facturer, choisissez **Utilisation des factures**. Pour passer d’une ligne récapitulative à une ligne par entrée ou inversement, ouvrez le menu **…** de la période (**Actions de période**) et choisissez l’autre option de facturation des prestations.
 3. Vérifiez le brouillon qui s’ouvre. Sa création ne déclenche ni l’émission ni l’envoi de la facture par e-mail. Émettez-la une fois prête.
-4. Ouvrez **Actions de période**. Choisissez **Télécharger le rapport** pour obtenir le PDF ou **Envoyer le rapport…** pour l’envoyer par e-mail. Vérifiez le destinataire, l’objet et le message, ajoutez si nécessaire une personne en copie, puis envoyez le rapport.
+4. Ouvrez **Actions de période**. Choisissez **Télécharger le rapport** pour obtenir le PDF ou **Envoyer le rapport…** pour l’envoyer par e-mail. Vérifiez le destinataire et ajoutez si nécessaire une personne en copie ; le texte de l’e-mail est celui de Helvetly et ne peut pas être modifié. Puis envoyez le rapport.
 
 ## Bon à savoir
 

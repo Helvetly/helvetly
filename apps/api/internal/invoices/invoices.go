@@ -47,6 +47,8 @@ type Service struct {
 	mail  Mailer
 	log   *slog.Logger
 	now   func() time.Time
+	// resendWait: a person emails the same invoice again at most once in it (mail.ResendWait; tests turn it off)
+	resendWait time.Duration
 	// einvoice exports an issued invoice's archived XML (internal/einvoice, which imports this package)
 	einvoice EInvoiceExporter
 	// planCreated runs after a plan commits (internal/instalments' Wake, which imports this package)
@@ -70,8 +72,12 @@ func (s *Service) SetPlanCreated(f func()) { s.planCreated = f }
 func (s *Service) SetNow(now func() time.Time) { s.now = now }
 
 func New(db *store.Store, a Auth, files Storage, mailer Mailer, log *slog.Logger) *Service {
-	return &Service{db: db, auth: a, files: files, mail: mailer, log: log, now: func() time.Time { return time.Now().UTC() }}
+	return &Service{db: db, auth: a, files: files, mail: mailer, log: log, now: func() time.Time { return time.Now().UTC() },
+		resendWait: mail.ResendWait}
 }
+
+// SetResendWait sets how long a person waits to email the same invoice again (tests turn it off).
+func (s *Service) SetResendWait(d time.Duration) { s.resendWait = d }
 
 // today is the civil date in the workspace's time zone.
 func (s *Service) today(ws store.Workspace) string { return ws.Today(s.now()) }

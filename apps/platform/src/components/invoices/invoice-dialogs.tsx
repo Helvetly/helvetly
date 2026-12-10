@@ -18,6 +18,7 @@ import { ArrowRight, MailCheck, MailX, Send } from 'lucide-react'
 import { useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { toast } from 'sonner'
 
+import { EmailsUsedUpDialog, useEmailsUsedUp } from '@/components/billing/upgrade-prompt'
 import { ClientFixButton, NoClientEmail } from '@/components/clients/client-fix'
 import { inputClass as fieldClass } from '@/components/clients/fields'
 import { EmailComposer } from '@/components/email-composer'
@@ -490,13 +491,14 @@ export const emails = (text: string) =>
 export function recipientErrors(to: string, cc: string, bcc = ''): Record<string, string> {
   const found: Record<string, string> = {}
   const fields = [
-    { key: 'to', list: emails(to), tooMany: translate('atMost10Recipients') },
-    { key: 'cc', list: emails(cc), tooMany: translate('atMost10AddressesInCc') },
-    { key: 'bcc', list: emails(bcc), tooMany: translate('atMost10AddressesInBcc') },
+    { key: 'to', list: emails(to), most: 1, tooMany: translate('oneAddressInTo') },
+    { key: 'cc', list: emails(cc), most: 5, tooMany: translate('atMost5AddressesInCc') },
+    { key: 'bcc', list: emails(bcc), most: 5, tooMany: translate('atMost5AddressesInBcc') },
   ]
-  for (const { key, list, tooMany } of fields) {
+  for (const { key, list, most, tooMany } of fields) {
     const bad = list.find((address) => !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(address))
-    if (list.length > 10) found[key] = tooMany
+    // Hard limits, as the API's: To one address, Cc and Bcc five, so a business's email never goes out in bulk.
+    if (new Set(list.map((address) => address.toLowerCase())).size > most) found[key] = tooMany
     else if (bad) found[key] = translate('isnTAnEmailAddress', { bad: bad })
   }
   if (emails(to).length === 0) found.to = translate('addAtLeastOneEmailAddress')
@@ -568,6 +570,7 @@ export function SendDialog({
   const [extra, setExtra] = useState<ExtraAttachment[]>([])
   const [uploading, setUploading] = useState(false)
   const cap = emailAttachmentCap(useBilling().data)
+  const usedUp = useEmailsUsedUp()
   const send = useSendInvoice()
   const recipients = to ?? (draft.data?.to.join(', ') || fallback)
   const shownSubject = subject ?? draft.data?.subject ?? ''
@@ -629,6 +632,7 @@ export function SendDialog({
 
   const markSent = useMarkSent()
 
+  if (usedUp) return <EmailsUsedUpDialog limit={usedUp} onClose={onClose} />
   return (
     <FormDialog
       title={invoice.sent_at ? translate('sendAgain') : translate('sendByEmail')}

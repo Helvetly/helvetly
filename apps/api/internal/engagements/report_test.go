@@ -82,7 +82,7 @@ func TestSendReportAttachesPDF(t *testing.T) {
 		Data struct{ To []string } `json:"data"`
 	}
 	e.do(b, "POST", path+"/periods/"+e.periodList(b, v.ID)[0].ID+"/report/send", map[string]any{"cc": []string{"cc@example.com"},
-		"bcc": []string{"bill@example.com", "CC@example.com", "audit@example.com"}}, 200, &out)
+		"bcc": []string{"audit@example.com"}}, 200, &out)
 	if len(m.sent) != 1 || strings.Join(out.Data.To, ",") != "bill@example.com" || strings.Join(m.sent[0].Cc, ",") != "cc@example.com" ||
 		strings.Join(m.sent[0].Bcc, ",") != "audit@example.com" {
 		t.Fatalf("%+v %+v", out, m.sent)

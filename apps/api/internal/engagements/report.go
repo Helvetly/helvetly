@@ -185,14 +185,8 @@ var reportTexts = map[string]struct{ title, greeting, body, signOff string }{
 	"en": {"Service report", "Hello", "Please find attached the service report \"%s\" for %s.\n\nThe report shows the work recorded for this period. Reply if you’d like to discuss any of the entries.", "Kind regards"},
 }
 
-const maxRecipients = 10
-
 func addresses(key string, in []string, fields map[string]string) []string {
 	out := []string{}
-	if len(in) > maxRecipients {
-		fields[key] = fmt.Sprintf("Use at most %d addresses.", maxRecipients)
-		return out
-	}
 	for _, a := range in {
 		v, msg := clients.NormaliseEmail(strings.TrimSpace(a))
 		if msg != "" {
@@ -200,6 +194,10 @@ func addresses(key string, in []string, fields map[string]string) []string {
 		} else if !slices.Contains(out, v) {
 			out = append(out, v)
 		}
+	}
+	if most, msg := mail.AddressLimit(key); len(out) > most { // counted once repeats are dropped
+		fields[key] = msg
+		return []string{}
 	}
 	return out
 }

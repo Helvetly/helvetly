@@ -48,9 +48,21 @@ func (s *Service) ReserveEmail(ctx context.Context, workspaceID string, recipien
 	if err != nil {
 		return nil, err
 	}
+	now := s.now()
+	if perDay, err := r.Cap(TrialEmailsPerDay); r.Trial && err == nil && perDay != Unlimited {
+		// shortcut: counted, not reserved, so two sends at the same instant may pass it by one message
+		today, err := s.db.RecentEmailRecipients(ctx, workspaceID, now.UTC().Truncate(24*time.Hour))
+		if err != nil {
+			return nil, err
+		}
+		if today+recipients > perDay {
+			s.noteRefused(workspaceID, TrialEmailsPerDay, recipients)
+			return nil, fmt.Errorf("%w: %w", store.ErrAdmissionDenied, auth.Error(http.StatusPaymentRequired, "limit_reached",
+				limitMessage(r.Plan, TrialEmailsPerDay, perDay), map[string]any{"limit": TrialEmailsPerDay, "used": today, "max": perDay, "plan": r.Plan}))
+		}
+	}
 	id := "email:" + auth.NewID("eml")
 	op := store.UsageOp{Resource: string(Emails), ID: id, Amount: recipients}
-	now := s.now()
 	err = s.db.ReserveCapped(ctx, workspaceID, []store.UsageOp{op}, []int64{max}, store.UsagePeriod(quotaStart(b, now)), now)
 	var over *store.CapExceeded
 	if errors.As(err, &over) {
@@ -61,6 +73,13 @@ func (s *Service) ReserveEmail(ctx context.Context, workspaceID string, recipien
 	}
 	if err != nil {
 		return nil, err
+	}
+	// Owners and admins hear once a period when the recipients reach 90 % (the other limits do so in their guard).
+	start := quotaStart(b, now)
+	if n, err := s.db.RecentEmailRecipients(ctx, workspaceID, start); err != nil {
+		s.log.ErrorContext(ctx, "count email recipients", "workspace", workspaceID, "error", err)
+	} else if err := notifyNear(ctx, s.db.Q, workspaceID, r.Plan, Emails, now, store.UsagePeriod(start), n, max); err != nil {
+		s.log.ErrorContext(ctx, "notify email limit near", "workspace", workspaceID, "error", err)
 	}
 	return func(sent bool) {
 		used := int64(0)

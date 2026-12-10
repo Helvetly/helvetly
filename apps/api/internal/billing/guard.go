@@ -391,6 +391,8 @@ func limitMessage(plan string, limit Limit, max int64) string {
 		return fmt.Sprintf("The %s plan includes %d products and services. Upgrade the workspace or delete some to add more.", name, max)
 	case Engagements:
 		return fmt.Sprintf("The %s plan includes %d running %s. Upgrade the workspace to add more.", name, max, plural(max, "engagement", "engagements"))
+	case TrialEmailsPerDay:
+		return fmt.Sprintf("The trial includes email to %d recipients a day. Send the rest tomorrow, or choose a paid plan to send more.", max)
 	case Signatures:
 		return fmt.Sprintf("The %s plan includes %d signature requests a month. Upgrade the workspace to send more.", name, max)
 	case AITokens:

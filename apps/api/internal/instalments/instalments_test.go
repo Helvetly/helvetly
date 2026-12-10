@@ -137,6 +137,7 @@ func newEnv(t *testing.T) *env {
 	}
 	files, m := &fakeStorage{objects: map[string][]byte{}}, &fakeMailer{}
 	inv := invoices.New(st, a, files, m, discard)
+	inv.SetResendWait(0) // these tests send the same invoice again at once
 	svc := New(st, a, inv, discard)
 	svc.SetMailer(m)
 	eng := engagements.New(st, a, inv, discard)

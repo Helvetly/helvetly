@@ -629,29 +629,25 @@ export const HolidayRegionOverride: Story = {
   play: async ({ canvasElement }) => {
     // The section re-renders as the settings load and the choice changes: each step finds it again, as a region
     // found earlier may be detached by then (its queries then fail in dom-accessibility-api).
-    await userEvent.click(
-      await (await holidaysOf(canvasElement)).findByRole('button', { name: 'Public holidays ZH' }),
-    )
+    await userEvent.click(await holidaysButton(canvasElement, 'Public holidays ZH'))
     await userEvent.click(
       await body(canvasElement).findByRole('option', { name: 'Federal holidays only' }),
     )
-    await userEvent.click(
-      await (await holidaysOf(canvasElement)).findByRole('button', { name: 'Save' }),
-    )
+    await userEvent.click(await holidaysButton(canvasElement, 'Save'))
     await waitFor(() => expect(schedulingCalls()).toContain('PUT /scheduling/holidays'))
     await waitFor(() =>
       expect(within(canvasElement).queryByRole('button', { name: /^Save$/ })).toBeNull(),
     )
-    await expect(
-      await (
-        await holidaysOf(canvasElement)
-      ).findByRole('button', { name: /Public holidays Federal/ }),
-    ).toBeVisible()
+    await expect(await holidaysButton(canvasElement, /Public holidays Federal/)).toBeVisible()
   },
 }
 
 const holidaysOf = async (canvasElement: HTMLElement) =>
   within(await within(canvasElement).findByRole('region', { name: 'Holidays and days off' }))
+
+/** A button of the holidays section, found again on each try: a re-render may detach the one found before. */
+const holidaysButton = (canvasElement: HTMLElement, name: string | RegExp) =>
+  waitFor(async () => (await holidaysOf(canvasElement)).getByRole('button', { name }))
 
 /** No days off: one quiet line inside the card, the canton select and suggestion above it. */
 export const HolidaysEmpty: Story = {
