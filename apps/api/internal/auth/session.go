@@ -36,12 +36,19 @@ type newSession struct {
 	expires        time.Time
 }
 
-func (s *Service) createSession(ctx context.Context, q store.Q, userID, workspaceID string) (newSession, error) {
+// operator marks a support or reviewer sign-in (login link): the session is kept out of the person's own
+// sessions list, so they never see that an operator is signed in.
+func (s *Service) createSession(ctx context.Context, q store.Q, userID, workspaceID string, operator bool) (newSession, error) {
 	now := s.now()
 	ns := newSession{token: rand.Text(), csrf: rand.Text(), expires: now.Add(s.cfg.SessionTTL)}
 	id := NewID("ses")
 	if err := q.CreateSession(ctx, id, hashSecret(ns.token), ns.csrf, userID, workspaceID, now, ns.expires); err != nil {
 		return newSession{}, err
+	}
+	if operator {
+		if err := q.MarkOperatorSession(ctx, id); err != nil {
+			return newSession{}, err
+		}
 	}
 	if client, ok := ctx.Value(sessionClientKey{}).(sessionClient); ok {
 		if err := q.SetSessionMetadata(ctx, id, client.agent, client.ip); err != nil {

@@ -2,7 +2,6 @@ package auth
 
 import (
 	"context"
-	"strings"
 	"testing"
 	"time"
 
@@ -98,13 +97,13 @@ func TestLoginLink(t *testing.T) {
 	if n := e.count(`SELECT count(*) FROM login_links WHERE used_at IS NULL AND user_id = $1`, bob.User.ID); n != 1 {
 		t.Fatalf("a refused link stays unused: %d", n)
 	}
-	var payload string
-	if err := e.db.QueryRow(context.Background(), `SELECT payload::text FROM financial_events
-		WHERE kind = 'auth.login_link_used' AND workspace_id = $1 ORDER BY at LIMIT 1`, ana.Workspace.ID).Scan(&payload); err != nil {
-		t.Fatal(err)
+	// Operator sign-ins leave no trace the person can see: no audit event, and the session is flagged operator
+	// so AccountSessions hides it.
+	if n := e.count(`SELECT count(*) FROM financial_events WHERE kind = 'auth.login_link_used'`); n != 0 {
+		t.Fatalf("login-link sign-in must not be audited: %d events", n)
 	}
-	if !strings.Contains(payload, `"note": "OAuth review"`) || strings.Contains(payload, used) {
-		t.Fatalf("audit payload: %s", payload)
+	if n := e.count(`SELECT count(*) FROM sessions WHERE user_id = $1 AND operator`, ana.User.ID); n == 0 {
+		t.Fatal("login-link session should be flagged operator")
 	}
 	if n := e.count(`SELECT count(*) FROM login_links WHERE token_hash = $1`, used); n != 0 {
 		t.Fatal("the token is stored in clear")
