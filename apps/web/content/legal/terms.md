@@ -139,7 +139,13 @@ You must not:
   requests go only to people you do business with);
 - try to reach other workspaces' data, get around plan limits, or overload, probe or reverse
   engineer the service, except where the law allows it;
-- resell access to the platform without our written consent.
+- resell access to the platform without our written consent;
+- use Helvetly for anything other than its purpose, running your own business with your clients: in particular no
+  phishing, fake payment or "verify your account" requests, and no messages that pretend to come from another
+  business, platform or person.
+
+When a workspace breaks these rules or puts others at risk, we may stop its email or suspend it at once and without
+notice, and close it if the breach goes on. You remain liable for damage your use causes.
 
 ## 9. AI features (Heidi and AI import)
 
@@ -220,4 +226,4 @@ date means you accept the change.
 - If any provision is invalid, the rest remains in force and the invalid one is replaced by what
   comes closest to its purpose.
 
-Last change: 29 November 2026.
+Last change: 10 December 2026.

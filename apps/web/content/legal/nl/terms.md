@@ -69,7 +69,10 @@ Je mag niet:
 - malware uploaden of inhoud die inbreuk maakt op rechten van anderen;
 - ongevraagde massamails versturen via Helvetly (facturen, herinneringen, uitnodigingen en ondertekenverzoeken gaan uitsluitend naar mensen met wie je zaken doet);
 - gegevens van andere werkruimten proberen te bereiken, abonnementslimieten omzeilen of de dienst overbelasten, onderzoeken of reverse-engineeren, behalve voor zover de wet dit toestaat;
-- toegang tot het platform doorverkopen zonder onze schriftelijke toestemming.
+- toegang tot het platform doorverkopen zonder onze schriftelijke toestemming;
+- Helvetly gebruiken voor iets anders dan waarvoor het bedoeld is, het voeren van je eigen bedrijf met je klanten: in het bijzonder geen phishing, valse betaal- of ‘bevestig je account’-verzoeken en geen berichten die zich voordoen als een ander bedrijf, platform of persoon.
+
+Als een werkruimte deze regels overtreedt of anderen in gevaar brengt, mogen we het e-mailen stoppen of de werkruimte direct en zonder aankondiging blokkeren, en haar sluiten als de overtreding voortduurt. Je blijft aansprakelijk voor schade die je gebruik veroorzaakt.
 
 ## 9. AI-functies (Heidi en AI-import)
 
@@ -126,4 +129,4 @@ opzeggen; verder gebruik van Helvetly na die datum betekent dat je de wijziging 
 - De bevoegde rechter is die van de statutaire zetel van Helvetly in Zwitserland.
 - Als een bepaling ongeldig is, blijven de overige van kracht en wordt de ongeldige bepaling vervangen door wat het dichtst bij haar doel komt.
 
-Laatst gewijzigd: 29 november 2026.
+Laatst gewijzigd: 10 december 2026.
