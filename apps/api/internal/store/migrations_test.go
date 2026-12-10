@@ -169,7 +169,7 @@ func TestAdoptBaselineRefusesEarlierVersion(t *testing.T) {
 }
 
 // TestBaselineSchemaRules: rules the baseline keeps from the numbered migrations (00007: published offers and their
-// audit never change; 00023: an approval of AI names its notice version, a withdrawal need not).
+// audit never change, though their plan values in limit_plans do since 20261210165611; 00023: an approval of AI names its notice version, a withdrawal need not).
 func TestBaselineSchemaRules(t *testing.T) {
 	ctx := t.Context()
 	p, pool := migrationProvider(t)
@@ -185,12 +185,8 @@ func TestBaselineSchemaRules(t *testing.T) {
 		t.Fatalf("offer on sale: %+v %v", o, err)
 	}
 	for _, sql := range []string{
-		`UPDATE limit_plans SET value = 1 WHERE limit_key = 'clients'`,
-		`DELETE FROM limit_plans WHERE limit_key = 'clients'`,
-		`INSERT INTO limit_plans (offer_id, plan_id, limit_key, state, value) VALUES ('helvetly-v1', 'basic', 'clients', 'limited', 1)`,
 		`UPDATE offer_versions SET checksum = 'x'`,
 		`DELETE FROM offer_versions`,
-		`TRUNCATE limit_plans`,
 		`UPDATE offer_audit SET reason = 'x'`,
 		`DELETE FROM offer_audit`,
 	} {
@@ -198,6 +194,9 @@ func TestBaselineSchemaRules(t *testing.T) {
 			!strings.Contains(err.Error(), "append-only") && !strings.Contains(err.Error(), "duplicate key") {
 			t.Errorf("%s: %v", sql, err)
 		}
+	}
+	if _, err := pool.Exec(ctx, `UPDATE limit_plans SET value = 301 WHERE limit_key = 'clients' AND plan_id = 'pro'`); err != nil {
+		t.Errorf("a plan's limit changed in place: %v", err)
 	}
 	if _, err := pool.Exec(ctx, `INSERT INTO workspaces (id, name, created_at) VALUES ('ws_1', 'A', now());
 		INSERT INTO users (id, email, name, created_at, updated_at) VALUES ('usr_a', 'a@x.ch', 'A', now(), now())`); err != nil {

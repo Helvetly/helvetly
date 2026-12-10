@@ -525,7 +525,7 @@ are the reference.
   A paid choice is recorded when Stripe confirms an active subscription or trial. Migration 00104 exempts workspaces
   that already exist and leaves their choice timestamps empty.
 - **Plans and offer** (`internal/billing`, `plans.go`, `offer.go`): one offer on sale, `helvetly-v2` (00067 lowered the
-  Business base price to 99 monthly and 951 yearly; operators can publish a new version with `helvetly offer publish`). Plans Free, Basic, Pro, Business;
+  Business base price to 99 monthly and 951 yearly; operators can publish a new version with `helvetly offer publish`, which is only for prices). A plan's limits and features live in `limit_plans`, seeded from the offer's records and changed in place (no trigger, 20261210165611): a change applies at once to every workspace on that offer and to the public pricing (`/api/v1/public/offers/current` overlays them on the document, `withValues`), never needing a new offer or Stripe price; Stripe knows only prices. Plans Free, Basic, Pro, Business;
   only the paid ones are sold through Stripe (`planOrder`). Prices are tiered and include VAT, the same figures in CHF,
   EUR and USD: a plan's price covers its included people (Basic 1, Pro 2, Business 5), each further person adds a fixed
   amount; a year is twelve months less 20 %, rounded up to a whole franc per part. Stripe has one graduated tiered price

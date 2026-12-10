@@ -1,8 +1,10 @@
 package billing
 
 import (
+	"crypto/sha256"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"net/http"
 	"slices"
 	"time"
@@ -102,7 +104,7 @@ type publicLimit struct {
 
 // currentOffer answers the offer on sale for the public pricing page: prices per person in every currency and the
 // chosen comparison rows and customer allowances, never the whole catalogue, a workspace's values or internal costs.
-// Published offers never change. The ETag also versions their public projection.
+// Prices come from the published offer, limits from limit_plans (changed in place); the ETag covers both.
 func (s *Service) currentOffer(w http.ResponseWriter, r *http.Request) {
 	v, err := s.db.CurrentOffer(r.Context())
 	if errors.Is(err, store.ErrNotFound) {
@@ -117,7 +119,14 @@ func (s *Service) currentOffer(w http.ResponseWriter, r *http.Request) {
 		s.auth.WriteError(w, r, err)
 		return
 	}
-	etag := `"` + v.ID + ":" + v.Checksum + `:2"`
+	rows, err := s.db.OfferPlanValues(r.Context(), v.ID)
+	if err != nil {
+		s.auth.WriteError(w, r, err)
+		return
+	}
+	o = o.withValues(rows)
+	values, _ := json.Marshal(rows)
+	etag := fmt.Sprintf(`"%s:%s:%x:2"`, v.ID, v.Checksum, sha256.Sum256(values))
 	h := w.Header()
 	h.Set("ETag", etag)
 	h.Set("Cache-Control", "public, max-age=60") // auth.WriteJSON would forbid caching
