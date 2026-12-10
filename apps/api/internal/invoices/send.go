@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"slices"
 	"strings"
+	"time"
 
 	"helvetly.com/api/internal/auth"
 	"helvetly.com/api/internal/clients"
@@ -22,7 +23,11 @@ import (
 var revolutLabel = map[string]string{"de": "Mit Revolut bezahlen", "fr": "Payer avec Revolut", "it": "Paga con Revolut",
 	"en": "Pay with Revolut"}
 
-const maxRecipients = 10
+// resendTooSoon refuses emailing the same document again within mail.ResendWait of its last email.
+func resendTooSoon(last time.Time) error {
+	return auth.Error(http.StatusTooManyRequests, "resend_too_soon", mail.ResendTooSoon,
+		map[string]any{"retry_at": last.Add(mail.ResendWait).UTC().Format(time.RFC3339)})
+}
 
 // ErrAlreadySent releases an unused worker reservation after another send won.
 var ErrAlreadySent = errors.New("invoice already sent or delivery unconfirmed")
@@ -227,8 +232,14 @@ func (s *Service) emailInvoice(ctx context.Context, sess store.Session, inv stor
 		if err != nil {
 			return err
 		}
+		last, err := q.LastInvoiceEmail(recordCtx, inv.ID)
+		if err != nil {
+			return err
+		}
 		if !current {
 			sendErr = invalidState("The invoice changed. Review it before sending.")
+		} else if by != nil && last != nil && at.Sub(*last) < s.resendWait { // a person sends it again at most hourly
+			sendErr = resendTooSoon(*last)
 		} else if err := s.mail.Send(ctx, m); err != nil {
 			sendErr = fmt.Errorf("send invoice %s: %w", inv.ID, err)
 		} else {
@@ -311,13 +322,9 @@ func (s *Service) skipSend(w http.ResponseWriter, r *http.Request, sess store.Se
 	return s.respond(w, r, sess, http.StatusOK, inv.ID)
 }
 
-// addresses validates and lowercases a recipient list (at most maxRecipients, each once).
+// addresses validates and lowercases a recipient list (at most mail.AddressLimit, each once).
 func addresses(p *parser, key string, in []string) []string {
 	out := []string{}
-	if len(in) > maxRecipients {
-		p.fail(key, fmt.Sprintf("Use at most %d addresses.", maxRecipients))
-		return out
-	}
 	for _, a := range in {
 		v, msg := clients.NormaliseEmail(strings.TrimSpace(a))
 		if msg != "" {
@@ -327,6 +334,10 @@ func addresses(p *parser, key string, in []string) []string {
 		if !slices.Contains(out, v) {
 			out = append(out, v)
 		}
+	}
+	if most, msg := mail.AddressLimit(key); len(out) > most { // counted once repeats are dropped
+		p.fail(key, msg)
+		return []string{}
 	}
 	return out
 }

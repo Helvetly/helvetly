@@ -118,6 +118,10 @@ func TestTrialEmailsAreOnePoolForTheTrial(t *testing.T) {
 	e.join(owner.workspace, "member")
 	month := store.UsagePeriodStart(time.Now())
 	e.trialing(owner.workspace, "fp_1", month.Add(-48*time.Hour)) // began in the previous month
+	// the monthly pool alone, without the trial's daily cap
+	e.exec(`UPDATE limits SET default_value = NULL WHERE key = 'trial_emails_per_day'`)
+	e.exec(`ALTER TABLE limit_plans DISABLE TRIGGER limit_plans_immutable`)
+	e.exec(`DELETE FROM limit_plans WHERE limit_key = 'trial_emails_per_day'`)
 	if m := e.cap(owner.workspace, Emails); m != 1000 {
 		t.Fatalf("trial emails %d", m)
 	}
@@ -278,7 +282,9 @@ func TestInvoiceEmailStopsAtTheCapAndThePDFStays(t *testing.T) {
 	sender := &sentMail{}
 	files := &admissionFiles{objects: map[string][]byte{}}
 	mux := http.NewServeMux()
-	invoices.New(e.st, e.svc.auth, invoiceFiles{files}, mail.Metered{Sender: sender, Meter: e.svc}, quiet).Register(mux)
+	inv := invoices.New(e.st, e.svc.auth, invoiceFiles{files}, mail.Metered{Sender: sender, Meter: e.svc}, quiet)
+	inv.SetResendWait(0) // the cap, not the hour between resends
+	inv.Register(mux)
 	srv := httptest.NewServer(e.svc.Guard(mux))
 	t.Cleanup(srv.Close)
 	e.srv = srv
@@ -309,5 +315,33 @@ func TestInvoiceEmailStopsAtTheCapAndThePDFStays(t *testing.T) {
 	}
 	if code, _ := e.do(owner, http.MethodGet, "/api/v1/invoices/"+id+"/pdf", nil); code != http.StatusOK {
 		t.Fatalf("the PDF after the email cap: %d", code)
+	}
+}
+
+// TestEmailsNearTheLimitNotifyOnce: the recipient that brings the month's emails to 90 % tells the owner once; more
+// email in the month does not tell again.
+func TestEmailsNearTheLimitNotifyOnce(t *testing.T) {
+	ctx := context.Background()
+	e := newEnv(t, true)
+	b := e.workspace()
+	e.subscribe(b.workspace, "price_bm")
+	max := e.cap(b.workspace, Emails)
+	e.exec(`INSERT INTO usage_events (workspace_id, resource, operation, params_hash, period, reserved, consumed, created_at, settled_at)
+		VALUES ($1, $2, 'seed', '', $3, 0, $4, now(), now())`, b.workspace, string(Emails), store.UsagePeriod(time.Now()), max*9/10-2)
+	reserve := func() {
+		settle, err := e.svc.ReserveEmail(ctx, b.workspace, 1, 0)
+		if err != nil {
+			t.Fatal(err)
+		}
+		settle(true)
+	}
+	reserve()
+	if got := e.events(b.workspace, "owner"); len(got) != 0 {
+		t.Fatalf("below 90 %%: %v", got)
+	}
+	reserve()
+	reserve()
+	if got := e.events(b.workspace, "owner"); len(got) != 1 || got[0] != "billing.limit_near" {
+		t.Fatalf("at 90 %%: %v", got)
 	}
 }

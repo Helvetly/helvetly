@@ -21,7 +21,7 @@ export function EmailComposer({
   id,
   recipients,
   onRecipients,
-  toTip = translate('separateSeveralAddressesWithCommasDefaultsToTheClient'),
+  toTip = translate('oneAddressDefaultsToTheClientBillingEmail'),
   toPlaceholder = translate('accountsClientCh'),
   toReadOnly,
   subjectLabel = translate('subject'),

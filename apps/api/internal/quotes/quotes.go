@@ -68,10 +68,13 @@ type Service struct {
 	approvals *approvals.Service // nil: nothing is gated
 	log       *slog.Logger
 	now       func() time.Time
+	// resendWait: a person emails the same quote again at most once in it (mail.ResendWait; tests turn it off)
+	resendWait time.Duration
 }
 
 func New(db *store.Store, a Auth, inv Invoices, files Storage, mailer Mailer, log *slog.Logger) *Service {
-	return &Service{db: db, auth: a, invoices: inv, files: files, mail: mailer, log: log, now: func() time.Time { return time.Now().UTC() }}
+	return &Service{db: db, auth: a, invoices: inv, files: files, mail: mailer, log: log, now: func() time.Time { return time.Now().UTC() },
+		resendWait: mail.ResendWait}
 }
 
 type handler func(http.ResponseWriter, *http.Request, store.Session) error

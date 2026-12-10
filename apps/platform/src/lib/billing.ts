@@ -419,6 +419,23 @@ export function limitReached(error: unknown): LimitReached | null {
   return { limit: name, used, max: cap, reset_at: typeof reset_at === 'string' ? reset_at : null }
 }
 
+/** The email allowance used up (the month's, or a trial's day): nothing can be emailed; null while it can. */
+export function emailsUsedUp(billing: Billing | undefined): LimitReached | null {
+  for (const e of billing?.entitlements ?? []) {
+    const counts =
+      e.key === 'emails_per_month' || (e.key === 'trial_emails_per_day' && billing?.trial)
+    if (counts && e.state === 'limited' && e.value !== null && e.used !== null && e.used >= e.value)
+      return { limit: e.key, used: e.used, max: e.value, reset_at: e.reset_at }
+  }
+  return null
+}
+
+/** What the send dialogs say instead of their form when the email allowance is used up. */
+export const emailsUsedUpMessage = (limit: LimitReached) =>
+  limit.limit === 'trial_emails_per_day'
+    ? translate('trialEmailsUsedUpToday', { max: limit.max })
+    : translate('emailAllowanceUsedUp', { max: limit.max })
+
 const PLAN_IDS: ReadonlySet<unknown> = new Set<PlanId>(['basic', 'pro', 'business'])
 const isPlanId = (value: unknown): value is PlanId => PLAN_IDS.has(value)
 
@@ -488,6 +505,7 @@ const USAGE_LABELS: Record<string, string> = {
   invoices_per_month: translate('invoiceIssuesThisMonth'),
   engagements: translate('activeEngagements'),
   emails_per_month: translate('emailRecipientsThisMonth'),
+  trial_emails_per_day: translate('emailRecipientsToday'),
   quotes_per_month: translate('quotesSentThisMonth'),
   automation_actions_per_month: translate('automationActionsThisMonth'),
   scheduled_events_per_month: translate('scheduledSessions'),
@@ -556,14 +574,16 @@ const shownInPanel = (e: Entitlement) =>
  */
 export function usageItems(billing: Billing): UsageItem[] {
   if (!billing.entitlements) return billing.usage
-  return billing.entitlements.filter(shownInPanel).map((e) => ({
-    limit: e.key,
-    used: e.used,
-    max: e.state === 'unlimited' ? null : (e.value ?? 0),
-    per_seat: e.per_seat,
-    custom: e.source === 'workspace' ? { expires_at: e.expires_at } : undefined,
-    reset_at: e.reset_at,
-  }))
+  return billing.entitlements
+    .filter((e) => shownInPanel(e) && (billing.trial || e.key !== 'trial_emails_per_day'))
+    .map((e) => ({
+      limit: e.key,
+      used: e.used,
+      max: e.state === 'unlimited' ? null : (e.value ?? 0),
+      per_seat: e.per_seat,
+      custom: e.source === 'workspace' ? { expires_at: e.expires_at } : undefined,
+      reset_at: e.reset_at,
+    }))
 }
 
 /** When a monthly allowance starts again, in UTC: "1 Dec, 00:00 UTC". */

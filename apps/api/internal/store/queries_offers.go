@@ -135,10 +135,11 @@ type WorkspaceLimit struct {
 }
 
 // ResolveLimits is every defined key of a workspace on plan of offerID at now, in one query: the plan's value and
-// the workspace's own unexpired one.
+// the workspace's own unexpired one. A key without the plan's row takes the definition's default_value, if any.
 func (q Q) ResolveLimits(ctx context.Context, workspaceID, offerID, plan string, now time.Time) ([]ResolvedLimit, error) {
 	rows, err := q.db.Query(ctx, `SELECT l.key, l.kind, l.unit, l.scope, coalesce(l.period, ''), l.requires_features, l.allow_unlimited,
-			lp.state, lp.value, coalesce(lp.per_additional_paid_seat, 0),
+			coalesce(lp.state, CASE WHEN l.default_value IS NOT NULL THEN 'limited' END), coalesce(lp.value, l.default_value),
+			coalesce(lp.per_additional_paid_seat, 0),
 			lw.state, lw.value, lw.expires_at, coalesce(lw.reason, ''), coalesce(lw.set_by, ''), lw.updated_at
 		FROM limits l
 		LEFT JOIN limit_plans lp ON lp.limit_key = l.key AND lp.offer_id = $2 AND lp.plan_id = $3
