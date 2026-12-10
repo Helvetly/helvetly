@@ -175,6 +175,7 @@
   "limit.quotes_retained": "offertes",
   "limit.automation_actions": "automatische acties deze maand",
   "limit.emails": "zakelijke e-mails deze maand",
+  "limit.emails_today": "zakelijke e-mails vandaag",
   "limit.scheduled_events": "geplande sessies deze maand",
 
   "period.closed.title": "{month} is afgesloten",

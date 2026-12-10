@@ -446,6 +446,9 @@ func TestTrialEmailsADay(t *testing.T) {
 		t.Fatalf("the trial's 25th recipient today: %v", err)
 	}
 	settle(true)
+	if got := e.events(owner.workspace, "owner"); len(got) != 1 || got[0] != "billing.limit_near" { // 25 of 25 today
+		t.Fatalf("the trial's daily warning: %v", got)
+	}
 	if _, err := e.svc.ReserveEmail(ctx, owner.workspace, 1, 0); !denied(err) || !strings.Contains(err.Error(), "25 recipients a day") {
 		t.Fatalf("the 26th recipient today: %v", err)
 	}

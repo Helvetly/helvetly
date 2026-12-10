@@ -175,6 +175,7 @@
   "limit.quotes_retained": "Nabídky",
   "limit.automation_actions": "Automatické akce tento měsíc",
   "limit.emails": "Obchodní e-maily tento měsíc",
+  "limit.emails_today": "Obchodní e-maily dnes",
   "limit.scheduled_events": "Naplánované schůzky tento měsíc",
 
   "period.closed.title": "Období {month} bylo uzavřeno",

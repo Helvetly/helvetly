@@ -166,6 +166,7 @@
   "limit.quotes_retained": "Offerten",
   "limit.automation_actions": "automatischen Aktionen diesen Monat",
   "limit.emails": "Geschäfts-E-Mails diesen Monat",
+  "limit.emails_today": "Geschäfts-E-Mails heute",
   "limit.scheduled_events": "geplanten Terminen diesen Monat",
   "period.closed.title": "{month} wurde abgeschlossen",
   "period.closed.body": "Rechnungen, Zahlungen und Ausgaben darin sind jetzt gesperrt.",
