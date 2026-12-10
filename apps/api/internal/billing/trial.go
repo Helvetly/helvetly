@@ -36,6 +36,10 @@ func (s *Service) TrialClaimsTick(ctx context.Context) error {
 // in bulk cannot run up the model bill.
 const TrialAIDailyCap int64 = 20_000_000
 
+// TrialEmailRecipients caps the business email recipients of a whole trial, which needs no payment, so a trial
+// cannot be used to send mail in bulk; an offer's own trial override still decides when it has one.
+const TrialEmailRecipients int64 = 20
+
 // SourceTrial marks a value the trial sets; SourcePaymentOverdue one frozen while a payment is overdue.
 const (
 	SourceTrial          = "trial"
@@ -72,7 +76,7 @@ func (s *Service) trialRights(ctx context.Context, q store.Q, workspaceID, offer
 	if err != nil {
 		return Rights{}, err
 	}
-	limits := map[string]int64{string(MaxSeats): int64(t.Seats)}
+	limits := map[string]int64{string(MaxSeats): int64(t.Seats), string(Emails): TrialEmailRecipients}
 	for key, v := range t.Overrides {
 		// Older published trials can contain overrides for guards enforced by the service.
 		if _, fixed := fixedGuard(key); fixed {

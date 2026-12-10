@@ -395,7 +395,7 @@ func (e *env) trialing(ws, fp string, start time.Time) string {
 }
 
 // TestTrialGivesTheFullLimitsOfPro: a trial has Pro's own limits for its two included people (the offer has no trial
-// overrides), as paid Pro for one or two people has them.
+// overrides), as paid Pro for one or two people has them, except email recipients (TrialEmailRecipients).
 func TestTrialGivesTheFullLimitsOfPro(t *testing.T) {
 	e := newEnv(t, true)
 	owner := e.workspace()
@@ -406,7 +406,8 @@ func TestTrialGivesTheFullLimitsOfPro(t *testing.T) {
 		t.Fatalf("trial rights %+v", r)
 	}
 	for l, want := range map[Limit]int64{Clients: 300, Invoices: 200, Quotes: 200, Expenses: 600, Signatures: 100, Storage: 10_000_000_000,
-		AITokens: 10_000_000, AICost: 6_000_000, "automation_actions_per_month": 3000, MaxSeats: 2} {
+		AITokens: 10_000_000, AICost: 6_000_000, "automation_actions_per_month": 3000, MaxSeats: 2,
+		Emails: TrialEmailRecipients} {
 		if got := e.cap(owner.workspace, l); got != want { // Pro's 2 included people
 			t.Errorf("%s: %d, want %d", l, got, want)
 		}
