@@ -75,7 +75,7 @@ func (s *Service) signInUser(ctx context.Context, q store.Q, user store.User, ti
 		err := q.CreateFactorChallenge(ctx, hashSecret(challenge), user.ID, wsID, SafeNext(next), s.now())
 		return newSession{challenge: challenge}, err
 	}
-	ns, err := s.createSession(ctx, q, user.ID, wsID)
+	ns, err := s.createSession(ctx, q, user.ID, wsID, false)
 	ns.newWorkspace = newWorkspace
 	return ns, err
 }
