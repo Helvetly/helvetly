@@ -3,25 +3,7 @@ package store
 import (
 	"context"
 	"time"
-
-	"github.com/jackc/pgx/v5"
 )
-
-// TrialLimits are the trial limits operators added to a published offer (offer_trial_limits), by limit key.
-func (q Q) TrialLimits(ctx context.Context, offerID string) (map[string]int64, error) {
-	rows, err := q.db.Query(ctx, `SELECT limit_key, value FROM offer_trial_limits WHERE offer_id = $1`, offerID)
-	if err != nil {
-		return nil, err
-	}
-	out := map[string]int64{}
-	var key string
-	var value int64
-	_, err = pgx.ForEachRow(rows, []any{&key, &value}, func() error {
-		out[key] = value
-		return nil
-	})
-	return out, err
-}
 
 // LastInvoiceEmail is when a person last emailed the invoice itself (a delivery of kind invoice; the automatic sends of
 // an instalment plan do not count); nil when never.

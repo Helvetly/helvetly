@@ -56,7 +56,7 @@ func TestBusinessEntryPriceOffer(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !reflect.DeepEqual(oldLimits, newLimits) {
+	if !reflect.DeepEqual(oldLimits, withoutAddedTrialLimits(newLimits)) {
 		t.Fatal("published offer changed plan limits")
 	}
 }

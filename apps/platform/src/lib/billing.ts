@@ -488,7 +488,7 @@ const USAGE_LABELS: Record<string, string> = {
   invoices_per_month: translate('invoiceIssuesThisMonth'),
   engagements: translate('activeEngagements'),
   emails_per_month: translate('emailRecipientsThisMonth'),
-  emails_per_day: translate('emailRecipientsToday'),
+  trial_emails_per_day: translate('emailRecipientsToday'),
   quotes_per_month: translate('quotesSentThisMonth'),
   automation_actions_per_month: translate('automationActionsThisMonth'),
   scheduled_events_per_month: translate('scheduledSessions'),
@@ -557,14 +557,16 @@ const shownInPanel = (e: Entitlement) =>
  */
 export function usageItems(billing: Billing): UsageItem[] {
   if (!billing.entitlements) return billing.usage
-  return billing.entitlements.filter(shownInPanel).map((e) => ({
-    limit: e.key,
-    used: e.used,
-    max: e.state === 'unlimited' ? null : (e.value ?? 0),
-    per_seat: e.per_seat,
-    custom: e.source === 'workspace' ? { expires_at: e.expires_at } : undefined,
-    reset_at: e.reset_at,
-  }))
+  return billing.entitlements
+    .filter((e) => shownInPanel(e) && (billing.trial || e.key !== 'trial_emails_per_day'))
+    .map((e) => ({
+      limit: e.key,
+      used: e.used,
+      max: e.state === 'unlimited' ? null : (e.value ?? 0),
+      per_seat: e.per_seat,
+      custom: e.source === 'workspace' ? { expires_at: e.expires_at } : undefined,
+      reset_at: e.reset_at,
+    }))
 }
 
 /** When a monthly allowance starts again, in UTC: "1 Dec, 00:00 UTC". */

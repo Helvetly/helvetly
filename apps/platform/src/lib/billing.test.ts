@@ -498,3 +498,13 @@ test('emailAttachmentCap is the plan cap, never above the API ceiling, which als
   expect(emailAttachmentCap({ entitlements: null })).toBe(MAX_EXTRA_ATTACHMENT_BYTES)
   expect(emailAttachmentCap(undefined)).toBe(MAX_EXTRA_ATTACHMENT_BYTES)
 })
+
+test('usageItems shows the trial’s daily email cap only during the trial', () => {
+  const [base] = entitlementsFixture('pro')
+  if (!base) throw new Error('fixture has no entitlements')
+  const entitlements = [{ ...base, key: 'trial_emails_per_day', kind: 'period_counter' as const }]
+  const shown = (trial: boolean) =>
+    usageItems(billingFixture({ plan: 'pro', trial, entitlements })).map((item) => item.limit)
+  expect(shown(true)).toContain('trial_emails_per_day')
+  expect(shown(false)).not.toContain('trial_emails_per_day')
+})

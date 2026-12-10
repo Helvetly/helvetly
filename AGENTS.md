@@ -533,7 +533,7 @@ are the reference.
   repository's tool), the subscription's quantity is the workspace's people. Per-person limits grow with
   max(paid people, included people). A workspace without a live paid plan (never subscribed, trial over, cancelled, or
   unpaid past the grace) is on Free: never read-only, nothing deleted, additions above Free's limits refused with the
-  usual upgrade answers. The trial is 14 days of Pro for up to 2 people; its limits are Pro's except the offer's trial overrides, which `offer_trial_limits` (operators' rows per published offer, read live, no new offer or Stripe price) replaces per key: `helvetly-v2`'s trial has 25 email recipients a UTC day (`emails_per_day`, unlimited on every plan unless a trial row or an operator's workspace limit sets it, checked in `ReserveEmail`). Free and Basic print "Sent with Helvetly.com"
+  usual upgrade answers. The trial is 14 days of Pro for up to 2 people; its limits are Pro's except the offer's trial overrides. A trial also has `trial_emails_per_day`, business email recipients in a UTC day, checked in `ReserveEmail` during the trial only: Pro's row (25 in `helvetly-v2`, added by migration 20261210154510 to the offer on sale without publishing a new one), else `limits.default_value` (5), the value of any key a plan has no row for. Free and Basic print "Sent with Helvetly.com"
   on client email (`mail.Brand.SentWith`) and "Sent with Helvetly" on PDFs (`invoicepdf`, `contractpdf`); feature `remove_branding` (Pro, Business)
   drops it. `helvetly billing reprice -workspace ID [-apply]` moves a live subscription onto the offer's tiered price
   keeping its discounts (dry run by default; operators only).

@@ -136,9 +136,9 @@ const (
 	InvoiceDrafts  Limit = "invoice_drafts"  // invoice drafts that exist, of any kind
 	QuotesRetained Limit = "quotes_retained" // quotes that exist, a revision being the same quote
 
-	Emails         Limit = store.EmailRecipients        // business email recipients accepted this quota month (usage_events)
-	EmailsPerDay   Limit = "emails_per_day"             // the same recipients counted in the UTC day; unlimited unless a trial or operator sets it
-	MaxEmailAttach Limit = "max_email_attachment_bytes" // one message's attachments, per recipient
+	Emails            Limit = store.EmailRecipients        // business email recipients accepted this quota month (usage_events)
+	TrialEmailsPerDay Limit = "trial_emails_per_day"       // the same recipients in the UTC day, during the trial only
+	MaxEmailAttach    Limit = "max_email_attachment_bytes" // one message's attachments, per recipient
 
 	// ScheduledEvents: sessions and series created plus client bookings this quota month, a series counting once
 	// (usage_events).
@@ -157,14 +157,10 @@ const workspaceAuditsBusiness = 10
 
 // These capabilities were introduced after offers were published. Give those offers the new defaults
 // without changing their Stripe price keys or requiring existing workspaces to switch offers.
-var additivePlanKeys = []string{store.FeatureWorkspaceAudit, string(WorkspaceAudits), string(EmailsPerDay)}
+var additivePlanKeys = []string{store.FeatureWorkspaceAudit, string(WorkspaceAudits), string(TrialEmailsPerDay)}
 
 func additivePlanValue(plan, key string) store.PlanValue {
 	p := store.PlanValue{Plan: plan, Key: key, State: StateDisabled}
-	if key == string(EmailsPerDay) { // no plan caps a day: only a trial's value or an operator's does
-		p.State = StateUnlimited
-		return p
-	}
 	business := slices.Index(planOrder, plan) >= slices.Index(planOrder, Business)
 	if key == string(WorkspaceAudits) {
 		var limit int64
@@ -284,7 +280,7 @@ func used(u store.Usage, l Limit) int64 {
 		return u.AutomationsThisMonth
 	case Emails:
 		return u.EmailsThisMonth
-	case EmailsPerDay:
+	case TrialEmailsPerDay:
 		return u.EmailsToday
 	case ScheduledEvents:
 		return u.ScheduledEventsThisMonth
