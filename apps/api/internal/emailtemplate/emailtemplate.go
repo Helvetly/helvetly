@@ -11,10 +11,6 @@ type Template struct {
 	Body    string `json:"body"`
 }
 
-// MaxMessage is the longest message, in characters, of an email sent with a document (invoice, quote, service
-// report).
-const MaxMessage = 2500
-
 var (
 	Kinds     = []string{"invoice", "credit_note", "proforma", "quote", "payment_confirmation", "document", "signature_request", "signature_reminder"}
 	Languages = []string{"de", "fr", "it", "en"}

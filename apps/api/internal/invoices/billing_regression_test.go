@@ -25,7 +25,7 @@ func TestMailAfterPaymentAndVoid(t *testing.T) {
 		t.Fatal(err)
 	}
 	e.do(b, "POST", path(inv.ID, "payments"), map[string]any{"amount": "16.20", "method": "card"}, 201, nil)
-	e.do(b, "POST", path(inv.ID, "send"), map[string]any{"expected_amount_due": "216.20", "message": "stale amount"}, 409, nil)
+	e.do(b, "POST", path(inv.ID, "send"), map[string]any{"expected_amount_due": "216.20"}, 409, nil)
 	for _, status := range []string{"partly paid", "paid", "void"} {
 		switch status {
 		case "paid":

@@ -89,6 +89,8 @@ const attachCap = {
 
 const field = (name: RegExp) => screen.getByRole('textbox', { name })
 
+const standardEmail = () => screen.getByRole('region', { name: 'Email preview' })
+
 test('the reviewed balance accompanies the send and an uncertain delivery closes the composer', async () => {
   let balance: string | undefined
   const { onClose } = open('invoice', [
@@ -106,7 +108,7 @@ test('the reviewed balance accompanies the send and an uncertain delivery closes
       },
     ),
   ])
-  await waitFor(() => expect(field(/^Subject/)).toHaveValue(fakeDraft.subject))
+  await waitFor(() => expect(standardEmail()).toHaveTextContent(fakeDraft.subject))
   await userEvent.click(screen.getByRole('button', { name: 'Send' }))
   await waitFor(() => expect(onClose).toHaveBeenCalledOnce())
   expect(balance).toBe('200.00')
@@ -115,23 +117,19 @@ test('the reviewed balance accompanies the send and an uncertain delivery closes
 test.each([
   ['invoice', '/api/v1/invoices/inv_1/email'],
   ['quote', '/api/v1/quotes/quo_sent/email'],
-] as const)(
-  'prefillsSubjectAndMessageFromDraft and sendsTheShownTexts (%s)',
-  async (kind, path) => {
-    const posted = open(kind)
-    const draft = await draftOf(path)
-    expect(field(/^Subject/)).toBeDisabled()
-    await waitFor(() => expect(field(/^Subject/)).toHaveValue(draft.subject))
-    expect(field(/^Message/)).toHaveValue(draft.message)
-    expect(field(/^Message/)).not.toHaveAttribute('placeholder')
-    expect(field(/^To/)).toHaveValue(draft.to.join(', '))
-    expect(screen.getByText(`Replies go to ${draft.reply_to}`)).toBeInTheDocument()
-    expect(field(/^Subject/)).toBeEnabled()
-    await userEvent.click(screen.getByRole('button', { name: 'Send' }))
-    await waitFor(() => expect(posted.body).not.toBeNull())
-    expect(posted.body).toEqual({ to: draft.to, subject: draft.subject, message: draft.message })
-  },
-)
+] as const)('showsHelvetlysEmailReadOnly and sendsNoTextOfItsOwn (%s)', async (kind, path) => {
+  const posted = open(kind)
+  const draft = await draftOf(path)
+  await waitFor(() => expect(standardEmail()).toHaveTextContent(draft.subject))
+  expect(standardEmail()).toHaveTextContent(draft.message.split('\n')[0])
+  expect(screen.queryByRole('textbox', { name: /^Subject/ })).toBeNull()
+  expect(screen.queryByRole('textbox', { name: /^Message/ })).toBeNull()
+  expect(field(/^To/)).toHaveValue(draft.to.join(', '))
+  expect(standardEmail()).toHaveTextContent(`Replies go to ${draft.reply_to}`)
+  await userEvent.click(screen.getByRole('button', { name: 'Send' }))
+  await waitFor(() => expect(posted.body).not.toBeNull())
+  expect(posted.body).toEqual({ to: draft.to })
+})
 
 test('userEditsAreNotOverwrittenByRefetch', async () => {
   let calls = 0
@@ -139,45 +137,35 @@ test('userEditsAreNotOverwrittenByRefetch', async () => {
     http.get('/api/v1/invoices/:id/email', async () => {
       calls += 1
       await delay(calls === 1 ? 0 : 50)
-      return HttpResponse.json({ data: { ...fakeDraft, subject: `Draft ${calls}` } })
+      return HttpResponse.json({ data: { ...fakeDraft, to: [`draft${calls}@x.ch`] } })
     }),
   ])
-  await waitFor(() => expect(field(/^Subject/)).toHaveValue('Draft 1'))
-  await userEvent.clear(field(/^Subject/))
-  await userEvent.type(field(/^Subject/), 'Mine')
+  await waitFor(() => expect(field(/^To/)).toHaveValue('draft1@x.ch'))
   await userEvent.clear(field(/^To/))
   await userEvent.type(field(/^To/), 'me@x.ch')
   await act(() => posted.queries.refetchQueries())
   expect(calls).toBeGreaterThan(1)
-  expect(field(/^Subject/)).toHaveValue('Mine')
+  expect(field(/^To/)).toHaveValue('me@x.ch')
   await userEvent.click(screen.getByRole('button', { name: 'Send' }))
   await waitFor(() => expect(posted.body).not.toBeNull())
-  expect(posted.body).toMatchObject({ to: ['me@x.ch'], subject: 'Mine' })
+  expect(posted.body).toEqual({ to: ['me@x.ch'] })
 })
 
 test.each([
   ['invoice', 'invoices/:id'],
   ['quote', 'quotes/:id'],
-] as const)('draftErrorLeavesTheFieldsToFill (%s)', async (kind, route) => {
+] as const)('draftErrorStillSendsHelvetlysEmail (%s)', async (kind, route) => {
   const posted = open(kind, [
     http.get(`/api/v1/${route}/email`, () =>
       HttpResponse.json({ error: { code: 'internal', message: 'No.' } }, { status: 500 }),
     ),
   ])
-  await waitFor(() => expect(field(/^Subject/)).toBeEnabled())
-  expect(field(/^Subject/)).toHaveValue('')
-  expect(field(/^Message/)).toHaveValue('')
+  await waitFor(() => expect(field(/^To/)).not.toHaveAttribute('readonly'))
+  expect(screen.getByText(/^Helvetly writes this email\./)).toBeInTheDocument()
   await userEvent.type(field(/^To/), 'a@b.ch')
-  // Subject and message are required: nothing goes out empty.
-  await userEvent.click(screen.getByRole('button', { name: 'Send' }))
-  expect(await screen.findByText('Enter a subject.')).toBeInTheDocument()
-  expect(screen.getByText('Write a message.')).toBeInTheDocument()
-  expect(posted.body).toBeNull()
-  await userEvent.type(field(/^Subject/), 'Your invoice')
-  await userEvent.type(field(/^Message/), 'Hello')
   await userEvent.click(screen.getByRole('button', { name: 'Send' }))
   await waitFor(() => expect(posted.body).not.toBeNull())
-  expect(posted.body).toEqual({ to: ['a@b.ch'], subject: 'Your invoice', message: 'Hello' })
+  expect(posted.body).toEqual({ to: ['a@b.ch'] })
 })
 
 test('marksTheInvoiceSentWithoutEmail', async () => {

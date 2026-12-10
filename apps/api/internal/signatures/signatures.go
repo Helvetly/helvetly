@@ -55,7 +55,6 @@ const (
 	defaultExpiry  = 30
 	remindPerHour  = 5
 	publicPerMin   = 60
-	maxMessageLen  = emailtemplate.MaxMessage
 	maxTitleLen    = 200
 	maxReasonLen   = 500
 	maxTextLen     = 200
@@ -276,7 +275,6 @@ func (s *Service) servePDF(w http.ResponseWriter, r *http.Request, req store.Sig
 type CreateBody struct {
 	DocumentID    string        `json:"document_id"`
 	Title         string        `json:"title"`
-	Message       *string       `json:"message"`
 	Language      *string       `json:"language"` // of the emails; none: the English email of before templates
 	SigningOrder  string        `json:"signing_order"`
 	ExpiresInDays *int          `json:"expires_in_days"`
@@ -355,14 +353,6 @@ func prepare(body CreateBody, workspaceID string, now time.Time) (store.Signatur
 	if msg != "" {
 		bad["title"] = msg
 	}
-	var message *string
-	if body.Message != nil && strings.TrimSpace(*body.Message) != "" {
-		v, msg := PlainText(*body.Message, maxMessageLen)
-		if msg != "" {
-			bad["message"] = msg
-		}
-		message = &v
-	}
 	if body.Language != nil && !slices.Contains(emailtemplate.Languages, *body.Language) {
 		bad["language"] = "Use de, fr, it or en."
 	}
@@ -379,7 +369,7 @@ func prepare(body CreateBody, workspaceID string, now time.Time) (store.Signatur
 	if len(body.Signers) == 0 || len(body.Signers) > store.MaxSignatureSigners {
 		bad["signers"] = fmt.Sprintf("Add 1 to %d signers.", store.MaxSignatureSigners)
 	}
-	req := store.SignatureRequest{ID: auth.NewID("sig"), WorkspaceID: workspaceID, Title: title, Message: message,
+	req := store.SignatureRequest{ID: auth.NewID("sig"), WorkspaceID: workspaceID, Title: title,
 		Language: body.Language, SigningOrder: body.SigningOrder, ExpiresAt: now.AddDate(0, 0, days), CreatedAt: now}
 	seen := map[string]bool{}
 	for i, in := range body.Signers {

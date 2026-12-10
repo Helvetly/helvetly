@@ -9,7 +9,6 @@ import { OptionSegments } from '@/components/option-segments'
 import { SignaturesView } from '@/components/signatures/signatures-view'
 import { FillTemplateDrawer } from '@/components/templates/fill-drawer'
 import { TemplatesView } from '@/components/templates/templates-view'
-import type { AIWriteInput } from '@/lib/ai-write'
 import type { SignatureRequest, SigningOrder } from '@/lib/signatures'
 import type { GenerateRequest, Template, TemplateInput } from '@/lib/templates'
 import { emailTextHandlers } from '@/mocks/email-texts'
@@ -25,43 +24,37 @@ const body = () => within(document.body)
 
 // ---- the composer ----
 
-let asked: AIWriteInput[] = []
-const aiHandler = http.post<never, AIWriteInput>('/api/v1/ai/write', async ({ request }) => {
-  asked.push(await request.json())
-  return HttpResponse.json({ data: { text: 'Bonjour\n\nVoici le contrat signé.' } })
-})
-
 function Composer() {
   const [recipients, setRecipients] = useState<Recipients>({
     to: 'hello@alpenglow.ch',
     cc: '',
     bcc: '',
   })
-  const [subject, setSubject] = useState('Agreement from Muster AG')
-  const [message, setMessage] = useState('Hello\n\nPlease find the agreement attached.')
   return (
     <div className="grid w-[560px] gap-4">
       <EmailComposer
         id="story"
         recipients={recipients}
         onRecipients={setRecipients}
-        subject={subject}
-        onSubject={setSubject}
-        message={message}
-        onMessage={setMessage}
+        email={{
+          subject: 'Agreement from Muster AG',
+          message: 'Hello\n\nPlease find the agreement attached.\n\nKind regards\nMuster AG',
+        }}
+        replyTo="billing@muster.ch"
         errors={{}}
-        language="fr"
         attachments={['Agreement.pdf']}
-        context={{ document: 'Agreement' }}
       />
       <Toaster />
     </div>
   )
 }
 
-/** Cc and Bcc wait behind their toggles; the message counts its characters, grows to 8 lines, then scrolls. */
-export const ComposerCopiesAndCount: Story = {
-  parameters: { msw: { handlers: [sessionHandler(), aiHandler] } },
+/**
+ * Cc and Bcc wait behind their toggles; the email is Helvetly's, shown read-only with where replies go: nobody
+ * writes its subject or message.
+ */
+export const ComposerCopiesAndStandardEmail: Story = {
+  parameters: { msw: { handlers: [sessionHandler()] } },
   render: () => <Composer />,
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement)
@@ -72,44 +65,12 @@ export const ComposerCopiesAndCount: Story = {
     await expect(canvas.getByRole('textbox', { name: /^Bcc/ })).toBeVisible()
     await expect(canvas.getByText('Agreement.pdf')).toBeVisible()
 
-    const message = canvas.getByRole<HTMLTextAreaElement>('textbox', { name: /^Message/ })
-    const count = canvasElement.querySelector('[data-slot="textarea-count"]')
-    await expect(count).toHaveTextContent(`${message.value.length} / 2500`)
-    const short = message.clientHeight
-    await expect(message.scrollHeight).toBeLessThanOrEqual(message.clientHeight + 1)
-    await userEvent.type(message, '{enter}line'.repeat(5))
-    await waitFor(() => expect(message.clientHeight).toBeGreaterThan(short))
-    const grown = message.clientHeight
-    await userEvent.type(message, '{enter}more'.repeat(10))
-    // at 8 lines it stops growing and scrolls
-    await expect(message.clientHeight).toBeLessThanOrEqual(grown * 1.6)
-    await expect(message.scrollHeight).toBeGreaterThan(message.clientHeight)
-    await expect(count).toHaveTextContent(`${message.value.length} / 2500`)
-  },
-}
-
-/** Write with AI offers friendlier wording and a translation into the reader's language, and writes in it. */
-export const ComposerImproveWithAI: Story = {
-  beforeEach: () => {
-    asked = []
-  },
-  parameters: { msw: { handlers: [sessionHandler(), aiHandler] } },
-  render: () => <Composer />,
-  play: async ({ canvasElement }) => {
-    await userEvent.click(within(canvasElement).getByRole('button', { name: 'Write with AI' }))
-    await expect(await body().findByRole('button', { name: 'Friendlier' })).toBeVisible()
-    await userEvent.click(body().getByRole('button', { name: 'Translate to Français' }))
-    await userEvent.click(await body().findByRole('button', { name: 'Use this' }))
-    await waitFor(() =>
-      expect(within(canvasElement).getByRole('textbox', { name: /^Message/ })).toHaveValue(
-        'Bonjour\n\nVoici le contrat signé.',
-      ),
-    )
-    await expect(asked[0]).toMatchObject({
-      field: 'email_message',
-      action: 'translate',
-      language: 'fr',
-    })
+    await expect(canvas.queryByRole('textbox', { name: /^Subject/ })).toBeNull()
+    await expect(canvas.queryByRole('textbox', { name: /^Message/ })).toBeNull()
+    const email = canvas.getByRole('region', { name: 'Email preview' })
+    await expect(within(email).getByText('Agreement from Muster AG')).toBeVisible()
+    await expect(within(email).getByText(/Please find the agreement attached/)).toBeVisible()
+    await expect(email).toHaveTextContent('Replies go to billing@muster.ch')
   },
 }
 
@@ -216,8 +177,8 @@ const generateHandler = http.post<{ id: string }, GenerateRequest>(
 )
 
 /**
- * Opened from a client: the client is fixed (with Change), the email has a step of its own, prefilled from the
- * workspace's Document template, with the real email beside it, and sends what it shows.
+ * Opened from a client: the client is fixed (with Change), the email has a step of its own with Helvetly's real
+ * email beside it, and sends it as shown.
  */
 export const FillFromClientThenEmail: Story = {
   beforeEach: () => {
@@ -256,15 +217,18 @@ export const FillFromClientThenEmail: Story = {
     await userEvent.click(sheet.getByRole('button', { name: 'Next' }))
 
     const title = 'Service agreement – Alpenglow Studio GmbH'
-    const subject = await sheet.findByRole('textbox', { name: /^Subject/ })
-    await waitFor(() => expect(subject).toHaveValue(`${title} from Muster AG`))
-    await expect(sheet.getByRole('textbox', { name: /^To/ })).toHaveValue('hello@alpenglow.ch')
-    await expect(
-      sheet.getByRole<HTMLTextAreaElement>('textbox', { name: /^Message/ }).value,
-    ).toContain(`Please find “${title}” attached`)
-    await expect(
-      sheet.getByRole<HTMLTextAreaElement>('textbox', { name: /^Message/ }).value,
-    ).toMatch(/Anna Muster\nMuster AG$/)
+    await expect(await sheet.findByRole('textbox', { name: /^To/ })).toHaveValue(
+      'hello@alpenglow.ch',
+    )
+    // Helvetly's email, beside the form: nobody writes its subject or message.
+    await expect(sheet.queryByRole('textbox', { name: /^Subject/ })).toBeNull()
+    await expect(sheet.queryByRole('textbox', { name: /^Message/ })).toBeNull()
+    await waitFor(() =>
+      expect(body().getByTitle('Email preview')).toHaveAttribute(
+        'srcdoc',
+        expect.stringContaining(`Please find “${title}” attached`),
+      ),
+    )
     await expect(sheet.getByText(`${title}.pdf`)).toBeVisible()
     await userEvent.click(sheet.getByRole('button', { name: 'Cc' }))
     await userEvent.type(sheet.getByRole('textbox', { name: /^Cc/ }), 'office@alpenglow.ch')
@@ -276,9 +240,10 @@ export const FillFromClientThenEmail: Story = {
       type: 'email',
       to: 'hello@alpenglow.ch',
       cc: ['office@alpenglow.ch'],
-      subject: `${title} from Muster AG`,
       language: 'en',
     })
+    await expect(generated?.delivery).not.toHaveProperty('subject')
+    await expect(generated?.delivery).not.toHaveProperty('message')
   },
 }
 

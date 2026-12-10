@@ -53,7 +53,6 @@ const (
 	maxDescriptionLen = 500
 	maxLabelLen       = 100
 	maxValueLen       = 500
-	maxMessageLen     = emailtemplate.MaxMessage
 	maxFields         = 200
 )
 

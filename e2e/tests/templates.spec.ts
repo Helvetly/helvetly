@@ -117,7 +117,7 @@ test('a template built on an uploaded PDF is filled for a client and filed in Do
     client_id: client.id,
     title,
     values,
-    delivery: { type: 'email', to: 'client@example.test', message: null },
+    delivery: { type: 'email', to: 'client@example.test' },
   })
   expect(emailed.status()).toBe(503)
   expect(object(object(await emailed.json()).error).code).toBe('mail_unavailable')

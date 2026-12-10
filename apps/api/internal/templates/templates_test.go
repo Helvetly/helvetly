@@ -645,7 +645,7 @@ func TestGenerateEmail(t *testing.T) {
 	tpl := e.create(b, templateInput(e.document(b, samplePDF(t, 2), "application/pdf")))
 	client := e.client(b)
 
-	out := e.generate(b, tpl, generate(client, tpl, obj{"type": "email", "to": " Ana@Example.com ", "message": "Here it is."}))
+	out := e.generate(b, tpl, generate(client, tpl, obj{"type": "email", "to": " Ana@Example.com "}))
 	if out.EmailedTo == nil || *out.EmailedTo != "ana@example.com" {
 		t.Fatalf("emailed to: %v", out.EmailedTo)
 	}
@@ -655,18 +655,23 @@ func TestGenerateEmail(t *testing.T) {
 	m := e.mail.sent[0]
 	filed := e.mustDoc(b, out.Document.ID)
 	if m.To[0] != "ana@example.com" || len(m.Attachments) != 1 || m.Attachments[0].Name != out.Document.Name ||
-		!bytes.Equal(m.Attachments[0].Data, e.files.objects[filed.ObjectKey]) || !strings.Contains(m.Text, "Here it is.") ||
+		!bytes.Equal(m.Attachments[0].Data, e.files.objects[filed.ObjectKey]) || !strings.Contains(m.Text, "The PDF from ") ||
 		!strings.Contains(m.Subject, "Agreement Müller") {
 		t.Fatalf("email: %+v", m)
 	}
 
-	// From the send step: one address in To, copies, the subject and message as written, in the client's language.
+	// Members cannot write their own email text.
+	for _, d := range []obj{{"type": "email", "to": "ana@example.com", "subject": "Verify your sale"},
+		{"type": "email", "to": "ana@example.com", "message": "Verify your sale"}} {
+		e.fail(b, "POST", "/api/v1/templates/"+tpl.ID+"/documents", generate(client, tpl, d), http.StatusBadRequest)
+	}
+	// From the send step: one address in To, copies, Helvetly's wording in the client's language.
 	out = e.generate(b, tpl, generate(client, tpl, obj{"type": "email", "to": "Ana@example.com", "cc": []string{"cy@example.com"},
-		"bcc": []string{"di@example.com"}, "subject": "Ihr Vertrag", "message": "Guten Tag\n\nAnbei der Vertrag.", "language": "de"}))
+		"bcc": []string{"di@example.com"}, "language": "de"}))
 	m = e.mail.sent[1]
 	if *out.EmailedTo != "ana@example.com" || !slices.Equal(m.To, []string{"ana@example.com"}) ||
-		!slices.Equal(m.Cc, []string{"cy@example.com"}) || !slices.Equal(m.Bcc, []string{"di@example.com"}) || m.Subject != "Ihr Vertrag" ||
-		m.Language != "de" || !strings.Contains(m.HTML, ">Guten Tag</p>") || !strings.Contains(m.HTML, ">Anbei der Vertrag.</p>") {
+		!slices.Equal(m.Cc, []string{"cy@example.com"}) || !slices.Equal(m.Bcc, []string{"di@example.com"}) || !strings.Contains(m.Subject, "Agreement Müller") ||
+		m.Language != "de" || !strings.Contains(m.HTML, ">Guten Tag</p>") || len(e.mail.sent) != 2 {
 		t.Fatalf("email from the send step: %+v", m)
 	}
 	// A language alone: the workspace's document template fills the subject and the message.
@@ -675,8 +680,7 @@ func TestGenerateEmail(t *testing.T) {
 		t.Fatalf("document template: %+v", m)
 	}
 	for _, d := range []obj{{"type": "email", "to": "ana@example.com", "cc": []string{"nope"}},
-		{"type": "email", "to": "ana@example.com, ben@example.com"}, {"type": "email", "to": "ana@example.com", "bcc": []string{"a@x.ch", "b@x.ch", "c@x.ch", "d@x.ch", "e@x.ch", "f@x.ch"}}, {"type": "email", "to": "ana@example.com", "language": "pl"},
-		{"type": "email", "to": "ana@example.com", "subject": "two\nlines"}} {
+		{"type": "email", "to": "ana@example.com, ben@example.com"}, {"type": "email", "to": "ana@example.com", "bcc": []string{"a@x.ch", "b@x.ch", "c@x.ch", "d@x.ch", "e@x.ch", "f@x.ch"}}, {"type": "email", "to": "ana@example.com", "language": "pl"}} {
 		if f := e.fail(b, "POST", "/api/v1/templates/"+tpl.ID+"/documents", generate(client, tpl, d), http.StatusUnprocessableEntity).Details.Fields; len(f) != 1 {
 			t.Fatalf("%v: %v", d, f)
 		}
@@ -686,8 +690,8 @@ func TestGenerateEmail(t *testing.T) {
 	var preview struct {
 		Data struct{ Subject, HTML string }
 	}
-	e.do(b, "POST", "/api/v1/templates/email-preview", obj{"title": "Vertrag", "language": "de", "message": "Hallo <b>"}, http.StatusOK, &preview)
-	if !strings.Contains(preview.Data.Subject, "Vertrag") || !strings.Contains(preview.Data.HTML, "Hallo &lt;b&gt;") || !strings.Contains(preview.Data.HTML, `lang="de"`) {
+	e.do(b, "POST", "/api/v1/templates/email-preview", obj{"title": "Vertrag", "language": "de"}, http.StatusOK, &preview)
+	if !strings.Contains(preview.Data.Subject, "Vertrag") || !strings.Contains(preview.Data.HTML, ">Guten Tag</p>") || !strings.Contains(preview.Data.HTML, `lang="de"`) {
 		t.Fatalf("preview: %+v", preview.Data)
 	}
 
@@ -773,7 +777,7 @@ func TestGenerateSignature(t *testing.T) {
 	tpl := e.create(b, templateInput(e.document(b, samplePDF(t, 2), "application/pdf"), "Client", "Director"))
 	client := e.client(b)
 
-	body := generate(client, tpl, obj{"type": "signature", "message": "Please sign.", "signing_order": "sequential",
+	body := generate(client, tpl, obj{"type": "signature", "signing_order": "sequential",
 		"expires_in_days": 14, "signers": []obj{{"name": "Ana Client", "email": "ana@example.com"}, {"name": "Bo Director", "email": "bo@example.com"}}})
 	body["document_type"] = "contract"
 	out := e.generate(b, tpl, body)

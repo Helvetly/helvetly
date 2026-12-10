@@ -393,7 +393,7 @@ export const putEngagementSettings = (body: EngagementSettings) =>
 export const sendReport = (
   id: string,
   periodId: string,
-  body: { to?: string[]; cc?: string[]; bcc?: string[]; subject?: string; message?: string },
+  body: { to?: string[]; cc?: string[]; bcc?: string[] },
 ) =>
   request<{ data: { to: string[] } }>(
     `${path(id)}/periods/${encodeURIComponent(periodId)}/report/send`,

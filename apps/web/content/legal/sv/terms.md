@@ -69,7 +69,10 @@ Du får inte:
 - ladda upp skadlig kod eller innehåll som kränker andras rättigheter;
 - skicka oönskad massutskickad e-post via Helvetly (fakturor, påminnelser, inbjudningar och signeringsförfrågningar går endast till personer du gör affärer med);
 - försöka komma åt andra arbetsytors uppgifter, kringgå abonnemangsgränser eller överbelasta, sondera eller bakåtkompilera tjänsten, utom där lagen tillåter det;
-- sälja vidare åtkomst till plattformen utan vårt skriftliga medgivande.
+- sälja vidare åtkomst till plattformen utan vårt skriftliga medgivande;
+- använda Helvetly till annat än det är avsett för, att driva ditt eget företag med dina kunder: särskilt inget nätfiske, inga falska betalnings- eller ”verifiera ditt konto”-förfrågningar och inga meddelanden som utger sig för att komma från ett annat företag, en annan plattform eller person.
+
+När en arbetsyta bryter mot dessa regler eller utsätter andra för risk får vi stoppa dess e-post eller stänga av den omedelbart och utan förvarning, och avsluta den om överträdelsen fortsätter. Du ansvarar för skador som din användning orsakar.
 
 ## 9. AI-funktioner (Heidi och AI-import)
 
@@ -126,4 +129,4 @@ Helvetly efter datumet innebär att du godkänner ändringen.
 - Behörig domstol är domstolen på Helvetlys sätesort i Schweiz.
 - Om en bestämmelse är ogiltig gäller resten fortsatt och den ogiltiga bestämmelsen ersätts med det som ligger närmast dess syfte.
 
-Senast ändrad: 29 november 2026.
+Senast ändrad: 10 december 2026.

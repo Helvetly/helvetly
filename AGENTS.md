@@ -560,8 +560,10 @@ are the reference.
   followed by the workspace's optional footer (`workspaces.email_footer`, plain text, at most 4 lines and 300
   characters, escaped) and one muted line, in the email's language, saying it is sent on the business's behalf (via
   Helvetly.com, linked, on Free and Basic; without naming Helvetly with `remove_branding`) and where a reply goes. The wording of every client email is Helvetly's, per language
-  (`internal/emailtemplate`, read-only to the platform through `GET /api/v1/email-texts`): workspaces cannot change it,
-  and a person edits a subject or message only for the one email in a Send dialog. The rows of `email_templates` from
+  (`internal/emailtemplate`, also read through `GET /api/v1/email-texts`) and nobody can change it, since a member's
+  own text let the app be used for phishing: no send (invoice, quote, service report, document from a template,
+  contract, signature request) takes a subject or message (a body with one is refused 400), Send dialogs show the email
+  read-only, and a signature request's message stored before that is never emailed. The rows of `email_templates` from
   when they could, and a reminder step's former own `text`, are no longer read. Settings → Client emails
   (`/settings/emails`) is the one place every automatic client email is turned on or off: the invoice settings'
   `payment_confirmation`, `instalments.plan_auto_send` (the default of new plans), `instalments.reminders_enabled` (the

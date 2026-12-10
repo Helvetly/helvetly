@@ -113,14 +113,11 @@ export type Delivery =
       to: string
       cc?: string[]
       bcc?: string[]
-      subject?: string | null
-      message: string | null
       language?: EmailLanguage
     }
   | {
       type: 'signature'
       signers: { name: string; email: string }[]
-      message: string | null
       language?: EmailLanguage
       signing_order: SigningOrder
       expires_in_days: number

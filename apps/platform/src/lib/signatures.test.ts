@@ -117,7 +117,6 @@ describe('the create body', () => {
     const body = buildCreateBody({
       documentId: 'doc_1',
       title: '  Offer ',
-      message: '  ',
       order: 'sequential',
       expiresInDays: 30,
       signers: [{ name: ' Anna ', email: ' Anna@Example.com' }],
@@ -126,7 +125,6 @@ describe('the create body', () => {
     expect(body).toEqual({
       document_id: 'doc_1',
       title: 'Offer',
-      message: null,
       signing_order: 'sequential',
       expires_in_days: 30,
       signers: [{ name: 'Anna', email: 'anna@example.com' }],

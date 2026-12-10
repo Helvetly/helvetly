@@ -1,7 +1,6 @@
 'use client'
 import { Callout } from '@helvetly/ui/components/callout'
 import { describedBy, FormField } from '@helvetly/ui/components/form-field'
-import { formatDate, formatMoney } from '@helvetly/ui/lib/format'
 import { useQueryClient } from '@tanstack/react-query'
 import { MailX, Send } from 'lucide-react'
 import { useState } from 'react'
@@ -50,7 +49,7 @@ export function failQuote(error: unknown) {
 
 /**
  * The drawer's Send: emails the quote at once to the address the dialog would prefill (a company's only participant
- * when it sends to participants, else the draft's, else the client's email) with the draft's subject and message;
+ * when it sends to participants, else the draft's, else the client's email) with Helvetly's email;
  * else the dialog opens (also when an approval is needed: the dialog says so).
  */
 export function useQuickSendQuote(quote: Quote, onCompose: () => void) {
@@ -68,14 +67,9 @@ export function useQuickSendQuote(quote: Quote, onCompose: () => void) {
         participantRecipient(client) ||
         draft.to.join(', ') ||
         (client?.email ?? client?.billing_email ?? '')
-      if (
-        Object.keys(recipientErrors(to, '')).length ||
-        !draft.subject.trim() ||
-        !draft.message.trim()
-      )
-        return null
+      if (Object.keys(recipientErrors(to, '')).length) return null
       return {
-        input: { to: emails(to), subject: draft.subject.trim(), message: draft.message.trim() },
+        input: { to: emails(to) },
         post: async (body: QuoteSendInput) => {
           const sent = await send.mutateAsync(body)
           return translate('sentTo', { value1: quoteName(sent), value2: emails(to).join(', ') })
@@ -94,8 +88,6 @@ export function QuoteSendDialog({ quote, onClose }: { quote: Quote; onClose: () 
   const [to, setTo] = useState<string | null>(null)
   const [cc, setCc] = useState('')
   const [bcc, setBcc] = useState('')
-  const [subject, setSubject] = useState<string | null>(null)
-  const [message, setMessage] = useState<string | null>(null)
   const [errors, setErrors] = useState<Record<string, string>>({})
   const [mailDown, setMailDown] = useState(false)
   const queryClient = useQueryClient()
@@ -103,8 +95,6 @@ export function QuoteSendDialog({ quote, onClose }: { quote: Quote; onClose: () 
   const usedUp = useEmailsUsedUp()
   // A company sending to its participants defaults to its only participant.
   const recipients = to ?? (participantRecipient(client) || draft.data?.to.join(', ') || fallback)
-  const shownSubject = subject ?? draft.data?.subject ?? ''
-  const shownMessage = message ?? draft.data?.message ?? ''
   const name = quoteName(quote)
 
   const run = (input: QuoteSendInput, done: (sent: Quote) => string) =>
@@ -126,11 +116,9 @@ export function QuoteSendDialog({ quote, onClose }: { quote: Quote; onClose: () 
     })
 
   const submit = () => {
-    const found: Record<string, string> = {
-      ...recipientErrors(recipients, cc, bcc),
-      ...(shownSubject.trim() ? {} : { subject: translate('emailSubjectRequired') }),
-      ...(shownMessage.trim() ? {} : { message: translate('emailMessageRequired') }),
-    }
+    // The draft's recipients are prefilled; nothing goes out before they are known.
+    if (draft.isPending) return
+    const found = recipientErrors(recipients, cc, bcc)
     setErrors(found)
     if (Object.keys(found).length) return
     const list = emails(recipients)
@@ -139,9 +127,6 @@ export function QuoteSendDialog({ quote, onClose }: { quote: Quote; onClose: () 
         to: list,
         ...(emails(cc).length ? { cc: emails(cc) } : {}),
         ...(emails(bcc).length ? { bcc: emails(bcc) } : {}),
-        // Left empty (draft failed), the server writes both in the quote's language.
-        ...(shownSubject.trim() ? { subject: shownSubject.trim() } : {}),
-        ...(shownMessage.trim() ? { message: shownMessage.trim() } : {}),
       },
       (sent) => translate('sentTo', { value1: quoteName(sent), value2: list.join(', ') }),
     )
@@ -186,21 +171,10 @@ export function QuoteSendDialog({ quote, onClose }: { quote: Quote; onClose: () 
         toTip={translate('oneAddressDefaultsToTheClientEmail')}
         toPlaceholder={translate('helloClientCh')}
         toReadOnly={draft.isPending}
-        subject={shownSubject}
-        onSubject={setSubject}
-        message={shownMessage}
-        onMessage={setMessage}
-        messageRequired
-        disabled={draft.isPending}
+        email={draft.data ?? {}}
         errors={errors}
         replyTo={draft.data?.reply_to}
         attachments={[`${name}.pdf`]}
-        context={{
-          document: name,
-          client: quote.client.name,
-          amount: formatMoney(quote.total, quote.currency),
-          valid_until: formatDate(quote.valid_until),
-        }}
       />
     </FormDialog>
   )

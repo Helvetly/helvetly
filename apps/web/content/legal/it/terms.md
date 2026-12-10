@@ -149,7 +149,13 @@ Non devi:
   firma vanno solo a persone con cui hai rapporti d’affari);
 - tentare di accedere ai dati di altri spazi, aggirare i limiti dei piani, sovraccaricare, sondare
   o effettuare ingegneria inversa del servizio, salvo quanto consentito dalla legge;
-- rivendere l’accesso alla piattaforma senza il nostro consenso scritto.
+- rivendere l’accesso alla piattaforma senza il nostro consenso scritto;
+- usare Helvetly per scopi diversi dal suo, la gestione della tua attività con i tuoi clienti: in particolare niente
+  phishing, false richieste di pagamento o di «verifica dell’account», né messaggi che si spacciano per un’altra
+  azienda, piattaforma o persona.
+
+Quando uno spazio viola queste regole o mette a rischio altri, possiamo bloccarne le email o sospenderlo subito e
+senza preavviso, e chiuderlo se la violazione continua. Resti responsabile dei danni causati dal tuo uso.
 
 ## 9. Funzioni IA (Heidi e importazione IA)
 
@@ -236,4 +242,4 @@ data; continuare a usare Helvetly dopo tale data significa accettare la modifica
 - Se una disposizione è invalida, le altre restano in vigore e quella invalida è sostituita da
   una che si avvicini il più possibile al suo scopo.
 
-Ultima modifica: 29 novembre 2026.
+Ultima modifica: 10 dicembre 2026.

@@ -35,8 +35,6 @@ type generateBody struct {
 		To            string                   `json:"to"` // one address, or several separated by commas
 		Cc            []string                 `json:"cc"`
 		Bcc           []string                 `json:"bcc"`
-		Subject       *string                  `json:"subject"`
-		Message       *string                  `json:"message"`
 		Language      *string                  `json:"language"` // of the email; none: the English email of before templates
 		Signers       []signatures.SignerInput `json:"signers"`
 		SigningOrder  string                   `json:"signing_order"`
@@ -69,7 +67,7 @@ const maxBlockSigners = 10
 // signing: the signature request a template's signing fields make for the given signers; a template without
 // signers has them sign in the block of the page appended at blockPage (signpdf.SignatureBlock).
 func signing(t store.Template, b generateBody, title, documentID string, blockPage int) signatures.CreateBody {
-	body := signatures.CreateBody{DocumentID: documentID, Title: title, Message: b.Delivery.Message,
+	body := signatures.CreateBody{DocumentID: documentID, Title: title,
 		SigningOrder: b.Delivery.SigningOrder, ExpiresInDays: b.Delivery.ExpiresInDays, Signers: b.Delivery.Signers}
 	if len(t.Signers) == 0 {
 		for _, f := range signpdf.SignatureBlock(min(len(b.Delivery.Signers), maxBlockSigners)) {
@@ -176,27 +174,6 @@ func (s *Service) generate(w http.ResponseWriter, r *http.Request, sess store.Se
 		}
 		if d.Language != nil && !slices.Contains(emailtemplate.Languages, *d.Language) {
 			bad["delivery.language"] = "Use de, fr, it or en."
-		}
-		if d.Subject != nil && strings.TrimSpace(*d.Subject) != "" {
-			v, msg := signatures.PlainText(*d.Subject, maxNameLen)
-			if msg == "" && strings.Contains(v, "\n") {
-				msg = "Keep the subject on one line."
-			}
-			if msg != "" {
-				bad["delivery.subject"] = msg
-			}
-			d.Subject = &v
-		} else {
-			d.Subject = nil
-		}
-		if d.Message != nil && strings.TrimSpace(*d.Message) != "" {
-			v, msg := signatures.PlainText(*d.Message, maxMessageLen)
-			if msg != "" {
-				bad["delivery.message"] = msg
-			}
-			d.Message = &v
-		} else {
-			d.Message = nil
 		}
 	case "signature":
 		if err := s.db.RequireFeature(r.Context(), sess.Workspace.ID, store.FeatureSimpleSignatures); err != nil {
@@ -312,7 +289,7 @@ func (s *Service) generate(w http.ResponseWriter, r *http.Request, sess store.Se
 		if s.mail == nil {
 			return errMailUnavailable // the document stays in Documents
 		}
-		m, err := s.emailMessage(ctx, sess, d.Language, d.Subject, d.Message, title, file.Name, filled)
+		m, err := s.emailMessage(ctx, sess, d.Language, title, file.Name, filled)
 		if err != nil {
 			return err
 		}
@@ -362,9 +339,9 @@ func addresses(field string, in []string, into *[]string) string {
 	return ""
 }
 
-// emailMessage is the email that sends a filled template. With a language, the subject and message the sender wrote
-// (else the built-in "document" text) go out as they are; without, the English email of before templates.
-func (s *Service) emailMessage(ctx context.Context, sess store.Session, language, subject, message *string, title, name string, pdf []byte) (mail.Message, error) {
+// emailMessage is the email that sends a filled template: with a language, the built-in "document" text; without, the
+// English email of before templates.
+func (s *Service) emailMessage(ctx context.Context, sess store.Session, language *string, title, name string, pdf []byte) (mail.Message, error) {
 	from := strings.TrimSpace(sess.User.Name)
 	if from == "" {
 		from = sess.User.Email
@@ -372,20 +349,11 @@ func (s *Service) emailMessage(ctx context.Context, sess store.Session, language
 	attachments := []mail.Attachment{{Name: name, ContentType: "application/pdf", Data: pdf}}
 	if language != nil {
 		r := emailtemplate.Render(emailtemplate.Default("document", *language), map[string]string{"document": title, "sender": from, "company": sess.Workspace.Name})
-		if subject != nil {
-			r.Subject = *subject
-		}
-		if message != nil {
-			r.Body = *message
-		}
 		m := documentEmail(sess.Workspace.ID, *language, r, title, name)
 		m.ReplyTo, m.Attachments = sess.User.Email, attachments
 		return m, nil
 	}
 	l := mail.NewLetter("en").Lead(fmt.Sprintf("The PDF from %s is attached. If you have any questions for %s, you can reply to this email.", sess.Workspace.Name, from))
-	if message != nil {
-		l.DocumentMessage(*message)
-	}
 	l.Summary(mail.Row{Label: documentWord["en"], Value: title}).Attached(name)
 	return mail.Message{Workspace: sess.Workspace.ID, Language: "en", ReplyTo: sess.User.Email, Subject: fmt.Sprintf("%s sent you “%s”", from, title),
 		Text: l.Text(), HTML: l.HTML(), Attachments: attachments}, nil
@@ -406,8 +374,6 @@ func documentEmail(workspaceID, language string, t emailtemplate.Template, title
 // previewBody is POST /templates/email-preview: the email as the send step has it so far.
 type previewBody struct {
 	Title    string `json:"title"`
-	Subject  string `json:"subject"`
-	Message  string `json:"message"`
 	Language string `json:"language"`
 }
 
@@ -420,13 +386,7 @@ func (s *Service) preview(w http.ResponseWriter, r *http.Request, sess store.Ses
 	if !slices.Contains(emailtemplate.Languages, b.Language) {
 		return validationFailed(map[string]string{"language": "Use de, fr, it or en."})
 	}
-	given := func(v string) *string {
-		if strings.TrimSpace(v) == "" {
-			return nil
-		}
-		return &v
-	}
-	m, err := s.emailMessage(r.Context(), sess, &b.Language, given(b.Subject), given(b.Message), strings.TrimSpace(b.Title), "", nil)
+	m, err := s.emailMessage(r.Context(), sess, &b.Language, strings.TrimSpace(b.Title), "", nil)
 	if err != nil {
 		return err
 	}

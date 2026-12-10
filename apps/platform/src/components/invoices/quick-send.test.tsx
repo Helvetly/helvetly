@@ -85,7 +85,7 @@ function setup(
 const refused = (code: string, status: number) => () =>
   HttpResponse.json({ error: { code, message: 'No.' } }, { status })
 
-test('sends at once to the default address with the draft texts, and says to whom', async () => {
+test("sends Helvetly's email at once to the default address, and says to whom", async () => {
   const success = vi.spyOn(toast, 'success')
   const { posted, onCompose } = setup('invoice')
   await userEvent.click(screen.getByRole('button', { name: 'Send' }))
@@ -93,8 +93,6 @@ test('sends at once to the default address with the draft texts, and says to who
   expect(posted).toEqual([
     {
       to: ['ap@kunde.ch'],
-      subject: draft.subject,
-      message: draft.message,
       expected_amount_due: '200.00',
     },
   ])

@@ -61,6 +61,12 @@ func (q Q) SetSessionMetadata(ctx context.Context, id, userAgent, ip string) err
 	return err
 }
 
+// MarkOperatorSession flags a support/reviewer login-link session so it is hidden from the person's own sessions list.
+func (q Q) MarkOperatorSession(ctx context.Context, id string) error {
+	_, err := q.db.Exec(ctx, `UPDATE sessions SET operator=true WHERE id=$1`, id)
+	return err
+}
+
 func (q Q) TouchSession(ctx context.Context, id string, now time.Time) error {
 	_, err := q.db.Exec(ctx, `UPDATE sessions SET last_active_at=$2 WHERE id=$1 AND last_active_at < $2::timestamptz - interval '5 minutes'`, id, now)
 	return err
@@ -68,7 +74,7 @@ func (q Q) TouchSession(ctx context.Context, id string, now time.Time) error {
 
 func (q Q) AccountSessions(ctx context.Context, userID string, now time.Time) ([]AccountSession, error) {
 	rows, err := q.db.Query(ctx, `SELECT s.id,s.user_agent,s.ip,w.name,s.created_at,s.last_active_at FROM sessions s
-		JOIN workspaces w ON w.id=s.workspace_id WHERE s.user_id=$1 AND s.expires_at>$2 AND w.deleted_at IS NULL
+		JOIN workspaces w ON w.id=s.workspace_id WHERE s.user_id=$1 AND s.expires_at>$2 AND w.deleted_at IS NULL AND NOT s.operator
 		ORDER BY s.last_active_at DESC,s.id`, userID, now)
 	if err != nil {
 		return nil, err

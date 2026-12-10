@@ -206,7 +206,6 @@ export function ContractWriter({
     { name: session?.user.name ?? '', email: session?.user.email ?? '' },
     { name: contact?.name ?? client.name, email: contact?.email ?? client.email ?? '' },
   ])
-  const [message, setMessage] = useState('')
   const [tried, setTried] = useState(false)
   // The contract an attempt filed before its delivery failed: the retry sends that one, under its number.
   const [filed, setFiled] = useState<string | null>(null)
@@ -300,7 +299,6 @@ export function ContractWriter({
           ? {
               type: 'email',
               to: emailTo.trim().toLowerCase(),
-              message: message.trim() || null,
               signed: signs,
             }
           : {
@@ -309,7 +307,6 @@ export function ContractWriter({
                 name: signer.name.trim(),
                 email: signer.email.trim().toLowerCase(),
               })),
-              message: message.trim() || null,
               signing_order: 'sequential',
               expires_in_days: 30,
               signed: signs,
@@ -681,16 +678,7 @@ export function ContractWriter({
                   signerField(1, translate('client')),
                 ])}
           {delivery !== 'save' && !placing && (
-            <FormField id="contract-message" label={translate('message')}>
-              <Textarea
-                id="contract-message"
-                value={message}
-                maxLength={2000}
-                rows={4}
-                placeholder={translate('helloPleaseFindTheDocumentAttached')}
-                onChange={(event) => setMessage(event.target.value)}
-              />
-            </FormField>
+            <p className="text-xs text-muted-foreground">{translate('standardEmailNote')}</p>
           )}
           {delivery === 'signature' && <SesLine />}
         </Split>
