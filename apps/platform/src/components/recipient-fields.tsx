@@ -57,7 +57,6 @@ export function RecipientFields({
           <input
             {...describedBy(`${id}-to`, errors.to)}
             type="email"
-            multiple
             value={to}
             // Read-only, not disabled, while a draft loads: the dialog's first focus lands here.
             readOnly={toReadOnly}
@@ -119,7 +118,6 @@ export function RecipientFields({
               }
             }}
             type="email"
-            multiple
             value={copy.value}
             onChange={(event) => copy.onChange(event.target.value)}
             onBlur={() => {

@@ -552,7 +552,7 @@ are the reference.
   own address: From stays on Helvetly's domain, which SPF and DKIM vouch for, so DMARC aligns. An invitation's
   `.ics` (`Message.Calendar`, written by `mail` as the text/calendar alternative and `invite.ics`) names that From
   address as every event's ORGANIZER with the business as its CN and its reply address as CONTACT: an ORGANIZER on the
-  business's domain (often DMARC reject) made Outlook file invitations as spoofed. Every email has a text part (read
+  business's domain (often DMARC reject) made Outlook file invitations as spoofed. A send a person fills in (an invoice, quote, engagement report or a document from a template) takes one address each in To, Cc and Bcc, a hard limit (`mail.MaxAddressesPerField`, the platform's `recipientErrors`). Every email has a text part (read
   from the HTML when a sender gave none), Date, MIME-Version and a Message-ID on From's domain; `mailtest.CheckSent`
   holds every golden email and every scheduling email to this. Reply-To the workspace's reply-to email (`workspaces.reply_to_email`,
   Settings → Client emails), else the company email, else the member who sends, else the owner, never no-reply; its workspace

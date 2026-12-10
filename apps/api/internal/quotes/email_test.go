@@ -95,7 +95,7 @@ func TestQuoteSendMessageLimit(t *testing.T) {
 	}
 }
 
-// Bcc is validated like Cc and loses the addresses already in To or Cc.
+// Bcc is validated like Cc (one address each, as To) and loses the address already in To or Cc.
 func TestQuoteSendBcc(t *testing.T) {
 	e := newEnv(t)
 	b := e.workspace()
@@ -108,9 +108,10 @@ func TestQuoteSendBcc(t *testing.T) {
 		field   string
 	}{
 		{name: "invalid address", body: map[string]any{"bcc": []string{"nope"}}, field: "bcc"},
-		{name: "too many", body: map[string]any{"bcc": strings.Split(strings.Repeat("x@y.ch,", 11), ",")[:11]}, field: "bcc"},
+		{name: "two in bcc", body: map[string]any{"bcc": []string{"x@y.ch", "z@y.ch"}}, field: "bcc"},
+		{name: "two in to", body: map[string]any{"to": []string{"x@y.ch", "z@y.ch"}}, field: "to"},
 		{name: "hidden copies, repeats dropped", body: map[string]any{"cc": []string{"boss@kunde.ch"},
-			"bcc": []string{"AP@kunde.ch", "boss@kunde.ch", "audit@muster.ch"}}, wantBcc: []string{"audit@muster.ch"}},
+			"bcc": []string{"audit@muster.ch", "Audit@Muster.ch"}}, wantBcc: []string{"audit@muster.ch"}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			if tc.field != "" {

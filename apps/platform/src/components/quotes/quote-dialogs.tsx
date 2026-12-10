@@ -177,7 +177,7 @@ export function QuoteSendDialog({ quote, onClose }: { quote: Quote; onClose: () 
           setCc(next.cc)
           setBcc(next.bcc)
         }}
-        toTip={translate('separateSeveralAddressesWithCommasDefaultsToTheClient2')}
+        toTip={translate('oneAddressDefaultsToTheClientEmail')}
         toPlaceholder={translate('helloClientCh')}
         toReadOnly={draft.isPending}
         subject={shownSubject}

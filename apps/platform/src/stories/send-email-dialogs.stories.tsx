@@ -2,7 +2,7 @@ import type { Meta, StoryObj } from '@storybook/nextjs-vite'
 import { delay, http, HttpResponse } from 'msw'
 import { expect, fn, userEvent, waitFor, within } from 'storybook/test'
 
-import { SendDialog } from '@/components/invoices/invoice-dialogs'
+import { recipientErrors, SendDialog } from '@/components/invoices/invoice-dialogs'
 import { QuoteSendDialog } from '@/components/quotes/quote-dialogs'
 import { RecipientFields } from '@/components/recipient-fields'
 import type { Client } from '@/lib/clients'
@@ -163,7 +163,7 @@ export const InvoiceOpensInTo: Story = {
     await expect(to).toHaveFocus()
     await userEvent.tab({ shift: true })
     await expect(dialog.getByRole('button', { name: /^About To/ })).toHaveFocus()
-    await expect(await body.findByRole('tooltip')).toHaveTextContent(/Separate several addresses/)
+    await expect(await body.findByRole('tooltip')).toHaveTextContent(/One address/)
     const mark = dialog.getByRole('button', { name: 'Mark as sent' })
     await expect(mark).toHaveAttribute('data-variant', 'outline')
     await expect(mark.querySelector('svg')).not.toBeNull()
@@ -362,7 +362,7 @@ export const RecipientsWithPrefilledCc: Story = {
         id="story"
         to="billing@acme.ch"
         onToChange={fn()}
-        toTip="Separate several addresses with commas."
+        toTip="One address."
         toPlaceholder="accounts@client.ch"
         cc="boss@acme.ch"
         onCcChange={fn()}
@@ -479,5 +479,31 @@ export const InvoiceAttachmentsTooLarge: Story = {
     await expect(read()).toBeNull()
     await userEvent.click(dialog.getByRole('button', { name: 'Remove Scans Oktober.pdf' }))
     await expect(dialog.queryByText(/one email can carry at most/)).toBeNull()
+  },
+}
+
+/** To, Cc and Bcc take one address each, a hard limit as the API's: a second address in any of them is refused
+ * before anything goes out. */
+export const RecipientsOneAddressEach: Story = {
+  render: () => (
+    <div className="grid max-w-md gap-4 p-6">
+      <RecipientFields
+        id="story"
+        to="billing@acme.ch, boss@acme.ch"
+        onToChange={fn()}
+        toTip="One address."
+        toPlaceholder="accounts@client.ch"
+        cc="boss@acme.ch"
+        onCcChange={fn()}
+        bcc=""
+        onBccChange={fn()}
+        errors={recipientErrors('billing@acme.ch, boss@acme.ch', 'boss@acme.ch')}
+      />
+    </div>
+  ),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement)
+    await expect(canvas.getByText('Enter one address only.')).toBeVisible()
+    await expect(canvas.getByRole('textbox', { name: /^To/ })).not.toHaveAttribute('multiple')
   },
 }

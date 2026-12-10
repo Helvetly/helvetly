@@ -65,6 +65,13 @@ type Message struct {
 	Calendar *ical.Calendar
 }
 
+// MaxAddressesPerField is the hard limit of every address field of a send a person fills in (To, Cc and Bcc each):
+// one, so a business's email can never go to many people at once.
+const MaxAddressesPerField = 1
+
+// OneAddressOnly is the answer to a field with more than MaxAddressesPerField addresses.
+const OneAddressOnly = "Enter one address only."
+
 type Attachment struct {
 	Name, ContentType string
 	Data              []byte

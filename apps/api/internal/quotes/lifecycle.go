@@ -22,10 +22,7 @@ import (
 	"helvetly.com/api/internal/uploads"
 )
 
-const (
-	maxRecipients = 10
-	maxNote       = 1000
-)
+const maxNote = 1000
 
 var titles = map[string]string{"de": "Offerte", "fr": "Offre", "it": "Offerta", "en": "Quote"}
 
@@ -207,13 +204,9 @@ func (s *Service) message(ctx context.Context, q store.Q, workspaceID string, t 
 	return m, nil
 }
 
-// addresses validates and lowercases a recipient list (at most maxRecipients, each once).
+// addresses validates and lowercases a recipient list (at most mail.MaxAddressesPerField, each once).
 func addresses(invalid map[string]string, key string, in []string) []string {
 	out := []string{}
-	if len(in) > maxRecipients {
-		invalid[key] = fmt.Sprintf("Use at most %d addresses.", maxRecipients)
-		return out
-	}
 	for _, a := range in {
 		v, msg := clients.NormaliseEmail(strings.TrimSpace(a))
 		if msg != "" {
@@ -223,6 +216,10 @@ func addresses(invalid map[string]string, key string, in []string) []string {
 		if !slices.Contains(out, v) {
 			out = append(out, v)
 		}
+	}
+	if len(out) > mail.MaxAddressesPerField { // counted once repeats are dropped
+		invalid[key] = mail.OneAddressOnly
+		return []string{}
 	}
 	return out
 }

@@ -798,17 +798,14 @@ func TestSendRecordedAfterClientDisconnects(t *testing.T) {
 	}
 }
 
-// Bcc is validated like Cc, loses the addresses already in To or Cc, goes to the mailer as hidden copies and is
+// Bcc is validated like Cc (To, Cc and Bcc take one address each), loses the address already in To or Cc, goes to the mailer as hidden copies and is
 // kept with the delivery.
 func TestSendBcc(t *testing.T) {
 	e := newEnv(t)
 	b, clientID := e.ready()
 	inv := e.issued(b, clientID, nil)
 	path := "/api/v1/invoices/" + inv.ID + "/send"
-	eleven := make([]string, 11)
-	for i := range eleven {
-		eleven[i] = fmt.Sprintf("x%d@kunde.ch", i)
-	}
+	two := []string{"x0@kunde.ch", "x1@kunde.ch"} // one address per field, a hard limit
 	for _, tc := range []struct {
 		name    string
 		body    map[string]any
@@ -817,12 +814,14 @@ func TestSendBcc(t *testing.T) {
 		field   string
 	}{
 		{name: "hidden copies, repeats dropped", body: map[string]any{"cc": []string{"boss@kunde.ch"},
-			"bcc": []string{"AP@kunde.ch", "Boss@Kunde.ch", "Audit@Muster.ch", "audit@muster.ch"}},
+			"bcc": []string{"Audit@Muster.ch", "audit@muster.ch"}},
 			wantCc: []string{"boss@kunde.ch"}, wantBcc: []string{"audit@muster.ch"}},
 		{name: "cc repeating to dropped", body: map[string]any{"cc": []string{"ap@kunde.ch"}, "bcc": []string{"audit@muster.ch"}},
 			wantCc: []string{}, wantBcc: []string{"audit@muster.ch"}},
 		{name: "invalid address", body: map[string]any{"bcc": []string{"nope"}}, field: "bcc"},
-		{name: "too many", body: map[string]any{"bcc": eleven}, field: "bcc"},
+		{name: "two in bcc", body: map[string]any{"bcc": two}, field: "bcc"},
+		{name: "two in cc", body: map[string]any{"cc": two}, field: "cc"},
+		{name: "two in to", body: map[string]any{"to": two}, field: "to"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			sent := len(e.mail.sent)

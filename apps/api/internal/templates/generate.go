@@ -341,7 +341,8 @@ func fileName(title string) string {
 	return strings.NewReplacer("/", "-", `\`, "-").Replace(title)
 }
 
-// addresses normalises a list of email addresses into into (at most 10); the message says what is wrong.
+// addresses normalises a list of email addresses into into (at most mail.MaxAddressesPerField); the message says
+// what is wrong.
 func addresses(in []string, into *[]string) string {
 	for _, a := range in {
 		if strings.TrimSpace(a) == "" {
@@ -355,8 +356,8 @@ func addresses(in []string, into *[]string) string {
 			*into = append(*into, v)
 		}
 	}
-	if len(*into) > 10 {
-		return "Use at most 10 addresses."
+	if len(*into) > mail.MaxAddressesPerField {
+		return mail.OneAddressOnly
 	}
 	return ""
 }

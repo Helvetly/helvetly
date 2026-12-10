@@ -22,8 +22,6 @@ import (
 var revolutLabel = map[string]string{"de": "Mit Revolut bezahlen", "fr": "Payer avec Revolut", "it": "Paga con Revolut",
 	"en": "Pay with Revolut"}
 
-const maxRecipients = 10
-
 // ErrAlreadySent releases an unused worker reservation after another send won.
 var ErrAlreadySent = errors.New("invoice already sent or delivery unconfirmed")
 
@@ -311,13 +309,9 @@ func (s *Service) skipSend(w http.ResponseWriter, r *http.Request, sess store.Se
 	return s.respond(w, r, sess, http.StatusOK, inv.ID)
 }
 
-// addresses validates and lowercases a recipient list (at most maxRecipients, each once).
+// addresses validates and lowercases a recipient list (at most mail.MaxAddressesPerField, each once).
 func addresses(p *parser, key string, in []string) []string {
 	out := []string{}
-	if len(in) > maxRecipients {
-		p.fail(key, fmt.Sprintf("Use at most %d addresses.", maxRecipients))
-		return out
-	}
 	for _, a := range in {
 		v, msg := clients.NormaliseEmail(strings.TrimSpace(a))
 		if msg != "" {
@@ -327,6 +321,10 @@ func addresses(p *parser, key string, in []string) []string {
 		if !slices.Contains(out, v) {
 			out = append(out, v)
 		}
+	}
+	if len(out) > mail.MaxAddressesPerField { // counted once repeats are dropped
+		p.fail(key, mail.OneAddressOnly)
+		return []string{}
 	}
 	return out
 }
