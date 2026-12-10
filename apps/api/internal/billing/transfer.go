@@ -74,6 +74,13 @@ func (s *Service) ReserveEmail(ctx context.Context, workspaceID string, recipien
 	if err != nil {
 		return nil, err
 	}
+	// Owners and admins hear once a period when the recipients reach 90 % (the other limits do so in their guard).
+	start := quotaStart(b, now)
+	if n, err := s.db.RecentEmailRecipients(ctx, workspaceID, start); err != nil {
+		s.log.ErrorContext(ctx, "count email recipients", "workspace", workspaceID, "error", err)
+	} else if err := notifyNear(ctx, s.db.Q, workspaceID, r.Plan, Emails, now, store.UsagePeriod(start), n, max); err != nil {
+		s.log.ErrorContext(ctx, "notify email limit near", "workspace", workspaceID, "error", err)
+	}
 	return func(sent bool) {
 		used := int64(0)
 		if sent {

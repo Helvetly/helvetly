@@ -317,3 +317,31 @@ func TestInvoiceEmailStopsAtTheCapAndThePDFStays(t *testing.T) {
 		t.Fatalf("the PDF after the email cap: %d", code)
 	}
 }
+
+// TestEmailsNearTheLimitNotifyOnce: the recipient that brings the month's emails to 90 % tells the owner once; more
+// email in the month does not tell again.
+func TestEmailsNearTheLimitNotifyOnce(t *testing.T) {
+	ctx := context.Background()
+	e := newEnv(t, true)
+	b := e.workspace()
+	e.subscribe(b.workspace, "price_bm")
+	max := e.cap(b.workspace, Emails)
+	e.exec(`INSERT INTO usage_events (workspace_id, resource, operation, params_hash, period, reserved, consumed, created_at, settled_at)
+		VALUES ($1, $2, 'seed', '', $3, 0, $4, now(), now())`, b.workspace, string(Emails), store.UsagePeriod(time.Now()), max*9/10-2)
+	reserve := func() {
+		settle, err := e.svc.ReserveEmail(ctx, b.workspace, 1, 0)
+		if err != nil {
+			t.Fatal(err)
+		}
+		settle(true)
+	}
+	reserve()
+	if got := e.events(b.workspace, "owner"); len(got) != 0 {
+		t.Fatalf("below 90 %%: %v", got)
+	}
+	reserve()
+	reserve()
+	if got := e.events(b.workspace, "owner"); len(got) != 1 || got[0] != "billing.limit_near" {
+		t.Fatalf("at 90 %%: %v", got)
+	}
+}
