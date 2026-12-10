@@ -11149,7 +11149,7 @@
               "type": "string",
               "format": "email"
             },
-            "maxItems": 10,
+            "maxItems": 1,
             "description": "Recipients. Default: the client's email address (422 on `to` when there is none)."
           },
           "cc": {
@@ -11158,7 +11158,7 @@
               "type": "string",
               "format": "email"
             },
-            "maxItems": 10
+            "maxItems": 5
           },
           "bcc": {
             "type": "array",
@@ -11166,7 +11166,7 @@
               "type": "string",
               "format": "email"
             },
-            "maxItems": 10,
+            "maxItems": 5,
             "description": "Hidden copies: delivered, but in no header the other recipients see. An address already in to or cc is dropped."
           },
           "email": {
@@ -12867,7 +12867,7 @@
               "type": "string",
               "format": "email"
             },
-            "maxItems": 10,
+            "maxItems": 1,
             "description": "Default: the client's email address."
           },
           "cc": {
@@ -12876,7 +12876,7 @@
               "type": "string",
               "format": "email"
             },
-            "maxItems": 10
+            "maxItems": 5
           },
           "bcc": {
             "type": "array",
@@ -12884,7 +12884,7 @@
               "type": "string",
               "format": "email"
             },
-            "maxItems": 10,
+            "maxItems": 5,
             "description": "Hidden copies: delivered, but in no header the other recipients see. An address already in to or cc is dropped."
           }
         },
@@ -14731,7 +14731,7 @@
               "type": "string",
               "format": "email"
             },
-            "maxItems": 10,
+            "maxItems": 1,
             "description": "Recipients. Default: the client's email, else its billing email."
           },
           "cc": {
@@ -14740,7 +14740,7 @@
               "type": "string",
               "format": "email"
             },
-            "maxItems": 10
+            "maxItems": 5
           },
           "bcc": {
             "type": "array",
@@ -14748,7 +14748,7 @@
               "type": "string",
               "format": "email"
             },
-            "maxItems": 10,
+            "maxItems": 5,
             "description": "Hidden copies: delivered, but in no header the other recipients see. An address already in to or cc is dropped."
           },
           "email": {

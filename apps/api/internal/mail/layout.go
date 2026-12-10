@@ -234,3 +234,11 @@ func textOf(h string) string {
 	}
 	return strings.TrimSpace(blankRuns.ReplaceAllString(strings.Join(lines, "\n"), "\n\n"))
 }
+
+// BodyText is the message the sender wrote as plain text (its Text, else its HTML read as text), without any footer.
+func (m Message) BodyText() string {
+	if strings.TrimSpace(m.Text) != "" {
+		return m.Text
+	}
+	return textOf(m.HTML)
+}

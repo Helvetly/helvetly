@@ -533,7 +533,7 @@ are the reference.
   repository's tool), the subscription's quantity is the workspace's people. Per-person limits grow with
   max(paid people, included people). A workspace without a live paid plan (never subscribed, trial over, cancelled, or
   unpaid past the grace) is on Free: never read-only, nothing deleted, additions above Free's limits refused with the
-  usual upgrade answers. The trial is 14 days of Pro for up to 2 people. Free and Basic print "Sent with Helvetly.com"
+  usual upgrade answers. The trial is 14 days of Pro for up to 2 people; its limits are Pro's except the offer's trial overrides. A trial also has `trial_emails_per_day`, business email recipients in a UTC day, checked in `ReserveEmail` during the trial only: Pro's row (25 in `helvetly-v2`, added by migration 20261210154510 to the offer on sale without publishing a new one), else `limits.default_value` (5), the value of any key a plan has no row for. Free and Basic print "Sent with Helvetly.com"
   on client email (`mail.Brand.SentWith`) and "Sent with Helvetly" on PDFs (`invoicepdf`, `contractpdf`); feature `remove_branding` (Pro, Business)
   drops it. `helvetly billing reprice -workspace ID [-apply]` moves a live subscription onto the offer's tiered price
   keeping its discounts (dry run by default; operators only).
@@ -552,7 +552,7 @@ are the reference.
   own address: From stays on Helvetly's domain, which SPF and DKIM vouch for, so DMARC aligns. An invitation's
   `.ics` (`Message.Calendar`, written by `mail` as the text/calendar alternative and `invite.ics`) names that From
   address as every event's ORGANIZER with the business as its CN and its reply address as CONTACT: an ORGANIZER on the
-  business's domain (often DMARC reject) made Outlook file invitations as spoofed. Every email has a text part (read
+  business's domain (often DMARC reject) made Outlook file invitations as spoofed. A send a person fills in (an invoice, quote, engagement report or a document from a template) takes one address in To and at most five each in Cc and Bcc, hard limits (`mail.AddressLimit`, the platform's `recipientErrors`), and a person emails the same invoice or quote again at most once an hour (`mail.ResendWait`: the invoice's last delivery of kind invoice, `quotes.emailed_at`; 429 `resend_too_soon` with `retry_at`). Every email has a text part (read
   from the HTML when a sender gave none), Date, MIME-Version and a Message-ID on From's domain; `mailtest.CheckSent`
   holds every golden email and every scheduling email to this. Reply-To the workspace's reply-to email (`workspaces.reply_to_email`,
   Settings → Client emails), else the company email, else the member who sends, else the owner, never no-reply; its workspace
@@ -856,7 +856,7 @@ artifact. A step added to `check` goes into a CI job too. Rules:
   read-only aggregates from `store/queries_operator.go` (no secrets, sealed or HR data, document contents); MRR and ARR
   use billing's prices. With a model, free text is routed to one command by a strict schema and counted per UTC day in
   `operator_ai_usage` (100 000 tokens), never a workspace's pools. The version comes from `-X main.version`.
-  Alerts are plain text: "New sign-up" (person, method, time, browser zone and locale) when an account is created and
+  Client email is watched (`internal/emailwatch`, only with the bot; it never stops or delays a send): 15 or more recipients of one workspace within 10 minutes alert "Email burst" (at most once in 6 hours, `email_watch_alerts`), and with a model each distinct client email of a workspace younger than 30 days is queued (`email_screenings`) and read once by the model within the same operator day cap (`operator_ai_usage`), a scam or suspicious verdict alerting with the subject and the model's reason; the body is cleared once checked. Alerts are plain text: "New sign-up" (person, method, time, browser zone and locale) when an account is created and
   "Workspace set up" (real name, country, zone, interface language, browser locale, sign-up and set-up times) when its welcome is finished.
 
 ## 10. Git

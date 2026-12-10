@@ -21,10 +21,7 @@ import (
 	"helvetly.com/api/internal/uploads"
 )
 
-const (
-	maxRecipients = 10
-	maxNote       = 1000
-)
+const maxNote = 1000
 
 var titles = map[string]string{"de": "Offerte", "fr": "Offre", "it": "Offerta", "en": "Quote"}
 
@@ -57,6 +54,19 @@ func (s *Service) send(w http.ResponseWriter, r *http.Request, sess store.Sessio
 			return invalidState("This quote has expired: revise it with a new valid-until date to send it again.")
 		default:
 			return invalidState("This quote is already answered.")
+		}
+		if err := lineProblems(t.Lines); err != nil { // as an invoice before issuing: nothing empty goes to a client
+			return err
+		}
+		if email { // a person emails the same quote again at most once in mail.ResendWait
+			last, err := q.QuoteEmailedAt(ctx, sess.Workspace.ID, t.ID)
+			if err != nil {
+				return err
+			}
+			if last != nil && now.Sub(*last) < s.resendWait {
+				return auth.Error(http.StatusTooManyRequests, "resend_too_soon", mail.ResendTooSoon,
+					map[string]any{"retry_at": last.Add(mail.ResendWait).UTC().Format(time.RFC3339)})
+			}
 		}
 		if t.Number == nil { // a refused email below rolls the counter and the count back with the rest
 			if err := q.CountQuoteIssue(ctx, sess.Workspace.ID, t.ID, now); err != nil {
@@ -134,6 +144,9 @@ func (s *Service) send(w http.ResponseWriter, r *http.Request, sess store.Sessio
 			return err
 		}
 		m = withLetter(m, t, invoicepdf.FormatOf(seller.Country))
+		if err := q.SetQuoteEmailed(ctx, sess.Workspace.ID, t.ID, now); err != nil {
+			return err
+		}
 		// last, so a failed email leaves the quote as it was
 		if err := s.mail.Send(ctx, m); err != nil {
 			return fmt.Errorf("send quote %s: %w", t.ID, err)
@@ -188,13 +201,9 @@ func (s *Service) message(ctx context.Context, q store.Q, workspaceID string, t 
 	return m, nil
 }
 
-// addresses validates and lowercases a recipient list (at most maxRecipients, each once).
+// addresses validates and lowercases a recipient list (at most mail.AddressLimit, each once).
 func addresses(invalid map[string]string, key string, in []string) []string {
 	out := []string{}
-	if len(in) > maxRecipients {
-		invalid[key] = fmt.Sprintf("Use at most %d addresses.", maxRecipients)
-		return out
-	}
 	for _, a := range in {
 		v, msg := clients.NormaliseEmail(strings.TrimSpace(a))
 		if msg != "" {
@@ -205,7 +214,31 @@ func addresses(invalid map[string]string, key string, in []string) []string {
 			out = append(out, v)
 		}
 	}
+	if most, msg := mail.AddressLimit(key); len(out) > most { // counted once repeats are dropped
+		invalid[key] = msg
+		return []string{}
+	}
 	return out
+}
+
+// lineProblems refuses a quote without lines, or with a line that has no description or no quantity above 0.
+func lineProblems(lines []store.InvoiceLine) error {
+	fields := map[string]string{}
+	if len(lines) == 0 {
+		fields["lines"] = "Add at least one line."
+	}
+	for i, l := range lines {
+		if strings.TrimSpace(l.Description) == "" {
+			fields[fmt.Sprintf("lines.%d.description", i)] = fmt.Sprintf("Describe line %d.", i+1)
+		}
+		if l.Quantity <= 0 {
+			fields[fmt.Sprintf("lines.%d.quantity", i)] = fmt.Sprintf("Line %d needs a quantity above 0.", i+1)
+		}
+	}
+	if len(fields) > 0 {
+		return validationFailed(fields)
+	}
+	return nil
 }
 
 // Note reads an optional decision note: trimmed, nil when empty, at most maxNote characters.

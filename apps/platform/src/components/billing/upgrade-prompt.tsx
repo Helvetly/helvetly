@@ -13,10 +13,13 @@ import { toast } from 'sonner'
 
 import { errorMessage } from '@/lib/api'
 import {
+  emailsUsedUp,
+  emailsUsedUpMessage,
   formatReset,
   limitReached,
   planRefusal,
   usageLabel,
+  useBilling,
   type LimitReached,
 } from '@/lib/billing'
 import { translate } from '@/lib/i18n'
@@ -67,6 +70,7 @@ const TITLES: Record<string, string> = {
   ai_automation_tokens_per_month: translate('monthlyAIAutomationAllowanceUsed'),
   automation_actions_per_month: translate('monthlyAutomationActionsUsed'),
   emails_per_month: translate('monthlyEmailAllowanceUsed'),
+  trial_emails_per_day: translate('dailyEmailAllowanceUsed'),
 }
 
 export function UpgradePrompt() {
@@ -76,9 +80,22 @@ export function UpgradePrompt() {
     () => null,
   )
   if (!limit) return null
+  return <LimitDialog limit={limit} message={limit.message} onClose={close} />
+}
+
+/** A plan limit reached, as one dialog: what it is, how far it is used, and the way to the plans. */
+export function LimitDialog({
+  limit,
+  message,
+  onClose,
+}: {
+  limit: LimitReached
+  message: string
+  onClose: () => void
+}) {
   const label = usageLabel(limit.limit)
   return (
-    <Dialog open onOpenChange={(open) => !open && close()}>
+    <Dialog open onOpenChange={(open) => !open && onClose()}>
       <DialogContent
         showCloseButton={false}
         className="w-[min(400px,calc(100vw-2rem))] max-w-none! gap-0 rounded-2xl p-6"
@@ -93,7 +110,7 @@ export function UpgradePrompt() {
           {TITLES[limit.limit] ?? translate('planLimitReached')}
         </DialogTitle>
         <DialogDescription className="mt-1.5 text-[14px] leading-relaxed text-pretty">
-          {limit.message}
+          {message}
           {limit.limit === 'invoices_per_month' &&
             ` ${translate('yourDraftIsSavedAndCanBeIssued')}`}
           {limit.reset_at &&
@@ -105,10 +122,10 @@ export function UpgradePrompt() {
           label={label}
         />
         <div className="mt-6 grid grid-cols-2 gap-2">
-          <Button variant="outline" size="xl" onClick={close}>
+          <Button variant="outline" size="xl" onClick={onClose}>
             {translate('notNow')}
           </Button>
-          <Button asChild size="xl" onClick={close}>
+          <Button asChild size="xl" onClick={onClose}>
             <Link href="/settings/billing/plans">{translate('seePlans')}</Link>
           </Button>
         </div>
@@ -116,3 +133,15 @@ export function UpgradePrompt() {
     </Dialog>
   )
 }
+
+/** The email allowance used up, for the signed-in workspace: the send dialogs show it instead of their form. */
+export const useEmailsUsedUp = () => emailsUsedUp(useBilling().data)
+
+/** A send dialog once the email allowance is used up: why nothing can be emailed, and the way to the plans. */
+export const EmailsUsedUpDialog = ({
+  limit,
+  onClose,
+}: {
+  limit: LimitReached
+  onClose: () => void
+}) => <LimitDialog limit={limit} message={emailsUsedUpMessage(limit)} onClose={onClose} />

@@ -27,6 +27,7 @@ import {
   planRefusal,
   usageHint,
   usageItems,
+  emailsUsedUp,
   freeForever,
   nextCharge,
   nextPlan,
@@ -497,4 +498,42 @@ test('emailAttachmentCap is the plan cap, never above the API ceiling, which als
   expect(emailAttachmentCap(cap(null, 'unlimited'))).toBe(MAX_EXTRA_ATTACHMENT_BYTES)
   expect(emailAttachmentCap({ entitlements: null })).toBe(MAX_EXTRA_ATTACHMENT_BYTES)
   expect(emailAttachmentCap(undefined)).toBe(MAX_EXTRA_ATTACHMENT_BYTES)
+})
+
+test('usageItems shows the trial’s daily email cap only during the trial', () => {
+  const [base] = entitlementsFixture('pro')
+  if (!base) throw new Error('fixture has no entitlements')
+  const entitlements = [{ ...base, key: 'trial_emails_per_day', kind: 'period_counter' as const }]
+  const shown = (trial: boolean) =>
+    usageItems(billingFixture({ plan: 'pro', trial, entitlements })).map((item) => item.limit)
+  expect(shown(true)).toContain('trial_emails_per_day')
+  expect(shown(false)).not.toContain('trial_emails_per_day')
+})
+
+/** Basic with `used` email recipients this month. */
+const basicWithEmails = (used: number) =>
+  billingFixture({
+    plan: 'basic',
+    entitlements: entitlementsFixture('basic', { used: { emails_per_month: used } }),
+  })
+
+test('emailsUsedUp: the month’s recipients used up, or a trial’s day; null while email may go out', () => {
+  expect(emailsUsedUp(basicWithEmails(99))).toBeNull()
+  expect(emailsUsedUp(basicWithEmails(100))).toMatchObject({
+    limit: 'emails_per_month',
+    used: 100,
+    max: 100,
+  })
+  const [base] = entitlementsFixture('pro')
+  if (!base) throw new Error('fixture has no entitlements')
+  const daily = {
+    ...base,
+    key: 'trial_emails_per_day',
+    kind: 'period_counter' as const,
+    value: 25,
+    used: 25,
+  }
+  const pro = (trial: boolean) => billingFixture({ plan: 'pro', trial, entitlements: [daily] })
+  expect(emailsUsedUp(pro(true))).toMatchObject({ limit: 'trial_emails_per_day', max: 25 })
+  expect(emailsUsedUp(pro(false))).toBeNull()
 })

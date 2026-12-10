@@ -42,6 +42,11 @@ func recordOf(o *Offer, key string) *OfferRecord {
 	return &o.Records[slices.IndexFunc(o.Records, func(r OfferRecord) bool { return r.Key == key })]
 }
 
+// withoutAddedTrialLimits drops the rows a migration added to a published offer for trials only.
+func withoutAddedTrialLimits(rows []store.PlanValue) []store.PlanValue {
+	return slices.DeleteFunc(rows, func(p store.PlanValue) bool { return p.Key == string(TrialEmailsPerDay) })
+}
+
 func TestSeededOffer(t *testing.T) {
 	e, o, defs := seeded(t)
 	if err := o.Validate(defs); err != nil {
@@ -54,18 +59,20 @@ func TestSeededOffer(t *testing.T) {
 	if o.Trial.AccessPlan != Pro || o.Trial.Days != 14 || o.Trial.Seats != 2 {
 		t.Fatalf("the current offer's trial: %+v", o.Trial)
 	}
-	if len(o.Records) != 74 || len(defs) != 76 || len(o.PublicPricing.ComparisonRows) != 17 || len(o.PublicPricing.UsageDetailsKeys) != 12 {
+	if len(o.Records) != 74 || len(defs) != 77 || len(o.PublicPricing.ComparisonRows) != 17 || len(o.PublicPricing.UsageDetailsKeys) != 12 {
 		t.Fatalf("%d records, %d definitions, %d rows, %d allowances", len(o.Records), len(defs),
 			len(o.PublicPricing.ComparisonRows), len(o.PublicPricing.UsageDetailsKeys))
 	}
 	if len(o.UsagePolicy.Pooled) != 11 {
 		t.Fatalf("pooled: %v", o.UsagePolicy.Pooled)
 	}
-	// limit_plans holds exactly the document's values (the migration materialised them in SQL, Publish does in Go).
+	// limit_plans holds exactly the document's values (the migration materialised them in SQL, Publish does in Go),
+	// besides the trial limits added to the offer on sale later (20261210154510).
 	rows, err := e.st.OfferPlanValues(context.Background(), v.ID)
 	if err != nil {
 		t.Fatal(err)
 	}
+	rows = withoutAddedTrialLimits(rows)
 	want := o.planValues()
 	key := func(p store.PlanValue) string { b, _ := json.Marshal(p); return string(b) }
 	got := make([]string, 0, len(rows))

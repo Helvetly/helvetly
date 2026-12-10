@@ -665,11 +665,11 @@ func TestGenerateEmail(t *testing.T) {
 		{"type": "email", "to": "ana@example.com", "message": "Verify your sale"}} {
 		e.fail(b, "POST", "/api/v1/templates/"+tpl.ID+"/documents", generate(client, tpl, d), http.StatusBadRequest)
 	}
-	// From the send step: several recipients and copies, Helvetly's wording in the client's language.
-	out = e.generate(b, tpl, generate(client, tpl, obj{"type": "email", "to": "ana@example.com, Ben@example.com", "cc": []string{"ben@example.com", "cy@example.com"},
+	// From the send step: one address in To, copies, Helvetly's wording in the client's language.
+	out = e.generate(b, tpl, generate(client, tpl, obj{"type": "email", "to": "Ana@example.com", "cc": []string{"cy@example.com"},
 		"bcc": []string{"di@example.com"}, "language": "de"}))
 	m = e.mail.sent[1]
-	if *out.EmailedTo != "ana@example.com, ben@example.com" || !slices.Equal(m.To, []string{"ana@example.com", "ben@example.com"}) ||
+	if *out.EmailedTo != "ana@example.com" || !slices.Equal(m.To, []string{"ana@example.com"}) ||
 		!slices.Equal(m.Cc, []string{"cy@example.com"}) || !slices.Equal(m.Bcc, []string{"di@example.com"}) || !strings.Contains(m.Subject, "Agreement Müller") ||
 		m.Language != "de" || !strings.Contains(m.HTML, ">Guten Tag</p>") || len(e.mail.sent) != 2 {
 		t.Fatalf("email from the send step: %+v", m)
@@ -679,7 +679,8 @@ func TestGenerateEmail(t *testing.T) {
 	if m = e.mail.sent[2]; !strings.Contains(m.Text, "en pièce jointe") || m.Language != "fr" {
 		t.Fatalf("document template: %+v", m)
 	}
-	for _, d := range []obj{{"type": "email", "to": "ana@example.com", "cc": []string{"nope"}}, {"type": "email", "to": "ana@example.com", "language": "pl"}} {
+	for _, d := range []obj{{"type": "email", "to": "ana@example.com", "cc": []string{"nope"}},
+		{"type": "email", "to": "ana@example.com, ben@example.com"}, {"type": "email", "to": "ana@example.com", "bcc": []string{"a@x.ch", "b@x.ch", "c@x.ch", "d@x.ch", "e@x.ch", "f@x.ch"}}, {"type": "email", "to": "ana@example.com", "language": "pl"}} {
 		if f := e.fail(b, "POST", "/api/v1/templates/"+tpl.ID+"/documents", generate(client, tpl, d), http.StatusUnprocessableEntity).Details.Fields; len(f) != 1 {
 			t.Fatalf("%v: %v", d, f)
 		}
