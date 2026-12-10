@@ -82,7 +82,6 @@ export type DraftField<K extends string = FieldKind> = Box & {
 export type CreateSignatureRequest = {
   document_id: string
   title: string
-  message?: string | null
   language?: EmailLanguage
   signing_order: SigningOrder
   expires_in_days?: number
@@ -331,7 +330,6 @@ export function checkSigners(signers: DraftSigner[]) {
 export function buildCreateBody(input: {
   documentId: string
   title: string
-  message: string
   language?: EmailLanguage
   order: SigningOrder
   expiresInDays: number
@@ -341,7 +339,6 @@ export function buildCreateBody(input: {
   return {
     document_id: input.documentId,
     title: input.title.trim(),
-    message: input.message.trim() || null,
     ...(input.language ? { language: input.language } : {}),
     signing_order: input.order,
     expires_in_days: input.expiresInDays,
@@ -403,12 +400,7 @@ export const signaturesApi = {
   revoke: (id: string) =>
     request<{ data: SignatureRequest }>(`${path(id)}/revoke`, { method: 'POST' }),
   /** The invitation a signer would get, as the real branded email; nothing is sent. */
-  emailPreview: (body: {
-    title: string
-    message: string
-    language: EmailLanguage
-    expires_in_days: number
-  }) =>
+  emailPreview: (body: { title: string; language: EmailLanguage; expires_in_days: number }) =>
     request<{ data: EmailPreview }>('/signatures/email-preview', { method: 'POST', json: body }),
 
   view: (token: string) => request<{ data: SigningView }>(publicPath(token), { public: true }),

@@ -184,7 +184,7 @@ const splitParts = async (canvasElement: HTMLElement) => {
 }
 
 /** An invoice not sent yet: Send is one split control. Its main part emails the invoice at once to the client with
- * the usual subject and message and says to whom; the paperclip opens the email to edit, with its attachments. */
+ * Helvetly's email and says to whom; the paperclip opens the email to choose recipients and attachments. */
 export const SplitSend: Story = {
   parameters: drawer([], unsent, [sendHandler]),
   play: async ({ canvasElement }) => {
@@ -205,13 +205,7 @@ export const SplitSend: Story = {
     await expect(posted.body).toBeNull()
 
     await userEvent.click(main)
-    await waitFor(() =>
-      expect(posted.body).toMatchObject({
-        to: ['hello@alpenglow.ch'],
-        subject: 'Rechnung',
-        message: 'Guten Tag',
-      }),
-    )
+    await waitFor(() => expect(posted.body).toEqual({ to: ['hello@alpenglow.ch'] }))
     await expect(await body.findByText(/sent to hello@alpenglow\.ch\./)).toBeInTheDocument()
     await expect(body.queryByRole('dialog', { name: 'Send by email' })).toBeNull()
   },

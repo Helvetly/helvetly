@@ -2,7 +2,6 @@ package invoices
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"net/http"
@@ -12,7 +11,6 @@ import (
 
 	"helvetly.com/api/internal/auth"
 	"helvetly.com/api/internal/clients"
-	"helvetly.com/api/internal/emailtemplate"
 	"helvetly.com/api/internal/mail"
 	"helvetly.com/api/internal/permissions"
 	"helvetly.com/api/internal/store"
@@ -33,15 +31,13 @@ func resendTooSoon(last time.Time) error {
 var ErrAlreadySent = errors.New("invoice already sent or delivery unconfirmed")
 
 type sendOptions struct {
-	ExpectedAmountDue *store.Money    `json:"expected_amount_due"`
-	To                []string        `json:"to"`
-	Cc                []string        `json:"cc"`
-	Bcc               []string        `json:"bcc"`
-	Subject           json.RawMessage `json:"subject"`
-	Message           json.RawMessage `json:"message"`
-	Email             *bool           `json:"email"`
-	Sent              *bool           `json:"sent"`
-	Skipped           *bool           `json:"skipped"`
+	ExpectedAmountDue *store.Money `json:"expected_amount_due"`
+	To                []string     `json:"to"`
+	Cc                []string     `json:"cc"`
+	Bcc               []string     `json:"bcc"`
+	Email             *bool        `json:"email"`
+	Sent              *bool        `json:"sent"`
+	Skipped           *bool        `json:"skipped"`
 	// DocumentIDs: files from Documents (or the client's files) the member adds to the email besides the PDF.
 	DocumentIDs []string `json:"document_ids"`
 	extra       []mail.Attachment
@@ -167,16 +163,6 @@ func (s *Service) emailInvoice(ctx context.Context, sess store.Session, inv stor
 	subject, message, err := s.draft(ctx, s.db.Q, sess.Workspace.ID, inv)
 	if err != nil {
 		return err
-	}
-	if body.Subject != nil {
-		if v := p.text("subject", body.Subject, limitFor(body.Subject, subject, 200), nil); v != nil {
-			subject = *v
-		}
-	}
-	if body.Message != nil {
-		if v := p.text("message", body.Message, limitFor(body.Message, message, emailtemplate.MaxMessage), nil); v != nil {
-			message = withRevolut(*v, inv)
-		}
 	}
 	if err := p.err(); err != nil {
 		return err

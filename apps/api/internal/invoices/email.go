@@ -2,12 +2,10 @@ package invoices
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"net/http"
 	"slices"
 	"strings"
-	"unicode/utf8"
 
 	"helvetly.com/api/internal/auth"
 	"helvetly.com/api/internal/emailtemplate"
@@ -69,16 +67,6 @@ func emailLanguage(inv store.Invoice) string {
 		return inv.Language
 	}
 	return "en"
-}
-
-// limitFor is the length limit of a typed text: the dialog posts the rendered draft back, which passes as it is,
-// so only another text is held to limit.
-func limitFor(raw json.RawMessage, draft string, limit int) int {
-	var v string
-	if json.Unmarshal(raw, &v) == nil && strings.TrimSpace(strings.ReplaceAll(v, "\r\n", "\n")) == strings.TrimSpace(draft) {
-		return max(limit, utf8.RuneCountInString(draft))
-	}
-	return limit
 }
 
 func adjustedBalance(inv store.Invoice) bool {

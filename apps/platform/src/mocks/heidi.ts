@@ -50,8 +50,6 @@ function append(conversation: string, message: HeidiMessage) {
   save(store)
 }
 
-const COMPANY = 'Muster Treuhand'
-
 function overdueAnswer(): Step[] {
   const overdue = invoices.filter((invoice) => invoice.status === 'overdue')
   const total = overdue.reduce((sum, invoice) => sum + invoice.amount, 0)
@@ -71,7 +69,6 @@ function overdueAnswer(): Step[] {
           id: 'send_invoice',
           invoice_id: first.id,
           label: 'Send a reminder',
-          subject: `Reminder: invoice ${first.number} from ${COMPANY}`,
         },
       ]
     : []

@@ -15,7 +15,7 @@ export type HeidiAction =
   | { id: 'open_session'; occurrence_id: string; label: string }
   | { id: 'create_invoice'; label: string }
   | { id: 'list_overdue_invoices'; label: string }
-  | { id: 'send_invoice'; invoice_id: string; label: string; subject: string }
+  | { id: 'send_invoice'; invoice_id: string; label: string }
   // Client actions (lib/heidi-ui.ts): the button does in this browser what the menus do by hand.
   | { id: 'set_language'; label: string; value: string }
   | { id: 'set_theme'; label: string; value: HeidiTheme }
@@ -285,7 +285,7 @@ function isAction(value: unknown): value is HeidiAction {
     case 'open_session':
       return isString(value.occurrence_id)
     case 'send_invoice':
-      return isString(value.invoice_id) && isString(value.subject)
+      return isString(value.invoice_id)
     case 'set_language':
       return isString(value.value) && isLocale(value.value)
     case 'set_theme':

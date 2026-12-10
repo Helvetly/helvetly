@@ -19,14 +19,8 @@ import {
 import { failed, Split, StepTitle, WizardSheet } from '@/components/wizard-sheet'
 import type { Client } from '@/lib/clients'
 import { contentUrl, refreshDocuments, useDoc, type DocFile } from '@/lib/documents'
-import {
-  emailLanguage,
-  useEmailPreview,
-  useEmailTextDraft,
-  type EmailLanguage,
-} from '@/lib/email-texts'
+import { emailLanguage, useEmailPreview, type EmailLanguage } from '@/lib/email-texts'
 import { translate } from '@/lib/i18n'
-import { useSession } from '@/lib/queries'
 import {
   buildCreateBody,
   checkSigners,
@@ -160,7 +154,6 @@ export function CreateSignatureDrawer({
   const [preparedFor, setPreparedFor] = useState('')
   const [values, setValues] = useState<Record<string, string>>({})
   const [title, setTitle] = useState(initial ? titleFromName(initial.name) : '')
-  const session = useSession().data
   const [language, setLanguage] = useState<EmailLanguage>(
     emailLanguage(initialClient?.language, emailLanguage(locale)),
   )
@@ -183,22 +176,15 @@ export function CreateSignatureDrawer({
   const fromTemplate = source === 'template' && template !== null
   // A template with signing roles: one signer per role, sent with the template's own fields.
   const roles = fromTemplate && template.signers.length > 0
-  const draft = useEmailTextDraft('signature_request', language, {
-    document: title.trim(),
-    sender: session?.user.name || session?.user.email || '',
-    company: session?.workspace.name ?? '',
-  })
-  const message = draft.message
   const emailPreview = useEmailPreview(
     '/signatures/email-preview',
-    { title, message, language, expires_in_days: days },
+    { title, language, expires_in_days: days },
     at === 'message',
   )
   const dirty =
     document !== initial ||
     template !== null ||
     title !== (initial ? titleFromName(initial.name) : '') ||
-    draft.touched ||
     signers.length > (initialClient ? 1 : 0) ||
     fields.length > 0
 
@@ -269,7 +255,6 @@ export function CreateSignatureDrawer({
       buildCreateBody({
         documentId,
         title,
-        message,
         language,
         order,
         expiresInDays: days,
@@ -295,7 +280,6 @@ export function CreateSignatureDrawer({
               name: signer.name.trim(),
               email: signer.email.trim().toLowerCase(),
             })),
-            message: message.trim() || null,
             language,
             signing_order: order,
             expires_in_days: days,
@@ -499,15 +483,10 @@ export function CreateSignatureDrawer({
           <EmailLanguageField id="sig-language" value={language} onChange={setLanguage} />
           <EmailComposer
             id="sig"
-            subjectLabel={translate('title')}
-            subject={title}
-            onSubject={setTitle}
-            message={message}
-            onMessage={draft.setMessage}
-            disabled={draft.loading}
-            errors={tried && !title.trim() ? { subject: translate('enterATitle2') } : {}}
-            language={language}
-            context={{ document: title, signers: signers.map((s) => s.name).join(', ') }}
+            title={title}
+            onTitle={setTitle}
+            email={{}}
+            errors={tried && !title.trim() ? { title: translate('enterATitle2') } : {}}
           />
           <SesLine />
         </Split>
@@ -517,7 +496,6 @@ export function CreateSignatureDrawer({
           <ReviewStep
             document={placing}
             title={title}
-            message={message}
             signers={signers}
             order={order}
             days={days}
@@ -535,7 +513,6 @@ export function CreateSignatureDrawer({
 function ReviewStep({
   document,
   title,
-  message,
   signers,
   order,
   days,
@@ -544,7 +521,6 @@ function ReviewStep({
 }: {
   document: { id: string; name: string }
   title: string
-  message: string
   signers: SignerRow[]
   order: SigningOrder
   days: number
@@ -578,12 +554,6 @@ function ReviewStep({
             </span>
           )}
         </dd>
-        {message.trim() && (
-          <>
-            <dt className="text-muted-foreground">{translate('message')}</dt>
-            <dd className="whitespace-pre-line">{message.trim()}</dd>
-          </>
-        )}
         <dt className="text-muted-foreground">{translate('order')}</dt>
         <dd>{order === 'parallel' ? translate('everyoneAtOnce') : translate('oneAfterAnother')}</dd>
         <dt className="text-muted-foreground">{translate('expires')}</dt>

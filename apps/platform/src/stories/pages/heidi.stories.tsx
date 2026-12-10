@@ -33,7 +33,6 @@ const conversation: HeidiMessage[] = [
         id: 'send_invoice',
         invoice_id: 'inv_3',
         label: 'Send a reminder',
-        subject: 'Reminder: invoice 2026-043',
       },
     ],
   },

@@ -255,7 +255,7 @@ Pages: /invoices
 
 1. Open the issued invoice from **Invoices**.
 2. Click **Send**, or choose **Send by email** / **Send again** in the **…** menu.
-3. Check **To**, which defaults to the client's billing email. Optionally fill in **Cc**, **Bcc**, **Subject** and **Message**, then send.
+3. Check **To**, which defaults to the client's billing email. Optionally fill in **Cc** and **Bcc**, then send. The email has Helvetly's standard text in the invoice's language.
 4. The **Emails** tab of the invoice shows each email that went out, when and by whom. The **PDF** tab has **Open in Documents**, **Open in new tab** and **Download**.
    You can add up to 10 addresses each in To, Cc and Bcc. To hand over the PDF yourself, download it, then click **Mark as sent** in the Send dialog: the invoice shows as sent and no email goes out.
 
@@ -383,7 +383,7 @@ Pages: /engagements
 1. Open the engagement and scroll to **Periods**.
 2. Click **Invoice upfront** (Advance billing) or **Invoice usage** on a period. A draft invoice opens: check it and issue it.
 3. The period's **…** menu has the other line style (**Invoice usage, one line per entry** or **one summary line**), **Download report** and **Send report…**.
-4. In **Send report…**, check **To**, **Cc**, **Subject** and **Message**, then click **Send**.
+4. In **Send report…**, check **To** and **Cc**, then click **Send**. The email has Helvetly's standard text.
    Invoicing needs Edit access to engagements and invoices. If part of an upfront period was not delivered, click **Issue a credit note?**.
 
 ## Renew, cancel, finish or delete an engagement
@@ -584,7 +584,7 @@ Pages: /documents
 4. Under **Place fields**, drag client data, custom fields and signature fields onto the page. Select a field to change its font size and alignment, or turn on **Auto-fit**. Click **Save**.
 5. To use it, click **Create → Document from template…**, choose **Use template** in the template's menu, or click **Prepare document** on a client.
 6. Under **Template & client**, pick the template, the **Document type** and the client. Under **Fill in**, check the details and the **Document title**.
-7. Under **Send**, choose one: **Save to Documents**, **Email it to the client** or **Send for signature**. For email or signature, write the message in the last step.
+7. Under **Send**, choose one: **Save to Documents**, **Email it to the client** or **Send for signature**. Email and signature requests go out with Helvetly's standard text.
    The document is always saved to Documents. The template's menu also has **Edit template**, **Rename**, **Duplicate**, **Download source PDF** and **Delete**; deleting a template keeps the documents made from it. Templates need the Pro or Business plan.
 
 ## Send a PDF for signature
@@ -596,7 +596,7 @@ Pages: /documents
 2. Under **Document**, choose **A PDF** (pick one, or **Upload PDF**) or **From a template** (pick the template and client, then check **Fill in**).
 3. Under **Signers**, click **Add signer** and type a name or email, or pick a client's contact or a team member. Set the **Signing order** (**Everyone at once** or **One after another**) and **Expires after**.
 4. Under **Place fields**, drag each signer's fields onto the pages. Every signer needs a signature field.
-5. Under **Message**, enter the **Title** and the email text for the signers.
+5. Under **Message**, enter the **Title**. The signers get Helvetly's standard email in the chosen language.
 6. Under **Review & send**, check everything and click **Send for signature**.
 7. Follow progress under **Signatures**, where you can filter by status. Open a request for **Send reminder**, **Revoke**, **Download signed PDF** and the **Audit trail**.
    Signers need no account: they tick **I agree to sign electronically**, fill each **Sign here** field and click **Finish**, or **Decline**. When everyone has signed, the signed PDF with a certificate is saved next to the original and emailed to everyone. A sent request can't be edited, only revoked. Up to 10 signers. It is a simple electronic signature, not a qualified one. Signatures need the Pro or Business plan, which also sets a monthly number of requests.
@@ -674,9 +674,9 @@ Pages: /settings/approvals
 Keywords: email template, email text, send by email, subject, message, wording, invoice email, quote email, credit note email, email footer, signature, automatic emails, payment confirmation, portal invitation, session reminders, turn off emails
 Pages: /settings/emails
 
-Helvetly writes every email to your clients in the client's language; the wording cannot be changed in Settings.
+Helvetly writes every email to your clients in the client's language. The wording cannot be changed, neither in Settings nor when you send an email.
 
-1. To change the text of one email, open the document and click **Send by email**. The dialog opens with the subject and message filled in; change them before you click **Send**. The change applies to that email only.
+1. When you send a document, you choose the recipients, the attachments and, where offered, the language. The subject and message are Helvetly's.
 2. To turn an automatic email on or off, go to **Settings → Client emails**. Under **Automatic emails** each one has a switch: payment confirmations, instalment invoices when issued, instalment reminders, reminders for overdue invoices and session reminders. Their timing (reminder days, reminder steps, reminder times) stays on its own page, linked from each row.
 3. On the same page, under **Replies to client emails**, set the **Reply-to email for client emails**, and an optional **Email footer**: up to 4 lines of plain text shown under every email, after your company details.
    Portal invitations are never sent automatically: you send them from the client. Only owners and admins change the footer, the reply address and the session switch; the invoice switches need Edit on invoice settings.
@@ -970,7 +970,7 @@ Pages: /account
 
 Pages: /products, /clients, /engagements, /expenses, /quotes, /scheduling
 
-1. In a description or message field, such as a product description or an email message, click **Write with AI**.
+1. In a description or message field, such as a product description, click **Write with AI**.
 2. Type what Heidi should write, or pick **Write a draft** for an empty field. For existing text, pick **Improve**, **Shorter**, **More formal**, **Friendlier** or **Translate to …**.
 3. Refine the suggestion by typing more, or click **Use this** to put it in the field. **Undo** in the message that follows brings your text back.
    Nothing changes until you click **Use this**. It needs Heidi (Pro or Business) and your AI approval, and uses Heidi's monthly AI tokens.

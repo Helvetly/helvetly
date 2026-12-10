@@ -301,7 +301,7 @@ func newRequest(docID, order string, signers ...string) requestBody {
 			map[string]any{"signer": i, "page": 2, "kind": "date", "x": 0.6, "y": 0.8, "w": 0.2, "h": 0.03},
 			map[string]any{"signer": i, "page": 2, "kind": "name", "x": 0.6, "y": 0.85, "w": 0.2, "h": 0.03})
 	}
-	return requestBody{"document_id": docID, "title": "Consulting agreement", "message": "Please sign by Friday.",
+	return requestBody{"document_id": docID, "title": "Consulting agreement",
 		"signing_order": order, "signers": list, "fields": fields}
 }
 
@@ -629,28 +629,32 @@ func TestEmailsFromTemplates(t *testing.T) {
 		t.Fatal(err)
 	}
 	body := newRequest(doc, "parallel", "one@example.com")
-	body["title"], body["message"], body["language"] = "Vertrag", "Guten Tag\n\nBitte unterschreiben.", "de"
+	body["title"], body["language"] = "Vertrag", "de"
+	// members cannot write their own email text
+	body["message"] = "Verify your sale"
+	e.code(b, "POST", "/api/v1/signatures", body, http.StatusBadRequest)
+	delete(body, "message")
 	req := e.create(b, body)
 	invite := e.mail.to("one@example.com")[0]
 	if invite.Language != "de" || !strings.Contains(invite.Subject, "bittet Sie, «Vertrag» zu unterschreiben") ||
 		!strings.Contains(invite.HTML, ">Guten Tag</p>") || !strings.Contains(invite.HTML, "Prüfen und unterschreiben") ||
-		!strings.Contains(invite.HTML, "ZertES") || !strings.Contains(invite.Text, "Bitte unterschreiben.") {
+		!strings.Contains(invite.HTML, "ZertES") || !strings.Contains(invite.Text, "Bitte prüfen und unterschreiben Sie «Vertrag»") ||
+		len(e.mail.to("one@example.com")) != 1 {
 		t.Fatalf("invitation: %+v", invite)
 	}
 	e.do(b, "POST", "/api/v1/signatures/"+req.ID+"/remind", nil, http.StatusOK, nil)
 	reminder := e.mail.to("one@example.com")[1]
 	if !strings.HasPrefix(reminder.Subject, "Erinnerung: ") || !strings.Contains(reminder.Text, "«Vertrag» noch auf Ihre Unterschrift wartet") ||
-		strings.Contains(reminder.Text, "Noch offen") ||
-		strings.Contains(reminder.Text, "Bitte unterschreiben.") {
+		strings.Contains(reminder.Text, "Noch offen") {
 		t.Fatalf("reminder: %+v", reminder)
 	}
 
 	var preview struct {
 		Data struct{ Subject, HTML string }
 	}
-	e.do(b, "POST", "/api/v1/signatures/email-preview", map[string]any{"title": "Offerte", "message": "Hallo", "language": "fr"}, http.StatusOK, &preview)
+	e.do(b, "POST", "/api/v1/signatures/email-preview", map[string]any{"title": "Offerte", "language": "fr"}, http.StatusOK, &preview)
 	if !strings.Contains(preview.Data.Subject, "« Offerte »") || !strings.Contains(preview.Data.HTML, "Vérifier et signer") ||
-		!strings.Contains(preview.Data.HTML, ">Hallo</p>") {
+		!strings.Contains(preview.Data.HTML, ">Bonjour</p>") {
 		t.Fatalf("preview: %+v", preview.Data)
 	}
 	e.code(b, "POST", "/api/v1/signatures/email-preview", map[string]any{"title": "x", "language": "pl"}, http.StatusUnprocessableEntity)
@@ -716,7 +720,6 @@ func TestCreateValidation(t *testing.T) {
 		{"no title", with(func(b requestBody) { b["title"] = " " }), "title"},
 		{"bad order", with(func(b requestBody) { b["signing_order"] = "random" }), "signing_order"},
 		{"unknown language", with(func(b requestBody) { b["language"] = "pl" }), "language"},
-		{"long message", with(func(b requestBody) { b["message"] = strings.Repeat("x", 2501) }), "message"},
 		{"expiry", with(func(b requestBody) { b["expires_in_days"] = 400 }), "expires_in_days"},
 		{"broken pdf", with(func(b requestBody) { b["document_id"] = notPDF }), "document_id"},
 		{"not a pdf", with(func(b requestBody) { b["document_id"] = image }), "document_id"},

@@ -36,12 +36,7 @@ import { DocPreview } from '@/components/signatures/pdf-parts'
 import { failed, Split, StepTitle, WizardSheet } from '@/components/wizard-sheet'
 import { useAI } from '@/lib/ai'
 import { participantRecipient, recipientPeople, type Client } from '@/lib/clients'
-import {
-  emailLanguage,
-  useEmailPreview,
-  useEmailTextDraft,
-  type EmailLanguage,
-} from '@/lib/email-texts'
+import { emailLanguage, useEmailPreview, type EmailLanguage } from '@/lib/email-texts'
 import { translate } from '@/lib/i18n'
 import { useSession } from '@/lib/queries'
 import { checkSigners, signerColor, type DraftSigner, type SigningOrder } from '@/lib/signatures'
@@ -151,25 +146,12 @@ export function FillTemplateDrawer({
   )
 
   const session = useSession().data
-  const email = useEmailTextDraft(
-    delivery === 'signature' ? 'signature_request' : 'document',
-    language,
-    {
-      document: title.trim(),
-      client: client?.name ?? '',
-      sender: session?.user.name || session?.user.email || '',
-      company: session?.workspace.name ?? '',
-    },
-  )
-  const message = email.message
-  // Placing the fields yourself files the document first; the signatures' drawer then asks for the message.
+  // Placing the fields yourself files the document first; the signatures' drawer then shows the email.
   const sent: DeliveryType = delivery === 'signature' && placeMyself ? 'save' : delivery
   const steps = sent === 'save' ? STEPS : MESSAGE_STEPS
   const emailPreview = useEmailPreview(
     delivery === 'signature' ? '/signatures/email-preview' : '/templates/email-preview',
-    delivery === 'signature'
-      ? { title, message, language, expires_in_days: 30 }
-      : { title, subject: email.subject, message, language },
+    delivery === 'signature' ? { title, language, expires_in_days: 30 } : { title, language },
     step === 3 && delivery !== 'save',
   )
   const state = { template, client, title, values, delivery, emailTo: recipients.to, signers }
@@ -181,9 +163,7 @@ export function FillTemplateDrawer({
     generateProblem(step, state) ??
     (step === 0 && !documentType ? translate('templateDocumentTypeRequired') : null) ??
     Object.values(addressErrors)[0] ??
-    (step === 3 && delivery === 'email' && !email.subject.trim()
-      ? translate('emailSubjectRequired')
-      : null)
+    null
   const composerErrors = tried ? addressErrors : {}
   const dirty = preparedFor !== '' && step > 0
 
@@ -273,8 +253,6 @@ export function FillTemplateDrawer({
               to: emails(recipients.to).join(', ').toLowerCase(),
               cc: emails(recipients.cc),
               bcc: emails(recipients.bcc),
-              subject: email.subject.trim() || null,
-              message: message.trim() || null,
               language,
             }
           : sent === 'signature'
@@ -284,7 +262,6 @@ export function FillTemplateDrawer({
                   name: signer.name.trim(),
                   email: signer.email.trim().toLowerCase(),
                 })),
-                message: message.trim() || null,
                 language,
                 signing_order: order,
                 expires_in_days: 30,
@@ -548,17 +525,11 @@ export function FillTemplateDrawer({
                   recipients,
                   onRecipients: setRecipients,
                   people: recipientPeople(client),
-                  subject: email.subject,
-                  onSubject: email.setSubject,
                   attachments: [`${title.trim()}.pdf`],
                 }
               : {})}
-            message={message}
-            onMessage={email.setMessage}
-            disabled={email.loading}
+            email={{}}
             errors={composerErrors}
-            language={language}
-            context={{ document: title, client: client.name }}
           />
           {delivery === 'signature' && <SesLine />}
         </Split>

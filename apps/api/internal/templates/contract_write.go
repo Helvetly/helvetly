@@ -720,7 +720,6 @@ type createBody struct {
 	Delivery   struct {
 		Type          string                   `json:"type"` // save | email | signature
 		To            string                   `json:"to"`
-		Message       *string                  `json:"message"`
 		Signers       []signatures.SignerInput `json:"signers"` // signature: the client, after the contractor when unsigned
 		SigningOrder  string                   `json:"signing_order"`
 		ExpiresInDays *int                     `json:"expires_in_days"`
@@ -790,15 +789,6 @@ func (s *Service) contractCreate(w http.ResponseWriter, r *http.Request, sess st
 		if to, msg = clients.NormaliseEmail(strings.TrimSpace(d.To)); msg != "" {
 			bad["delivery.to"] = "Enter an email address such as ana@example.com."
 		}
-		if d.Message != nil && strings.TrimSpace(*d.Message) != "" {
-			v, msg := signatures.PlainText(*d.Message, maxMessageLen)
-			if msg != "" {
-				bad["delivery.message"] = msg
-			}
-			d.Message = &v
-		} else {
-			d.Message = nil
-		}
 	case "signature":
 		if err := s.db.RequireFeature(ctx, ws, store.FeatureSimpleSignatures); err != nil {
 			return err // before the document is stored
@@ -849,7 +839,7 @@ func (s *Service) contractCreate(w http.ResponseWriter, r *http.Request, sess st
 		if s.mail == nil {
 			return errMailUnavailable // the contract stays in Documents
 		}
-		m, err := s.emailMessage(ctx, sess, nil, nil, d.Message, title, file.Name, printed.PDF)
+		m, err := s.emailMessage(ctx, sess, nil, title, file.Name, printed.PDF)
 		if err != nil {
 			return err
 		}
@@ -1009,7 +999,7 @@ func (s *Service) filedContract(ctx context.Context, ws, quoteID, documentID str
 // "Place, date" line and its signature above its name; an unsigned contractor signs first in its own.
 func contractSigning(in createBody, title, documentID string, printed contractpdf.Result) signatures.CreateBody {
 	d := in.Delivery
-	body := signatures.CreateBody{DocumentID: documentID, Title: title, Message: d.Message, SigningOrder: d.SigningOrder,
+	body := signatures.CreateBody{DocumentID: documentID, Title: title, SigningOrder: d.SigningOrder,
 		ExpiresInDays: d.ExpiresInDays, Signers: d.Signers}
 	field := func(signer int, kind string, b contractpdf.Box) signatures.FieldInput {
 		return signatures.FieldInput{Signer: signer, Page: b.Page, Kind: kind, X: b.X, Y: b.Y, W: b.W, H: b.H}

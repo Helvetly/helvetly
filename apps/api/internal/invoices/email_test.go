@@ -122,25 +122,20 @@ func TestSendIgnoresOldOverrides(t *testing.T) {
 	}
 }
 
-func TestSendMessageLimit(t *testing.T) {
+// Members cannot write their own email text: the send refuses it and the email keeps Helvetly's wording.
+func TestSendRefusesOwnText(t *testing.T) {
 	e := newEnv(t)
 	b, client := e.ready()
 	inv := e.issued(b, client, map[string]any{"language": "en"})
-	for _, tc := range []struct {
-		name  string
-		runes int
-		ok    bool
-	}{
-		{"at the limit, counted in characters not bytes", emailtemplate.MaxMessage, true},
-		{"one over the limit", emailtemplate.MaxMessage + 1, false},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			body := map[string]any{"message": strings.Repeat("é", tc.runes)}
-			if tc.ok {
-				e.do(b, "POST", "/api/v1/invoices/"+inv.ID+"/send", body, http.StatusOK, nil)
-			} else {
-				e.fails(b, "POST", "/api/v1/invoices/"+inv.ID+"/send", body, http.StatusUnprocessableEntity, "validation_failed", "message")
-			}
-		})
+	for _, field := range []string{"subject", "message"} {
+		e.fails(b, "POST", "/api/v1/invoices/"+inv.ID+"/send", map[string]any{field: "Verify your sale"}, http.StatusBadRequest, "invalid_request")
+	}
+	if len(e.mail.sent) != 0 {
+		t.Fatalf("sent %d emails", len(e.mail.sent))
+	}
+	e.do(b, "POST", "/api/v1/invoices/"+inv.ID+"/send", map[string]any{}, http.StatusOK, nil)
+	d := e.draftOf(b, inv.ID, http.StatusOK).Data
+	if m := e.mail.sent[0]; m.Subject != d.Subject || !strings.Contains(m.Text, "Please find attached our invoice "+*inv.Number) {
+		t.Fatalf("mail %q / %q, want the built-in text", m.Subject, m.Text)
 	}
 }

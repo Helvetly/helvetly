@@ -1,13 +1,7 @@
 // The fake of the built-in email texts and the drafts built from them.
-import { delay, http, HttpResponse } from 'msw'
+import { http, HttpResponse } from 'msw'
 
-import {
-  EMAIL_KINDS,
-  EMAIL_LANGUAGES,
-  type EmailDraft,
-  type EmailKind,
-  type EmailText,
-} from '@/lib/email-texts'
+import type { EmailDraft, EmailKind } from '@/lib/email-texts'
 
 import { sampleQuotes } from './quotes'
 
@@ -52,10 +46,6 @@ const defaultOf = (kind: EmailKind) =>
           : `Hello\n\nPlease find attached our ${NAMES[kind]} {number} for {amount}.\n\nKind regards\n{company}`,
   }
 
-const texts: EmailText[] = EMAIL_KINDS.flatMap((kind) =>
-  EMAIL_LANGUAGES.map((language): EmailText => ({ kind, language, ...defaultOf(kind) })),
-)
-
 type Facts = Record<string, string> & { to: string }
 const invoiceFacts: Record<string, Facts> = {
   inv_1: {
@@ -93,18 +83,22 @@ const quoteFacts = (id: string): Facts | undefined => {
   }
 }
 
+const fill = (raw: string, facts: Record<string, string>) =>
+  raw.replace(/\{(\w+)\}/g, (all, name: string) => facts[name] ?? all)
+
 const draftOf = (kind: EmailKind, { to, ...facts }: Facts): EmailDraft => {
-  const text = texts.find((entry) => entry.kind === kind && entry.language === 'en')
-  const fill = (raw: string) => raw.replace(/\{(\w+)\}/g, (all, name) => facts[name] ?? all)
+  const text = defaultOf(kind)
   return {
     to: [to],
-    subject: fill(text?.subject ?? '')
-      .replace(/\s+/g, ' ')
-      .trim(),
-    message: fill(text?.body ?? ''),
+    subject: fill(text.subject, facts).replace(/\s+/g, ' ').trim(),
+    message: fill(text.body, facts),
     reply_to: 'billing@muster.ch',
   }
 }
+
+/** The signers' or the client's message, as Helvetly writes it. */
+const builtIn = (kind: EmailKind, title: string) =>
+  fill(defaultOf(kind).body, { document: title, sender: 'Anna Owner', company: 'Muster GmbH' })
 
 const notFound = () =>
   HttpResponse.json({ error: { code: 'not_found', message: 'Not found.' } }, { status: 404 })
@@ -122,10 +116,11 @@ const previewOf = (subject: string, message: string, extra = '') => ({
 })
 
 export const emailTextHandlers = [
-  http.post<never, { title?: string; message?: string; language?: string }>(
+  http.post<never, { title?: string; language?: string }>(
     '/api/v1/signatures/email-preview',
     async ({ request }) => {
-      const { title = '', message = '' } = await request.json()
+      const { title = '' } = await request.json()
+      const message = builtIn('signature_request', title)
       return HttpResponse.json({
         data: previewOf(
           `Muster AG asks you to sign “${title}”`,
@@ -135,18 +130,11 @@ export const emailTextHandlers = [
       })
     },
   ),
-  http.post<never, { title?: string; subject?: string; message?: string }>(
-    '/api/v1/templates/email-preview',
-    async ({ request }) => {
-      const { title = '', subject, message = '' } = await request.json()
-      return HttpResponse.json({
-        data: previewOf(subject || `${title} from Muster GmbH`, message),
-      })
-    },
-  ),
-  http.get('/api/v1/email-texts', async () => {
-    await delay()
-    return HttpResponse.json({ data: texts })
+  http.post<never, { title?: string }>('/api/v1/templates/email-preview', async ({ request }) => {
+    const { title = '' } = await request.json()
+    return HttpResponse.json({
+      data: previewOf(`${title} from Muster GmbH`, builtIn('document', title)),
+    })
   }),
   http.get<{ id: string }>('/api/v1/invoices/:id/email', ({ params }) => {
     const facts = invoiceFacts[params.id]
