@@ -195,8 +195,8 @@ func addresses(key string, in []string, fields map[string]string) []string {
 			out = append(out, v)
 		}
 	}
-	if len(out) > mail.MaxAddressesPerField { // counted once repeats are dropped
-		fields[key] = mail.OneAddressOnly
+	if most, msg := mail.AddressLimit(key); len(out) > most { // counted once repeats are dropped
+		fields[key] = msg
 		return []string{}
 	}
 	return out

@@ -1074,5 +1074,8 @@
   "None of the selected records changed.": "Geen van de geselecteerde records is gewijzigd.",
   "The credit note draft was created but not issued. Issue it on the invoice.": "Het concept van de creditnota is aangemaakt maar niet uitgegeven. Geef het uit bij de factuur.",
   "year must be a year from 2000 to 2100.": "year moet een jaar van 2000 tot en met 2100 zijn.",
-  "Enter one address only.": "Vul één adres in."
+  "Enter one address only.": "Vul één adres in.",
+  "Add at least one line.": "Voeg minstens één regel toe.",
+  "Use at most 5 addresses.": "Vul hoogstens 5 adressen in.",
+  "This was emailed less than an hour ago. Send it again later.": "Dit is minder dan een uur geleden gemaild. Stuur het later opnieuw."
 }

@@ -35,17 +35,20 @@ test('the editor fixes its own fields inline', () => {
   expect(issueFixes(reasons.slice(-1), 'cli_2', fix)[0]?.action).toBeTruthy()
 })
 
-test('send dialogs check the recipients before anything goes out: one address per field', () => {
+test('send dialogs check the recipients before anything goes out: To one address, Cc and Bcc five', () => {
   expect(recipientErrors('', '')).toEqual({ to: 'Add at least one email address.' })
   expect(recipientErrors('nope', '')).toEqual({ to: '“nope” isn’t an email address.' })
   expect(recipientErrors('a@b.ch, c@d.ch', '')).toEqual({ to: 'Enter one address only.' })
   expect(recipientErrors('a@b.ch, A@B.ch', '')).toEqual({})
   expect(recipientErrors('a@b.ch', 'c@d.ch')).toEqual({})
-  expect(recipientErrors('a@b.ch', 'c@d.ch; e@f.ch')).toEqual({ cc: 'Only one address in Cc.' })
+  expect(recipientErrors('a@b.ch', 'c@d.ch; e@f.ch')).toEqual({})
+  expect(recipientErrors('a@b.ch', '1@d.ch 2@d.ch 3@d.ch 4@d.ch 5@d.ch 6@d.ch')).toEqual({
+    cc: 'At most 5 addresses in Cc.',
+  })
   expect(recipientErrors('a@b.ch', 'nope', '')).toEqual({ cc: '“nope” isn’t an email address.' })
-  expect(recipientErrors('a@b.ch', '', 'c@d.ch')).toEqual({})
-  expect(recipientErrors('a@b.ch', '', 'c@d.ch e@f.ch')).toEqual({
-    bcc: 'Only one address in Bcc.',
+  expect(recipientErrors('a@b.ch', '', '1@d.ch,2@d.ch,3@d.ch,4@d.ch,5@d.ch')).toEqual({})
+  expect(recipientErrors('a@b.ch', '', '1@d.ch,2@d.ch,3@d.ch,4@d.ch,5@d.ch,6@d.ch')).toEqual({
+    bcc: 'At most 5 addresses in Bcc.',
   })
   expect(recipientErrors('a@b.ch', '', 'nope')).toEqual({ bcc: '“nope” isn’t an email address.' })
 })

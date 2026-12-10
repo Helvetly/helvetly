@@ -1074,5 +1074,8 @@
   "None of the selected records changed.": "Ingen av de valda posterna ändrades.",
   "The credit note draft was created but not issued. Issue it on the invoice.": "Utkastet till kreditnotan skapades men utfärdades inte. Utfärda det på fakturan.",
   "year must be a year from 2000 to 2100.": "year måste vara ett år från 2000 till 2100.",
-  "Enter one address only.": "Ange bara en adress."
+  "Enter one address only.": "Ange bara en adress.",
+  "Add at least one line.": "Lägg till minst en rad.",
+  "Use at most 5 addresses.": "Ange högst 5 adresser.",
+  "This was emailed less than an hour ago. Send it again later.": "Detta mejlades för mindre än en timme sedan. Skicka det igen senare."
 }

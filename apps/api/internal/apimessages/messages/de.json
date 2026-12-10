@@ -1074,5 +1074,8 @@
   "None of the selected records changed.": "Keiner der ausgewählten Datensätze wurde geändert.",
   "The credit note draft was created but not issued. Issue it on the invoice.": "Der Gutschrift-Entwurf wurde erstellt, aber nicht ausgestellt. Stellen Sie ihn bei der Rechnung aus.",
   "year must be a year from 2000 to 2100.": "year muss ein Jahr von 2000 bis 2100 sein.",
-  "Enter one address only.": "Geben Sie nur eine Adresse ein."
+  "Enter one address only.": "Geben Sie nur eine Adresse ein.",
+  "Add at least one line.": "Fügen Sie mindestens eine Position hinzu.",
+  "Use at most 5 addresses.": "Geben Sie höchstens 5 Adressen ein.",
+  "This was emailed less than an hour ago. Send it again later.": "Dies wurde vor weniger als einer Stunde per E-Mail gesendet. Senden Sie es später erneut."
 }

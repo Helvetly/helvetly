@@ -533,7 +533,7 @@ are the reference.
   repository's tool), the subscription's quantity is the workspace's people. Per-person limits grow with
   max(paid people, included people). A workspace without a live paid plan (never subscribed, trial over, cancelled, or
   unpaid past the grace) is on Free: never read-only, nothing deleted, additions above Free's limits refused with the
-  usual upgrade answers. The trial is 14 days of Pro for up to 2 people; its limits are Pro's except the offer's trial overrides, which `offer_trial_limits` (operators' rows per published offer, read live, no new offer or Stripe price) replaces per key: `helvetly-v2`'s trial has 20 email recipients. Free and Basic print "Sent with Helvetly.com"
+  usual upgrade answers. The trial is 14 days of Pro for up to 2 people; its limits are Pro's except the offer's trial overrides, which `offer_trial_limits` (operators' rows per published offer, read live, no new offer or Stripe price) replaces per key: `helvetly-v2`'s trial has 25 email recipients a UTC day (`emails_per_day`, unlimited on every plan unless a trial row or an operator's workspace limit sets it, checked in `ReserveEmail`). Free and Basic print "Sent with Helvetly.com"
   on client email (`mail.Brand.SentWith`) and "Sent with Helvetly" on PDFs (`invoicepdf`, `contractpdf`); feature `remove_branding` (Pro, Business)
   drops it. `helvetly billing reprice -workspace ID [-apply]` moves a live subscription onto the offer's tiered price
   keeping its discounts (dry run by default; operators only).
@@ -552,7 +552,7 @@ are the reference.
   own address: From stays on Helvetly's domain, which SPF and DKIM vouch for, so DMARC aligns. An invitation's
   `.ics` (`Message.Calendar`, written by `mail` as the text/calendar alternative and `invite.ics`) names that From
   address as every event's ORGANIZER with the business as its CN and its reply address as CONTACT: an ORGANIZER on the
-  business's domain (often DMARC reject) made Outlook file invitations as spoofed. A send a person fills in (an invoice, quote, engagement report or a document from a template) takes one address each in To, Cc and Bcc, a hard limit (`mail.MaxAddressesPerField`, the platform's `recipientErrors`). Every email has a text part (read
+  business's domain (often DMARC reject) made Outlook file invitations as spoofed. A send a person fills in (an invoice, quote, engagement report or a document from a template) takes one address in To and at most five each in Cc and Bcc, hard limits (`mail.AddressLimit`, the platform's `recipientErrors`), and a person emails the same invoice or quote again at most once an hour (`mail.ResendWait`: the invoice's last delivery of kind invoice, `quotes.emailed_at`; 429 `resend_too_soon` with `retry_at`). Every email has a text part (read
   from the HTML when a sender gave none), Date, MIME-Version and a Message-ID on From's domain; `mailtest.CheckSent`
   holds every golden email and every scheduling email to this. Reply-To the workspace's reply-to email (`workspaces.reply_to_email`,
   Settings → Client emails), else the company email, else the member who sends, else the owner, never no-reply; its workspace

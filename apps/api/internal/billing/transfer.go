@@ -48,9 +48,21 @@ func (s *Service) ReserveEmail(ctx context.Context, workspaceID string, recipien
 	if err != nil {
 		return nil, err
 	}
+	now := s.now()
+	if perDay, err := r.Cap(EmailsPerDay); err == nil && perDay != Unlimited {
+		// shortcut: counted, not reserved, so two sends at the same instant may pass it by one message
+		today, err := s.db.RecentEmailRecipients(ctx, workspaceID, now.UTC().Truncate(24*time.Hour))
+		if err != nil {
+			return nil, err
+		}
+		if today+recipients > perDay {
+			s.noteRefused(workspaceID, EmailsPerDay, recipients)
+			return nil, fmt.Errorf("%w: %w", store.ErrAdmissionDenied, auth.Error(http.StatusPaymentRequired, "limit_reached",
+				limitMessage(r.Plan, EmailsPerDay, perDay), map[string]any{"limit": EmailsPerDay, "used": today, "max": perDay, "plan": r.Plan}))
+		}
+	}
 	id := "email:" + auth.NewID("eml")
 	op := store.UsageOp{Resource: string(Emails), ID: id, Amount: recipients}
-	now := s.now()
 	err = s.db.ReserveCapped(ctx, workspaceID, []store.UsageOp{op}, []int64{max}, store.UsagePeriod(quotaStart(b, now)), now)
 	var over *store.CapExceeded
 	if errors.As(err, &over) {

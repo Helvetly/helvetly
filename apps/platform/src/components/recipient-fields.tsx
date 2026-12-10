@@ -118,6 +118,7 @@ export function RecipientFields({
               }
             }}
             type="email"
+            multiple
             value={copy.value}
             onChange={(event) => copy.onChange(event.target.value)}
             onBlur={() => {

@@ -23,6 +23,27 @@ func (q Q) TrialLimits(ctx context.Context, offerID string) (map[string]int64, e
 	return out, err
 }
 
+// LastInvoiceEmail is when a person last emailed the invoice itself (a delivery of kind invoice; the automatic sends of
+// an instalment plan do not count); nil when never.
+func (q Q) LastInvoiceEmail(ctx context.Context, invoiceID string) (*time.Time, error) {
+	var t *time.Time
+	err := q.db.QueryRow(ctx, `SELECT max(sent_at) FROM invoice_deliveries WHERE invoice_id = $1 AND kind = 'invoice' AND sent_by IS NOT NULL`, invoiceID).Scan(&t)
+	return t, err
+}
+
+// QuoteEmailedAt is when the quote was last emailed; nil when never.
+func (q Q) QuoteEmailedAt(ctx context.Context, workspaceID, quoteID string) (*time.Time, error) {
+	var t *time.Time
+	err := q.db.QueryRow(ctx, `SELECT emailed_at FROM quotes WHERE workspace_id = $1 AND id = $2`, workspaceID, quoteID).Scan(&t)
+	return t, err
+}
+
+// SetQuoteEmailed records that the quote was emailed at the time given.
+func (q Q) SetQuoteEmailed(ctx context.Context, workspaceID, quoteID string, at time.Time) error {
+	_, err := q.db.Exec(ctx, `UPDATE quotes SET emailed_at = $3 WHERE workspace_id = $1 AND id = $2`, workspaceID, quoteID, at)
+	return err
+}
+
 // RecentEmailRecipients is the business email recipients a workspace used since the time given (usage_events).
 func (q Q) RecentEmailRecipients(ctx context.Context, workspaceID string, since time.Time) (int64, error) {
 	var n int64

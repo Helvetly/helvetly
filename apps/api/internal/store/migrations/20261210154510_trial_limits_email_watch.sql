@@ -10,8 +10,15 @@ CREATE TABLE offer_trial_limits (
     PRIMARY KEY (offer_id, limit_key)
 );
 
+-- Business email recipients a workspace may use in a UTC day: unlimited on every plan (billing's additive default),
+-- limited by a trial's value below or an operator's limit for one workspace (limit_workspaces).
+INSERT INTO limits (key, description, kind, unit, scope, period, requires_features, allow_unlimited, position)
+SELECT 'emails_per_day', 'Business email recipients in a UTC day', 'period_counter', 'recipient_message', 'workspace',
+    'calendar_day_utc', '{}', true, max(position) + 1
+FROM limits;
+
 INSERT INTO offer_trial_limits (offer_id, limit_key, value, reason)
-SELECT id, 'emails_per_month', 20, 'A trial needs no payment: its email recipients stay few, against spam'
+SELECT id, 'emails_per_day', 25, 'A trial needs no payment: its email recipients stay few a day, against spam'
 FROM offer_versions WHERE id = 'helvetly-v2';
 
 -- Client email of new workspaces waiting for the model's scam check; the body is cleared once checked.
@@ -40,7 +47,14 @@ CREATE TABLE email_watch_alerts (
     PRIMARY KEY (workspace_id, kind)
 );
 
+-- When a quote was last emailed (a send marked without email leaves it): the same quote goes out again at most once
+-- an hour.
+ALTER TABLE quotes ADD COLUMN emailed_at timestamptz;
+
 -- +goose Down
+ALTER TABLE quotes DROP COLUMN emailed_at;
 DROP TABLE email_watch_alerts;
 DROP TABLE email_screenings;
 DROP TABLE offer_trial_limits;
+DELETE FROM limit_workspaces WHERE limit_key = 'emails_per_day';
+DELETE FROM limits WHERE key = 'emails_per_day';

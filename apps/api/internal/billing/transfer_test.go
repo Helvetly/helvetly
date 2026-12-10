@@ -109,7 +109,7 @@ func TestDowngradeOverStorageKeepsEverythingAndBlocksGrowth(t *testing.T) {
 	}
 }
 
-// TestTrialEmailsAreOnePoolForTheTrial: the trial's recipients (trialEmails) last the trial, across the month's end,
+// TestTrialEmailsAreOnePoolForTheTrial: the trial's recipients (Pro's 1000 for its 2 included people) last the trial, across the month's end,
 // not per member.
 func TestTrialEmailsAreOnePoolForTheTrial(t *testing.T) {
 	ctx := context.Background()
@@ -118,17 +118,18 @@ func TestTrialEmailsAreOnePoolForTheTrial(t *testing.T) {
 	e.join(owner.workspace, "member")
 	month := store.UsagePeriodStart(time.Now())
 	e.trialing(owner.workspace, "fp_1", month.Add(-48*time.Hour)) // began in the previous month
-	if m := e.cap(owner.workspace, Emails); m != trialEmails {
+	e.exec(`DELETE FROM offer_trial_limits`)                      // the monthly pool alone, without the trial's daily cap
+	if m := e.cap(owner.workspace, Emails); m != 1000 {
 		t.Fatalf("trial emails %d", m)
 	}
 	e.exec(`INSERT INTO usage_events (workspace_id, resource, operation, params_hash, period, reserved, consumed, created_at, settled_at)
-		VALUES ($1, $2, 'last-month', '', $3, 0, $4, now(), now())`,
-		owner.workspace, string(Emails), month.AddDate(0, 0, -1).Format("2006-01"), trialEmails-1)
+		VALUES ($1, $2, 'last-month', '', $3, 0, 999, now(), now())`,
+		owner.workspace, string(Emails), month.AddDate(0, 0, -1).Format("2006-01"))
 	if _, err := e.svc.ReserveEmail(ctx, owner.workspace, 2, 0); !denied(err) {
 		t.Fatalf("the trial's emails restarted with the month: %v", err)
 	}
 	if _, err := e.svc.ReserveEmail(ctx, owner.workspace, 1, 0); err != nil {
-		t.Fatalf("the trial's last recipient: %v", err)
+		t.Fatalf("the trial's 1000th recipient: %v", err)
 	}
 }
 
@@ -278,7 +279,9 @@ func TestInvoiceEmailStopsAtTheCapAndThePDFStays(t *testing.T) {
 	sender := &sentMail{}
 	files := &admissionFiles{objects: map[string][]byte{}}
 	mux := http.NewServeMux()
-	invoices.New(e.st, e.svc.auth, invoiceFiles{files}, mail.Metered{Sender: sender, Meter: e.svc}, quiet).Register(mux)
+	inv := invoices.New(e.st, e.svc.auth, invoiceFiles{files}, mail.Metered{Sender: sender, Meter: e.svc}, quiet)
+	inv.SetResendWait(0) // the cap, not the hour between resends
+	inv.Register(mux)
 	srv := httptest.NewServer(e.svc.Guard(mux))
 	t.Cleanup(srv.Close)
 	e.srv = srv

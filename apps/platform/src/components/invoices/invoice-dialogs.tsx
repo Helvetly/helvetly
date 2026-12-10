@@ -490,14 +490,14 @@ export const emails = (text: string) =>
 export function recipientErrors(to: string, cc: string, bcc = ''): Record<string, string> {
   const found: Record<string, string> = {}
   const fields = [
-    { key: 'to', list: emails(to), tooMany: translate('oneAddressInTo') },
-    { key: 'cc', list: emails(cc), tooMany: translate('oneAddressInCc') },
-    { key: 'bcc', list: emails(bcc), tooMany: translate('oneAddressInBcc') },
+    { key: 'to', list: emails(to), most: 1, tooMany: translate('oneAddressInTo') },
+    { key: 'cc', list: emails(cc), most: 5, tooMany: translate('atMost5AddressesInCc') },
+    { key: 'bcc', list: emails(bcc), most: 5, tooMany: translate('atMost5AddressesInBcc') },
   ]
-  for (const { key, list, tooMany } of fields) {
+  for (const { key, list, most, tooMany } of fields) {
     const bad = list.find((address) => !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(address))
-    // A hard limit, as the API's: one address per field, so a business's email never goes out in bulk.
-    if (new Set(list.map((address) => address.toLowerCase())).size > 1) found[key] = tooMany
+    // Hard limits, as the API's: To one address, Cc and Bcc five, so a business's email never goes out in bulk.
+    if (new Set(list.map((address) => address.toLowerCase())).size > most) found[key] = tooMany
     else if (bad) found[key] = translate('isnTAnEmailAddress', { bad: bad })
   }
   if (emails(to).length === 0) found.to = translate('addAtLeastOneEmailAddress')

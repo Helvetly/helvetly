@@ -67,6 +67,7 @@ const TITLES: Record<string, string> = {
   ai_automation_tokens_per_month: translate('monthlyAIAutomationAllowanceUsed'),
   automation_actions_per_month: translate('monthlyAutomationActionsUsed'),
   emails_per_month: translate('monthlyEmailAllowanceUsed'),
+  emails_per_day: translate('dailyEmailAllowanceUsed'),
 }
 
 export function UpgradePrompt() {

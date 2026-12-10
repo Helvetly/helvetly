@@ -65,12 +65,25 @@ type Message struct {
 	Calendar *ical.Calendar
 }
 
-// MaxAddressesPerField is the hard limit of every address field of a send a person fills in (To, Cc and Bcc each):
-// one, so a business's email can never go to many people at once.
-const MaxAddressesPerField = 1
+// The hard limits of a send a person fills in, so a business's email never goes to many people at once: To takes
+// one address, Cc and Bcc five each, and the same document is emailed again at most once in ResendWait.
+const (
+	MaxTo            = 1
+	MaxCopies        = 5
+	OneAddressOnly   = "Enter one address only."
+	AtMostFiveCopies = "Use at most 5 addresses."
+	ResendWait       = time.Hour
+	ResendTooSoon    = "This was emailed less than an hour ago. Send it again later."
+)
 
-// OneAddressOnly is the answer to a field with more than MaxAddressesPerField addresses.
-const OneAddressOnly = "Enter one address only."
+// AddressLimit is the most addresses a send field takes and the answer past it: To (a key ending in "to") one, Cc
+// and Bcc five.
+func AddressLimit(field string) (int, string) {
+	if strings.HasSuffix(field, "to") {
+		return MaxTo, OneAddressOnly
+	}
+	return MaxCopies, AtMostFiveCopies
+}
 
 type Attachment struct {
 	Name, ContentType string

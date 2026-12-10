@@ -1074,5 +1074,8 @@
   "None of the selected records changed.": "Aucun des éléments sélectionnés n’a été modifié.",
   "The credit note draft was created but not issued. Issue it on the invoice.": "Le brouillon d’avoir a été créé mais pas émis. Émettez-le depuis la facture.",
   "year must be a year from 2000 to 2100.": "year doit être une année de 2000 à 2100.",
-  "Enter one address only.": "Saisissez une seule adresse."
+  "Enter one address only.": "Saisissez une seule adresse.",
+  "Add at least one line.": "Ajoutez au moins une ligne.",
+  "Use at most 5 addresses.": "Saisissez au plus 5 adresses.",
+  "This was emailed less than an hour ago. Send it again later.": "Ce document a été envoyé par e-mail il y a moins d’une heure. Renvoyez-le plus tard."
 }

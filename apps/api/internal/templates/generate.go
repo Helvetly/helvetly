@@ -167,7 +167,7 @@ func (s *Service) generate(w http.ResponseWriter, r *http.Request, sess store.Se
 			into *[]string
 		}{{"delivery.to", strings.FieldsFunc(d.To, func(r rune) bool { return r == ',' || r == ';' }), &to},
 			{"delivery.cc", d.Cc, &cc}, {"delivery.bcc", d.Bcc, &bcc}} {
-			if msg := addresses(list.in, list.into); msg != "" {
+			if msg := addresses(list.key, list.in, list.into); msg != "" {
 				bad[list.key] = msg
 			}
 		}
@@ -341,9 +341,9 @@ func fileName(title string) string {
 	return strings.NewReplacer("/", "-", `\`, "-").Replace(title)
 }
 
-// addresses normalises a list of email addresses into into (at most mail.MaxAddressesPerField); the message says
-// what is wrong.
-func addresses(in []string, into *[]string) string {
+// addresses normalises a send field's email addresses into into (at most mail.AddressLimit); the message says what
+// is wrong.
+func addresses(field string, in []string, into *[]string) string {
 	for _, a := range in {
 		if strings.TrimSpace(a) == "" {
 			continue
@@ -356,8 +356,8 @@ func addresses(in []string, into *[]string) string {
 			*into = append(*into, v)
 		}
 	}
-	if len(*into) > mail.MaxAddressesPerField {
-		return mail.OneAddressOnly
+	if most, msg := mail.AddressLimit(field); len(*into) > most {
+		return msg
 	}
 	return ""
 }

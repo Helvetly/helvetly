@@ -395,7 +395,7 @@ func (e *env) trialing(ws, fp string, start time.Time) string {
 }
 
 // TestTrialGivesTheFullLimitsOfPro: a trial has Pro's own limits for its two included people (the offer has no trial
-// overrides), as paid Pro for one or two people has them, except email recipients (offer_trial_limits: 20).
+// overrides), as paid Pro for one or two people has them, and email recipients a day from offer_trial_limits.
 func TestTrialGivesTheFullLimitsOfPro(t *testing.T) {
 	e := newEnv(t, true)
 	owner := e.workspace()
@@ -407,7 +407,7 @@ func TestTrialGivesTheFullLimitsOfPro(t *testing.T) {
 	}
 	for l, want := range map[Limit]int64{Clients: 300, Invoices: 200, Quotes: 200, Expenses: 600, Signatures: 100, Storage: 10_000_000_000,
 		AITokens: 10_000_000, AICost: 6_000_000, "automation_actions_per_month": 3000, MaxSeats: 2,
-		Emails: trialEmails} {
+		Emails: 1000, EmailsPerDay: trialEmailsPerDay} {
 		if got := e.cap(owner.workspace, l); got != want { // Pro's 2 included people
 			t.Errorf("%s: %d, want %d", l, got, want)
 		}
@@ -424,8 +424,8 @@ func TestTrialGivesTheFullLimitsOfPro(t *testing.T) {
 	}
 }
 
-// trialEmails is the trial's email recipients that migration 20261210154510 added to helvetly-v2.
-const trialEmails = 20
+// trialEmailsPerDay is the trial's email recipients a day that migration 20261210154510 added to helvetly-v2.
+const trialEmailsPerDay = 25
 
 // TestTrialLimitsAddedToTheOfferApplyAtOnce: an operator's offer_trial_limits row changes a running trial's limit
 // without a new offer.
@@ -433,13 +433,39 @@ func TestTrialLimitsAddedToTheOfferApplyAtOnce(t *testing.T) {
 	e := newEnv(t, true)
 	owner := e.workspace()
 	e.trialing(owner.workspace, "fp_1", time.Now().Add(-time.Hour))
-	e.exec(`UPDATE offer_trial_limits SET value = 7 WHERE limit_key = $1`, string(Emails))
-	if got := e.cap(owner.workspace, Emails); got != 7 {
-		t.Fatalf("trial emails after the operator's change: %d, want 7", got)
+	e.exec(`UPDATE offer_trial_limits SET value = 7 WHERE limit_key = $1`, string(EmailsPerDay))
+	if got := e.cap(owner.workspace, EmailsPerDay); got != 7 {
+		t.Fatalf("trial emails a day after the operator's change: %d, want 7", got)
 	}
 	e.exec(`DELETE FROM offer_trial_limits`)
-	if got := e.cap(owner.workspace, Emails); got != 1000 { // Pro's 500 for each of its 2 included people
-		t.Fatalf("trial emails without an added limit: %d, want 1000", got)
+	if got := e.cap(owner.workspace, EmailsPerDay); got != Unlimited {
+		t.Fatalf("trial emails a day without an added limit: %d, want unlimited", got)
+	}
+}
+
+// TestTrialEmailsADay: a trial emails 25 recipients a UTC day (yesterday's do not count), the 26th is refused; a paid
+// plan has no daily cap.
+func TestTrialEmailsADay(t *testing.T) {
+	ctx := context.Background()
+	e := newEnv(t, true)
+	owner := e.workspace()
+	e.trialing(owner.workspace, "fp_1", time.Now().Add(-48*time.Hour))
+	month := time.Now().UTC().Format("2006-01")
+	e.exec(`INSERT INTO usage_events (workspace_id, resource, operation, params_hash, period, reserved, consumed, created_at, settled_at)
+		VALUES ($1, $2, 'yesterday', '', $3, 0, 20, now() - interval '1 day', now()), ($1, $2, 'today', '', $3, 0, 24, now(), now())`,
+		owner.workspace, string(Emails), month)
+	settle, err := e.svc.ReserveEmail(ctx, owner.workspace, 1, 0)
+	if err != nil {
+		t.Fatalf("the trial's 25th recipient today: %v", err)
+	}
+	settle(true)
+	if _, err := e.svc.ReserveEmail(ctx, owner.workspace, 1, 0); !denied(err) || !strings.Contains(err.Error(), "25 recipients a day") {
+		t.Fatalf("the 26th recipient today: %v", err)
+	}
+	paid := e.workspace()
+	e.subscribe(paid.workspace, "price_pm")
+	if got := e.cap(paid.workspace, EmailsPerDay); got != Unlimited {
+		t.Fatalf("a paid plan's emails a day: %d", got)
 	}
 }
 

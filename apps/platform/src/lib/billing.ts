@@ -488,6 +488,7 @@ const USAGE_LABELS: Record<string, string> = {
   invoices_per_month: translate('invoiceIssuesThisMonth'),
   engagements: translate('activeEngagements'),
   emails_per_month: translate('emailRecipientsThisMonth'),
+  emails_per_day: translate('emailRecipientsToday'),
   quotes_per_month: translate('quotesSentThisMonth'),
   automation_actions_per_month: translate('automationActionsThisMonth'),
   scheduled_events_per_month: translate('scheduledSessions'),

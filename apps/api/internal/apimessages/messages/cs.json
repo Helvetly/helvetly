@@ -1074,5 +1074,8 @@
   "None of the selected records changed.": "Žádný z vybraných záznamů se nezměnil.",
   "The credit note draft was created but not issued. Issue it on the invoice.": "Koncept dobropisu byl vytvořen, ale nebyl vystaven. Vystavte ho u faktury.",
   "year must be a year from 2000 to 2100.": "year musí být rok od 2000 do 2100.",
-  "Enter one address only.": "Zadejte pouze jednu adresu."
+  "Enter one address only.": "Zadejte pouze jednu adresu.",
+  "Add at least one line.": "Přidejte alespoň jednu položku.",
+  "Use at most 5 addresses.": "Zadejte nejvýše 5 adres.",
+  "This was emailed less than an hour ago. Send it again later.": "Toto bylo odesláno e-mailem před méně než hodinou. Odešlete to znovu později."
 }

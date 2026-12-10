@@ -129,6 +129,7 @@ func newEnv(t *testing.T) *env {
 	}
 	e := &env{t: t, st: st, raw: raw, files: &fakeStorage{objects: map[string][]byte{}}, mail: &fakeMailer{}}
 	e.svc = New(st, a, e.files, e.mail, discard)
+	e.svc.resendWait = 0 // TestResendWaitsAnHour turns it on
 	appr := approvals.New(st, a)
 	e.svc.SetApprovals(appr)
 	mux := http.NewServeMux()
@@ -798,14 +799,15 @@ func TestSendRecordedAfterClientDisconnects(t *testing.T) {
 	}
 }
 
-// Bcc is validated like Cc (To, Cc and Bcc take one address each), loses the address already in To or Cc, goes to the mailer as hidden copies and is
+// Bcc is validated like Cc (To takes one address, Cc and Bcc five each), loses the addresses already in To or Cc, goes to the mailer as hidden copies and is
 // kept with the delivery.
 func TestSendBcc(t *testing.T) {
 	e := newEnv(t)
 	b, clientID := e.ready()
 	inv := e.issued(b, clientID, nil)
 	path := "/api/v1/invoices/" + inv.ID + "/send"
-	two := []string{"x0@kunde.ch", "x1@kunde.ch"} // one address per field, a hard limit
+	two := []string{"x0@kunde.ch", "x1@kunde.ch"}                                                             // To takes one address
+	six := []string{"x0@kunde.ch", "x1@kunde.ch", "x2@kunde.ch", "x3@kunde.ch", "x4@kunde.ch", "x5@kunde.ch"} // Cc and Bcc five
 	for _, tc := range []struct {
 		name    string
 		body    map[string]any
@@ -819,8 +821,9 @@ func TestSendBcc(t *testing.T) {
 		{name: "cc repeating to dropped", body: map[string]any{"cc": []string{"ap@kunde.ch"}, "bcc": []string{"audit@muster.ch"}},
 			wantCc: []string{}, wantBcc: []string{"audit@muster.ch"}},
 		{name: "invalid address", body: map[string]any{"bcc": []string{"nope"}}, field: "bcc"},
-		{name: "two in bcc", body: map[string]any{"bcc": two}, field: "bcc"},
-		{name: "two in cc", body: map[string]any{"cc": two}, field: "cc"},
+		{name: "five in bcc", body: map[string]any{"bcc": six[1:]}, wantCc: []string{}, wantBcc: six[1:]},
+		{name: "six in bcc", body: map[string]any{"bcc": six}, field: "bcc"},
+		{name: "six in cc", body: map[string]any{"cc": six}, field: "cc"},
 		{name: "two in to", body: map[string]any{"to": two}, field: "to"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -843,5 +846,28 @@ func TestSendBcc(t *testing.T) {
 				t.Fatalf("delivery: %+v", d)
 			}
 		})
+	}
+}
+
+// TestResendWaitsAnHour: a person emails the same invoice again at most once an hour; marking it sent does not count,
+// and an hour after the last email it goes again.
+func TestResendWaitsAnHour(t *testing.T) {
+	e := newEnv(t)
+	e.svc.resendWait = mail.ResendWait
+	b, clientID := e.ready()
+	inv := e.issued(b, clientID, nil)
+	path := "/api/v1/invoices/" + inv.ID + "/send"
+	e.do(b, "POST", path, map[string]any{}, http.StatusOK, nil)
+	sent := len(e.mail.sent)
+	e.fails(b, "POST", path, map[string]any{}, http.StatusTooManyRequests, "resend_too_soon")
+	if len(e.mail.sent) != sent {
+		t.Fatal("a refused resend went out")
+	}
+	if _, err := e.raw.Exec(t.Context(), `UPDATE invoice_deliveries SET sent_at = sent_at - interval '61 minutes' WHERE invoice_id = $1`, inv.ID); err != nil {
+		t.Fatal(err)
+	}
+	e.do(b, "POST", path, map[string]any{}, http.StatusOK, nil)
+	if len(e.mail.sent) != sent+1 {
+		t.Fatalf("an hour later: %d emails", len(e.mail.sent))
 	}
 }

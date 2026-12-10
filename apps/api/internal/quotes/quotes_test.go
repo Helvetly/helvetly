@@ -114,6 +114,7 @@ func newEnv(t *testing.T) *env {
 	inv.SetNow(func() time.Time { return fixedNow })
 	e.svc = New(st, a, inv, e.files, e.mail, discard)
 	e.svc.now = func() time.Time { return fixedNow }
+	e.svc.resendWait = 0 // TestQuoteResendWaitsAnHour turns it on
 	ap := approvals.New(st, a)
 	e.svc.SetApprovals(ap)
 	mux := http.NewServeMux()
@@ -222,6 +223,39 @@ func line(qty, price string) map[string]any {
 
 func (e *env) draft(b *browser, clientID string) store.Quote {
 	return e.quote(b, "POST", "/api/v1/quotes", map[string]any{"client_id": clientID, "lines": []any{line("2", "100.00")}}, http.StatusCreated)
+}
+
+// TestEmptyQuoteIsNeverSent: a quote without lines, or with a line without a description, is refused
+// before it gets a number, a PDF or an email, emailed or only marked as sent.
+func TestEmptyQuoteIsNeverSent(t *testing.T) {
+	e := newEnv(t)
+	b := e.workspace()
+	c := e.client(b)
+	blank := line("1", "0")
+	blank["description"] = " "
+	for _, tc := range []struct {
+		name   string
+		lines  []any
+		fields []string
+	}{
+		{"no lines", []any{}, []string{"lines"}},
+		{"a line without description", []any{blank}, []string{"lines.0.description"}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			q := e.quote(b, "POST", "/api/v1/quotes", map[string]any{"client_id": c, "lines": tc.lines}, http.StatusCreated)
+			for _, body := range []map[string]any{{"email": false}, {}} {
+				for _, field := range tc.fields {
+					e.fails(b, "POST", "/api/v1/quotes/"+q.ID+"/send", body, http.StatusUnprocessableEntity, "validation_failed", field)
+				}
+			}
+			if got := e.quote(b, "GET", "/api/v1/quotes/"+q.ID, nil, http.StatusOK); got.Status != "draft" || got.Number != nil || got.PDFKey != nil {
+				t.Fatalf("a refused quote changed: %+v", got)
+			}
+			if len(e.mail.sent) != 0 {
+				t.Fatalf("emailed: %v", e.mail.sent)
+			}
+		})
+	}
 }
 
 func TestDrafts(t *testing.T) {
@@ -472,7 +506,7 @@ func TestClientDecision(t *testing.T) {
 		t.Fatalf("%d notifications: %s", n, data)
 	}
 
-	late := e.quote(b, "POST", "/api/v1/quotes", map[string]any{"client_id": c, "issue_date": "2026-10-01"}, http.StatusCreated)
+	late := e.quote(b, "POST", "/api/v1/quotes", map[string]any{"client_id": c, "issue_date": "2026-10-01", "lines": []any{line("1", "10.00")}}, http.StatusCreated)
 	e.quote(b, "POST", "/api/v1/quotes/"+late.ID+"/send", map[string]any{"email": false}, http.StatusOK)
 	if _, err := decide(late.ID, c, true, nil); err == nil || !strings.Contains(err.Error(), "expired") {
 		t.Fatalf("expired accepted by the client: %v", err)
@@ -634,5 +668,30 @@ func TestRefusedEmailLeavesOnlyCommittedQuotePDFs(t *testing.T) {
 	e.quote(b, "POST", path, map[string]any{"email": false}, 200)
 	if len(e.files.objects) != 2 || len(e.revisions(b, quote.ID, 200)) != 2 {
 		t.Fatal("retry did not file exactly one PDF per sent revision")
+	}
+}
+
+// TestQuoteResendWaitsAnHour: a person emails the same quote again at most once an hour; marking it sent without an
+// email is not held back and does not start the hour.
+func TestQuoteResendWaitsAnHour(t *testing.T) {
+	e := newEnv(t)
+	e.svc.resendWait = mail.ResendWait
+	b := e.workspace()
+	q := e.draft(b, e.client(b))
+	path := "/api/v1/quotes/" + q.ID + "/send"
+	e.quote(b, "POST", path, map[string]any{"email": false}, http.StatusOK)
+	e.quote(b, "POST", path, map[string]any{}, http.StatusOK)
+	sent := len(e.mail.sent)
+	e.fails(b, "POST", path, map[string]any{}, http.StatusTooManyRequests, "resend_too_soon", "")
+	e.quote(b, "POST", path, map[string]any{"email": false}, http.StatusOK)
+	if len(e.mail.sent) != sent {
+		t.Fatal("a refused resend went out")
+	}
+	if _, err := e.pool.Exec(t.Context(), `UPDATE quotes SET emailed_at = emailed_at - interval '61 minutes' WHERE id = $1`, q.ID); err != nil {
+		t.Fatal(err)
+	}
+	e.quote(b, "POST", path, map[string]any{}, http.StatusOK)
+	if len(e.mail.sent) != sent+1 {
+		t.Fatalf("an hour later: %d emails", len(e.mail.sent))
 	}
 }

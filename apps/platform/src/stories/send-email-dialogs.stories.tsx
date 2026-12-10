@@ -482,9 +482,9 @@ export const InvoiceAttachmentsTooLarge: Story = {
   },
 }
 
-/** To, Cc and Bcc take one address each, a hard limit as the API's: a second address in any of them is refused
- * before anything goes out. */
-export const RecipientsOneAddressEach: Story = {
+/** To takes one address, Cc and Bcc five each, hard limits as the API's: a second address in To is refused before
+ * anything goes out. */
+export const RecipientLimits: Story = {
   render: () => (
     <div className="grid max-w-md gap-4 p-6">
       <RecipientFields
