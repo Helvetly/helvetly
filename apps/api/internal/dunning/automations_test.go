@@ -12,11 +12,12 @@ import (
 	"helvetly.com/api/internal/store"
 )
 
-// actions is the workspace's automatic actions in the month of the job's clock.
+// actions is the workspace's automatic actions from the month of the earliest tick (tickAt(0)) through the month of
+// the job's clock: ticks days apart may fall in two months, and each action counts in its own.
 func (e *env) actions(ws string) store.PeriodUsage {
 	e.t.Helper()
-	p := store.UsagePeriod(e.svc.now())
-	u, err := e.st.UsageInPeriods(context.Background(), ws, store.AutomationActions, p, p)
+	from := store.UsagePeriod(time.Now().AddDate(0, 0, 10))
+	u, err := e.st.UsageInPeriods(context.Background(), ws, store.AutomationActions, from, store.UsagePeriod(e.svc.now()))
 	if err != nil {
 		e.t.Fatal(err)
 	}
@@ -111,7 +112,7 @@ func TestRemindersPauseAtTheLimitAndNeverChaseAPaidInvoice(t *testing.T) {
 	if st := e.status(b, open); len(st.Notices) != 1 {
 		t.Fatalf("the open invoice: %+v", st.Notices)
 	}
-	if u := e.actions(b.workspace); u.Total() != 3001 {
+	if u := e.actions(b.workspace); u.Total() != int64(3000*len(months)+1) {
 		t.Fatalf("used %+v", u)
 	}
 }
