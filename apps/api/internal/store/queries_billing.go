@@ -142,6 +142,14 @@ func (q Q) PlansLapsed(ctx context.Context, now time.Time) ([]string, error) {
 		WHERE w.deleted_at IS NULL AND b.status IN ('active', 'trialing', 'past_due') AND b.plan_expires_at <= $1`, now)
 }
 
+// SwitchSubscription points the workspace's record from one subscription to another (billing unmanage) while it is
+// still the from one; the other fields follow with the new one's webhook. False when the record holds another.
+func (q Q) SwitchSubscription(ctx context.Context, workspaceID, from, to string, now time.Time) (bool, error) {
+	tag, err := q.db.Exec(ctx, `UPDATE workspace_billing SET stripe_subscription_id = $3, updated_at = $4
+		WHERE workspace_id = $1 AND stripe_subscription_id = $2`, workspaceID, from, to, now)
+	return tag.RowsAffected() == 1, err
+}
+
 // RecordStripeEvent reports false when the event was recorded before (Stripe delivers at least once).
 func (q Q) RecordStripeEvent(ctx context.Context, id, typ string, now time.Time) (bool, error) {
 	tag, err := q.db.Exec(ctx, `INSERT INTO stripe_events (id, type, received_at) VALUES ($1, $2, $3) ON CONFLICT DO NOTHING`,

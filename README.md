@@ -333,7 +333,9 @@ only its pool (Heidi's chat or the automation pool), lasts 3 months from payment
 its tokens and is spent only beyond the plan's monthly allowance of that pool, the soonest-expiring pack first, across
 months. With `STRIPE_MANAGED_PAYMENTS=true`, Checkout uses
 Stripe Managed Payments (Stripe is the merchant of record); the products then need an eligible tax code such as
-`txcd_10103001`.
+`txcd_10103001`. Stripe can't turn it off on a subscription: `helvetly billing unmanage -workspace ID [-apply]`
+(`DATABASE_URL`, `STRIPE_SECRET_KEY`) replaces one with a subscription of the same price, card and forever coupons,
+first billed at the old one's period end, which then ends (dry run without `-apply`).
 
 ## Known limitations
 

@@ -396,7 +396,8 @@ func otherLive(b store.Billing, sub subscription) bool {
 // settleDuplicate keeps one subscription per workspace. A live one arriving while another is live on record (two
 // checkouts, both paid) is cancelled at Stripe, its unused time credited to the customer's balance (which pays the
 // kept one's next invoices). When the one on record turns out to have ended at Stripe (its event lost), that is
-// applied first and sub takes its place.
+// applied first and sub takes its place. The one billing unmanage replaced (the kept one's migrated_from) is left to
+// end at its period's end, its period paid for.
 func (s *Service) settleDuplicate(ctx context.Context, sub subscription) error {
 	ws := sub.Metadata["workspace_id"]
 	if ws == "" || !live(sub.Status) {
@@ -415,6 +416,9 @@ func (s *Service) settleDuplicate(ctx context.Context, sub subscription) error {
 			return err
 		}
 		return s.apply(ctx, sub, event{})
+	}
+	if kept.Metadata["migrated_from"] == sub.ID {
+		return nil
 	}
 	s.log.WarnContext(ctx, "cancelling a second live subscription, unused time credited", "workspace", ws, "kept", kept.ID,
 		"cancelled", sub.ID)
