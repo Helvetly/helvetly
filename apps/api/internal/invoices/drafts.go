@@ -283,6 +283,9 @@ func wrote(ctx context.Context, q store.Q, sess store.Session, id string) error 
 }
 
 func saveDraft(ctx context.Context, q store.Q, sess store.Session, inv store.Invoice, now time.Time) error {
+	if len(inv.Lines) == 0 {
+		return validationFailed(map[string]string{"lines": "Add at least one line."})
+	}
 	if err := q.SaveDraft(ctx, sess.Workspace.ID, inv, now); err != nil {
 		return err
 	}

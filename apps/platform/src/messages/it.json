@@ -399,6 +399,7 @@
   "approve": "Approva ",
   "approvedNetTaxRates": "Aliquote saldo approvate",
   "apr": "Apr",
+  "invoiceDraftNeedsLine": "Aggiungi almeno una riga per salvare la bozza.",
   "previewNeedsClientAndLine": "Aggiungi il destinatario e almeno una riga: poi compare il PDF.",
   "priceAtMost": "Al massimo 100’000’000.00",
   "aPriceLike12000": "Un prezzo come 120,00",

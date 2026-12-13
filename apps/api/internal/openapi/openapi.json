@@ -9490,10 +9490,11 @@
             "items": {
               "$ref": "#/components/schemas/InvoiceLineInput"
             },
+            "minItems": 1,
             "maxItems": 200
           }
         },
-        "required": ["client_id"],
+        "required": ["client_id", "lines"],
         "description": "A draft invoice. Omitted fields take the workspace's and client's defaults; unknown fields are refused (400).",
         "examples": [
           {
@@ -11528,11 +11529,12 @@
             "items": {
               "$ref": "#/components/schemas/InvoiceLineInput"
             },
+            "minItems": 1,
             "maxItems": 200
           }
         },
         "required": [],
-        "description": "Fields to change on a draft; send only what changes, omitted fields stay as they are. `lines` replaces all lines. A draft keeps its kind (not accepted here) and a credit note, debit note or correction keeps its client, currency and VAT mode (422). Unknown fields are refused (400).",
+        "description": "Fields to change on a draft; send only what changes, omitted fields stay as they are. `lines` replaces all lines. The resulting draft must contain at least one line. A draft keeps its kind (not accepted here) and a credit note, debit note or correction keeps its client, currency and VAT mode (422). Unknown fields are refused (400).",
         "examples": [
           {
             "due_date": "2026-12-15",

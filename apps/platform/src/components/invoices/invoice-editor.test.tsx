@@ -42,6 +42,23 @@ const sampleInvoice = (change: Partial<Invoice> = {}) =>
     ...change,
   })
 
+const workshopLines: Invoice['lines'] = [
+  {
+    id: 'lin_1',
+    position: 1,
+    description: 'Workshop',
+    quantity: '2',
+    unit: null,
+    unit_price: '1450.00',
+    discount_percent: '0',
+    vat_category: 'S',
+    vat_rate: '8.1',
+    vat_exemption_code: null,
+    vat_exemption_reason: null,
+    amount: '2900.00',
+  },
+]
+
 const clients = [
   sampleClient(),
   sampleClient({
@@ -156,13 +173,20 @@ test('typing a buyer only searches the settled term and hides earlier selectable
   expect(screen.queryByRole('option', { name: /Alpenglow/ })).toBeNull()
 })
 
-test('picking a client starts a draft; typing autosaves it and totals come from the server', async () => {
+test('autosave waits for a client and a line, and totals come from the server', async () => {
   renderEditor()
   // The picker is open from the start: the client is the first thing an invoice needs.
   await pick('Alpenglow')
   expect(
     screen.getByRole('button', { name: /^Alpenglow Studio GmbH.*Change$/ }),
   ).toBeInTheDocument()
+
+  expect(screen.getByText('Add at least one line to save the draft.')).toBeInTheDocument()
+  // Wait past the editor's autosave delay with just the client selected.
+  await act(async () => {
+    await new Promise((resolve) => setTimeout(resolve, 800))
+  })
+  expect(requests.some((r) => r.method === 'POST' && r.path === '/api/v1/invoices')).toBe(false)
 
   await userEvent.type(screen.getByLabelText('Line 1 description'), 'Workshop')
   await userEvent.clear(screen.getByLabelText('Line 1 quantity'))
@@ -316,33 +340,10 @@ test('issuing a draft for a draft client lists every reason with a way to fix it
   expect(push).not.toHaveBeenCalled()
 })
 
-test('"Show me" on a no-lines reason focuses the first line description', async () => {
-  server.use(
-    http.post('/api/v1/invoices/:id/issue', () =>
-      HttpResponse.json(
-        {
-          error: {
-            code: 'cannot_issue',
-            message: 'This document cannot be issued yet.',
-            details: {
-              reasons: [{ code: 'no_lines', field: 'lines', message: 'Add at least one line.' }],
-            },
-          },
-        },
-        { status: 422 },
-      ),
-    ),
-  )
+test('trying to issue without lines focuses the first line description', async () => {
   renderEditor()
   await pick('Alpenglow')
   await userEvent.click(screen.getByRole('button', { name: 'Issue invoice' }))
-  await userEvent.click(
-    within(await screen.findByRole('dialog', {}, { timeout: 3000 })).getByRole('button', {
-      name: 'Issue invoice',
-    }),
-  )
-  const alert = await screen.findByRole('alert', {}, { timeout: 3000 })
-  await userEvent.click(within(alert).getByRole('button', { name: /Show me/ }))
   await waitFor(() => expect(screen.getByLabelText('Line 1 description')).toHaveFocus())
 })
 
@@ -376,6 +377,7 @@ test('a QR bill that cannot apply is shown off with why, and the saved choice is
         data: sampleInvoice({
           id: 'inv_9',
           client_id: 'cli_1',
+          lines: workshopLines,
           payment_methods: { qr_bill: true, revolut: false },
         }),
       }),
@@ -434,7 +436,7 @@ test('ticking a paid prepayment saves its id and deducts it in the totals', asyn
       })
     }),
     http.get('/api/v1/invoices/inv_9', () =>
-      HttpResponse.json({ data: sampleInvoice({ id: 'inv_9', lines: [] }) }),
+      HttpResponse.json({ data: sampleInvoice({ id: 'inv_9', lines: workshopLines }) }),
     ),
     http.patch('/api/v1/invoices/inv_9', async ({ request }) => {
       patched = await request.json()

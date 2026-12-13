@@ -399,6 +399,7 @@
   "approve": "Approuver ",
   "approvedNetTaxRates": "Taux de la dette fiscale nette approuvés",
   "apr": "Avr",
+  "invoiceDraftNeedsLine": "Ajoutez au moins une ligne pour enregistrer le brouillon.",
   "previewNeedsClientAndLine": "Ajoutez le destinataire et au moins une ligne : le PDF s’affiche ensuite.",
   "priceAtMost": "Au plus 100’000’000.00",
   "aPriceLike12000": "Un prix comme 120,00",

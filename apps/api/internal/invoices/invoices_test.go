@@ -425,6 +425,8 @@ func TestDrafts(t *testing.T) {
 			http.StatusBadRequest, nil},
 		{"no client", map[string]any{}, http.StatusUnprocessableEntity, []string{"client_id"}},
 		{"other workspace's client", map[string]any{"client_id": "cli_nope"}, http.StatusUnprocessableEntity, []string{"client_id"}},
+		{"missing lines", map[string]any{"client_id": clientID}, http.StatusUnprocessableEntity, []string{"lines"}},
+		{"empty lines", map[string]any{"client_id": clientID, "lines": []any{}}, http.StatusUnprocessableEntity, []string{"lines"}},
 		{"bad numbers", map[string]any{"client_id": clientID, "discount_percent": "101", "lines": []any{
 			map[string]any{"description": "", "quantity": "0", "unit_price": "1.001", "vat_category": "S", "vat_rate": "0"},
 			map[string]any{"description": "x", "quantity": "-1", "unit_price": "1", "vat_category": "E", "vat_rate": "8.1"}}},
@@ -457,6 +459,8 @@ func TestDrafts(t *testing.T) {
 	if pv.Data.PayableTotal != "10.80" || pv.Data.RoundingAmount != "-0.01" {
 		t.Fatalf("preview without description: %+v", pv.Data)
 	}
+	e.fails(b, "PATCH", "/api/v1/invoices/"+inv.ID, map[string]any{"lines": []any{}},
+		http.StatusUnprocessableEntity, "validation_failed", "lines")
 	upd := e.invoice(b, "PATCH", "/api/v1/invoices/"+inv.ID, map[string]any{"vat_mode": "none", "reference": "PO-1"}, http.StatusOK)
 	if upd.VATMode != "none" || upd.Lines[1].VATCategory != "O" || upd.Total != "225.00" {
 		t.Fatalf("patched: %+v", upd)
