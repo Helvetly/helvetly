@@ -51,6 +51,10 @@ func TestGolden(t *testing.T) {
 			UID: "soc_one@app.helvetly.com", Start: start, End: start.Add(time.Hour), Summary: "First meeting",
 			Organizer: org, Attendees: client,
 		}}}},
+		{"one-off-rsvp", Calendar{Method: Request, Stamp: stamp, Events: []Event{{
+			UID: "soc_one@app.helvetly.com", Start: start, End: start.Add(time.Hour), Summary: "First meeting",
+			Organizer: &Person{Name: org.Name, Email: "reply+wsp_x.0123456789abcdef@in.helvetly.com"}, Attendees: client, RSVP: true,
+		}}}},
 		{"series-request", Calendar{Method: Request, Stamp: stamp, Events: []Event{series}}},
 		{"occurrence-update", Calendar{Method: Request, Stamp: stamp, Events: []Event{{
 			UID: series.UID, Sequence: 3, Zone: zurich, RecurrenceID: start.AddDate(0, 0, 14),

@@ -123,6 +123,11 @@ func TestBuildCalendar(t *testing.T) {
 		cal.Events[0].Organizer.Email != "office@muster.example" {
 		t.Fatalf("the ORGANIZER is From, the caller's calendar untouched:\n%s", ics)
 	}
+	reply := build(from, Message{To: []string{"a@example.com"}, Subject: "Invitation", Text: "Hi", HTML: "<p>Hi</p>", Calendar: cal,
+		Organizer: "reply+wsp_x.0123@in.helvetly.com"}, "https://app.example.com", time.Now())
+	if s := string(reply); !strings.Contains(s, "From: \"Muster AG\" <no-reply@helvetly.local>") || !strings.Contains(s, "reply+wsp_x.0123@in.helvetly.com") {
+		t.Fatalf("Organizer replaces only the calendar's ORGANIZER address:\n%s", s)
+	}
 	msg, err := mail.ReadMessage(bytes.NewReader(raw))
 	if err != nil {
 		t.Fatal(err)

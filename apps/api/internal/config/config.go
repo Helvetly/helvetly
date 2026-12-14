@@ -79,7 +79,22 @@ type Config struct {
 	Calendars Calendars
 	// Zoom: members' own Zoom accounts make the meetings of online sessions; off without its client.
 	Zoom Zoom
+	// Inbound: clients' calendar replies to session invitations, received through Resend; off without its settings.
+	Inbound Inbound
 }
+
+// Inbound receives clients' answers (accept, decline, maybe) to session invitations: the invitation's ORGANIZER is
+// reply+<token>@Domain, Resend receives that domain's mail and posts email.received to /api/webhooks/resend. Secrets
+// are never logged.
+type Inbound struct {
+	Domain        string // INBOUND_EMAIL_DOMAIN, e.g. in.helvetly.com
+	APIKey        string // RESEND_API_KEY: reads the received emails
+	WebhookSecret string // RESEND_WEBHOOK_SECRET: whsec_…, signs the webhook (Svix)
+	// APIURL replaces https://api.resend.com: tests only (RESEND_API_URL).
+	APIURL string
+}
+
+func (i Inbound) Enabled() bool { return i.Domain != "" }
 
 // Zoom is the OAuth client of a Zoom Marketplace general app (user-managed). Secrets are never logged.
 type Zoom struct {
@@ -581,6 +596,21 @@ func Load() (Config, error) {
 		if u, err := url.Parse(v); v != "" && (err != nil || u.Host == "" || (u.Scheme != "https" && (u.Scheme != "http" || !localHost(u.Hostname())))) {
 			fail("%s must be an https URL (http only on a local host), got %q", key, v)
 		}
+	}
+	c.Inbound = Inbound{Domain: strings.ToLower(env("INBOUND_EMAIL_DOMAIN", "")), APIKey: env("RESEND_API_KEY", ""),
+		WebhookSecret: env("RESEND_WEBHOOK_SECRET", ""), APIURL: strings.TrimSuffix(env("RESEND_API_URL", "https://api.resend.com"), "/")}
+	switch in := c.Inbound; {
+	case (in.Domain == "") != (in.APIKey == "") || (in.Domain == "") != (in.WebhookSecret == ""):
+		fail("INBOUND_EMAIL_DOMAIN, RESEND_API_KEY and RESEND_WEBHOOK_SECRET: set all three or none")
+	case in.Domain != "" && !targetHost.MatchString(in.Domain):
+		fail("INBOUND_EMAIL_DOMAIN must be a domain such as in.helvetly.com, got %q", in.Domain)
+	case in.Domain != "" && !strings.HasPrefix(in.WebhookSecret, "whsec_"):
+		fail("RESEND_WEBHOOK_SECRET must be the webhook's signing secret (whsec_…)")
+	case strings.ContainsAny(in.APIKey+in.WebhookSecret, " \t\r\n"):
+		fail("RESEND_API_KEY and RESEND_WEBHOOK_SECRET must not contain whitespace")
+	}
+	if u, err := url.Parse(c.Inbound.APIURL); err != nil || u.Host == "" || (u.Scheme != "https" && (u.Scheme != "http" || !localHost(u.Hostname()))) {
+		fail("RESEND_API_URL must be an https URL (http only on a local host), got %q", c.Inbound.APIURL)
 	}
 	if c.Calendars.Fake && !c.DevSignIn {
 		fail("HELVETLY_E2E_FAKE_CALENDARS is for tests only: it needs AUTH_DEV_SIGNIN on a local origin")

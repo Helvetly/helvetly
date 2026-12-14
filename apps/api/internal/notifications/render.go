@@ -150,7 +150,7 @@ func words(r reader, event string, d data) message {
 		return message{title: r.t(event+".title", "client", d.s("client_name"), "number", or(d.s("quote_number"), r.t("noNumber"))),
 			body: body, href: "/quotes?" + url.Values{"id": {d.s("quote_id")}}.Encode()}
 	case "scheduling.booked", "scheduling.booking_requested", "scheduling.cancel_requested", "scheduling.reschedule_requested",
-		"scheduling.cancelled_by_client", "scheduling.proposal_answered", "scheduling.event_detached":
+		"scheduling.cancelled_by_client", "scheduling.proposal_answered", "scheduling.event_detached", "scheduling.client_replied":
 		return schedulingWords(r, event, d)
 	case "scheduling.calendar_disconnected":
 		m := message{title: r.t("scheduling.calendar_disconnected.title", "provider", d.s("provider")),
@@ -382,6 +382,26 @@ func schedulingWords(r reader, event string, d data) message {
 		m.body = withCancelDetails(r, m.body, d)
 	case "scheduling.proposal_answered":
 		m.title = r.t(event+".title", append(who, "answer", d.s("answer"))...)
+	case "scheduling.client_replied":
+		answer := d.s("answer")
+		m.title = r.t(event+".title", append(who, "answer", answer)...)
+		if batch {
+			m.title = r.t(event+".batchTitle", "client", d.s("client_name"), "answer", answer, "count", d.s("count"))
+			m.body = r.t("sessions", "count", d.s("count"))
+		}
+		switch {
+		case answer != "declined":
+			m.body += " · " + r.t(event+".tentative")
+		case d.s("pending_count") == "0":
+			m.body += " · " + r.t("scheduling.cancelled_by_client.body")
+		case d.s("late") == "true":
+			m.body += " · " + r.t("scheduling.cancel_requested.late")
+		default:
+			m.body += " · " + r.t(event+".waiting")
+		}
+		if reason := d.s("reason"); reason != "" {
+			m.body += " · “" + reason + "”"
+		}
 	case "scheduling.event_detached":
 		m.title = r.t(event+".title", "provider", d.s("provider"))
 		m.body = r.t("scheduling.event_detached.body")

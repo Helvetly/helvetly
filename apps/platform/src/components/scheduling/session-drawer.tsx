@@ -718,6 +718,12 @@ function SessionDetails({
             <RecordLink href={`/clients?id=${encodeURIComponent(occurrence.client.id)}`}>
               {occurrence.client.name}
             </RecordLink>
+            {occurrence.client_reply && (
+              <span className="text-muted-foreground">
+                {' · '}
+                {translate('schedClientReply', { status: occurrence.client_reply.status })}
+              </span>
+            )}
           </Row>
           {occurrence.participant && (
             <Row icon={User} label={translate('schedParticipant')}>

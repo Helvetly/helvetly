@@ -627,6 +627,7 @@
   "SELECT id, title, number::text, '', unit, NULL, NULL FROM engagements WHERE workspace_id = $1 AND id = ANY ($2)": "SELECT id, title, number::text, '', unit, NULL, NULL FROM engagements WHERE workspace_id = $1 AND id = ANY ($2)",
   "STRIPE_CONNECT_WEBHOOK_SECRET must be a Stripe signing secret (whsec_…)": "STRIPE_CONNECT_WEBHOOK_SECRET musí být podpisový klíč Stripe (whsec_…)",
   "STRIPE_PUBLISHABLE_KEY must be a Stripe publishable key (pk_…)": "STRIPE_PUBLISHABLE_KEY musí být veřejný klíč Stripe (pk_…)",
+  "RESEND_WEBHOOK_SECRET must be the webhook's signing secret (whsec_…)": "RESEND_WEBHOOK_SECRET musí být podpisový klíč webhooku (whsec_…).",
   "STRIPE_SECRET_KEY must be a Stripe secret or restricted key (sk_… or rk_…)": "STRIPE_SECRET_KEY musí být tajný klíč nebo klíč s omezeným přístupem Stripe (sk_… nebo rk_…)",
   "STRIPE_WEBHOOK_SECRET is required with STRIPE_SECRET_KEY (whsec_…, from `docker compose logs stripe` or the dashboard; several separated by commas)": "Při použití STRIPE_SECRET_KEY je povinný STRIPE_WEBHOOK_SECRET (whsec_… z výstupu `docker compose logs stripe` nebo z administrace Stripe. Více klíčů oddělte čárkami)",
   "Sales tax applies to businesses in the United States.": "Daň z prodeje se vztahuje na firmy ve Spojených státech.",

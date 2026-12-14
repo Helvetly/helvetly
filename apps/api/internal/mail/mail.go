@@ -63,6 +63,9 @@ type Message struct {
 	// the text and HTML, so mail clients offer to add, update or remove the event, and invite.ics for the clients that
 	// only read attachments. Its ORGANIZER is the From address (organize), named as the events name it.
 	Calendar *ical.Calendar
+	// Organizer replaces From's address as the calendar's ORGANIZER: the calendar-reply address on Helvetly's own
+	// receiving subdomain, so a client's answer comes back to the app. Empty = From's.
+	Organizer string
 }
 
 // The hard limits of a send a person fills in, so a business's email never goes to many people at once: To takes
@@ -258,7 +261,9 @@ func build(from *mail.Address, m Message, publicURL string, now time.Time) []byt
 	hdr("MIME-Version", "1.0")
 	var ics []byte
 	if m.Calendar != nil {
-		ics = organize(*m.Calendar, &sender)
+		org := sender
+		org.Address = cmp.Or(headerSafe(m.Organizer), org.Address)
+		ics = organize(*m.Calendar, &org)
 		m.Attachments = append(slices.Clip(m.Attachments), Attachment{Name: "invite.ics", ContentType: "application/ics", Data: ics})
 	}
 	mixed := "helvetly-mixed-" + rand.Text()

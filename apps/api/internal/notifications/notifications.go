@@ -62,6 +62,7 @@ var Events = []event{
 	{"scheduling.cancel_requested", "scheduling", true, true},
 	{"scheduling.reschedule_requested", "scheduling", true, true},
 	{"scheduling.cancelled_by_client", "scheduling", true, true},
+	{"scheduling.client_replied", "scheduling", true, true},
 	{"scheduling.proposal_answered", "scheduling", true, true},
 	{"scheduling.calendar_disconnected", "scheduling", true, true},
 	{"scheduling.event_detached", "scheduling", true, false},
@@ -223,6 +224,7 @@ var needsYou = map[string]bool{
 	"vat.return_due": true, "import.ready": true, "import.failed": true, "documents.zip_ready": true,
 	"approval.requested": true, "approval.approved": true, "approval.rejected": true,
 	"scheduling.booking_requested": true, "scheduling.cancel_requested": true, "scheduling.reschedule_requested": true,
+	"scheduling.client_replied":        true,
 	"scheduling.calendar_disconnected": true, "scheduling.event_detached": true,
 }
 

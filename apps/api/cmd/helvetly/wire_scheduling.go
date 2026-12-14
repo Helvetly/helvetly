@@ -17,6 +17,9 @@ func wireScheduling(ctx context.Context, bg *jobs, db *store.Store, a *auth.Serv
 	portal scheduling.PortalURLs, brands func(context.Context, string) (mail.Brand, error), cfg config.Config) *scheduling.Service {
 	svc := scheduling.New(db, a, inv, cfg.SecretKey, cfg.PublicURL, cfg.PortalURL, slog.Default())
 	svc.SetCalendar(cal)
+	if cfg.Inbound.Enabled() {
+		svc.SetReplies(cfg.Inbound.Domain)
+	}
 	emails := scheduling.NewEmails(svc, m, portal, brands)
 	svc.SetNotifier(emails)
 	bg.Go(ctx, "scheduling reminders", emails.RunReminders)  // every minute: due reminders to clients and hosts

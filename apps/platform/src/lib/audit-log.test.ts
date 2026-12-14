@@ -249,6 +249,16 @@ describe('eventSentence', () => {
       'Calendar events connected as 12 sessions',
     ],
     [
+      'a client declining a series in their calendar',
+      {
+        kind: 'scheduling.calendar_replied',
+        subject_type: 'scheduling',
+        subject: null,
+        payload: { answer: 'declined', sessions: 3, by: 'client', via: 'calendar_reply' },
+      },
+      'Client declined 3 sessions in their calendar',
+    ],
+    [
       'an unknown kind',
       { kind: 'something.new', category: 'settings', subject: null },
       'Entry recorded',

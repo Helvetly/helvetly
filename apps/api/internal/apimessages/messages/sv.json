@@ -627,6 +627,7 @@
   "SELECT id, title, number::text, '', unit, NULL, NULL FROM engagements WHERE workspace_id = $1 AND id = ANY ($2)": "SELECT id, title, number::text, '', unit, NULL, NULL FROM engagements WHERE workspace_id = $1 AND id = ANY ($2)",
   "STRIPE_CONNECT_WEBHOOK_SECRET must be a Stripe signing secret (whsec_…)": "STRIPE_CONNECT_WEBHOOK_SECRET måste vara en signeringshemlighet från Stripe (whsec_…)",
   "STRIPE_PUBLISHABLE_KEY must be a Stripe publishable key (pk_…)": "STRIPE_PUBLISHABLE_KEY måste vara en publicerbar Stripe-nyckel (pk_…)",
+  "RESEND_WEBHOOK_SECRET must be the webhook's signing secret (whsec_…)": "RESEND_WEBHOOK_SECRET måste vara webhookens signeringshemlighet (whsec_…).",
   "STRIPE_SECRET_KEY must be a Stripe secret or restricted key (sk_… or rk_…)": "STRIPE_SECRET_KEY måste vara en hemlig eller begränsad Stripe-nyckel (sk_… eller rk_…)",
   "STRIPE_WEBHOOK_SECRET is required with STRIPE_SECRET_KEY (whsec_…, from `docker compose logs stripe` or the dashboard; several separated by commas)": "STRIPE_WEBHOOK_SECRET krävs med STRIPE_SECRET_KEY (whsec_…, från `docker compose logs stripe` eller kontrollpanelen. Skilj flera värden med kommatecken)",
   "Sales tax applies to businesses in the United States.": "Försäljningsskatt gäller för företag i USA.",

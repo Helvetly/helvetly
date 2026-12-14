@@ -220,17 +220,24 @@ type SchedOccurrence struct {
 	StatusChangedAt *time.Time
 	CreatedAt       time.Time
 	UpdatedAt       time.Time
+	// ClientReply is the client's latest answer to the calendar invitation (accepted, declined, tentative), from
+	// ClientReplyEmail at ClientReplyAt; nil before one, or since the session's time changed.
+	ClientReply      *string
+	ClientReplyAt    *time.Time
+	ClientReplyEmail *string
 }
 
 const occurrenceColumns = `o.id, o.workspace_id, o.event_id, o.host_user_id, o.client_id, o.engagement_id, o.original_start, o.starts_at,
 	o.ends_at, o.status, o.late, o.waived_by, o.waived_at, o.waive_reason, o.is_exception, o.title, o.location, o.meeting_url,
-	o.sequence, o.invoice_id, o.timed_at, o.status_changed_by, o.status_changed_at, o.created_at, o.updated_at`
+	o.sequence, o.invoice_id, o.timed_at, o.status_changed_by, o.status_changed_at, o.created_at, o.updated_at,
+	o.client_reply, o.client_reply_at, o.client_reply_email`
 
 func scanOccurrence(r interface{ Scan(...any) error }) (SchedOccurrence, error) {
 	var o SchedOccurrence
 	err := r.Scan(&o.ID, &o.WorkspaceID, &o.EventID, &o.HostUserID, &o.ClientID, &o.EngagementID, &o.OriginalStart, &o.StartsAt,
 		&o.EndsAt, &o.Status, &o.Late, &o.WaivedBy, &o.WaivedAt, &o.WaiveReason, &o.IsException, &o.Title, &o.Location, &o.MeetingURL,
-		&o.Sequence, &o.InvoiceID, &o.TimedAt, &o.StatusChangedBy, &o.StatusChangedAt, &o.CreatedAt, &o.UpdatedAt)
+		&o.Sequence, &o.InvoiceID, &o.TimedAt, &o.StatusChangedBy, &o.StatusChangedAt, &o.CreatedAt, &o.UpdatedAt,
+		&o.ClientReply, &o.ClientReplyAt, &o.ClientReplyEmail)
 	return o, err
 }
 
@@ -291,6 +298,25 @@ func (q Q) SaveSchedOccurrence(ctx context.Context, o SchedOccurrence) error {
 		o.WaivedBy, o.WaivedAt, o.WaiveReason, o.IsException, o.Title, o.Location, o.MeetingURL, o.Sequence, o.InvoiceID, o.TimedAt,
 		o.StatusChangedBy, o.StatusChangedAt, o.UpdatedAt)
 	return affected(tag, err)
+}
+
+// SetSchedClientReply records the client's answer to the calendar invitation on the occurrences.
+func (q Q) SetSchedClientReply(ctx context.Context, workspaceID string, ids []string, reply, email string, at time.Time) error {
+	_, err := q.db.Exec(ctx, `UPDATE scheduling_occurrences SET client_reply = $3, client_reply_email = $4, client_reply_at = $5
+		WHERE workspace_id = $1 AND id = ANY ($2)`, workspaceID, ids, reply, email, at)
+	return err
+}
+
+// ClaimInboundEmail records a received email's id; false when it was handled already.
+func (q Q) ClaimInboundEmail(ctx context.Context, emailID string) (bool, error) {
+	tag, err := q.db.Exec(ctx, `INSERT INTO inbound_emails (email_id) VALUES ($1) ON CONFLICT DO NOTHING`, emailID)
+	return tag.RowsAffected() == 1, err
+}
+
+// ReleaseInboundEmail forgets a received email whose handling failed, so the webhook's retry handles it again.
+func (q Q) ReleaseInboundEmail(ctx context.Context, emailID string) error {
+	_, err := q.db.Exec(ctx, `DELETE FROM inbound_emails WHERE email_id = $1`, emailID)
+	return err
 }
 
 // SchedEntryLink is an engagement entry an occurrence added, and why.

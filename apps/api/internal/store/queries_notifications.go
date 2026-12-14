@@ -139,6 +139,10 @@ var stillWaits = `CASE n.event
 		AND r.workspace_id = n.workspace_id AND r.kind = 'cancel' AND r.status = 'pending')
 	WHEN 'scheduling.reschedule_requested' THEN EXISTS (SELECT 1 FROM scheduling_requests r WHERE r.occurrence_id = n.data->>'occurrence_id'
 		AND r.workspace_id = n.workspace_id AND r.kind = 'reschedule' AND r.status = 'pending')
+	WHEN 'scheduling.client_replied' THEN EXISTS (SELECT 1 FROM scheduling_occurrences o WHERE o.id = n.data->>'occurrence_id'
+		AND o.workspace_id = n.workspace_id AND o.status IN ('requested', 'scheduled', 'rescheduled') AND o.ends_at > $3
+		AND o.client_reply = n.data->>'answer' AND (n.data->>'answer' <> 'declined' OR EXISTS (SELECT 1 FROM scheduling_requests r
+			WHERE r.occurrence_id = o.id AND r.workspace_id = o.workspace_id AND r.kind = 'cancel' AND r.status = 'pending')))
 	WHEN 'scheduling.calendar_disconnected' THEN CASE WHEN n.data->>'provider' = 'zoom'
 		THEN NOT EXISTS (SELECT 1 FROM zoom_connections z WHERE z.workspace_id = n.workspace_id AND z.user_id = n.user_id AND z.status = 'active')
 		ELSE NOT EXISTS (SELECT 1 FROM calendar_connections c WHERE c.workspace_id = n.workspace_id AND c.user_id = n.user_id

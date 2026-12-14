@@ -15679,6 +15679,28 @@
               }
             ]
           },
+          "client_reply": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "status": {
+                    "type": "string",
+                    "enum": ["accepted", "declined", "tentative"]
+                  },
+                  "at": {
+                    "type": "string",
+                    "format": "date-time"
+                  }
+                },
+                "required": ["status", "at"]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The client's latest answer to the calendar invitation; null before one or since the session's time changed."
+          },
           "entry_ids": {
             "type": "array",
             "items": {

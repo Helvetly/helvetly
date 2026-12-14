@@ -85,6 +85,7 @@ type Sent struct {
 	CalendarMethod string // its method parameter
 	Attachments    map[string][]byte
 	branded        bool
+	organizer      string // the message's Organizer: the calendar-reply address, if any
 }
 
 type sendFunc func(context.Context, mail.Message) error
@@ -108,7 +109,7 @@ func Send(t *testing.T, m mail.Message, brand mail.Brand) Sent {
 		t.Fatal(err)
 	}
 	s := Parse(t, raw)
-	s.branded = branded
+	s.branded, s.organizer = branded, m.Organizer
 	return s
 }
 
@@ -244,9 +245,16 @@ func CheckCalendar(t *testing.T, name string, s Sent, from *netmail.Address) {
 	if events == 0 || len(orgs) != events || strings.Contains(ics, "SENT-BY") {
 		t.Errorf("%s: %d VEVENTs, %d ORGANIZERs:\n%s", name, events, len(orgs), ics)
 	}
+	want := from.Address
+	if s.organizer != "" { // the calendar-reply address, on a subdomain of From's, which DMARC aligns with
+		want = s.organizer
+		if _, domain, _ := strings.Cut(want, "@"); !strings.HasSuffix(domain, "."+Domain) {
+			t.Errorf("%s: reply ORGANIZER %s is not on a subdomain of %s", name, want, Domain)
+		}
+	}
 	for _, o := range orgs {
-		if strings.TrimSpace(o[2]) != "mailto:"+from.Address {
-			t.Errorf("%s: ORGANIZER %s, want From's mailto:%s", name, o[2], from.Address)
+		if strings.TrimSpace(o[2]) != "mailto:"+want {
+			t.Errorf("%s: ORGANIZER %s, want mailto:%s", name, o[2], want)
 		}
 	}
 }
