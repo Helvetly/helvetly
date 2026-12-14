@@ -157,6 +157,7 @@ export const EVENT_LABELS: Record<string, { label: string; hint: string }> = {
   'scheduling.cancel_requested': { label: translate('notifyCancelRequested'), hint: HOSTS },
   'scheduling.reschedule_requested': { label: translate('notifyRescheduleRequested'), hint: HOSTS },
   'scheduling.cancelled_by_client': { label: translate('notifyCancelledByClient'), hint: HOSTS },
+  'scheduling.client_replied': { label: translate('notifyClientReplied'), hint: HOSTS },
   'scheduling.proposal_answered': { label: translate('notifyProposalAnswered'), hint: HOSTS },
   'scheduling.calendar_disconnected': {
     label: translate('notifyCalendarDisconnected'),

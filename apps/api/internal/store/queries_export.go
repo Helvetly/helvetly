@@ -297,6 +297,7 @@ var ExportExcluded = map[string]string{
 	"zoom_connections":           "a member's sealed Zoom tokens and account, not business data",
 	"zoom_meetings":              "which Zoom meetings the app made, to update or delete them; the links are on the sessions",
 	"zoom_meeting_queue":         "sync job bookkeeping: Zoom meetings still to update or delete",
+	"inbound_emails":             "ids of received emails already handled, not workspace data",
 	"document_zip_exports":       "a member's download of files the export carries anyway, deleted 7 days after it is ready",
 	"portal_preview_links":       "one-use secrets of a member's portal preview, gone 5 minutes after they are made",
 }

@@ -1232,6 +1232,31 @@ export const MakeUpHiddenForOneOff: Story = {
   },
 }
 
+/** The client's answer in their calendar (accept, decline, maybe) shows next to their name, muted. */
+export const ClientCalendarReply: Story = {
+  beforeEach: () => {
+    const sample = sampleState()
+    Object.assign(state, {
+      ...sample,
+      occurrences: sample.occurrences.map((occurrence) =>
+        occurrence.id === 'soc_1'
+          ? { ...occurrence, client_reply: { status: 'tentative', at: '2026-11-16T08:00:00Z' } }
+          : occurrence,
+      ),
+    } satisfies typeof sample)
+    return () => {
+      Object.assign(state, sampleState())
+    }
+  },
+  render: () => <Drawer start={{ kind: 'view', id: 'soc_1' }} />,
+  play: async () => {
+    const sheet = await drawer()
+    const reply = await sheet.findByText(/Maybe in their calendar/)
+    await expect(reply).toBeVisible()
+    await expect(reply).toHaveClass('text-muted-foreground')
+  },
+}
+
 /** A series without an end (no count, no until) has no end to add to: no select either. */
 export const MakeUpHiddenOpenEnded: Story = {
   beforeEach: () => {

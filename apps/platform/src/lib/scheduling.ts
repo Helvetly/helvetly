@@ -140,6 +140,8 @@ export type Occurrence = {
   is_exception: boolean
   sequence: number
   request: SchedRequest | null
+  /** The client's latest answer in their calendar; missing from an older API. */
+  client_reply?: { status: 'accepted' | 'declined' | 'tentative'; at: string } | null
   entry_ids: string[]
   invoice: { id: string; number: string | null; status: string } | null
   conflicts?: Conflict[]

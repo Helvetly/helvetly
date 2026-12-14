@@ -401,7 +401,10 @@ func (e *Emails) notifyHosts(ctx context.Context, c Change) error {
 				continue // make-up sessions of a host none of whose sessions were cancelled: told with the rest
 			}
 			event := "scheduling.cancelled_by_client"
-			if g.pending > 0 {
+			switch {
+			case c.Kind == ChangeClientReplied:
+				event = "scheduling.client_replied"
+			case g.pending > 0:
 				event = "scheduling.cancel_requested"
 			}
 			makeUp := c.MakeUp
@@ -413,6 +416,9 @@ func (e *Emails) notifyHosts(ctx context.Context, c Change) error {
 				"count": len(g.sessions), "sessions": g.sessions, "reason": c.CancelReason, "late": g.late > 0,
 				"late_count": g.late, "pending_count": g.pending, "make_up": makeUp, "make_up_dates": g.makeUps, "make_ups": g.makeUpSpans,
 				"make_up_pending": g.pendingAdd}
+			if c.Reply != "" {
+				data["answer"] = c.Reply
+			}
 			if err := notifications.Notify(ctx, q, c.WorkspaceID, event, data, g.to, e.s.now()); err != nil {
 				return err
 			}

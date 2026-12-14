@@ -627,6 +627,7 @@
   "SELECT id, title, number::text, '', unit, NULL, NULL FROM engagements WHERE workspace_id = $1 AND id = ANY ($2)": "SELECT id, title, number::text, '', unit, NULL, NULL FROM engagements WHERE workspace_id = $1 AND id = ANY ($2)",
   "STRIPE_CONNECT_WEBHOOK_SECRET must be a Stripe signing secret (whsec_…)": "STRIPE_CONNECT_WEBHOOK_SECRET doit être un secret de signature Stripe (whsec_…)",
   "STRIPE_PUBLISHABLE_KEY must be a Stripe publishable key (pk_…)": "STRIPE_PUBLISHABLE_KEY doit être une clé publiable Stripe (pk_…)",
+  "RESEND_WEBHOOK_SECRET must be the webhook's signing secret (whsec_…)": "RESEND_WEBHOOK_SECRET doit être le secret de signature du webhook (whsec_…).",
   "STRIPE_SECRET_KEY must be a Stripe secret or restricted key (sk_… or rk_…)": "STRIPE_SECRET_KEY doit être une clé secrète ou restreinte Stripe (sk_… ou rk_…)",
   "STRIPE_WEBHOOK_SECRET is required with STRIPE_SECRET_KEY (whsec_…, from `docker compose logs stripe` or the dashboard; several separated by commas)": "STRIPE_WEBHOOK_SECRET est obligatoire avec STRIPE_SECRET_KEY (whsec_…, disponible via `docker compose logs stripe` ou dans le tableau de bord ; séparez plusieurs valeurs par des virgules)",
   "Sales tax applies to businesses in the United States.": "La taxe sur les ventes s’applique aux entreprises aux États-Unis.",

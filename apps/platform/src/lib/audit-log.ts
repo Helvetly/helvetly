@@ -136,6 +136,7 @@ export const AUDIT_KINDS = [
   'scheduling.feed_rotated',
   'scheduling.calendar_sharing_changed',
   'scheduling.make_up_added',
+  'scheduling.calendar_replied',
 ] as const
 
 /** A sentence's parts: plain text, and the record's number as a link where the record still exists. */
@@ -484,6 +485,7 @@ function words(event: FinancialEvent): { line: string; amount: string | null } {
         decision: text(event.payload.decision),
         change: text(event.payload.change),
         provider: text(event.payload.provider),
+        answer: text(event.payload.answer),
         count: Number(event.payload.count) || 1,
         sessions: Number(event.payload.sessions) || 1,
       }),

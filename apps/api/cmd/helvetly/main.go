@@ -40,6 +40,7 @@ import (
 	"helvetly.com/api/internal/feedback"
 	"helvetly.com/api/internal/heidi"
 	"helvetly.com/api/internal/imports"
+	"helvetly.com/api/internal/inbound"
 	"helvetly.com/api/internal/instalments"
 	"helvetly.com/api/internal/invitations"
 	"helvetly.com/api/internal/invoices"
@@ -445,6 +446,7 @@ func run() error {
 		importsSvc.Register(mux)
 		notificationsSvc.Register(mux)
 		calendarSvc.Register(mux)
+		inbound.New(cfg.Inbound, db, schedulingSvc, slog.Default()).Register(mux)
 	}
 
 	guarded := permissions.Guard(authSvc, billingSvc.Guard(server.New(platform.Handler(cfg.PortalURL, strings.HasPrefix(cfg.PublicURL, "https://"), portalscope.OnDomain), api))) // scopes, then plan limits, before the handlers

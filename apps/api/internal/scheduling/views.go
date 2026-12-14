@@ -102,10 +102,17 @@ type Occurrence struct {
 	IsException   bool           `json:"is_exception"`
 	Sequence      int            `json:"sequence"`
 	Request       *Request       `json:"request"`
+	ClientReply   *ClientReply   `json:"client_reply"`
 	EntryIDs      []string       `json:"entry_ids"`
 	Invoice       *InvoiceRef    `json:"invoice"`
 	Conflicts     []Conflict     `json:"conflicts,omitempty"` // only on the single read and on writes
 	UpdatedAt     time.Time      `json:"updated_at"`
+}
+
+// ClientReply is the client's latest answer to the session's calendar invitation, from their calendar.
+type ClientReply struct {
+	Status string    `json:"status"` // accepted, declined or tentative
+	At     time.Time `json:"at"`
 }
 
 // Conflict is a warning about a session's time; a busy time has no title (none is stored).
@@ -427,6 +434,9 @@ func (r *resolver) occurrence(o store.SchedOccurrence) Occurrence {
 			by = Ref{ID: *o.WaivedBy, Name: r.members[*o.WaivedBy].Name}
 		}
 		v.Waived = &Waived{By: by, At: *o.WaivedAt, Reason: o.WaiveReason}
+	}
+	if o.ClientReply != nil && o.ClientReplyAt != nil {
+		v.ClientReply = &ClientReply{Status: *o.ClientReply, At: *o.ClientReplyAt}
 	}
 	if x, ok := r.requests[o.ID]; ok {
 		rv := requestView(x)

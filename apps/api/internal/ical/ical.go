@@ -1,5 +1,6 @@
 // Package ical writes iCalendar (RFC 5545) files for scheduling: invitations and updates (METHOD:REQUEST),
-// cancellations (CANCEL) and downloads and feeds (PUBLISH). It only writes; Helvetly never reads calendars.
+// cancellations (CANCEL) and downloads and feeds (PUBLISH). The only calendar it reads is an attendee's answer to
+// an invitation (METHOD:REPLY, reply.go).
 package ical
 
 import (
@@ -49,6 +50,7 @@ type Event struct {
 	Organizer    *Person // written with its email only
 	Contact      string  // CONTACT: who to reach about the event, as text
 	Attendees    []Person
+	RSVP         bool   // attendees are asked to answer (PARTSTAT=NEEDS-ACTION;RSVP=TRUE), else RSVP=FALSE
 	Status       string // CONFIRMED, TENTATIVE or CANCELLED; empty = CANCELLED under METHOD:CANCEL, else CONFIRMED
 }
 
@@ -128,8 +130,12 @@ func (c Calendar) writeEvent(w *writer, e Event) {
 	if o := e.Organizer; o != nil && o.Email != "" {
 		w.line("ORGANIZER" + cn(o.Name) + ":mailto:" + oneLine(o.Email))
 	}
+	rsvp := ";RSVP=FALSE"
+	if e.RSVP {
+		rsvp = ";PARTSTAT=NEEDS-ACTION;RSVP=TRUE"
+	}
 	for _, a := range e.Attendees {
-		w.line("ATTENDEE" + cn(a.Name) + ";ROLE=REQ-PARTICIPANT;RSVP=FALSE:mailto:" + oneLine(a.Email))
+		w.line("ATTENDEE" + cn(a.Name) + ";ROLE=REQ-PARTICIPANT" + rsvp + ":mailto:" + oneLine(a.Email))
 	}
 	status := e.Status
 	if status == "" {

@@ -79,6 +79,8 @@ type Change struct {
 	// client's cancellation email names them.
 	MakeUp    string
 	MakeUpIDs []string
+	// Reply (ChangeClientReplied): the client's answer in their calendar, declined or tentative.
+	Reply string
 }
 
 const (
@@ -90,6 +92,9 @@ const (
 	// ChangeClientCancelled: a client cancelled sessions in the portal (OccurrenceIDs, cancelled or asked about): each
 	// host is told once, with the list and the reason.
 	ChangeClientCancelled = "client_cancelled"
+	// ChangeClientReplied: a client declined (asking to cancel OccurrenceIDs) or answered maybe in their calendar; each
+	// host is told once.
+	ChangeClientReplied = "client_replied"
 )
 
 // Notifier hears every committed change; the default does nothing.
@@ -102,16 +107,19 @@ type noNotifier struct{}
 func (noNotifier) Changed(context.Context, Change) {}
 
 type Service struct {
-	db        *store.Store
-	auth      Auth
-	inv       Invoices
-	cal       Calendar
-	notifier  Notifier
-	seal      sealer
-	uidHost   string // PUBLIC_URL's host: the domain of every iCalendar UID
-	portalURL string
-	log       *slog.Logger
-	now       func() time.Time
+	db       *store.Store
+	auth     Auth
+	inv      Invoices
+	cal      Calendar
+	notifier Notifier
+	seal     sealer
+	uidHost  string // PUBLIC_URL's host: the domain of every iCalendar UID
+	// replyDomain receives clients' calendar answers (SetReplies, "" = off); replyKey tags the reply addresses.
+	replyDomain string
+	replyKey    []byte
+	portalURL   string
+	log         *slog.Logger
+	now         func() time.Time
 }
 
 // New wires the service; secret is SECRET_KEY (booking links' tokens are sealed with a key derived from it).
@@ -121,7 +129,7 @@ func New(db *store.Store, a Auth, inv Invoices, secret []byte, publicURL, portal
 		host = u.Hostname()
 	}
 	return &Service{db: db, auth: a, inv: inv, cal: noCalendar{}, notifier: noNotifier{}, seal: newSealer(secret), uidHost: host,
-		portalURL: portalURL, log: log, now: func() time.Time { return time.Now().UTC() }}
+		replyKey: replyKey(secret), portalURL: portalURL, log: log, now: func() time.Time { return time.Now().UTC() }}
 }
 
 // SetCalendar is startup wiring (calsync).

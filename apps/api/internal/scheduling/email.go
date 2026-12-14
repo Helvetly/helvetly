@@ -56,7 +56,7 @@ func (e *Emails) changed(ctx context.Context, c Change) error {
 		return e.notifyHost(ctx, c)
 	case ChangeAnswered:
 		return e.answer(ctx, c)
-	case ChangeClientCancelled:
+	case ChangeClientCancelled, ChangeClientReplied:
 		return e.notifyHosts(ctx, c)
 	}
 	var errs []error
@@ -306,6 +306,8 @@ func (e *Emails) dress(cal *ical.Calendar, m mailCtx) *ical.Calendar {
 	for i := range cal.Events {
 		cal.Events[i].Organizer = &ical.Person{Name: m.brand.Name}
 		cal.Events[i].Contact = contact
+		// With a reply address the client's calendar offers Yes, No and Maybe, and the answer comes back to us.
+		cal.Events[i].RSVP = cal.Method == ical.Request && !m.members && e.s.ReplyAddress(m.ws.ID) != ""
 		for _, a := range m.to {
 			cal.Events[i].Attendees = append(cal.Events[i].Attendees, ical.Person{Email: a})
 		}
@@ -440,6 +442,9 @@ func (e *Emails) send(ctx context.Context, m mailCtx, subject string, l letter, 
 		msg.ReplyTo = m.hostMail
 	}
 	msg.Calendar = cal // mail adds the text/calendar part and invite.ics, with From as the ORGANIZER
+	if cal != nil && !m.members {
+		msg.Organizer = e.s.ReplyAddress(m.ws.ID) // "" = From's address
+	}
 	return e.mail.Send(ctx, msg)
 }
 
