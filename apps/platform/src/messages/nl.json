@@ -399,6 +399,7 @@
   "approve": "Goedkeuren ",
   "approvedNetTaxRates": "Goedgekeurde netto btw-tarieven",
   "apr": "apr",
+  "invoiceDraftNeedsLine": "Voeg minstens één regel toe om het concept op te slaan.",
   "previewNeedsClientAndLine": "Voeg toe voor wie het is gefactureerd en minstens één regel: dan verschijnt de PDF.",
   "priceAtMost": "Maximaal 100’000’000.00",
   "aPriceLike12000": "Een prijs zoals 120.00",

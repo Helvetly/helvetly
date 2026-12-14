@@ -399,6 +399,7 @@
   "approve": "Genehmigen ",
   "approvedNetTaxRates": "Bewilligte Saldosteuersätze",
   "apr": "Apr",
+  "invoiceDraftNeedsLine": "Fügen Sie mindestens eine Position hinzu, um den Entwurf zu speichern.",
   "previewNeedsClientAndLine": "Fügen Sie den Empfänger und mindestens eine Position hinzu: dann zeigt sich das PDF.",
   "priceAtMost": "Höchstens 100’000’000.00",
   "aPriceLike12000": "Ein Preis wie 120,00",

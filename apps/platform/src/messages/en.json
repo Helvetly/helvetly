@@ -399,6 +399,7 @@
   "approve": "Approve ",
   "approvedNetTaxRates": "Approved net tax rates",
   "apr": "Apr",
+  "invoiceDraftNeedsLine": "Add at least one line to save the draft.",
   "previewNeedsClientAndLine": "Add who it’s billed to and at least one line: then the PDF shows.",
   "priceAtMost": "At most 100’000’000.00",
   "aPriceLike12000": "A price like 120.00",

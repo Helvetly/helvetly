@@ -118,7 +118,6 @@ import {
   applyClient,
   changeVatMode,
   emptyValues,
-  isBlankLine,
   reasonTarget,
   serverErrors,
   lockedInput,
@@ -494,14 +493,13 @@ function Editor({
   // The kind is fixed once the draft exists, so only the first save sends it.
   const createBody: Partial<InvoiceInput> = { ...body, kind }
   const payload = JSON.stringify(body)
-  const valid = Object.keys(converted.errors).length === 0
+  const hasLine = converted.keys.length > 0
+  const valid = hasLine && Object.keys(converted.errors).length === 0
   const dirty = payload !== savedPayload
   const [initialPayload] = useState(payload)
   const errors = { ...fromServer, ...converted.errors }
   // The PDF says nothing useful before it names who pays and for what.
-  const canPreview = Boolean(
-    draftId && values.client_id && values.lines.some((line) => !isBlankLine(line)),
-  )
+  const canPreview = Boolean(draftId && values.client_id && hasLine)
 
   // Totals: the server's preview of what is on screen, a moment after typing stops.
   const forPreview = toInput(sendable, true)
@@ -558,7 +556,7 @@ function Editor({
     }
   }
 
-  // Autosave: a draft exists once there is a client; then every pause in typing saves it.
+  // Autosave starts once there is a client and at least one valid line.
   const autosave = useEffectEvent(() => void persist().catch(() => {}))
   // Keyed by the payload, so every change restarts the pause.
   const pending =
@@ -669,6 +667,7 @@ function Editor({
       setPicking(true)
       return
     }
+    if (!hasLine) return focusCell(values.lines[0]?.key ?? '', 'description')
     if (!valid) return toast.error(translate('fixTheHighlightedFieldsFirst'))
     try {
       if (dirty || !draftId) await persist()
@@ -1074,6 +1073,11 @@ function Editor({
                     onChange={(lines) => set('lines', lines)}
                     currency={values.currency}
                   />
+                  {values.client_id && !hasLine && (
+                    <p className="mt-2 text-caption text-muted-foreground">
+                      {translate('invoiceDraftNeedsLine')}
+                    </p>
+                  )}
                 </div>
 
                 <div className="mt-6 flex flex-wrap items-start justify-between gap-8">

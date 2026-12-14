@@ -399,6 +399,7 @@
   "approve": "Schválit ",
   "approvedNetTaxRates": "Schválené čisté daňové sazby",
   "apr": "dub",
+  "invoiceDraftNeedsLine": "Pro uložení konceptu přidejte alespoň jednu položku.",
   "previewNeedsClientAndLine": "Přidejte, komu se to účtuje, a alespoň jeden řádek: pak se zobrazí PDF.",
   "priceAtMost": "Nejvýše 100’000’000.00",
   "aPriceLike12000": "Cena jako 120,00",

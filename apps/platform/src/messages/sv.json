@@ -399,6 +399,7 @@
   "approve": "Godkänn ",
   "approvedNetTaxRates": "Godkända nettoskattsatser",
   "apr": "apr",
+  "invoiceDraftNeedsLine": "Lägg till minst en rad för att spara utkastet.",
   "previewNeedsClientAndLine": "Lägg till vem det faktureras till och minst en rad: sedan visas PDF:en.",
   "priceAtMost": "Högst 100’000’000.00",
   "aPriceLike12000": "Ett pris som 120.00",
