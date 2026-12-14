@@ -536,7 +536,10 @@ are the reference.
   usual upgrade answers. The trial is 14 days of Pro for up to 2 people; its limits are Pro's except the offer's trial overrides. A trial also has `trial_emails_per_day`, business email recipients in a UTC day, checked in `ReserveEmail` during the trial only: Pro's row (25 in `helvetly-v2`, added by migration 20261210154510 to the offer on sale without publishing a new one), else `limits.default_value` (5), the value of any key a plan has no row for. Free and Basic print "Sent with Helvetly.com"
   on client email (`mail.Brand.SentWith`) and "Sent with Helvetly" on PDFs (`invoicepdf`, `contractpdf`); feature `remove_branding` (Pro, Business)
   drops it. `helvetly billing reprice -workspace ID [-apply]` moves a live subscription onto the offer's tiered price
-  keeping its discounts (dry run by default; operators only).
+  keeping its discounts (dry run by default; operators only). `helvetly billing unmanage -workspace ID [-apply]` replaces a
+  Managed Payments subscription (only an active, paid one) with a new one from its period end; it points the record at
+  the new one before giving it its workspace, `settleDuplicate` leaves the one the kept subscription's `migrated_from`
+  names to end at its period end, and running it again finishes a run that stopped after the record moved.
 - **Plan usage**: a monthly limit counts through `store.ConsumeUsage` in the write's transaction, or
   `ReserveUsage` before an external effect and `SettleUsage` after it (`usage_events`: one row per operation id, its
   UTC month fixed at admission); state limits count what exists. Both are admitted by `billing.AllowResource`.

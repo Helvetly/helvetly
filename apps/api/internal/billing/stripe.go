@@ -178,7 +178,11 @@ type subscription struct {
 	// DefaultPaymentMethod: an id, or the payment method when expanded (subscriptionExpand), whose card fingerprint
 	// recognises a customer starting a second trial.
 	DefaultPaymentMethod json.RawMessage `json:"default_payment_method"`
-	Items                struct {
+	// ManagedPayments: Stripe is the merchant of record (Checkout with managed_payments, STRIPE_MANAGED_PAYMENTS).
+	ManagedPayments struct {
+		Enabled bool `json:"enabled"`
+	} `json:"managed_payments"`
+	Items struct {
 		Data []struct {
 			ID                 string `json:"id"`
 			CurrentPeriodStart int64  `json:"current_period_start"`
@@ -270,6 +274,19 @@ func (s subscription) cardFingerprint() string {
 	}
 	_ = json.Unmarshal(s.DefaultPaymentMethod, &pm) // an id (not expanded) or null leaves it empty
 	return pm.Card.Fingerprint
+}
+
+// paymentMethodID is the default payment method's id, expanded (subscriptionExpand) or not; "" when none.
+func (s subscription) paymentMethodID() string {
+	var id string
+	if json.Unmarshal(s.DefaultPaymentMethod, &id) == nil {
+		return id
+	}
+	var pm struct {
+		ID string `json:"id"`
+	}
+	_ = json.Unmarshal(s.DefaultPaymentMethod, &pm)
+	return pm.ID
 }
 
 func (s subscription) quantity() int64 {

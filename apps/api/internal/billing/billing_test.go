@@ -284,6 +284,24 @@ func (f *fakeStripe) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 		reply(map[string]any{"data": out})
+	case key == "POST /v1/subscriptions": // billing unmanage's new subscription
+		id := fmt.Sprintf("sub_made_%d", len(f.subs))
+		qty, _ := strconv.ParseInt(r.Form.Get("items[0][quantity]"), 10, 64)
+		anchor, _ := strconv.ParseInt(r.Form.Get("billing_cycle_anchor"), 10, 64)
+		meta := map[string]string{}
+		discounts := []map[string]any{}
+		for k, v := range r.Form {
+			if m, ok := strings.CutPrefix(k, "metadata["); ok {
+				meta[strings.TrimSuffix(m, "]")] = v[0]
+			}
+			if strings.HasPrefix(k, "discounts[") {
+				discounts = append(discounts, map[string]any{"source": map[string]any{"coupon": map[string]any{"id": v[0], "duration": "forever"}}})
+			}
+		}
+		f.subs[id] = map[string]any{"id": id, "status": "active", "customer": r.Form.Get("customer"), "current_period_end": anchor,
+			"cancel_at_period_end": false, "currency": r.Form.Get("currency"), "metadata": meta, "discounts": discounts,
+			"default_payment_method": r.Form.Get("default_payment_method"), "items": items(r.Form.Get("items[0][price]"), f.perSeat, qty)}
+		reply(f.subs[id])
 	case parts[0] == "subscriptions" && len(parts) == 2:
 		s, ok := f.subs[parts[1]]
 		if !ok {
@@ -304,6 +322,14 @@ func (f *fakeStripe) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		}
 		switch r.Method {
 		case http.MethodPost:
+			for k, v := range r.Form {
+				if m, ok := strings.CutPrefix(k, "metadata["); ok {
+					s["metadata"].(map[string]string)[strings.TrimSuffix(m, "]")] = v[0]
+				}
+			}
+			if r.Form.Get("cancel_at_period_end") == "true" {
+				s["cancel_at_period_end"] = true
+			}
 			item := s["items"].(map[string]any)["data"].([]map[string]any)[0]
 			qty := item["quantity"].(int64)
 			if q := r.Form.Get("items[0][quantity]"); q != "" {
