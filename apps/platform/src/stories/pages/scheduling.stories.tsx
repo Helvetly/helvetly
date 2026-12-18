@@ -1436,3 +1436,26 @@ export const CalendarEventMakeSessionUnmatched: Story = {
     await expect(dialog.getByRole('button', { name: 'Connect' })).toBeDisabled()
   },
 }
+
+const laterSession = occurrence({
+  id: 'soc_later',
+  title: 'Detached session',
+  starts_at: instantOf('2026-12-16', 10 * 60, 'Europe/Zurich').toISOString(),
+  ends_at: instantOf('2026-12-16', 11 * 60, 'Europe/Zurich').toISOString(),
+})
+
+/** A link from a calendar event (`?occurrence=`, calsync) opens that session's drawer on its own week. */
+export const OpensLinkedSessionOnItsWeek: Story = {
+  parameters: withState(
+    sampleState({ occurrences: [...sampleState().occurrences, laterSession] }),
+    { occurrence: 'soc_later' },
+  ),
+  play: async () => {
+    const page = body()
+    await expect(await page.findByRole('dialog', { name: /Detached session/ })).toBeVisible()
+    await waitFor(() =>
+      expect(document.querySelector('[data-day-heading="2026-12-16"]')).not.toBeNull(),
+    )
+    await expect(page.queryByRole('button', { name: /Strategy session/ })).not.toBeInTheDocument()
+  },
+}

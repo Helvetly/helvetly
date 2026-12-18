@@ -4,6 +4,9 @@ import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { NotificationList } from '@/components/notifications/notification-list'
+import type { Notification } from '@/lib/notifications'
+
 import { RecordDrawers } from './record-drawers'
 import { RecordLink, RecordPageButton, useDrawers } from './record-link'
 
@@ -331,6 +334,37 @@ describe('RecordDrawers', () => {
 
     await userEvent.keyboard('{Escape}')
     expect(shown()).toEqual(['Invoice inv_1'])
+    expect(push).not.toHaveBeenCalled()
+  })
+
+  it("opens a scheduling notification's session in place, on Scheduling too", async () => {
+    pathname.current = '/scheduling'
+    window.history.replaceState(null, '', '/scheduling')
+    const detached: Notification = {
+      id: 'ntf_1',
+      event: 'scheduling.event_detached',
+      category: 'scheduling',
+      title: 'A session was removed from your Google calendar',
+      body: null,
+      actor: null,
+      // The API's href for every scheduling notification with a session (render.go, schedulingWords).
+      href: '/scheduling?session=soc_2',
+      created_at: '2026-12-01T08:00:00Z',
+      read: false,
+      read_at: null,
+      needs_you: true,
+      action: 'Open the session',
+      resolved: null,
+    }
+    render(
+      <TooltipProvider>
+        <RecordDrawers>
+          <NotificationList items={[detached]} />
+        </RecordDrawers>
+      </TooltipProvider>,
+    )
+    await userEvent.click(screen.getByRole('link', { name: detached.title }))
+    expect(await screen.findByRole('dialog', { name: 'Session soc_2' })).toBeVisible()
     expect(push).not.toHaveBeenCalled()
   })
 })

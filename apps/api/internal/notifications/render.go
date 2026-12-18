@@ -355,7 +355,8 @@ func burstTitle(r reader, event string, n int) string {
 func schedulingWords(r reader, event string, d data) message {
 	who := []string{"client", d.s("client_name"), "title", d.s("title")}
 	when := r.when(d)
-	href := "/scheduling?" + url.Values{"occurrence": {d.s("occurrence_id")}}.Encode()
+	// session=: the key the platform opens as the session's drawer over any page (record-link.tsx).
+	href := "/scheduling?" + url.Values{"session": {d.s("occurrence_id")}}.Encode()
 	m := message{href: href, body: when, title: r.t(event+".title", who...)}
 	batch := d.s("count") != "" && d.s("count") != "1"
 	switch event {
