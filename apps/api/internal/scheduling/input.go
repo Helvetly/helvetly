@@ -538,7 +538,10 @@ func (s *Service) applyEvent(ctx context.Context, q store.Q, sess store.Session,
 		if in.meetingProvider != nil {
 			f.fail("meeting", "A live session has no meeting link: choose online.")
 		}
-	} else if in.set["meeting"] {
+	} else {
+		e.Location = nil // an online session has no address, only its meeting link
+	}
+	if e.Mode == "online" && in.set["meeting"] {
 		if in.meetingProvider == nil || e.MeetingProvider == nil || *in.meetingProvider != *e.MeetingProvider {
 			e.MeetingURL, e.MeetingRef = nil, nil // a provider's link is made again for the new provider
 		}

@@ -472,6 +472,9 @@ func applyEventType(ctx context.Context, q store.Q, workspaceID string, t *store
 	if raw, ok := body["location"]; ok {
 		t.Location = f.text("location", raw, 0, 500)
 	}
+	if t.Mode == "online" {
+		t.Location = nil // an online session has no address, only its meeting link
+	}
 	if raw, ok := body["product_id"]; ok {
 		t.ProductID = nil
 		if !isNull(raw) {

@@ -342,7 +342,9 @@ func (s *Service) eventOf(ctx context.Context, occ store.SchedOccurrence, l *loo
 	}
 	if meeting != "" {
 		desc = append(desc, "Join: "+meeting)
-		location = cmpOr(location, meeting)
+	}
+	if e.Mode == "online" {
+		location = meeting // never an address, whatever an older save kept
 	}
 	desc = append(desc, "Open in Helvetly: "+s.publicURL+"/scheduling?occurrence="+occ.ID)
 	return event{Summary: title + " · " + client, Description: strings.Join(desc, "\n\n"), Location: location, Start: occ.StartsAt,

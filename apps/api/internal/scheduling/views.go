@@ -412,7 +412,7 @@ func (r *resolver) event(e store.SchedEvent) Event {
 	}
 	return Event{ID: e.ID, Client: r.client(e.ClientID), Engagement: r.engagement(e.EngagementID), Participant: r.participant(e.ParticipantContactID), EventTypeID: e.EventTypeID,
 		Host: r.host(e.HostUserID), Title: e.Title, Description: e.Description, ClientNote: e.ClientNote, Mode: e.Mode,
-		Meeting: meeting(e.MeetingProvider, e.MeetingURL), Location: e.Location, TimeZone: e.TimeZone,
+		Meeting: meeting(e.MeetingProvider, e.MeetingURL), Location: livePlace(e.Mode, e.Location), TimeZone: e.TimeZone,
 		StartsLocal: e.StartsLocal.Format("2006-01-02T15:04"), DurationMinutes: e.DurationMinutes, Recurrence: recurrenceOut(e),
 		SkipHolidays: e.SkipHolidays, MakeUp: e.MakeUp, CancelDeadline: e.CancelDeadline, Attendees: attendees, UnitsPerSession: e.UnitsPerSession, UnitPrice: e.UnitPrice,
 		Currency: e.Currency, Sequence: e.Sequence, CreatedAt: e.CreatedAt, UpdatedAt: e.UpdatedAt}
@@ -422,7 +422,7 @@ func (r *resolver) occurrence(o store.SchedOccurrence) Occurrence {
 	e := r.events[o.EventID]
 	v := Occurrence{ID: o.ID, EventID: o.EventID, OriginalStart: o.OriginalStart, StartsAt: o.StartsAt, EndsAt: o.EndsAt,
 		Status: o.Status, Late: o.Late, Counts: counts(o, r.settings), Title: cmp.Or(deref(o.Title), e.Title),
-		Location: cmp.Or(o.Location, e.Location), Host: r.host(o.HostUserID), Client: r.client(o.ClientID),
+		Location: livePlace(e.Mode, cmp.Or(o.Location, e.Location)), Host: r.host(o.HostUserID), Client: r.client(o.ClientID),
 		Engagement: r.engagement(o.EngagementID), Participant: r.participant(e.ParticipantContactID), IsException: o.IsException, Sequence: o.Sequence, EntryIDs: []string{},
 		UpdatedAt: o.UpdatedAt}
 	if e.Mode == "online" {
@@ -491,4 +491,12 @@ func (s *Service) Sessions(ctx context.Context, q store.Q, workspaceID string, f
 		return nil, err
 	}
 	return s.occurrenceViews(ctx, q, workspaceID, occs)
+}
+
+// livePlace is a session's address: an online session has none, whatever an older save kept.
+func livePlace(mode string, location *string) *string {
+	if mode == "online" {
+		return nil
+	}
+	return location
 }

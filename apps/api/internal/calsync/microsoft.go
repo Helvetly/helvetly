@@ -259,6 +259,9 @@ func (m *microsoft) changes(ctx context.Context, s session, cal, token string, n
 			c := change{ID: e.ID, Series: e.SeriesMasterID, ICalUID: e.ICalUID, Removed: e.Removed != nil || e.IsCancelled,
 				Details: store.BusyDetails{Title: e.Subject, Description: e.BodyPreview, URL: e.WebLink, AllDay: e.IsAllDay,
 					Guests: e.guests()}}
+			if e.OnlineMeeting != nil {
+				c.Details.Meeting = e.OnlineMeeting.JoinURL
+			}
 			if e.Location != nil {
 				c.Details.Location = e.Location.DisplayName
 			}

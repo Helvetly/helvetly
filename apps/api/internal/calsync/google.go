@@ -319,7 +319,7 @@ func (g *google) changes(ctx context.Context, s session, cal, token string, now 
 func (e gEvent) change(zone *time.Location) change {
 	c := change{ID: e.ID, Series: e.RecurringEventID, ICalUID: e.ICalUID, Removed: e.Status == "cancelled", Busy: e.Transparency != "transparent",
 		Details: store.BusyDetails{Title: e.Summary, Location: e.Location, Description: e.Description, URL: e.HTMLLink,
-			AllDay: e.Start != nil && e.Start.DateTime == "" && e.Start.Date != "", Color: googleEventColors[e.ColorID],
+			Meeting: cmpOr(e.HangoutLink, e.ConferenceData.video()), AllDay: e.Start != nil && e.Start.DateTime == "" && e.Start.Date != "", Color: googleEventColors[e.ColorID],
 			Guests: e.guests()}}
 	if e.ExtendedProperties != nil {
 		c.Workspace, c.Occurrence = e.ExtendedProperties.Private[propWorkspace], e.ExtendedProperties.Private[propOccurrence]

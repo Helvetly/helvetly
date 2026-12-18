@@ -311,6 +311,7 @@ type BusyDetails struct {
 	Location    string `json:"location,omitempty"`
 	Description string `json:"description,omitempty"`
 	URL         string `json:"url,omitempty"`
+	Meeting     string `json:"meeting,omitempty"` // the event's video meeting link (Google Meet, Teams), else empty
 	AllDay      bool   `json:"all_day,omitempty"`
 	// Color is the event's own colour as "#rrggbb" (Google's colorId), else empty: its calendar's colour applies.
 	Color  string      `json:"color,omitempty"`
