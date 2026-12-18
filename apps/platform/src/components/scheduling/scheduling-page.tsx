@@ -28,6 +28,7 @@ import {
   useBusy,
   useCalendarCheck,
   useHostProfile,
+  useOccurrence,
   useOccurrences,
   useRequests,
   useSchedSettings,
@@ -110,10 +111,18 @@ export function SchedulingPage({ now: fixedNow }: { now?: Date }) {
   const [hostMode, setHostMode] = useState<HostMode>('me')
   const [picked, setPicked] = useState<string[]>([])
   const [toMark, setToMark] = useState(false)
-  const [drawer, setDrawer] = useState<DrawerTarget | null>(() => {
-    const id = params.get('session')
-    return id ? { kind: 'view', id } : null
-  })
+  // Links in calendar events name the session as `occurrence` (calsync push and feed).
+  const [linkedId] = useState(() => params.get('session') || params.get('occurrence') || null)
+  const [drawer, setDrawer] = useState<DrawerTarget | null>(() =>
+    linkedId ? { kind: 'view', id: linkedId } : null,
+  )
+  // A link without a date shows the linked session's week (or day, month) once it loads.
+  const linked = useOccurrence(params.get('date') ? null : linkedId)
+  const [jumped, setJumped] = useState(false)
+  if (!jumped && linked.data) {
+    setJumped(true)
+    setDate(zoned(new Date(linked.data.starts_at), zone).date)
+  }
   const [requestsOpen, setRequestsOpen] = useState(false)
   const [showCancelled, setShowCancelled] = useState(() => stored(CANCELLED_KEY) === 'true')
   const chooseShowCancelled = (next: boolean) => {
@@ -143,6 +152,7 @@ export function SchedulingPage({ now: fixedNow }: { now?: Date }) {
     if (next.view) query.set('view', next.view)
     if (next.layout) query.set('layout', next.layout)
     if (next.date) query.set('date', next.date)
+    if (next.session !== undefined) query.delete('occurrence')
     if (next.session === null) query.delete('session')
     else if (next.session) query.set('session', next.session)
     setUrlQuery(pathname, query)
