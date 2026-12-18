@@ -155,6 +155,11 @@ func TestLinkCalendarEvents(t *testing.T) {
 			VALUES ('cco_1', $1, $2, $3, $4, $5, $6)`, "primary|"+id, b.workspace, b.user, start, start.Add(50*time.Minute), s)
 		cal.details["primary|"+id] = store.BusyDetails{Title: title, Guests: guests}
 	}
+	place := func(id, location, description string) {
+		d := cal.details["primary|"+id]
+		d.Location, d.Description = location, description
+		cal.details["primary|"+id] = d
+	}
 	for i := range 4 { // Tuesdays 10:00
 		add("ddc"+string(rune('0'+i)), "ddc", "DDC online Fatima", time.Date(2026, 11, 17+7*i, 10, 0, 0, 0, zone))
 	}
@@ -162,6 +167,10 @@ func TestLinkCalendarEvents(t *testing.T) {
 		add("yoga"+string(rune('0'+i)), "yoga", "Yoga", time.Date(2026, 11, d, 8, 0, 0, 0, zone), store.BusyGuest{Email: "kim@lee.test"})
 	}
 	add("coffee", "", "Coffee", time.Date(2026, 11, 19, 15, 0, 0, 0, zone))
+	for i := range 4 { // the member's own office as the location, the client meets on Zoom
+		place("ddc"+string(rune('0'+i)), "Lüssiweg 2B, 6300 Zug", "Join Zoom Meeting\nhttps://us02web.zoom.us/j/8123?pwd=abc.")
+	}
+	place("coffee", "Café Nord, Zürich", "")
 
 	type matches struct{ Data []CalendarMatch }
 	var got matches
@@ -201,7 +210,9 @@ func TestLinkCalendarEvents(t *testing.T) {
 	}
 	var ev struct{ Data Event }
 	e.do(b, "GET", "/api/v1/scheduling/events/"+res.Data.EventID, nil, 200, &ev)
-	if ev.Data.Title != "DDC online Fatima" || ev.Data.Recurrence == nil {
+	if ev.Data.Title != "DDC online Fatima" || ev.Data.Recurrence == nil || ev.Data.Mode != "online" || ev.Data.Location != nil ||
+		ev.Data.Meeting == nil || ev.Data.Meeting.Provider != "manual" || ev.Data.Meeting.URL == nil ||
+		*ev.Data.Meeting.URL != "https://us02web.zoom.us/j/8123?pwd=abc" {
 		t.Fatalf("event %+v", ev.Data)
 	}
 	count := func(sql string, args ...any) int {
@@ -255,6 +266,30 @@ func TestLinkCalendarEvents(t *testing.T) {
 	e.do(b, "POST", "/api/v1/scheduling/calendar-links", map[string]any{"key": "e:cco_1:primary|coffee", "client_id": fatima}, 201, &res)
 	if res.Data.AsSeries || res.Data.Sessions != 1 {
 		t.Fatalf("single %+v", res.Data)
+	}
+	e.do(b, "GET", "/api/v1/scheduling/events/"+res.Data.EventID, nil, 200, &ev)
+	if ev.Data.Mode != "live" || ev.Data.Location == nil || *ev.Data.Location != "Café Nord, Zürich" || ev.Data.Meeting != nil {
+		t.Fatalf("coffee event %+v", ev.Data)
+	}
+}
+
+func TestMeetingLink(t *testing.T) {
+	for _, c := range []struct {
+		name string
+		d    store.BusyDetails
+		want string
+	}{
+		{"provider's own", store.BusyDetails{Meeting: "https://meet.google.com/abc", Location: "Office"}, "https://meet.google.com/abc"},
+		{"link as location", store.BusyDetails{Location: "https://example.com/room/1"}, "https://example.com/room/1"},
+		{"zoom in description", store.BusyDetails{Location: "Lüssiweg 2B, 6300 Zug", Description: "See https://helvetly.com and join https://zoom.us/j/1, thanks"}, "https://zoom.us/j/1"},
+		{"teams in description", store.BusyDetails{Description: "(https://teams.microsoft.com/l/meetup-join/x)"}, "https://teams.microsoft.com/l/meetup-join/x"},
+		{"other links only", store.BusyDetails{Location: "Bahnhofstrasse 1", Description: "Agenda: https://docs.example.com/a"}, ""},
+		{"look-alike host", store.BusyDetails{Description: "https://notzoom.us/j/1"}, ""},
+		{"address only", store.BusyDetails{Location: "Bahnhofstrasse 1"}, ""},
+	} {
+		if got := meetingLink(c.d); got != c.want {
+			t.Errorf("%s: %q, want %q", c.name, got, c.want)
+		}
 	}
 }
 

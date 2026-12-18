@@ -4,6 +4,8 @@ import (
 	"context"
 	"encoding/json"
 	"net/http"
+	"net/url"
+	"regexp"
 	"slices"
 	"strings"
 	"time"
@@ -583,7 +585,10 @@ func linkBody(in map[string]json.RawMessage, first store.BusyBlock, zone *time.L
 	set("starts_local", start.Format("2006-01-02T15:04"))
 	set("duration_minutes", int(first.EndsAt.Sub(first.StartsAt)/time.Minute))
 	set("skip_holidays", false)
-	if loc := strings.TrimSpace(d.Location); loc != "" && !strings.Contains(loc, "://") {
+	if link := meetingLink(*d); link != "" {
+		set("mode", "online")
+		set("meeting", map[string]string{"provider": "manual", "url": link})
+	} else if loc := strings.TrimSpace(d.Location); loc != "" && !strings.Contains(loc, "://") {
 		set("mode", "live")
 		set("location", loc)
 	} else {
@@ -597,4 +602,43 @@ func linkBody(in map[string]json.RawMessage, first store.BusyBlock, zone *time.L
 		set("recurrence", r)
 	}
 	return out
+}
+
+var (
+	linkRe = regexp.MustCompile(`https?://[^\s<>"'()\[\]]+`)
+	// meetingHosts are video meeting services whose links in an event's description make it an online session.
+	meetingHosts = []string{"zoom.us", "zoom.com", "meet.google.com", "teams.microsoft.com", "teams.live.com", "webex.com",
+		"whereby.com", "meet.jit.si", "gotomeeting.com", "goto.com", "skype.com", "chime.aws", "around.co", "meet.ringcentral.com"}
+)
+
+// meetingLink is an imported event's video meeting: the provider's own (Meet, Teams), else a link in its location,
+// else a meeting service's link in its description. An event with one is online, even when its location names an
+// office (a member's own address is no place to meet the client).
+func meetingLink(d store.BusyDetails) string {
+	if d.Meeting != "" {
+		return d.Meeting
+	}
+	if l := validLink(linkRe.FindString(d.Location)); l != "" {
+		return l
+	}
+	for _, l := range linkRe.FindAllString(d.Description, -1) {
+		u, err := url.Parse(validLink(l))
+		if err != nil || u.Host == "" {
+			continue
+		}
+		host := strings.ToLower(u.Hostname())
+		if slices.ContainsFunc(meetingHosts, func(h string) bool { return host == h || strings.HasSuffix(host, "."+h) }) {
+			return u.String()
+		}
+	}
+	return ""
+}
+
+// validLink is l without trailing punctuation when it is a link the event input accepts, else empty.
+func validLink(l string) string {
+	l = strings.TrimRight(l, ".,;:!?")
+	if u, err := url.Parse(l); err != nil || u.Host == "" || len(l) > 2000 {
+		return ""
+	}
+	return l
 }

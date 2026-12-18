@@ -43,6 +43,9 @@ func cleanDetails(d store.BusyDetails, account string) store.BusyDetails {
 	if !strings.HasPrefix(d.URL, "https://") || len(d.URL) > 2000 {
 		d.URL = ""
 	}
+	if !strings.HasPrefix(d.Meeting, "https://") || len(d.Meeting) > 2000 {
+		d.Meeting = ""
+	}
 	d.Color = hexColor(d.Color)
 	d.Guests = cleanGuests(d.Guests, strings.ToLower(account))
 	return d

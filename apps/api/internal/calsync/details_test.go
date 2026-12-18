@@ -62,6 +62,8 @@ func TestCleanDetails(t *testing.T) {
 		{"google html description", store.BusyDetails{Title: "T", Description: "<p>Agenda &amp; notes</p><br>Bring <b>slides</b>\n\n\n\nBye"},
 			store.BusyDetails{Title: "T", Description: "Agenda & notes\n\nBring slides\n\nBye"}},
 		{"not an https link", store.BusyDetails{Title: "T", URL: "javascript:alert(1)"}, store.BusyDetails{Title: "T"}},
+		{"meeting link", store.BusyDetails{Title: "T", Meeting: "https://meet.google.com/abc"}, store.BusyDetails{Title: "T", Meeting: "https://meet.google.com/abc"}},
+		{"not an https meeting", store.BusyDetails{Title: "T", Meeting: "tel:+41"}, store.BusyDetails{Title: "T"}},
 		{"capped", store.BusyDetails{Title: strings.Repeat("t", maxTitle+1), Description: long},
 			store.BusyDetails{Title: strings.Repeat("t", maxTitle-1) + "…", Description: long[:maxDescription-1] + "…"}},
 		{"all day kept", store.BusyDetails{Title: "Holiday", AllDay: true}, store.BusyDetails{Title: "Holiday", AllDay: true}},
