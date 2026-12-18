@@ -1,8 +1,11 @@
 package calsync
 
 import (
+	"cmp"
 	"context"
 	"errors"
+	"maps"
+	"slices"
 	"strings"
 	"time"
 
@@ -103,11 +106,18 @@ func (s *Service) apply(ctx context.Context, p provider, c store.CalendarConnect
 			return err
 		}
 	}
+	followed, err := s.followSeries(ctx, p, c, cal, items)
+	if err != nil {
+		return err
+	}
 	now := s.now()
 	var blocks []store.BusyBlock
 	adopted := map[string]string{} // series → the Helvetly event that adopted it, "" for none: read once per sync
 	for _, it := range items {
 		key := prefix + it.ID
+		if followed[key] {
+			continue // its session moved with its series
+		}
 		link, err := s.db.CalendarLinkByExternal(ctx, c.ID, key)
 		switch {
 		case err == nil:
@@ -240,3 +250,162 @@ func (s *Service) ours(ctx context.Context, p provider, c store.CalendarConnecti
 	}
 	return nil
 }
+
+// followSeries keeps an adopted series with its provider events when the host moves the series in their calendar.
+// The provider then gives the moved instances new ids (the old ones arrive as removed), and "this and following"
+// carries them on in a new series. Removed instances linked to one Helvetly series are paired with the batch's new
+// instances of that series or of a series nobody adopted, by the shift most of them share; each pair's link moves to
+// the new instance and the sessions move as one series edit. A move Scheduling refuses leaves the links on the new
+// instances, so ours reschedules each session on its own (or the push puts it back). Unpaired instances are handled
+// as before: a removed one detaches, a new one stays busy time. It answers the new instances whose sessions moved.
+func (s *Service) followSeries(ctx context.Context, p provider, c store.CalendarConnection, cal string, items []change) (map[string]bool, error) {
+	removed := map[string][]store.SchedOccurrence{} // event → its open sessions whose adopted instance was removed
+	for _, it := range items {
+		if !it.Removed {
+			continue
+		}
+		link, err := s.db.CalendarLinkByExternal(ctx, c.ID, externalID(cal, it.ID))
+		if errors.Is(err, store.ErrNotFound) || err == nil && (!link.Adopted || link.State != "ok") {
+			continue
+		}
+		if err != nil {
+			return nil, err
+		}
+		occ, err := s.db.SchedOccurrence(ctx, c.WorkspaceID, link.OccurrenceID, false)
+		if err != nil {
+			return nil, err
+		}
+		if isOpen(occ.Status) {
+			removed[occ.EventID] = append(removed[occ.EventID], occ)
+		}
+	}
+	followed := map[string]bool{}
+	if len(removed) == 0 {
+		return followed, nil
+	}
+	fresh := map[string][]change{} // series → its new instances not linked to a session
+	owner := map[string]string{}   // series → the event that adopted it, "" for none
+	for _, it := range items {
+		if it.Removed || it.Series == "" || it.Start.IsZero() {
+			continue
+		}
+		if _, err := s.db.CalendarLinkByExternal(ctx, c.ID, externalID(cal, it.ID)); !errors.Is(err, store.ErrNotFound) {
+			if err != nil {
+				return nil, err
+			}
+			continue
+		}
+		series := externalID(cal, it.Series)
+		if _, ok := owner[series]; !ok {
+			id, err := s.db.AdoptedSeriesEvent(ctx, c.ID, series)
+			if err != nil && !errors.Is(err, store.ErrNotFound) {
+				return nil, err
+			}
+			owner[series] = id
+		}
+		fresh[series] = append(fresh[series], it)
+	}
+	for _, eventID := range slices.Sorted(maps.Keys(removed)) {
+		ev, err := s.db.SchedEvent(ctx, c.WorkspaceID, eventID, false)
+		if err != nil {
+			return nil, err
+		}
+		zone, err := time.LoadLocation(ev.TimeZone)
+		if err != nil {
+			zone = time.UTC
+		}
+		occs := removed[eventID]
+		for _, series := range slices.Sorted(maps.Keys(fresh)) {
+			if owner[series] != "" && owner[series] != eventID {
+				continue
+			}
+			pairs, minutes := pairMoved(occs, fresh[series], zone)
+			if len(pairs) == 0 || owner[series] == "" && !splitOff(pairs, fresh[series]) {
+				continue
+			}
+			starts := map[string]time.Time{}
+			same := true // re-identified only: the links move, the sessions stay
+			for occID, it := range pairs {
+				starts[occID] = it.Start
+				o := occs[slices.IndexFunc(occs, func(o store.SchedOccurrence) bool { return o.ID == occID })]
+				same = same && it.Start.Equal(o.StartsAt.Truncate(time.Second)) && it.End.Equal(o.EndsAt.Truncate(time.Second))
+				if err := s.db.SaveCalendarLink(ctx, store.CalendarLink{ConnectionID: c.ID, OccurrenceID: occID,
+					ExternalID: externalID(cal, it.ID), PushedSequence: o.Sequence, Adopted: true}); err != nil {
+					return nil, err
+				}
+			}
+			occs = slices.DeleteFunc(occs, func(o store.SchedOccurrence) bool { _, ok := pairs[o.ID]; return ok })
+			split := ""
+			if owner[series] == "" { // "this and following": the new series is adopted at once, so its later instances link
+				split = series
+				if err := s.db.SaveAdoptedSeries(ctx, c.ID, series, eventID); err != nil {
+					return nil, err
+				}
+			}
+			if !same && s.mover != nil {
+				if err := s.mover.MoveSeriesFromCalendar(ctx, c.WorkspaceID, c.ID, split, starts, minutes, p.name()); err != nil {
+					s.log.WarnContext(ctx, "calendar series move refused", "event", eventID, "error", err)
+					continue
+				}
+			}
+			for _, it := range pairs {
+				followed[externalID(cal, it.ID)] = true
+			}
+		}
+	}
+	return followed, nil
+}
+
+// pairMoved pairs sessions with the new instances they became: the shift (days in the series' zone, the new time of
+// day and length) that the most pairs share, each session and instance used once. It answers the pairs by occurrence
+// and their length in minutes.
+func pairMoved(occs []store.SchedOccurrence, news []change, zone *time.Location) (map[string]change, int) {
+	type shift struct{ days, clock, minutes int }
+	of := func(o store.SchedOccurrence, n change) shift {
+		from, to := o.StartsAt.In(zone), n.Start.In(zone)
+		days := int(time.Date(to.Year(), to.Month(), to.Day(), 0, 0, 0, 0, time.UTC).Sub(
+			time.Date(from.Year(), from.Month(), from.Day(), 0, 0, 0, 0, time.UTC)).Hours() / 24)
+		return shift{days, to.Hour()*60 + to.Minute(), int(n.End.Sub(n.Start) / time.Minute)}
+	}
+	count := map[shift]int{}
+	for _, o := range occs {
+		for _, n := range news {
+			count[of(o, n)]++
+		}
+	}
+	var best shift
+	most := 0
+	for k, n := range count { // ties: the smallest move of days, then the earliest time
+		if n > most || n == most && cmp.Or(cmp.Compare(abs(k.days), abs(best.days)), cmp.Compare(k.clock, best.clock), cmp.Compare(k.minutes, best.minutes)) < 0 {
+			best, most = k, n
+		}
+	}
+	pairs := map[string]change{}
+	used := map[string]bool{}
+	for _, o := range occs {
+		for _, n := range news {
+			if !used[n.ID] && of(o, n) == best {
+				pairs[o.ID], used[n.ID] = n, true
+				break
+			}
+		}
+	}
+	return pairs, best.minutes
+}
+
+// splitOff tells whether a series nobody adopted is the one the host split off an adopted series: at least two of its
+// instances are moved sessions, and any other comes after them (past the sessions Helvetly holds), never a member's
+// unrelated new series that happens to line up with one deleted instance.
+func splitOff(pairs map[string]change, news []change) bool {
+	var last time.Time
+	paired := map[string]bool{}
+	for _, n := range pairs {
+		paired[n.ID] = true
+		if n.Start.After(last) {
+			last = n.Start
+		}
+	}
+	return len(pairs) >= 2 && !slices.ContainsFunc(news, func(n change) bool { return !paired[n.ID] && !n.Start.After(last) })
+}
+
+func abs(n int) int { return max(n, -n) }
