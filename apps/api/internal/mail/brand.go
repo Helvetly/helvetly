@@ -12,21 +12,22 @@ import (
 	"helvetly.com/api/internal/phone"
 )
 
-// Brand is the business a workspace's email to its clients comes from: its name is the From display name and the
-// header, its details the footer under the card.
+// Brand is the business a workspace's email to its clients comes from: its name is the From display name and signs
+// the footer under the card with its details; the workspace's name heads the email beside its logo.
 type Brand struct {
-	Name     string
-	LogoPath string   // the logo's path under the public URL; empty for none
-	Address  []string // the printed address lines: street, zip and city
-	Phone    string
-	Email    string
-	Website  string // an http(s) URL; shown as its domain
-	VAT      string // the VAT or UID number as registered
-	Language string // the workspace's document language, for a message without its own
-	ReplyTo  string // the workspace's reply address, else the company email; empty when it has neither
-	Owner    string // the owner's email: replies go there when neither the brand nor the sender names an address
-	SentWith bool   // the "sent via Helvetly" line links Helvetly.com (Free and Basic; not with remove_branding)
-	Footer   string // the workspace's own plain-text lines after its details; empty for none
+	Name      string
+	Workspace string   // the workspace's name, for the header; empty: Name
+	LogoPath  string   // the logo's path under the public URL; empty for none
+	Address   []string // the printed address lines: street, zip and city
+	Phone     string
+	Email     string
+	Website   string // an http(s) URL; shown as its domain
+	VAT       string // the VAT or UID number as registered
+	Language  string // the workspace's document language, for a message without its own
+	ReplyTo   string // the workspace's reply address, else the company email; empty when it has neither
+	Owner     string // the owner's email: replies go there when neither the brand nor the sender names an address
+	SentWith  bool   // the "sent via Helvetly" line links Helvetly.com (Free and Basic; not with remove_branding)
+	Footer    string // the workspace's own plain-text lines after its details; empty for none
 }
 
 // Branded sends a workspace's email to its clients as the business: its name in From (the address is CLIENT_MAIL_FROM's),

@@ -1,6 +1,7 @@
 package invoices
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"net/http"
@@ -17,7 +18,8 @@ import (
 const emailLogoPath = "/api/v1/public/email-logo/"
 
 // MailBrand is the business a workspace's client email comes from (mail.Branded): the seller details of the
-// invoice settings, else the workspace's name, the workspace logo (none: the name alone), the reply address and the
+// invoice settings (the name, else the workspace's), the workspace's name and logo for the header (no logo: the name
+// alone), the reply address and the
 // owner's email as the last reply address.
 func (s *Service) MailBrand(ctx context.Context, workspaceID string) (mail.Brand, error) {
 	set, err := loadSettings(ctx, s.db.Q, workspaceID)
@@ -38,11 +40,10 @@ func (s *Service) MailBrand(ctx context.Context, workspaceID string) (mail.Brand
 	if ein, msg := clients.NormaliseEIN(b.VAT); sl.Country == "US" && msg == "" { // as the PDFs print it
 		b.VAT = "EIN " + ein
 	}
-	if b.Name == "" {
-		if b.Name, err = s.db.WorkspaceName(ctx, workspaceID); err != nil {
-			return mail.Brand{}, err
-		}
+	if b.Workspace, err = s.db.WorkspaceName(ctx, workspaceID); err != nil {
+		return mail.Brand{}, err
 	}
+	b.Name = cmp.Or(b.Name, b.Workspace)
 	for _, l := range []string{sl.StreetLine(), strings.TrimSpace(sl.Zip + " " + sl.City)} {
 		if l != "" {
 			b.Address = append(b.Address, l)

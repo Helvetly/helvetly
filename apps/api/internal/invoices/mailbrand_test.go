@@ -33,14 +33,14 @@ func TestMailBrandAndReplyTo(t *testing.T) {
 	ctx := context.Background()
 	blank := e.workspace()
 	got, err := e.svc.MailBrand(ctx, blank.workspace)
-	if err != nil || got.Name != "Acme" || got.ReplyTo != "" || got.LogoPath != "" || !strings.HasSuffix(got.Owner, "@example.com") ||
+	if err != nil || got.Name != "Acme" || got.Workspace != "Acme" || got.ReplyTo != "" || got.LogoPath != "" || !strings.HasSuffix(got.Owner, "@example.com") ||
 		got.Language != "de" || len(got.Address) != 0 {
 		t.Fatalf("no seller details: %+v, %v", got, err)
 	}
 
 	b, client := e.ready()
 	got, err = e.svc.MailBrand(ctx, b.workspace)
-	if err != nil || got.Name != "Muster GmbH" || got.ReplyTo != "billing@muster.ch" || got.Email != "billing@muster.ch" ||
+	if err != nil || got.Name != "Muster GmbH" || got.Workspace != "Acme" || got.ReplyTo != "billing@muster.ch" || got.Email != "billing@muster.ch" ||
 		got.VAT != "CHE-109.322.551 MWST" || strings.Join(got.Address, "|") != "Bahnhofstrasse 1|8001 Zürich" {
 		t.Fatalf("seller details: %+v, %v", got, err)
 	}

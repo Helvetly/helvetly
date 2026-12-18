@@ -107,7 +107,7 @@ func (e *Emails) load(ctx context.Context, q store.Q, workspaceID, eventID strin
 	if err != nil {
 		return mailCtx{}, err
 	}
-	m := mailCtx{ws: ws, event: ev, zone: ws.Location(), brand: mail.Brand{Name: ws.Name}}
+	m := mailCtx{ws: ws, event: ev, zone: ws.Location(), brand: mail.Brand{Name: ws.Name, Workspace: ws.Name}}
 	if e.brands != nil {
 		if m.brand, err = e.brands(ctx, workspaceID); err != nil {
 			return m, err
