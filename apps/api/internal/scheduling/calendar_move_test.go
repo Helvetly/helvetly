@@ -88,3 +88,88 @@ func TestMoveFromCalendar(t *testing.T) {
 		t.Fatal("a cancelled session was moved")
 	}
 }
+
+// TestMoveSeriesFromCalendar: a series its host moved in their calendar (all events, or this and following) is one
+// series edit: each session goes to its new time with the rule, the client is told once, a split's new event adopts the
+// provider's new series and the move is audited with its source.
+func TestMoveSeriesFromCalendar(t *testing.T) {
+	tests := []struct {
+		name  string
+		from  int // the first session moved
+		split string
+		shift time.Duration
+	}{
+		{name: "all events, new time", shift: 2 * time.Hour},
+		{name: "all events, new day", shift: 24 * time.Hour},
+		{name: "this and following", from: 2, split: "cal|rec1_R", shift: time.Hour},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			e := newEnv(t)
+			h := &heard{}
+			e.svc.SetNotifier(h)
+			b := e.workspace()
+			c := e.client(b, "anna@mueller.example")
+			ctx := context.Background()
+			e.exec(`INSERT INTO calendar_connections (id, workspace_id, user_id, provider, account_email, external_account_id, created_at,
+				updated_at) VALUES ('cco_1', $1, $2, 'google', 'anna@gmail.test', 'sub1', now(), now())`, b.workspace, b.user)
+			series := e.create(b, map[string]any{"client_id": c, "title": "Weekly", "starts_local": "2026-12-02T09:00", "duration_minutes": 60,
+				"recurrence": map[string]any{"freq": "weekly", "interval": 1, "count": 4}})
+			occs := series.Data.Occurrences
+			starts := map[string]time.Time{}
+			for _, o := range occs[tc.from:] {
+				starts[o.ID] = o.StartsAt.Add(tc.shift)
+			}
+			h.mu.Lock()
+			h.cs = nil
+			h.mu.Unlock()
+			if err := e.svc.MoveSeriesFromCalendar(ctx, b.workspace, "cco_1", tc.split, starts, 60, "google"); err != nil {
+				t.Fatal(err)
+			}
+			moved := e.occurrence(b, occs[tc.from].ID).EventID
+			if (tc.split != "") != (moved != occs[0].EventID) {
+				t.Fatalf("moved into event %s, split %q", moved, tc.split)
+			}
+			for i, o := range occs {
+				got := e.occurrence(b, o.ID)
+				want, ok := starts[o.ID]
+				if !ok {
+					want = o.StartsAt
+				}
+				if !got.StartsAt.Equal(want) || !got.EndsAt.Equal(want.Add(time.Hour)) || got.IsException {
+					t.Fatalf("session %d: %+v, want %v", i, got, want)
+				}
+				if i < tc.from && got.EventID != o.EventID || i >= tc.from && got.EventID != moved {
+					t.Fatalf("session %d in event %s", i, got.EventID)
+				}
+			}
+			h.mu.Lock()
+			told := h.cs
+			h.mu.Unlock()
+			if len(told) != 1 || told[0].Kind != ChangeUpdated || len(told[0].OccurrenceIDs) != len(starts) || !told[0].Notify || told[0].ActorID != b.user {
+				t.Fatalf("told %+v", told)
+			}
+			if tc.split != "" {
+				var adopted string
+				if err := e.db.QueryRow(ctx, `SELECT event_id FROM calendar_adopted_series WHERE connection_id = 'cco_1' AND series_id = $1`,
+					tc.split).Scan(&adopted); err != nil || adopted != moved || told[0].EndedEventID != occs[0].EventID {
+					t.Fatalf("split adopted by %q (%v), ended %q", adopted, err, told[0].EndedEventID)
+				}
+			}
+			var audited int
+			if err := e.db.QueryRow(ctx, `SELECT count(*) FROM financial_events WHERE workspace_id = $1 AND kind = 'scheduling.moved_from_calendar'
+				AND payload->>'source' = 'google' AND payload->>'event_id' = $2`, b.workspace, moved).Scan(&audited); err != nil || audited != 1 {
+				t.Fatalf("audited %d: %v", audited, err)
+			}
+		})
+	}
+
+	e := newEnv(t)
+	b := e.workspace()
+	c := e.client(b, "anna@mueller.example")
+	one := e.create(b, map[string]any{"client_id": c, "title": "Intro", "starts_local": "2026-12-01T09:00", "duration_minutes": 60})
+	if err := e.svc.MoveSeriesFromCalendar(context.Background(), b.workspace, "cco_1", "", map[string]time.Time{
+		one.Data.Occurrences[0].ID: mustTime("2026-12-01T13:00:00Z")}, 60, "google"); err == nil {
+		t.Fatal("a one-off moved as a series")
+	}
+}

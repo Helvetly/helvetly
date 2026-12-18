@@ -35,6 +35,10 @@ type Auth interface {
 // is emailed and the change audited with source google or microsoft (internal/scheduling).
 type Mover interface {
 	MoveFromCalendar(ctx context.Context, workspaceID, occurrenceID string, startsAt, endsAt time.Time, source string) error
+	// MoveSeriesFromCalendar moves an adopted series' sessions (by id, to their new start, all of one length) as one
+	// series edit; splitSeries, when set, is the provider's new series that carries them on and that their event adopts.
+	MoveSeriesFromCalendar(ctx context.Context, workspaceID, connectionID, splitSeries string, starts map[string]time.Time,
+		minutes int, source string) error
 }
 
 type Service struct {

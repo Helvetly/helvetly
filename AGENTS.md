@@ -502,7 +502,13 @@ are the reference.
   session per event, each counted like a new one) and adopts the provider's events (`calendar_event_links.adopted`,
   `calendar_adopted_series`): no push, no email, the busy blocks go; pushes update an adopted event in its own
   calendar, a later instance links to the series' session when imported instead of a push making one, a disconnect
-  never deletes one; audited `scheduling.calendar_event_linked`. Webhooks on `PUBLIC_URL` (https
+  never deletes one; audited `scheduling.calendar_event_linked`. Moving an adopted series in the calendar (all events,
+  or this and following, whose instances come back under new ids or a new series) is followed, not detached
+  (`calsync` `followSeries`): the removed instances are paired with the batch's new ones by the shift most share, the
+  links move to them, and the sessions move as one series edit (`MoveSeriesFromCalendar`: `all`, or `following` with
+  the new series adopted by the split's event), one client email, audited `scheduling.moved_from_calendar`; one it
+  refuses falls back to each session's own move, and an instance removed without a counterpart still detaches.
+  Webhooks on `PUBLIC_URL` (https
   only), and every busy calendar is polled at least every 15 min; connecting and Sync now import at once (within
   15 s, the rest left due) before they answer. A grant withdrawn at the provider (a refused token
   or refresh) marks the connection revoked once, whichever path finds it (import, push, Sync now, or

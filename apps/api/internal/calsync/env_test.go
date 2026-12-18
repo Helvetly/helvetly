@@ -39,15 +39,31 @@ type move struct {
 
 // mover records the moves calsync hands to the scheduling service.
 type mover struct {
-	mu    sync.Mutex
-	moves []move
-	err   error
+	mu     sync.Mutex
+	moves  []move
+	series []seriesMove
+	err    error
 }
 
 func (m *mover) MoveFromCalendar(_ context.Context, ws, occ string, start, end time.Time, source string) error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	m.moves = append(m.moves, move{ws, occ, source, start, end})
+	return m.err
+}
+
+// seriesMove is one MoveSeriesFromCalendar call.
+type seriesMove struct {
+	workspace, connection, split, source string
+	starts                               map[string]time.Time
+	minutes                              int
+}
+
+func (m *mover) MoveSeriesFromCalendar(_ context.Context, ws, connection, split string, starts map[string]time.Time, minutes int,
+	source string) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.series = append(m.series, seriesMove{ws, connection, split, source, starts, minutes})
 	return m.err
 }
 
