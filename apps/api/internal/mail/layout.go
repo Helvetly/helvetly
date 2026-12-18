@@ -1,6 +1,7 @@
 package mail
 
 import (
+	"cmp"
 	"html"
 	"regexp"
 	"strings"
@@ -190,10 +191,10 @@ func helvetlyHeader(publicURL string) string {
 		`&nbsp;&nbsp;<strong style="vertical-align:middle;font-size:21px;font-weight:600">Helvetly</strong></a>`
 }
 
-// brandHeader: the business's logo and its name, as Helvetly's header shows its own (the name alone without a logo).
+// brandHeader: the workspace's logo and its name, as Helvetly's header shows its own (the name alone without a logo).
 // The logo has no size attributes: its URL serves a file already scaled to 44 px high (invoices.scaleEmailLogo).
 func brandHeader(b Brand, publicURL string) string {
-	name := `<strong style="vertical-align:middle;font-size:19px;font-weight:600;color:` + ink + `">` + html.EscapeString(b.Name) + `</strong>`
+	name := `<strong style="vertical-align:middle;font-size:19px;font-weight:600;color:` + ink + `">` + html.EscapeString(cmp.Or(b.Workspace, b.Name)) + `</strong>`
 	if b.LogoPath == "" {
 		return name
 	}

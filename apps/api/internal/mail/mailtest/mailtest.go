@@ -34,7 +34,7 @@ var Unsupported = regexp.MustCompile(`(?i)<style|<body|<link|<script|<svg|<ifram
 // PublicURL and Brand are the fixtures every golden email is rendered with.
 const PublicURL = "https://app.helvetly.example"
 
-var Brand = mail.Brand{Name: "Dein Deutsch Coach", LogoPath: "/api/v1/public/email-logo/ws/logo", Address: []string{"Bahnhofstrasse 1", "8001 Zürich"},
+var Brand = mail.Brand{Name: "Dein Deutsch Coach", Workspace: "Deutschkurse Zürich", LogoPath: "/api/v1/public/email-logo/ws/logo", Address: []string{"Bahnhofstrasse 1", "8001 Zürich"},
 	Phone: "+41 44 000 00 00", Email: "hallo@deutsch.example", Website: "https://www.deutsch.example/", VAT: "CHE-123.456.789", Language: "de", SentWith: true,
 	ReplyTo: "hallo@deutsch.example"}
 
